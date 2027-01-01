@@ -130,7 +130,7 @@ def board_wood():
     far = n.math("SUBTRACT", -BACK / 100, y)
     rough = n.math("MULTIPLY", n.noise(n.vmath("MULTIPLY", p, (30, 120, 1)), 1, 5, 0.65), 0.026)
     worn = n.smooth(n.math("SUBTRACT", far, rough), 0.004, -0.007)
-    color = n.mix(n.math("MULTIPLY", worn, 0.72), color, (0.33, 0.215, 0.125))
+    color = n.hsv(n.mix(n.math("MULTIPLY", worn, 0.72), color, (0.33, 0.215, 0.125)), hue=0.492, sat=0.94, val=1.24)
     # someone's wet cup stood here
     for x, z, r, k in ((18.5, -14.5, 4.15, 0.34), (20.8, -12.6, 4.15, 0.16)):
         c = P(x, z)
@@ -171,9 +171,13 @@ def free(x, z):
 
 
 def yard():
-    light = dict(azimuth=82, elevation=40, strength=8.2, color=(1.0, 0.84, 0.62), angle=0.5,
-                 sky=dict(blur=20, gain=0.5, bright=1.7, tint=(1.10, 0.96, 0.78), saturation=1.35, top=1.9, floor=0.42))
-    world_hdri("chinese_garden", "4k", 1.15, turn=62, clamp=6.0, saturation=0.62, tint=(1.0, 1.0, 1.03))
+    """A farmhouse in autumn, late in the day. What lies behind the table is made by behind.py: `yard` and `flock`."""
+    import behind
+    back, mask, flock = (np.load(os.path.join(kit.OUT, "yard-%s.npy" % k)).astype(np.float32) for k in ("back", "mask", "flock"))
+    mask = np.concatenate([mask, np.zeros_like(mask[..., :1]), np.ones_like(mask[..., :1])], -1)
+    light = dict(azimuth=84, elevation=37, strength=9.0, color=(1.0, 0.80, 0.55), angle=0.6,
+                 sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask, "flock": flock}))
+    world_hdri("chinese_garden", "4k", 1.05, turn=62, clamp=6.0, saturation=0.55, tint=(0.96, 1.0, 1.10))
     sun(**{k: v for k, v in light.items() if k != "sky"})
     groups = {"table": table(board_wood())}
 

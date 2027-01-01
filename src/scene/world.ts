@@ -38,7 +38,7 @@ const load = async (name: string, tell?: (share: number) => void) => {
 function free(root: THREE.Object3D) {
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+    if (!m.geometry) return;       // points are none of the meshes, but have to go as well
     m.geometry.dispose();
     for (const material of [m.material].flat()) {
       const used = [...Object.values(material), ...Object.values((material as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)];
@@ -149,13 +149,16 @@ function compares(renderer: THREE.WebGLRenderer): boolean {
   return px[0] > 200 && px[1] < 50;
 }
 
+/** Places where the wind does no more than play: they need no more pictures than leaves do. */
+const QUIET = /^(yard|lake)$/;
+
 export class World {
   readonly group = new THREE.Group();
   readonly sun = new THREE.DirectionalLight();
   private sky = new THREE.HemisphereLight(0xcfe0ff, 0x6b4a30, 0.55);
   /** From behind the one who plays, as from a bright wall: the hand and the faces would be dark against the sun. */
   private fill = new THREE.DirectionalLight(0xffeedb, 1.7);
-  private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
+  private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62, depthWrite: false }));
   private seeds: { now: THREE.Object3D; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
   /** All of them in one draw call. */
   private strewn: THREE.InstancedMesh | null = null;
@@ -165,9 +168,9 @@ export class World {
   /** The place one sees, while the next may still be on its way. */
   shown = '';
   private life: Life | null = null;
-  /** Something moves here all the time. */
+  /** Something moves here all the time, and so fast that 20 pictures a second would show its steps. */
   get lively() {
-    return !!this.life;
+    return !!this.life && !QUIET.test(this.shown);
   }
   private around: THREE.WebGLRenderTarget | null = null;
   exposure = 1;
