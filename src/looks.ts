@@ -1,6 +1,12 @@
 // What an egg can wear. A look is a short text, `s9h11b9g1`: a letter for the place and a number for what is there, each
 // letter at most once. It travels to other devices, also to older and newer ones: what somebody does not know is left off.
 
+/**
+ * Whether one can put together an egg of one's own. While this is false there are the eight only: nobody sees anything else,
+ * and scripts/parts.mjs leaves the files of all other parts out of the game. Looks are understood on the line all the same.
+ */
+export const COMPOSE: boolean = false;
+
 /** Shell, head, what it stands in, glasses, face, neck, and behind the ear. */
 export const SLOTS = ['s', 'h', 'b', 'g', 'f', 'n', 'e'] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -18,12 +24,14 @@ export const cleanLook = (x: unknown) => (typeof x === 'string' && x.length <= 4
 
 /** Who carries this face, and what they wear. */
 export interface Dressed { face: number; look?: string }
-export const lookOf = ({ face, look }: Dressed) => look ?? SETS[face % 8];
+const worn = ({ face, look }: Dressed) => look ?? SETS[face % 8];
+/** What is seen of them here. */
+export const lookOf = (who: Dressed) => (COMPOSE ? worn(who) : SETS[who.face % 8]);
 
 /** Only what there is here. A shell that is not known becomes that of the face. */
 export function outfit(who: Dressed): Outfit {
   const out: Outfit = { s: who.face % 8, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0 };
-  for (const [, slot, n] of lookOf(who).matchAll(/([a-z])(\d+)/g)) if (slot in LAST && +n <= LAST[slot as Slot]) out[slot as Slot] = +n;
+  for (const [, slot, n] of worn(who).matchAll(/([a-z])(\d+)/g)) if (slot in LAST && +n <= LAST[slot as Slot]) out[slot as Slot] = +n;
   return out;
 }
 export const spell = (o: Outfit) => SLOTS.filter((k) => k === 's' || o[k]).map((k) => k + o[k]).join('');
@@ -43,7 +51,7 @@ export const setOf = (who: Dressed) => SETS.indexOf(spell(outfit(who)));
 
 /** The faces that a robot had better not have beside this person: their voice, and whoever has their shell and hat. */
 export function near(who: Dressed): number[] {
-  return [who.face % 8, ...twin(lookOf(who))];
+  return [who.face % 8, ...twin(worn(who))];
 }
 const twin = (look: string) => {
   const o = outfit({ face: 0, look });

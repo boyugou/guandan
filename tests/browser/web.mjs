@@ -4,6 +4,7 @@
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
 import { Broker, detour } from './broker.mjs';
 
@@ -213,8 +214,12 @@ const T = {
     const r = await room();
     say(/#r=[\w-]{22}$/.test(r.link), 'one short link');
     await shot(r.host, 'room-host');
-    const b = await r.join('小丁');
+    const b = await r.join('小丁', { look: 's9h11b9g1' });
     say(true, `in by the link in ${b.took} ms`);
+    // an egg that somebody put together is seen on the other page, part for part
+    const worn = () => r.host.page.evaluate(() => [...document.querySelectorAll('.sitter .egg')].map((e) => [...e.querySelectorAll('img')].filter((x) => x.complete && x.naturalWidth).map((x) => /(\w+)-[\w-]{8}\.webp/.exec(x.src)?.[1] ?? 'inline').join()));
+    await until(async () => (await worn()).some((x) => (COMPOSE ? x.split(',').length === 4 : x === '1')) && !(await worn()).includes(''), 'the guest in the look they made');
+    say(true, COMPOSE ? 'a guest sits there in a look of their own' : 'a guest with a look of a later version sits there as one of the eight');
     await shot(b, 'room-guest');
     await r.join('老魏');
     await until(async () => (await open(b)) && (await open(r.people[2])), 'direct connections');
@@ -538,6 +543,24 @@ const T = {
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
   },
+  /** A room was open once; a match against robots after that is nobody else's business. */
+  async once() {
+    const r = await room();
+    const { page } = r.host;
+    await press(r.host, '离开');
+    await press(r.host, '和机器人打');
+    await until(async () => (await kept(r))?.game, 'a match alone');
+    await press(r.host, '菜单');
+    await press(r.host, '离开，下回接着打');
+    await until(() => r.brokers.every((x) => !x.clients.size), 'the brokers are left');
+    const said = r.brokers.map((x) => x.log.length).join();
+    await press(r.host, '接着上回打');
+    await page.waitForSelector('.hand .card');
+    await pause(3000);
+    await press(r.host, '菜单');
+    say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    await r.close();
+  },
   /** The smallest screen with every button there is, both tables, both languages: nothing lies over anything else. */
   async small() {
     const loud = await browser('chromium', ...BEEP);
@@ -600,11 +623,11 @@ const T = {
       const what = `${width}x${height}${flat ? ' plain' : ''}${direct ? '' : ', relayed'}`;
       await r.begin();
       const seat = (await scene(b)).me;
-      const dressed = (p) => until(() => p.page.evaluate(([seat, look]) => {
+      const dressed = (p) => until(() => p.page.evaluate(([seat, look, seen]) => {
         const s = window.scenes.at(-1);
         const stage = document.querySelector('canvas.world')?.stage;
-        return stage ? stage.eggs.some((e) => e.look === look && e.shell) : !s || s.seats[seat].look === look;
-      }, [seat, look]), `${p.name} sees the look`);
+        return stage ? stage.eggs.some((e) => e.look === seen && e.shell) : !s || s.seats[seat].look === look;
+      }, [seat, look, lookOf({ face: 1, look })]), `${p.name} sees the look`);
       const blind = async (p) => {
         const s = await scene(p);
         return !s?.look?.result && s?.look && (s.look.leads.length > 1 || s.look.out || s.look.rest);

@@ -139,13 +139,21 @@ All Python commands below use `uv run --with 'pyjwt[crypto]' python`.
 - Capture both galleries with `npm run pictures -- store` and `npm run pictures -- store --lang en`.
   Inspect the five views for each language and device. Run `scripts/store_media.py` to verify all
   dimensions. With `--apply` it uploads, checks the order and verifies processed checksums.
-  It stops if another set is already present.
+  An interrupted part gets up to four attempts per [Apple's upload protocol](https://developer.apple.com/documentation/appstoreconnectapi/uploading-assets-to-app-store-connect).
+  A rerun keeps processed images. If the service no longer supplies upload operations, inspect the
+  draft first and stop any other upload. To recreate only an uncommitted trailing reservation,
+  use e.g. `scripts/store_media.py --apply --replace-pending release/store/vision/3-home.png vision`.
+  This requires the matching local receipt in the ignored gallery. It never stores upload URLs.
+  A changed file, any checksum, a different set or an attempted commit prevents replacement.
 - Run `scripts/testflight.py --setup` after creating the record. It prepares the bilingual beta listing
   and an automatic internal group for the owner. Check the app's compatibility settings in the store
   separately. Keep iOS compatibility off for Mac and Vision Pro.
-- Validate both packages with altool before uploading. After processing, run
-  `scripts/testflight.py --verify IOS <number>` and `scripts/testflight.py --verify MAC_OS <number>`
-  to verify delivery and write and read back testing notes.
+- Validate packages with altool before uploading. Review the bilingual testing instructions for the
+  candidate. Once processing succeeds, use `scripts/testflight.py --set-notes IOS <number>`
+  or the corresponding `MAC_OS` or `VISION_OS` command to write and read back those notes.
+  Use `scripts/testflight.py --verify IOS <number>` for a read-only check of delivery and the
+  presence of both notes. Only `--setup` can create groups, invite a tester or change compatibility.
+- Run `python3 -m unittest discover -s tests/apple` to exercise the store tools offline.
 - Before review, verify pricing, storefronts, age rating, content rights, the privacy declaration and
   export compliance against the final binary. Try local network permission, joining from a second device,
   reconnecting, resuming a saved round and declining network access on physical devices. External
