@@ -2,6 +2,7 @@
 // wanted, npm run build:single.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { needed } from './parts.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 /** What travels: GitHub Pages packs these with gzip (asked on 1 January 2027), and sends pictures and sound as they are. */
@@ -16,7 +17,11 @@ for (const f of asked) {
 }
 const largest = [...places].sort((a, b) => sum(b[1]) - sum(a[1]))[0];
 // What has to be there before the table can be seen, in the place that one sees first.
-const first = kept.filter((f) => /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f));
+// Four eggs stand on the front page: one's own, here the porcelain one, and three others.
+const four = needed([7, 2, 4, 6]);
+const parts = needed();
+const part = (f) => /\/([\w-]+)-[\w-]{8}\.(?:webp|glb)$/.exec(f)?.[1];
+const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f)));
 const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
@@ -24,7 +29,7 @@ const rows = [
   ['program, style and font', sum(code), 700],
   ['until the table can be seen', sum(first), 15_000],
   ['everything for a match without a connection', sum(kept), 32_000],
-  ['the voices, fetched later', sum(later.filter((f) => !asked.includes(f))), 18_000],
+  ['the voices and the other hats, shells and so on, fetched later', sum(later.filter((f) => !asked.includes(f))), 18_000],
   [`${places.size} other places, each fetched when chosen: the largest, ${largest[0]}`, sum(largest[1]), 7_000],
   ['all of them, as in the apps', sum(asked), 48_000],
   // Every picture, sound and voice is in it.
