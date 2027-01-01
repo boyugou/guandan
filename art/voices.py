@@ -13,6 +13,7 @@ one speak in that voice, excited, glad and rueful; `takes` goes on from there wi
 measures the rest; `pack` cuts, levels and joins the best takes.
 """
 import argparse
+import functools
 import json
 import os
 import re
@@ -49,12 +50,12 @@ CAST = [
      "今天手气好像还不错嘛。来，再来一局，我跟你们说啊，这把我有预感，肯定是我先走。", (200, 290)),
     ("白蛋", "二十岁出头的男生，声音干净清亮，偏轻，有点腼腆害羞，说话稍微犹豫，真诚温和，自然口语",
      "啊，轮到我了吗？那个，不好意思啊，我再看一眼。嗯，那我就出这个吧，应该，应该可以吧。", (130, 190)),
-    ("土鸡蛋", "四十五岁左右的中年汉子，男声，低音，嗓音浑厚粗犷，胸腔共鸣足，豪爽，有江湖气，带笑，放松，像跟兄弟喝着酒打牌，自然口语",
+    ("土鸡蛋", "四十多岁的大汉，男低音，嗓音粗犷沙哑、像砂纸一样粗粝，大嗓门，胸腔共鸣很足，豪爽憨厚，有江湖气，带笑，像跟兄弟喝着酒打牌，自然口语",
      "哈哈，行啊兄弟，你尽管放心打，有我在后头给你撑着呢。来，先把这杯喝了，咱们慢慢收拾他们。", (95, 165)),
-    ("松花蛋", "七十多岁的老爷爷，男声，低沉沙哑，语速很慢，慢悠悠，老谋深算，带着狡黠的笑，自然口语",
+    ("松花蛋", "八十岁的老爷爷，男声，非常苍老，极低沉，气声重，喉咙里带着颤音，语速很慢，慢悠悠，老谋深算，带着狡黠的笑，自然口语",
      "嗯，不急，不急。年轻人哪，打牌要沉得住气。你以为我没牌了？呵呵呵，再等等，再等等。", (75, 140)),
-    ("白瓷蛋", "三十五岁左右的女士，声音优雅从容，音色圆润，偏低的女中音，吐字讲究，含蓄的笑意，不装腔，自然口语",
-     "不着急，先喝口茶。这一手牌倒是有点意思，既然你们都不要，那我就不客气了，承让。", (165, 250)),
+    ("白瓷蛋", "四十五岁左右的女士，成熟低沉的女低音，声音有磁性，略带烟嗓，气息松弛，语速偏慢，优雅从容，吐字讲究，含蓄的笑意，自然口语",
+     "不着急，先喝口茶。这一手牌倒是有点意思，既然你们都不要，那我就不客气了，承让。", (145, 215)),
 ]
 
 # ---------------------------------------------------------------- how they say it
@@ -106,7 +107,7 @@ OWN = [
     },
     {  # the girl
         "full": ["三带二"], "straight": ["顺子！", "顺子，排排队！"], "tube": ["三连对！"], "plate": ["钢板，当当当！"], "more": {"b4": "嘿嘿，炸你！"},
-        "flush": ["哇，同花顺！"], "kings": ["四大天王！我有四大天王！"], "bomb": ["四炸！砰！", "五炸！砰！", "六炸！哈哈！", "七炸！", "八炸！", "九炸！", "十炸！太厉害啦！"],
+        "flush": ["哇，同花顺！"], "kings": ["四大天王！我有四大天王！"], "bomb": ["四炸！砰！", "五炸！砰！", "六炸！哈哈！", "七炸！哇！", "八炸！哇！", "九炸！哇！", "十炸！太厉害啦！"],
         "pass": ["不要", "过", "要不起啦", "不要嘛"], "wind": ["我接风！"], "tribute": ["还给你吧"], "resist": ["抗贡！才不给你呢！"],
         "won": ["耶，我赢啦！", "哈哈，你们都输给我啦"], "lost": ["呜，又输了", "不算不算，再来一次！"],
         "ally": ["哇，你好棒！", "我们俩最厉害！"], "cross": ["哼，你又炸我！", "哎呀，好慢哦"], "think": ["嗯……出哪个呢", "让我数一数"],
@@ -241,7 +242,9 @@ def sound_of(text):
     text = text.upper().replace("10", "十")
     text = "".join(digits.get(c, c) for c in text)
     text = re.sub(r"[^\u4e00-\u9fffA-Z]", "", text)
-    alike = {"ei": "ai", "en": "eng"}  # 哎/诶, 嗯
+    # a little tail on a word, or a click of the tongue, that recognisers write down or not
+    text = re.sub("[啦喽咯]", "了", re.sub("[儿啧]", "", text)).replace("哟", "呦")
+    alike = {"ei": "ai", "en": "eng", "n": "eng", "ng": "eng"}  # 哎/诶, 嗯
     return [alike.get(s, s) for s in lazy_pinyin(text)]
 
 
@@ -304,8 +307,9 @@ def knower():
     return know
 
 
-def cast(faces, takes=10):
-    """Invents each voice several times and keeps the one that says its words, has the right pitch, and lives most."""
+def cast(faces, takes=14):
+    """Invents each voice several times and keeps the one that says its words, has the right pitch, and lives most
+    (but a pitch that is all over the place is a croak) without sounding like one of the others."""
     m = model(CASTING)
     for f in faces:
         for t in range(takes):
@@ -313,7 +317,8 @@ def cast(faces, takes=10):
             if not path.exists():
                 speak(m, CAST[f][2], seed(f, "cast", t), path, instruct=CAST[f][1], lang_code="chinese")
     del m
-    hear = ears()
+    hear, know = ears(), knower()
+    others = {f: know(*load(reference(f), RATE)) for f in range(len(CAST)) if f not in faces and (WORK / "cast" / ("%d.json" % f)).exists()}
     for f in faces:
         low, high = CAST[f][3]
         rows = []
@@ -326,11 +331,13 @@ def cast(faces, takes=10):
             out = max(0, 12 * np.log2(low / mid), 12 * np.log2(mid / high))
             db, _ = envelope(w, r)
             floor = float(np.percentile(db, 3) - db.max())
-            rows.append(dict(take=t, said=said, hz=mid, lively=range_, out=out, seconds=len(w) / r, floor=floor,
-                             score=6 * said - out + 0.35 * min(range_, 5)))
+            alike = max([float(know(*load(WORK / "cast" / str(f) / ("%d.wav" % t), RATE)) @ x) for x in others.values()], default=0)
+            rows.append(dict(take=t, said=said, alike=alike, hz=mid, lively=range_, out=out, seconds=len(w) / r, floor=floor,
+                             score=6 * said - out - 5 * max(0, alike - 0.25) + 0.35 * min(range_, 5) - 0.2 * max(0, range_ - 7)))
         rows.sort(key=lambda x: -x["score"])
         (WORK / "cast" / ("%d.json" % f)).write_text(json.dumps(rows, indent=1))
-        print(CAST[f][0], *("  take %(take)d said %(said).2f %(hz).0f Hz spread %(lively).1f st %(seconds).1f s floor %(floor).0f dB -> %(score).2f" % x for x in rows[:3]), sep="\n", flush=True)
+        others[f] = know(*load(reference(f), RATE))
+        print(CAST[f][0], *("  take %(take)d alike %(alike).2f said %(said).2f %(hz).0f Hz spread %(lively).1f st %(seconds).1f s floor %(floor).0f dB -> %(score).2f" % x for x in rows[:5]), sep="\n", flush=True)
 
 
 def reference(face):
@@ -361,9 +368,9 @@ def tempers(faces, takes=8):
                 w = trim(w, r)
                 heard, mood = hear(w, r)
                 up = 12 * np.log2(float(np.median(pitch(w, r))) / mid)
-                like, said = float(me @ know(w, r)), max(match(text, h) for h in heard)
+                like, said = float(me @ know(w, r)), max(match(*(re.sub("[哈呵嘿啊呀哎唉]", "", x) for x in (text, h))) for h in heard)
                 want = {"hot": ("angry", "happy", "surprised"), "glad": ("happy",), "low": ("sad",)}[name]
-                rows.append((5 * said + 3 * like - 0.25 * (max(0, low - up) + max(0, up - high)) + 0.5 * (mood in want), t, said, like, up, mood))
+                rows.append((10 * said + 3 * like - 0.35 * (max(0, low - up) + max(0, up - high)) + 0.5 * (mood in want), t, said, like, up, mood))
             score, t, said, like, up, mood = max(rows)
             best[name] = t
             print("%s %s: take %d said %.2f like %.2f %+.1f st %s" % (CAST[f][0], name, t, said, like, up, mood), flush=True)
@@ -380,6 +387,9 @@ def where(face, line, take="*"):
 
 def act(faces, first, count, only=None):
     m = model(ACTING)
+    # The same few clips come before every line: read them once.
+    read = m._encode_wav
+    object.__setattr__(m, "_encode_wav", functools.lru_cache(8)(lambda path, padding_mode: read(path, padding_mode=padding_mode)))
     for f in faces:
         ref = str(reference(f))
         for line, (text, mood) in script(f).items():
@@ -441,9 +451,11 @@ def choose(face):
             if name != line:
                 continue
             like = float(np.dot(centre, v["voice"]))
-            said = max(v["said"]), min(v["said"])
+            said = [match(text, h) for h in v["heard"]]
+            v = dict(v, said=said)
+            said = max(said), min(said)
             high_st = 12 * np.log2(v["hz"] / usual) if v["hz"] else 0
-            good = (said[0] == 1 or hum) and low <= v["seconds"] <= high + (1 if hum else 0) and v["clip"] < 0.0005 and like > 0.3
+            good = (said[0] == 1 or hum) and low <= v["seconds"] <= high + (1 if hum else 0.4 if TEMPER[mood] == "low" else 0) and v["clip"] < 0.0005 and like > (0.1 if hum else 0.3)
             score = 3 * said[0] + 1.5 * said[1] + 2.5 * min(like, 0.75) + 0.1 * min(v["spread"], 4) + 0.02 * min(v["swing"], 30)
             below, above = REACH[TEMPER[mood]]
             score -= 0.15 * (max(0, below - high_st) + max(0, high_st - above)) if v["hz"] else 0.1
@@ -518,7 +530,7 @@ def pack(faces):
         clips = {}
         for line, (take, _) in best.items():
             w, r = load(where(f, line, take), RATE)
-            clips[line] = level(trim(w, r), r, LEVEL.get(script(f)[line][1], -19)).astype(np.float32)
+            clips[line] = trim(level(trim(w, r), r, LEVEL.get(script(f)[line][1], -19)), r).astype(np.float32)
         index[f] = sprite(clips, RATE, OUT / ("%d.m4a" % f), BITS)
         report[f] = {k: dict(take=t, **{x: y for x, y in v.items() if x != "voice"}) for k, (t, v) in best.items()}
         both = np.mean([min(v["said"]) == 1 for _, v in best.values()])
@@ -534,8 +546,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("steps", nargs="+", choices=["cast", "tempers", "takes", "judge", "again", "pack"])
     p.add_argument("--faces", default="0,1,2,3,4,5,6,7")
-    p.add_argument("--count", type=int, default=6)
+    p.add_argument("--count", type=int, default=4)
     p.add_argument("--first", type=int, default=0)
+    p.add_argument("--tempers", default="calm,glad,hot,low", help="more takes for some tempers only")
     a = p.parse_args()
     faces = [int(x) for x in a.faces.split(",")]
     for step in a.steps:
@@ -544,7 +557,7 @@ def main():
         elif step == "tempers":
             tempers(faces)
         elif step == "takes":
-            act(faces, a.first, a.count)
+            act(faces, a.first, a.count, {(f, line) for f in faces for line, (_, mood) in script(f).items() if TEMPER[mood] in a.tempers.split(",")})
         elif step == "judge":
             judge(faces)
         elif step == "again":  # more takes of the lines without a good one

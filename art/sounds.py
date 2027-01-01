@@ -195,11 +195,18 @@ def slam(k, force=1.0):
                (0.003, cut(443289, THUDS[k % 4], 0.3, 45, 3000, 0.85, gain=0.5 * force)), (0.05, rattle(k, 0.13 * force)))
 
 
+def press(w, drive):
+    """Lifts what comes after the blow towards the blow."""
+    return np.tanh(w / np.abs(w).max() * drive)
+
+
 def bomb(k):
-    return mix((0, cut(774754, SLAPS[k % 5], 0.2, 70, gain=0.8)), (0, cut(666593, FISTS[k % 4], 0.6, 30, None, 0.78, gain=1.0)),
-               (0.004, cut(718357, 0.22, 0.9, 25, 1200, 0.62, gain=0.9)), (0.02, cut(487142, [2.04, 2.62, 3.27][k % 3], 1.1, 60, 5500, 0.9, gain=0.5, fade=0.85)),
+    return press(mix((0, cut(774754, SLAPS[k % 5], 0.2, 70, gain=0.8)), (0, cut(666593, FISTS[k % 4], 0.6, 30, None, 0.78, gain=1.0)),
+               (0.004, cut(718357, 0.22, 0.9, 25, 1200, 0.62, gain=0.9)), (0.02, cut(487142, [2.04, 2.62, 3.27][k % 3], 1.3, 50, 5500, 0.9, gain=0.75, fade=0.8)),
+               # the floor of the yard
+               (0.01, cut(666593, FISTS[(k + 1) % 4], 1.3, 25, 260, 0.42, gain=0.9, fade=0.9)),
                (0.09, rattle(k, 0.28)), (0.15, rattle(k + 1, 0.16)), (0.14, grains(k, 26, 0.6, 0.12)),
-               (0.05, cut(675851, [0.40, 2.77][k % 2], 0.7, 400, 7000, 0.9, gain=0.12, fade=0.9)))
+               (0.05, cut(675851, [0.40, 2.77][k % 2], 0.9, 400, 7000, 0.9, gain=0.16, fade=0.9))), 2.6)
 
 
 def tile(k, gain=1.0):
@@ -217,7 +224,7 @@ SOUNDS = {
     "slam": (-20, 0.2, [lambda k=k: slam(k) for k in range(5)]),
     "straight": (-23, 0.16, [lambda k=k: several(k, 5, 0.066) for k in range(3)]),
     "plate": (-20, 0.2, [lambda k=k: mix((0, several(k, 3, 0.02, 0.8)), (0.14, slam(k + 1))) for k in range(3)]),
-    "bomb": (-17.5, 0.3, [lambda k=k: bomb(k) for k in range(4)]),
+    "bomb": (-17.5, 0.4, [lambda k=k: bomb(k) for k in range(4)]),
     # below the rising wind and the gongs that src/audio/sounds.ts makes
     "flush": (-18, 0.3, [lambda k=k: mix((0, several(k, 5, 0.072, 0.6)), (0.4, bomb(k + 1))) for k in range(2)]),
     "kings": (-15.5, 0.35, [lambda: mix(*((j * 0.15, 0.35 * slam(j)) for j in range(4)), (0.62, 1.1 * bomb(2)), (0.9, rattle(3, 0.2)))]),

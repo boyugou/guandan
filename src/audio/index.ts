@@ -3,14 +3,13 @@
 import courtyardUrl from '../assets/courtyard.m4a?url';
 import soundsUrl from '../assets/sounds.m4a?url';
 import type { Move } from '../engine/engine';
-import { lineFor, lineOf, type Line } from './calls';
+import { lineOf, type Line } from './calls';
 import { Desk } from './desk';
 import { Qin } from './qin';
 import { COURTYARD, make, RECORDED, SOUNDS, type Sound } from './sounds';
 import { unwrap, type Cut, type Sprite } from './sprite';
 import { Voices, type Say } from './voice';
 
-export { callOf, lineOf } from './calls';
 export type { Line, Sound };
 
 const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => {
@@ -187,12 +186,6 @@ export const say = quietly((face: number, line: Line | Move, o: Say & { /** the 
 });
 /** Who sits at the table, so that the first word does not come late. */
 export const prepare = quietly((faces: readonly number[]) => voices.prepare(faces));
-
-/** In words, by the first of the eggs: until all callers use `say`. */
-export const speak = quietly((text: string, o?: Say) => {
-  const line = lineFor(text);
-  if (line) say(0, line, o);
-});
 
 export const music = quietly((on: boolean) => {
   tuneOn = on;
