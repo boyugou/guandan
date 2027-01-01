@@ -1,12 +1,15 @@
 // Keeps the whole game on the device, so that it opens without a connection. A new version is fetched while the old
 // one is being played, and waits until no window uses that any more or until the player asks for it.
-// scripts/web.mjs puts the four constants in front.
+// scripts/web.mjs puts the constants in front.
 declare const VERSION: string;
 declare const FILES: string[];
 /** Other places and the voices: they come after the first match can begin without a connection. */
 declare const LATER: string[];
 /** Those of them that come only when somebody asks for them, the places. Then they are kept as well. */
 declare const ASKED: string[];
+/** What there is in two sizes. A device keeps one of them, and its pages say which. */
+declare const SIZES: Record<Size, string[]>;
+type Size = 'phone' | 'large';
 declare const self: ServiceWorkerGlobalScope;
 export {};
 
@@ -16,11 +19,14 @@ const PREFIX = `guandan ${root} `;
 const NAME = PREFIX + VERSION;
 /** Servers that answer with Vary mean other headers, not other files. */
 const ANY = { ignoreVary: true };
+/** Under this name the size is written down, for the next version. */
+const SIZE = 'size';
 
 self.addEventListener('install', (e) => e.waitUntil(fetchAll()));
 self.addEventListener('activate', (e) => e.waitUntil(takeOver()));
 self.addEventListener('message', (e) => {
   if (e.data === 'take over') void self.skipWaiting();
+  if (e.data?.size) e.waitUntil(only(e.data.size).catch(() => {}));
   if (e.data?.rest) e.waitUntil((resting ??= rest(e.data.rest)));
 });
 self.addEventListener('fetch', (e) => {
@@ -32,7 +38,7 @@ self.addEventListener('fetch', (e) => {
     find(what).then((kept) => {
       // Something has emptied the store since. While there is a connection, it is filled again.
       if (!kept && FILES.includes(name)) e.waitUntil((filling ??= refill()));
-      if (kept || !LATER.includes(name)) return kept ?? fetch(what);
+      if (kept || !(LATER.includes(name) || SIZES.phone.includes(name) || SIZES.large.includes(name))) return kept ?? fetch(what);
       return fetch(what).then((came) => {
         const copy = came.ok && came.clone();
         if (copy) e.waitUntil(caches.open(NAME).then((cache) => cache.put(name, copy)));
@@ -47,13 +53,16 @@ let filling: Promise<void> | null = null;
 async function fetchAll() {
   const cache = await caches.open(NAME);
   // One after the other, for the game may be fetching something it needs sooner.
-  for (const file of FILES) {
+  // A version from before there were two sizes had the large ones.
+  const size = ((await (await caches.match(SIZE, ANY))?.text()) ?? ((await caches.keys()).some((name) => name.startsWith(PREFIX) && name !== NAME) ? 'large' : '')) as Size | '';
+  for (const file of [...(size ? SIZES[size] : []), ...FILES]) {
     // The name of a built file changes with its content, so any copy of it will do, also that of the version before.
     const built = file.startsWith('assets/');
     const copy = built && (await caches.match(file, ANY));
     if (copy) await cache.put(file, copy);
     else await cache.add(new Request(file, { cache: built ? 'force-cache' : 'reload' }));
   }
+  if (size) await cache.put(SIZE, new Response(size));
   // What is there of the rest would go with the version before.
   for (const file of LATER) {
     const copy = await caches.match(file, ANY);
@@ -64,6 +73,14 @@ async function fetchAll() {
   if (page.match(/assets\/[\w.-]+/g)?.every((file) => FILES.includes(file))) return;
   await cache.delete('./');
   throw new Error('This page belongs to another version');
+}
+
+/** Keeps what is in this size, and only then lets the other go. Said by every page, also when all is there. */
+async function only(size: Size) {
+  const cache = await caches.open(NAME);
+  await cache.put(SIZE, new Response(size));
+  for (const file of SIZES[size]) if (!(await cache.match(file, ANY))) await cache.add(new Request(file, { cache: 'force-cache' }));
+  for (const file of SIZES[size === 'phone' ? 'large' : 'phone']) await cache.delete(file, ANY);
 }
 
 /** One after the other, and again the next time if the connection breaks. Of what belongs to a language, only what belongs to this one. */

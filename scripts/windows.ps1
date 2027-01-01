@@ -35,7 +35,7 @@ New-Item "$folder/web" -ItemType Directory | Out-Null
 Get-ChildItem dist -File | Where-Object {
     $_.Name -eq 'index.html' -or $_.Extension -in '.webmanifest','.png','.svg'
 } | Copy-Item -Destination "$folder/web"
-Copy-Item dist/assets "$folder/web/assets" -Recurse -Exclude '*.map'
+Copy-Item dist/assets "$folder/web/assets" -Recurse -Exclude '*.map', '*-phone-*'
 
 # Encode the existing launcher artwork at the sizes used by Explorer and the taskbar.
 Add-Type -AssemblyName System.Drawing

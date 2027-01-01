@@ -13,6 +13,10 @@ const at = (path) => new URL('../' + path, import.meta.url);
 const worn = needed();
 const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(places|world|air)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
 
+/** The first place and the faces there are in two sizes, and a device keeps one of them: src/scene/sized.ts. */
+const phone = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /assets\/phone\//.test(f));
+const large = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /assets\/world\/(yard\.glb|faces\.webp)$/.test(f));
+
 /** Five megabytes each: a place is fetched when it is chosen. */
 const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(?!words)/.test(f));
 
@@ -50,13 +54,16 @@ export const web = () => ({
     const small = SMALL.filter((f) => existsSync(at('public/' + f)));
     // The page comes last: if the files it needs have gone from the server, it is not kept without them.
     const built = Object.keys(bundle).filter((id) => id.startsWith('assets/')).sort();
-    const files = [...small, ...built.filter((id) => !later(bundle[id])), './'];
+    const sizes = { phone: built.filter((id) => phone(bundle[id])), large: built.filter((id) => large(bundle[id])) };
+    if (!sizes.phone.length || sizes.phone.length !== sizes.large.length) throw new Error('phones and other screens need the same files, in two sizes');
+    const sized = [...sizes.phone, ...sizes.large];
+    const files = [...small, ...built.filter((id) => !later(bundle[id]) && !sized.includes(id)), './'];
     const rest = built.filter((id) => later(bundle[id]));
     const places = rest.filter((id) => asked(bundle[id]));
     const { code } = await transformWithOxc(readFileSync(at('src/sw.ts'), 'utf8'), 'sw.ts', { target: 'es2020' });
-    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(rest.join()).update(places.join()).update(code);
+    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(rest.join()).update(places.join()).update(sized.join()).update(code);
     for (const f of small) hash.update(readFileSync(at('public/' + f)));
     const version = hash.digest('hex').slice(0, 10);
-    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)},LATER=${JSON.stringify(rest)},ASKED=${JSON.stringify(places)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)},LATER=${JSON.stringify(rest)},ASKED=${JSON.stringify(places)},SIZES=${JSON.stringify(sizes)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
   },
 });

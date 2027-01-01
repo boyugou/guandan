@@ -10,6 +10,7 @@ const sent = (f) => (/\.(html|js|css|wasm|webmanifest|bin|glb|hdr)$/.test(f) ? g
 const sum = (files) => files.reduce((n, f) => n + sent(f), 0);
 const listed = (name) => JSON.parse(new RegExp(`${name}=(\\[.*?\\])`).exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1]).map((f) => (f === './' ? 'index.html' : f));
 const [kept, later, asked] = [listed('FILES'), listed('LATER'), listed('ASKED')];
+const sizes = JSON.parse(/SIZES=(\{.*?\})/.exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1]);
 const places = new Map();
 for (const f of asked) {
   const name = /([a-z]+)(-env)?-[\w-]{8}\.\w+$/.exec(f)[1];
@@ -27,8 +28,9 @@ const single = new URL('掼蛋.html', dist);
 
 const rows = [
   ['program, style and font', sum(code), 700],
-  ['until the table can be seen', sum(first), 15_000],
-  ['everything for a match without a connection', sum(kept), 32_000],
+  ['until the table can be seen', sum([...first, ...sizes.large]), 15_000],
+  ['the same on a phone', sum([...first, ...sizes.phone]), 7_000],
+  ['everything for a match without a connection', sum([...kept, ...sizes.large]), 32_000],
   ['the voices and the other hats, shells and so on, fetched later', sum(later.filter((f) => !asked.includes(f))), 18_000],
   [`${places.size} other places, each fetched when chosen: the largest, ${largest[0]}`, sum(largest[1]), 7_000],
   ['all of them, as in the apps', sum(asked), 48_000],

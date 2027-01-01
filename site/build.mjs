@@ -25,7 +25,7 @@ const bytes = (p) => (existsSync(path(p)) ? statSync(path(p)).size : 0);
 const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
 
 /** What a match without a connection needs, as the service worker lists it. */
-const offline = () => (existsSync(path('dist/sw.js')) ? JSON.parse(/FILES=(\[.*?\])/.exec(read('dist/sw.js'))[1]).reduce((n, f) => n + bytes('dist/' + (f === './' ? 'index.html' : f)), 0) : 28e6);
+const offline = () => (existsSync(path('dist/sw.js')) ? JSON.parse(/FILES=(\[.*?\])/.exec(read('dist/sw.js'))[1]).concat(JSON.parse(/SIZES=(\{.*?\})/.exec(read('dist/sw.js'))[1]).large).reduce((n, f) => n + bytes('dist/' + (f === './' ? 'index.html' : f)), 0) : 28e6);
 
 /** The other languages of the site: their words, and the documents that are written in them. */
 const LANGS = { en: { name: 'English', html: 'en', words: en } };
