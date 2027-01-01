@@ -142,6 +142,16 @@ async function agrees(r, p) {
     return s?.look && k?.game && same(s.look.hand, looks(k)[s.me].hand);
   }, `${p.name} has the hand that is theirs`);
 }
+/** What a guest types is read at the table of the host. */
+async function writes(r, p) {
+  const words = `听得见吗，<i>${p.name}</i>`;
+  await p.page.evaluate(() => document.querySelector('.talk-button').click());
+  await press(p, '写一句');
+  await p.page.locator('.writer input').fill(words);
+  await p.page.keyboard.press('Enter');
+  for (const q of r.people) await until(() => q.page.evaluate((w) => [...document.querySelectorAll('.says.typed, .bubble.typed')].some((x) => x.textContent === w), words), `${q.name} reads what ${p.name} has typed`);
+  say(true, 'what a guest types is read by everybody');
+}
 /** What the brokers have seen is noise, and nobody got a scene of another seat. */
 async function secrets(r) {
   const all = r.brokers.flatMap((b) => b.log);
@@ -182,6 +192,7 @@ const T = {
     say(true, 'both guests are connected directly');
     await r.begin();
     await agrees(r, b);
+    await writes(r, b);
     await pause(3000);
     const before = r.brokers.map((x) => x.log.length).reduce((m, n) => m + n);
     await play(r.people);
@@ -194,6 +205,7 @@ const T = {
     const r = await room({ direct: false });
     const b = await r.join('小丁');
     await r.begin();
+    await writes(r, b);
     await play(r.people);
     say(!(await open(b)) && (await over(b)), 'a round over the brokers alone');
     const n = r.brokers.map((x) => x.log.length);
