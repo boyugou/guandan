@@ -12,8 +12,9 @@ export const en = {
   '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。': 'How Guandan saves games and which services handle online invitations.', '掼蛋：别人的作品': 'Guandan: work of others',
 
   // ---- the front page ----
-  '掼蛋：和机器人打，和朋友打': 'Guandan: play against robots or with friends',
-  '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。': 'Guandan, the Chinese card game for four, right in your browser. Play three robots or share a link to play with friends. No account, no ads.',
+  '掼蛋 · 打开网页，和朋友开一桌': 'Guandan · Play the Chinese card game online',
+  '四个人，两副牌，从 2 打到 A。发个链接约朋友，缺几个人就补几个机器人。也能下载到本机，离线练牌。不用注册，没有广告。': 'Play Guandan in your browser. Invite friends with a link and let bots fill the empty seats. Download the game to play offline. No account or ads.',
+  '老秦、豆豆和九爷围着两张大牌，一张写着掼，一张写着蛋。': 'Old Qin, Doudou, and Grandpa Jiu gather around two oversized cards that spell GUAN DAN.',
   '牌桌上立着两张大牌：掼、蛋': 'Two big cards stand on the table: GUAN and DAN',
   '掼蛋：': 'Guandan: ', '四个人，两副牌，<br>从 2 打到 A': 'Four players, two decks,<br>from the 2 to the ace',
   '玩': 'PLAY', '打开网页就开局，不用注册': 'In your browser, no sign-up',

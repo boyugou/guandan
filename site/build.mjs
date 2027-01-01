@@ -46,9 +46,14 @@ function page({ title, description, body, up, here, kind }) {
 <link rel="canonical" href="${site}${here}">
 ${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) => [l.html, `${id}/`]), ['x-default', '']].map(([html, to]) => `<link rel="alternate" hreflang="${html}" href="${site}${to}${here}">`).join('\n') : ''}
 <meta property="og:title" content="${title}">
+<meta property="og:type" content="website">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${site}${here}">
-<meta property="og:image" content="${site}end-small.webp">
+<meta property="og:image" content="${site}share.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="老秦、豆豆和九爷围着两张大牌，一张写着掼，一张写着蛋。">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${up}play/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="${up}display.woff2">
@@ -82,7 +87,7 @@ const plain = (file) => read(file).replace(/\]\(licenses\//g, '](./').replace(/\
 const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋：和机器人打，和朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋 · 打开网页，和朋友开一桌', description: '四个人，两副牌，从 2 打到 A。发个链接约朋友，缺几个人就补几个机器人。也能下载到本机，离线练牌。不用注册，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
@@ -107,7 +112,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
     files.set(`${id}/${p}index.html`, moved
       .replace('<html lang="zh-CN">', `<html lang="${html}">`)
       .replace(/(rel="canonical" href="|og:url" content=")[^"]*/g, `$1${site}${id}/${p}`)
-      .replace(`${site}end-small.webp`, existsSync(path(`site/pictures/${id}/end-small.webp`)) ? `${site}${id}/end-small.webp` : `${site}end-small.webp`)
+      .replace(`${site}share.jpg`, existsSync(path(`site/pictures/${id}/share.jpg`)) ? `${site}${id}/share.jpg` : `${site}share.jpg`)
       .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
   }
   if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
