@@ -91,7 +91,7 @@ export const en: Words = {
   '网上': 'Online', '同一个 Wi-Fi': 'Same Wi-Fi', '朋友在别处？开个网上的链接': 'Friends elsewhere? Get a link for the web',
   '扫一扫，或者把链接发给朋友，点开就能进来。这一页要开着。': 'Scan this, or send the link: one tap and they’re in. Keep this page open.',
   '正在开门，稍等一下。': 'Opening the door, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
-  '发给朋友': 'Send to a friend', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'Come and play Guandan, we’re one short.',
+  '发给朋友': 'Send to a friend', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the table’s page, and just wait here.',
   '关话筒': 'Mute microphone', '开话筒，和朋友说话': 'Turn on microphone and talk', '听{name}说话': 'Hear {name}', '不听{name}说话': 'Mute {name}',
@@ -121,9 +121,16 @@ export const en: Words = {
   // ---- settings ----
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '离开，下回接着打': 'Save and leave', '不打了，回去换座位': 'Back to the seats',
   '地方': 'Place', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
+  '大小王': 'Jokers',
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '说话': 'Voices', '不说': 'Off', '少说点': 'Few', '有说有笑': 'Chatty', '琴声': 'Music',
   '机器人出牌': 'Robot speed', '慢': 'Slow', '快': 'Fast', '要不起时': 'Nothing to play', '自己点': 'Ask me', '自动不出': 'Auto-pass',
   '手牌': 'Card size', '大一些': 'Larger', '画面': 'Table', '实景': 'Real', '简洁': 'Simple', '语言': 'Language',
   '有新版本，换上': 'Update to the new version', '没有账号，没有广告，什么都不收集。': 'No account, no ads, nothing collected.',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
+
+  // ---- looking back, and typing ----
+  '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Only the last trick can be reviewed', '出过的牌不能翻看': 'Played cards cannot be reviewed',
+  '打字聊天': 'Typed chat', '不打字聊天': 'No typed chat', '写一句…': 'Write something…', '房主关掉了打字': 'The host has turned typing off', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
+  '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'Nobody has said anything yet', '写给大家': 'Message to everyone', '写给大家，最多 {n} 个字': 'To everyone, up to {n} characters',
+  '发送': 'Send', '不写了': 'Stop writing', '说得太快了，歇一下': 'Too fast. Take a breath', '轮到你出牌了': 'Your turn to play',
 };

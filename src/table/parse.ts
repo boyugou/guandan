@@ -32,6 +32,8 @@ export function parseAsk(text: string): Ask | null {
       return typeof a.on === 'boolean' ? { do: 'auto', on: a.on } : null;
     case 'say':
       return whole(a.what, 64) ? { do: 'say', what: a.what } : null;
+    case 'write':
+      return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
     case 'hint':
     case 'ready':
     case 'bye':
@@ -65,7 +67,7 @@ function isLook(l: unknown): boolean {
   return (
     some(l) && seat(l.me) && seat(l.current) && whole(l.phase, 8) && whole(l.level, 13) && whole(l.round, 1e6) && list(l.hand, 54, card) &&
     list(l.left, 4, maybe((n) => whole(n, 55))) && (l.left as unknown[]).length === 4 && list(l.levels, 2, (n) => whole(n, 13)) && (l.levels as unknown[]).length === 2 &&
-    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, 4, seat) && list(l.out, 15, (n) => whole(n, 9)) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
+    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, 4, seat) && maybe((o) => list(o, 15, (n) => whole(n, 9)))(l.out) && maybe((n) => whole(n, 2000))(l.gone) && maybe((n) => whole(n, 1000))(l.goneTricks) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
     list(l.log, 2000, (x) => some(x) && seat(x.p) && move(x.m)) && list(l.tribute, 8, (g) => some(g) && seat(g.from) && seat(g.to) && card(g.card)) &&
     Array.isArray(l.rules) && maybe(move)(l.last) && maybe((g) => list(g, 54, card))(l.give) && maybe((r) => list(r, 4, (h) => list(h, 54, card)))(l.rest) && maybe((r) => some(r) && list(r.order, 4, seat) && Array.isArray(r.before) && Array.isArray(r.after))(l.result)
   );
@@ -94,6 +96,8 @@ export function parseTell(text: string): Tell | null {
       return list(t.moves, 500, move) && whole(t.turn, 2 ** 31) ? (t as Tell) : null;
     case 'say':
       return seat(t.seat) ? (t as Tell) : null;
+    case 'write':
+      return seat(t.seat) && typeof t.text === 'string' && t.text.length <= 500 ? { at: 'write', seat: t.seat as Seat, text: t.text } : null;
     case 'here':
     case 'no':
       return t as Tell;

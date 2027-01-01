@@ -14,9 +14,11 @@ A ROOM ON THE LOCAL NETWORK. No second Apple device is needed, a browser will do
 4. Back in the app, press the red button DEAL. Robots take the seats that are left.
 On an iPhone or iPad keep the app in front: the system pauses it in the background. When it is back, the guests reconnect by themselves.
 
-WHAT THE LOCAL NETWORK IS FOR. While a room is open, and only then, the app is a small web server for the devices on the same network. It gives them the pages of the game, which are inside the app, and carries the moves. It answers only private addresses and never connects to the internet. Players can send each other preset phrases. There is no free-form chat and no matchmaking.
+A ROOM OVER THE INTERNET (optional). In an open room, “Friends elsewhere? Get a link for the web” makes a link that works from any network. The devices find each other through public MQTT relays and STUN servers and then connect directly with WebRTC. If that fails the relays carry the game, encrypted end to end. We run no server.
 
-THE APP IS THE WHOLE GAME. Its rules and the robots are inside the app. It loads nothing from a website. No data is collected.
+WHAT THE LOCAL NETWORK IS FOR. While a room is open, and only then, the app is a small web server for the devices on the same network. It gives them the pages of the game, which are inside the app, and carries the moves. It answers only private addresses. Players can send each other preset phrases. There is no free-form chat and no matchmaking.
+
+THE APP IS THE WHOLE GAME. Its rules and the robots are inside the app. It loads nothing from a website. We collect no data.
 
 中文：单人点“和机器人打”。联机点“开房间，和朋友打”，在连着同一个 Wi-Fi 的电脑或手机上，用浏览器打开显示的链接即可入座，不需要第二台苹果设备。
 ```
