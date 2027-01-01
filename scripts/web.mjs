@@ -3,13 +3,15 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { transformWithOxc } from 'vite';
+import { needed } from './parts.mjs';
 
 /** The files of public/ that an open page asks for. The larger icons are only fetched when installing. */
 const SMALL = [...readdirSync(new URL('../public', import.meta.url)).filter((f) => f.endsWith('.webmanifest')), 'favicon.svg'];
 const at = (path) => new URL('../' + path, import.meta.url);
 
 /** What the first match does without. It is fetched when somebody wants it, or when everything else is there. */
-const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|(places|world|air)\/(?!yard|eggs|faces|leaves)/.test(f));
+const worn = needed();
+const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(places|world|air)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
 
 /** Five megabytes each: a place is fetched when it is chosen. */
 const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(?!words)/.test(f));

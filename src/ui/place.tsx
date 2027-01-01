@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import { stage } from './stage';
 import { each, t } from '../lang';
-import { outfit, setOf, type Dressed } from '../looks';
+import { lookOf, outfit, setOf, type Dressed } from '../looks';
 
 export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train' | 'stove';
 /** The single file has to stay small enough to be sent around: see scripts/single.mjs. */
@@ -18,7 +18,7 @@ export const onWay = signal<{ id: PlaceId; share: number } | null>(null);
 export const missed = signal<PlaceId | null>(null);
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
-const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });
+const eggs = import.meta.glob<string>('../assets/eggs/[0-7].webp', { eager: true, query: '?url', import: 'default' });
 /** A small picture by which it is chosen. */
 export const thumb = (id: PlaceId) => place(`thumb-${id}`);
 const place = (name: string) => files[`../assets/places/${name}.webp`] ?? '';
@@ -29,9 +29,10 @@ const layer = (name: string) => layers[`../assets/looks/${name}.webp`] ?? '';
 const OVER = ['b', 'f', 'g', 'n', 'h', 'e'] as const;
 /** The pictures of an egg, one over the other. Each of the eight is a single one. */
 export function portrait(who: Dressed, mood?: 'gold' | 'cracked'): string[] {
-  const o = outfit(who), set = setOf(who);
-  const all = set >= 0 && mood !== 'gold' ? [egg(set)] : [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
-  return mood === 'cracked' ? [...all, layer('cracked')] : all;
+  const shown = { face: who.face, look: lookOf(who) };
+  const o = outfit(shown), set = setOf(shown);
+  if (set >= 0 && !mood) return [egg(set)];
+  return [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...(mood === 'cracked' ? [layer('cracked')] : []), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
 }
 import back from '../assets/back.webp?url';
 export const BACK = `url(${back})`;
