@@ -64,13 +64,14 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
   const local = (q) => ip(q).startsWith('127.') || ip(q) === '::1';
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: LONGEST, perMessageDeflate: false });
+  const desk = new WebSocketServer({ noServer: true, maxPayload: 2 ** 26 });
   server.on('upgrade', (q, socket, rest) => {
     socket.on('error', () => {});
     const no = (status) => socket.end(`HTTP/1.1 ${status} No\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     const path = q.url.split('?')[0], origin = q.headers.origin?.toLowerCase(), at = q.headers.host?.toLowerCase();
     if (path === '/host') {
       if (!local(q) || (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) return no(403);
-      return sockets.handleUpgrade(q, socket, rest, lead);
+      return desk.handleUpgrade(q, socket, rest, lead);
     }
     if (path !== '/ws') return no(404);
     if (!near(ip(q)) && !local(q)) return no(403);
@@ -150,7 +151,7 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
   await new Promise((done, failed) => server.once('error', failed).listen(port, done));
   const close = () => {
     clearInterval(clock);
-    for (const line of sockets.clients) line.terminate();
+    for (const line of [...sockets.clients, ...desk.clients]) line.terminate();
     server.closeAllConnections();
     return new Promise((done) => server.close(() => done()));
   };

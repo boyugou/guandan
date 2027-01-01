@@ -49,7 +49,6 @@ save('public/favicon.svg', Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" 
 // The window that the downloaded app comes in, in twice its points: card stock, on which the Finder writes its names.
 await page.setViewportSize({ width: 1280, height: 856 });
 await page.setContent(`<style>*{margin:0}body{background:#f8f3e6}svg{display:block}</style><svg width="1280" height="856" viewBox="0 0 640 428">
-  <rect x="14.5" y="14.5" width="611" height="399" rx="10" fill="none" stroke="#1d1a17" stroke-opacity=".28"/>
   <path d="M284 176h70m-18-18 18 18-18 18" fill="none" stroke="#c8321f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="320" y="338" text-anchor="middle" fill="#1d1a17" font-size="18" font-family="Songti SC" font-weight="700">把掼蛋拖到“应用程序”里</text></svg>`);
 save('apple/disk.jpg', await page.screenshot({ type: 'jpeg', quality: 90 }));
