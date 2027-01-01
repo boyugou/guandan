@@ -315,5 +315,26 @@ for (const [what, script] of [
   await page.waitForSelector('.hand .card');
   await close(page);
 }
+{
+  // a picture in which nothing moves is not drawn sixty times a second, and the choice of what it may cost does something
+  const page = await table({ deviceScaleFactor: 3, pace: 1 });
+  await mine(page);
+  await page.waitForTimeout(3000);
+  const calm = await stage(page, (s) => new Promise((ok) => {
+    const { render } = s.renderer;
+    let n = 0;
+    s.renderer.render = function (...a) { n++; return render.apply(this, a); };
+    setTimeout(() => ((s.renderer.render = render), ok(n / 2)), 2000);
+  }));
+  must(calm > 1 && calm < 32, 'at rest few pictures are drawn');
+  const wide = () => stage(page, (s) => s.canvas.width);
+  const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
+  await press(page, '菜单');
+  const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
+  must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
+  await choose('自动');
+  await shoot(page, 'picture');
+  await close(page);
+}
 done('what was wrong once');
 await b.close();
