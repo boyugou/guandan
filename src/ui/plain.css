@@ -83,13 +83,15 @@
 .plain .tools { background: none; box-shadow: none; overflow: visible; color: var(--ivory); } .plain .tools .icon-button { color: inherit; border: 0; border-radius: 50%; } .plain .icon-button.on { background: var(--ivory); color: #7a1c10; } .plain .tools .icon-button:active { background: #f8f3e626; }
 .plain .counter { --stock: #3d0c06; background: #3d0c06; color: var(--ivory); border-radius: calc(8px * var(--u)); } .plain .counter .lead { background: var(--yolk); color: #47140a; } .plain .counter .lead small { color: inherit; } .plain .counter span + span { border-color: #f8f3e61a; }
 
+.plain .levels .nth { color: inherit; padding: 0; }
+
 /* ---- what one can press ---- */
-.plain .acts .button, .plain .home .button, .plain .room .button, .peek.peek { --lie: none; --lift: none; border-radius: 40px; background: #3d0c06a6; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
+.plain .acts .button, .plain .home .button, .plain .room .button, .peek.peek { --lie: none; --lift: none; border-radius: 40px; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .acts .button.main, .plain .home .button.main, .plain .room .button.main, .peek.peek { background: var(--yolk); color: #47140a; box-shadow: inset 0 calc(-3px * var(--u)) 0 #e0940f, 0 3px 10px #2a070359; }
-.plain .playing .button.main:disabled, .plain .playing .button.main.weak { background: #3d0c0680; color: #f8f3e680; box-shadow: inset 0 0 0 1.5px #f8f3e626; }
+.plain .playing .button.main:disabled, .plain .playing .button.main.weak { background: #571710; color: #f8f3e68c; box-shadow: inset 0 0 0 1.5px #f8f3e626; }
 .plain .playing > .button, .plain .readings .button { animation: ready .38s backwards var(--spring); } .plain .playing > .button:nth-child(2) { animation-delay: .04s; } .plain .playing > .button:nth-child(3) { animation-delay: .08s; } @keyframes ready { from { opacity: 0; transform: scale(.6); } }
 .plain .playing .button { min-width: calc(92px * var(--u)); font-size: 1.6em; } .plain .playing .button.main { min-width: calc(116px * var(--u)); } .plain .playing .button.quiet { min-width: 0; font-size: 1em; }
-.plain .acts .talk-button { border-radius: 50%; background: #3d0c06a6; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
+.plain .acts .talk-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .button:active:not(:disabled) { transform: scale(.94); } .plain .button:focus-visible, .plain .icon-button:focus-visible { outline-color: var(--ivory); }
 .plain .note { background: none; box-shadow: none; color: var(--ivory); font: 400 1.45em/1.2 var(--display); padding: calc(6px * var(--u)) 0; }
 .relay { position: absolute; z-index: 7; left: 50%; top: 34%; translate: -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s both; pointer-events: none; white-space: nowrap; }
@@ -142,7 +144,7 @@
 .plain .ways .slip { font: 400 1.9em/1.25 var(--display); text-shadow: none; } .plain .coming { text-shadow: none; }
 
 /* ---- the seats ---- */
-.cloth { display: none; } .plain .cloth { position: absolute; z-index: 0; inset: 17% 20% 20%; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #f8f3e62e; } .plain .cloth b { font: 400 calc(64px * var(--u))/1 var(--display); color: #f8f3e61f; white-space: nowrap; }
+.cloth { display: none; } .plain .places { margin-left: calc(74px * var(--u)); } .plain .cloth { position: absolute; z-index: 0; inset: 17% 14% 20%; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #f8f3e62e; } .plain .cloth b { font: 400 calc(64px * var(--u))/1 var(--display); color: #f8f3e61f; white-space: nowrap; }
 .plain .room > header { background: none; box-shadow: none; color: var(--ivory); } .plain .room > header * { border: 0; color: inherit; }
 .plain .sitter { flex-direction: column; height: auto; padding: 0; background: none; box-shadow: none; color: var(--ivory); text-align: center; gap: calc(3px * var(--u)); } .plain .sitter .egg { width: calc(82px * var(--u) + var(--x) * .1); height: calc(82px * var(--u) + var(--x) * .1); margin: 0; transition: transform .4s var(--spring); }
 .plain .sitter > span:last-child { display: flex; align-items: baseline; gap: .45em; line-height: 1.3; padding: 0 calc(10px * var(--u)); border-radius: 20px; white-space: nowrap; } .plain .sitter small { color: inherit; opacity: .75; } .plain .sitter small:empty { display: none; } .plain .ours .sitter > span:last-child b { color: var(--yolk); }

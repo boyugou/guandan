@@ -47,7 +47,7 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number }
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number }
 export function plan(hand: number, counter: boolean): Plan {
   const { w, h } = stage.value;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
@@ -60,7 +60,10 @@ export function plan(hand: number, counter: boolean): Plan {
   const y = Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
   const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - free) / 2 - cw * 0.45));
-  return { u, egg, cw, off, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], [w - x, y + (counter ? 30 * u : 0)], [w / 2, top], [x, y]] };
+  // the counter lies over the one on the right, who makes room for it
+  const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u)) : egg;
+  const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
+  return { u, egg, small, cw, off, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
 }
 
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
@@ -144,7 +147,7 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off } }: { scene: S
   );
 }
 
-export function Player({ scene, look, seat, plan: { at: spots, egg, pile } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
+export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
   const who = scene.seats[seat];
   const at = around(seat, look.me);
   const place = look.finished.indexOf(seat);
@@ -158,7 +161,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, pile } }: { 
   const rest = look.rest && !playing ? [...look.rest[seat]].reverse() : [];
   const dealt = playing && !look.log.length && !look.tribute.length && !look.anti;
   return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${egg * (at === 2 ? 0.84 : 1)}px` }}>
+    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${at === 1 ? small : egg * (at === 2 ? 0.84 : 1)}px` }}>
       <div class="portrait"><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{PLACES[place]}</span>}
       {at !== 0 && playing && place < 0 && (
