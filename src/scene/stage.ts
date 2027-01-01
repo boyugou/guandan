@@ -134,7 +134,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek()), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek()), loadEggs(), s.world.enter(place, s.scene).catch(() => s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {
@@ -164,8 +164,12 @@ export class Stage {
     this.canvas.remove();
   }
 
-  async enter(place: string) {
-    await this.world.enter(place, this.scene);
+  /** `tell` hears how much of it has arrived. Fails where it cannot be had, and then one stays where one was. */
+  async enter(place: string, tell?: (share: number) => void) {
+    await this.world.enter(place, this.scene, tell);
+  }
+  get place() {
+    return this.world.shown;
   }
 
   // ---- size and camera ----

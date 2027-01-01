@@ -162,7 +162,7 @@ function snow(count: number): THREE.Points {
       // a flake of 4 to 9 mm, and wider by what the lens makes of it
       float size = mix(.42, .9, fract(kind * 7.3)) + .55 * (1. - position.z);
       gl_PointSize = max(1.5, size * projectionMatrix[1][1] * px / -e.z);
-      a = mix(.85, .30, 1. - position.z) * (.6 + .4 * kind); }`,
+      a = mix(.95, .42, 1. - position.z) * (.6 + .4 * kind); }`,
     fragmentShader: /* glsl */ `varying float a; void main() {
       float d = length(gl_PointCoord - .5) * 2.;
       gl_FragColor = vec4(vec3(.86, .92, 1.05), a * smoothstep(1., .45, d));${END}}`,
@@ -194,12 +194,57 @@ function flicker(at: [number, number, number], wide: number, high: number, color
 
 /** A yard in the snow at the blue hour, and a stove that is hot. */
 function stove(model: THREE.Object3D): Life {
-  model.add(snow(620), steam([33, 21, -22], 8, 20, 0.55), steam([-15, 4, -27.5], 6, 11, 0.4),
+  model.add(snow(900), steam([33, 21, -22], 9, 22, 0.8), steam([-15, 4, -27.5], 7, 12, 0.6),
     flicker([35, 0.12, -14.5], 24, 20, 0xff5a18, 0.55), flicker([34.9, 5.4, -16.2], 11, 9, 0xff4a10, 0.85, false));
   return follow(model, -40, 0.62);
 }
 
-const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { train, stove };
+/**
+ * A street of stalls after a shower. Three signs are a picture of their own, in the same place as the street: one
+ * stands, one buzzes, one goes on and off.
+ */
+function market(model: THREE.Object3D, scale: number): Life {
+  const { neon } = layers(model, scale);
+  const sky = model.getObjectByName('sky') as THREE.Mesh;
+  const signs = new THREE.Mesh(sky.geometry, new THREE.ShaderMaterial({
+    uniforms: { time, map: { value: neon.map }, light: { value: neon.light } },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float time, light; varying vec2 v; ${NOISE}
+      void main() {
+        float beat = noise(vec2(floor(time * 18.), 1.));
+        float buzz = 1. - step(.80, noise(vec2(time * .7, 5.))) * step(.45, beat) * .8;
+        float slow = smoothstep(.0, .08, sin(time * 1.3) + .55);
+        float on = v.x < .5 ? 1. : v.x < .625 ? .12 + .88 * slow : buzz;
+        gl_FragColor = vec4(texture2D(map, v).rgb * light * on, 1.);${END}}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  signs.position.z = 0.5;
+  signs.renderOrder = 1;
+  sky.add(signs);
+  // lamps of scooters that pass behind the tables, far out of focus
+  const lamps = new THREE.Mesh(new THREE.PlaneGeometry(420, 40), new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform float time; varying vec2 v;
+      float disc(vec2 p, float r) { return smoothstep(r, r * .72, length(p)); }
+      void main() {
+        vec2 p = (v - .5) * vec2(420., 40.);
+        vec3 c = vec3(0.);
+        for (int i = 0; i < 3; i++) {
+          float k = float(i), way = i == 1 ? -1. : 1.;
+          float x = way * (mod(time * (26. + 7. * k) + k * 260., 760.) - 380.), y = -4. - 5. * k + .5 * sin(time * 5. + k);
+          c += vec3(1., .86, .62) * disc(p - vec2(x, y), 3.1) * .5 + vec3(1., .05, .03) * disc(p - vec2(x - way * 15., y + .8), 2.) * .55;
+        }
+        gl_FragColor = vec4(c, 1.);${END}}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  lamps.position.set(0, -52, 1);
+  sky.add(lamps);
+  model.add(steam([16, 7, -28], 15, 20, 0.5, 0xffe2cc), steam([-52, -12, -120], 44, 75, 0.34, 0xffb9c8), steam([64, -12, -125], 50, 80, 0.3, 0xffd9a8));
+  return follow(model, -40, 0.5);
+}
+
+const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { train, stove, market };
 /** Gives a place what moves in it. */
 export function enliven(place: string, model: THREE.Object3D, scale: number): Life | null {
   leaves.uDrift.value.set(0, 0, 0);

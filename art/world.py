@@ -484,7 +484,7 @@ def elsewhere(name):
     return lambda: __import__(name).place()
 
 
-WORLDS = {"yard": yard, "lamp": lamp, "feast": feast, "lake": lake, **{k: elsewhere(k) for k in ("train", "stove")}}
+WORLDS = {"yard": yard, "lamp": lamp, "feast": feast, "lake": lake, **{k: elsewhere(k) for k in ("train", "stove", "market")}}
 
 
 # ---------------------------------------------------------------- looking

@@ -12,6 +12,9 @@ import { Voices, type Say } from './voice';
 
 export type { Line, Sound };
 
+/** One for each place, made by art/air.py; the courtyard's is older. */
+const airs = import.meta.glob<string>('../assets/air/*.m4a', { eager: true, query: '?url', import: 'default' });
+
 const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => {
   try { f(...a); } catch { /* silence */ }
 };
@@ -72,7 +75,7 @@ function open() {
   desk.effects.gain.value = volume.effects ** 2;
   desk.music.gain.value = tuneOn ? volume.music ** 2 : 0;
   desk.voice.gain.value = volume.voice ** 2;
-  yard = null;
+  air = null;
   outside();
 }
 
@@ -192,25 +195,36 @@ export const music = quietly((on: boolean) => {
   settle();
 });
 
-let yardOn = false;
-/** The courtyard: leaves, birds, people far away. It goes with the volume of the effects. */
-export const ambience = quietly((on: boolean) => {
-  yardOn = on;
+let place = '';
+/** What is heard around the table, without an end, and no words in it. It goes with the volume of the effects. '' is silence. */
+export const ambience = quietly((where: string) => {
+  place = where;
   outside();
 });
-let yard: AudioBufferSourceNode | 'coming' | null = null;
+/** What is heard now or is being fetched, and how it is taken away again. */
+let air: { place: string; gain: GainNode; source?: AudioBufferSourceNode } | null = null;
 function outside() {
   if (!ctx || !desk) return;
-  const on = yardOn && volume.effects > 0;
+  const on = !!place && volume.effects > 0;
   desk.ambience.gain.setTargetAtTime(on ? volume.effects ** 2 : 0, ctx.currentTime, 0.8);
-  if (!on || yard) return;
-  const mine = desk;
-  yard = 'coming';
-  unwrap(courtyardUrl, 2, 44100).then(({ buffer, zero }) => {
-    if (desk !== mine) return;
+  if (!on || air?.place === place) return;
+  const old = air;
+  if (old) {
+    old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
+    old.source?.stop(ctx.currentTime + 3);
+    setTimeout(() => old.gain.disconnect(), 3200);
+  }
+  const url = place === 'yard' ? courtyardUrl : airs[`../assets/air/${place}.m4a`];
+  const mine = { place, gain: new GainNode(ctx, { gain: 0 }) } as NonNullable<typeof air>;
+  const { ambience: bus, ctx: now } = desk;
+  air = mine;
+  if (!url) return;
+  unwrap(url, 2, 44100).then(({ buffer, zero }) => {
+    if (air !== mine) return;
     const loopStart = zero + COURTYARD[0];
-    yard = new AudioBufferSourceNode(mine.ctx, { buffer, loop: true, loopStart, loopEnd: loopStart + COURTYARD[1] });
-    yard.connect(mine.ambience);
-    yard.start(0, loopStart + Math.random() * COURTYARD[1]);
-  }).catch(() => { if (desk === mine) yard = null; });
+    mine.source = new AudioBufferSourceNode(now, { buffer, loop: true, loopStart, loopEnd: loopStart + COURTYARD[1] });
+    mine.source.connect(mine.gain).connect(bus);
+    mine.gain.gain.setTargetAtTime(1, now.currentTime, 0.8);
+    mine.source.start(0, loopStart + Math.random() * COURTYARD[1]);
+  }).catch(() => { if (air === mine) air = null; });
 }

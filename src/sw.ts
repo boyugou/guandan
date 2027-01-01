@@ -1,10 +1,12 @@
 // Keeps the whole game on the device, so that it opens without a connection. A new version is fetched while the old
 // one is being played, and waits until no window uses that any more or until the player asks for it.
-// scripts/web.mjs puts the three constants in front.
+// scripts/web.mjs puts the four constants in front.
 declare const VERSION: string;
 declare const FILES: string[];
 /** Other places and the voices: they come after the first match can begin without a connection. */
 declare const LATER: string[];
+/** Those of them that come only when somebody asks for them, the places. Then they are kept as well. */
+declare const ASKED: string[];
 declare const self: ServiceWorkerGlobalScope;
 export {};
 
@@ -68,7 +70,7 @@ async function fetchAll() {
 async function rest() {
   const cache = await caches.open(NAME);
   try {
-    for (const file of LATER) if (!(await find(file))) await cache.add(file);
+    for (const file of LATER) if (!ASKED.includes(file) && !(await find(file))) await cache.add(file);
   } catch {
     // no connection, or no room
   }

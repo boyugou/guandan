@@ -4,7 +4,7 @@ import { update } from '../pwa';
 import { LANGS, t, type Lang } from '../lang';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
-import { PLACES_, thumb } from './place';
+import { coming, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation, RulesForm } from './room';
 import { canHost, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
@@ -36,8 +36,10 @@ export function Settings() {
             {PLACES_.map(([id, name]) => (
               <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
                 <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
+                {coming.value?.id === id && <i style={{ '--p': coming.value.share }} role="progressbar" aria-label={t('正在过去')} />}
               </button>
             ))}
+            {missed.value && <p role="status">{t('“{name}”还没下载过，连上网再去。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
           </div>
         )}
         {!s && <NameField />}
@@ -45,6 +47,7 @@ export function Settings() {
         <Choice label={p.lang === 'en' ? 'Language' : `${t('语言')} Language`} value={p.lang} options={Object.entries(LANGS).map(([id, l]) => [id as Lang, l.name])} onChange={(lang) => prefer({ lang })} />
         <Choice label={t('声音')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} />
         <Choice label={t('说话')} value={p.voice} options={[[0, t('不说')], [1, t('少说点')], [2, t('有说有笑')]]} onChange={(voice) => prefer({ voice })} />
+        <Choice label={t('周围的声音')} value={p.air} options={[[false, t('关')], [true, t('开')]]} onChange={(air) => prefer({ air })} />
         <Choice label={t('琴声')} value={p.music} options={[[false, t('关')], [true, t('开')]]} onChange={(music) => prefer({ music })} />
         <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />

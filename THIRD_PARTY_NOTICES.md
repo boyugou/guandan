@@ -50,9 +50,9 @@
 
 ## Freesound 上的录音
 
-- 来源：<https://freesound.org>，编号和作者逐条列在 [art/sounds.py](art/sounds.py)
+- 来源：<https://freesound.org>，编号和作者逐条列在 [art/sounds.py](art/sounds.py) 和 [art/air.py](art/air.py)
 - 许可：CC0 1.0（公有领域）
-- 用了什么：牌、木头、茶碗、瓜子、蛋壳的声音和院子里的环境声（`src/assets/sounds.m4a`、`src/assets/courtyard.m4a`），剪辑混合过
+- 用了什么：牌、木头、茶碗、瓜子、蛋壳的声音和院子里的环境声（`src/assets/sounds.m4a`、`src/assets/courtyard.m4a`），还有别的地方的环境声（`src/assets/air/`），剪辑混合过
 
 ## 站酷庆科黄油体
 

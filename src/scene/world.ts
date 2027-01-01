@@ -26,11 +26,11 @@ interface Notes {
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
-const load = async (name: string) => {
+const load = async (name: string, tell?: (share: number) => void) => {
   const part = name === 'eggs.glb' ? 'eggs' : 'place';
   const l = new GLTFLoader();
   l.setMeshoptDecoder(MeshoptDecoder);
-  const model = await l.loadAsync(file(name), arriving(part));
+  const model = await l.loadAsync(file(name), (e) => (arriving(part)(e), e.total > 0 && tell?.(e.loaded / e.total)));
   arrive(part);
   return model;
 };
@@ -160,6 +160,8 @@ export class World {
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
   private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
   private place = '';
+  /** The place one sees, while the next may still be on its way. */
+  shown = '';
   private life: Life | null = null;
   private around: THREE.WebGLRenderTarget | null = null;
   exposure = 1;
@@ -182,16 +184,16 @@ export class World {
     scene.add(this.fill, this.group, this.sun, this.sun.target, this.sky, this.catcher);
   }
 
-  async enter(place: string, scene: THREE.Scene) {
+  async enter(place: string, scene: THREE.Scene, tell?: (share: number) => void) {
     if (place === this.place) return;
     this.place = place;
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
     const [model, env, gobo] = await Promise.all([
-      has(place) ? load(`${place}.glb`) : null,
+      has(place) ? load(`${place}.glb`, tell) : null,
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
     ]).catch((e) => {
-      if (this.place === place) this.place = '';
+      if (this.place === place) this.place = this.shown;
       throw e;
     });
     // somebody has chosen yet another one meanwhile
@@ -200,6 +202,7 @@ export class World {
       for (const t of [env, gobo]) t?.dispose();
       return;
     }
+    this.shown = place;
     const old = [...this.group.children];
     this.group.clear();
     old.forEach(free);

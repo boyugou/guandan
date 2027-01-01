@@ -5,10 +5,10 @@ import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { Button } from './kit';
-import { BACK, Place } from './place';
+import { BACK, coming, missed, Place, type PlaceId } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { dressing, leave, prefs, session, sheet } from './state';
+import { dressing, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { Wardrobe } from './wardrobe';
 
@@ -40,7 +40,7 @@ export function App() {
   const scene = s?.link.scene.value;
   const { sound, voice, music: tune } = prefs.value;
   useEffect(() => setVolume(sound, sound && voice && 1, sound * 0.5), [sound, voice]);
-  useEffect(() => ambience(prefs.value.place === 'yard'), [prefs.value.place]);
+  useEffect(() => ambience(prefs.value.air ? prefs.value.place : ''), [prefs.value.place, prefs.value.air]);
   useEffect(() => music(tune && sound > 0), [tune, sound]);
   useEffect(() => {
     const f = () => wake();
@@ -106,7 +106,20 @@ export function App() {
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
   useEffect(() => void (on && on.dress(face)), [on, view, face]);
-  useEffect(() => void (on && on.enter(place)), [on, place]);
+  useEffect(() => {
+    if (!on) return;
+    const mine = () => coming.peek()?.id === place;
+    if (on.place !== place) coming.value = { id: place, share: 0 };
+    on.enter(place, (share) => mine() && (coming.value = { id: place, share })).then(
+      () => void (mine() && ((coming.value = null), (missed.value = null))),
+      () => {
+        if (!mine()) return;
+        coming.value = null;
+        missed.value = place;
+        prefer({ place: on.place as PlaceId });
+      },
+    );
+  }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (

@@ -551,7 +551,7 @@ def show_sky(sky, back):
     m.node_tree.links.new(e.outputs[0], out.inputs[0])
     plane.data.materials.append(m)
     for k in ("diffuse", "glossy", "shadow"):
-        setattr(plane, "visible_" + k, False)
+        setattr(plane, "visible_" + k, k == "glossy" and "mirror" in sky)
     return plane
 
 
