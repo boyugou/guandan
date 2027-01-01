@@ -42,7 +42,7 @@ export async function act(page, { next: goOn = true } = {}) {
   const todo = await page.evaluate(([en, goOn]) => {
     const $ = (q) => document.querySelector(q);
     const stage = $('canvas.world')?.stage;
-    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === (en?.[text] ?? text) && !b.disabled);
+    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim().startsWith(en?.[text] ?? text) && !b.disabled);
     /** The middle of it on the page, if that is what a finger would touch there. */
     const seen = (el, x = 0.5, y = 0.5) => {
       const r = el.getBoundingClientRect();
