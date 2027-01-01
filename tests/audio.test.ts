@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import index from '../src/assets/voices/index.json';
 import { lineOf } from '../src/audio/calls';
 import type { Desk } from '../src/audio/desk';
-import { phrase } from '../src/audio/qin';
 import { dice } from '../src/audio/studio';
 import { RECORDED } from '../src/audio/sounds';
 import { findBlip, type Cut, type Sprite } from '../src/audio/sprite';
+import { compose, NAMES, program } from '../src/audio/tune';
 import { Voices } from '../src/audio/voice';
 import { Kind, PASS, type Move } from '../src/engine/engine';
 import { PHRASES } from '../src/ui/words';
@@ -67,18 +67,35 @@ describe('the clips', () => {
   });
 });
 
-it('plays phrases that fit the strings and come to rest', () => {
-  for (let seed = 0; seed < 300; seed++) {
-    const { notes, rest } = phrase(dice(seed));
-    const tune = notes.filter((n) => n.gain !== 0.5);
-    expect(tune.length).toBeGreaterThan(1);
-    expect(rest - tune.at(-1)!.at).toBeGreaterThan(4);
-    for (const n of notes) {
-      expect([0, 2, 5, 7, 9]).toContain(n.pitch % 12);
-      expect(n.pitch).toBeLessThanOrEqual(41);
+describe('the music', () => {
+  it('has only notes of its scale, within reach of the instruments, in bars of four', () => {
+    for (const theme of NAMES) for (let seed = 0; seed < 60; seed++) {
+      const { notes, beats } = compose(theme, dice(seed));
+      expect(beats).toBe(32);
+      for (const n of notes) {
+        // D E F# A B, counted from C
+        expect([2, 4, 6, 9, 11]).toContain(n.pitch % 12);
+        expect(n.pitch).toBeGreaterThanOrEqual(2);
+        expect(n.pitch).toBeLessThanOrEqual(50);
+        expect(n.at).toBeGreaterThanOrEqual(0);
+        expect(n.at).toBeLessThan(beats);
+      }
     }
-    expect([0, 5, 7]).toContain(tune.at(-1)!.pitch % 12);
-  }
+  });
+  it('does not repeat itself soon', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const themes: string[] = [], leads: string[] = [];
+      for (const { theme, notes } of program(dice(seed))) {
+        if (!theme) continue;
+        expect(themes.slice(-3)).not.toContain(theme);
+        themes.push(theme);
+        leads.push(JSON.stringify(notes));
+        if (themes.length === 30) break;
+      }
+      expect(new Set(leads).size).toBe(30);
+      expect(new Set(themes).size).toBe(NAMES.length);
+    }
+  });
 });
 
 it('does nothing, quietly, where there is no sound', async () => {
@@ -89,8 +106,8 @@ it('does nothing, quietly, where there is no sound', async () => {
   a.say(3, PASS);
   a.prepare([0, 1, 2, 3]);
   a.ambience('lake');
-  a.music(true);
-  a.music(false);
+  a.setVolume(0, 0, 0.8);
+  a.setVolume(0, 0, 0);
 });
 
 describe('say', () => {
