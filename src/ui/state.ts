@@ -7,7 +7,7 @@ import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
-import { PACE, Table, type Saved } from '../table/table';
+import { NAMES, PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
 
 export interface Prefs {
@@ -51,6 +51,7 @@ export const prefs = signal<Prefs>({
   ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted(navigator.languages ?? [navigator.language]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
+if (!NAMES[prefs.peek().face]) prefs.value = { ...prefs.peek(), face: 0 };
 effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
@@ -84,6 +85,11 @@ const key = (() => {
   return made;
 })();
 export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face });
+/** Another look, also at the table where one sits already. */
+export function wear(face: number) {
+  prefer({ face });
+  session.value?.link.meet(me());
+}
 
 // ---- the engine ----
 
@@ -101,6 +107,8 @@ export const callRobots = () => void robots.call();
 /** At home, at a table of one's own, or at somebody else's. */
 export interface Session { link: Link; table: Table | null; door: Door | null }
 export const session = signal<Session | null>(null);
+/** One's own egg is being dressed. */
+export const dressing = signal(false);
 export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));

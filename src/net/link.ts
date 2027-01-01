@@ -11,6 +11,8 @@ export interface Link {
   scene: Signal<Scene | null>;
   state: Signal<LineState>;
   ask(a: Ask): void;
+  /** Says who one is once more: with another look. */
+  meet(me: Me): void;
   onhint: (moves: Extract<Tell, { at: 'hint' }>['moves'], turn: number) => void;
   onsay: (seat: number, what: number) => void;
   onno: (why: 'turn' | 'move') => void;
@@ -42,13 +44,13 @@ function hearer(link: Link) {
 /** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
 const BEAT = 5000;
 
-const blank = (): Omit<Link, 'ask' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onno() {} });
+const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onno() {} });
 
 export function near(table: Table, me: Me): Link {
-  const link: Link = { ...blank(), ask: () => {}, close() {} };
+  const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask({ do: 'hello', v: 1, ...me }), close() {} };
   const say = table.enter(hearer(link), true);
   link.ask = say;
-  say({ do: 'hello', v: 1, ...me });
+  link.meet(me);
   return link;
 }
 
@@ -62,6 +64,10 @@ export function far(url: string, me: Me): Link {
   const link: Link = {
     ...blank(),
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
+    meet(now) {
+      me = now;
+      if (link.state.value === 'open') link.ask({ do: 'hello', v: 1, ...me });
+    },
     close() {
       over = true;
       clearTimeout(timer);

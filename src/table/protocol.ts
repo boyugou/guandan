@@ -42,7 +42,9 @@ export const named = (scene: Scene): Scene => ({
   seats: scene.seats.map((s) => {
     const { name } = s;
     // as a getter, so that it follows when another language is chosen
-    return s.kind === 'robot' || [ME, HOST, GUEST].includes(name) ? { ...s, get name() { return t(name); } } : s;
+    // two of the same name and look are told apart by a number
+    const [, word, number] = /^(.*?)( \d)?$/s.exec(name)!;
+    return s.kind === 'robot' || [ME, HOST, GUEST].includes(word) ? { ...s, get name() { return t(word) + (number ?? ''); } } : s;
   }) as Scene['seats'],
 });
 
