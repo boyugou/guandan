@@ -515,6 +515,25 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await close(page);
 }
 {
+  // no connection while the page loads: it says so, and goes on when asked
+  const context = await b.newContext({ viewport: { width: 568, height: 320 }, locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let broken = true;
+  await page.route(/rules[^/]*\.wasm/, (r) => (broken ? r.abort() : r.continue()));
+  await page.goto(url);
+  const again = page.locator('#veil button');
+  await again.waitFor({ timeout: 15000 });
+  must((await page.locator('#veil').innerText()).includes('没下载完'), 'a download that failed is called that');
+  await shoot(page, 'missed');
+  await again.click();
+  await page.waitForTimeout(500);
+  must((await again.count()) === 1, 'and may fail again');
+  broken = false;
+  await again.click();
+  must(await page.waitForSelector('.front, .home', { timeout: 30000 }).then(() => true, () => false), 'and then the game opens');
+  await close(page);
+}
+{
   // what sends the link lies beside the disc that begins the match, never under it
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
   for (const [width, height] of [[568, 320], [844, 390], [390, 844], [1180, 820]]) for (const lang of ['zh', 'en']) {

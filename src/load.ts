@@ -16,20 +16,38 @@ const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123
 
 const single = import.meta.env.MODE === 'single';
 
-async function get(name: string, url: string, size = 0, onProgress?: Progress): Promise<ArrayBuffer> {
+/** It did not come: no connection, or the other side does not answer. Not that the browser could not do with it. */
+export class Missed extends Error {}
+const get = (name: string, url: string, size = 0, onProgress?: Progress) =>
+  fetched(name, url, size, onProgress).catch((e) => {
+    throw single ? e : new Missed(`${name}: ${e?.message ?? e}`);
+  });
+async function fetched(name: string, url: string, size: number, onProgress?: Progress): Promise<ArrayBuffer> {
   if (single) return unpack(name, onProgress);
   // a download from which nothing more comes is given up, and asked for again later
   const stop = new AbortController();
   let still: ReturnType<typeof setTimeout> | undefined;
   const alive = () => {
     clearTimeout(still);
-    if (size) still = setTimeout(() => stop.abort(new Error(`${name}: nothing comes`)), 20_000);
+    still = setTimeout(() => stop.abort(new Error(`${name}: nothing comes`)), 20_000);
   };
   alive();
   const answer = await fetch(url, { signal: stop.signal });
   // An app that serves its own files may leave the status at 0.
   if (!answer.ok && answer.status) throw new Error(`${name}: ${answer.status}`);
-  if (!size || !onProgress || !answer.body) return answer.arrayBuffer().finally(() => clearTimeout(still));
+  if (!answer.body) return answer.arrayBuffer().finally(() => clearTimeout(still));
+  if (!size || !onProgress) {
+    const parts: BlobPart[] = [];
+    const reader = answer.body.getReader();
+    for (;;) {
+      alive();
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+    }
+    clearTimeout(still);
+    return new Blob(parts).arrayBuffer();
+  }
   const out = new Uint8Array(size);
   const reader = answer.body.getReader();
   let at = 0;
