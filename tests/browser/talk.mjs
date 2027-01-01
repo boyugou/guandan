@@ -118,6 +118,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForTimeout(300);
   must(!(await host.evaluate(() => document.body.innerText.includes('听得见吗'))), 'nor shown');
   await host.evaluate(() => document.querySelector('.silence .off').click());
+  // nobody plays through an open panel
+  await host.mouse.click(3, height * 0.45);
+  await host.waitForSelector('.talk', { state: 'detached' });
 
   // the host ends it for all
   await press(host, '菜单');
