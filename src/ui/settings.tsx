@@ -1,7 +1,7 @@
 import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
-import { LANGS, t, type Lang } from '../lang';
+import { LANGS, t, zh, type Lang } from '../lang';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { PLACES_, thumb } from './place';
@@ -49,6 +49,7 @@ export function Settings() {
         <Choice label={t('琴声')} value={p.music} options={[[false, t('关')], [true, t('开')]]} onChange={(music) => prefer({ music })} />
         <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
+        <Choice label={t('大小王')} value={p.jokers ?? p.lang} options={[['zh' as Lang, zh('大王')], ['en' as Lang, 'JOKER']]} onChange={(jokers) => prefer({ jokers })} />
         <Choice label={t('手牌')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
         <Choice label={t('画面')} value={p.flat} options={[[false, t('实景')], [true, t('简洁')]]} onChange={(flat) => prefer({ flat })} />
       </div>
