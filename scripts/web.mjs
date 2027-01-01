@@ -16,13 +16,14 @@ export const web = () => ({
   transformIndexHtml: {
     order: 'post',
     handler(html, { bundle }) {
+      // Not the engine: WebKit would fetch it twice.
       const hint = (pattern, kind) => Object.keys(bundle).filter((id) => pattern.test(id)).map((id) => `<link rel="preload" as="${kind}" crossorigin href="./${id}">\n    `).join('');
       // Neither style nor program may hold up the loading screen, so they go to the end of the page. The program still waits for the style.
       const late = [];
       html = html.replace(/\s*<(script type="module"|link rel="stylesheet")[^>]*>(<\/script>)?/g, (tag) => (tag.includes('<script') ? late.push(tag) : late.unshift(tag), ''));
       html = html.replace(/\s*<\/body>/, () => `${late.join('')}\n  </body>`);
       const early = late.map((tag) => `<link ${tag.includes('<script') ? 'rel="modulepreload"' : 'rel="preload" as="style"'} crossorigin href="${/(?:src|href)="([^"]+)"/.exec(tag)[1]}">\n    `).join('');
-      return html.replace('<style>', () => early + hint(/\/rules-.*\.wasm$/, 'fetch') + hint(/\.woff2$/, 'font') + '<style>');
+      return html.replace('<style>', () => early + hint(/\.woff2$/, 'font') + '<style>');
     },
   },
   async generateBundle(_, bundle) {

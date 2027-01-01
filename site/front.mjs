@@ -47,7 +47,7 @@ ${picture(pictures, 'table', '牌桌：对家刚出了三带二', `${seat('north
 <section class="two turned">
 <div><h2>坐在一起，各看各的牌</h2>
 <ol class="steps"><li>一个人在 Mac、iPhone 或 iPad 的掼蛋应用里开房间。</li><li>其他人连同一个 Wi-Fi，用手机相机扫房间的二维码。没有 Wi-Fi，开个人热点也行。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
-<p>几台设备直接相连，牌局不经过别的服务器。网页版和单文件版不能开房间，只能进别人的。</p></div>
+<p>几台设备直接相连，牌局不经过别的服务器。网页版和单文件版不能开房间。</p></div>
 ${picture(pictures, 'room', '房间：你和朋友坐对家，另外两边是朋友和机器人', `${seat('north', '朋友')}${seat('west', '朋友')}${seat('east', '机器人')}${seat('south', '你')}<span class="cloth d">掼蛋</span>`)}
 </section>
 
