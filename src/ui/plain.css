@@ -93,15 +93,16 @@
 .plain .playing .button.main:disabled, .plain .playing .button.main.weak { background: #571710; color: #f8f3e68c; box-shadow: inset 0 0 0 1.5px #f8f3e626; }
 .plain .playing > .button, .plain .readings .button { animation: ready .38s backwards var(--spring); } .plain .playing > .button:nth-child(2) { animation-delay: .04s; } .plain .playing > .button:nth-child(3) { animation-delay: .08s; } @keyframes ready { from { opacity: 0; transform: scale(.6); } }
 .plain .playing .button { min-width: calc(92px * var(--u)); font-size: 1.6em; } .plain .playing .button.main { min-width: calc(116px * var(--u)); } .plain .playing .button.quiet { min-width: 0; font-size: 1em; }
-.plain .acts .talk-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
+.plain .acts .icon-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .button:active:not(:disabled) { transform: scale(.94); } .plain .button:focus-visible, .plain .icon-button:focus-visible { outline-color: var(--ivory); }
 .plain .note { background: none; box-shadow: none; color: var(--ivory); font: 400 1.45em/1.2 var(--display); padding: calc(6px * var(--u)) 0; }
 .relay { position: absolute; z-index: 7; translate: -50% -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s .75s both; pointer-events: none; white-space: nowrap; }
 .done { position: absolute; left: 50%; bottom: calc(26px * var(--u)); translate: -50%; font: 400 calc(76px * var(--u))/1 var(--display); color: var(--yolk); rotate: -4deg; animation: stamp .4s; }
 .plain .hand .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 6px #2a070340; } .plain .hand .card.wild { box-shadow: 0 0 0 calc(var(--cw) * .022) #f8f3e6 inset, 0 2px 6px #2a070340; }
-.plain .column .card.chosen { background: linear-gradient(140deg, #ffe9ae, #ffd877); box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 8px 16px #2a070373; } .plain .column .card.chosen.wild { background: linear-gradient(140deg, #e8533a, #cf3a25); } .plain .column.own::before { background: var(--yolk); }
+.plain .hand .card.chosen { background: linear-gradient(140deg, #ffe9ae, #ffd877); box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 8px 16px #2a070373; } .plain .hand .card.chosen.wild { background: linear-gradient(140deg, #e8533a, #cf3a25); } .plain .hand .together { background: var(--yolk); }
+.plain .hand .card.carried { box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 12px 22px #2a070380; }
 .plain .hand.dealing .card { animation: dealt-plain .46s backwards cubic-bezier(.2, .8, .25, 1); }
-@keyframes dealt-plain { from { opacity: 0; transform: translate(var(--from), -190%) rotate(-30deg) scale(.7); } 25% { opacity: 1; } }
+@keyframes dealt-plain { from { opacity: 0; translate: var(--from) -190%; rotate: -30deg; scale: .7; } 25% { opacity: 1; } }
 
 /* ---- tribute ---- */
 .tribute { position: absolute; z-index: 4; translate: -50% -50%; display: flex; gap: calc(30px * var(--u)); } .gift { display: flex; gap: calc(12px * var(--u)); }

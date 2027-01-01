@@ -1,7 +1,7 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
 import { effect, signal } from '@preact/signals';
-import { Engine, Phase, type Seat } from '../engine/engine';
+import { Engine, Phase, Taste, type Seat } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
@@ -9,6 +9,7 @@ import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
+import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
@@ -16,7 +17,7 @@ import { NAMES, PACE, Table, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
-export interface Prefs {
+export interface Prefs extends Habits {
   name: string;
   face: number;
   /** What one's own egg wears, where it is not one of the eight; `face` is its voice then. */
@@ -28,9 +29,15 @@ export interface Prefs {
   air: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
   voice: 0 | 1 | 2;
-  arrange: 'rank' | 'type';
-  /** By rank: the lowest first. */
-  rising: boolean;
+  /** How one's own cards lie, and how much room there is between what belongs together. */
+  shape: Shape;
+  gap: Gap;
+  /** Cards stay where they are after a play, instead of being arranged anew. */
+  stay: boolean;
+  /** How each round begins; null: as the last one ended. */
+  begin: Way | null;
+  /** The panel for all this has been found. */
+  found: boolean;
   /** Asks before a bomb is taken apart. */
   careful: boolean;
   /** Each suit has a colour of its own. */
@@ -52,14 +59,14 @@ export interface Prefs {
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
-const get = <T,>(key: string): T | null => {
+export const get = <T,>(key: string): T | null => {
   try {
     return JSON.parse(localStorage.getItem(`guandan.${key}`) ?? 'null');
   } catch {
     return null;
   }
 };
-const put = (key: string, value: unknown) => {
+export const put = (key: string, value: unknown) => {
   try {
     if (value === null) localStorage.removeItem(`guandan.${key}`);
     else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
@@ -69,7 +76,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off

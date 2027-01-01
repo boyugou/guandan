@@ -2,7 +2,7 @@
 //! bytes in the same one. The other half is src/engine/engine.ts.
 
 use crate::agent::*;
-use crate::arrange::arrange;
+use crate::arrange::{arrange_by, TASTES};
 use crate::cards::*;
 use crate::fastnet::FastNet;
 use crate::game::*;
@@ -218,11 +218,11 @@ pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
     d.say(b)
 }
 #[no_mangle]
-pub extern "C" fn gd_sort(level: u8) -> usize {
+pub extern "C" fn gd_sort(level: u8, taste: u32) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
     // The recipient holds one extra card until they return tribute.
-    let b = if level < 13 && sound(&c, 28) { moves(&arrange(&hand_from_cards(&c), level)) } else { "[]".into() };
+    let b = if level < 13 && sound(&c, 28) { moves(&arrange_by(&hand_from_cards(&c), level, TASTES[taste as usize % TASTES.len()])) } else { "[]".into() };
     d.say(b.into_bytes())
 }
 

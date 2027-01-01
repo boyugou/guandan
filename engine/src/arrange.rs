@@ -3,8 +3,25 @@
 use crate::cards::*;
 use crate::moves::*;
 
+/// What a player likes best in the way a hand is put together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Taste {
+    /// A little of everything: how many turns it takes to be rid of the hand, and what gets them back.
+    Even,
+    /// As few plays as possible.
+    Short,
+    /// As few low single cards as possible.
+    Paired,
+    /// No card is taken from four or more of a kind.
+    Bombs,
+    /// Every straight flush that there is.
+    Flushes,
+}
+pub const TASTES: [Taste; 5] = [Taste::Even, Taste::Short, Taste::Paired, Taste::Bombs, Taste::Flushes];
+
 /// What is left of a hand after the large combinations are taken out, as ranks: how many single cards, pairs, triples.
-fn rest(hand: &Hand, level: u8) -> Vec<Move> {
+/// `thrifty`: wild cards go to single cards first, and three of a kind takes any pair.
+fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
     let wild = wild_type(level) as usize;
     let mut wilds = hand[wild];
     let mut groups: Vec<(u8, Vec<u8>)> = vec![];
@@ -22,7 +39,7 @@ fn rest(hand: &Hand, level: u8) -> Vec<Move> {
         let to = groups
             .iter_mut()
             .filter(|(r, c)| *r < 13 && c.len() != 4 + 6)
-            .max_by_key(|(r, c)| (match c.len() { 3.. => 3, 2 => 2, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
+            .max_by_key(|(r, c)| (match c.len() { 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
         match to {
             Some((_, c)) => c.push(wild as u8),
             None => {
@@ -51,7 +68,7 @@ fn rest(hand: &Hand, level: u8) -> Vec<Move> {
         if out[i].kind != Kind::Triple {
             continue;
         }
-        if let Some(j) = (0..out.len()).find(|&j| out[j].kind == Kind::Pair && out[j].key < 11) {
+        if let Some(j) = (0..out.len()).find(|&j| out[j].kind == Kind::Pair && (thrifty || out[j].key < 11)) {
             let pair = std::mem::replace(&mut out[j], Move::pass());
             let mut cards = out[i].cards.clone();
             cards.extend(pair.cards);
@@ -83,13 +100,38 @@ fn cost(m: &Move) -> i32 {
     }
 }
 
+/// The same by taste: what one likes weighs more than all the rest together.
+fn cost_by(m: &Move, taste: Taste) -> i32 {
+    cost(m) + match taste {
+        Taste::Short => 1000,
+        Taste::Paired if m.kind == Kind::Single && m.key < 13 => 1000,
+        Taste::Flushes if m.kind == Kind::StraightFlush => -1000,
+        _ => 0,
+    }
+}
+
 const BEAM: usize = 90;
 
 pub fn arrange(hand: &Hand, level: u8) -> Vec<Move> {
+    arrange_by(hand, level, Taste::Even)
+}
+
+pub fn arrange_by(hand: &Hand, level: u8, taste: Taste) -> Vec<Move> {
     let finish = |hand: &Hand, taken: &[Move]| {
-        let r = rest(hand, level);
-        (taken.iter().chain(&r).map(cost).sum::<i32>(), r)
+        let of = |thrifty| {
+            let r = rest(hand, level, thrifty);
+            (taken.iter().chain(&r).map(|m| cost_by(m, taste)).sum::<i32>(), r)
+        };
+        let plain = of(false);
+        if !matches!(taste, Taste::Short | Taste::Paired) {
+            return plain;
+        }
+        let other = of(true);
+        if other.0 < plain.0 { other } else { plain }
     };
+    // four or more of a kind, without wild cards
+    let wild = wild_type(level);
+    let whole: Vec<bool> = (0..13u8).map(|r| taste == Taste::Bombs && (r * 4..r * 4 + 4).filter(|&t| t != wild).map(|t| hand[t as usize]).sum::<u8>() >= 4).collect();
     let (mut best_cost, r) = finish(hand, &[]);
     let mut best = r;
     let mut beam: Vec<(i32, Hand, Vec<Move>)> = vec![(best_cost, *hand, vec![])];
@@ -105,6 +147,9 @@ pub fn arrange(hand: &Hand, level: u8) -> Vec<Move> {
             for m in moves {
                 // Each set of combinations is looked at in one order only.
                 if taken.last().is_some_and(|l| (m.kind, m.key) < (l.kind, l.key)) {
+                    continue;
+                }
+                if m.cards.iter().any(|&c| c != wild && whole[rank_of(c) as usize]) {
                     continue;
                 }
                 let mut left = *hand;
@@ -165,7 +210,7 @@ mod tests {
                 assert!(classify(&m.cards, level).iter().any(|c| c.kind == m.kind && c.key == m.key), "{m:?} at {level}");
             }
             hands += groups.len();
-            plain += rest(&hand, level).len();
+            plain += rest(&hand, level, false).len();
         }
         assert!(hands < plain, "{hands} {plain}");
     }
@@ -177,5 +222,35 @@ mod tests {
         let hand = hand_from_cards(&[c(1, 0), c(2, 0), c(3, 0), c(4, 0), c(5, 0), c(7, 0), c(7, 1), c(7, 2), c(7, 3), c(11, 0), c(11, 2)]);
         let kinds: Vec<Kind> = arrange(&hand, 0).iter().map(|m| m.kind).collect();
         assert_eq!(kinds, [Kind::StraightFlush, Kind::Bomb, Kind::Pair]);
+    }
+
+    #[test]
+    fn every_taste_gets_what_it_likes() {
+        let mut rng = Rng::new(9);
+        for trial in 0..250 {
+            let mut deck: Vec<u8> = (0..54u8).flat_map(|t| [t, t]).collect();
+            rng.shuffle(&mut deck);
+            let level = (trial % 13) as u8;
+            let hand = hand_from_cards(&deck[..1 + (trial * 7) % 27]);
+            let all = TASTES.map(|t| arrange_by(&hand, level, t));
+            for groups in &all {
+                let cards: Vec<u8> = groups.iter().flat_map(|m| m.cards.clone()).collect();
+                assert_eq!(hand_from_cards(&cards), hand);
+                for m in groups {
+                    assert!(classify(&m.cards, level).iter().any(|c| c.kind == m.kind && c.key == m.key), "{m:?} at {level}");
+                }
+            }
+            let [even, short, paired, bombs, flushes] = &all;
+            let singles = |g: &[Move]| g.iter().filter(|m| m.kind == Kind::Single && m.key < 13).count();
+            let count = |g: &[Move]| g.iter().filter(|m| m.kind == Kind::StraightFlush).count();
+            assert!(short.len() <= even.len(), "{short:?} {even:?}");
+            assert!(singles(paired) <= singles(even));
+            assert!(count(flushes) >= count(even));
+            for r in (0..13u8).filter(|&r| r != level) {
+                let of = |cards: &[u8]| cards.iter().filter(|&&c| rank_of(c) == r).count();
+                let n = of(&hand_to_vec(&hand));
+                assert!(n < 4 || bombs.iter().any(|m| m.kind == Kind::Bomb && of(&m.cards) == n), "{bombs:?}");
+            }
+        }
     }
 }
