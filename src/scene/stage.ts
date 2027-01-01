@@ -793,6 +793,7 @@ export class Stage {
     const over = look.phase >= Phase.RoundOver;
     const own = this.eggs[0];
     const looksOn = own.root.visible && this.view === 'table' && own.root.position.z < 20;
+    this.plans = [];
     this.over_ = over;
     own.root.visible = over;
     if (!over) {

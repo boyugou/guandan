@@ -170,7 +170,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
   const score = (s: 0 | 1, name: string) => (
-    <span class={`score ${look.banker === s ? 'banker' : ''}`}>
+    <span class={`score ${s === us ? 'ours' : 'theirs'} ${look.banker === s ? 'banker' : ''}`}>
       <small>{name}</small><b key={look.levels[s]}>{RANKS[look.levels[s]]}</b>{look.fails[s] > 0 && <i>{'×'.repeat(look.fails[s])}</i>}
     </span>
   );
