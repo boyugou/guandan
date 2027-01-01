@@ -629,6 +629,30 @@ const T = {
     say(true, 'and the round comes to its end');
     await r.close();
   },
+  /** The same people once more: the host waits for nobody against their will, and between two matches seats outlive a reload. */
+  async evening() {
+    const r = await room();
+    const b = await r.join('小丁丁');
+    await r.begin();
+    await play(r.people);
+    await press(r.host, '下一副');
+    await sees(r.host, '等 小丁丁');
+    if (SHOTS) await pause(2500);
+    await shot(r.host, 'evening-wait');
+    await press(r.host, '不等了，开打');
+    await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
+    await press(r.host, '菜单');
+    await press(r.host, '不打了，回去换座位');
+    await until(async () => !(await scene(b)).look, 'everybody is back at the seats');
+    await press(b, '', '.seat.at1 .sitter');
+    const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
+    await r.host.page.reload();
+    await ready(r.host.page);
+    await r.host.page.waitForSelector('.invitation .code:not(.off)');
+    await until(async () => (await r.host.page.evaluate(() => document.querySelectorAll('.seat .dismiss').length)) === 1, 'the guest is back in the room', 60e3);
+    say((await scene(b)).me === seat, 'and sits where they sat');
+    await r.close();
+  },
   /** A room was open once; a match against robots after that is nobody else's business. */
   async once() {
     const r = await room();
@@ -644,7 +668,7 @@ const T = {
     await page.waitForSelector('.hand .card');
     await pause(3000);
     await press(r.host, '菜单');
-    say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    say((await page.evaluate(() => document.querySelector('.sheet .menu').textContent.includes('请朋友进来'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
     await press(r.host, '离开，下回接着打');
     await press(r.host, '开房间');
     await page.waitForSelector('.invitation');

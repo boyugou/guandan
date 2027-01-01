@@ -101,7 +101,7 @@ export function Room({ scene }: { scene: Scene }) {
       <aside>
         {door ? <Invitation /> : table && canHost() ? (
           <div class="offer">
-            <p>{t('开个房间，朋友用浏览器就能进来，不用装东西。')}</p>
+            <p>{t('朋友用浏览器就能进来，不用装东西。')}</p>
             <Button disabled={opening.value} onClick={async () => {
               opening.value = true;
               await openRoom();
@@ -111,7 +111,7 @@ export function Room({ scene }: { scene: Scene }) {
           </div>
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
-        ) : <p class="offer">{t('等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。')}</p>}
+        ) : <p class="offer">{t('等房主开局。空位子机器人来坐。')}</p>}
         <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) && <b>{t('这桌不一样：{rules}', { rules: unusual(scene.settings) })}</b>}{gist(scene.settings, !table)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={begin}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
         {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}

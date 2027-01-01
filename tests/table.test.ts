@@ -242,6 +242,33 @@ test('whoever came or left since the last card finds the same seat after the hos
   expect(table.saved().chairs.filter((x) => x.person)).toHaveLength(2);
 });
 
+test('between two matches everybody finds the same seat too, and the host need not wait for the next round', async () => {
+  open();
+  let saved: Saved | null = null;
+  const host = new Guest(table, '甲', true);
+  const b = new Guest(table, '乙');
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.begin();
+  host.on = b.on = (g) => {
+    const { look, me, turn } = g.scene;
+    if (look && look.phase <= Phase.Play && look.current === me) g.say({ do: 'play', turn, move: table.game!.legal()[0] });
+  };
+  host.on(host), b.on(b);
+  await until(() => b.scene.look!.phase === Phase.RoundOver);
+  table.goOn();
+  expect(b.scene.look!.round).toBe(2);
+  table.goOn();
+  expect(b.scene.look!.round).toBe(2);
+  table.end();
+  b.say({ do: 'sit', seat: 3 });
+  table.close();
+  table = Table.restore(saved!, engine, quick, FAST)!;
+  table.rise();
+  expect(table.saved().chairs.some((c) => c.person)).toBe(false);
+  expect(new Guest(table, '乙').scene.me).toBe(3);
+  expect(new Guest(table, '甲', true).scene.me).toBe(0);
+});
+
 test('only what is exactly right gets through the door', () => {
   const key = 'k'.repeat(20);
   expect(parseAsk(JSON.stringify({ do: 'hello', v: 1, key, name: 'x', face: 3, host: true }))).toEqual({ do: 'hello', v: 1, key, name: 'x', face: 3 });

@@ -321,6 +321,16 @@ export class Table {
     }
     this.changed();
   }
+  /** The host does not wait any longer for those who have not said that they are ready. */
+  goOn() {
+    if (!this.over()) return;
+    this.game!.next();
+    this.changed();
+  }
+  /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
+  rise() {
+    for (const p of [...this.people.values()]) this.leave(p);
+  }
   /** Back into the room. */
   end() {
     this.game?.close();

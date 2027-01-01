@@ -49,6 +49,25 @@ async function look(width, height) {
     return { one: all.every((x) => Math.abs(x.top - all[0].top) < 1), low: Math.min(...all.map((x) => Math.min(x.width, x.height))), last: a.right <= r.right + 1 && a.bottom <= r.bottom + 1 };
   });
   if (!row.last || row.low < 43.5 || (width > height && !row.one)) faults.push(`${size} places: ${JSON.stringify(row)}`);
+  // each part of the settings is in sight after one touch, under the line that leads to it
+  const parts = await page.evaluate(async () => {
+    const wrong = [];
+    for (const b of document.querySelectorAll('.parts button')) {
+      b.click();
+      for (let y = -1, n = 0; n < 40; n++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const now = document.querySelector('.settings .body').scrollTop;
+        if (now === y && n > 4) break;
+        y = now;
+      }
+      const r = (e) => e.getBoundingClientRect();
+      const name = b.textContent.slice(0, 2), h = [...document.querySelectorAll('.own h3, .where')].find((x) => (x.textContent.startsWith(name)) || (x.matches('.where') && b === b.parentElement.firstElementChild));
+      const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
+      if (!at || at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height || !b.classList.contains('on')) wrong.push(b.textContent);
+    }
+    return wrong;
+  });
+  if (parts.length) faults.push(`${size} not led to: ${parts}`);
   await press('全桌一样');
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
