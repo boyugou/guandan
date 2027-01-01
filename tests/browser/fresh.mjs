@@ -1,0 +1,134 @@
+// A file of the page that does not come, and a page that is older than the site: node tests/browser/fresh.mjs [the folder of a build]
+// The same build is served as two versions: in the old one the program and the three dimensions have other names.
+import { createServer } from 'node:http';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { act, browser, done, errors, ready } from './player.mjs';
+
+const root = process.argv[2] ?? 'dist';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+const names = readdirSync(join(root, 'assets')).filter((f) => /^(index|stage)-.*\.js$/.test(f));
+const aged = (f) => f.replace(/-.*\./, '-OLDOLDOL.');
+/** Which version the site has, which one the page is of that is handed out, and what does not come. */
+const site = { files: 'new', page: 'new', stop: () => '' };
+let pages = 0;
+let missed = 0;
+const waiting = [];
+const server = createServer((q, a) => {
+  const path = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
+  const how = site.stop(path);
+  if (how === 'broken') return q.socket.destroy();
+  if (how === 'still') return waiting.push(() => send());
+  send();
+  function send() {
+    const file = site.files === 'old' ? names.find((f) => `assets/${aged(f)}` === path) : null;
+    const gone = site.files === 'old' && names.some((f) => `assets/${f}` === path);
+    const at = join(root, file ? `assets/${file}` : path);
+    if (path === `assets/${aged(program)}` && !file) missed++;
+    if (gone || !existsSync(at)) return a.writeHead(404).end();
+    let body = readFileSync(at);
+    if (path === 'index.html') pages++;
+    const old = path === 'index.html' ? site.page === 'old' : site.files === 'old';
+    if (old && /\.(html|js)$/.test(path)) body = names.reduce((s, f) => s.replaceAll(f, aged(f)), body.toString());
+    a.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': path === 'index.html' ? 'max-age=600' : 'no-cache' }).end(body);
+  }
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+const b = await browser();
+const must = (ok, what) => {
+  console.log(`${ok ? '  ok  ' : '  BAD '}${what}`);
+  if (!ok) errors.push(what);
+};
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const person = async (prefs = {}) => {
+  const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
+  await context.addInitScript((prefs) => localStorage.getItem('guandan.prefs') ?? localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { tempo: 0.05, sound: 0, voice: 0, flat: true, ...prefs });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  return page;
+};
+const home = (page, ms = 30_000) => page.waitForSelector('.home .ways, .front', { timeout: ms }).then(() => true, () => false);
+const says = (page, ms = 10_000) => page.waitForSelector('#veil button', { timeout: ms }).then(() => true, () => false);
+const program = names.find((f) => f.startsWith('index'));
+const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/fresh-${name}.png` });
+
+for (const [what, file] of [['the program', program], ['the style', readdirSync(join(root, 'assets')).find((f) => /^index-.*\.css$/.test(f))]]) {
+  site.stop = (path) => (path.endsWith(file) ? 'broken' : '');
+  const page = await person();
+  await page.goto(url);
+  must(await says(page), `${what} does not come: it is said`);
+  await shot(page, 'failed');
+  await page.locator('#veil button').click();
+  await pause(1000);
+  must(await says(page), 'and said again');
+  site.stop = () => '';
+  await page.locator('#veil button').click();
+  must(await home(page), 'and then the game opens');
+  await page.context().close();
+}
+{
+  site.stop = (path) => (path.endsWith(program) ? 'still' : '');
+  const page = await person();
+  await page.goto(url, { waitUntil: 'commit' });
+  must(await says(page, 40_000), 'the program stands still: it is said');
+  site.stop = () => '';
+  waiting.splice(0).forEach((go) => go());
+  must(await home(page), 'and when it comes after all the game opens by itself');
+  must((await page.locator('#veil button').count()) === 0, 'and nothing is said any more');
+  await page.context().close();
+}
+{
+  // the page comes out of the cache of the browser, and what it asks for is gone
+  Object.assign(site, { files: 'old', page: 'old' });
+  const page = await person();
+  await page.goto(url);
+  await home(page);
+  Object.assign(site, { files: 'new', page: 'new' });
+  const again = await page.context().newPage();
+  await again.goto(url);
+  must((await home(again)) && (await again.evaluate((f) => !!document.querySelector(`script[src*="${f}"]`), program)), 'an old page from the cache makes room for the new version by itself');
+  // Playwright's WebKit asks for the page each time
+  if (missed || process.env.BROWSER !== 'webkit') must(missed > 0, 'which was an old page indeed');
+  await page.context().close();
+}
+{
+  // the site hands out the old page for a while longer
+  Object.assign(site, { files: 'new', page: 'old' });
+  const page = await person();
+  pages = 0;
+  await page.goto(url);
+  must(await says(page), 'a page that stays old is said to be not complete');
+  await pause(4000);
+  must(pages <= 3, `and is not loaded over and over: ${pages} times`);
+  site.page = 'new';
+  await page.locator('#veil button').click();
+  must(await home(page), 'until the new one is there');
+  await page.context().close();
+}
+{
+  // a match is being played while a new version is published, and then something is needed that is gone
+  Object.assign(site, { files: 'old', page: 'old' });
+  const page = await person();
+  await page.goto(url);
+  await home(page);
+  await ready(page);
+  await page.getByText('和机器人打').click();
+  await page.waitForSelector('.hand .card');
+  for (let n = 0; n < 2; ) if (/play|pass/.test((await act(page, { next: false })) ?? '')) n++; else await pause(50);
+  // the last one is drawn, and then it is one's turn again
+  await pause(300);
+  await page.waitForFunction(() => document.querySelector('.playing button'), null, { timeout: 60_000 });
+  const hand = () => page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => c.dataset.id >> 1).sort().join());
+  const had = await hand();
+  Object.assign(site, { files: 'new', page: 'new' });
+  await page.getByLabel('菜单').click();
+  await page.getByRole('radio', { name: '自动', exact: true }).click();
+  must(await page.waitForFunction(() => document.querySelector('canvas.world') && document.querySelector('.live .hand .card'), null, { timeout: 60_000 }).then(() => true, () => false), 'the picture that is gone comes with the new version');
+  const has = await hand();
+  must(has === had, `and the match goes on with the same hand${has === had ? '' : `: ${had} / ${has}`}`);
+  must(await page.evaluate((f) => !!document.querySelector(`script[src*="${f}"]`), program), 'on the new version');
+  await page.context().close();
+}
+await b.close();
+server.close();
+done('files that do not come');

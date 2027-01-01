@@ -6,6 +6,7 @@ import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { coming } from '../arrive';
+import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
@@ -121,9 +122,10 @@ export function App() {
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         live.value = made;
       },
-      (e) => {
+      async (e) => {
         clearInterval(watch);
         console.warn(e);
+        if (await renewed()) return;
         if (!gone) live.value = false;
       },
     );
@@ -153,8 +155,8 @@ export function App() {
     if (on.place !== place) onWay.value = { id: place, share: 0 };
     on.enter(place, (share) => mine() && (onWay.value = { id: place, share })).then(
       () => void (mine() && ((onWay.value = null), (missed.value = null))),
-      () => {
-        if (!mine()) return;
+      async () => {
+        if (!mine() || (await renewed()) || !mine()) return;
         onWay.value = null;
         missed.value = place;
         prefer({ place: on.place as PlaceId });
