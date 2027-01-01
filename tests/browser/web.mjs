@@ -538,7 +538,19 @@ const T = {
     const q = await room();
     const c = await q.join('小丁');
     await until(() => open(c), 'directly');
-    await c.page.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotAllowedError'); }));
+    // A native web view can expose the capture API even though the app only listens.
+    await c.page.evaluate(() => {
+      window.guandanApp = {};
+      window.captureRequests = 0;
+      navigator.mediaDevices.getUserMedia = async () => {
+        window.captureRequests++;
+        throw new DOMException('', 'NotAllowedError');
+      };
+    });
+    await press(c, '开话筒');
+    await sees(c, '应用里还开不了话筒');
+    say(await c.page.evaluate(() => !window.captureRequests && !document.querySelector('.mic.on')), 'the app explains listening without requesting microphone access');
+    await c.page.evaluate(() => { delete window.guandanApp; });
     await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
