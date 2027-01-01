@@ -65,6 +65,8 @@ export const en: Words = {
 
   // ---- a round is over ----
   '过 A，我们赢了': 'Past the ace. We win!', '他们过了 A': 'They got past the ace', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
+  '最大的炸弹': 'Biggest bomb', '{name}的{bomb}': '{name}: {bomb}', '第 {n} 副': 'Round {n}',
+  '第 {n} 副反超，落后过 {m} 级': 'Ahead from round {n}, after being {m} behind', '从头到尾没落后过': 'Never behind', '{name}拿了 {n} 次头游': '{name} finished first {n} times', '{name}各拿了 {n} 次头游': '{name} each finished first {n} times',
   '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
   '我们三次没过 A，退回 {rank}': 'Three misses at the ace: we drop to {rank}', '他们三次没过 A，退回 {rank}': 'Three misses at the ace: they drop to {rank}',
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',

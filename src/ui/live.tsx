@@ -18,6 +18,7 @@ import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, group
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
+import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
 import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
@@ -80,12 +81,14 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
 function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const look = scene.look!;
   const r = resultOf(scene, look);
+  const { lines, bomb } = useMoments(scene, live.value as Stage);
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
+        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
+      {bomb}
       {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
         : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} onClick={ask} /></div>}
     </>
