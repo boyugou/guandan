@@ -41,6 +41,12 @@ const SIZE = 1.62;
 /** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
 const LOW = 3.9;
 const STRIP = 1.72;
+/** How much of each row is visible, down past the suit. */
+const FRONT = 3.6;
+const RISE = 3.2;
+const DISC_DEPTH = 25;
+/** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
+const EDGE = 6;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -105,7 +111,7 @@ export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(34, 2, 1, 400);
-  /** Where the camera stands but for its swaying: the hand is held before this one. */
+  /** Where the camera stands but for its swaying. */
   private base = new THREE.PerspectiveCamera(34, 2, 1, 400);
   private world: World;
   private burst = new Burst();
@@ -249,6 +255,8 @@ export class Stage {
     this.size = { w, h };
     this.margins = margins;
     this.fit();
+    // When the browser bar returns, the old positions can already be off screen.
+    if (this.view === 'table') this.layHand(true);
     // a canvas of another size is empty
     this.stir();
   }
@@ -310,6 +318,7 @@ export class Stage {
     return this.size.w / this.size.h < 1.4;
   }
   private look(now: boolean, dt = 0) {
+    const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
     const t = this.target();
     const k = now ? 1 : 1 - Math.exp(-dt * 2.6);
     this.shot.at.lerp(new THREE.Vector3(...t.at), k);
@@ -346,11 +355,17 @@ export class Stage {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
-    // at once, and not after the cards like everything else that moves them
-    const less = this.leant / before;
-    if (less !== 1) for (const { now } of this.hand.values()) {
-      now.at.applyMatrix4(this.base.matrixWorldInverse).multiply(new THREE.Vector3(less, less, 1)).applyMatrix4(this.base.matrixWorld);
-      now.size *= less;
+    // Follow the camera straight away, even when a bomb shakes the table.
+    // Only the movement within the hand should ease towards its goal.
+    if (from) {
+      const less = this.leant / before;
+      const spin = new THREE.Quaternion().setFromRotationMatrix(from).premultiply(this.camera.quaternion);
+      const move = new THREE.Matrix4().makeScale(less, less, 1).multiply(from).premultiply(this.camera.matrixWorld);
+      for (const { now, flight } of this.hand.values()) if (!flight) {
+        now.at.applyMatrix4(move);
+        now.turn.premultiply(spin);
+        now.size *= less;
+      }
     }
   }
 
@@ -521,6 +536,10 @@ export class Stage {
     return c ? move(this.columns, c.ids, c.at, c.into) : this.columns;
   }
 
+  /** On an upright phone an edge tab can cover the bottom 24 px of the turned table. */
+  private get handInset() {
+    return Math.max(this.margins.bottom + EDGE, this.turned ? 26 : 0);
+  }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
     const near = this.big ? 24 : 27.5;
@@ -528,12 +547,15 @@ export class Stage {
     const edges = (this.margins.left + this.margins.right) / px;
     if (this.shape === 'columns' && this.columns.length) {
       // the hand takes half of the page, and no more
-      const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1));
+      const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1) - this.handInset / px);
       const broad = (2.25 + W + 1.45 * (places(this.columns) - 1)) / (2 * wide - edges);
       return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 2);
     }
     const step = (2 * wide - edges - 2.25 - W - 12 * 0.28) / 27;
-    return near * THREE.MathUtils.clamp(((this.big ? 0.135 : 0.16) * W) / step, 1, 1.35);
+    const broad = ((this.big ? 0.135 : 0.16) * W) / step;
+    // On a short phone the two rows and the insets still need to leave room for the trick.
+    const tall = this.view === 'table' && this.shape !== 'fan' ? (FRONT + RISE) / (high * (this.big ? 0.9 : 0.8) - this.handInset / px) : 0;
+    return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
   }
   /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
   private rows: 1 | 2 = 1;
@@ -547,11 +569,18 @@ export class Stage {
       gap: () => (whole ? 0.75 : 0.28) * wide,
     });
   }
-  // Playing cards need only show the rank at the top. Menu labels run to the bottom of the card.
-  private get handInset() {
-    return this.margins.bottom * 0.4;
+  /** The curve of the hand, also used to decide which row a finger is pointing at. */
+  private handArc(half: number, px: number, two: boolean) {
+    const stacked = this.shape === 'columns';
+    // The suit ends 2.86 cm below the top (189 of 556 in art/faces/parts.mjs). Allow for the tilt.
+    const inset = this.handInset / px;
+    const corner = 3 + inset;
+    const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : 5.3);
+    // Limit the drop at the outside corner, not just at the centre of the last card.
+    const curve = Math.min(stacked ? 0.002 : two ? 0.004 : 0.0067, (seen - corner) / (half * half));
+    return { seen, curve };
   }
-  private layHand() {
+  private layHand(resized = false) {
     const far = this.reach;
     // what is held further away is drawn smaller instead, or the table would be before it
     const less = Math.min(1, 27.5 / far) * (this.tall ? 0.4 : 1);
@@ -586,9 +615,7 @@ export class Stage {
     const two = laid.rows > 1;
     this.rows = two ? 2 : 1;
     const stacked = this.shape === 'columns';
-    const low = -high + this.handInset / px;
-    const seen = stacked ? LOW : two ? 3.6 : 5.3;
-    // two rows are bent less: the ranks at the ends of the lower one would hang out of the picture
+    const { seen, curve } = this.handArc((right - left) / 2, px, two);
     const c_ = this.carried;
     let order = 0;
     for (const part of laid.parts) {
@@ -597,7 +624,7 @@ export class Stage {
       const back = part.row > 0;
       for (const { id, x, y } of part.cards) {
         const card = this.hand.get(id);
-        const a = -x * (stacked ? 0.004 : two ? 0.008 : 0.0135);
+        const a = -2 * curve * x;
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
         const up = y + (stacked ? (raised && on ? 0.85 : on ? 0.4 : 0) : (on ? (two ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0)) + (this.over === id || this.swept.has(id) ? (stacked ? 0.18 : 0.5) : 0);
@@ -605,39 +632,50 @@ export class Stage {
           // under the finger, before all the others
           const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
           const n = i - (c_!.ids.length - 1) / 2;
-          card.to(this.held((fx + n * 1.3) * less, (fy + 1.4 - n * n * 0.03) * less, (-far + 3 + i * 0.07) * less, turn(Z, -n * 0.05 - 0.04).multiply(turn(X, -0.1)), less * 0.86));
+          const k = less * (1 - (3 + i * 0.07) / far);
+          card.to(this.held((fx + n * 1.3) * k, (fy + 1.4 - n * n * 0.03) * k, -far * k, turn(Z, -n * 0.05 - 0.04).multiply(turn(X, -0.1)), less * 0.86, this.camera));
           card.glowTo = 1;
           card.swift = 30;
         } else if (card) {
           card.swift = 13;
-          const p = this.held((mid + x + Math.sin(-a) * up) * less, (low + seen + (back ? 2.9 : 0) - H / 2 - x * x * (stacked ? 0.002 : two ? 0.004 : 0.0067) + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), less);
-          if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn), (card.goal.size = p.size);
+          // As in the menu, moving a card in front of its neighbour must not push it out of the picture.
+          const k = less * (1 - (order * 0.062 - (back ? 0.4 : 0)) / far);
+          const cx = mid + x + Math.sin(-a) * up;
+          const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
+          const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
+          if (resized && !card.flight) card.put(p);
           else card.to(p);
           card.glowTo = on ? 1 : 0;
         }
         order++;
       }
     }
-    const seenTop = low + seen + (two ? 2.9 : 0) + (stacked ? (Math.max(3, laid.tall) - 1) * STRIP : 0);
+    const seenTop = -high + seen + (two ? RISE : 0) + (stacked ? (Math.max(3, laid.tall) - 1) * STRIP : 0);
     this.top = seenTop;
     // the discs lie above what stands at the ends, not above the tallest
-    const end = (side: number, broad: number) => laid.parts.filter((p) => p.cards.some((c) => mid * side + c.x * side + W / 2 > wide - broad)).reduce((n, p) => Math.max(n, p.cards.length), 1);
-    const [few, many] = this.lefty ? [11, 6.5] : [6.5, 11];
-    this.ends = stacked ? [low + seen + (end(-1, few) - 1) * STRIP, low + seen + (end(1, many) - 1) * STRIP] : [seenTop, seenTop];
+    const end = (side: number, margin: number) => {
+      if (!stacked) return seenTop;
+      // Through the far edge of the Group or Hint disc, including its hit area (see layDiscs).
+      const across = (side < 0 !== this.lefty ? 4.25 : 7.5) * this.discRadius;
+      const edge = wide - (margin + EDGE + across) / px;
+      const count = laid.parts.reduce((n, p) => (mid + p.cards[0].x) * side + W / 2 > edge ? Math.max(n, p.cards.length) : n, 1);
+      return -high + seen + (count - 1) * STRIP;
+    };
+    this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.mine = THREE.MathUtils.clamp(near - 5.1 * (this.size.h < 360 ? 0.88 : 1), -4.5, 3);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
-    const { high, wide, px } = this.frame_(this.reach);
+    const { wide, px } = this.frame_(this.reach);
     const [left, right] = [-wide + this.margins.left / px + 1.25, wide - this.margins.right / px - 1];
     this.carried = { ids, x, y, at: 0, into: false };
     const laid = this.lay(without(this.columns, ids), right - left - W, px);
     const at = (x / this.size.w * 2 - 1) * wide - (left + right) / 2;
-    // the rows hang down towards their ends
-    const up = (1 - y / this.size.h * 2) * high + high - this.handInset / px + at * at * 0.004;
-    Object.assign(this.carried, aim(laid, at, laid.rows > 1 && up > 3.9 ? 1 : 0, W));
+    const { seen, curve } = this.handArc((right - left) / 2, px, laid.rows > 1);
+    const up = (this.size.h - y) / px + curve * at * at;
+    Object.assign(this.carried, aim(laid, at, laid.rows > 1 && up > seen + 0.3 ? 1 : 0, W));
     this.stir();
   }
   /** The upper edge of the hand, in the space of the camera. */
@@ -652,16 +690,19 @@ export class Stage {
     return this.hand.size > 5 && this.clock < this.dealt;
   }
   private dealt = 0;
+  private get discRadius() {
+    return Math.max(23, 1.22 * this.frame_(DISC_DEPTH).px);
+  }
   private layDiscs(dt: number) {
     const wait = this.view === 'table' && this.dealing;
     if (this.view === 'table') for (const d of Object.values(this.discs)) d.wait = wait;
-    const far = 25;
+    const far = DISC_DEPTH;
     const { high, wide, px } = this.frame_(far);
-    const r = Math.max(23 / px, 1.22);
+    const r = this.discRadius / px;
     // the two ends, seen from the side of the hand that plays
     const s = this.lefty ? -1 : 1;
-    const edgeL = -wide + (this.lefty ? this.margins.right : this.margins.left) / px;
-    const edgeR = wide - (this.lefty ? this.margins.left : this.margins.right) / px;
+    const edgeL = -wide + ((this.lefty ? this.margins.right : this.margins.left) + EDGE) / px;
+    const edgeR = wide - ((this.lefty ? this.margins.left : this.margins.right) + EDGE) / px;
     // above the ends of the fan, where it hangs lower
     const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, ways, talk } = this.discs;
@@ -676,7 +717,9 @@ export class Stage {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
       const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
-      put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size);
+      // On a tall page, allow one radius perpendicular to the lower plane of the view.
+      const lift = size * Math.max(1.25, Math.hypot(1, high / far));
+      put(play, x + this.shift * 2 * wide, -high + (this.margins.bottom + EDGE) / px + lift, size);
       for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
       return;
     }
