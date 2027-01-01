@@ -92,6 +92,9 @@ export function parseTell(text: string): Tell | null {
   switch (t.at) {
     case 'scene': {
       const s = t.scene;
+      // a table of an older version does not know these yet, and is played with all the same
+      if (some(s) && some(s.settings)) s.settings = { recall: 'all', chat: false, ...s.settings };
+      if (some(s) && Array.isArray(s.seats)) s.seats.forEach((x, i) => some(x) && x.kind === 'person' && (x.id ??= `seat ${i}`));
       const fine =
         some(s) && list(s.seats, 4, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, 4))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud)) &&
         (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&

@@ -108,6 +108,8 @@ export function far(where: string | WebWay, me: Me): Link {
       heard = Date.now();
       const t = s === socket && !over && parseTell(e.data);
       if (t) hear(t);
+      // a table whose scenes make no sense here: nothing would ever be seen of it
+      else if (s === socket && !over && !link.scene.value && /^\{"at":"scene"/.test(e.data)) hear({ at: 'no', why: 'version' });
     };
     s.onclose = () => {
       clearTimeout(late);

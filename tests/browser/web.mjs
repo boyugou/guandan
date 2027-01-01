@@ -646,6 +646,45 @@ const T = {
     say(!(await page.evaluate(() => document.querySelector('.hand'))) && !!(await kept(r))?.game, 'a room that is loaded anew before the match does not put an old one on its table');
     await r.close();
   },
+  /** Pages of older builds (OLD=folder,folder) in one room with this one, whichever side deals. Only when asked for. */
+  async versions() {
+    for (const [i, dir] of OLD.entries()) for (const dealer of ['old', 'new']) {
+      const what = `${dir.split('/').at(-2)}, the ${dealer} one deals`;
+      const old = `${AT}old/${i}/`;
+      let r;
+      try {
+        r = await room(dealer === 'old' ? { page: old } : {});
+        const b = await r.join('小丁', { page: dealer === 'old' ? AT : old });
+        const c = await r.join('老魏', { page: old, direct: false });
+        await r.begin();
+        let n = 0;
+        await play(r.people, () => ++n > 30);
+        for (const p of [b, c]) await agrees(r, p);
+        const typed = (q) => q.page.evaluate(() => (document.querySelector('.talk-button').click(), new Promise((ok) => setTimeout(() => (ok(document.body.innerText.includes('写一句')), document.querySelector('.talk-button').click()), 400))));
+        if (await typed(r.host) && await typed(b) && await typed(c)) await writes(r, b);
+        else say(true, `${what}: no typed messages in one of them`);
+        const seat = (await scene(b)).me;
+        await b.page.reload();
+        await until(async () => (await scene(b))?.look, 'back');
+        await agrees(r, b);
+        say((await scene(b)).me === seat, `${what}: the same seat after loading anew`);
+        await play(r.people);
+        for (const p of r.people) await press(p, '下一副', '.result button');
+        await until(async () => (await scene(b)).look?.round === 2, 'the second round');
+        say(true, `${what}: a round and the next one`);
+        await press(r.host, '菜单');
+        await press(r.host, '不打了');
+        await until(async () => !(await scene(b)).look, 'at the seats');
+        await r.host.page.evaluate(() => [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes('小丁')).querySelector('.dismiss').click());
+        await until(() => b.page.evaluate(() => /房主请你离座了|房间关了/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
+        say(true, `${what}: who is sent away is told`);
+      } catch (e) {
+        say(false, `${what}: ${e.message}`);
+        for (const p of r?.people ?? []) await shot(p, `versions-${i}-${dealer}-${p.name}`);
+      }
+      await r?.close();
+    }
+  },
   /**
    * An evening of friends, MINUTES long (12): four pages play match after match, while phones are locked, lines change,
    * pages are loaded anew, opened twice, sent away. At every moment: the seat and hand that are theirs, no round lost,
@@ -975,7 +1014,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();
