@@ -210,7 +210,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
       if (e.key === 'ArrowRight') c = Math.min(all.length - 1, c + 1);
       else if (e.key === 'ArrowLeft') c = c < 0 ? all.length - 1 : Math.max(0, c - 1);
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') r += e.key === 'ArrowUp' ? 1 : -1;
-      else if (e.key === ' ' && c >= 0 && all[c]) {
+      else if (e.key === ' ' && c >= 0 && all[c] && !(e.target as Element).closest?.('button')) {
         e.preventDefault();
         const g = all[c].ids;
         return tapRef.current(g[g.length - 1 - Math.min(r, g.length - 1)]);
