@@ -513,6 +513,7 @@ const T = {
     await r.begin();
     for (const p of all) await p.page.evaluate(() => (window.noise = []));
     await play(all);
+    say(!(await Promise.all(all.map((p) => p.page.evaluate(() => !!document.querySelector('.news'))))).some(Boolean), 'who sits together is said once, and not again with every move');
     const heard = await Promise.all(all.map(noise));
     // the sounds that one person needs, as they were cut out of the recordings; “turn” is computed, in two takes of different length
     const cuts = JSON.parse(readFileSync(new URL('../../src/assets/sounds.json', import.meta.url))).sounds;
