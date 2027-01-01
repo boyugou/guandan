@@ -6,8 +6,9 @@ import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { PLACES_, thumb } from './place';
 import { NameField } from './home';
-import { Invitation, RulesForm } from './room';
-import { canHost, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
+import { Invitation } from './invite';
+import { RulesForm } from './room';
+import { canHost, failed, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
 
 
 export function Settings() {
@@ -28,7 +29,7 @@ export function Settings() {
           <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
         </div>
       )}
-      {playing && roomFailed.value && !s!.door && <p class="lost-net">{t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。')}</p>}
+      {playing && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {playing && s!.door && <Invitation />}
       <div class="form">
         {!p.flat && (

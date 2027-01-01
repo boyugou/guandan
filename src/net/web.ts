@@ -1,0 +1,294 @@
+// A room that a plain web page opens: no server of ours, guests from any network. `WebRoom` is the side of the table
+// and does what `Lan` asks for, as the app does for the local network. `WebLine` is the side of a guest. docs/online.md
+// tells how it works and who sees what.
+
+import { signal } from '@preact/signals';
+import type { Lan } from '../table/protocol';
+import { type Broker, type Bytes, Hub } from './mqtt';
+import { Pair } from './pair';
+import { between, fromText, hex, keep, type Kept, type Keys, markOf, newKeys, restore, type Room, roomOf, seal, toText, unseal } from './seal';
+
+/** What is in front of a message, for the brokers to see: who it is from, and nothing else. */
+const KNOCK = 1, WELCOME = 2, SEALED = 3;
+const ID = 8;
+const LONGEST = 2 ** 16;
+const MOST = 12;
+/** ms in which a table that has just said that it is there has to answer. */
+const HERE = 1800;
+/** Messages from one guest in five seconds. */
+const BUSY = 300;
+
+const frame = (kind: number, id: Uint8Array, body: Uint8Array): Bytes => {
+  const out = new Uint8Array(1 + ID + body.length);
+  out[0] = kind;
+  out.set(id, 1);
+  out.set(body, 1 + ID);
+  return out;
+};
+const few = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+const bytesOf = (x: unknown, length: number) => {
+  const b = typeof x === 'string' ? fromText(x) : null;
+  return b?.length === length ? b : null;
+};
+const OPEN = 65;
+
+export const linkTo = (page: string, mark: Bytes) => `${page}#r=${toText(mark)}`;
+/** The room that a link leads to. */
+export const roomIn = (hash: string): string | null => /^#r=([\w-]{22})$/.exec(hash)?.[1] ?? null;
+
+interface Guest { no: number; pair: Pair; who: string; frames: number; via: Broker | null; welcome: Bytes; since: number }
+
+export class WebRoom implements Lan {
+  onguest: Lan['onguest'] = () => {};
+  onlinks?: (links: string[]) => void;
+  /** About voices, from one guest. */
+  onvoice: (guest: number, text: string) => void = () => {};
+  /** The direct connection of a guest has come or gone. */
+  ondirect: (guest: number) => void = () => {};
+  /** Whether friends can find the room right now. */
+  readonly up = signal(false);
+  private hub: Hub | null = null;
+  private room!: Room;
+  private keys!: Keys;
+  private readonly guests = new Map<string, Guest>();
+  private readonly coming = new Set<string>();
+  private count = 0;
+  private clock: ReturnType<typeof setInterval> | undefined;
+
+  /** `kept` is the key of a room that was open before: its links go on leading here. */
+  constructor(
+    private readonly page: string,
+    private kept: Kept | null,
+    private readonly onkept: (k: Kept) => void,
+  ) {}
+
+  async open(): Promise<{ links: string[] }> {
+    this.keys = (this.kept && (await restore(this.kept))) || (await newKeys());
+    this.onkept((this.kept = await keep(this.keys)));
+    const mark = await markOf(this.keys.open);
+    this.room = await roomOf(mark);
+    const { topic, key } = this.room;
+    const all = `${topic}/a`;
+    const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body: await seal(key, all, 'gone') }));
+    hub.onhear = (_, body, from) => void this.hear(body, from);
+    hub.onchange = () => {
+      this.up.value = hub.up > 0;
+      // whoever was here before looks whether their line still holds
+      if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b));
+    };
+    this.clock = setInterval(() => this.tidy(), 5000);
+    return { links: [linkTo(this.page, mark)] };
+  }
+
+  private async hear(body: Bytes, from: Broker) {
+    if (body.length < 1 + ID + 28 || body.length > LONGEST) return;
+    const tag = body.slice(1, 1 + ID);
+    const id = hex(tag);
+    const rest = body.slice(1 + ID);
+    const guest = this.guests.get(id);
+    if (body[0] === SEALED && guest) {
+      if (++guest.frames > BUSY) return guest.pair.end();
+      guest.via = from;
+      return guest.pair.hear(rest);
+    }
+    if (body[0] !== KNOCK) return;
+    const at = `${this.room.topic}/${id}`;
+    // the answer was lost, or this is the same knock by way of another broker
+    if (guest) return void (!guest.pair.met && this.hub?.publish(at, guest.welcome, from));
+    const word = (await unseal(this.room.key, id, rest)) as { open?: unknown; who?: unknown; left?: unknown } | null;
+    if (!word || typeof word !== 'object') return;
+    if (typeof word.left === 'string') {
+      // The broker says that their line is broken. It may be an old message, so they are asked.
+      for (const g of this.guests.values()) if (g.who === word.left) g.pair.check();
+      return;
+    }
+    const open = bytesOf(word.open, OPEN);
+    if (!open || typeof word.who !== 'string' || this.coming.has(id) || this.guests.has(id)) return;
+    this.coming.add(id);
+    const keys = await between(this.keys, open, this.room.mark, false).catch(() => null);
+    const welcome = frame(WELCOME, tag, await seal(this.room.key, `${id} welcome`, { open: toText(this.keys.open) }));
+    this.coming.delete(id);
+    if (!keys || !this.hub || !this.makeRoom()) return;
+    const pair = new Pair(id, keys, (f, all) => this.hub?.publish(at, frame(SEALED, tag, f), all ? null : g.via), false);
+    const g: Guest = { no: 0, pair, who: word.who, frames: 0, via: from, welcome, since: Date.now() };
+    this.guests.set(id, g);
+    // Only now is it somebody: anyone can send an old knock again, but not go on from there.
+    const enter = () => {
+      if (!g.no) {
+        g.no = ++this.count;
+        this.onguest(g.no, 'open');
+      }
+      return g.no;
+    };
+    pair.ontext = (text) => this.onguest(enter(), 'text', text);
+    pair.onvoice = (text) => g.no && this.onvoice(g.no, text);
+    pair.ondirect = () => g.no && this.ondirect(g.no);
+    pair.onover = () => {
+      this.guests.delete(id);
+      if (g.no) this.onguest(g.no, 'gone');
+    };
+    this.hub.publish(at, welcome, from);
+  }
+
+  /** Those who have only knocked give way. */
+  private makeRoom(): boolean {
+    if (this.guests.size < MOST) return true;
+    const idle = [...this.guests.values()].find((g) => !g.pair.met);
+    idle?.pair.end();
+    return !!idle;
+  }
+  private tidy() {
+    for (const g of [...this.guests.values()]) {
+      g.frames = 0;
+      if (!g.pair.met && Date.now() - g.since > 15_000) g.pair.end();
+    }
+  }
+  private find(no: number) {
+    for (const g of this.guests.values()) if (g.no === no) return g;
+  }
+  /** The direct connection of a guest, for voices. */
+  direct(no: number) {
+    return this.find(no)?.pair.direct ?? null;
+  }
+  send(no: number, text: string) {
+    this.find(no)?.pair.send('t', text);
+  }
+  voice(no: number, text: string) {
+    this.find(no)?.pair.send('v', text);
+  }
+  drop(no: number) {
+    const g = this.find(no);
+    if (!g) return;
+    for (const [id, x] of this.guests) if (x === g) this.guests.delete(id);
+    g.pair.leave();
+    this.onguest(no, 'gone');
+  }
+  close() {
+    clearInterval(this.clock);
+    const { hub } = this;
+    if (!hub) return;
+    for (const g of this.guests.values()) g.pair.leave();
+    this.guests.clear();
+    this.up.value = false;
+    hub.onhear = (_, body) => void body;
+    hub.onchange = () => {};
+    this.onguest = () => {};
+    // the last words are still on their way
+    setTimeout(() => {
+      hub.close();
+      if (this.hub === hub) this.hub = null;
+    }, 3200);
+  }
+}
+
+// ---- a guest ----
+
+/** What keeps a guest from getting in, as far as it is known. */
+export type Trouble = null | 'net' | 'nobody';
+
+/** Like a WebSocket, as much of one as `far` in link.ts uses. */
+export class WebLine {
+  readyState: number = 0;
+  onopen: () => void = () => {};
+  onmessage: (e: { data: string }) => void = () => {};
+  onclose: () => void = () => {};
+  onvoice: (text: string) => void = () => {};
+  ondirect: () => void = () => {};
+  pair: Pair | null = null;
+  private knocking: ReturnType<typeof setInterval> | undefined;
+  constructor(private readonly way: WebWay) {
+    void this.knock();
+  }
+  private async knock() {
+    const { way } = this;
+    const { hub, room } = await way.ready;
+    const own = await newKeys();
+    const tag = few(ID);
+    const id = hex(tag);
+    const at = `${room.topic}/${id}`;
+    const word = frame(KNOCK, tag, await seal(room.key, id, { open: toText(own.open), who: way.who }));
+    if (this.readyState > 1) return;
+    let via: Broker | null = null;
+    const greet = async (body: Bytes, from: Broker) => {
+      const w = (await unseal(room.key, `${id} welcome`, body)) as { open?: unknown } | null;
+      const open = bytesOf(w?.open, OPEN);
+      // the mark in the link is a hash of this key: nobody else can be the table
+      if (!open || hex(await markOf(open)) !== hex(room.mark)) return;
+      const keys = await between(own, open, room.mark, true);
+      if (this.pair || this.readyState !== 0) return;
+      via = from;
+      const pair = (this.pair = new Pair(id, keys, (f, all) => hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true));
+      pair.ontext = (data) => this.onmessage({ data });
+      pair.onvoice = (text) => this.onvoice(text);
+      pair.ondirect = () => this.ondirect();
+      pair.onover = () => this.finish();
+      clearInterval(this.knocking);
+      this.readyState = 1;
+      way.trouble.value = null;
+      this.onopen();
+      pair.meet();
+    };
+    way.hear = (topic, body, from) => {
+      if (topic === `${room.topic}/a`) return void unseal(room.key, topic, body).then((w) => w && this.pair?.check(w === 'here' ? HERE : undefined));
+      if (topic !== at || body.length < 1 + ID + 28 || body.length > LONGEST) return;
+      const rest = body.slice(1 + ID);
+      if (body[0] === WELCOME && !this.pair) void greet(rest, from);
+      else if (body[0] === SEALED && this.pair) {
+        via = from;
+        void this.pair.hear(rest);
+      }
+    };
+    hub.subscribe(at);
+    this.forget = () => hub.unsubscribe(at);
+    const began = Date.now();
+    const call = () => {
+      hub.publish(`${room.topic}/h`, word);
+      if (Date.now() - began > 6000) way.trouble.value = hub.up ? 'nobody' : 'net';
+    };
+    way.onup = () => !this.pair && call();
+    call();
+    this.knocking = setInterval(call, 2000);
+  }
+  private forget = () => {};
+  send(text: string) {
+    this.pair?.send('t', text);
+  }
+  private finish() {
+    if (this.readyState === 3) return;
+    this.readyState = 3;
+    clearInterval(this.knocking);
+    this.forget();
+    this.onclose();
+  }
+  close() {
+    this.pair?.leave();
+    this.finish();
+  }
+}
+
+/** The way of one guest to one room: its lines to the brokers stay while the line to the table is made anew. */
+export class WebWay {
+  readonly trouble = signal<Trouble>(null);
+  readonly who = hex(few(8));
+  hear: (topic: string, body: Bytes, from: Broker) => void = () => {};
+  onup: () => void = () => {};
+  readonly ready: Promise<{ hub: Hub; room: Room }>;
+  constructor(mark: string, before: Promise<void>) {
+    this.ready = (async () => {
+      await before;
+      const room = await roomOf(fromText(mark)!);
+      const id = few(ID);
+      const will = { topic: `${room.topic}/h`, body: frame(KNOCK, id, await seal(room.key, hex(id), { left: this.who })) };
+      const hub = new Hub([`${room.topic}/a`], will);
+      hub.onhear = (topic, body, from) => this.hear(topic, body, from);
+      hub.onchange = () => hub.up && this.onup();
+      return { hub, room };
+    })();
+  }
+  dial = () => new WebLine(this);
+  close() {
+    this.trouble.value = null;
+    // good-bye has to get there first
+    setTimeout(() => void this.ready.then(({ hub }) => hub.close()), 3200);
+  }
+}

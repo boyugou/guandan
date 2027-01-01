@@ -68,7 +68,7 @@ const rules = read('docs/rules.md').replace(/^# 规则\n\n.*\n\n.*\n/, '# 规则
 const notices = read('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品').replace(/\]\(licenses\//g, '](./').replace(/<(https:[^>]+)>/g, '[$1]($1)');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋：和机器人打，和身边的朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者在同一个 Wi-Fi 下和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋：和机器人打，和朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋不收集任何东西。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
