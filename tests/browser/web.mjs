@@ -538,6 +538,24 @@ const T = {
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
   },
+  /** A room was open once; a match against robots after that is nobody else's business. */
+  async once() {
+    const r = await room();
+    const { page } = r.host;
+    await press(r.host, '离开');
+    await press(r.host, '和机器人打');
+    await until(async () => (await kept(r))?.game, 'a match alone');
+    await press(r.host, '菜单');
+    await press(r.host, '离开，下回接着打');
+    await until(() => r.brokers.every((x) => !x.clients.size), 'the brokers are left');
+    const said = r.brokers.map((x) => x.log.length).join();
+    await press(r.host, '接着上回打');
+    await page.waitForSelector('.hand .card');
+    await pause(3000);
+    await press(r.host, '菜单');
+    say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    await r.close();
+  },
   /** The smallest screen with every button there is, both tables, both languages: nothing lies over anything else. */
   async small() {
     const loud = await browser('chromium', ...BEEP);
