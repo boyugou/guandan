@@ -16,6 +16,7 @@
 /* Small things are seen from near by. */
 .rack.near .doll { width: 100%; aspect-ratio: 1.16; margin-bottom: calc(4px * var(--u)); overflow: hidden; border-radius: calc(7px * var(--u)); filter: none; } .rack.near .doll img { inset: auto; left: 50%; top: 50%; width: 168%; height: auto; aspect-ratio: 1; translate: -50% -57%; } .rack.near [data-part^=n] img { translate: -50% -66%; } .rack.near [data-part^=e] img { translate: -58% -50%; } .rack.near .on .doll { transform: none; }
 
+.wardrobe .sheet > header h2 { flex: 1; margin: 0; padding-left: calc(6px * var(--u)); }
 .wardrobe .tabs { flex: 1; min-width: 0; display: flex; align-self: stretch; }
 .wardrobe .tabs button { position: relative; flex: 1 1 auto; min-width: 0; min-height: calc(40px * var(--u)); padding: 0 calc(3px * var(--u)); color: var(--soft); white-space: nowrap; transition: color .2s; } .wardrobe .tabs button::after { content: ''; position: absolute; inset: auto 18% 0; height: calc(3px * var(--u)); border-radius: 3px 3px 0 0; background: #ffd76e; transform: scaleX(0); transition: transform .3s var(--spring); }
 .wardrobe .tabs [aria-selected=true] { color: #ffd76e; font-weight: 600; } .wardrobe .tabs [aria-selected=true]::after { transform: none; } .wardrobe .tabs button:focus-visible { outline: 2px solid #fff6e4; outline-offset: -4px; }

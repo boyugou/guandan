@@ -1,7 +1,7 @@
 // What an egg wears: the text that says it, what may come over the line, and the files of every part.
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { change, cleanLook, company, LAST, lookOf, outfit, partsOf, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
+import { change, COMPOSE, cleanLook, company, LAST, lookOf, outfit, partsOf, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
 import { RULES } from '../src/engine/engine';
 import type { Settings } from '../src/table/protocol';
 import { parseAsk, parseTell } from '../src/table/parse';
@@ -80,7 +80,7 @@ test('a built egg sits at the table; no robot looks like a person; the look is t
     for (const f of robots) expect([5, 1, 2, 6]).not.toContain(f);
     expect(new Set(robots).size).toBe(2);
     const back = Table.restore(JSON.parse(JSON.stringify(saved ?? table.saved())), engine, quick, FAST)!;
-    expect(back.sitters().filter((s) => s.kind === 'person').map(lookOf).sort()).toEqual(['s2h3b9', 's6h7b2g1']);
+    expect(back.sitters().flatMap((s) => (s.kind === 'person' ? [s.look] : [])).sort()).toEqual(['s2h3b9', 's6h7b2g1']);
     table.close();
     back.close();
   }
@@ -94,9 +94,15 @@ test('two of one look and one name are told apart, two of other looks are not nu
     b.say({ do: 'hello', v: 1, key: b.key, name: '甲', face: 2, look: y });
     return table.sitters().filter((s) => s.kind === 'person').map((s) => s.name).sort();
   };
-  expect(names('s9h9', 's9h9')).toEqual(['甲', '甲 2']);
+  expect(names('s9h9', 's9h9')).toEqual(COMPOSE ? ['甲', '甲 2'] : ['甲', '甲']);
+  // as long as only the eight are seen, it is the face that tells them apart
   expect(names('s9h9', 's9h10')).toEqual(['甲', '甲']);
   table.close();
+});
+
+test('until eggs can be put together, one of the eight is seen whatever the look says', () => {
+  expect(lookOf({ face: 3, look: 's9h11b9' })).toBe(COMPOSE ? 's9h11b9' : SETS[3]);
+  expect(lookOf({ face: 11 })).toBe(SETS[3]);
 });
 
 test('a surprise is always an egg that can be worn, and hardly ever the same', () => {
@@ -104,10 +110,10 @@ test('a surprise is always an egg that can be worn, and hardly ever the same', (
   for (let i = 0; i < 2000; i++) {
     const who = surprise();
     const o = outfit(who);
-    expect(cleanLook(lookOf(who))).toBe(lookOf(who));
+    if (who.look) expect(cleanLook(who.look)).toBe(who.look);
     expect(o.h && o.b).toBeTruthy();
     expect(SLOTS.filter((k) => 'gfne'.includes(k) && o[k]).length).toBeLessThan(3);
-    seen.add(lookOf(who));
+    seen.add(spell(o));
   }
   expect(seen.size).toBeGreaterThan(1500);
 });

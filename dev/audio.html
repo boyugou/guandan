@@ -29,9 +29,10 @@
       <h2>报牌</h2><div class="grid" id="calls"></div>
     </main>
     <script type="module">
-      import { callOf, music, play, setVolume, speak, wake } from '../src/audio/index.ts';
+      import { play, say, setVolume, wake } from '../src/audio/index.ts';
+      import { lineOf } from '../src/audio/calls.ts';
       import { Desk } from '../src/audio/desk.ts';
-      import { phrase, Qin } from '../src/audio/qin.ts';
+      import { BEAT, program, Tune } from '../src/audio/tune.ts';
       import { make, SOUNDS } from '../src/audio/sounds.ts';
       import { dice } from '../src/audio/studio.ts';
 
@@ -44,8 +45,8 @@
         $(where).append(b);
       };
 
-      const level = { 音效: 0.8, 人声: 0.8, 琴: 0.5, 左右: 0 };
-      const mix = () => setVolume(level.音效, level.人声, level.琴);
+      const level = { 音效: 0.8, 人声: 0.8, 音乐: 0, 左右: 0 };
+      const mix = () => setVolume(level.音效, level.人声, level.音乐);
       for (const name of Object.keys(level)) {
         const input = Object.assign(document.createElement('input'), { type: 'range', min: name === '左右' ? -1 : 0, max: 1, step: 0.01 });
         input.value = level[name];
@@ -71,15 +72,12 @@
         最后: ['出完、赢、升级', () => [['play', 0, 0], ['out', 0.15, 0], ['win', 1.3, 0], ['levelup', 3.8, 0]]],
       };
       for (const [name, [note, list]] of Object.entries(SCENES)) button('scenes', name, note, () => list().forEach(([s, delay, pan]) => play(s, { delay, pan })));
-      let on = false;
-      button('scenes', '琴', '开 / 关', (b) => { music((on = !on)); b.setAttribute('aria-pressed', on); });
-
       // kind, key, how many cards; the level is the 2
       for (const [kind, key, n] of [[0, 0, 0], [1, 9, 1], [1, 15, 1], [2, 1, 2], [2, 13, 2], [2, 14, 2], [3, 6, 3], [4, 6, 5], [5, 3, 5], [6, 3, 6], [7, 3, 6], [8, 7, 5], [8, 12, 4], [9, 3, 5], [10, 0, 4]]) {
-        const text = () => callOf({ kind, key, cards: Array(n).fill(0) }, 0);
-        button('calls', text(), '', () => speak(text()));
+        const move = { kind, key, cards: Array(n).fill(0) };
+        button('calls', lineOf(move, 0), '', () => say(0, move, { level: 0 }));
       }
-      button('calls', '插话', '打断前面的', () => speak('快点吧，我等得花儿都谢了', { urgent: true }));
+      button('calls', '插话', '打断前面的', () => say(1, 'say1', { urgent: true }));
 
       // For measuring: what comes out, faster than real time.
       const samples = (b) => [0, 1].map((c) => Array.from(b.getChannelData(c)));
@@ -97,9 +95,13 @@
           const ctx = new OfflineAudioContext(2, seconds * 48000, 48000);
           const desk = new Desk(ctx);
           desk.music.gain.value = 1;
-          const qin = new Qin(() => desk);
-          const r = dice(seed);
-          for (let at = 0.1; at < seconds - 6; ) { const { notes, rest } = phrase(r); await qin.perform(desk, notes, at); at += rest; }
+          const tune = new Tune(() => desk, dice(seed));
+          let at = 0.1;
+          for (const { notes, beats } of program(dice(seed))) {
+            if (at > seconds) break;
+            tune.perform(desk, notes, await tune.ready(notes), at);
+            at += beats * BEAT;
+          }
           return { rate: 48000, data: samples(await ctx.startRendering()) };
         },
       };

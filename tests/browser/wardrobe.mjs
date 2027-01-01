@@ -1,4 +1,5 @@
 // One's own egg is chosen in a panel, from every place where it can be seen: node tests/browser/wardrobe.mjs [address]
+import { COMPOSE } from '../../src/looks.ts';
 import { browser, done, open, say } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -29,6 +30,10 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   must((await kept(page)).face === 5, `${size}: one tap chooses and keeps`);
   if (!flat) await wears(page, SETS[5], `${size}: the egg on the table wears it`);
   await shoot(page, size);
+  const bare = await page.evaluate(() => [...document.querySelectorAll('.wardrobe img')].filter((x) => !(x.complete && x.naturalWidth)).length);
+  must(!bare, `${size}: every picture is there`);
+  if (!COMPOSE) must(!(await page.getByRole('tab').count()) && !(await page.evaluate((text) => document.body.textContent.includes(text), say('随手搭一个'))), `${size}: nothing of putting together can be seen`);
+  else {
   // put together from parts: another hat, another shell whose voice comes along, and a small thing on and off again
   const tab = (i) => page.getByRole('tab').nth(i).click();
   const part = (id) => page.locator(`[data-part=${id}]`).click();
@@ -53,6 +58,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   must((await kept(page)).face === 3, `${size}: another voice for the same egg`);
   await page.locator('.wardrobe footer .button').first().click();
   must((await kept(page)).look !== 's10h9b6n3', `${size}: a surprise is another egg`);
+  }
   const out = await page.evaluate(async () => {
     // once it has slid into its place
     await Promise.all(document.querySelector('.wardrobe .sheet').getAnimations().map((a) => a.finished));
@@ -77,7 +83,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
     await page.mouse.click(x, y);
   }
   await page.waitForSelector('.wardrobe');
-  await page.getByRole('tab').first().click();
+  if (COMPOSE) await page.getByRole('tab').first().click();
   await page.locator('.rack').first().getByRole('radio').nth(2).click();
   await page.locator('.wardrobe footer .main').click();
   await page.waitForSelector('.room');
@@ -86,15 +92,15 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   await page.close();
 }
 
-// every part comes and can be put on, in the picture with three dimensions
+// every part that can be chosen comes and can be put on, in the picture with three dimensions
 {
   const page = await open(b, url, { prefs: { face: 4 } });
   const missing = [];
   page.on('console', (m) => m.type() === 'warning' && /part|fetch|load/i.test(m.text()) && missing.push(m.text()));
-  const bad = await page.evaluate(async () => {
+  const bad = await page.evaluate(async ([COMPOSE, SETS]) => {
     const { stage } = document.querySelector('canvas.world');
     const egg = stage.eggs[0], out = [];
-    const all = [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6');
+    const all = !COMPOSE ? SETS : [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6');
     for (const look of all) {
       egg.wear(look);
       const shell = look.match(/s\d+/)[0].replace('s', 'shell');
@@ -105,7 +111,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
       for (const how of ['gold', 'cracked', null]) egg.end(how);
     }
     return out;
-  });
+  }, [COMPOSE, SETS]);
   must(!bad.length && !missing.length, `every part comes: ${bad} ${missing}`);
   await page.close();
 }
