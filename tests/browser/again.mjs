@@ -198,6 +198,52 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
   await shoot(page, `hand-${width}`);
+  // Sweep both side seats before discarding this page. A card once cut into a player's
+  // eye when they leaned forward, most visibly at the rim of the glasses.
+  const gap = await stage(page, (s) => {
+    let gap = Infinity;
+    const p = s.camera.position.clone();
+    const card = s.deck.mesh.geometry.attributes.position;
+    for (const [seat, side] of [[1, 1], [3, -1]]) {
+      const egg = s.eggs[seat];
+      egg.mood = 'think';
+      egg.seed = 0;
+      egg.eyesOn.set(side * 13.6, 3, -6.4);
+      for (const sway of [-1, 0, 1]) {
+        s.sway.set(sway, 0);
+        s.look(true);
+        let edge = -Infinity;
+        for (let n = 1; n <= 10; n++) for (let i = 0; i < n; i++) {
+          const { at, turn, size } = s.fan(seat, n, i);
+          for (let j = 0; j < card.count; j++) {
+            p.fromBufferAttribute(card, j);
+            p.z += 0.006 * p.x * p.x;
+            edge = Math.max(edge, side * p.multiplyScalar(size).applyQuaternion(turn).add(at).project(s.camera).x);
+          }
+        }
+        for (let face = 0; face < 8; face++) {
+          egg.wear(face);
+          const parts = [];
+          egg.root.traverse((m) => { if (m.isMesh && /eye[LR]|glasses|lenses/.test(m.name)) parts.push(m); });
+          if (parts.length < 2) throw new Error('Missing eyes');
+          for (let frame = 0; frame < 50; frame++) {
+            egg.blink = 1;
+            egg.step(0.05, frame * 0.05);
+            egg.root.updateMatrixWorld(true);
+            for (const m of parts) {
+              const v = m.geometry.attributes.position;
+              for (let k = 0; k < v.count; k++) {
+                const x = p.fromBufferAttribute(v, k).applyMatrix4(m.matrixWorld).project(s.camera).x;
+                gap = Math.min(gap, side * x - edge);
+              }
+            }
+          }
+        }
+      }
+    }
+    return gap * s.size.w / 2;
+  });
+  must(gap > 0, `cards clear both faces at ${width} x ${height} by ${gap.toFixed(1)} px`);
   await close(page);
 }
 for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
