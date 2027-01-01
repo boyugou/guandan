@@ -158,9 +158,10 @@ final class Lan {
       var address = a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
       var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
       inet_ntop(AF_INET, &address, &text, socklen_t(text.count))
-      guard let number = IPv4Address(String(cString: text)), Self.near(number), !number.isLoopback, !number.isLinkLocal else { continue }
-      // Wi-Fi, then cables, then the hotspot of this device. Tunnels, cellular and the rest lead to no guest.
-      guard let rank = name == "en0" ? 0 : name.hasPrefix("en") ? 1 : name.hasPrefix("bridge") ? 2 : nil else { continue }
+      guard let number = IPv4Address(String(cString: text)), !number.isLoopback, !number.isLinkLocal else { continue }
+      // Wi-Fi, then cables, then the hotspot of this device, then Tailscale. Other tunnels, cellular and the rest lead to no guest.
+      let tail = name.hasPrefix("utun") && Self.tail(number)
+      guard Self.near(number) || tail, let rank = name == "en0" ? 0 : name.hasPrefix("en") ? 1 : name.hasPrefix("bridge") ? 2 : tail ? 3 : nil else { continue }
       found.append((rank, String(cString: text)))
     }
     return found.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map { "http://\($0.element.address):\(port)/" }
@@ -172,10 +173,23 @@ final class Lan {
     return b[0] == 10 || b[0] == 127 || (b[0] == 172 && 16...31 ~= b[1]) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254)
   }
 
+  /// The addresses that Tailscale gives out, 100.64.0.0/10. Mobile networks use them as well, which is why one alone says little.
+  static func tail(_ a: IPv4Address) -> Bool {
+    let b = a.rawValue
+    return b[0] == 100 && 64...127 ~= b[1]
+  }
+  /// From this device, its own network, or its tailnet: then it was called by the address that Tailscale gave it.
+  func welcomes(_ peer: NWConnection) -> Bool {
+    guard case .hostPort(.ipv4(let from), _) = peer.endpoint else { return false }
+    if Self.near(from) { return true }
+    guard Self.tail(from), case .hostPort(.ipv4(let here), _) = peer.currentPath?.localEndpoint else { return false }
+    return Self.tail(here) && links.contains { URL(string: $0)?.host.flatMap(IPv4Address.init) == here }
+  }
+
   // ---- those who come ----
 
   private func welcome(_ peer: NWConnection) {
-    guard wanted, lines.count < Self.crowd, case .hostPort(.ipv4(let address), _) = peer.endpoint, Self.near(address) else { return peer.forceCancel() }
+    guard wanted, lines.count < Self.crowd, case .hostPort(.ipv4(let address), _) = peer.endpoint, Self.near(address) || Self.tail(address) else { return peer.forceCancel() }
     let line = Line(peer, room: self, queue: queue)
     lines[ObjectIdentifier(line)] = line
     line.start()

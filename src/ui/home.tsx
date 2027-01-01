@@ -32,9 +32,13 @@ export function Home() {
   const stage = live.value;
   const cells = [CELL.start, ...(s ? [CELL.goOn] : []), ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
   const key = cells.join();
+  const going = useRef(false);
   const pick = (cell: number) => {
+    // a second press while the card still flies would begin a second match beside the first
+    if (going.current) return;
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
+    going.current = true;
     if (stage) stage.throwMenu(cell);
     const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: openRoom, [CELL.rules]: () => sitAlone(false) }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);

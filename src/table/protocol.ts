@@ -10,13 +10,19 @@ export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
-  | { kind: 'person'; name: string; face: number; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
+  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number };
+
+/** Which played cards may be looked up: all of them, the last trick, or none. */
+export type Recall = 'all' | 'last' | 'none';
 
 export interface Settings {
   rules: Rules;
   /** Seconds for one turn, 0: as long as you like. */
   clock: 0 | 15 | 30 | 60;
+  recall: Recall;
+  /** People may type messages. */
+  chat: boolean;
 }
 
 /** Everything a page shows, for one seat. */
@@ -50,13 +56,14 @@ export const named = (scene: Scene): Scene => ({
 
 /** From a seat to the table. */
 export type Ask =
-  | { do: 'hello'; v: 1; key: string; name: string; face: number }
+  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string }
   | { do: 'sit'; seat: Seat }
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }
   | { do: 'ready' }
   | { do: 'auto'; on: boolean }
   | { do: 'say'; what: number }
+  | { do: 'write'; text: string }
   | { do: 'bye' };
 
 /** From the table to a seat. */
@@ -64,9 +71,11 @@ export type Tell =
   | { at: 'scene'; scene: Scene }
   | { at: 'hint'; moves: Move[]; turn: number }
   | { at: 'say'; seat: Seat; what: number }
+  /** Typed by a person: plain text, never anything else. */
+  | { at: 'write'; seat: Seat; text: string }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'closed' };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed' };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

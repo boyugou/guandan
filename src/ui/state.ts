@@ -1,20 +1,24 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
 import { effect, signal } from '@preact/signals';
-import { Engine, Phase, RULES, type Seat } from '../engine/engine';
-import { lang, LANGS, t, wanted, type Lang } from '../lang';
+import { Engine, Phase, type Seat } from '../engine/engine';
+import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
+import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
+import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
 
 export interface Prefs {
   name: string;
   face: number;
+  /** What one's own egg wears, where it is not one of the eight; `face` is its voice then. */
+  look?: string;
   sound: number;
   music: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
@@ -28,6 +32,8 @@ export interface Prefs {
   /** How long the robots take, 1 is as usual. */
   tempo: number;
   lang: Lang;
+  /** What is printed on the jokers; null: as the language. */
+  jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
 }
@@ -53,10 +59,14 @@ export const prefs = signal<Prefs>({
   ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
-if (!NAMES[prefs.peek().face]) prefs.value = { ...prefs.peek(), face: 0 };
+{
+  const { face, look } = prefs.peek();
+  prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
+}
 effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
+  jokers.value = prefs.value.jokers ?? lang.value;
   document.documentElement.lang = LANGS[lang.value].html;
   document.title = t('掼蛋');
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));
@@ -65,11 +75,11 @@ effect(() => {
 });
 export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ...p });
 
-const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
+const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
 const kept = get<Setup & { of?: number }>('setup');
-export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
+export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: settle(kept.settings) } : SETUP);
 effect(() => put('setup', { ...setup.value, of: OF }));
 
 const pace = { ...PACE };
@@ -86,10 +96,10 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face });
+export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
-export function wear(face: number) {
-  prefer({ face });
+export function wear({ face, look }: Dressed) {
+  prefer({ face, look });
   session.value?.link.meet(me());
 }
 
@@ -108,13 +118,17 @@ export const callRobots = () => void robots.call();
 // ---- where we are ----
 
 /** At home, at a table of one's own, or at somebody else's. */
-export interface Session { link: Link; table: Table | null; door: Door | null }
+export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay }
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
 export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
+// another tab has played on, or ended the match: going on from the old one would take that back
+window.addEventListener('storage', (e) => {
+  if ((e.key === 'guandan.table' || e.key === null) && !session.peek()?.table?.game) saved.value = get<Saved>('table');
+});
 
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
@@ -240,7 +254,8 @@ export function join() {
     const who = { ...me(), name: prefs.value.name || GUEST };
     tab.set(mark);
     const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    session.value = { link: far(new WebWay(mark, named), who), table: null, door: null };
+    const way = new WebWay(mark, named);
+    session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }
   const ws = new URL('ws', location.href.split('#')[0]);
