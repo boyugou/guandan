@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals';
 import { stage } from './stage';
 import { each, t } from '../lang';
+import { outfit, setOf, type Dressed } from '../looks';
 
 export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train';
 /** The single file has to stay small enough to be sent around: see scripts/single.mjs. */
@@ -12,7 +13,7 @@ export const PLACES_: [PlaceId, string][] = each(() => [
   ...(SOME ? [] : [['train', t('车上')]] as [PlaceId, string][]),
 ]);
 /** A place is fetched when somebody chooses it. This one is on its way, `share` of it is here. */
-export const coming = signal<{ id: PlaceId; share: number } | null>(null);
+export const onWay = signal<{ id: PlaceId; share: number } | null>(null);
 /** This one could not be had. */
 export const missed = signal<PlaceId | null>(null);
 
@@ -22,9 +23,16 @@ const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, qu
 export const thumb = (id: PlaceId) => place(`thumb-${id}`);
 const place = (name: string) => files[`../assets/places/${name}.webp`] ?? '';
 const egg = (name: string | number) => eggs[`../assets/eggs/${name}.webp`] ?? '';
-export const EGGS = [0, 1, 2, 3, 4, 5, 6, 7].map(egg);
-export const GOLD = egg('gold');
-export const CRACKS = egg('cracked');
+const layers = import.meta.glob<string>('../assets/looks/*.webp', { eager: true, query: '?url', import: 'default' });
+const layer = (name: string) => layers[`../assets/looks/${name}.webp`] ?? '';
+/** What lies on what, in a picture: the base holds the shell, glasses sit over brows, and behind the ear is over the hat. */
+const OVER = ['b', 'f', 'g', 'n', 'h', 'e'] as const;
+/** The pictures of an egg, one over the other. Each of the eight is a single one. */
+export function portrait(who: Dressed, mood?: 'gold' | 'cracked'): string[] {
+  const o = outfit(who), set = setOf(who);
+  const all = set >= 0 && mood !== 'gold' ? [egg(set)] : [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
+  return mood === 'cracked' ? [...all, layer('cracked')] : all;
+}
 import back from '../assets/back.webp?url';
 export const BACK = `url(${back})`;
 

@@ -16,13 +16,19 @@ export const LANGS: Record<Lang, { name: string; html: string; words: Words }> =
 };
 /** Everything that shows words follows it. */
 export const lang = signal<Lang>('zh');
+/** Which language is printed on the jokers: many who read Chinese know them as JOKER. */
+export const jokers = signal<Lang>('zh');
 
 /**
  * `t('还剩 {n} 张', { n: 3 })`. Where one Chinese word is several in other languages, what stands behind a bar tells them
  * apart and is not shown: `t('开|木饼')`.
  */
 export function t(zh: string, put: Record<string, string | number> = {}): string {
-  const { html, words } = LANGS[lang.value];
+  return say(lang.value, zh, put);
+}
+/** The same in a language that is not the one of the page. */
+export function say(l: Lang, zh: string, put: Record<string, string | number> = {}): string {
+  const { html, words } = LANGS[l];
   const word = words[zh] ?? zh.replace(/\|.*$/, '');
   const text = typeof word === 'string' ? word : (word[new Intl.PluralRules(html).select(Number(put.n))] ?? word.other);
   return text.replace(/\{(\w+)\}/g, (all, k) => `${put[k] ?? all}`);

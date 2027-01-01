@@ -1,0 +1,45 @@
+// Everything that should be right before a change goes out, side by side: npm run check [-- quick]
+// quick: types, unit tests, the build and the short browser tests in Chromium. Without it also WebKit, a whole match and all rooms.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+
+const quick = process.argv.includes('quick');
+const dist = await mkdtemp(join(tmpdir(), 'check-'));
+const bad = [];
+const run = (name, command, args, env = {}) => new Promise((done) => {
+  const began = Date.now();
+  let out = '';
+  const p = spawn(command, args, { env: { ...process.env, ...env } });
+  p.stdout.on('data', (d) => (out += d));
+  p.stderr.on('data', (d) => (out += d));
+  p.on('close', (code) => {
+    console.log(`${code ? 'FAIL' : 'ok  '} ${name}  ${Math.round((Date.now() - began) / 1000)} s`);
+    if (code) bad.push(name), console.log(out.split('\n').filter((l) => l.trim() && !/^\s+(at |ok )/.test(l)).slice(-25).join('\n'));
+    done(!code);
+  });
+});
+const built = run('build', 'npx', ['vite', 'build', '--logLevel', 'error', '--outDir', dist, '--emptyOutDir']);
+const plain = [run('types', 'npx', ['tsc', '--noEmit']), run('unit tests', 'npx', ['vitest', 'run'])];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const server = createServer(async (q, a) => {
+  const path = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  const file = join(dist, path.endsWith('/') ? `${path}index.html` : path);
+  await readFile(file).then((b) => a.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(b), () => a.writeHead(404).end());
+}).listen(0);
+if (await built) {
+  const url = `http://localhost:${server.address().port}/`;
+  const page = (name, browser = 'chromium') => () => run(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
+  const room = (...only) => () => run(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
+  const jobs = [page('again'), page('panels'), page('wardrobe'), () => run('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), () => run('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('wardrobe', 'webkit'), page('touch'), page('match', 'webkit'), () => run('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
+  // more at a time only make each other late
+  const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };
+  await Promise.all([next(), next(), next(), next(), next()]);
+}
+await Promise.all(plain);
+server.close();
+await rm(dist, { recursive: true, force: true });
+console.log(bad.length ? `not right: ${bad.join(', ')}` : 'all right');
+process.exit(bad.length ? 1 : 0);

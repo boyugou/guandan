@@ -28,6 +28,7 @@ try {
 
 // While cards are on the table the screen stays on, where the system lets us ask.
 let lock: WakeLockSentinel | null = null;
+/** The film for guests, see below. */
 let still: HTMLVideoElement | null = null;
 const awake = async () => {
   const on = !!session.peek();

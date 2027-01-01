@@ -1,13 +1,14 @@
 import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
-import { LANGS, t, type Lang } from '../lang';
+import { LANGS, t, zh, type Lang } from '../lang';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
-import { coming, missed, PLACES_, thumb } from './place';
+import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
-import { Invitation, RulesForm } from './room';
-import { canHost, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
+import { Invitation } from './invite';
+import { RulesForm } from './room';
+import { canHost, failed, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
 
 
 export function Settings() {
@@ -28,7 +29,7 @@ export function Settings() {
           <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
         </div>
       )}
-      {playing && roomFailed.value && !s!.door && <p class="lost-net">{t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。')}</p>}
+      {playing && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {playing && s!.door && <Invitation />}
       <div class="form">
         {!p.flat && (
@@ -36,7 +37,7 @@ export function Settings() {
             {PLACES_.map(([id, name]) => (
               <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
                 <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
-                {coming.value?.id === id && <i style={{ '--p': coming.value.share }} role="progressbar" aria-label={t('正在过去')} />}
+                {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在过去')} />}
               </button>
             ))}
             {missed.value && <p role="status">{t('“{name}”还没下载过，连上网再去。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
@@ -51,6 +52,7 @@ export function Settings() {
         <Choice label={t('琴声')} value={p.music} options={[[false, t('关')], [true, t('开')]]} onChange={(music) => prefer({ music })} />
         <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
+        <Choice label={t('大小王')} value={p.jokers ?? p.lang} options={[['zh' as Lang, zh('大王')], ['en' as Lang, 'JOKER']]} onChange={(jokers) => prefer({ jokers })} />
         <Choice label={t('手牌')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
         <Choice label={t('画面')} value={p.flat} options={[[false, t('实景')], [true, t('简洁')]]} onChange={(flat) => prefer({ flat })} />
       </div>

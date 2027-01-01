@@ -21,7 +21,7 @@ self.addEventListener('install', (e) => e.waitUntil(fetchAll()));
 self.addEventListener('activate', (e) => e.waitUntil(takeOver()));
 self.addEventListener('message', (e) => {
   if (e.data === 'take over') void self.skipWaiting();
-  if (e.data === 'rest') e.waitUntil((resting ??= rest()));
+  if (e.data?.rest) e.waitUntil((resting ??= rest(e.data.rest)));
 });
 self.addEventListener('fetch', (e) => {
   const { method, url } = e.request;
@@ -66,11 +66,11 @@ async function fetchAll() {
   throw new Error('This page belongs to another version');
 }
 
-/** One after the other, and again the next time if the connection breaks. */
-async function rest() {
+/** One after the other, and again the next time if the connection breaks. Of what belongs to a language, only what belongs to this one. */
+async function rest(lang: string) {
   const cache = await caches.open(NAME);
   try {
-    for (const file of LATER) if (!ASKED.includes(file) && !(await find(file))) await cache.add(file);
+    for (const file of LATER) if (!ASKED.includes(file) && (/\/words-([a-z]+)-/.exec(file)?.[1] ?? lang) === lang && !(await find(file))) await cache.add(file);
   } catch {
     // no connection, or no room
   }

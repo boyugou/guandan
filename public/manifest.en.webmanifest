@@ -1,7 +1,7 @@
 {
   "name": "Guandan",
   "short_name": "Guandan",
-  "description": "The Chinese card game for four: play the robots, or friends on the same Wi-Fi.",
+  "description": "The Chinese card game for four: play the robots, or send friends a link.",
   "lang": "en",
   "id": "./",
   "start_url": "./",
