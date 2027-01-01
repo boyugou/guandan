@@ -12,7 +12,7 @@ const at = (path) => new URL('../' + path, import.meta.url);
 const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|(places|world|air)\/(?!yard|eggs|faces|leaves)/.test(f));
 
 /** Five megabytes each: a place is fetched when it is chosen. */
-const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\//.test(f));
+const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(?!words)/.test(f));
 
 /** The egg of the loading screen is in the page itself, so that it is there at once. @returns {import('vite').Plugin} */
 export const veil = () => ({
