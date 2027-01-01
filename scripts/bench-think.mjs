@@ -5,6 +5,7 @@
 // browser: node (V8), webkit (what an iPhone runs), or chromium; the last two with the browsers of playwright
 // (BROWSER_PATH names another one). SLOWER=4 makes chromium four times slower, which is as near to a phone as a Mac gets.
 // Four players of the same level play whole rounds. The last line adds up the moves, so that two builds can be compared.
+import { slot } from './slots.mjs';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
@@ -53,6 +54,7 @@ let out;
 if (where === 'node') {
   out = await run(wasmBytes, netBytes, +rounds, +budget, +level);
 } else {
+  await slot('browser', 4);
   const browser = await (await import('playwright-core'))[where].launch({ executablePath: process.env.BROWSER_PATH });
   const server = createServer((q, a) => {
     a.setHeader('content-type', q.url === '/' ? 'text/html' : 'application/octet-stream');
