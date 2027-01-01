@@ -45,7 +45,11 @@ export interface Saved {
   game: string | null;
   /** Missing in what an older version kept. */
   story?: Story | null;
+  /** Who has gone, and where they sat. */
+  sat?: Sat[];
 }
+/** The key of somebody, their seat and room, and the round whose hand they have seen there, 0 for none. */
+type Sat = { key: string; seat: Seat; place: number; round: number };
 
 export interface Pace {
   /** How long a robot seems to think at least, in ms. */
@@ -83,7 +87,7 @@ export class Table {
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
   /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
-  private readonly sat = new Map<string, { seat: Seat; place: number }>();
+  private readonly sat = new Map<string, Sat>();
   /** The last number given to a room that people sit in. */
   private places = 0;
   private readonly hinting = new Set<Person>();
@@ -143,7 +147,12 @@ export class Table {
     if (p && p.host !== host) return null;
     if (!p) {
       const old = this.sat.get(key);
-      const seat = old && !this.chairs[old.seat].person ? old.seat : ORDER.find((s) => !this.chairs[s].person);
+      const empty = ORDER.filter((s) => !this.chairs[s].person);
+      const round = this.round();
+      // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
+      const seat = old && empty.includes(old.seat) ? old.seat
+        : old && round && old.round === round ? undefined
+        : empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
       if (seat === undefined) {
         port({ at: 'no', why: 'full' });
         return null;
@@ -154,7 +163,7 @@ export class Table {
       this.chairs[seat].person = p;
     }
     // the same person on another tab or device: the old one is shown out
-    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed' });
+    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
     p.port = port;
     p.missed = false;
     p.name = cleanName(name) || GUEST;
@@ -179,11 +188,16 @@ export class Table {
     if (seat !== null) {
       this.chairs[seat].person = null;
       this.ready.delete(seat);
-      this.sat.set(p.key, { seat, place: p.place });
+      this.sat.set(p.key, { key: p.key, seat, place: p.place, round: this.round() });
       // the oldest is forgotten first
       if (this.sat.size > 24) this.sat.delete(this.sat.keys().next().value!);
     }
     this.people.delete(p.key);
+  }
+
+  /** The round that is being played, 0 if none is. */
+  private round(): number {
+    return this.game && !this.over() ? this.game.look(0).round : 0;
   }
 
   private seatOf(p: Person): Seat | null {
@@ -298,10 +312,10 @@ export class Table {
     this.room();
     this.tell();
   }
-  dismiss(seat: Seat) {
+  dismiss(seat: Seat, closing = false) {
     const p = this.chairs[seat].person;
     if (!p || p.host) return;
-    p.port?.({ at: 'no', why: 'closed' });
+    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host' }) });
     p.port = null;
     this.leave(p);
     this.room();
@@ -322,6 +336,8 @@ export class Table {
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
     this.story = begun();
+    // what was seen in the match before is over
+    for (const x of this.sat.values()) x.round = 0;
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
       p.auto = false;
@@ -510,6 +526,7 @@ export class Table {
       chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
       story: this.game && this.story,
+      sat: [...this.sat.values()],
     };
   }
 
@@ -535,6 +552,10 @@ export class Table {
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
+      for (const x of saved.sat ?? []) {
+        t.sat.set(x.key, x);
+        t.places = Math.max(t.places, x.place);
+      }
       return t;
     } catch {
       return null;

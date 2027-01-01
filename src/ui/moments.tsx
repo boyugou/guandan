@@ -7,6 +7,7 @@ import { t } from '../lang';
 import type { Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
 import { best } from '../table/story';
+import { prefs } from './state';
 import { stage as size } from './stage';
 import { around, nameOf, team } from './words';
 
@@ -19,10 +20,14 @@ function room(): [number, number] {
   if (!all || !title) return [0.46, 0.72];
   // on a phone held upright the page lies on its side
   const at = (r: DOMRect, end: boolean) => (size.value.turned ? ((end ? r.bottom : r.top) - all.top) / all.height : ((end ? r.right : r.left) - all.left) / all.width);
-  const from = at(title, true) + 0.025;
-  const to = Math.min(label ? at(label, false) : 0.76, 0.8) - 0.025;
+  // for the left hand the title is on the right; counted from the title it is the same
+  const left = prefs.peek().lefty;
+  const way = (x: number) => (left ? 1 - x : x);
+  const from = way(at(title, !left)) + 0.025;
+  const to = Math.min(label ? way(at(label, left)) : 0.76, 0.8) - 0.025;
   // never so narrow that one cannot see what it is
-  return to - from < 0.16 ? [to - 0.16, to] : [Math.max(from, to - 0.34), to];
+  const begin = to - from < 0.16 ? to - 0.16 : Math.max(from, to - 0.34);
+  return left ? [way(to), way(begin)] : [begin, to];
 }
 
 /** What stands behind the number of rounds, and what stands over the bomb. */

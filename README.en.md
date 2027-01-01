@@ -1,64 +1,92 @@
 # Guandan
 
-[中文](README.md)
+**[Play now](https://boyugou.github.io/guandan/play/?lang=en)** · [Downloads](#downloads) · [Rules](https://boyugou.github.io/guandan/en/rules/) · [中文](README.md)
 
-Four players, two decks, from the 2 to the ace. Play three robots on your own, or open a room and send the link to friends, wherever they are.
+Guandan (掼蛋) is a Chinese card game for four. Two decks, 27 cards each. Your partner sits across from you. Go out first and your team moves up. The sooner your partner goes out, the faster you climb from 2 to ace.
 
-[Play now](https://boyugou.github.io/guandan/play/?lang=en) · [Latest release and checksums](https://github.com/boyugou/guandan/releases/latest) · [Installation](https://boyugou.github.io/guandan/en/#take)
+Send friends a link to join in their browser. One player short? Old Qin, the tea egg in round glasses, can take a seat. Play offline against three bots. No account, ads, or fees.
+
+[![Doudou plays three aces and two eights. Your hand holds both kinds of joker, the two of spades and two of hearts, a king, four queens, two tens, a nine, an eight, three fives, five fours, and a three. Open the game.](docs/pictures/en/hand.webp)](https://boyugou.github.io/guandan/play/?lang=en)
+
+The level is 2. Doudou just played a full house, aces over eights. **Can you beat it with a play that even a straight flush can't top?**
+
+<details>
+<summary>Show the play</summary>
+
+Play the **two of hearts** on the left with the **five fours** on the right.
+
+At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or more of a kind make a bomb. A straight flush beats a five-card bomb, but a six-card bomb beats a straight flush. You still have four queens for another bomb.
+
+![The five fours and the two of hearts land on the table. The game calls a six-card bomb.](docs/pictures/en/answer.webp)
+
+[How wild cards work and how bombs rank](docs/rules.en.md)
+
+</details>
+
+## Who's at the table?
+
+<p align="center">
+  <img src="src/assets/eggs/0.webp" width="11%" alt="Old Qin, a tea egg">
+  <img src="src/assets/eggs/1.webp" width="11%" alt="Sister San, a salted duck egg">
+  <img src="src/assets/eggs/2.webp" width="11%" alt="Doudou, a quail egg">
+  <img src="src/assets/eggs/3.webp" width="11%" alt="Manman, a red egg">
+  <img src="src/assets/eggs/4.webp" width="11%" alt="Little Zhou, a boiled egg">
+  <img src="src/assets/eggs/5.webp" width="11%" alt="Big Liu, a farm egg">
+  <img src="src/assets/eggs/6.webp" width="11%" alt="Grandpa Jiu, a century egg">
+  <img src="src/assets/eggs/7.webp" width="11%" alt="Auntie Mei, a porcelain egg">
+</p>
+
+**On your own?** Tap **PLAY** to deal. Want a Master as your partner? Tap **TABLE**, then the level below your partner's name. Each bot has seven settings, from Beginner to Master.
+
+**Playing with friends?** Tap **FRIENDS** and share the link or QR code privately. The host can tap two seats to swap them. Seat your partner across from you, then tap **DEAL**. Bots take the empty seats. The host needs to keep the page open.
+
+**Have house rules?** Tap the rules beside the table before the deal. Choose how far to climb when you and your partner finish first and second, what happens if you miss the ace, and whether to play with tribute. For a shorter match, choose four or eight rounds.
+
+Online rooms use public test services and may lose their connection. The Mac app can also host on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 
-All four downloads support offline play against the robots.
+The [web game](https://boyugou.github.io/guandan/play/?lang=en) works offline once the table and bots finish loading. On iPhone and iPad, you can [add it to the Home Screen](https://boyugou.github.io/guandan/en/#take). Open it there once while online.
 
-| Download | How to play |
+| Download | Get started |
 | --- | --- |
-| [Single HTML file](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | Save it on your computer and double-click it. Includes four scenes. The apps also offer Train and Snowy evening. |
-| [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Notarized by Apple for Intel and Apple silicon Macs running macOS 13.3 or later. Open the disk image and drag Guandan to Applications. |
-| [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed package for Android 8.0 or later. Keep Android System WebView up to date. |
-| [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the whole ZIP and open `Guandan.exe`. This unsigned app needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
+| [Single HTML file](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | Save the file to your computer and double-click it to play offline. |
+| [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Notarized by Apple for Intel and Apple silicon Macs with macOS 13.3 or later. Drag Guandan to Applications. |
+| [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed for Android 8.0 or later. Keep Android System WebView up to date. |
+| [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the entire ZIP and run `Guandan.exe`. The app is unsigned and needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
 
-The [web version](https://boyugou.github.io/guandan/play/?lang=en) also works offline once loaded. Share a link to invite friends online. The Mac, iPhone, iPad and Apple Vision Pro apps can also host a room over local Wi-Fi without internet access. Friends scan a code to join from a browser. See [how rooms work](docs/online.md).
+The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The web game and all three apps also let you play on a train or by the fire on a snowy evening.
 
-No account or ads. Games are saved locally. Online invitations use third-party connection services. See [Privacy](PRIVACY.en.md).
+<p align="center">
+  <img src="src/assets/places/thumb-yard.webp" width="32%" alt="Courtyard">
+  <img src="src/assets/places/thumb-lamp.webp" width="32%" alt="Lamplight">
+  <img src="src/assets/places/thumb-feast.webp" width="32%" alt="Reunion"><br>
+  <img src="src/assets/places/thumb-lake.webp" width="32%" alt="Lakeside">
+  <img src="src/assets/places/thumb-train.webp" width="32%" alt="Train">
+  <img src="src/assets/places/thumb-stove.webp" width="32%" alt="Snowy evening">
+</p>
 
-## Rules
+[Release notes and SHA-256 checksums](https://github.com/boyugou/guandan/releases/latest) · [Single file built from the latest web game and its checksum](https://boyugou.github.io/guandan/en/#take)
 
-[docs/rules.en.md](docs/rules.en.md) has every rule the game judges by, with sources. Where tables differ you can choose: what happens when you miss the ace, how far a 1-2 win takes you, from how many cards the count is shown, and whether level cards may be given back.
+## How the game works
 
-## Robots
+- **Your hand.** On the 3D web table, hold **SORT** to arrange cards by rank, combination, or suit. Try **By combination** and **Keep bombs**, or hold a card to drag it into a group. [Hand layout](src/ui/arrange.ts)
+- **The bots.** Beginner and Novice follow hand-written rules. Regular and above use a neural network trained through self-play by [guandan-rl](https://github.com/wlx7/guandan-rl). Master also plays out possible deals. The bots run on your device and never see another player's hand. [How the levels compare](docs/ai.md) (Chinese)
+- **The table.** Blender bakes the light in the courtyard. Three.js draws the eggs, cards, and wooden buttons as you play. For a flat table, set **Picture** to **Simple**. [Art and sound](docs/look.md) (Chinese) · [Vision Pro spatial table preview](docs/apple.md#vision-pro-preview)
 
-Their skill comes from the neural network of the open-source project [guandan-rl](https://github.com/wlx7/guandan-rl), which learned by playing against itself. It runs on your own device. There are seven levels: Beginner, Novice, Regular, Skilled, Veteran, Expert and Master. The weak ones forget what was played, the strong ones remember every card. They see only their own hand and the cards on the table.
+### Run locally
 
-## Languages
+Use Node.js 22. The repository includes the compiled WebAssembly engine, so you can run the web game without Rust.
 
-The game speaks Chinese and English. [docs/languages.md](docs/languages.md) says what another language needs.
+```sh
+git clone https://github.com/boyugou/guandan.git
+cd guandan
+npm ci
+npm run dev
+```
 
-## Building it
+Open the local URL printed in the terminal. [Development and tests](CONTRIBUTING.en.md) · [Add a language](docs/languages.md) (Chinese) · [Package a release](docs/downloads.md)
 
-You need Node 22. The engine is in the repository ready-made; only changes in `engine/` need Rust.
+Did the game judge a hand differently than your table would? [Show us the hand](https://github.com/boyugou/guandan/issues/new). Include the level, the play to beat, and the cards you tried. Hide names, invitation links, and QR codes in public screenshots.
 
-| Command | What it does |
-|---|---|
-| `npm ci` | Installs the dependencies |
-| `npm run dev` | Shows changes as you make them |
-| `npm test` | Tests the interface and the table |
-| `npm run test:engine` | Tests the rules engine, needs Rust |
-| `npm run build` | The web version, in `dist/` |
-| `npm run build:single` | The single file, `dist/掼蛋.html` |
-| `npm run apk` | Builds a local Android package with a separate app ID |
-| `npm run mac` | Builds a Mac disk image. Notarization requires signing credentials. |
-| `npm run budget` | Checks the size of the download |
-| `npm run wasm` | Compiles the engine again after a change in `engine/src` |
-| `npm run fonts` | Cuts the fonts again after new characters in the interface or the headings of the website, needs [uv](https://docs.astral.sh/uv/) |
-| `npm run pictures` | Takes the pictures and films of the website (`site/pictures/`) and the App Store screenshots (`release/store/`) from the game, needs `ffmpeg` and `cwebp`. With `-- site --lang en` or `-- store --lang en`, the English ones |
-| `npm run site` | The website with the game, in `site/dist/` |
-
-See [the release guide](docs/downloads.md) for platform requirements, Windows builds and download checks.
-
-Before the first `npm run pictures`, run `npx playwright-core install chromium-headless-shell`, or point the environment variable `CHROMIUM` at one you have. The addresses of the apps, the source code and the contact are in `site/links.json`; empty ones are not shown.
-
-After a push to `main`, GitHub Actions runs the checks and publishes the website to GitHub Pages.
-
-## Licence
-
-[Apache-2.0](LICENSE). The work of others that it uses is in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
+[Apache-2.0](LICENSE) · [Third-party credits and licenses](THIRD_PARTY_NOTICES.en.md)

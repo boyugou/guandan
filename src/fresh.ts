@@ -3,7 +3,7 @@
 declare global {
   interface Window {
     /** From index.html, where it is there before the program. */
-    guandanBoot?: { renew(): Promise<boolean>; came(): boolean };
+    guandanBoot?: { renew(): Promise<boolean>; came(): Promise<boolean> };
   }
 }
 

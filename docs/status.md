@@ -12,7 +12,7 @@
 | 牌桌、联机服务、声音、字体 | `npm test` | 42 项全过 |
 | 一个人从 2 打到过 A，中途重新打开页面 | `node tests/browser/match.mjs 地址` | Chromium 12 副，WebKit 8 副，都打完了，页面没有报错 |
 | 手牌点不点得准，划选，木饼 | `node tests/browser/touch.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900：27 张每张都点中；每张最少露出 21.7 像素；每秒 60 帧。Chromium 和 WebKit 都过 |
-| 理牌：三种理法、四种摆法、面板、拖牌、退一步、刷新后还在、中途换画面也还在 | `npx vitest run tests/arrange.test.ts`，`node tests/browser/sort.mjs 地址` | 130 手随机的牌、13 种级数、84 种习惯的组合：每张牌都在，恰好一次。两种画面在 568 × 320、390 × 844（竖着拿）、1180 × 820：每种摆法里 27 张都点得中，面板不挡牌。Chromium 用真的触摸事件，WebKit 里拖牌用的是鼠标。没在真手机上试过 |
+| 理牌：三种理法、四种摆法、面板、拖牌、退一步；刷新、中途换画面、网页房间里客人重连以后，手排的次序还在 | `npx vitest run tests/arrange.test.ts`，`node tests/browser/sort.mjs 地址`，`node tests/browser/web.mjs dist reload` | 130 手随机的牌、13 种级数、84 种习惯的组合：每张牌都在，恰好一次。两种画面在 568 × 320、390 × 844（竖着拿）、1180 × 820：每种摆法里 27 张都点得中，面板不挡牌，不用滚动就看得全。进贡还贡、出掉一组里的几张以后次序怎么变，只有单元测试。Chromium 用真的触摸事件，WebKit 里拖牌用的是鼠标。没在真手机上试过 |
 | 简洁的牌桌：不互相遮挡，27 张都点得中，想牌时没有东西在动，不取实景的文件 | `node tests/browser/plain.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过；每秒 60 帧是在 Mac 上量的。到首页为止约 0.8 MB（没有压缩的大小）；之后离线用的文件仍会在后台全部下载 |
 | 每个面板都在屏幕里 | `node tests/browser/panels.mjs 地址` | 上面五种，加 956 × 440 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过 |
 | 审查里找到过的毛病不再出现 | `node tests/browser/again.mjs 地址` | 离开时不留旧牌、换画面不丢牌、时限看得见、两根手指、显卡被系统收走后重建、手机上颜色不变等。Chromium 和 WebKit 都过 |
@@ -22,7 +22,7 @@
 | 坐在一起 | `node tests/browser/web.mjs 构建的目录 together`、`tests/table.test.ts` | 两个人在一处、一个人在远处，数每个页面放出和送出的声音：在一处的只有一台放、一台开话筒，远处的声音只放一次，彼此的声音根本不送过去；一键换设备；出声的那台走了，另一台接上 |
 | 同上，用真的公共中转 | `node tests/browser/web.mjs 构建的目录 live` | 点“进房间”后约 0.6 秒坐下，Chromium |
 | 打字聊天，翻牌的限制 | `node tests/browser/talk.mjs 构建的目录` | 六种大小，实景和简洁：键盘弹出时输入框在键盘上面、牌桌不动，尖括号照样显示成文字，屏蔽、房主关掉都有用；只能看上一轮时客人收不到更早的牌。键盘是模拟的 |
-| 新规矩和新设置 | `node tests/browser/options.mjs 地址` | 打 4 副、不进贡、不洗牌、四种颜色、从小到大理牌，打到一场结束，实景和简洁。Chromium 和 WebKit 都过 |
+| 新规矩和新设置 | `node tests/browser/options.mjs 地址` | 打 4 副、不进贡、不洗牌、四种颜色、从小到大理牌、左手，打到一场结束，战绩记下了、也擦得掉，实景和简洁。Chromium 和 WebKit 都过 |
 | 一到四个人的房间 | `node tests/browser/room.mjs 构建的目录` | 59 项全过：换座位、断线、机器人代打、重连、乱发消息；客人收到的每条消息都和真牌比对过，没有泄露 |
 | 机器人强弱，同一副牌换边，每组 2000 副 | `cargo run --release --bin arena -- …`，见 [ai.md](ai.md) | 七档，相邻两档强的赢 73.65%、61.00%、61.02%、60.02%、61.50%、52.83%，误差都不超过 1.4；大师对规则机器人 93.97% ± 0.72（95% 置信区间） |
 | 大师一步多久 | `node scripts/bench-think.mjs 2 1400 7 webkit` | 在 M5 Max 上，WebKit 中位 2 毫秒，最长 1.38 秒 |
