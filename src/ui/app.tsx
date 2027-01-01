@@ -150,8 +150,9 @@ export function App() {
       {on === false && <Place home={!s} />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
-      {s && <Line />}
       {sheet.value && <Settings />}
+      {/* over whatever is open: it has to be read and pressed */}
+      {s && <Line />}
     </div>
   );
 }

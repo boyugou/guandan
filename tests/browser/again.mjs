@@ -400,6 +400,22 @@ for (const [what, script] of [
   await page.waitForSelector('.hand .card');
   await close(page);
 }
+for (const [width, height] of [[834, 1194], [1000, 800], [1440, 900]]) {
+  // wherever the mouse is, no card of the hand leaves the picture
+  const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await mine(page);
+  const out = [];
+  for (const x of [0.01, 0.99]) {
+    await page.mouse.move(width * x, height * 0.8);
+    await page.waitForTimeout(2500);
+    out.push(...await page.evaluate(() => {
+      const { stage } = document.querySelector('canvas.world');
+      return [...document.querySelectorAll('.hand .card')].map((c) => stage.cardOn(+c.dataset.id)).filter((p) => !p || p[0] < 0 || p[0] > innerWidth).map((p) => `${p}`);
+    }));
+  }
+  must(!out.length, `the whole hand is seen at ${width} x ${height} ${out.join(' ')}`);
+  await close(page);
+}
 {
   // a picture in which nothing moves is not drawn sixty times a second, and the choice of what it may cost does something
   const page = await table({ deviceScaleFactor: 3, pace: 1 });

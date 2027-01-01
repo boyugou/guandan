@@ -285,6 +285,10 @@ export class Stage {
   private get beside() {
     return this.size.w / this.size.h > 1.6;
   }
+  /** Here the hand is held so near that it would leave the picture if one looked from further to the side. */
+  private get tall() {
+    return this.size.w / this.size.h < 1.4;
+  }
   private look(now: boolean, dt = 0) {
     const t = this.target();
     const k = now ? 1 : 1 - Math.exp(-dt * 2.6);
@@ -304,7 +308,7 @@ export class Stage {
     this.base.updateMatrixWorld();
     if (!this.still) {
       this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
-      this.camera.position.x += this.sway.x * 1.7 + Math.sin(this.clock * 0.31) * 0.22;
+      this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * 0.22;
       this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
       this.camera.lookAt(this.shot.to);
       if (this.shake > 0.01) {
@@ -473,7 +477,7 @@ export class Stage {
   private layHand() {
     const far = this.reach;
     // what is held further away is drawn smaller instead, or the table would be before it
-    const less = Math.min(1, 27.5 / far) * (this.size.w / this.size.h < 1.4 ? 0.4 : 1);
+    const less = Math.min(1, 27.5 / far) * (this.tall ? 0.4 : 1);
     const { high, wide, px } = this.frame_(far);
     const left = -wide + this.margins.left / px + 1.25;
     const right = wide - this.margins.right / px - 1;
