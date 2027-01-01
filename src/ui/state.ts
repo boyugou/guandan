@@ -147,7 +147,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -220,7 +220,14 @@ function resume() {
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table
   if (was === 'deals' && saved.value) goOn();
-  else sitAlone(false);
+  else {
+    const seats = get<Saved>('seats');
+    const table = seats && Table.restore(seats, engine, robots, pace);
+    callRobots();
+    table?.rise();
+    if (table) sitDown(table);
+    else sitAlone(false);
+  }
   void roomOpens(true);
 }
 
@@ -235,6 +242,8 @@ function sitDown(table: Table, door: Door | null = null) {
   };
   table.onsave = (s) => {
     if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    // who sat where, for when this page is loaded anew between two matches
+    put('seats', { ...s, game: null });
     // back at the seats the match is kept until another one begins
     if (!table.game) return;
     // one that is over is nothing to come back to

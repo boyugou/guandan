@@ -50,14 +50,16 @@ function Tastes({ level }: { level: number }) {
   );
 }
 
-/** What the panel and the settings have in common. */
+const shapes = (): [Shape, string][] => [['auto', t('自动')], ['fan', t('一排')], ['rows', t('两排')], ['columns', t('竖排')]];
+const gaps = (): [Gap, string][] => [[0, t('紧')], [1, t('正常')], [2, t('宽')]];
+/** In the panel. */
 function Common() {
   const p = prefs.value;
   const set = (h: Partial<Habits>) => habit(h);
   return (
     <>
-      <Choice label={t('摆法')} value={p.shape} options={[['auto', t('自动')], ['fan', t('一排')], ['rows', t('两排')], ['columns', t('竖排')]] as [Shape, string][]} onChange={(shape) => (play('sort'), prefer({ shape }))} />
-      <Choice label={t('间距')} value={p.gap} options={[[0, t('紧')], [1, t('正常')], [2, t('宽')]] as [Gap, string][]} onChange={(gap) => prefer({ gap })} />
+      <Choice label={t('摆法')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
+      <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />
       <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => set({ rising })} />
       <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('配牌单放')]] as [Habits['levels'], string][]} onChange={(levels) => set({ levels })} />
       <Choice label={t('炸弹和成组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => set({ front })} />
@@ -68,14 +70,25 @@ function Common() {
 /** In the settings: everything about one's own hand. */
 export function HandChoices() {
   const p = prefs.value;
+  // whoever has changed one of them finds it at once
+  const more = useSignal(p.gap !== 1 || p.levels !== 'strength' || p.front !== 'left');
   return (
     <>
       <Choice label={t('排序')} value={p.arrange} options={ways()} onChange={(arrange) => habit({ arrange })} />
       {p.arrange === 'type' && <Choice label={t('组牌')} value={p.taste} options={TASTES.map((name, i) => [i as Taste, name])} onChange={(taste) => habit({ taste })} />}
-      <Common />
+      <Choice label={t('摆法')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
+      <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => habit({ rising })} />
       <Choice label={t('出牌以后')} value={p.stay} options={[[false, t('重新理')], [true, t('不动')]]} onChange={(stay) => prefer({ stay })} />
       <Choice label={t('新的一副')} value={p.begin ?? ''} options={[['', t('照旧')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />
-      <Choice label={t('手牌大小')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
+      {more.value && (
+        <>
+          <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />
+          <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('配牌单放')]] as [Habits['levels'], string][]} onChange={(levels) => habit({ levels })}
+            note={{ strength: t('排在王的后面'), place: t('打几就排在几的位置'), apart: t('红桃级牌放在一头，别的按大小') }[p.levels]} />
+          <Choice label={t('炸弹和成组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => habit({ front })} />
+        </>
+      )}
+      <Button kind="quiet" class="more" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>{more.value ? t('收起') : t('更多理法')}</Button>
     </>
   );
 }

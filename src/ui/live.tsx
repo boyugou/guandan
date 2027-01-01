@@ -86,7 +86,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
         <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
-      {r.ready ? <p class="finale-wait">{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>
+      {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
         : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} onClick={ask} /></div>}
     </>
   );

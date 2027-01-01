@@ -15,7 +15,7 @@ export function Button({ kind = 'plain', class: more = '', onClick, children, ..
   );
 }
 
-export function Choice<T extends string | number | boolean>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
+export function Choice<T extends string | number | boolean>({ label, value, options, onChange, disabled, note }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean; /** what the chosen one means, where its name does not say it */ note?: string | false }) {
   return (
     <div class="choice" role="radiogroup" aria-label={label}>
       <span class="label">{label}</span>
@@ -26,6 +26,7 @@ export function Choice<T extends string | number | boolean>({ label, value, opti
           </button>
         ))}
       </div>
+      {note && <small class="note-of">{note}</small>}
     </div>
   );
 }
@@ -71,7 +72,7 @@ export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }
 export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : null);
 
 /** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
-export function Sheet({ title, onClose, children, class: more = '' }: { title: string; onClose: () => void; children: ComponentChildren; class?: string }) {
+export function Sheet({ title, head, onClose, children, class: more = '' }: { title: string; /** beside the title */ head?: ComponentChildren; onClose: () => void; children: ComponentChildren; class?: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -90,7 +91,7 @@ export function Sheet({ title, onClose, children, class: more = '' }: { title: s
   return (
     <div class="shade" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div class={`sheet ${more}`} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
-        <header><h2>{title}</h2><IconButton name="close" label={t('关闭')} onClick={onClose} /></header>
+        <header><h2>{title}</h2>{head}<IconButton name="close" label={t('关闭')} onClick={onClose} /></header>
         <div class="body">{children}</div>
       </div>
     </div>

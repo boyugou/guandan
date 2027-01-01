@@ -145,7 +145,10 @@ export function resultOf(scene: Scene, look: Look) {
     back !== undefined && t(back === us ? '我们三次没过 A，退回 {rank}' : '他们三次没过 A，退回 {rank}', { rank: RANKS[r.after[back]] }),
     !r.over && last > 0 && look.round >= last && t('级数一样，加赛一副'),
   ].filter(Boolean).join(t('。'));
-  return { us: us as 0 | 1, won, ready, waiting, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  // somebody may have gone for tea without closing the page
+  const { table } = session.value!;
+  const goOn = ready && waiting.length && table ? () => table.goOn() : null;
+  return { us: us as 0 | 1, won, ready, waiting, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
