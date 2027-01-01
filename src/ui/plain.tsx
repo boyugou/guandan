@@ -48,16 +48,16 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number }
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the top row ends */ free: number }
 export function plan(hand: number, counter: boolean): Plan {
   const { w, h } = stage.value;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
   const acts = h - hand - Math.max(38, 38 * u) - 14 * u;
-  const egg = Math.min(58 * u + more * 0.18, 150);
+  const egg = Math.min(58 * u + more * 0.42, 240, w * 0.19);
   const top = 3 * u + egg * 0.42;
   // the name of the partner stands under the egg, lower than the buttons and the score on both sides
   const free = top + egg * 0.42 + 18 * u;
-  const cw = Math.max(40, Math.min((acts - free - 10 * u) / 1.5, 62 * u + more * 0.12, w / 9));
+  const cw = Math.max(40, Math.min((acts - free - 10 * u) / 1.5, 62 * u + more * 0.2, w / 7.5));
   const middle = free + (acts - free) / 2 - 3 * u;
   const y = Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
@@ -67,8 +67,11 @@ export function plan(hand: number, counter: boolean): Plan {
   const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
   // 15 ranks, and only where the cards are as high up as it is
   const wall = counter && middle - cw * 0.72 < 96 * u ? w - insets.value / 2 - 271 * u : w;
-  return { u, egg, small, cw, off, acts, wall, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
+  return { u, egg, small, cw, off, acts, wall, free, inner: x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
 }
+
+/** How wide so many cards lie, in cards, where there is room for `width`. */
+const wide = (n: number, width: number) => 1 + (n - 1) * (n > 1 ? Math.min(0.5, (width - 1) / (n - 1)) : 0);
 
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
   <div class="fan" style={width && cards.length > 1 ? { '--over': Math.min(0.5, (width - 1) / (cards.length - 1)) } : undefined}>
@@ -86,7 +89,7 @@ const middleOf = (el: Element): [number, number, number] => {
 };
 
 /** The cards of one play. One's own come from where they were in the hand, those of the others from where they sit. */
-function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number][]> | null; m: Move; level: number; cw: number }) {
+function Laid({ from, m, level, cw, width }: { from: Map<Card, [number, number, number][]> | null; m: Move; level: number; cw: number; width: number }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -103,11 +106,11 @@ function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number]
       ], { duration: 300, delay: i * 14, fill: 'backwards' });
     });
   }, []);
-  return <div ref={box} class={`throw ${from ? 'mine' : ''}`}><Cards cards={spread(m, level)} level={level} /></div>;
+  return <div ref={box} class={`throw ${from ? 'mine' : ''}`}><Cards cards={spread(m, level)} level={level} width={width} /></div>;
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -133,6 +136,8 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall } }: { sc
     seen.current = now;
   }
   const over = look.phase >= Phase.RoundOver;
+  // between the two at the sides
+  const width = ((stage.value.w / 2 - inner) * 2 - 24 * u) / cw;
   const won = top ? TO[around(top.p, look.me)] : TO[0];
   return (
     <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
@@ -140,11 +145,13 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall } }: { sc
         const i = around(p, look.me);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
         // many cards make room for the counter
-        const aside = Math.min(0, wall - pile[0] - (cw * (1 + (m.cards.length - 1) / 2)) / 2);
+        const aside = Math.min(0, wall - pile[0] - (cw * wide(m.cards.length, width)) / 2);
+        // what was beaten lies before whoever played it
+        const back = Math.max(cw * 0.9, stage.value.w / 2 - inner - 8 * u - cw * wide(m.cards.length, width) * 0.28);
         const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ left: `${aside}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
-            <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={cw} />
+          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ left: `${aside}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
+            <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={cw} width={width} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
           </div>
         );
@@ -153,7 +160,37 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall } }: { sc
   );
 }
 
-export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
+/** What an egg does about what happens: it throws, shakes its head, starts at a bomb, is glad of a trick. Once, and never while one thinks. */
+function useReaction(look: Look, seat: Seat) {
+  const body = useRef<HTMLDivElement>(null);
+  const seen = useRef(played(look));
+  const now = played(look);
+  const out = look.finished.includes(seat);
+  const done = useRef(out);
+  useEffect(() => {
+    const [fresh, first] = [now > seen.current, out && !done.current];
+    [seen.current, done.current] = [now, out];
+    const last = look.log.at(-1);
+    if (!fresh || !last || !body.current?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const i = around(seat, look.me);
+    // towards the middle
+    const [x, y] = [[0, -1], [-1, 0], [0, 1], [1, 0]][i];
+    const go = (steps: string[], duration: number, delay = 0) => body.current!.animate(['none', ...steps, 'none'].map((transform) => ({ transform })), { duration, delay, easing: 'ease-in-out' });
+    const leap = (high: number, turn: number) => ['translateY(3%) scale(1.1, .86)', `translateY(-${high}%) scale(.94, 1.08) rotate(${turn}deg)`, `translateY(-${high * 0.8}%) rotate(${-turn}deg)`, 'translateY(2%) scale(1.1, .88)'];
+    const { m, p } = last;
+    const hit = isBomb(m) ? burstOf(m).hit : 0;
+    if (first) go(leap(34, 12), 760, Math.max(hit, 260));
+    else if (p === seat && m.kind === Kind.Pass) go(['rotate(-7deg)', 'rotate(6deg)', 'rotate(-3deg)'], 420);
+    else if (p === seat) go([`translate(${-x * 7}%, ${-y * 4}%) scale(1.06, .92) rotate(${-x * 7}deg)`, `translate(${x * 13}%, ${y * 8 - 4}%) rotate(${x * 11}deg)`], 420);
+    else if (hit && team(p) === team(seat)) go(leap(22, 7), 620, hit + 60);
+    // away from it, and a moment until one has recovered
+    else if (hit) go([`translate(${-x * 12}%, ${6 - y * 6}%) scale(1.16, .78) rotate(${-x * 10}deg)`, `translate(${-x * 10}%, ${4 - y * 5}%) scale(1.08, .88) rotate(${-x * 6}deg)`, `translate(${-x * 9}%, ${4 - y * 5}%) scale(1.07, .9) rotate(${-x * 9}deg)`, 'scale(.98, 1.04)'], 900, hit);
+    else if (look.last === null && look.lastPlayer === seat && !out) go(leap(13, 4), 520, 560);
+  }, [now]);
+  return body;
+}
+
+export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile, u } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
   const who = scene.seats[seat];
   const at = around(seat, look.me);
   const place = look.finished.indexOf(seat);
@@ -170,15 +207,20 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile 
   const did = said || at === 0 ? null
     : look.relay && look.last === null && active ? <span class="pass wind">{t('接风')}</span>
     : passed ? <span key={played(look)} class="pass">{t('不出')}</span> : null;
+  const body = useReaction(look, seat);
+  // a long name reaches towards the middle once it has come to the edge
+  const room = Math.min(spots[at][0], stage.value.w - spots[at][0]) - insets.value / 2 - 5 * u;
+  const few = at !== 0 && playing && (left === 1 || left === 2);
   return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${at === 1 ? small : egg * (at === 2 ? 0.84 : 1)}px` }}>
-      <div class="portrait"><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
+    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${at === 1 ? small : egg * (at === 2 ? 0.84 : 1)}px`, '--room': `${room}px` }}>
+      <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{PLACES[place]}</span>}
       {at !== 0 && playing && place < 0 && (
-        <span class={`left ${left !== null ? 'told' : ''}`} aria-label={left === null ? t('还不用报牌') : t('剩 {n} 张', { n: left })}>
+        <span class={`left ${left !== null ? 'told' : ''} ${few ? 'few' : ''}`} aria-label={left === null ? t('还不用报牌') : t('剩 {n} 张', { n: left })}>
           <i /><i>{left !== null && <b key={left}>{left}</b>}</i>
         </span>
       )}
+      {few && <em class="shout" key={`few${left}`} aria-hidden="true">{left === 1 ? t('报单') : t('报双')}</em>}
       {dealt && at !== 0 && <span class="dealt" aria-hidden="true" style={{ '--fx': `${pile[0] - spots[at][0]}px`, '--fy': `${pile[1] - spots[at][1]}px` }}>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${i * 110 + at * 28}ms` }} />)}</span>}
       <div class="about">
         <b class="name">{who.name}</b>
@@ -195,14 +237,20 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile 
 }
 
 /** Goes to whoever is to play. */
-export function Yolk({ look, plan: { at, egg, edge, u } }: { look: Look; plan: Plan }) {
+export function Yolk({ look, plan: all }: { look: Look; plan: Plan }) {
+  const { at, egg, edge, u } = all;
   const i = around(look.current, look.me);
   const { w } = stage.value;
   // for oneself it grows and comes up behind the cards like a sun
   const size = i === 0 ? w * 0.84 : egg * (i === 2 ? 1.25 : 1.5);
   const [x, y] = i === 0 ? [w / 2, edge - 7 * u + size / 2] : at[i];
-  return <i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} />;
+  return <><Print key={look.round} look={look} plan={all} /><i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} /></>;
 }
+
+/** The level, printed on the table: one looks for it there when there is nothing else in the middle. */
+const Print = ({ look, plan: { pile, free, acts } }: { look: Look; plan: Plan }) => (
+  <i class={`print ${look.level === 12 ? 'ace' : ''}`} aria-hidden="true" style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, fontSize: `${Math.min((acts - free) * 0.78, stage.value.w * 0.36)}px` }}>{RANKS[look.level]}</i>
+);
 
 export function Levels({ scene, look }: { scene: Scene; look: Look }) {
   const us = team(look.me);
@@ -216,51 +264,104 @@ export function Levels({ scene, look }: { scene: Scene; look: Look }) {
   );
   return (
     <div class="levels" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>
-      <div class="now"><small>{t('打|级')}</small><b key={look.level}>{RANKS[look.level]}</b></div>
+      <div class={`now ${look.level === 12 ? 'ace' : ''}`}><small>{t('打|级')}</small><b key={look.level}>{RANKS[look.level]}</b></div>
       <div class="sides">{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
       <Nth scene={scene} look={look} />
     </div>
   );
 }
 
-export function Tribute({ scene, look, plan: { pile, cw } }: { scene: Scene; look: Look; plan: Plan }) {
-  if (look.log.length || look.phase > Phase.Play || (!look.anti && !look.tribute.length)) return null;
-  const name = (s: Seat) => (s === look.me ? t('你') : scene.seats[s].name);
-  const gifts = look.tribute.filter((g) => !g.back);
-  const card = (from: Seat, to: Seat, c: Card | undefined) => (
-    <figure class={c === undefined ? 'open' : ''} key={`${from}${c === undefined ? '' : c}`}>
-      {c === undefined ? <span class="empty" /> : <Face card={c} level={look.level} />}
-      <figcaption>{name(from)}<i>→</i>{name(to)}</figcaption>
-    </figure>
-  );
+/** Before the first card: which level, and whose. At the ace it is said what it is about. */
+function Opening({ look, plan: { pile } }: { look: Look; plan: Plan }) {
+  const ours = look.banker === team(look.me);
+  const ace = look.level === 12 && look.banker !== -1;
   return (
-    <div class={`tribute ${look.anti ? 'anti' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw * (gifts.length > 1 ? 0.72 : 0.86)}px` }}>
-      {look.anti ? <><b>{t('抗贡')}</b><span>{t('两张大王在手，这副不进贡')}</span></> : gifts.map((g) => (
-        <div class="gift" key={g.from}>{card(g.from, g.to, g.card)}{card(g.to, g.from, look.tribute.find((x) => x.back && x.from === g.to)?.card)}</div>
-      ))}
+    <div class={`begins ${ace ? 'ace' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}>
+      <b>{t('打 {level}', { level: RANKS[look.level] })}</b>
+      <span>{look.banker === -1 ? t('第一副') : ace ? (ours ? t('过了这一关就赢') : t('别让他们过 A')) : ours ? t('我们坐庄') : t('他们坐庄')}</span>
     </div>
   );
 }
 
-/** A bomb breaks the yolk: the yellow runs over the whole table, shells fly, and its name comes down and shrinks to a label. */
+/**
+ * Who pays, and what comes back: each card flies from whoever gives it and lies before whoever gets it. With the first card
+ * that is played they go into the hands.
+ */
+export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; plan: Plan }) {
+  const { pile, cw, at, u, free, acts, inner } = all;
+  const kept = useRef<{ round: number; gifts: Look['tribute']; since: number } | null>(null);
+  const begun = look.log.length > 0 || look.phase > Phase.Play;
+  if (!begun && look.tribute.length) kept.current = { round: look.round, gifts: look.tribute, since: kept.current?.round === look.round ? kept.current.since : performance.now() };
+  if (look.anti && !begun) return <div class="tribute anti" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}><b>{t('抗贡')}</b><span>{t('两张大王在手，这副不进贡')}</span></div>;
+  const now = kept.current;
+  if (!now || now.round !== look.round) return begun || look.anti || look.phase !== Phase.Play ? null : <Opening key={look.round} look={look} plan={all} />;
+  if (begun && (look.leads.length > 1 || look.phase > Phase.Play)) return null;
+  const name = (s: Seat) => (s === look.me ? t('你') : scene.seats[s].name);
+  const gifts = now.gifts.filter((g) => !g.back);
+  const back = gifts.map((g) => now.gifts.find((x) => x.back && x.from === g.to) ?? { from: g.to, to: g.from, card: undefined, back: true });
+  const wide = Math.min(cw * 0.8, 74 * u + Math.max(0, stage.value.h - 390 * u) * 0.06);
+  // around the middle like the seats, or in a row where it is low
+  const low = acts - free < wide * 2.8 + 88 * u;
+  const order = [3, 2, 0, 1].filter((i) => [...gifts, ...back].some((g) => around(g.to, look.me) === i));
+  const step = Math.min((stage.value.w - 2 * inner) / (low ? order.length : 3), wide + 70 * u);
+  const spot = (i: number): [number, number] => (low
+    ? [pile[0] + (order.indexOf(i as Seat) - (order.length - 1) / 2) * step, pile[1] - 5 * u]
+    : [pile[0] + [0, 1, 0, -1][i] * step, pile[1] - 8 * u + [1, 0, -1, 0][i] * (wide * 0.7 + 22 * u)]);
+  // with the cards that are dealt there is no eye for this yet
+  const early = performance.now() - now.since < 100;
+  return (
+    <div class={`tribute ${begun ? 'taken' : ''}`}>
+      {[...gifts, ...back].map((g, n) => {
+        const [from, to] = [around(g.from, look.me), around(g.to, look.me)];
+        const [x, y] = spot(to);
+        return (
+          <figure key={`${g.from}${g.back}${g.card === undefined}`} class={g.card === undefined ? 'open' : ''}
+            style={{ left: `${x}px`, top: `${y}px`, width: `${step - 4 * u}px`, '--cw': `${wide}px`, '--fx': `${at[from][0] - x}px`, '--fy': `${at[from][1] - y}px`, '--tx': `${at[to][0] - x}px`, '--ty': `${at[to][1] + (to ? 0 : 90 * u) - y}px`, '--after': `${early ? (g.back ? 1.25 : 0.65) + (n % gifts.length) * 0.16 : 0}s` }}>
+            <div>{g.card === undefined ? <span class="empty" /> : <Face card={g.card} level={look.level} />}<b class={g.back ? 'back' : ''}>{g.back ? t('还贡') : t('进贡')}</b></div>
+            <figcaption><span>{name(g.from)}</span><i>→</i><span>{name(g.to)}</span></figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+/** How each bomb comes: when it strikes, when its name has become a label, and when it is over, in ms. The sounds strike at the same times. */
+const burstOf = (m: Move) =>
+  m.kind === Kind.JokerBomb ? { as: 'kings', hit: 820, name: 2000, end: 2400, shells: 22 }
+  : m.kind === Kind.StraightFlush ? { as: 'flush', hit: 600, name: 1250, end: 1600, shells: 0 }
+  : m.cards.length > 5 ? { as: 'many', hit: 240, name: 1200, end: 1650, shells: 20 }
+  : m.cards.length > 4 ? { as: 'five', hit: 240, name: 1000, end: 1350, shells: 13 }
+  : { as: 'four', hit: 240, name: 850, end: 1150, shells: 7 };
+
+/**
+ * Four of a kind splash, five flood the table, six and more come twice; a straight flush draws five strokes across it; and
+ * for the four jokers it turns to night and every stroke of the drum brings a yolk with one character.
+ */
 export function Burst({ plan: { pile, u } }: { plan: Plan }) {
   const b = blast.value;
+  const how = b && burstOf(b.move);
   useEffect(() => {
     if (!b) return;
-    const timer = setTimeout(() => blast.peek() === b && (blast.value = null), 1300);
+    const timer = setTimeout(() => blast.peek() === b && (blast.value = null), how!.end);
     return () => clearTimeout(timer);
   }, [b]);
-  if (!b) return null;
-  const size = b.move.kind === Kind.JokerBomb ? 2 : b.move.cards.length > 5 || b.move.kind === Kind.StraightFlush ? 1 : 0;
+  if (!b || !how) return null;
+  const word = nameOf(b.move);
+  const drums = how.as === 'kings' && [...word].length === 4 ? [...word] : null;
+  const red = how.as === 'flush' && (b.move.cards.find((c) => c < 52) ?? 0) % 4 % 3 !== 0;
   return (
-    <div key={b.key} class={`smash size${size}`} aria-hidden="true" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}>
-      <i class="spill" />
-      {Array.from({ length: 8 + size * 4 }, (_, i) => {
-        const a = ((i + (i % 3) * 0.2) / (8 + size * 4)) * Math.PI * 2;
-        const far = (150 + ((i * 53) % 90) + size * 50) * u;
+    <div key={b.key} class={`smash ${how.as} ${red ? 'red' : ''}`} aria-hidden="true" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}>
+      {how.as === 'kings' && <i class="night" />}
+      {how.as !== 'flush' && how.as !== 'kings' && <i class="spill" />}
+      {how.as === 'many' && <i class="spill again" />}
+      {how.as === 'flush' && [0, 1, 2, 3, 4].map((i) => <s key={i} style={{ '--i': i }} />)}
+      {Array.from({ length: how.shells }, (_, i) => {
+        const a = ((i + (i % 3) * 0.2) / how.shells) * Math.PI * 2;
+        const far = (120 + ((i * 53) % 90) + how.shells * 7) * u;
         return <u key={i} style={{ '--x': `${Math.cos(a) * far * 1.5}px`, '--y': `${Math.sin(a) * far * 0.8}px`, '--r': `${(i % 2 ? 1 : -1) * (200 + i * 31)}deg` }} />;
       })}
-      <b>{nameOf(b.move)}</b>
+      {drums ? drums.map((x, i) => <em key={i} style={{ '--i': i - 1.5, animationDelay: `${[0.05, 0.2, 0.35, 0.67][i]}s` }}><span>{x}</span></em>) : <b>{word}</b>}
     </div>
   );
 }
@@ -279,17 +380,22 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
   const { us, won, ready, waiting, eager, goOn, title, gain, order, over } = resultOf(scene, look);
+  // the last cards are still coming down; whoever comes back from looking at the rest does not wait again
+  const wait = useRef(look.log.at(-1) && isBomb(look.log.at(-1)!.m) ? 1.3 : 0.6);
+  if (hidden) wait.current = 0;
+  const { w, h } = stage.value;
   if (hidden) return <Button class="peek" onClick={onHide}>{t('看结果')}</Button>;
   const { before, after } = look.result!;
   const { seats } = asPlayed(scene);
   return (
-    <div class={`result verdict ${won ? 'won' : 'lost'}`}>
+    <div class={`result verdict ${won ? 'won' : 'lost'} ${over ? 'final' : ''} ${h > w ? 'tall' : ''}`} style={{ '--wait': `${wait.current}s` }}>
       <i class="flood" aria-hidden="true" />
+      {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2><p class="gain">{gain}</p></header>
         <ol class="order">
           {order.map((s, i) => (
-            <li class={`o${i} ${team(s) === us ? 'ours' : ''}`}>
+            <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
               <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
               <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : seats[s].name}</span>
             </li>

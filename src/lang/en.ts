@@ -40,7 +40,7 @@ export const en: Words = {
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',
-  '接风': 'Takes the lead', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
+  '接风': 'Takes the lead', '报单': 'One left', '报双': 'Two left', '打 {level}': 'Level {level}', '第一副': 'First round', '过了这一关就赢': 'Pass it and you win', '别让他们过 A': 'Stop them at the ace', '我们坐庄': 'Our level', '他们坐庄': 'Their level', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
   '要不起': 'Can’t beat it', '不要': 'Pass', '提示': 'Hint', '出牌': 'Play', '算了': 'Never mind', '自己来': 'I’ll play',
   '没有牌压得过': 'Nothing beats that', '压不过上家': 'That doesn’t beat it', '这几张凑不成牌型': 'That’s not a combination', '这张不能还': 'You can’t give that one back', '这样不能出': 'You can’t play that',
   '建议不出，再点一次看能出什么': 'Better to pass. Tap again to see what you could play',
