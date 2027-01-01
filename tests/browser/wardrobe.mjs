@@ -100,9 +100,12 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   const bad = await page.evaluate(async ([COMPOSE, SETS]) => {
     const { stage } = document.querySelector('canvas.world');
     const egg = stage.eggs[0], out = [];
+    // while it starts, the page puts on this egg what its owner wears
+    const wear = egg.wear.bind(egg);
+    egg.wear = () => {};
     const all = !COMPOSE ? SETS : [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6');
     for (const look of all) {
-      egg.wear(look);
+      wear(look);
       const shell = look.match(/s\d+/)[0].replace('s', 'shell');
       for (let i = 0; i < 200 && !(egg.workshop.has(look) && egg.shell.material.name === shell); i++) await new Promise((ok) => setTimeout(ok, 50));
       const parts = look.match(/[a-z]\d+/g).length - 1;
