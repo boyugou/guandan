@@ -1,64 +1,92 @@
 # 掼蛋
 
-[English](README.en.md)
+**[打开牌桌](https://boyugou.github.io/guandan/play/?lang=zh)** · [下载](#下载) · [玩法和规则](https://boyugou.github.io/guandan/rules/) · [English](README.en.md)
 
-四个人，两副牌，从 2 打到 A。一个人可以和三个机器人打；也可以开个房间，把链接发给朋友，各在各的地方一起打。
+四个人，两副牌，每人 27 张。坐你对面的那位是队友，你俩从 2 一路打到 A。
 
-[直接玩](https://boyugou.github.io/guandan/play/) · [最新版本与校验值](https://github.com/boyugou/guandan/releases/latest) · [下载和安装](https://boyugou.github.io/guandan/#take)
+发个链接，朋友用浏览器就能入座。三缺一？来补位的可能是戴圆眼镜的茶叶蛋老秦。一个人也能离线打。免费，没广告，不用注册。
+
+[![院子里的牌局。左手边的豆豆出了三张 A 带一对 8。你手里有大王、小王、黑桃 2、红桃 2、一张 K、四张 Q、两张 10、一张 9、一张 8、三张 5、五张 4 和一张 3。点图打开游戏。](docs/pictures/hand.webp)](https://boyugou.github.io/guandan/play/?lang=zh)
+
+这把打 2。豆豆出了三张 A 带一对 8。轮到你了，**能出一手连同花顺都压不住的牌吗？**
+
+<details>
+<summary>翻开看这一手</summary>
+
+把左边的 **红桃 2** 和右边的 **五张 4** 一起打出去。
+
+打几，红桃几就是「逢人配」。这张红桃 2 可以当第六张 4。五张炸怕同花顺，六张炸就不怕了。手里的四张 Q 还能留着再炸一次。
+
+![五张 4 和一张红桃 2 落在桌上，游戏判为六张炸。](docs/pictures/answer.webp)
+
+[逢人配还能怎么用，炸弹之间怎么比](docs/rules.md)
+
+</details>
+
+## 凑一桌
+
+<p align="center">
+  <img src="src/assets/eggs/0.webp" width="11%" alt="茶叶蛋老秦">
+  <img src="src/assets/eggs/1.webp" width="11%" alt="咸鸭蛋三姐">
+  <img src="src/assets/eggs/2.webp" width="11%" alt="鹌鹑蛋豆豆">
+  <img src="src/assets/eggs/3.webp" width="11%" alt="红蛋小满">
+  <img src="src/assets/eggs/4.webp" width="11%" alt="白煮蛋小周">
+  <img src="src/assets/eggs/5.webp" width="11%" alt="土鸡蛋大刘">
+  <img src="src/assets/eggs/6.webp" width="11%" alt="松花蛋九爷">
+  <img src="src/assets/eggs/7.webp" width="11%" alt="青花蛋梅姨">
+</p>
+
+**自己打**，点「开局」。想给自己配个大师当队友？先点「座位规矩」，再点对家名字下的档位。从入门到大师有七档，每个座位可以单独选。
+
+**和朋友打**，点「开房间」，把链接发给朋友，或让他们扫码。房主依次点两个座位，就能把想搭档的朋友换到对面。人到齐就点「开」，空位由机器人补上。房主记得把网页开着。
+
+**按你们那儿的规矩打**，开局前点桌边的规矩。双下升三级还是四级、打 A 不过怎么办、要不要进贡，都能改。时间不够，选打 4 副或 8 副。
+
+网上邀请用的是公共测试服务，有时会连不上。链接只发给同桌的人。大家连着同一个可信的 Wi-Fi 时，用 Mac 版开房，断了外网也能扫码打。[联机原理](docs/online.md) · [隐私说明](PRIVACY.md)
 
 ## 下载
 
-四个版本都能离线和机器人打牌。
+[网页版](https://boyugou.github.io/guandan/play/?lang=zh)把牌桌和机器人加载完，就能断网玩。iPhone 和 iPad 也可以[添加到主屏幕](https://boyugou.github.io/guandan/#take)。第一次从主屏幕打开时要联网。
 
 | 版本 | 打开方式 |
 | --- | --- |
-| [单文件 HTML](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | 保存到电脑，双击即可。含四个场景，三个应用版还提供“车上”和“围炉”。 |
-| [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Apple 已公证。支持 macOS 13.3 及以上的 Apple 芯片和 Intel 机型。打开后把游戏拖到“应用程序”。 |
-| [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 签名安装包，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
+| [单文件 HTML](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | 下载到电脑，双击就能离线打。 |
+| [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Apple 已公证。支持 macOS 13.3 及以上的 Apple 芯片和 Intel 机型。把游戏拖到「应用程序」。 |
+| [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-[网页版](https://boyugou.github.io/guandan/play/)加载完成后也能离线玩。网上开房后，把链接发给朋友就能一起打。Mac、iPhone、iPad 和 Apple Vision Pro 应用还支持在同一 Wi-Fi 下离线开房，其他人用手机扫码加入。
+单文件里有院子、灯下、团圆和湖边四个场景。网页版和三个应用版还可以坐在火车上打，或在雪夜围炉打。
 
-没有账号，没有广告。牌局保存在本机，网上邀请需要第三方连接服务。详见[隐私说明](PRIVACY.md)。
+<p align="center">
+  <img src="src/assets/places/thumb-yard.webp" width="32%" alt="院子">
+  <img src="src/assets/places/thumb-lamp.webp" width="32%" alt="灯下">
+  <img src="src/assets/places/thumb-feast.webp" width="32%" alt="团圆"><br>
+  <img src="src/assets/places/thumb-lake.webp" width="32%" alt="湖边">
+  <img src="src/assets/places/thumb-train.webp" width="32%" alt="车上">
+  <img src="src/assets/places/thumb-stove.webp" width="32%" alt="围炉">
+</p>
 
-## 规则
+[发布说明和 SHA-256 校验值](https://github.com/boyugou/guandan/releases/latest) · [跟随网页版更新的单文件和校验值](https://boyugou.github.io/guandan/#take)
 
-[docs/rules.md](docs/rules.md) 写着游戏判牌的全部规则，连同来源。各处打法不同的地方可以选：打 A 不过怎么办、双下升几级、剩几张报牌、级牌能不能还贡。
+## 这副牌怎么做的
 
-## 机器人
+- **理牌**　网页版里按住「理」，可以选按点数、牌型或花色排。想留着炸弹，试试「按牌型」里的「炸弹不拆」。也能按住一张牌，拖到你顺手的位置。[理牌代码](src/ui/arrange.ts)
+- **机器人**　入门和新手按写好的习惯出牌。常客往上用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈练出的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
+- **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。喜欢清静，去设置把画面切到「简洁」。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
 
-本事来自开源项目 [guandan-rl](https://github.com/wlx7/guandan-rl) 用自我对弈练出来的神经网络，在你自己的设备上算。七档强弱：入门、新手、常客、熟手、老手、高手、大师，弱的记不住牌，强的每张都记得。它们只看得见自己的牌和桌上打过的牌。
+### 在本机运行
 
-## 语言
+用 Node.js 22。仓库里已有编译好的 WebAssembly，跑网页版不需要装 Rust。
 
-中文和英文。再加一种要做什么，见 [docs/languages.md](docs/languages.md)。
+```sh
+git clone https://github.com/boyugou/guandan.git
+cd guandan
+npm ci
+npm run dev
+```
 
-## 自己动手
+打开终端打印的本地地址。[开发与测试](CONTRIBUTING.md) · [添加语言](docs/languages.md) · [打包发布](docs/downloads.md)
 
-要有 Node 22。引擎已经编译好放在仓库里，只有改 `engine/` 才需要 Rust。
+发现判牌有误，或你们那儿的规矩不同，欢迎[摆出那一手牌](https://github.com/boyugou/guandan/issues/new)。写清打几、上家出了什么、你想怎么出。公开截图请遮住名字、房间链接和二维码。
 
-| 命令 | 做什么 |
-|---|---|
-| `npm ci` | 装依赖 |
-| `npm run dev` | 边改边看 |
-| `npm test` | 界面和牌桌的测试 |
-| `npm run test:engine` | 规则引擎的测试，要有 Rust |
-| `npm run build` | 网页版，放在 `dist/` |
-| `npm run build:single` | 单文件版，`dist/掼蛋.html` |
-| `npm run apk` | Android 本地试装版，使用单独的应用 ID |
-| `npm run mac` | Mac 磁盘映像，公证需要签名凭据 |
-| `npm run budget` | 看看下载量有没有超 |
-| `npm run wasm` | 改了 `engine/src` 以后，重新编译引擎 |
-| `npm run fonts` | 界面或网站标题里添了新字以后，重新裁字体，要有 [uv](https://docs.astral.sh/uv/) |
-| `npm run pictures` | 画面变了以后，从游戏里重新拍网站的图和短片（`site/pictures/`），还有 App Store 的截图（`release/store/`），要有 `ffmpeg` 和 `cwebp`；加 `--lang en` 拍英文版 |
-| `npm run site` | 网站连同游戏，放在 `site/dist/` |
-
-各平台的环境要求、Windows 构建和下载校验见[发布指南](docs/downloads.md)。
-
-`npm run pictures` 头一回用之前，先 `npx playwright-core install chromium-headless-shell`，或者用环境变量 `CHROMIUM` 指一个装好的。应用的下载地址、源代码和联系地址写在 `site/links.json`，空着的就不显示。
-
-推到 `main` 以后，GitHub Actions 先检查，再把网站发布到 GitHub Pages。
-
-## 许可
-
-[Apache-2.0](LICENSE)。用到的别人的作品见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+[Apache-2.0](LICENSE) · [第三方作品与许可](THIRD_PARTY_NOTICES.md)

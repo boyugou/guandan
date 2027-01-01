@@ -5,7 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://boyugou.github.io/guandan/play/",
-  "description": "掼蛋：单机、发链接联机，机器人自学成才",
+  "description": "开源掼蛋，发链接约朋友，离线也能和机器人打。Guandan is a four-player Chinese card game with online rooms and offline play.",
   "scripts": {
     "wasm": "node scripts/wasm.mjs",
     "fonts": "uv run --no-project --with fonttools --with brotli scripts/fonts.py",
