@@ -40,6 +40,25 @@ export function write() {
   options.debounceRendering = debounceRendering;
 }
 
+/** What was typed and has not been answered yet. The table answers in the order in which it came: it tells all, or refuses. */
+let sent: string[] = [];
+let later: ReturnType<typeof setTimeout>[] = [];
+const AGAIN = 2500;
+effect(() => {
+  // nothing is answered over a broken line, nor where nobody may type
+  const link = session.value?.link;
+  if (link?.state.value !== 'open' || !link.scene.value?.settings.chat) sent = [];
+});
+export function tell(text: string) {
+  sent.push(text);
+  session.peek()?.link.ask({ do: 'write', text });
+}
+/** Too much was said, phrases and faces as well: the table did not pass it on, and is asked again a little later. */
+export function refused() {
+  const text = sent.shift();
+  if (text !== undefined) later.push(setTimeout(() => tell(text), AGAIN));
+}
+
 const KEEP = 30;
 let count = 0;
 let table: unknown = null;
@@ -50,6 +69,9 @@ effect(() => {
   table = link;
   lately.value = [];
   writing.value = false;
+  later.forEach(clearTimeout);
+  later = [];
+  sent = [];
 });
 
 export function silence(id: string, on: boolean) {
@@ -63,6 +85,7 @@ export function silence(id: string, on: boolean) {
 export function heard(scene: Scene | null, seat: number, what: number | string) {
   const who = scene?.seats[seat];
   const me = scene?.look?.me ?? scene?.me ?? 0;
+  if (typeof what === 'string' && seat === me) sent.shift();
   if (who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== me)) return;
   const pan = [0, 0.6, 0, -0.6][around(seat as Seat, me)];
   if (typeof what === 'number') bubble(seat, what, who.face, pan);

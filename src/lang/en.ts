@@ -150,7 +150,7 @@ export const en: Words = {
   '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Look back at the last trick only', '出过的牌不能翻看': 'No looking back at played cards',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
-  '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '轮到你出牌了': 'Your turn to play',
+  '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
   '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
