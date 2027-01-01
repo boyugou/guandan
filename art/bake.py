@@ -499,6 +499,12 @@ def backdrop(name, view, distance, span, blur, gain=0.8, lift=0.0, bright=1.0, t
     return lens_blur(a * (1 + gain * np.clip(lum / 0.6, 0, 3) ** 2), blur)
 
 
+def behind(name, view, sky):
+    """`picture` in `sky` makes it in a way of its own, `layers` go into the file as well."""
+    sky = {k: v for k, v in sky.items() if k != "layers"}
+    return sky["picture"](sky) if "picture" in sky else backdrop(name, view, **sky)
+
+
 def lens_blur(a, radius):
     """A round aperture: bright points turn into discs. Done by FFT."""
     h, w = a.shape[:2]
@@ -563,7 +569,7 @@ def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
         meshes[key] = o
     sky = {**SKY, **(sky or {})}
     x0, x1, y0, y1 = sky["span"]
-    back = backdrop(name, view, **sky)
+    back = behind(name, view, sky)
     plane = show_sky(sky, back)
     if spare:
         for o in spare:
@@ -596,7 +602,15 @@ def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
         final.append(o)
     top = brightest(back)
     dress(plane, picture(name + "-sky", back / top), factor=top / RANGE)
-    final.append(plane)
+    if "picture" not in sky or sky.get("keep"):
+        final.append(plane)
+    # Pictures that the game moves by itself. Their alpha is what one sees through.
+    for key, a in sky.get("layers", {}).items():
+        o = kit.mesh("layer-" + key, [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [(0, 1, 2, 3)], uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], smooth=False)
+        top = brightest(a[..., :3] * (a[..., 3:4] > 0.5))
+        image = picture("%s-%s" % (name, key), a[..., :3] / top, (1 - a[..., 3]) / 0.75)
+        dress(o, image, factor=top / RANGE)
+        final.append(o)
     if spare:
         for o, rough in zip(spare, (0.5, 0.6)):
             o.hide_render = False

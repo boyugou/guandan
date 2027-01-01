@@ -63,16 +63,16 @@ def wear(x):
     return 0.15 + n + dent
 
 
-def table(mat, cloth=False):
-    """Two pieces that share one picture: the part one looks at, and the rest."""
+def table(mat, cloth=False, straight=False):
+    """Two pieces that share one picture: the part one looks at, and the rest. `straight`: made by a machine."""
     x0, x1, zf = INNER
     edge = 0.9
 
     def profile(t, x):
         """From the lower back edge over the round to the front: t in 0..1 of arc length in centimetres."""
         d = t
-        w = wear(x) if not cloth else 0.25 * noise.noise(Vector((x * 0.06, 2, 7)))
-        r = edge * (1 + 0.5 * noise.noise(Vector((x * 0.2, 5, 1))))
+        w = 0.0 if straight else wear(x) if not cloth else 0.25 * noise.noise(Vector((x * 0.06, 2, 7)))
+        r = edge if straight else edge * (1 + 0.5 * noise.noise(Vector((x * 0.2, 5, 1))))
         arc = r * math.pi / 2
         if d < 2.0:
             return BACK + w, -(2.0 - d) - r
@@ -479,7 +479,12 @@ def lake():
     return groups, light
 
 
-WORLDS = {"yard": yard, "lamp": lamp, "feast": feast, "lake": lake}
+def elsewhere(name):
+    """A place that has a file of its own."""
+    return lambda: __import__(name).place()
+
+
+WORLDS = {"yard": yard, "lamp": lamp, "feast": feast, "lake": lake, **{k: elsewhere(k) for k in ("train", "stove")}}
 
 
 # ---------------------------------------------------------------- looking
@@ -566,7 +571,7 @@ def main():
         if a.what == "look":
             import bake
             sky = {**bake.SKY, **light.get("sky", {})}
-            bake.show_sky(sky, bake.backdrop(a.world, CAMERA, **sky))
+            bake.show_sky(sky, bake.behind(a.world, CAMERA, sky))
             kit.engine(a.samples)
         if not a.bare:
             stand_ins()

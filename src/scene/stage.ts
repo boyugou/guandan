@@ -284,7 +284,7 @@ export class Stage {
     this.layHand();
     this.deck.step(dt);
     for (const e of this.eggs) e.step(dt, this.clock);
-    this.world.step(dt);
+    this.world.step(dt, this.base);
     this.burst.step(dt);
     this.layDiscs(dt);
     this.renderer.toneMapping = this.world.tone;
