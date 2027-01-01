@@ -634,7 +634,7 @@ const T = {
     await r.close();
   },
   /** The same people once more: the host waits for nobody against their will, and between two matches seats outlive a reload. */
-  async evening() {
+  async onward() {
     const r = await room();
     const b = await r.join('小丁丁');
     await r.begin();
@@ -642,7 +642,7 @@ const T = {
     await press(r.host, '下一副');
     await sees(r.host, '等 小丁丁');
     if (SHOTS) await pause(2500);
-    await shot(r.host, 'evening-wait');
+    await shot(r.host, 'onward-wait');
     await press(r.host, '不等了，开打');
     await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
     await press(r.host, '菜单');
