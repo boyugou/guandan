@@ -131,7 +131,8 @@ const readableMenu = (page) => stage(page, (s) => {
   await page.evaluate(() => document.activeElement?.blur());
   const rank = await page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => Number(c.dataset.id) >> 3).find((r) => r >= 0 && r < 6));
   await page.keyboard.press(String(rank + 2));
-  must((await page.locator('.hand .card.chosen').count()) === 1, 'keys with ranks work in the plain picture');
+  // on top of a pair one card brings the other
+  must((await page.$$eval('.hand .card.chosen', (all) => all.map((c) => Number(c.dataset.id) >> 3))).includes(rank), 'keys with ranks work in the plain picture');
   await page.keyboard.press('Escape');
   await page.click('[aria-label="记牌器"]');
   await shoot(page, 'flat-counter');
@@ -191,7 +192,7 @@ for (const flat of [false, true]) {
     return pressed;
   });
   must(got === 'hint', 'a second finger can press a disc');
-  must((await page.locator('.unseen .card.chosen').count()) === 1, 'and the first one still chooses its card');
+  must((await page.locator('.unseen .card.chosen').count()) > 0, 'and the first one still chooses its card');
 
   // half the frames, as a phone that saves power draws them: all pixels stay
   const sharp = (gone, n) => stage(page, (s, [gone, n]) => {
@@ -281,8 +282,19 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
         egg.root.traverse((m) => { if (m.isMesh && /glasses|lenses/.test(m.name)) parts.push(m); });
         egg.mood = 'think';
         egg.seed = 0;
+        egg.nerve = 0;
+        egg.speaking = false;
         egg.eyesOn.set(side * 13.6, 3, -6.4);
-        for (let frame = 0; frame < 50; frame++) {
+        for (let frame = 0; frame < 80; frame++) {
+          // On the last try at ace a player can be talking while bowing to return tribute.
+          if (frame === 50) {
+            egg.nerve = 0.7;
+            egg.speaking = true;
+          }
+          if (frame === 60) {
+            egg.eyesOn.set(side * 6.75, 6.5, -9.1);
+            egg.feel('bow', 0.85);
+          }
           egg.blink = 1;
           egg.step(0.05, frame * 0.05);
           egg.root.updateMatrixWorld(true);

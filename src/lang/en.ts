@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '挑|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
+  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '摆|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -40,7 +40,7 @@ export const en: Words = {
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',
-  '接风': 'Takes the lead', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
+  '接风': 'Takes the lead', '报单': 'One left', '报双': 'Two left', '打 {level}': 'Level {level}', '第一副': 'First round', '过了这一关就赢': 'Pass it and you win', '别让他们过 A': 'Stop them at the ace', '我们坐庄': 'Our level', '他们坐庄': 'Their level', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
   '要不起': 'Can’t beat it', '不要': 'Pass', '提示': 'Hint', '出牌': 'Play', '算了': 'Never mind', '自己来': 'I’ll play',
   '没有牌压得过': 'Nothing beats that', '压不过上家': 'That doesn’t beat it', '这几张凑不成牌型': 'That’s not a combination', '这张不能还': 'You can’t give that one back', '这样不能出': 'You can’t play that',
   '建议不出，再点一次看能出什么': 'Better to pass. Tap again to see what you could play',
@@ -65,6 +65,8 @@ export const en: Words = {
 
   // ---- a round is over ----
   '过 A，我们赢了': 'Past the ace. We win!', '他们过了 A': 'They got past the ace', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
+  '最大的炸弹': 'Biggest bomb', '{name}的{bomb}': '{name}: {bomb}', '第 {n} 副': 'Round {n}',
+  '第 {n} 副反超，落后过 {m} 级': 'Ahead from round {n}, after being {m} behind', '从头到尾没落后过': 'Never behind', '{name}拿了 {n} 次头游': '{name} finished first {n} times', '{name}各拿了 {n} 次头游': '{name} each finished first {n} times',
   '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
   '我们三次没过 A，退回 {rank}': 'Three misses at the ace: we drop to {rank}', '他们三次没过 A，退回 {rank}': 'Three misses at the ace: they drop to {rank}',
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
@@ -105,7 +107,8 @@ export const en: Words = {
   '长命锁': 'Lucky locket', '铃铛': 'Bell', '珠串': 'Beads', '领结': 'Bow tie', '红围巾': 'Red scarf', '铅笔': 'Pencil', '牡丹': 'Peony', '毛笔': 'Brush',
   '小葱': 'Scallion', '整套': 'Sets', '蛋壳': 'Shell', '头上': 'Hat', '座子': 'Base', '小物': 'Extras', '嗓音': 'Voice', '原配': 'Original',
   '随手搭一个': 'Surprise me',
-  '等房主开局。空位子机器人来坐。': 'Your friend starts once everyone is here. Robots take the empty seats.',
+  '等{name}开局。空位子机器人来坐。': 'Waiting for {name} to start. Robots take the empty seats.', '人齐了，等{name}开局。': 'Everyone is here. Waiting for {name} to start.',
+  '{name}走了，{robot}来替': '{name} has left, {robot} plays instead', '{names}走了': '{names} left', '{names}来了': '{names} joined', '{names}在等你': '{names} waiting for you',
   '{n} 个人，开打': { one: '{n} player, deal', other: '{n} players, deal' }, '开打': 'Deal',
   '房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。': 'The room didn’t open. Check that you’re on Wi-Fi, and that Guandan may use the local network in the system settings.',
   '房间没开成。过一会儿再试。': 'The room didn’t open. Try again in a moment.',
@@ -135,7 +138,7 @@ export const en: Words = {
   '连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。': 'On the same Wi-Fi, scan this with the camera and join in the browser.',
   '点一下复制': 'Tap to copy', '复制好了': 'Copied', '扫了进不来？换个地址': 'Can’t get in? Try another address',
   '正在进房间': 'Joining', '第一次会慢一点。': 'The first time takes a little longer.', '线断了': 'Connection lost', '正在重新连。你的牌先由机器人照看。': 'Reconnecting. A robot is minding your cards.',
-  '坐满了': 'The table is full', '四个位子都有人了。': 'All four seats are taken.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
+  '坐满了': 'The table is full', '有人走了，你就能坐下。在这儿等着就行。': 'Wait here: you get a seat as soon as somebody leaves.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
   '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
