@@ -3,7 +3,7 @@
   blender -b -P art/icon.py -- [--size 1024] [--samples 768] [--egg 0] [--layers 1] [--out DIR]
 
 Writes art/icon-1024.png and, with --layers 1, art/icon-fore.png and art/icon-back.png.
-Uses src/assets/world/eggs.glb, the helpers of eggs.py and art/back.svg.
+Uses wardrobe.py, the helpers of eggs.py and art/back.svg.
 """
 import math
 import os
@@ -16,6 +16,8 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import eggs as E
+import numpy as np
+import wardrobe as W
 
 ART = os.path.dirname(os.path.abspath(__file__))
 CARD_H = 2.75
@@ -104,7 +106,7 @@ def main():
     out = opt.get("--out", ART)
     os.makedirs(out, exist_ok=True)
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    W.C.setup()
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     E.use_gpu(scene)
@@ -113,12 +115,14 @@ def main():
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     scene.render.resolution_x = scene.render.resolution_y = size
 
-    bpy.ops.import_scene.gltf(filepath=opt.get("--glb", os.path.join(E.ROOT, "src", "assets", "world", "eggs.glb")))
-    who = opt.get("--egg", "0")
-    for ob in scene.objects:
-        if ob.type == "MESH":
-            ob.hide_render = not ob.name.startswith(f"egg{who}_")
-    root = bpy.data.objects[f"egg{who}"]
+    names = W.split(W.SETS[int(opt.get("--egg", "0"))])
+    root = bpy.data.objects.new("egg", None)
+    scene.collection.objects.link(root)
+    for ob in [*W.shell(int(names[0][1:])).values(), *(o for n in names[1:] for o in W.make(n).values())]:
+        W.paint(ob, np.ones(len(ob.data.vertices)))
+        at = ob.matrix_world.copy()
+        ob.parent = root
+        ob.matrix_world = at
     root.rotation_mode = "XYZ"
     root.rotation_euler = (math.radians(-3), math.radians(4), math.radians(float(opt.get("--turn", -9))))
 

@@ -2,6 +2,7 @@
 // wanted, npm run build:single.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { needed } from './parts.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 /** What travels: servers pack text and wasm, everything else is packed already. */
@@ -10,7 +11,11 @@ const sum = (files) => files.reduce((n, f) => n + sent(f), 0);
 const listed = (name) => JSON.parse(new RegExp(`${name}=(\\[.*?\\])`).exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1]).map((f) => (f === './' ? 'index.html' : f));
 const [kept, later] = [listed('FILES'), listed('LATER')];
 // What has to be there before the table can be seen, in the place that one sees first.
-const first = kept.filter((f) => /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f));
+// Four eggs stand on the front page: one's own, here the porcelain one, and three others.
+const four = needed([7, 2, 4, 6]);
+const parts = needed();
+const part = (f) => /\/([\w-]+)-[\w-]{8}\.(?:webp|glb)$/.exec(f)?.[1];
+const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f)));
 const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
@@ -18,7 +23,7 @@ const rows = [
   ['program, style and font', sum(code), 700],
   ['until the table can be seen', sum(first), 15_000],
   ['everything for a match without a connection', sum(kept), 32_000],
-  ['other places and the voices, fetched later', sum(later), 32_000],
+  ['other places, other hats and the voices, fetched later', sum(later), 32_000],
   // Every picture, sound and voice is in it.
   ...(existsSync(single) ? [['single file', statSync(single).size, 90_000]] : []),
 ];

@@ -8,7 +8,7 @@ export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast';
 export const PLACES_: [PlaceId, string][] = each(() => [['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')]]);
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
-const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });
+const eggs = import.meta.glob<string>('../assets/eggs/[0-7].webp', { eager: true, query: '?url', import: 'default' });
 /** A small picture by which it is chosen. */
 export const thumb = (id: PlaceId) => place(`thumb-${id}`);
 const place = (name: string) => files[`../assets/places/${name}.webp`] ?? '';

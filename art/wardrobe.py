@@ -275,7 +275,7 @@ MATERIALS.update({
     "petal": lambda: C.material("petal", rough=0.6, sheen=("#4a3a38", 0.4), double=True),
     "flesh": lambda: C.material("flesh", rough=0.3, double=True),
     "gilt": lambda: C.material("gilt", rough=0.2, metal=1.0),
-    "silver": lambda: C.material("silver", rough=0.28, metal=1.0),
+    "silver": lambda: C.material("silver", rough=0.4, metal=1.0),
     "rouge": lambda: C.material("rouge", C.once("pic-rouge", lambda: C.picture("rouge", *(lambda c, a: (c, True, a))(*rouge_picture()))), rough=0.6, alpha="picture"),
     "drop": lambda: C.material("drop", rough=0.02, alpha=0.35, base=(0.8, 0.95, 0.9, 1)),
 })
@@ -800,11 +800,11 @@ def chick():
     # a little straw under it, which lies on the shell
     top_z = np.linspace(2 * S, 1.4 * S, 60)
     top_r = egg_r(top_z)
-    for _ in range(56):
+    for _ in range(84):
         a0, span = rng.uniform(0, TAU), rng.uniform(0.5, 1.2)
         s = np.linspace(0, 1, 6)
         a, r = a0 + span * s, rng.uniform(0.8, 1.3)
-        z = np.interp(r, top_r, top_z) + rng.uniform(0.02, 0.24) + rng.uniform(-0.05, 0.1) * s
+        z = np.interp(r, top_r, top_z) + rng.uniform(0.0, 0.13) + rng.uniform(-0.03, 0.05) * s
         out.append(tube(np.stack([np.sin(a) * r, -np.cos(a) * r, z], -1), rng.uniform(0.025, 0.045), "yarn", 4, (2, 1), lin(rng.choice(["#9a7a4c", "#c4a468", "#b08b50"]))))
     return out
 
@@ -886,8 +886,8 @@ def ingot(tint="#f2c14e"):
 
 
 def lotus_base():
-    out = [lathe([(1.5, 0.0), (2.3, 0.0), (2.36, 0.08), (2.2, 0.2), (1.9, 0.52), (1.6, 0.66), (1.3, 0.5)], "glaze", 48, tint="#6f9f5a")]
-    for ring, (r, count, tilt, L, W, z) in enumerate(((2.04, 12, 50, 1.34, 0.66, 0.1), (2.1, 12, 24, 1.06, 0.6, 0.24))):
+    out = [lathe([(1.5, 0.0), (2.0, 0.0), (2.06, 0.08), (2.0, 0.3), (1.85, 0.54), (1.6, 0.68), (1.3, 0.5)], "glaze", 48, tint="#6f9f5a")]
+    for ring, (r, count, tilt, L, W, z) in enumerate(((2.12, 12, 62, 1.34, 0.68, 0.2), (2.16, 12, 34, 1.16, 0.62, 0.3))):
         for i in range(count):
             p = petal(L, W, 0.26, 0.34, "#fbf0ea" if ring else "#fdf3ee", "#dd5f86" if not ring else "#e986a0", "glaze", 9, 11, vein=0.05)
             t = (i + 0.5 * ring) * TAU / count
@@ -1009,15 +1009,15 @@ def coins():
     for i in range(count):
         t = i * TAU / count
         shade_ = lin(rng.choice(["#b98a45", "#a67a3c", "#8f7a4a", "#c2964f"]))
-        m = Matrix.Rotation(t, 4, "Z") @ Matrix.Translation((0, -2.3, 0.5)) @ Matrix.Rotation(math.radians(90 + 0), 4, "X") @ Matrix.Rotation(math.radians(64), 4, "Y") @ Matrix.Rotation(rng.uniform(0, 1.5), 4, "Z") @ Matrix.Scale(0.98, 4)
+        m = Matrix.Rotation(t, 4, "Z") @ Matrix.Translation((0, -2.3, 0.72)) @ Matrix.Rotation(math.radians(90 + 0), 4, "X") @ Matrix.Rotation(math.radians(64), 4, "Y") @ Matrix.Rotation(rng.uniform(0, 1.5), 4, "Z") @ Matrix.Scale(0.98, 4)
         for p in coin():
             p.tint = np.broadcast_to(shade_ * (1.25 if len(p.v) < 60 else 1), p.v.shape).copy()
             out.append(p.move(m))
     a = circle(60)
-    out.append(tube(np.stack([np.sin(a) * 2.3, -np.cos(a) * 2.3, 0.5 + 0.02 * np.sin(a * 15)], -1), 0.07, "yarn", 6, (30, 1), "#b3201a", closed=True))
+    out.append(tube(np.stack([np.sin(a) * 2.3, -np.cos(a) * 2.3, 0.72 + 0.02 * np.sin(a * 15)], -1), 0.07, "yarn", 6, (30, 1), "#b3201a", closed=True))
     out.append(lathe([(2.0, 0.0), (2.0, 0.2), (1.9, 0.42), (1.6, 0.6), (1.3, 0.48)], "wood", 48, (4, 0.4), "#7a4a2c"))
     # its ends, in a knot before the egg
-    p = np.array([math.sin(-0.62) * 2.95, -math.cos(-0.62) * 2.95, 0.45])
+    p = np.array([math.sin(-0.62) * 2.95, -math.cos(-0.62) * 2.95, 0.6])
     out.append(ball(tuple(p), 0.16, "yarn", "#b3201a", 10, (2, 1)))
     for s in (-1, 1):
         k = np.linspace(0.25, TAU - 0.25, 14)
@@ -1115,7 +1115,7 @@ def lucky_lock():
     # the shape of a cloud
     r = 1 + 0.1 * np.cos(a * 3) + 0.06 * np.cos(a * 6)
     outline = lambda k, y: np.stack([c * 0.52 * r * k, np.full(40, y), s * 0.36 * r * k], -1)
-    out.append(grid([outline(0.9, -0.07), outline(1, 0), outline(0.94, 0.07), outline(0.84, 0.045), outline(0.3, 0.07), outline(0.03, 0.075)], "silver", tint="#e6e7ea", cap1=True, flip=True).move(m))
+    out.append(grid([outline(0.9, -0.07), outline(1, 0), outline(0.94, 0.07), outline(0.84, 0.05), outline(0.78, 0.05), outline(0.3, 0.05), outline(0.03, 0.05)], "silver", tint="#e6e7ea", cap1=True).move(m))
     for x, z, w, h in ((0, 0.1, 0.3, 0.035), (0, 0.0, 0.3, 0.035), (0, -0.1, 0.3, 0.035), (0, 0.0, 0.035, 0.26), (-0.15, 0.03, 0.035, 0.15), (0.15, -0.03, 0.035, 0.15)):  # long life, more or less
         out.append(ball((0, 0, 0), 1, "silver", "#a9abb2", 8).move(m @ Matrix.Translation((x, 0.085, z)) @ Matrix.Diagonal((w / 2, 0.03, h / 2, 1))))
     for x in (-0.26, 0, 0.26):
@@ -1439,6 +1439,9 @@ def cloth(name, m):
             subprocess.run(["cwebp", "-quiet", "-q", str(q), "-alpha_q", "90", "-m", "6", "-sharp_yuv", src, "-o", os.path.join(MODELS, f"{name}{mark}.webp")], check=True)
 
 
+THIN = {"h15": 0.72, "h16": 0.5, "h13": 0.55, "h9": 0.35, "b12": 0.6, "b15": 0.75, "b16": 0.4, "n2": 0.6, "n5": 0.75, "e1": 0.5, "e2": 0.72, "e3": 0.5, "f4": 0.6, "h11": 0.4}
+
+
 def models(keys):
     os.makedirs(MODELS, exist_ok=True)
     raw = os.path.join(E.WORK, "parts")
@@ -1486,6 +1489,8 @@ def models(keys):
                 ao = sky(o, every)
                 own = C.AO[o.name]
                 ao = np.where(np.isnan(own), ao, own)
+                # what is thin or lies close together would be as dark as its dark side
+                ao = THIN.get(key, 0.15) + (1 - THIN.get(key, 0.15)) * ao
             paint(o, ao)
         # what the part keeps from the shell: clear glass and paint keep nothing
         casts = [o for n, o in parts.items() if n != "lenses" and key != "f5"]
@@ -1504,10 +1509,9 @@ def pictures(keys, opt):
     shadow that a part throws on the shell comes along with it."""
     os.makedirs(LOOKS, exist_ok=True)
     size = int(opt.get("--size", 512))
-    scene, sun, cam = studio(int(opt.get("--samples", 160)), 0.8)
+    scene, sun, cam = studio(int(opt.get("--samples", 72)), 0.8)
     scene.render.film_transparent = True
     scene.render.image_settings.color_mode = "RGBA"
-    scene.render.image_settings.color_depth = "16"
     scene.render.resolution_x = scene.render.resolution_y = size
     sun.data.energy = 3.6
     bpy.ops.mesh.primitive_plane_add(size=400)
@@ -1541,8 +1545,8 @@ def pictures(keys, opt):
         img.filepath_raw, img.file_format = path, "PNG"
         img.save()
         bpy.data.images.remove(img)
-        subprocess.run(["cwebp", "-quiet", "-q", "84", "-alpha_q", "92", "-m", "6", "-sharp_yuv", path, "-o", os.path.join(LOOKS, f"{name}.webp")], check=True)
-        print("DONE", name)
+        subprocess.run(["cwebp", "-quiet", "-q", "84", "-alpha_q", "92", "-m", "6", "-sharp_yuv", path, "-o", os.path.join(E.ROOT, "src", "assets", "eggs", f"{name[3:]}.webp") if name.startswith("set") else os.path.join(LOOKS, f"{name}.webp")], check=True)
+        print("DONE", name, flush=True)
 
     def turned(objects):
         root = bpy.data.objects.new("root", None)
@@ -1559,8 +1563,16 @@ def pictures(keys, opt):
                 bpy.data.objects.remove(o)
 
     bare = None
-    for key in keys or [*SHELLS, "gold", "cracked", *PARTS]:
+    for key in keys or [*(f"set{i}" for i in range(8)), *SHELLS, "gold", "cracked", *PARTS]:
         wipe()
+        if key.startswith("set"):  # one of the eight, whole
+            names = split(SETS[int(key[3:])])
+            every = [*shell(int(names[0][1:])).values(), *(o for n in names[1:] for o in make(n).values())]
+            for o in every:
+                paint(o, np.ones(len(o.data.vertices)))
+            turned(every)
+            keep(key, shoot(key))
+            continue
         if key[0] == "s" or key == "gold":
             every = shell(5 if key == "gold" else int(key[1:]))
             for o in every.values():
