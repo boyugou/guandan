@@ -1,8 +1,10 @@
 """Upload and verify the reviewed gallery for one or more devices. Preserve unmatched assets."""
-from hashlib import md5
+import argparse
+from hashlib import md5, sha256
+from pathlib import Path
 from struct import unpack
-import sys
 import time
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -15,30 +17,72 @@ def state(asset):
     return (asset['attributes'].get('assetDeliveryState') or {}).get('state')
 
 
-def transfer(file, parent, asset):
+def put(operation, content, name):
+    uri = urlsplit(operation['url'])
+    if uri.scheme != 'https' or not uri.hostname or uri.username or uri.password or operation['method'] != 'PUT':
+        raise ValueError('Unexpected upload destination')
+    headers = {h['name']: h['value'] for h in operation['requestHeaders']}
+    start, length = operation['offset'], operation['length']
+    if start < 0 or length < 1 or start + length > len(content):
+        raise ValueError('Invalid upload range')
+    chunk = content[start:start+length]
+    # Apple allows a part to be sent again until the reservation has been committed.
+    # Never log the signed URL or retry the reservation and commit requests.
+    for attempt in range(4):
+        try:
+            request = Request(operation['url'], method='PUT', headers=headers, data=chunk)
+            with urlopen(request, timeout=80):
+                return
+        except OSError as error:
+            code = error.code if isinstance(error, HTTPError) else None
+            if isinstance(error, HTTPError):
+                error.close()
+            if attempt == 3 or code not in {None, 408, 429, 500, 502, 503, 504}:
+                raise RuntimeError('Could not transfer '+name, code or type(error).__name__) from None
+            time.sleep(2**attempt)
+
+
+def transfer(file, parent, asset, replace=None):
     content = file.read_bytes()
     checksum = md5(content).hexdigest()
+    # Keep only a fingerprint of our own reservation beside the ignored gallery.
+    receipt = file.with_name('.'+file.name+'.pending')
+
+    def fingerprint(row):
+        return sha256((parent+'/'+row['id']+'/'+file.name).encode() + content).hexdigest()
+
+    def pending(row):
+        attrs = row['attributes']
+        return (state(row) == 'AWAITING_UPLOAD' and attrs.get('sourceFileChecksum') is None
+                and attrs.get('fileName') == file.name and attrs.get('fileSize') == len(content)
+                and receipt.is_file() and receipt.read_text() == fingerprint(row))
+
     if asset and state(asset) in {'COMPLETE', 'UPLOAD_COMPLETE'}:
         if asset['attributes']['sourceFileChecksum'] != checksum:
             raise ValueError('Different image already in the store for '+str(file))
         return checksum
+    if asset:
+        if not pending(asset):
+            raise ValueError('Unrecognized or changed reservation for '+str(file))
+        if not asset['attributes'].get('uploadOperations'):
+            if file.resolve() != replace:
+                raise RuntimeError('Interrupted upload. Inspect the draft before using --replace-pending '+str(file))
+            # Only a trailing slot can be recreated without changing the gallery order.
+            rows = call('appScreenshotSets/'+parent+'/appScreenshots')
+            if not rows or rows[-1]['id'] != asset['id'] or not pending(rows[-1]) or rows[-1]['attributes'].get('uploadOperations'):
+                raise ValueError('Reservation changed. Check the gallery for '+str(file))
+            call('appScreenshots/'+asset['id'], method='DELETE')
+            asset = None
     if not asset:
         asset = save('appScreenshots', dict(fileName=file.name, fileSize=len(content)),
                      appScreenshotSet=relation('appScreenshotSets', parent))
-    if state(asset) == 'FAILED' or not asset['attributes']['uploadOperations']:
-        raise RuntimeError(file.name, asset['attributes']['assetDeliveryState'])
+        receipt.write_text(fingerprint(asset))
+    if not pending(asset) or not asset['attributes'].get('uploadOperations'):
+        raise RuntimeError('Missing upload operations for '+str(file))
     for operation in asset['attributes']['uploadOperations']:
-        uri = urlsplit(operation['url'])
-        if uri.scheme != 'https' or uri.username or uri.password or operation['method'] != 'PUT':
-            raise ValueError('Unexpected upload destination')
-        headers = {h['name']: h['value'] for h in operation['requestHeaders']}
-        start = operation['offset']
-        chunk = content[start:start+operation['length']]
-        try:
-            with urlopen(Request(operation['url'], method='PUT', headers=headers, data=chunk), timeout=80):
-                pass
-        except OSError as error:
-            raise RuntimeError('Could not transfer '+file.name, type(error).__name__) from None
+        put(operation, content, file.name)
+    # Once a commit is attempted, even a lost response must never authorize deletion.
+    receipt.unlink()
     save('appScreenshots', dict(uploaded=True, sourceFileChecksum=checksum), asset)
     return checksum
 
@@ -59,7 +103,7 @@ def gallery(locale, device):
     return files
 
 
-def upload(locale, device, localization):
+def upload(locale, device, localization, replace):
     files = gallery(locale, device)
     folder = files[0].parent
     sets = call('appStoreVersionLocalizations/'+localization+'/appScreenshotSets')
@@ -74,7 +118,7 @@ def upload(locale, device, localization):
         raise ValueError('Unexpected order or extra images')
     expected = []
     for i, file in enumerate(files):
-        expected.append(transfer(file, existing['id'], rows[i] if i < len(rows) else None))
+        expected.append(transfer(file, existing['id'], rows[i] if i < len(rows) else None, replace))
         print(folder.name, file.name, flush=True)
     for _ in range(60):
         rows = call(path)
@@ -91,22 +135,36 @@ def upload(locale, device, localization):
 
 
 if __name__ == '__main__':
-    apply = sys.argv[1:2] == ['--apply']
-    devices = sys.argv[2 if apply else 1:] or ['iphone', 'ipad', 'mac']
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--replace-pending', type=Path, metavar='PNG',
+                        help='Recreate only this interrupted, uncommitted reservation from this checkout')
+    parser.add_argument('devices', nargs='*')
+    args = parser.parse_args()
+    devices = args.devices or ['iphone', 'ipad', 'mac']
     if not set(devices) <= DISPLAYS.keys():
-        raise ValueError('Unknown device')
+        parser.error('Unknown device')
+    files = []
     for device in devices:
         for locale in LANGS:
-            print(locale, device, len(gallery(locale, device)), 'images verified')
-    if not apply:
-        sys.exit(0)
+            images = gallery(locale, device)
+            files.extend(images)
+            print(locale, device, len(images), 'images verified')
+    replace = args.replace_pending.resolve() if args.replace_pending else None
+    if replace and (not args.apply or replace not in [f.resolve() for f in files]):
+        parser.error('--replace-pending requires --apply and one PNG in the selected galleries')
+    if not args.apply:
+        raise SystemExit(0)
     if 'vision' in devices and devices != ['vision']:
-        raise ValueError('Run the visionOS gallery separately')
+        parser.error('Run the visionOS gallery separately')
     _, versions = drafts(spatial=devices == ['vision'])
     for device in devices:
         v = versions[{'mac': 'MAC_OS', 'vision': 'VISION_OS'}.get(device, 'IOS')]
         if v['attributes']['versionString'] != VERSION:
             raise ValueError('The version does not match package.json')
-        for loc in call('appStoreVersions/'+v['id']+'/appStoreVersionLocalizations', {'limit': 50}):
-            if loc['attributes']['locale'] in LANGS:
-                upload(loc['attributes']['locale'], device, loc['id'])
+        rows = call('appStoreVersions/'+v['id']+'/appStoreVersionLocalizations', {'limit': 50})
+        localizations = {row['attributes']['locale']: row['id'] for row in rows}
+        if not LANGS.keys() <= localizations.keys():
+            raise ValueError('Missing store language for '+device)
+        for locale in LANGS:
+            upload(locale, device, localizations[locale], replace)

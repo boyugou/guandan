@@ -279,7 +279,7 @@ export class Stage {
     }
     const aspect = this.size.w / this.size.h;
     // on an upright page the panel is below
-    if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 61], to: [0, -3.8, 14], shift: 0 });
+    if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 66], to: [0, -5.3, 14], shift: 0 });
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
   }
   private get beside() {

@@ -9,8 +9,6 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
-import jwt
-
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 BUNDLE = 'com.boyugou.guandan'
@@ -20,6 +18,7 @@ LANGS = {'en-US': 'en', 'zh-Hans': 'zh'}
 
 
 def call(path, params=None, method='GET', **body):
+    import jwt
     now = int(time.time())
     token = jwt.encode(dict(iss=os.environ['ASC_ISSUER_ID'], iat=now, exp=now+300, aud='appstoreconnect-v1'),
                        Path(os.environ['ASC_KEY_PATH']).expanduser().read_bytes(), algorithm='ES256',

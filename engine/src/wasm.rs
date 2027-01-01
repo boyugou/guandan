@@ -180,8 +180,8 @@ pub extern "C" fn gd_legal(id: usize) -> usize {
     let b = d.game(id).map_or(vec![], |g| moves(&g.legal_moves()).into_bytes());
     d.say(b)
 }
-fn sound(cards: &[u8]) -> bool {
-    cards.len() <= 27 && cards.iter().all(|&c| c < 54) && hand_sound(cards)
+fn sound(cards: &[u8], limit: usize) -> bool {
+    cards.len() <= limit && cards.iter().all(|&c| c < 54) && hand_sound(cards)
 }
 fn hand_sound(cards: &[u8]) -> bool {
     let mut n = [0u8; 54];
@@ -197,7 +197,7 @@ pub extern "C" fn gd_play(id: usize, seat: u8, kind: u8, key: u8) -> u32 {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
     let (Some(kind), Some(g)) = (Kind::from_u8(kind), d.game(id)) else { return 0 };
-    if g.current != seat || !sound(&c) || (kind == Kind::Pass) != c.is_empty() {
+    if g.current != seat || !sound(&c, 27) || (kind == Kind::Pass) != c.is_empty() {
         return 0;
     }
     g.apply(&Move::new(kind, key, c)).is_ok() as u32
@@ -208,7 +208,7 @@ pub extern "C" fn gd_play(id: usize, seat: u8, kind: u8, key: u8) -> u32 {
 pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
-    let b = if level < 13 && sound(&c) {
+    let b = if level < 13 && sound(&c, 27) {
         let prev = Kind::from_u8(kind).filter(|_| count > 0 && count <= 10).map(|kind| Move { kind, key, cards: vec![0; count] });
         let m: Vec<Move> = classify(&c, level).into_iter().filter(|m| prev.as_ref().map_or(true, |p| m.beats(p))).collect();
         moves(&m).into_bytes()
@@ -221,7 +221,8 @@ pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
 pub extern "C" fn gd_sort(level: u8) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
-    let b = if level < 13 && sound(&c) { moves(&arrange(&hand_from_cards(&c), level)) } else { "[]".into() };
+    // The recipient holds one extra card until they return tribute.
+    let b = if level < 13 && sound(&c, 28) { moves(&arrange(&hand_from_cards(&c), level)) } else { "[]".into() };
     d.say(b.into_bytes())
 }
 
