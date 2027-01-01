@@ -34,6 +34,7 @@
     onguest() {},
   };
   window.guandanLan = lan;
+  if (app.spatial) window.guandanTable = (state) => void tell('table', state);
   // Called by the app. A page that fails over one message still gets the next.
   Object.defineProperty(window, 'guandanApp', {
     value: {
