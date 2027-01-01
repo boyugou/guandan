@@ -55,6 +55,10 @@ export class Workshop {
     let there = 0;
     await Promise.all(looks.map((look) => w.fetch(look).then(() => arrive('eggs', ++there / looks.length))));
     arrive('eggs');
+    // the cracks are wanted at the end of a match at the earliest: without their picture they would lie over the shell like paint
+    const cracks = w.plain.get('cracks')!.material as THREE.Material;
+    cracks.opacity = 0;
+    w.material(cracks).then(() => (cracks.opacity = 1), () => {});
     return w;
   }
 
