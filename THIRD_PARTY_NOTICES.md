@@ -41,3 +41,21 @@
 - 来源：<https://polyhaven.com>、<https://ambientcg.com>，逐项列在 [art/SOURCES.md](art/SOURCES.md)
 - 许可：CC0 1.0（公有领域）
 - 用了什么：桌面的木纹、布纹、石纹，马灯，落叶，天光和背景。仓库里没有原文件，只有用它们渲染、烘焙出来的画面（`src/assets/world/`、`src/assets/places/`）
+
+## 配音用的模型：Qwen3-TTS 和 VoxCPM2
+
+- 来源：<https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign>（阿里云通义千问）、<https://huggingface.co/openbmb/VoxCPM2>（OpenBMB、面壁智能）
+- 许可：代码和权重都是 Apache-2.0，全文见根目录的 [LICENSE](LICENSE)
+- 用了什么：八枚蛋说的话（`src/assets/voices/`）是先用它们生成、再挑选剪辑的，做法在 [art/voices.py](art/voices.py)。没有录过真人，也没有模仿谁的声音。仓库里没有模型本身
+
+## Freesound 上的录音
+
+- 来源：<https://freesound.org>，编号和作者逐条列在 [art/sounds.py](art/sounds.py)
+- 许可：CC0 1.0（公有领域）
+- 用了什么：牌、木头、茶碗、瓜子、蛋壳的声音和院子里的环境声（`src/assets/sounds.m4a`、`src/assets/courtyard.m4a`），剪辑混合过
+
+## 站酷庆科黄油体
+
+- 来源：<https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou>
+- 许可：SIL Open Font License 1.1
+- 用了什么：小周的报纸帽上印的字。只有画面，没有字体文件

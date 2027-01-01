@@ -1,16 +1,18 @@
 """The voices of the eight eggs: acted clips, made in advance, one file per character.
 
     uv venv -p 3.12 env
-    uv pip install -p env/bin/python mlx-audio soundfile librosa pyloudnorm pypinyin speechbrain
-    env/bin/python art/voices.py cast tempers takes judge pack   # all eight
+    uv pip install -p env/bin/python mlx-audio mlx-whisper soundfile librosa pyloudnorm pypinyin speechbrain
+    env/bin/python art/voices.py cast tempers takes judge third again third pack   # all eight
     env/bin/python art/voices.py takes judge pack --faces 0,2    # only some
 
 Needs a Mac with Apple silicon and ffmpeg. Work in progress lies in $GUANDAN_VOICES; only
 src/assets/voices/ goes into the repository.
 
-No person was recorded or imitated. `cast` lets a model invent a voice from a description; `tempers` lets another
-one speak in that voice, excited, glad and rueful; `takes` goes on from there with every line, several times; `judge` has two recognisers write down what they hear and
-measures the rest; `pack` cuts, levels and joins the best takes.
+No person was recorded or imitated. `cast` lets a model invent a voice from a description. `tempers` lets another one
+speak in that voice, excited, glad and rueful, and `takes` goes on from there with every line, several times. `judge` has
+two recognisers write down what they hear and measures the rest, `third` asks another one about the best takes, and
+`again` tries more often where none is good enough. `pack` cuts, levels and joins the best; art/voices.json tells
+which they were, and with seed() each of them can be made again.
 """
 import argparse
 import functools
@@ -26,11 +28,14 @@ import numpy as np
 
 WORK = Path(os.environ.get("GUANDAN_VOICES") or Path.home() / ".cache/guandan-voices")
 OUT = Path(__file__).resolve().parent.parent / "src/assets/voices"
+# which take of the casting, of each temper and of each line went into the files
+USED = Path(__file__).resolve().parent / "voices.json"
 
 # All of them Apache-2.0, weights and code, but for SenseVoice and ECAPA, which only listen: nothing of them is in the result.
 CASTING = ("mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16", "7d3824abff87e49756bb0f83fb5411de75d160c4")
 ACTING = ("mlx-community/VoxCPM2-bf16", "a7fb80d9056983135a54ca3f71fcc5a637ccddf5")  # of openbmb/VoxCPM2
 HEARING = ("mlx-community/Qwen3-ASR-1.7B-8bit", "mlx-community/SenseVoiceSmall")
+CHECKING = "mlx-community/whisper-large-v3-turbo"
 KNOWING = "speechbrain/spkrec-ecapa-voxceleb"
 
 RATE = 32000
@@ -367,10 +372,12 @@ def tempers(faces, takes=8):
                 # what is continued should not begin with a silence nor end in one
                 w = trim(w, r)
                 heard, mood = hear(w, r)
-                up = 12 * np.log2(float(np.median(pitch(w, r))) / mid)
+                p = pitch(w, r)
+                # a voice too hoarse to have a pitch is as far off as can be
+                up = 12 * np.log2(float(np.median(p)) / mid) if len(p) > 20 else high + 12
                 like, said = float(me @ know(w, r)), max(match(*(re.sub("[哈呵嘿啊呀哎唉]", "", x) for x in (text, h))) for h in heard)
                 want = {"hot": ("angry", "happy", "surprised"), "glad": ("happy",), "low": ("sad",)}[name]
-                rows.append((10 * said + 3 * like - 0.35 * (max(0, low - up) + max(0, up - high)) + 0.5 * (mood in want), t, said, like, up, mood))
+                rows.append((10 * said + 8 * like - 0.35 * (max(0, low - up) + max(0, up - high)) + 0.5 * (mood in want), t, said, like, up, mood))
             score, t, said, like, up, mood = max(rows)
             best[name] = t
             print("%s %s: take %d said %.2f like %.2f %+.1f st %s" % (CAST[f][0], name, t, said, like, up, mood), flush=True)
@@ -431,8 +438,8 @@ def judge(faces):
         print("judged", CAST[f][0], flush=True)
 
 
-def choose(face):
-    """line -> (take, facts) with the best one for each, and which lines have none that is good enough."""
+def ranking(face):
+    """line -> all its takes, the best first: (good enough, score, take, facts)."""
     facts = json.loads((WORK / "judged" / ("%d.json" % face)).read_text())
     lines = script(face)
     facts = {k: v for k, v in facts.items() if k.rsplit("/", 1)[0] in lines and v["text"] == lines[k.rsplit("/", 1)[0]][0]}
@@ -440,7 +447,7 @@ def choose(face):
     centre = np.mean([v["voice"] for v in sure], axis=0)
     centre /= np.linalg.norm(centre)
     usual = json.loads((WORK / "tempers" / ("%d.json" % face)).read_text())["hz"]
-    best, bad = {}, []
+    ranks = {}
     for line, (text, mood) in lines.items():
         n = len(re.sub(r"[^\u4e00-\u9fffA-Z]", "", text))
         low, high = 0.1 * n + 0.08, (0.36 if face == 6 else 0.3) * n + 0.45 + 0.12 * (len(re.findall("[，！……]", text)))
@@ -463,15 +470,41 @@ def choose(face):
                 score -= 0.9 * max(0, v["seconds"] - 0.18 * n - 0.15)
             score += 0.25 * (v["mood"] in {"bomb": ("happy", "angry", "surprised"), "huge": ("happy", "surprised"), "glad": ("happy",), "praise": ("happy", "surprised"),
                                            "chat": ("happy", "neutral"), "card": ("happy", "neutral"), "pair": ("happy", "neutral"), "pass": ("neutral",), "left": ("neutral",), "combo": ("happy",), "sad": ("sad",), "sigh": ("sad",)}.get(mood, ()))
+            # what a stranger to the game makes of it
+            score += 1.5 * v.get("third", 0)
             rows.append((good, score, int(take), dict(v, like=like, high=high_st)))
-        if not rows:
-            bad.append(line)
-            continue
-        good, _, take, v = max(rows, key=lambda x: x[:2])
-        best[line] = (take, v)
-        if not good:
+        ranks[line] = sorted(rows, key=lambda x: x[:2], reverse=True)
+    return ranks
+
+
+def choose(face):
+    """line -> (take, facts) with the best one for each, and which lines have none that is good enough."""
+    best, bad = {}, []
+    for line, rows in ranking(face).items():
+        if rows:
+            best[line] = (rows[0][2], rows[0][3])
+        if not rows or not rows[0][0] or (rows[0][3].get("third", 1) < 0.6 and len(rows) < 20 and "think" not in line):
             bad.append(line)
     return best, bad
+
+
+def third(faces, few=6):
+    """A recogniser that knows nothing of cards listens to the best few takes of every line."""
+    import librosa
+    import mlx_whisper
+    for f in faces:
+        file = WORK / "judged" / ("%d.json" % f)
+        facts = json.loads(file.read_text())
+        for line, rows in ranking(f).items():
+            text = script(f)[line][0]
+            for _, _, take, v in rows[:few]:
+                if "third" not in v:
+                    w, r = load(where(f, line, take), 16000)
+                    w = np.concatenate([np.zeros(4800, np.float32), trim(w, r), np.zeros(8000, np.float32)])
+                    heard = mlx_whisper.transcribe(w, path_or_hf_repo=CHECKING, language="zh", temperature=0, condition_on_previous_text=False, sample_len=int(6 + 2.5 * len(text)))["text"]
+                    facts["%s/%d" % (line, take)].update(third=match(text, heard), third_heard=heard)
+        file.write_text(json.dumps(facts, ensure_ascii=False))
+        print("checked", CAST[f][0], flush=True)
 
 
 LEVEL = {"bomb": -15.5, "huge": -15, "alert": -17.5, "praise": -18, "think": -23, "pass": -20.5, "sigh": -21, "card": -19.5, "pair": -19.5}
@@ -524,7 +557,7 @@ def encode(w, rate, path, bits):
 def pack(faces):
     file = OUT / "index.json"
     index = json.loads(file.read_text()) if file.exists() else [{} for _ in CAST]
-    report = {}
+    used = json.loads(USED.read_text()) if USED.exists() else {}
     for f in faces:
         best, bad = choose(f)
         clips = {}
@@ -532,19 +565,20 @@ def pack(faces):
             w, r = load(where(f, line, take), RATE)
             clips[line] = trim(level(trim(w, r), r, LEVEL.get(script(f)[line][1], -19)), r).astype(np.float32)
         index[f] = sprite(clips, RATE, OUT / ("%d.m4a" % f), BITS)
-        report[f] = {k: dict(take=t, **{x: y for x, y in v.items() if x != "voice"}) for k, (t, v) in best.items()}
+        used[str(f)] = dict(cast=int(reference(f).stem), **{k: v for k, v in json.loads((WORK / "tempers" / ("%d.json" % f)).read_text()).items() if k != "hz"},
+                            lines={k: t for k, (t, _) in best.items()})
         both = np.mean([min(v["said"]) == 1 for _, v in best.values()])
         one = np.mean([max(v["said"]) == 1 for _, v in best.values()])
         print("%s  %d lines, %.0f s, %.0f KB; right by both ears %.0f %%, by one %.0f %%; like itself %.2f, worst %.2f; to do: %s" % (
             CAST[f][0], len(best), sum(map(len, clips.values())) / RATE, (OUT / ("%d.m4a" % f)).stat().st_size / 1024, 100 * both, 100 * one,
             np.mean([v["like"] for _, v in best.values()]), min(v["like"] for _, v in best.values()), " ".join(bad) or "nothing"), flush=True)
-        (WORK / "judged" / ("%d-best.json" % f)).write_text(json.dumps(report[f], ensure_ascii=False, indent=1))
     file.write_text("[\n" + ",\n".join(json.dumps(x, separators=(",", ":")) for x in index) + "\n]\n")
+    USED.write_text("{\n" + ",\n".join("%s: %s" % (json.dumps(k), json.dumps(used[k], separators=(",", ":"))) for k in sorted(used)) + "\n}\n")
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("steps", nargs="+", choices=["cast", "tempers", "takes", "judge", "again", "pack"])
+    p.add_argument("steps", nargs="+", choices=["cast", "tempers", "takes", "judge", "third", "again", "pack"])
     p.add_argument("--faces", default="0,1,2,3,4,5,6,7")
     p.add_argument("--count", type=int, default=4)
     p.add_argument("--first", type=int, default=0)
@@ -563,6 +597,8 @@ def main():
         elif step == "again":  # more takes of the lines without a good one
             act(faces, a.first, a.count, {(f, line) for f in faces for line in choose(f)[1]})
             judge(faces)
+        elif step == "third":
+            third(faces)
         else:
             pack(faces)
 
