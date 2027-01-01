@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
+import { asPlayed } from './comings';
 import type { Places, Stage } from '../scene/stage';
 import { Climax, Gone, Opening } from './climax';
 import { stage as size } from './stage';
@@ -18,6 +19,7 @@ import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, group
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
+import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
 import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
@@ -31,7 +33,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '' }: { word?: string; label: string; onClick: () => void; class?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note }: { word?: string; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -73,21 +75,23 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => (play('tap'), onClick())}><span>{label}</span></button>
+      onClick={() => (play('tap'), onClick())}><span>{label}{note && <small>{note}</small>}</span></button>
   );
 }
 
 function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const look = scene.look!;
   const r = resultOf(scene, look);
+  const { lines, bomb } = useMoments(scene, live.value as Stage);
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
+        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
+      {bomb}
       {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
-        : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} onClick={ask} /></div>}
+        : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length ? t('{names}在等你', { names: r.eager.join(t('、')) }) : ''} onClick={ask} /></div>}
     </>
   );
 }
@@ -101,11 +105,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const tight = w / Math.max(0.82, Math.min(1.8, w / 844, h / 390)) < 810;
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
+  const { seats } = asPlayed(scene);
 
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
-    stage.show(scene);
+    stage.show(asPlayed(scene));
   }, [scene]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
@@ -237,7 +242,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
       {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
         const i = around(seat, look.me);
-        const who = scene.seats[seat];
+        const who = seats[seat];
         const place = over && look.result ? look.result.order.indexOf(seat) : look.finished.indexOf(seat);
         const left = look.left[seat];
         const said = bubbles.value[seat];

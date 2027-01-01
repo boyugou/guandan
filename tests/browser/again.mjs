@@ -281,8 +281,19 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
         egg.root.traverse((m) => { if (m.isMesh && /glasses|lenses/.test(m.name)) parts.push(m); });
         egg.mood = 'think';
         egg.seed = 0;
+        egg.nerve = 0;
+        egg.speaking = false;
         egg.eyesOn.set(side * 13.6, 3, -6.4);
-        for (let frame = 0; frame < 50; frame++) {
+        for (let frame = 0; frame < 80; frame++) {
+          // On the last try at ace a player can be talking while bowing to return tribute.
+          if (frame === 50) {
+            egg.nerve = 0.7;
+            egg.speaking = true;
+          }
+          if (frame === 60) {
+            egg.eyesOn.set(side * 6.75, 6.5, -9.1);
+            egg.feel('bow', 0.85);
+          }
           egg.blink = 1;
           egg.step(0.05, frame * 0.05);
           egg.root.updateMatrixWorld(true);
@@ -610,6 +621,9 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     };
     const rest = () => {
       s.eggs.forEach((e) => ((e.mood = 'calm'), (e.felt = e.way = null)));
+      // as if somebody had just come on move: those who wait fidget for half a minute, and that must not count as news
+      s.stir();
+      Object.assign(s.minds, { since: s.minds.clock, fidget: 11 });
       run(70);
       return run(2);
     };

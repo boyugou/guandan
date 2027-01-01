@@ -17,12 +17,13 @@ import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from '.
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
+import { Comings } from './comings';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次会慢一点。')],
   lost: [t('线断了'), t('正在重新连。你的牌先由机器人照看。')],
-  full: [t('坐满了'), t('四个位子都有人了。')],
+  full: [t('坐满了'), t('有人走了，你就能坐下。在这儿等着就行。')],
   version: [t('版本对不上'), t('你和房主都刷新一下页面，再进来。这场牌还在。')],
   elsewhere: [t('换到别的页面了'), t('你的位子在那边接着打。')],
   host: [t('房主请你离座了'), t('想再坐下，用同一个链接进来就行。')],
@@ -31,13 +32,14 @@ const LOST = each(() => ({
 
 function Line() {
   const s = session.value!;
+  const why = s.link.trouble?.value;
   const state = s.link.state.value;
   if (state === 'open') return null;
-  const why = s.link.trouble?.value;
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
-  const out = state !== 'joining' && state !== 'lost';
+  // at a full table the line stays, and the seat comes by itself
+  const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={title}>
       <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? t('知道了') : t('不等了')}</Button></div>
@@ -179,6 +181,7 @@ export function App() {
       {sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}
+      {s && <Comings />}
       {s && <Line />}
     </div>
   );

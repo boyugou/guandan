@@ -19,6 +19,8 @@ const SETS: Record<'usual' | 'contest' | 'short', Omit<Settings, 'chat'>> = {
 };
 const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
   a.clock === b.clock && a.recall === b.recall && (Object.keys(RULES) as (keyof Rules)[]).every((k) => a.rules[k] === b.rules[k]);
+/** The name of the whole set that is played by, if it is one. */
+export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
 const ABOUT = () => ({ usual: t('打到过 A'), contest: t('8 副，限时，不能翻牌'), short: t('4 副分胜负') });
 const RARE: (keyof Rules)[] = ['ace', 'streak', 'aceDouble', 'report', 'double', 'giveLevel'];
 
@@ -71,7 +73,7 @@ export const unusual = ({ rules }: Settings): string =>
 export function gist(settings: Settings, rest = false): string {
   const { rules, clock, recall, chat } = settings;
   // a whole set is known by its name
-  const set = (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], settings));
+  const set = inSet(settings);
   if (set) return [{ usual: t('通用规矩'), contest: t('比赛规矩'), short: t('短场') }[set], ABOUT()[set], !chat && t('不打字聊天')].filter(Boolean).join(' · ');
   return [
     !rules.rounds && t('打到过 A'),
