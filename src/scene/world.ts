@@ -8,7 +8,8 @@ import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
 import { leaves, painted, shaded, sunFrom } from './light';
 
-const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
+// eggs.glb is from before they were put together from parts, and need not travel
+const files = import.meta.glob<string>(['../assets/world/*.{glb,hdr}', '!../assets/world/eggs.glb'], { eager: true, query: '?url', import: 'default' });
 const notes = import.meta.glob<Notes>('../assets/world/*.json', { eager: true, import: 'default' });
 const file = (name: string) => files[`../assets/world/${name}`];
 

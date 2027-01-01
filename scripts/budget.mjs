@@ -4,8 +4,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const dist = new URL('../dist/', import.meta.url);
-/** What travels: servers pack text and wasm, everything else is packed already. */
-const sent = (f) => (/\.(html|js|css|wasm|webmanifest)$/.test(f) ? gzipSync(readFileSync(new URL(f, dist))).length : statSync(new URL(f, dist)).size);
+/** What travels: GitHub Pages packs these with gzip (asked on 1 January 2027), and sends pictures and sound as they are. */
+const sent = (f) => (/\.(html|js|css|wasm|webmanifest|bin|glb|hdr)$/.test(f) ? gzipSync(readFileSync(new URL(f, dist))).length : statSync(new URL(f, dist)).size);
 const sum = (files) => files.reduce((n, f) => n + sent(f), 0);
 const listed = (name) => JSON.parse(new RegExp(`${name}=(\\[.*?\\])`).exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1]).map((f) => (f === './' ? 'index.html' : f));
 const [kept, later] = [listed('FILES'), listed('LATER')];
