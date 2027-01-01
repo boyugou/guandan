@@ -5,6 +5,7 @@ import type { Recall, Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
 import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
+import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const SETTINGS: Settings = { ...USUAL, rules: RULES, clock: 0 };
@@ -138,6 +139,28 @@ test('whoever leaves a match is replaced, and somebody new can take a seat', asy
   expect(a.scene.seats[2].kind).toBe('robot');
   table.dismiss(0);
   expect(a.scene.seats[0].kind).toBe('person');
+});
+
+test('who is ready stays ready when people change seats between two rounds', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  for (const g of [a, b]) g.say({ do: 'auto', on: true });
+  await until(() => a.scene.look!.phase === Phase.RoundOver);
+  for (const g of [a, b]) g.say({ do: 'auto', on: false });
+  b.say({ do: 'ready' });
+  table.swap(0, 1);
+  table.swap(2, 3);
+  expect([a.scene.me, b.scene.me]).toEqual([1, 3]);
+  expect(a.scene.ready).toEqual([3]);
+  // somebody new on the chair of who was ready has not said anything
+  b.say({ do: 'bye' });
+  const c = new Guest(table, '丙');
+  c.say({ do: 'sit', seat: 3 });
+  expect(a.scene.ready).toEqual([]);
+  c.say({ do: 'ready' });
+  a.say({ do: 'ready' });
+  await until(() => a.scene.look!.round === 2);
 });
 
 test('a fifth person, another version and a stolen key are turned away', () => {
@@ -412,4 +435,30 @@ test('people look as they like, and no robot looks like one of them', () => {
     const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
     expect(new Set([...robots, 4]).size).toBe(3);
   }
+});
+
+test('a short match ends after its rounds, and the next one begins', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  plays(a);
+  await until(() => a.scene.look?.phase === Phase.MatchOver, 30_000);
+  const { round, result, winner, levels, tribute } = a.scene.look!;
+  expect(result!.passed).toBe(false);
+  expect([4, 5]).toContain(round);
+  if (round === 4) expect(levels[winner as 0 | 1]).toBeGreaterThan(levels[1 - (winner as number)]);
+  else expect(winner).toBe(result!.team);
+  expect(tribute).toEqual([]);
+}, 40_000);
+
+test('a bomb is taken apart by less than all of it', () => {
+  // four fives, three of them kept: 5 is rank 3
+  const hand = [12, 13, 14, 15, 0, 1];
+  expect(breaks([12], hand, 8)).toBe(true);
+  expect(breaks([12, 13, 14, 15], hand, 8)).toBe(false);
+  expect(breaks([0, 1], hand, 8)).toBe(false);
+  // five of them: one may go
+  expect(breaks([12], [...hand, 12], 8)).toBe(false);
+  // the wild card is no card of its rank
+  expect(breaks([12], hand, 3)).toBe(false);
 });

@@ -53,7 +53,7 @@ export const rules = async () => {
   return wasm;
 };
 
-/** The engine for the thread in which the robots think, and the 13 MB of what they have learnt. */
+/** The engine for the thread in which the robots think, and the 7 MB of what they have learnt. */
 export async function brain(onProgress?: Progress): Promise<{ wasm: ArrayBuffer; net: ArrayBuffer }> {
   const [wasm, net] = await Promise.all([
     WebAssembly.validate(SIMD) ? get('brain.wasm', brainUrl) : rules(),

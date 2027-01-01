@@ -13,3 +13,11 @@
   font-weight: 100 900;
   font-display: block;
 }
+/* Only the digits of it: where there are words in letters, its J, Q, K and A would stand out in them. */
+@font-face {
+  font-family: 'GD Digits';
+  src: url('./assets/fonts/index.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+30-39;
+}

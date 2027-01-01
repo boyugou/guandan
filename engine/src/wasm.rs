@@ -109,11 +109,12 @@ pub fn view(g: &Game, me: u8) -> String {
     if let Some(r) = g.last_result.as_ref().filter(|_| over) {
         let _ = write!(
             s,
-            r#","result":{{"order":{},"team":{},"gain":{},"over":{},"reset":{},"before":{},"after":{}}},"rest":{}"#,
+            r#","result":{{"order":{},"team":{},"gain":{},"over":{},"passed":{},"reset":{},"before":{},"after":{}}},"rest":{}"#,
             cards(&r.order),
             r.win_team,
             r.gain,
             r.match_over,
+            r.passed,
             r.a_reset,
             cards(&r.levels_before),
             cards(&r.levels_after),
@@ -126,7 +127,7 @@ pub fn view(g: &Game, me: u8) -> String {
 
 const NONE: usize = usize::MAX;
 
-/// Six bytes of rules in the buffer. Returns the number of the game.
+/// The bytes of the rules in the buffer. Returns the number of the game.
 #[no_mangle]
 pub extern "C" fn gd_open(low: u32, high: u32) -> usize {
     let mut d = desk();
@@ -231,7 +232,7 @@ pub extern "C" fn gd_sort(level: u8) -> usize {
 pub extern "C" fn gd_learn() -> u32 {
     let mut d = desk();
     let b = std::mem::take(&mut d.buffer);
-    d.net = crate::net::load(&b).ok();
+    d.net = crate::net::load(b).ok();
     d.net.is_some() as u32
 }
 /// The move a player of `level` (1 to 7) makes, as JSON.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ambience, music, setVolume, wake } from '../audio';
+import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
 import { company, lookOf } from '../looks';
 import { Table } from './game';
@@ -45,10 +45,9 @@ export function App() {
   const u = Math.max(0.82, Math.min(1.8, w / 844, h / 390));
   const s = session.value;
   const scene = s?.link.scene.value;
-  const { sound, voice, music: tune } = prefs.value;
-  useEffect(() => setVolume(sound, sound && voice && 1, sound * 0.5), [sound, voice]);
+  const { sound, voice, music } = prefs.value;
+  useEffect(() => setVolume(sound, sound && voice && 1, music), [sound, voice, music]);
   useEffect(() => ambience(prefs.value.air ? prefs.value.place : ''), [prefs.value.place, prefs.value.air]);
-  useEffect(() => music(tune && sound > 0), [tune, sound]);
   useEffect(() => {
     const f = () => wake();
     // a button that was clicked would keep the keys for itself
