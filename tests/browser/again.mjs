@@ -610,6 +610,9 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     };
     const rest = () => {
       s.eggs.forEach((e) => ((e.mood = 'calm'), (e.felt = e.way = null)));
+      // as if somebody had just come on move: those who wait fidget for half a minute, and that must not count as news
+      s.stir();
+      Object.assign(s.minds, { since: s.minds.clock, fidget: 11 });
       run(70);
       return run(2);
     };
