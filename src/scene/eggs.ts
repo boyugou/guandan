@@ -96,10 +96,11 @@ export class Egg {
     }
   }
 
-  sit(x: number, z: number, size: number) {
+  /** `home` is where it faces when nothing happens: the middle of the table, if nothing else is said. */
+  sit(x: number, z: number, size: number, home = Math.atan2(-x, -z + 4)) {
     this.root.position.set(x, 0, z);
     this.root.scale.setScalar(size);
-    this.home = Math.atan2(-x, -z + 4);
+    this.home = home;
     if (!this.yaw) this.yaw = this.home;
   }
   hop(strength = 1) {

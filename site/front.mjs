@@ -63,7 +63,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="eggs">
-<div class="say"><h2>三缺一，有蛋</h2><p>空着的位子由机器人坐，有八位可以遇上。新手、熟手、高手、大师，四档本事随你挑。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p></div>
+<div class="say"><h2>三缺一，有蛋</h2><p>空着的位子由机器人坐，有八位可以遇上。从入门到大师，七档本事随你挑：弱的记不住牌，强的每张都记得。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p></div>
 <ul>${EGGS.map(([name, kind], i) => `<li><img src="./eggs/${i}.webp" width="256" height="256" alt="" loading="lazy"><b class="d">${name}</b><small>${kind}</small></li>`).join('')}</ul>
 </section>
 
