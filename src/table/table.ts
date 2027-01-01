@@ -157,7 +157,7 @@ export class Table {
       this.chairs[seat].person = p;
     }
     // the same person on another tab or device: the old one is shown out
-    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed' });
+    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
     p.port = port;
     p.missed = false;
     p.name = cleanName(name) || GUEST;
@@ -305,10 +305,10 @@ export class Table {
     this.room();
     this.tell();
   }
-  dismiss(seat: Seat) {
+  dismiss(seat: Seat, closing = false) {
     const p = this.chairs[seat].person;
     if (!p || p.host) return;
-    p.port?.({ at: 'no', why: 'closed' });
+    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host' }) });
     p.port = null;
     this.leave(p);
     this.room();

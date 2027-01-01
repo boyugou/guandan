@@ -243,6 +243,22 @@ test('whoever came or left since the last card finds the same seat after the hos
   expect(table.saved().chairs.filter((x) => x.person)).toHaveLength(2);
 });
 
+test('another page of the same person, or the host who sends them away: each is told why', () => {
+  open();
+  new Guest(table, '甲', true);
+  const told: unknown[] = [];
+  const say = table.enter((t) => t.at === 'no' && told.push(t));
+  const key = 'k'.repeat(20);
+  say({ do: 'hello', v: 1, key, name: '乙', face: 1 });
+  const b = new Guest(table, '乙', false, key);
+  expect(told).toEqual([{ at: 'no', why: 'closed', by: 'elsewhere' }]);
+  const more = table.enter((t) => t.at === 'no' && told.push(t));
+  more({ do: 'hello', v: 1, key, name: '乙', face: 1 });
+  expect(b.no).toEqual(['closed']);
+  table.dismiss(2);
+  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host' });
+});
+
 test('whoever left on purpose finds the same seat after the host has loaded the page anew, and nobody sees two hands', () => {
   open();
   let saved: Saved | null = null;
