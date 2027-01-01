@@ -1,7 +1,7 @@
 {
   "name": "Guandan",
   "short_name": "Guandan",
-  "description": "The Chinese card game for four: play the robots, or send friends a link.",
+  "description": "Four players, two decks, from 2 to ace. Invite friends with a link or practice offline against seven levels of bots.",
   "lang": "en",
   "id": "./",
   "start_url": "./",

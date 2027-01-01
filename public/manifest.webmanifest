@@ -1,7 +1,7 @@
 {
   "name": "掼蛋",
   "short_name": "掼蛋",
-  "description": "一个人和机器人打，或者开个房间，和朋友打。",
+  "description": "四个人，两副牌，从 2 打到 A。发链接约朋友，或和七档机器人离线练牌。",
   "lang": "zh-CN",
   "id": "./",
   "start_url": "./",

@@ -6,7 +6,7 @@ import { parseAsk, parseTell } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
-export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed';
+export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host';
 
 export interface Link {
   scene: Signal<Scene | null>;
@@ -42,7 +42,7 @@ function hearer(link: Link) {
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else {
-      link.state.value = t.why;
+      link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host') && t.by) || t.why;
       link.close();
     }
   };
@@ -108,6 +108,8 @@ export function far(where: string | WebWay, me: Me): Link {
       heard = Date.now();
       const t = s === socket && !over && parseTell(e.data);
       if (t) hear(t);
+      // a table whose scenes make no sense here: nothing would ever be seen of it
+      else if (s === socket && !over && !link.scene.value && /^\{"at":"scene"/.test(e.data)) hear({ at: 'no', why: 'version' });
     };
     s.onclose = () => {
       clearTimeout(late);

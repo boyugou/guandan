@@ -132,15 +132,16 @@ function slope(base: THREE.PerspectiveCamera, up: number): number {
 }
 /**
  * From above the table one would see nothing but the ground behind it, so the whole view is moved up and down with the
- * camera. `horizon` is where the eye level lies in the file, in cm.
+ * camera: what lies at `height` in the file, in cm, is then `up` of the way from the table to the upper edge.
  */
-function follow(model: THREE.Object3D, horizon: number, up: number): (base: THREE.PerspectiveCamera) => void {
+function follow(model: THREE.Object3D, height: number, up: number): (base: THREE.PerspectiveCamera) => void {
   const sky = model.getObjectByName('sky')!;
-  const below = new THREE.Box3().setFromObject(sky).min.y - sky.position.y;
+  const { min, max } = new THREE.Box3().setFromObject(sky);
+  const [below, above] = [min.y - sky.position.y, max.y - sky.position.y];
   return (base) => {
     const at = (up: number) => base.position.y + slope(base, up) * (base.position.z + 150);
-    // on a tall screen the view would otherwise end above the table
-    sky.position.y = Math.min(at(up) - horizon, at(0) - 3 - below);
+    // it ends neither below the upper edge of a tall screen nor above the table
+    sky.position.y = Math.min(Math.max(at(up) - height, at(1) + 3 - above), at(0) - 3 - below);
   };
 }
 
@@ -246,7 +247,8 @@ function market(model: THREE.Object3D, scale: number): Life {
   lamps.position.set(0, -52, 1);
   sky.add(lamps);
   model.add(steam([16, 7, -28], 15, 20, 0.5, 0xffe2cc), steam([-52, -12, -120], 44, 75, 0.34, 0xffb9c8), steam([64, -12, -125], 50, 80, 0.3, 0xffd9a8));
-  return follow(model, -40, 0.5);
+  // what shines are the signs, which hang above the eye
+  return follow(model, -20, 0.42);
 }
 
 const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { train, stove, market };

@@ -24,7 +24,7 @@ const breaks = (page) => page.evaluate(async () => {
 const RULES = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
-  const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true } });
+  const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true, lefty: true } });
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), text);
   const shoot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/options-${name}${flat ? '-flat' : ''}.png` });
   // a set of rules is taken with one touch, and single ones are changed after it
@@ -43,6 +43,12 @@ for (const flat of [false, true]) {
   const hand = await page.evaluate(() => [...document.querySelectorAll('.hand .card')].sort((a, b) => (a.closest('.unseen') ? 0 : a.getBoundingClientRect().x - b.getBoundingClientRect().x)).map((x) => Number(x.dataset.id) >> 3));
   must(hand.indexOf(Math.max(...hand)) > hand.indexOf(Math.min(...hand.filter((r) => r > 0))), 'the lowest cards come first');
   await shoot('hand');
+  const sides = await page.evaluate((flat) => {
+    const x = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.left + r.width / 2; };
+    const d = document.querySelector('canvas.world')?.stage.discs;
+    return flat ? [x('.playing .button.main') ?? 0, x('.sorting')] : [d.play.seen.x, d.sort.seen.x];
+  }, flat);
+  must(sides[0] < sides[1], `what one plays with is on the left ${sides}`);
   let asked = false;
   for (const end = Date.now() + 240e3; Date.now() < end; await page.waitForTimeout(20)) {
     if (!flat && !asked && (await breaks(page))) {
@@ -58,8 +64,17 @@ for (const flat of [false, true]) {
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
   must(/打满了|过 A|过了 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')));
+  const r = await book();
+  must(r.matches[0] === 1 && r.rounds[0] >= 1 && r.places.reduce((a, b) => a + b) === r.rounds[0] && !r.people.length, `it is in one's own record: ${JSON.stringify(r)}`);
   if (!flat && !asked) console.log('  no bomb to take apart this time');
   await shoot('end');
+  await press('菜单');
+  await press('战绩');
+  must((await page.textContent('.record .sums')).includes(`/${r.rounds[0]}`), 'and can be read there');
+  await press('从头记');
+  await press('都擦掉');
+  must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('还没有'), 'and is thrown away');
   await page.close();
 }
 await b.close();

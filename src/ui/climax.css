@@ -20,6 +20,7 @@
 
 .opening { position: absolute; z-index: 4; left: 50%; top: 40%; translate: -50% -50%; display: flex; align-items: center; gap: calc(14px * var(--u)); padding: calc(9px * var(--u)) calc(44px * var(--u)) calc(9px * var(--u)) calc(34px * var(--u)); color: #fff3dd; white-space: nowrap; pointer-events: none; --cw: calc(40px * var(--u)); background: linear-gradient(90deg, transparent, #1a0c05d9 16%, #1a0c05d9 84%, transparent); animation: opening 2.3s .9s both; }
 .opening p { display: grid; } .opening p b { font: 400 calc(34px * var(--u))/1.15 var(--display); color: #ffd76e; } .opening small { font-size: 1.05em; opacity: .9; } .opening .card { rotate: -5deg; animation: opening-card .6s 1s var(--spring) both; }
+.opening.soon { animation: opening 1.45s .1s both; } .opening.soon .card { animation-delay: .15s; }
 @keyframes opening { from { opacity: 0; } 8%, 88% { opacity: 1; } to { opacity: 0; } }
 @keyframes opening-card { from { transform: translateY(-60%) rotateY(90deg); } }
 @media (prefers-reduced-motion: reduce) { .gone-out, .opening { animation: none; } }
