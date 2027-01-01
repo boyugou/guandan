@@ -137,6 +137,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must((await guest.locator('.talk').count()) === 0, 'a tap beside the panel closes it');
 
   // some tricks later only the last one is there
+  // the panel of the host still lies over the discs
+  if (await host.locator('.talk').count()) await host.mouse.click(3, height * 0.45);
+  await host.waitForSelector('.talk', { state: 'detached' });
   for (let i = 0; i < 900; i++) {
     const n = await guest.evaluate(() => {
       document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();

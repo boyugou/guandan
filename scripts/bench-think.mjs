@@ -3,8 +3,9 @@
 //   node scripts/bench-think.mjs [rounds] [budget ms] [level] [browser] [engine.wasm] [network.bin]
 //
 // browser: node (V8), webkit (what an iPhone runs), or chromium; the last two with the browsers of playwright
-// (BROWSER_PATH names another one).
+// (BROWSER_PATH names another one). SLOWER=4 makes chromium four times slower, which is as near to a phone as a Mac gets.
 // Four players of the same level play whole rounds. The last line adds up the moves, so that two builds can be compared.
+import { slot } from './slots.mjs';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
@@ -53,6 +54,7 @@ let out;
 if (where === 'node') {
   out = await run(wasmBytes, netBytes, +rounds, +budget, +level);
 } else {
+  await slot('browser', 4);
   const browser = await (await import('playwright-core'))[where].launch({ executablePath: process.env.BROWSER_PATH });
   const server = createServer((q, a) => {
     a.setHeader('content-type', q.url === '/' ? 'text/html' : 'application/octet-stream');
@@ -62,6 +64,7 @@ if (where === 'node') {
   const page = await browser.newPage();
   page.setDefaultTimeout(0);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  if (process.env.SLOWER) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOWER });
   out = await page.evaluate(async ([f, r, b, l]) => {
     const get = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer());
     return (0, eval)(`(${f})`)(await get('/a'), await get('/b'), r, b === 'Infinity' ? Infinity : +b, l);
@@ -72,7 +75,7 @@ if (where === 'node') {
 const show = (name, v) => {
   if (!v.length) return;
   v.sort((a, b) => a - b);
-  const at = (p) => v[Math.floor((v.length - 1) * p)].toFixed(0).padStart(6);
+  const at = (p) => v[Math.floor((v.length - 1) * p)].toFixed(1).padStart(8);
   const mean = v.reduce((a, b) => a + b) / v.length;
   console.log(`  ${name.padEnd(28)}${String(v.length).padStart(5)} moves  median${at(0.5)}  90%${at(0.9)}  99%${at(0.99)}  longest${at(1)}  mean ${mean.toFixed(1)} ms`);
 };
