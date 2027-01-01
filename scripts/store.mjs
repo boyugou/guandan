@@ -215,8 +215,11 @@ const scenes = {
 };
 const needs = { turn: 'turn', bomb: 'bomb', end: 'end' };
 
-async function still(browser, name, path, size) {
-  const g = await open(browser, { ...size, lan: name === 'room', game: needs[name] ? position(needs[name]).game : null });
+// Every picture shows another place, so that all four are seen.
+const WHERE = { bomb: 'yard', home: 'yard', turn: 'lamp', room: 'feast', end: 'lake' };
+
+async function still(browser, name, path, size, { app = false } = {}) {
+  const g = await open(browser, { ...size, place: WHERE[name], lan: app || name === 'room', game: needs[name] ? position(needs[name]).game : null });
   await scenes[name](g);
   // nobody blinks in a picture
   for (let t = 0; t < 1000 && (await g.page.evaluate(() => document.querySelector('canvas.world').stage.eggs.some((e) => e.blink < 0.1))); t += 33) await g.run(33);
@@ -315,7 +318,7 @@ try {
   const DEVICES = { iphone: { width: 956, height: 440, scale: 3 }, ipad: { width: 1376, height: 1032, scale: 2 }, mac: { width: 1440, height: 900, scale: 2 } };
   for (const [device, size] of Object.entries(DEVICES)) {
     mkdirSync(join(STORE, device), { recursive: true });
-    for (const [i, name] of ['bomb', 'home', 'turn', 'room', 'end'].entries()) if (wanted('store', device) || wanted('store', name)) await still(browser, name, join(STORE, device, `${i + 1}-${name}.png`), size);
+    for (const [i, name] of ['bomb', 'home', 'turn', 'room', 'end'].entries()) if (wanted('store', device) || wanted('store', name)) await still(browser, name, join(STORE, device, `${i + 1}-${name}.png`), size, { app: true });
   }
 } finally {
   await browser.close();
