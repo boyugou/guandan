@@ -3,9 +3,9 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, Taste, type Card } from '../engine/engine';
+import { Kind, Taste, type Card, type Move } from '../engine/engine';
 import { t } from '../lang';
-import { aim, arrange, cardOf, join, type Laid, layColumns, layRows, move, tallest, WAYS, without, type Column, type Habits, type Id } from './arrange';
+import { aim, arrange, cardOf, certain, follow, join, type Laid, layColumns, layRows, meant, move, settle, tallest, WAYS, without, type Column, type Habits, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
@@ -24,6 +24,10 @@ export const chosenCards = computed(() => [...chosen.value].map(cardOf).sort((a,
 /** The panel with the ways to arrange a hand is open. */
 export const sorting = signal(false);
 
+/** This is the moment for it: the cards have just been dealt, or moved, and none was played since. */
+export const arranging = signal(false);
+const plays = (ids: Id[]) => engine.read(ids.map(cardOf), levelNow.peek(), null).length > 0;
+
 interface Kept { round: string; ids: Id[]; own: Id[][]; fixed: Column[] | null }
 const fix = (cols: Column[] | null) => {
   fixed.value = cols;
@@ -35,7 +39,7 @@ export const grouped = computed(() => own.value.some((g) => g.length === chosen.
 export const canGroup = computed(() => chosen.value.size > 1);
 
 /** Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. */
-export const take = (hand: Card[], level: number, which: string) => batch(() => {
+export const take = (hand: Card[], level: number, which: string, untouched: boolean) => batch(() => {
   // another hand, also where a new match begins with the same round; not when only the picture of the table is another one
   const known = ids.peek().map(cardOf);
   const others = hand.filter((c) => !known.includes(c)).length;
@@ -57,27 +61,15 @@ export const take = (hand: Card[], level: number, which: string) => batch(() => 
   }
   round = which;
   const before = ids.peek();
-  const left = [...hand];
-  const keep: Id[] = [];
-  for (const id of [...before].sort((a, b) => +chosen.peek().has(a) - +chosen.peek().has(b))) {
-    const at = left.indexOf(cardOf(id));
-    if (at < 0) continue;
-    left.splice(at, 1);
-    keep.push(id);
-  }
-  const fresh = left.map((c) => {
-    const id = keep.includes(c * 2) ? c * 2 + 1 : c * 2;
-    keep.push(id);
-    return id;
-  });
-  const gone = before.filter((id) => !keep.includes(id));
   if (levelNow.peek() !== level) levelNow.value = level;
-  if (!fresh.length && !gone.length) return;
-  const stays = fixed.peek() ?? (prefs.peek().stay && before.length ? columns.peek() : null);
-  ids.value = keep;
-  if (stays) fix(join(without(stays, gone), fresh, (c) => order.peek()[c]));
-  else own.value = own.peek().map((g) => g.filter((id) => keep.includes(id))).filter((g) => g.length > 1);
-  chosen.value = new Set([...chosen.peek()].filter((id) => keep.includes(id)));
+  const stay = fixed.peek() ?? (prefs.peek().stay && before.length ? columns.peek() : null);
+  const now = follow({ ids: before, own: own.peek(), fixed: fixed.peek() }, hand, chosen.peek(), stay, (c) => order.peek()[c], plays);
+  if (!now.fresh.length && !now.gone.length) return;
+  ids.value = now.ids;
+  own.value = now.own;
+  fixed.value = now.fixed;
+  arranging.value = untouched;
+  chosen.value = new Set([...chosen.peek()].filter((id) => now.ids.includes(id)));
 });
 function forget() {
   ids.value = [];
@@ -117,7 +109,7 @@ export const clear = () => chosen.peek().size && (chosen.value = new Set());
 interface Was { own: Id[][]; fixed: Column[] | null; habits: Habits }
 const past = signal<Was[]>([]);
 export const canUndo = computed(() => past.value.length > 0);
-const remember = () => (past.value = [...past.peek().slice(-30), { own: own.peek(), fixed: fixed.peek(), habits: habits.peek() }]);
+const remember = () => (arranging.value = true, past.value = [...past.peek().slice(-30), { own: own.peek(), fixed: fixed.peek(), habits: habits.peek() }]);
 /** Takes the last change back. What has been played meanwhile stays played. */
 export function undo() {
   const was = past.peek().at(-1);
@@ -157,13 +149,11 @@ export function habit(h: Partial<Habits>) {
 export const resort = () => habit({ arrange: prefs.peek().arrange === 'rank' ? 'type' : 'rank' });
 /** The next way. Cards that were moved by hand are put in order first. */
 export const nextWay = () => habit(fixed.peek() ? {} : { arrange: WAYS[(WAYS.indexOf(prefs.peek().arrange) + 1) % WAYS.length] });
-/** What a finger that rests on a card takes up: all that are chosen, a combination as a whole, or this one. */
+/** What a finger that rests on a card takes up: this one, or all that are chosen. */
 export function lift(id: Id): Id[] {
   const sel = chosen.peek();
-  const cols = columns.peek();
-  if (sel.has(id) && sel.size > 1) return cols.flatMap((c) => c.ids).filter((x) => sel.has(x));
-  const c = cols.find((c) => c.ids.includes(id));
-  return !c ? [] : c.whole ? c.ids : [id];
+  if (sel.has(id) && sel.size > 1) return columns.peek().flatMap((c) => c.ids).filter((x) => sel.has(x));
+  return ids.peek().includes(id) ? [id] : [];
 }
 /** The cards were put down elsewhere: see `move` in arrange.ts. */
 export function drop(moved: Id[], at: number, into: boolean) {
@@ -174,7 +164,7 @@ export function drop(moved: Id[], at: number, into: boolean) {
   const shape = (cols: Column[]) => cols.map((c) => c.ids).join('|');
   if (shape(next) === shape(before)) return play('drop');
   remember();
-  fix(next);
+  fix(settle(before, next, plays));
   clear();
   play('drop');
 }
@@ -208,6 +198,18 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
   return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * (rows === 2 ? 2.02 : 1.4) + 10 };
 }
 
+/** What lies there to be beaten, while it is one's turn. */
+let facing: { last: Move; answers: Move[] | null } | null = null;
+export const face = (last: Move | null) => void (facing = last && { last, answers: null });
+/** What a tap has brought along, so that the same tap again takes it all back. */
+let brought: { by: Id; ids: Id[]; now: ReadonlySet<Id> } | null = null;
+function bring(by: Id, next: Set<Id>) {
+  if (!facing) return;
+  facing.answers ??= engine.answers(ids.peek().map(cardOf), levelNow.peek(), facing.last);
+  const more = certain([...next], ids.peek(), levelNow.peek(), facing.answers, new Set(columns.peek().filter((c) => c.whole && !c.ids.includes(by)).flatMap((c) => c.ids)));
+  for (const id of more) next.add(id);
+  brought = more.length ? { by, ids: more, now: next } : null;
+}
 const lastTap = { id: -1, at: 0 };
 /** A card was touched: it is chosen or not any more, and a combination as a whole. `one` allows only a single card. */
 export function touch(id: Id, one: boolean) {
@@ -225,18 +227,28 @@ export function touch(id: Id, one: boolean) {
     // among the cards of a suit one looks for straight flushes
     const flush = otherwise({ arrange: 'type', taste: Taste.Flushes }).find((c) => !c.own && c.ids.includes(id) && engine.read(c.ids.map(cardOf), levelNow.peek(), null).some((m) => m.kind === Kind.StraightFlush));
     flush ? flush.ids.forEach((i) => next.add(i)) : next.has(id) ? next.delete(id) : next.add(id);
+  } else if (twice && column.whole && column.ids.length > 1) {
+    // only this one of them
+    column.ids.forEach((i) => next.delete(i));
+    next.add(id);
   } else if (twice && !column.whole && column.ids.length > 1) column.ids.forEach((i) => next.add(i));
   else if (column.whole && !column.ids.some((i) => sel.has(i))) column.ids.forEach((i) => next.add(i));
-  else if (next.has(id)) next.delete(id);
-  else next.add(id);
+  else if (next.has(id)) {
+    next.delete(id);
+    if (brought?.by === id && brought.now === sel) brought.ids.forEach((i) => next.delete(i));
+  } else next.add(id);
+  if (!one && !twice && next.has(id)) bring(id, next);
   chosen.value = next;
   play(next.has(id) ? 'pick' : 'drop');
 }
+/** Of the cards that a finger goes over: which ones it will have chosen. They are shown before it is lifted. */
+export const means = (over: Id[]) => (chosen.peek().size ? over : meant(over, plays));
 /** A finger went over several. */
 export function sweepOver(over: Id[], on: boolean) {
   const next = new Set(chosen.peek());
   // the clock may have played some of them meanwhile
-  for (const id of over.filter((id) => ids.peek().includes(id))) if (on) next.add(id); else next.delete(id);
+  const here = over.filter((id) => ids.peek().includes(id));
+  for (const id of on ? means(here) : here) if (on) next.add(id); else next.delete(id);
   chosen.value = next;
   play(on ? 'pick' : 'drop');
 }
@@ -245,9 +257,17 @@ export function sweepOver(over: Id[], on: boolean) {
 export function byRank(key: string, one: boolean): boolean {
   const rank = RANKS.indexOf(key === '0' || key === '1' ? '10' : key.toUpperCase());
   if (rank < 0) return false;
-  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank);
+  // the wild card is the last that one means by its rank
+  const wild = (id: Id) => +(cardOf(id) === levelNow.peek() * 4 + 1);
+  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank).sort((a, b) => wild(a) - wild(b));
   const next = all.find((id) => !chosen.peek().has(id));
-  if (next !== undefined) one ? touch(next, one) : sweepOver([next], true);
+  if (next !== undefined && one) touch(next, one);
+  else if (next !== undefined) {
+    const now = new Set(chosen.peek()).add(next);
+    bring(next, now);
+    chosen.value = now;
+    play('pick');
+  }
   else if (all.length) sweepOver(all, false);
   return true;
 }
@@ -312,7 +332,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
       if (id !== null && !s.ids.has(id)) {
         clearTimeout(s.rest);
         s.ids.add(id);
-        swept.value = new Set(s.ids);
+        swept.value = new Set(s.on ? means([...s.ids]) : s.ids);
       }
     };
     const up = (e: PointerEvent) => {

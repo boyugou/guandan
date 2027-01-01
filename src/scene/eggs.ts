@@ -5,8 +5,8 @@ import { shaded } from './light';
 import type { Workshop } from './workshop';
 
 export type Mood = 'calm' | 'think' | 'glad' | 'sad' | 'away';
-/** What passes: a start, wide eyes. */
-export type Feeling = 'startled' | 'wide' | 'glad';
+/** What passes: a start, wide eyes, a bow, a nod, a grudge, impatience. */
+export type Feeling = 'startled' | 'wide' | 'glad' | 'bow' | 'nod' | 'sour' | 'fidget';
 export const TALL = 5.7;
 
 const ease = (now: number, to: number, dt: number, speed: number) => now + (to - now) * (1 - Math.exp(-dt * speed));
@@ -28,8 +28,15 @@ export class Egg {
   private chat = 0;
   /** Where it looks, in the world. */
   readonly eyesOn = new THREE.Vector3(0, 0, 0);
+  /** Something in the air that it looks at instead, as long as that lasts. */
+  follow: THREE.Vector3 | null = null;
+  /** How much hangs on its cards: it sits up, and trembles now and then. */
+  nerve = 0;
+  private tight = 0;
   private yaw = 0;
   private glance = 0;
+  /** Its eyes are on their way to something else, or it fidgets: seen well enough at the middle rate. */
+  turning = false;
   private lean = 0;
   private roll = 0;
   private up = 0;
@@ -41,7 +48,11 @@ export class Egg {
   private home = 0;
   private gold: THREE.MeshStandardMaterial | null = null;
   private way: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
-  private felt: { what: Feeling; left: number } | null = null;
+  private felt: { what: Feeling; left: number; of: number } | null = null;
+  /** Its eyes fall shut, its head sinks, and up it comes again. */
+  doze = false;
+  private sleep = 0;
+  private pitch = 0;
 
   /** `changed` is called when something new has been put on. */
   constructor(private workshop: Workshop, private changed: () => void) {
@@ -94,7 +105,8 @@ export class Egg {
   }
   /** It goes somewhere, or something has happened to it. */
   get busy() {
-    return !!this.way || !!this.felt || this.jolt > 0.05 || (this.mood !== 'glad' && this.hops);
+    // impatience is no news: a wait would be drawn in full, and never count as one in which nobody is there
+    return !!this.way || (!!this.felt && this.felt.what !== 'fidget') || this.jolt > 0.05 || (this.mood !== 'glad' && this.hops);
   }
   /** In the air, or just down again. */
   get hops() {
@@ -102,7 +114,7 @@ export class Egg {
   }
   /** For a moment, over the mood it is in. */
   feel(what: Feeling, seconds: number) {
-    if (this.mood !== 'away') this.felt = { what, left: seconds };
+    if (this.mood !== 'away') this.felt = { what, left: seconds, of: seconds };
     if (what === 'startled') this.jolt = 1.3;
   }
   shake(strength = 1) {
@@ -123,16 +135,26 @@ export class Egg {
     const s = this.seed + t;
     if (this.felt && (this.felt.left -= dt) <= 0) this.felt = null;
     const felt = this.felt?.what;
+    /** How far it is through it, 0 to 1. */
+    const part = this.felt ? 1 - this.felt.left / this.felt.of : 0;
     const mood = felt === 'glad' ? 'glad' : felt ? 'calm' : this.mood;
+    this.sleep = ease(this.sleep, this.doze ? 1 : 0, dt, this.doze ? 0.7 : 9);
     const at = this.root.position;
-    const to = Math.atan2(this.eyesOn.x - at.x, this.eyesOn.z - at.z);
+    const on = this.follow ?? this.eyesOn;
+    const to = Math.atan2(on.x - at.x, on.z - at.z);
     const off = Math.atan2(Math.sin(to - this.home), Math.cos(to - this.home));
     this.yaw = ease(this.yaw, this.home + THREE.MathUtils.clamp(off, -1, 1) * 0.72 + Math.sin(s * 0.37) * 0.05, dt, 4.5);
+    this.turning = Math.abs(THREE.MathUtils.clamp(off, -0.9, 0.9) - this.glance) > 0.06 || felt === 'fidget';
     this.glance = ease(this.glance, THREE.MathUtils.clamp(off, -0.9, 0.9), dt, 9);
-    const lean = felt === 'startled' ? -0.3 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
-    const roll = mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
-    this.lean = ease(this.lean, lean, dt, 6);
-    this.roll = ease(this.roll, roll, dt, mood === 'glad' ? 18 : 6);
+    this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
+    const lean = felt === 'startled' ? -0.3 : felt === 'nod' ? 0.05 + 0.24 * Math.max(0, Math.sin(part * 4 * Math.PI)) : felt === 'sour' ? 0.12 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
+    const roll = felt === 'sour' ? 0.13 : felt === 'fidget' ? Math.sin(part * 4 * Math.PI) * 0.15 : mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
+    // Further down than in a bow the glasses would be in the cards.
+    this.lean = ease(this.lean, felt === 'bow' ? 0.35 : Math.min(0.35, lean + this.tight * 0.09 + this.sleep * (0.24 + Math.sin(s * 1.1) * 0.06)), dt, felt === 'nod' ? 16 : 6);
+    this.roll = ease(this.roll, roll + this.sleep * 0.1, dt, mood === 'glad' || felt === 'fidget' ? 18 : 6);
+    // up to what is in the air, down to what lies there
+    const far = Math.hypot(on.x - at.x, on.z - at.z);
+    this.pitch = ease(this.pitch, THREE.MathUtils.clamp((on.y - 4.5) / Math.max(6, far), -0.4, 0.5), dt, 9);
     this.jolt = ease(this.jolt, 0, dt, 5);
     if (mood === 'glad' && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
     if (this.way) {
@@ -155,17 +177,18 @@ export class Egg {
       this.speed = 0;
     }
     this.squash = ease(this.squash, 0, dt, 11);
+    const shiver = this.tight * Math.max(0, Math.sin(s * 1.27) - 0.45) * Math.sin(s * 31) * 0.045;
     this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
     const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
-    this.body.rotation.set(this.lean, this.yaw, this.roll + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;
-    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1;
+    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : felt === 'bow' ? 0.3 : felt === 'sour' ? 0.45 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1 + this.tight * 0.16;
     for (const e of this.eyes) {
-      e.mesh.position.set(e.at.x + this.glance * 0.2, e.at.y + (mood === 'think' ? -0.1 : 0), e.at.z - Math.abs(this.glance) * 0.05);
-      e.mesh.scale.set(e.size.x, e.size.y * open, e.size.z);
+      e.mesh.position.set(e.at.x + this.glance * 0.2, e.at.y + this.pitch * 0.32, e.at.z - Math.abs(this.glance) * 0.05);
+      e.mesh.scale.set(e.size.x, e.size.y * open * (1 - 0.93 * Math.min(1, this.sleep * 1.15)), e.size.z);
     }
   }
 }

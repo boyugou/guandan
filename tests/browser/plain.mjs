@@ -1,5 +1,6 @@
 // The plain table at every size: nothing lies over what one has to see or touch, every card answers to a finger, nothing
 // moves while one thinks, and nothing of the other table is fetched. node tests/browser/plain.mjs [address of a build]
+import { E, engine, save, sit } from './fingers.mjs';
 import { act, browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -45,8 +46,15 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     await page.waitForTimeout(300);
   }
   await mine();
-  await page.waitForTimeout(1500);
+  // the title before the first card is over by then
+  await page.waitForTimeout(3000);
   await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.player .pass', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  // names of eight characters are read in full at every seat, and reach over nothing
+  const names = await page.$$eval('.player:not(.at0) .name', (all) => all.map((x) => { const was = x.textContent; x.textContent = '一二三四五六七八'; return was; }));
+  const cut = await page.$$eval('.player:not(.at0) .name', (all) => all.filter((x) => x.scrollWidth > x.clientWidth + 1).length);
+  say(!cut, `${cut} long names are cut`);
+  await clear('with long names', '.levels', '.tools button', '.counter', '.about', '.player .left', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  await page.$$eval('.player:not(.at0) .name', (all, names) => all.forEach((x, i) => (x.textContent = names[i])), names);
   const still = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty));
   say(!still.length, `moves while one thinks: ${still}`);
   // every card, where it can be seen
@@ -60,9 +68,11 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   const empty = width > height ? [width / 2, 4] : [width - 4, height / 2];
   let missed = 0;
   for (const id of ids) {
-    await page.mouse.click(...await on(id));
-    const now = await chosen();
-    if (now.length !== 1 || now[0] !== id) missed++;
+    const at = await on(id);
+    const there = await page.evaluate((p) => +document.elementFromPoint(...p)?.closest('.hand [data-id]')?.dataset.id, at);
+    await page.mouse.click(...at);
+    // on top of a pair a card brings the other one along
+    if (there !== id || !(await chosen()).includes(id)) missed++;
     await page.mouse.click(...empty);
     await page.waitForTimeout(260);
   }
@@ -89,9 +99,12 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   }
   say(await answer(), 'nothing can be played from the open panel');
   // one's own play flies from the hand into the middle
+  // the page itself keeps watch: a flight is shorter than a busy machine may take to look
+  await page.evaluate(() => {
+    const watch = () => void (document.querySelector('.throw.mine .card')?.getAnimations().length ? (window.flew = true) : requestAnimationFrame(watch));
+    watch();
+  });
   let flew = 0;
-  // watched from before the play: on a busy machine the flight may be over when one comes to look
-  await page.evaluate(() => (function watch() { (window.flew ||= !!document.querySelector('.throw.mine .card')?.getAnimations().length) || requestAnimationFrame(watch); })());
   for (let i = 0; i < 400 && !flew; i++) {
     const what = await act(page);
     if (what === 'play') flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
@@ -102,6 +115,32 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
   await page.context().close();
 }
+// The widest plays from every side, beside the counter: the engine plays on until one lies there.
+const wide = [];
+for (let seed = 1; seed < 400 && !wide.length; seed++) {
+  const game = engine.open(E.RULES, [seed, 77]);
+  for (let n = 0; n < 40 && !wide.length && game.look(0).phase === E.Phase.Play; n++) {
+    const long = game.legal().find((m) => m.cards.length > 5);
+    const { current } = game.look(0);
+    if (!game.play(current, long ?? game.think(1, 0, seed + n))) break;
+    if (long) for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: save(game), n: long.cards.length });
+  }
+  game.close();
+}
+if (!wide.length) errors.push('no wide play was found');
+for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [390, 844]]) {
+  const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true } });
+  await page.waitForSelector('.deep0 .fan');
+  await page.waitForTimeout(1500);
+  const by = await page.evaluate(() => {
+    const [p, q] = ['.counter', '.deep0 .fan'].map((s) => document.querySelector(s).getBoundingClientRect());
+    return [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+  });
+  if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and the counter by ${by.join(' x ')}`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}-${side}.png` });
+  await page.context().close();
+}
+console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, beside the counter`);
 // the result, with the longest texts there are, at every size: what one has to press is on the screen
 {
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat: true, sound: 0, air: false, tempo: 0.02 } });

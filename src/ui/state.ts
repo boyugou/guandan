@@ -37,8 +37,6 @@ export interface Prefs extends Habits {
   stay: boolean;
   /** How each round begins; null: as the last one ended. */
   begin: Way | null;
-  /** The panel for all this has been found. */
-  found: boolean;
   /** Asks before a bomb is taken apart. */
   careful: boolean;
   /** Each suit has a colour of its own. */
@@ -47,6 +45,8 @@ export interface Prefs extends Habits {
   /** Passes by itself where nothing can be played. */
   skip: boolean;
   big: boolean;
+  /** What one plays with lies under the left thumb. */
+  lefty: boolean;
   place: PlaceId;
   /** How long the robots take, 1 is as usual. */
   tempo: number;
@@ -77,7 +77,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -147,7 +147,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'about' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -175,15 +175,6 @@ const tab = {
       if (what === null) sessionStorage.removeItem('guandan.tab');
       else sessionStorage.setItem('guandan.tab', what);
     } catch { /* then one has to press once more */ }
-  },
-};
-/** Who sat where when there was no match to keep: in this tab, for when it is loaded anew. */
-const chairs = {
-  get: (): Saved | null => {
-    try { return JSON.parse(sessionStorage.getItem('guandan.chairs') ?? 'null'); } catch { return null; }
-  },
-  set: (s: Saved) => {
-    try { sessionStorage.setItem('guandan.chairs', JSON.stringify({ ...s, game: null })); } catch { /* then they sit down as they come */ }
   },
 };
 const hash = signal(location.hash);
@@ -230,8 +221,10 @@ function resume() {
   // who sat in the room without a match gets no older one on the table
   if (was === 'deals' && saved.value) goOn();
   else {
+    const seats = get<Saved>('seats');
+    const table = seats && Table.restore(seats, engine, robots, pace);
     callRobots();
-    const table = chairs.get() && Table.restore(chairs.get()!, engine, robots, pace);
+    table?.rise();
     if (table) sitDown(table);
     else sitAlone(false);
   }
@@ -248,15 +241,13 @@ function sitDown(table: Table, door: Door | null = null) {
     setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
-    const over = table.game?.look(0).phase === Phase.MatchOver;
-    if (tab.get() === 'deals' || tab.get() === 'seats') {
-      tab.set(s.game && !over ? 'deals' : 'seats');
-      chairs.set(s);
-    }
+    if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    // who sat where, for when this page is loaded anew between two matches
+    put('seats', { ...s, game: null });
     // back at the seats the match is kept until another one begins
     if (!table.game) return;
     // one that is over is nothing to come back to
-    saved.value = over ? null : s;
+    saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
   };
   session.value = { link: near(table, me()), table, door };
 }

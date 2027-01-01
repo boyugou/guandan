@@ -10,7 +10,7 @@ import { company } from './together';
 import { Ear, MicButton, speaks } from './voice';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
-import { gist, unusual } from './rules';
+import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { beginning, canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
@@ -52,6 +52,7 @@ export function Room({ scene }: { scene: Scene }) {
     return () => void (stage.touches = {});
   }, [stage]);
   const people = scene.seats.filter((s) => s.kind === 'person').length;
+  const boss = scene.seats.find((s) => s.kind === 'person' && s.host)?.name ?? t(HOST);
 
   const pick = (seat: Seat) => {
     // one's own egg gets another look, unless somebody is about to come to this seat
@@ -101,7 +102,7 @@ export function Room({ scene }: { scene: Scene }) {
       <aside>
         {door ? <Invitation /> : table && canHost() ? (
           <div class="offer">
-            <p>{t('开个房间，朋友用浏览器就能进来，不用装东西。')}</p>
+            <p>{t('朋友用浏览器就能进来，不用装东西。')}</p>
             <Button disabled={opening.value} onClick={async () => {
               opening.value = true;
               await openRoom();
@@ -111,8 +112,8 @@ export function Room({ scene }: { scene: Scene }) {
           </div>
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
-        ) : <p class="offer">{t('等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。')}</p>}
-        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) && <b>{t('这桌不一样：{rules}', { rules: unusual(scene.settings) })}</b>}{gist(scene.settings, !table)}</span></button>
+        ) : <p class="offer">{people < 4 ? t('等{name}开局。空位子机器人来坐。', { name: boss }) : t('人齐了，等{name}开局。', { name: boss })}</p>}
+        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={begin}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
         {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
         {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}

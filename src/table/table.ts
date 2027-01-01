@@ -5,8 +5,10 @@ import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from 
 import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
+import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
 import { recalled, settle } from './settings';
+import { begun, moved, tell, type Story } from './story';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -41,6 +43,8 @@ export interface Saved {
   settings: Settings;
   chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
   game: string | null;
+  /** Missing in what an older version kept. */
+  story?: Story | null;
   /** Who has gone, and where they sat. */
   sat?: Sat[];
 }
@@ -79,6 +83,8 @@ export const cleanName = (name: string) => {
 export class Table {
   settings: Settings;
   game: Game | null = null;
+  /** null where the beginning of the match is not known. */
+  private story: Story | null = null;
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
@@ -305,6 +311,7 @@ export class Table {
     for (const x of this.sat.values()) x.seat = x.seat === a ? b : x.seat === b ? a : x.seat;
     // it is people who are ready, not seats
     this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
+    this.story &&= moved(this.story, a, b);
     this.room();
     this.tell();
   }
@@ -336,6 +343,7 @@ export class Table {
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
+    this.story = begun();
     // what was seen in the match before is over
     for (const x of this.sat.values()) x.round = 0;
     for (const p of [...this.people.values()]) {
@@ -344,6 +352,16 @@ export class Table {
       p.slept = 0;
     }
     this.changed();
+  }
+  /** The host does not wait any longer for those who have not said that they are ready. */
+  goOn() {
+    if (!this.over()) return;
+    this.game!.next();
+    this.changed();
+  }
+  /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
+  rise() {
+    for (const p of [...this.people.values()]) this.leave(p);
   }
   /** Back into the room. */
   end() {
@@ -370,6 +388,7 @@ export class Table {
 
   private play(seat: Seat, move: Move): boolean {
     if (!this.game?.play(seat, move)) return false;
+    this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     this.changed();
     return true;
   }
@@ -407,6 +426,8 @@ export class Table {
       // whoever lets a robot play for them does not keep the others waiting
       const waiting = SEATS.filter((s) => this.chairs[s].person?.port && !this.chairs[s].person!.auto && !this.ready.has(s));
       const next = () => {
+        // after the last round of a match comes the first of another
+        if (look.phase === Phase.MatchOver) this.story = begun();
         game.next();
         this.changed();
       };
@@ -420,7 +441,7 @@ export class Table {
     const fresh = look.last === null && look.log.length > 0;
     const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
     // the cards have to be dealt first, and a bomb gets its moment
-    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? 1.8 : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
+    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? (look.anti ? 2.7 : 1.8) : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
     if (!person || person.auto) return void this.robotMove(epoch, person ? 3 : robot, wait);
     if (!person.port) {
       if (person.missed) return void this.robotMove(epoch, 3, wait);
@@ -507,6 +528,7 @@ export class Table {
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
+          ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });
     }
@@ -523,6 +545,7 @@ export class Table {
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
+      story: this.game && this.story,
       sat: [...this.sat.values()],
     };
   }
@@ -536,6 +559,9 @@ export class Table {
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game) return null;
+        // one round is told when it is over, so that there is one less than are played
+        const { story } = saved, look = t.game.look(0);
+        if (isStory(story) && story.rounds.length === look.round - (look.phase < Phase.RoundOver ? 1 : 0)) t.story = story;
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;

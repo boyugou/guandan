@@ -33,13 +33,13 @@ const server = createServer(async (q, a) => {
   await readFile(file).then((b) => a.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(b), () => a.writeHead(404).end());
 }).listen(0);
 if (await built) {
-  // two at a time on this machine, from whichever copy of the project: more at once only make each other late and wrong
-  const free = await slot('check', 2);
+  // six at a time on this machine, from whichever copy of the project: more at once only make each other late and wrong
+  const free = await slot('check', 6);
   const url = `http://localhost:${server.address().port}/`;
   const job = (label, ...rest) => Object.assign(() => run(label, ...rest), { label });
   const page = (name, browser = 'chromium') => job(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
   const room = (...only) => job(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
-  const jobs = [page('again'), page('panels'), page('plain'), page('sort'), page('wardrobe'), page('options'), job('fresh', 'node', ['tests/browser/fresh.mjs', dist]), job('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('plain', 'webkit'), page('sort', 'webkit'), page('wardrobe', 'webkit'), page('options', 'webkit'), page('touch'), page('match', 'webkit'), job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
+  const jobs = [page('again'), page('lost'), page('early'), page('panels'), page('plain'), page('sort'), page('play'), page('wardrobe'), page('options'), job('fresh', 'node', ['tests/browser/fresh.mjs', dist]), job('fresh webkit', 'node', ['tests/browser/fresh.mjs', dist], { BROWSER: 'webkit' }), job('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('lost', 'webkit'), page('panels', 'webkit'), page('plain', 'webkit'), page('sort', 'webkit'), page('play', 'webkit'), page('wardrobe', 'webkit'), page('options', 'webkit'), page('touch'), page('match', 'webkit'), job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
   if (only) jobs.splice(0, jobs.length, ...jobs.filter((j) => only.some((o) => j.label.startsWith(o))));
   // more at a time only make each other late
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };

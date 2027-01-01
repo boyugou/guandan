@@ -259,9 +259,22 @@ const T = {
       await r.begin();
       await play(r.people, async () => (await kept(r))?.game && looks(await kept(r))[0].log.length > 6);
       const seat = (await scene(b)).me;
+      // the guest has put the lowest card in front
+      const made = () => b.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.hand')));
+      const [from, to] = await b.page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => c.getBoundingClientRect()).sort((p, q) => p.left - q.left).filter((_, i, all) => !i || i === all.length - 1).reverse().map((c) => [c.left + 8, c.bottom - 12]));
+      await b.page.mouse.move(...from);
+      await b.page.mouse.down();
+      await pause(400);
+      await b.page.mouse.move(to[0] - 20, to[1], { steps: 6 });
+      await b.page.mouse.up();
+      await until(async () => (await made()).fixed, 'a card moved by hand');
+      const was = (await made()).fixed;
       await b.page.reload();
       await until(() => scene(b), 'back after loading anew');
       await agrees(r, b);
+      const is = await made();
+      const line = (cols) => cols.flatMap((c) => c.ids).filter((id) => is.ids.includes(id)).join();
+      say(is.fixed && is.ids.length > 1 && line(is.fixed) === line(was), 'and finds the cards in the order that was made by hand');
       say((await scene(b)).me === seat, `${direct ? 'direct' : 'relay'}: a guest loads anew and is back at once, same seat and hand`);
       await b.page.evaluate(() => (window.scenes.length = 0));
       await r.host.page.reload();
@@ -430,7 +443,13 @@ const T = {
     await shot(c, 'voice-guest');
     await press(c, '不听小丁');
     say(/off/.test(await ear(c, '小丁')) && !/off/.test(await ear(r.host, '小丁')), 'muted for one, still heard by the other');
+    // An update can reload the listener's page in the middle of a hand.
+    const muted = () => c.page.evaluate(() => window.voices.find((a) => a.srcObject?.active)?.muted);
+    await c.page.reload();
+    await until(async () => (await ear(c, '小丁')) && (await muted()) !== undefined, 'the same speaker after rejoining');
+    say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
     await press(c, '听小丁');
+    say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
     await press(c, '开话筒');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
@@ -654,6 +673,70 @@ const T = {
     say(true, 'and the round comes to its end');
     await r.close();
   },
+  /** The same people once more: the host waits for nobody against their will, and between two matches seats outlive a reload. */
+  async onward() {
+    const r = await room();
+    const b = await r.join('小丁丁');
+    await r.begin();
+    await play(r.people);
+    await press(r.host, '下一副');
+    await sees(r.host, '等 小丁丁');
+    if (SHOTS) await pause(2500);
+    await shot(r.host, 'onward-wait');
+    await press(r.host, '不等了，开打');
+    await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
+    await press(r.host, '菜单');
+    await press(r.host, '不打了，回去换座位');
+    await until(async () => !(await scene(b)).look, 'everybody is back at the seats');
+    await press(b, '', '.seat.at1 .sitter');
+    const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
+    await r.host.page.reload();
+    await ready(r.host.page);
+    await r.host.page.waitForSelector('.invitation .code:not(.off)');
+    await until(async () => (await r.host.page.evaluate(() => document.querySelectorAll('.seat .dismiss').length)) === 1, 'the guest is back in the room', 60e3);
+    say((await scene(b)).me === seat, 'and sits where they sat');
+    await r.close();
+  },
+  /** A whole match of four rounds with a guest, then another: one touch and not waiting, with seats and rules as they were. */
+  async rematch() {
+    const r = await room();
+    for (const text of ['设置', '全桌一样', '短场']) await press(r.host, text);
+    await press(r.host, '关闭');
+    const b = await r.join('小丁丁');
+    await press(b, '', '.seat.at1 .sitter');
+    const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
+    await r.begin();
+    const look = async () => (await scene(b)).look;
+    const begun = (round) => until(async () => { const k = await look(); return k.round === round && k.phase < 2 && !(await over(r.host)) && !(await over(b)); }, `round ${round} begins`);
+    for (let n = 1; ; n++) {
+      await play(r.people);
+      const { phase, round } = await look();
+      if (phase === 3) { say(round >= 4, `the match is over after round ${round}`); break; }
+      if (n > 12) throw new Error('the match does not end');
+      await press(r.host, '下一副');
+      await press(r.host, '不等了，开打');
+      await begun(round + 1);
+    }
+    await press(r.host, '再来一场');
+    await sees(r.host, '等 小丁丁');
+    await sees(b, '阿庄在等你');
+    if (SHOTS) await pause(2500);
+    await shot(r.host, 'rematch-wait');
+    await press(r.host, '不等了，开打');
+    await begun(1);
+    say((await scene(b)).me === seat, 'another match: the guest has the same seat');
+    say((await kept(r)).settings.rules.rounds === 4, 'and the same rules hold');
+    // whoever goes after a round is named, and keeps the place they came in at
+    await play(r.people);
+    const order = () => r.host.page.evaluate(() => document.querySelector('.verdict .order').textContent);
+    const was = await order();
+    await press(b, '菜单');
+    await press(b, '离开');
+    await sees(r.host, '小丁丁走了，');
+    const now = await order();
+    say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
+    await r.close();
+  },
   /** A room was open once; a match against robots after that is nobody else's business. */
   async once() {
     const r = await room();
@@ -669,7 +752,7 @@ const T = {
     await page.waitForSelector('.hand .card');
     await pause(3000);
     await press(r.host, '菜单');
-    say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    say((await page.evaluate(() => document.querySelector('.sheet .menu').textContent.includes('请朋友进来'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
     await press(r.host, '离开，下回接着打');
     await press(r.host, '开房间');
     await page.waitForSelector('.invitation');

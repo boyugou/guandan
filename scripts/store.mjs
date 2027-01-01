@@ -1,7 +1,8 @@
 // Pictures and films of the running game, for the website and the App Store. They are made from dist/ with fixed
 // positions, so the same command gives them anew when the art has changed:
 //
-//   npm run pictures                    everything: site/pictures, and release/store for the App Store
+//   npm run pictures                    site/pictures and release/store for the App Store
+//   npm run pictures -- readme          the question and answer in docs/pictures
 //   npm run pictures -- site            only what the website needs; or: store
 //   npm run pictures -- site hero,bomb  only some of them
 //   … --lang en                         the game in English, into site/pictures/en and release/store/en
@@ -200,9 +201,10 @@ const scenes = {
     await g.press('接着上回打');
     await g.run(3400);
   },
-  async bomb(g) {
+  async bomb(g, before) {
     await g.press('接着上回打');
     await g.run(3000);
+    if (before) await before();
     await g.choose(position('bomb').move.cards);
     await g.run(500);
     await g.put();
@@ -270,6 +272,57 @@ async function film(browser, name, size, { game, play, fade = 0, rate = 30, crf 
   console.log(`${relative(root, SITE)}/${name}.mp4, .webm and .webp, ${length.toFixed(1)} s`);
 }
 
+// The link preview is a group portrait. The normal camera leaves room for the menu on the right.
+async function cover(browser) {
+  const g = await open(browser, { width: 1280, height: 640, scale: 1 });
+  await g.run(2200);
+  await g.page.evaluate(() => {
+    const stage = document.querySelector('canvas.world').stage;
+    stage.setMenu([]);
+    const home = stage.target();
+    stage.target = () => ({ ...home, shift: 0.042, fov: 29, to: [0, 6, -6] });
+    const [qin, doudou, , jiu] = stage.eggs;
+    qin.sit(-13.95, 1.8, 1.54, 0.33);
+    doudou.sit(11.3, 0.35, 1.52, -0.27);
+    jiu.sit(20.35, -4.4, 1.58, -0.44);
+    for (const egg of stage.eggs) egg.eyesOn.set(0, 12, 46);
+  });
+  await g.run(2850);
+  const path = join(SITE, 'share.jpg');
+  await g.page.screenshot({ path, type: 'jpeg', quality: 91 });
+  await g.close();
+  console.log(relative(root, path));
+}
+
+// The README asks for a play that beats a straight flush. A new deal would change the answer.
+async function readme(browser) {
+  const { game, move } = position('bomb');
+  const deal = engine.load(Buffer.from(game, 'base64'));
+  const { level, last, lastPlayer, hand } = deal.look(0);
+  deal.close();
+  const wild = level * 4 + 1;
+  const ranks = (cards) => [...cards].sort((a, b) => a - b).map((c) => c === 53 ? 'Y' : '23456789TJQKAx'[c >> 2]).join('');
+  if (level !== 0 || lastPlayer !== 3 || last?.kind !== E.Kind.FullHouse || ranks(last.cards) !== '88AAA'
+    || ranks(hand) !== '2234444455589TTQQQQKxY' || !move.cards.includes(wild) || ranks(move.cards) !== '244444') {
+    throw new Error('Check the hand in both READMEs before replacing the pictures.');
+  }
+  const g = await open(browser, { width: 1280, height: 592, scale: 1.5, game });
+  const folder = join(root, 'docs/pictures', LANG);
+  mkdirSync(folder, { recursive: true });
+  const take = async (name) => {
+    const path = join(folder, name + '.webp');
+    const frame = join(temp, name + '.png');
+    await g.shot(frame);
+    webp(frame, path, 86);
+    console.log(relative(root, path));
+  };
+  await scenes.bomb(g, () => take('hand'));
+  await g.run(165);
+  if (!(await stamped(g))) throw new Error('Missing bomb caption in the README answer');
+  await take('answer');
+  await g.close();
+}
+
 const titles = (size) => ({
   play: async (g, camera) => {
     await g.run(2200);
@@ -293,7 +346,9 @@ await new Promise((go) => server.listen(0, go));
 try {
   if (!existsSync(join(dist, 'index.html'))) throw new Error('dist/ is empty: npm run build');
   mkdirSync(SITE, { recursive: true });
+  if (only === 'readme') await readme(browser);
   // ---- the website ----
+  if (wanted('site', 'share')) await cover(browser);
   const wide = { width: 1600, height: 900, scale: 2 };
   const tall = { width: 720, height: 1280, scale: 2 };
   if (wanted('site', 'hero')) await film(browser, 'hero', { ...wide, scale: 1.5 }, titles(wide));

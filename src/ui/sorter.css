@@ -10,3 +10,14 @@
 .habits .options button { padding: 0 calc(9px * var(--u)); }
 .sorter .fine { margin-top: calc(3px * var(--u)); }
 .sort-button { display: flex; align-items: center; gap: calc(4px * var(--u)); } .sort-button .icon-button { background: var(--stock); border-radius: var(--r); box-shadow: var(--lie); width: max(38px, calc(38px * var(--u))); height: max(38px, calc(38px * var(--u))); } .sort-button .icon-button.on { background: var(--ink); }
+/* Little height: the ways and the tastes are less tall, and the habits stand in two rows. */
+.sorter.low > header { padding-block: 0; } .low .ways-to button, .low > header .icon-button { min-height: 36px; height: 36px; }
+.sorter.low .body { padding-block: 3px; } .low .tastes { padding-bottom: 1px; } .low .tastes button { min-height: 36px; padding-block: 0; line-height: 1.2; align-content: center; grid-auto-flow: row; }
+.low .tastes button { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .4em; } .low .tastes b { width: 100%; text-align: center; }
+.low .habits { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: calc(12px * var(--u)); } .low .habits .choice { min-height: 35px; gap: calc(6px * var(--u)); } .low .habits .options button { min-height: 34px; padding: 0 calc(7px * var(--u)); }
+.low .fine { display: none; }
+/* There is more below. */
+.sorter .more { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), #0003); mask-image: linear-gradient(#000 calc(100% - 26px), #0003); }
+/* Beside the plays: as large as on a phone, one habit to a row. */
+.sorter.beside { width: var(--w); font-size: calc(13px * var(--u)); } .beside .habits { grid-template-columns: 1fr; } .beside .tastes { gap: 4px; } .beside > header { padding-left: calc(6px * var(--u)); } .beside .ways-to button { padding: 0 calc(9px * var(--u)); font-size: 1.15em; } .beside .habits .choice { min-height: 36px; }
+.sorter.beside.low .habits { justify-content: space-between; }

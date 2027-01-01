@@ -263,11 +263,11 @@ def place():
     back = np.load(os.path.join(kit.OUT, "market-back.npy")).astype(np.float32)
     lit = np.load(os.path.join(kit.OUT, "market-neon.npy")).astype(np.float32)
     at = (-30, 64, 6)          # a bare bulb over the table, out of the picture
-    power, color = 7.4, (1.0, .86, .68)
+    power, color = 7.4, (1.0, .925, .81)
     world_hdri("hansaplatz", "4k", .10, turn=90, clamp=12.0, saturation=.7, tint=(.62, .66, 1.25))
-    area(P(at[0], at[2], at[1]), P(2, -6), .055, power, color, spread=150)
+    bulbs = [area(P(at[0], at[2], at[1]), P(2, -6), .055, power, color, spread=150) for _ in range(2)]
     # the signs of the street, as large soft lights from behind: pink from the left, blue from the right
-    for x, y, z, w, h, p, c in ((-88, 40, -96, 70, 26, 7.5, (1.0, .07, .36)), (84, 44, -92, 70, 26, 7.0, (.05, .50, 1.0)), (5, 62, -120, 60, 14, 4.0, (1.0, .50, .12))):
+    for x, y, z, w, h, p, c in ((-88, 40, -96, 70, 26, 5.6, (1.0, .07, .36)), (84, 44, -92, 70, 26, 6.2, (.05, .50, 1.0)), (5, 62, -120, 60, 14, 4.0, (1.0, .50, .12))):
         o = area(P(x, z, y), P(x * .1, -14), w / 100, p, c, h / 100)
         o.visible_camera = False
     groups = {"table": table(steel(), straight=True)}
@@ -278,7 +278,7 @@ def place():
         groups[name] = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
     rng = random.Random(12)
     group("basin", lambda: basin(P(16.0, -27.0)))
-    group("bottles", lambda: (beer_bottle(P(37, -25.5), math.radians(4)), beer_bottle(P(45.5, -29.5), math.radians(40), full=.30)))
+    group("bottles", lambda: (beer_bottle(P(37, -25.5), math.radians(-34)), beer_bottle(P(45.5, -29.5), math.radians(-62), full=.30)))
     group("beer", lambda: beer_glass(P(-15, -27.5)))
     group("skewers", lambda: skewers(P(-43, -19.5), math.radians(24)))
 
@@ -291,6 +291,15 @@ def place():
     group("wet", lambda: wet(rng))
     groups["spare"] = spare(ball("seed", material("Bean", color=(.18, .34, .05), rough=.35), lambda v: Vector((v.x * .0062, v.y * .0048, v.z * .0044)), 20, 12), T.nut_half(P(0, 0), 0))
     groups["spare"][1].name = "leaf"
+    # Glass and shells sparkle in the bulb. In the steel it would be a white blot where one's own cards lie.
+    for bulb, name, linked in zip(bulbs, ("but the table", "the table"), ("EXCLUDE", "INCLUDE")):
+        only = bpy.data.collections.new(name)
+        for o in groups["table"]:
+            only.objects.link(o)
+        bulb.light_linking.receiver_collection = only
+        for item in only.collection_objects:
+            item.light_linking.link_state = linked
+    bulbs[1].visible_glossy = False
     d = Vector(at).normalized()
     dist = Vector(at).length / 100
     light = dict(azimuth=math.degrees(math.atan2(-d.x, -d.z)), elevation=math.degrees(math.asin(d.y)), strength=power / math.pi / dist ** 2, color=color, angle=5.0, leaves=0,

@@ -78,6 +78,20 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await page.context().close();
 }
 {
+  // the style comes a little after the program, which Safari begins all the same
+  const style = readdirSync(join(root, 'assets')).find((f) => /^index-.*\.css$/.test(f));
+  site.stop = (path) => (path.endsWith(style) ? 'still' : '');
+  const page = await person();
+  await page.goto(url, { waitUntil: 'commit' });
+  await pause(1500);
+  must((await page.locator('#veil button').count()) === 0, 'a style that is a little late is no failure');
+  site.stop = () => '';
+  waiting.splice(0).forEach((go) => go());
+  must(await home(page), 'and the game opens when it is there');
+  must(await page.evaluate(() => !!getComputedStyle(document.documentElement).getPropertyValue('--stock')), 'with its style');
+  await page.context().close();
+}
+{
   // the page comes out of the cache of the browser, and what it asks for is gone
   Object.assign(site, { files: 'old', page: 'old' });
   const page = await person();

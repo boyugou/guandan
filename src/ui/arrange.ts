@@ -102,12 +102,106 @@ export function move(cols: Column[], ids: Id[], at: number, into: boolean): Colu
   return [...left.slice(0, at), was ?? { ids, own: many, whole: many }, ...left.slice(at)];
 }
 
+/** After cards were taken out of a group: what is left is still one if it can be played, or if it never could and was only kept together. */
+export const settle = (before: Column[], after: Column[], plays: (ids: Id[]) => boolean): Column[] =>
+  after.map((c) => {
+    const was = before.find((b) => b.whole && b.ids.length > c.ids.length && c.ids.every((id) => b.ids.includes(id)));
+    if (!was) return c;
+    const whole = c.ids.length > 1 && (plays(c.ids) || (was.own && !plays(was.ids)));
+    return { ...c, whole, own: was.own && whole };
+  });
+
+/** Of cards that a finger went over, rank by rank: the straight or tube that one means by it, where not all together are a play. */
+export function meant(ids: Id[], plays: (ids: Id[]) => boolean): Id[] {
+  if (ids.length < 6 || ids.some((id) => id >= 104) || plays(ids)) return ids;
+  const by = [...new Set(ids.map((id) => id >> 3))].map((r) => ids.filter((id) => id >> 3 === r));
+  const each = by.length === 5 ? 1 : by.length === 3 ? 2 : 0;
+  // a bomb among them is more than a part of something
+  if (!each || by.some((g) => g.length < each || g.length > 3)) return ids;
+  const suits = each === 1 ? [0, 1, 2, 3].map((s) => by.map((g) => g.find((id) => (cardOf(id) & 3) === s))).filter((f): f is Id[] => f.every((id) => id !== undefined)) : [];
+  return [...suits, by.flatMap((g) => g.slice(0, each))].find(plays) ?? ids;
+}
+
+/**
+ * What goes without saying: cards that are in every answer which contains the chosen ones. On top of a pair one card brings
+ * the other, on top of a straight its two ends bring the middle. Bombs count only where nothing else is left, and wild
+ * cards only where it does not go without.
+ */
+export function certain(chosen: Id[], hand: Id[], level: number, answers: Move[], avoid: ReadonlySet<Id>): Id[] {
+  const wild = level * 4 + 1;
+  const kind = (c: Card) => (c === wild ? 100 : c < 52 ? c >> 2 : c);
+  const count = (cards: Card[]) => cards.reduce((n, c) => n.set(kind(c), (n.get(kind(c)) ?? 0) + 1), new Map<number, number>());
+  const has = count(chosen.map(cardOf));
+  let all = answers.filter((m) => {
+    const n = count(m.cards);
+    return m.kind === Kind.StraightFlush ? chosen.every((id) => m.cards.includes(cardOf(id))) : [...has].every(([k, x]) => (n.get(k) ?? 0) >= x);
+  });
+  const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
+  for (const better of [(m: Move) => !bomb(m), (m: Move) => m.cards.filter((c) => c === wild).length <= (has.get(100) ?? 0)]) if (all.some(better)) all = all.filter(better);
+  if (!all.length || all.some((m) => m.cards.length === chosen.length)) return [];
+  const free = hand.filter((id) => !chosen.includes(id)).sort((a, b) => +avoid.has(a) - +avoid.has(b));
+  const taken: Id[] = [];
+  const take = (fits: (id: Id) => boolean) => {
+    const at = free.findIndex(fits);
+    if (at >= 0) taken.push(...free.splice(at, 1));
+  };
+  if (all.every((m) => m.kind === Kind.StraightFlush)) {
+    // here it is this very card
+    for (const c of all[0].cards) if (!chosen.some((id) => cardOf(id) === c) && all.every((m) => m.cards.includes(c))) take((id) => cardOf(id) === c);
+    return taken;
+  }
+  const counts = all.map((m) => count(m.cards));
+  for (const [k, n] of counts[0]) for (let i = Math.min(n, ...counts.map((x) => x.get(k) ?? 0)) - (has.get(k) ?? 0); i > 0; i--) take((id) => kind(cardOf(id)) === k);
+  return taken;
+}
+
+/** What the player has made of a hand. */
+export interface Made { ids: Id[]; own: Id[][]; fixed: Column[] | null }
+/**
+ * The hand after something has happened at the table. Cards that stay keep their place. Of two equal ones the chosen one
+ * goes first, and else one that is in no group. `stay`: the columns as they are, which the rest shall not be arranged anew.
+ */
+export function follow(was: Made, hand: Card[], chosen: ReadonlySet<Id>, stay: Column[] | null, strong: (c: Card) => number, plays: (ids: Id[]) => boolean): Made & { fresh: Id[]; gone: Id[] } {
+  const grouped = new Set([...was.own, ...(stay ?? []).filter((c) => c.whole).map((c) => c.ids)].flat());
+  const last = (id: Id) => (chosen.has(id) ? 2 : grouped.has(id) ? 0 : 1);
+  const left = [...hand];
+  const keep: Id[] = [];
+  for (const id of [...was.ids].sort((a, b) => last(a) - last(b))) {
+    const at = left.indexOf(cardOf(id));
+    if (at < 0) continue;
+    left.splice(at, 1);
+    keep.push(id);
+  }
+  const fresh = left.map((c) => {
+    const id = keep.includes(c * 2) ? c * 2 + 1 : c * 2;
+    keep.push(id);
+    return id;
+  });
+  const gone = was.ids.filter((id) => !keep.includes(id));
+  if (stay) {
+    const fixed = join(settle(stay, without(stay, gone), plays), fresh, strong);
+    return { ids: keep, own: fixed.filter((c) => c.own).map((c) => c.ids), fixed, fresh, gone };
+  }
+  const cols = was.own.map((ids) => ({ ids, own: true, whole: true }));
+  return { ids: keep, own: settle(cols, without(cols, gone), plays).filter((c) => c.own).map((c) => c.ids), fixed: null, fresh, gone };
+}
+
 /** Cards that have come meanwhile find their place among those that stay where they are. */
 export function join(cols: Column[], fresh: Id[], strong: (c: Card) => number): Column[] {
   let next = cols;
   const free = (c: Column) => !c.whole || (c.ids.length === 1 && !c.own);
   for (const id of fresh) {
     const k = strong(cardOf(id));
+    // among the cards of its suit, where they stand by suits
+    const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => x >> 3)).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
+    if (suit >= 0) {
+      const { ids } = next[suit];
+      const up = ids[0] >> 3 < ids.at(-1)! >> 3;
+      const i = ids.findIndex((x) => (up ? x >> 3 > id >> 3 : x >> 3 < id >> 3));
+      const at = i < 0 ? ids.length : i;
+      next = next.map((c, n) => (n === suit ? { ...c, ids: [...ids.slice(0, at), id, ...ids.slice(at)] } : c));
+      continue;
+    }
     const same = next.findIndex((c) => free(c) && c.ids.every((x) => strong(cardOf(x)) === k));
     if (same >= 0) next = next.map((c, i) => (i === same ? { ...c, ids: [...c.ids, id] } : c));
     else {

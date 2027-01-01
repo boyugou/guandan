@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, join, layColumns, layRows, move, TALL, WAYS, without, type Column, type Habits, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, join, layColumns, layRows, meant, move, settle, TALL, WAYS, without, type Column, type Habits, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -121,6 +121,103 @@ test('in every layout every card has its place, in order, and none is out of the
         expect(at).toBeGreaterThanOrEqual(0);
         expect(at).toBeLessThanOrEqual(into ? cols.length - 1 : cols.length);
       }
+    }
+  }
+});
+
+const card = (name: string): number => '♠♥♣♦'.indexOf(name.at(-1)!) + '2 3 4 5 6 7 8 9 10 J Q K A'.split(' ').indexOf(name.slice(0, -1)) * 4;
+/** The first of its kind, or with a stroke the second. */
+const id = (name: string): Id => (name.endsWith("'") ? card(name.slice(0, -1)) * 2 + 1 : card(name) * 2);
+const idsOf = (names: string) => names.split(' ').map(id);
+const LEVEL = 0;
+const plays = (ids: Id[]) => engine.read(ids.map(cardOf), LEVEL, null).length > 0;
+const strong = (c: number) => engine.read([c], LEVEL, null)[0].key;
+const col = (names: string, own = false, whole = own): Column => ({ ids: idsOf(names), own, whole });
+const shown = (cols: Column[]) => cols.map((c) => c.ids);
+const after = (was: Column[], hand: Id[], chosen: Id[] = []) =>
+  follow({ ids: was.flatMap((c) => c.ids), own: was.filter((c) => c.own).map((c) => c.ids), fixed: was }, hand.map(cardOf), new Set(chosen), was, strong, plays);
+
+test('moved by hand: a tribute comes and a card goes back, and nothing else moves', () => {
+  const was = [col('5♠ 6♠ 7♠ 8♠ 9♠', true), col('K♠ K♦'), col('3♠'), col('J♥ J♣'), col('4♦ 4♣')];
+  const got = after(was, [...was.flatMap((c) => c.ids).filter((x) => x !== id('3♠')), id('J♦')]);
+  expect(shown(got.fixed!)).toEqual([idsOf('5♠ 6♠ 7♠ 8♠ 9♠'), idsOf('K♠ K♦'), idsOf('J♥ J♣ J♦'), idsOf('4♦ 4♣')]);
+  // by suits it goes among its suit
+  const suits = [col('A♠ Q♠ 9♠ 3♠'), col('K♥ 8♥ 4♥')];
+  expect(shown(after(suits, [...suits.flatMap((c) => c.ids), id('10♠')]).fixed!)).toEqual([idsOf('A♠ Q♠ 10♠ 9♠ 3♠'), idsOf('K♥ 8♥ 4♥')]);
+  // never into what the player has put together
+  const held = [col('J♥ J♣', true), col('10♥')];
+  expect(shown(after(held, [...held.flatMap((c) => c.ids), id('J♦')]).fixed!)).toContainEqual(idsOf('J♥ J♣'));
+});
+
+test('part of a group is played: what is left stays a group while it is a play, in its place', () => {
+  const was = [col('9♠'), col('Q♠ Q♥ Q♦ 7♠ 7♥', true), col('5♣')];
+  const rest = (gone: string) => was.flatMap((c) => c.ids).filter((x) => !idsOf(gone).includes(x));
+  const pair = after(was, rest('7♠ 7♥')).fixed!;
+  expect(pair[1]).toEqual(col('Q♠ Q♥ Q♦', true));
+  const broken = after(was, rest('Q♠ 7♥')).fixed!;
+  expect(broken[1]).toEqual(col('Q♥ Q♦ 7♠'));
+  // what never was a play is kept together all the same
+  const odd = [col('9♠ 4♥ K♦', true)];
+  expect(after(odd, idsOf('9♠ K♦')).fixed).toEqual([col('9♠ K♦', true)]);
+});
+
+test('of two equal cards the chosen one goes, and else the one in no group', () => {
+  const was = [col('8♠ 8♥ 8♣', true), col("8♠'")];
+  expect(after(was, idsOf('8♠ 8♥ 8♣')).gone).toEqual([id("8♠'")]);
+  expect(after(was, idsOf('8♠ 8♥ 8♣'), [id('8♠')]).gone).toEqual([id('8♠')]);
+});
+
+test('taking one card out of a straight leaves four single ones', () => {
+  const was = [col('5♠ 6♥ 7♠ 8♠ 9♠', true)];
+  expect(settle(was, move(was, idsOf('9♠'), 1, false), plays)).toEqual([col('5♠ 6♥ 7♠ 8♠'), col('9♠')]);
+});
+
+test('a finger over several ranks means a straight or a tube, and never breaks a bomb', () => {
+  expect(meant(idsOf('9♠ 9♥ 8♣ 7♦ 6♠ 6♥ 5♦'), plays).map((x) => x >> 3)).toEqual([7, 6, 5, 4, 3]);
+  // all of one suit, if they are there
+  expect(meant(idsOf('9♥ 9♠ 8♠ 7♦ 7♠ 6♠ 5♠ 5♥'), plays)).toEqual(idsOf('9♠ 8♠ 7♠ 6♠ 5♠'));
+  expect(meant(idsOf('9♥ 9♠ 9♦ 8♠ 8♦ 7♠ 7♥ 7♣'), plays)).toEqual(idsOf('9♥ 9♠ 8♠ 8♦ 7♠ 7♥'));
+  // anything else is what it is
+  for (const names of ['9♥ 9♠ 9♦ 9♣ 8♠ 8♦ 8♣', '9♥ 8♠ 8♥ 8♦ 8♣ 7♠ 6♠ 5♦', '9♥ 9♠ 8♠ 7♠ 7♦ 6♠ 6♦ 5♠ 4♣', '9♥ 9♠ 4♠ 4♦ J♠ J♥ J♦', 'K♥ K♠ Q♠ Q♦ 7♠ 7♥ 5♣', '9♠ 9♥ 9♣ 8♠ 8♥']) expect(meant(idsOf(names), plays)).toEqual(idsOf(names));
+});
+
+test('what goes without saying comes along: cards that are in every answer with the chosen ones', () => {
+  const hand = idsOf("3♣ 4♠ 5♠ 6♦ 8♣ 9♠ 9♥ 9♣ 10♦ J♠ J♥ J♦ J♣ K♠ K♦ A♠ 2♥");
+  const on = (last: string, chosen: string) => {
+    const [m] = engine.read(idsOf(last).map(cardOf), LEVEL, null);
+    return certain(idsOf(chosen), hand, LEVEL, engine.answers(hand.map(cardOf), LEVEL, m), new Set()).map((x) => cardOf(x) >> 2).sort((a, b) => a - b).map((r) => '23456789'[r] ?? ['10', 'J', 'Q', 'K', 'A'][r - 8]).join(' ');
+  };
+  // a pair, a triple, and three with two in two taps
+  expect(on('7♠ 7♦', '9♥')).toBe('9');
+  expect(on('7♠ 7♦', 'K♦')).toBe('K');
+  expect(on('7♠ 7♦ 7♣', '9♠')).toBe('9 9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠')).toBe('9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠ 9♥ K♠')).toMatch(/^(9 K|K)$/);
+  // the two ends of a straight, where the 7 is the wild card
+  expect(on('2♠ 3♦ 4♣ 5♥ 6♠', '4♠ 8♣')).toBe('2 5 6');
+  // the wild card with a card that is alone, and a bomb where nothing else beats it
+  expect(on('7♠ 7♦', 'A♠')).toBe('2');
+  expect(on('A♦ A♣', 'J♠')).toBe('J J J');
+  // nothing that beats it, and what is an answer already
+  expect(on('A♦ A♣', '9♠')).not.toContain('K');
+  expect(on('7♠', '9♠')).toBe('');
+  expect(on('7♠ 7♦', '9♠ 9♥')).toBe('');
+});
+
+test('what comes along is always part of an answer, for many hands', () => {
+  for (let n = 0; n < 400; n++) {
+    const hand = deal(10 + below(18)), other = deal(27), level = n % 13;
+    const all = engine.sort(other.map(cardOf), level);
+    const last = all[below(all.length)];
+    const answers = engine.answers(hand.map(cardOf), level, last);
+    for (const m of answers) expect(engine.read(m.cards, level, last).length).toBeGreaterThan(0);
+    for (const id of hand.slice(0, 6)) {
+      const more = certain([id], hand, level, answers, new Set());
+      const got = [id, ...more];
+      expect(new Set(got).size).toBe(got.length);
+      expect(got.every((x) => hand.includes(x))).toBe(true);
+      if (more.length) expect(answers.some((m) => m.cards.length >= got.length)).toBe(true);
+      if (more.length && answers.every((m) => m.cards.length === got.length)) expect(engine.read(got.map(cardOf), level, last).length).toBeGreaterThan(0);
     }
   }
 });

@@ -1,5 +1,6 @@
 // Arranging one's own cards with a finger, in both pictures of the table: the ways, the panel, dragging, undoing, loading
 // the page anew. node tests/browser/sort.mjs [address]
+import { fingers } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -18,58 +19,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await page.waitForTimeout(3600);
   };
   await ready();
-  /** The cards from left to right, and the points where each is seen, on the page. */
-  const look = () => page.evaluate(() => {
-    const stage = document.querySelector('canvas.world')?.stage;
-    const turned = !!document.querySelector('.turned');
-    return [...document.querySelectorAll('.hand .card')].map((c) => {
-      const id = Number(c.dataset.id);
-      if (stage) {
-        const [x, y] = stage.cardOn(id);
-        return { id, x, y, p: turned ? [innerWidth - y, x] : [x, y] };
-      }
-      const r = c.getBoundingClientRect(), cw = parseFloat(getComputedStyle(c).width);
-      const p = turned ? [r.right - cw * 0.2, r.top + cw * 0.18] : [r.left + cw * 0.18, r.top + cw * 0.2];
-      return { id, x: turned ? p[1] : p[0], y: turned ? innerWidth - p[0] : p[1], p };
-    }).sort((a, b) => a.x - b.x || a.y - b.y);
-  });
-  /** When they lie still. Without a graphics chip that takes longer. */
-  const hand = async () => {
-    for (let was = await look(), n = 0; ; n++) {
-      await page.waitForTimeout(150);
-      const now = await look();
-      if (n > 40 || now.every((c, i) => c.id === was[i]?.id && Math.hypot(c.x - was[i].x, c.y - was[i].y) < 1)) return now;
-      was = now;
-    }
-  };
-  const touch = (type, p) => sheet.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
-  const tap = async (p) => {
-    if (sheet) return await touch('touchStart', p), await touch('touchEnd');
-    await page.touchscreen.tap(...p);
-  };
-  /** Rests on a point, goes to another, and lets go there. In WebKit with the mouse, which takes the same way. */
-  const drag = async (p, q, rest = 420) => {
-    if (sheet) await touch('touchStart', p);
-    else await page.mouse.move(...p), await page.mouse.down();
-    await page.waitForTimeout(rest);
-    for (let i = 1; i <= 8; i++) {
-      const at = [p[0] + ((q[0] - p[0]) * i) / 8, p[1] + ((q[1] - p[1]) * i) / 8];
-      if (sheet) await touch('touchMove', at);
-      else await page.mouse.move(...at);
-      await page.waitForTimeout(25);
-    }
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/drag-${name.replace(" ", "-")}-${rest}.png` });
-    if (sheet) await touch('touchEnd');
-    else await page.mouse.up();
-    await page.waitForTimeout(700);
-  };
-  const chosen = () => page.locator('.hand .card.chosen').count();
-  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.prefs')));
-  const order = async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.hand'))));
-  const middle = async (q) => {
-    const r = await page.locator(q).boundingBox();
-    return [r.x + r.width / 2, r.y + r.height / 2];
-  };
+  const { hand, touch, tap, drag, chosen, prefs, order, middle } = await fingers(page, name);
   const disc = () => page.evaluate(() => {
     const { x, y } = document.querySelector('canvas.world').stage.discs.sort.seen;
     return document.querySelector('.turned') ? [innerWidth - y, x] : [x, y];
@@ -102,9 +52,22 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await hits(way);
   }
 
-  // the panel, by resting on the disc or by its button
+  // the panel, by its button, or by the disc beside the one for the next way, or by resting on that one
+  const ways = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const { shown, seen: { x, y } } = document.querySelector('canvas.world').stage.discs.ways;
+      return shown && (document.querySelector('.turned') ? [innerWidth - y, x] : [x, y]);
+    });
+  };
   if (flat) await tap(await middle('.sort-button .icon-button'));
   else {
+    const at = await ways();
+    must(at, 'there is no disc that leads to the panel');
+    await tap(at);
+    await page.waitForSelector('.sorter');
+    await tap(await middle('.sorter header .icon-button >> nth=1'));
+    await page.waitForSelector('.sorter', { state: 'detached' });
     const p = await sort();
     if (sheet) await touch('touchStart', p), await page.waitForTimeout(600), await touch('touchEnd');
     else await page.mouse.move(...p), await page.mouse.down(), await page.waitForTimeout(600), await page.mouse.up();
@@ -126,10 +89,32 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     const [r, cards] = [await page.locator('.sorter').boundingBox(), await hand()];
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);
+    if (width > 1000) {
+      const buttons = flat ? (await page.locator('.acts').boundingBox()).y : await page.evaluate(() => { const { y, r } = document.querySelector('canvas.world').stage.discs.play.seen; return y - r; });
+      must(r.y + r.height <= buttons + 1, `the panel reaches ${Math.round(r.y + r.height - buttons)} px over the buttons in ${shape}`);
+    }
   }
+  await press('自动');
+  await press('按牌型');
+  must(await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return b.scrollHeight <= b.clientHeight + 1; }), 'the panel does not show all it has at once');
   for (const text of ['按牌型', '手数少', '炸弹不拆', '同花顺', '按花色']) {
     await press(text);
     await hits(`columns ${text}`);
+  }
+  // one tap takes a combination, and two quick ones a single card of it; dragging takes the card under the finger
+  for (const { id, p } of await hand()) {
+    await tap(p);
+    await page.waitForTimeout(450);
+    const n = await chosen();
+    await page.evaluate(() => document.querySelectorAll('.hand .card.chosen').forEach((c) => c.click()));
+    await page.waitForTimeout(450);
+    must(!(await chosen()), 'nothing is chosen any more');
+    if (n < 2) continue;
+    await tap(p);
+    await tap(p);
+    await page.waitForTimeout(300);
+    must((await chosen()) === 1, `two quick taps choose ${await chosen()} cards, not the one (${id})`);
+    break;
   }
   await press('按点数');
   await press('自动');

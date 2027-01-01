@@ -8,7 +8,7 @@ const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
 
 /** Words of the discs, by which they are known in the program, and a stand-in for a picture that is always there. */
-const names = (file: string, text: string) => /^[出过帮理组拆聊开续再]+$/.test(text) && /^(scene\/|ui\/live)/.test(file) || file === 'scene/faces.ts';
+const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续再]+$/.test(text) && /^(scene\/|ui\/live)/.test(file) || file === 'scene/faces.ts';
 
 /** The texts in t(...) and zh(...), and the Chinese outside of them. */
 const keys = new Map<string, string>();
