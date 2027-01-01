@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { Cutter, packet } from '../src/net/mqtt';
+import { type Bytes, Cutter, packet } from '../src/net/mqtt';
 import { Pair } from '../src/net/pair';
 import { between, isMark, keep, markOf, newKeys, restore, roomOf, seal, toText, unseal } from '../src/net/seal';
 import { linkTo, roomIn } from '../src/net/web';
@@ -47,24 +47,47 @@ test('everything arrives once and in order over a line that loses, doubles and m
   const [h, g] = [await newKeys(), await newKeys()];
   const mark = await markOf(h.open);
   const [hk, gk] = [await between(h, g.open, mark, false), await between(g, h.open, mark, true)];
-  vi.stubGlobal('RTCPeerConnection', undefined);
-  let a: Pair, b: Pair;
-  const bad = (to: () => Pair) => (f: Uint8Array<ArrayBuffer>) => {
-    for (let i = Math.floor(Math.random() * 3); i > 0; i--) setTimeout(() => void to().hear(f), Math.random() * 60);
-  };
-  a = new Pair('x', hk, bad(() => b), false);
-  b = new Pair('x', gk, bad(() => a), true);
-  const got: string[] = [];
-  b.ontext = (t) => got.push(t);
-  for (let i = 0; i < 40; i++) a.send('t', String(i));
-  await expect.poll(() => got.length, { timeout: 30_000 }).toBe(40);
-  expect(got).toEqual(Array.from({ length: 40 }, (_, i) => String(i)));
-  const over = vi.fn();
-  a.onover = over;
-  b.end();
-  a.check();
-  await expect.poll(() => over.mock.calls.length, { timeout: 8000 }).toBe(1);
-  vi.unstubAllGlobals();
+  const first: Bytes[] = [], retries: Bytes[] = [], receipts: Bytes[] = [];
+  vi.useFakeTimers();
+  const a = new Pair('x', hk, (f, all) => (all ? retries : first).push(f), false);
+  const b = new Pair('x', gk, (f) => receipts.push(f), true);
+  try {
+    const got: string[] = [];
+    b.ontext = (t) => got.push(t);
+    const messages = Array.from({ length: 40 }, (_, i) => String(i));
+    // Lose the first message for sure, even if the others finish sealing out of order.
+    a.send('t', messages[0]);
+    await vi.waitFor(() => expect(first).toHaveLength(1));
+    for (const t of messages.slice(1)) a.send('t', t);
+    await vi.waitFor(() => expect(first).toHaveLength(messages.length));
+    for (let i = first.length - 1; i > 0; i--) {
+      if (i % 3 === 0) continue;
+      await b.hear(first[i]);
+      if (i % 2 === 0) await b.hear(first[i]);
+    }
+    expect(got).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(retries).toHaveLength(messages.length);
+    for (const f of retries) await b.hear(f);
+    expect(got).toEqual(messages);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.waitFor(() => expect(receipts).toHaveLength(1));
+    await a.hear(receipts[0]);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(retries).toHaveLength(messages.length);
+
+    const over = vi.fn();
+    a.onover = over;
+    b.end();
+    a.check();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(over).toHaveBeenCalledTimes(1);
+  } finally {
+    a.end();
+    b.end();
+    vi.useRealTimers();
+  }
 });
 
 test('what a strange table or guest says is looked at first', () => {
