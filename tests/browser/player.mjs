@@ -33,9 +33,10 @@ const at = (page, x, y) => page.evaluate(([x, y]) => (document.querySelector('.t
 /**
  * What there is to do on the page right now, and does it with the mouse. Returns what it did; null where there is nothing
  * to do, or where it cannot be touched yet: cards still fly, a disc still grows, something lies over it.
+ * With `next` false it leaves the end of a round alone, also when the round ends just before it looks.
  */
-export async function act(page) {
-  const todo = await page.evaluate((en) => {
+export async function act(page, { next: goOn = true } = {}) {
+  const todo = await page.evaluate(([en, goOn]) => {
     const $ = (q) => document.querySelector(q);
     const stage = $('canvas.world')?.stage;
     const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === (en?.[text] ?? text) && !b.disabled);
@@ -59,7 +60,7 @@ export async function act(page) {
     const does = (what, where) => where && { what, ...where };
     if ($('.sheet.over, .finale.match')) return { what: 'match over' };
     const next = button('下一副');
-    if (next) return does('next', seen(next));
+    if (next) return goOn ? does('next', seen(next)) : null;
     const reading = $('.readings .main');
     if (reading) return does('reading', seen(reading));
     if (button('要不起')) return does('pass', press('pass', button('要不起')));
@@ -73,7 +74,7 @@ export async function act(page) {
     if (!hint) return null;
     if ($('.hand .card.chosen') && !button('出牌')?.classList.contains('weak')) return button('出牌') ? does('play', press('play', button('出牌'))) : null;
     return does('hint', press('hint', hint));
-  }, locale.startsWith('en') ? en : null);
+  }, [locale.startsWith('en') ? en : null, goOn]);
   if (!todo) return null;
   const { what, p, q } = todo;
   if (p) await page.mouse.click(...p);

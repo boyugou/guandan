@@ -16,7 +16,11 @@ effect(() => {
   const s = session.value;
   const web = s?.door?.web.value;
   if (!s || !canTalk() || !(s.way || web)) return;
-  const name = (seat: number) => s.link.scene.value?.seats[seat].name ?? '';
+  // not by their names: those change with the language, and when somebody of the same name comes
+  const name = (seat: number) => {
+    const who = s.link.scene.value?.seats[seat];
+    return who?.kind === 'person' ? who.id : '';
+  };
   const sits = (seat: number) => {
     const p = s.link.scene.value?.seats[seat];
     return p?.kind === 'person' ? { place: p.place, loud: p.loud } : { place: -1, loud: false };

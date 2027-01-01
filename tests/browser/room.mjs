@@ -9,6 +9,8 @@ import { act, browser, done, errors } from './player.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const LONG = 90_000;
+/** The pages of everybody who ever came, for the report when something does not come. */
+const everybody = [];
 const say = (ok, what) => {
   console.log(`${ok ? '  ok  ' : '  BAD '}${what}`);
   if (!ok) errors.push(what);
@@ -19,6 +21,8 @@ async function until(what, name, ms = LONG) {
     const got = await what();
     if (got) return got;
   }
+  // what was on the pages when it did not come
+  for (const p of everybody) console.log(p.name, await p.page.evaluate(() => JSON.stringify({ text: document.body.innerText.slice(0, 400), saved: window.out?.findLast((o) => o.saved)?.saved.slice(0, 600) })).catch((e) => e.message));
   throw new Error(`never: ${name}`);
 }
 
@@ -57,6 +61,7 @@ async function person(name, url, { scripts = [], flat = true, where = fast, setu
   }, [{ name, face, flat, tempo: 0.05, sound: 0, voice: 0 }, setup]);
   const page = await context.newPage();
   const p = { name, page, context, lines: [], url };
+  everybody.push(p);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   page.on('websocket', (ws) => {
@@ -132,7 +137,7 @@ async function play(people, stop = () => false) {
   await Promise.all(people.map(async (p) => {
     while (!halt && !(await over(p))) {
       if (Date.now() > end) throw new Error(`${p.name}: the round does not end`);
-      const what = await act(p.page);
+      const what = await act(p.page, { next: false });
       if (await stop()) halt = true;
       await pause(what ? 20 : 60);
     }

@@ -2,8 +2,9 @@ import type { ComponentChildren, ComponentProps } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
+import type { Dressed } from '../looks';
 import type { Sitter } from '../table/protocol';
-import { CRACKS, EGGS, GOLD } from './place';
+import { portrait } from './place';
 import { LEVELS } from './words';
 
 export function Button({ kind = 'plain', class: more = '', onClick, children, ...rest }: { kind?: 'main' | 'plain' | 'quiet' | 'danger' } & ComponentProps<'button'>) {
@@ -44,6 +45,7 @@ const ICONS = {
   sort: 'M5 5v14M5 19l-2.5-3M5 19l2.5-3M11 6h10M11 12h7M11 18h4',
   group: 'M4 7h9v12H4ZM8 4h9v12',
   swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  sound: 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
   book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11',
 };
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -57,10 +59,11 @@ export const IconButton = ({ name, label, on, ...rest }: { name: keyof typeof IC
   </button>
 );
 
+/** An egg as a picture, or as several that lie one over the other. */
+export const Portrait = ({ who, mood }: { who: Dressed; mood?: 'gold' | 'cracked' }) => <>{portrait(who, mood).map((src) => <img key={src} src={src} alt="" draggable={false} />)}</>;
 export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }) => (
   <span class={`egg ${who.kind} ${who.kind === 'person' && !who.here ? 'away' : ''}`} aria-hidden="true">
-    <img src={mood === 'gold' ? GOLD : EGGS[who.face % 8]} alt="" draggable={false} />
-    {mood === 'cracked' && <img src={CRACKS} alt="" draggable={false} />}
+    <Portrait who={who} mood={mood} />
   </span>
 );
 export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : null);
