@@ -33,13 +33,13 @@ const server = createServer(async (q, a) => {
   await readFile(file).then((b) => a.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(b), () => a.writeHead(404).end());
 }).listen(0);
 if (await built) {
-  // one at a time on this machine, from whichever copy of the project: several at once only make each other late and wrong
-  const free = await slot('check');
+  // two at a time on this machine, from whichever copy of the project: more at once only make each other late and wrong
+  const free = await slot('check', 2);
   const url = `http://localhost:${server.address().port}/`;
   const job = (label, ...rest) => Object.assign(() => run(label, ...rest), { label });
   const page = (name, browser = 'chromium') => job(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
   const room = (...only) => job(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
-  const jobs = [page('again'), page('panels'), page('wardrobe'), job('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('wardrobe', 'webkit'), page('touch'), page('match', 'webkit'), job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
+  const jobs = [page('again'), page('panels'), page('wardrobe'), page('options'), job('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('wardrobe', 'webkit'), page('options', 'webkit'), page('touch'), page('match', 'webkit'), job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
   if (only) jobs.splice(0, jobs.length, ...jobs.filter((j) => only.some((o) => j.label.startsWith(o))));
   // more at a time only make each other late
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };

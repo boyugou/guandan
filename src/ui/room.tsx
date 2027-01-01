@@ -2,51 +2,20 @@
 
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { RULES, type Seat } from '../engine/engine';
+import type { Seat } from '../engine/engine';
 import { t } from '../lang';
-import { GUEST, HOST, ME, type Level, type Scene, type Settings } from '../table/protocol';
+import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
 import { Invitation } from './invite';
 import { company } from './together';
 import { Ear, MicButton, speaks } from './voice';
-import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
+import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
+import { gist } from './rules';
 import { DiscButton, live, places } from './live';
 import { canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
-
-export function RulesForm({ settings, onChange, fixed }: { settings: Settings; onChange?: (s: Settings) => void; fixed?: boolean }) {
-  const { rules } = settings;
-  const disabled = !onChange || fixed;
-  const set = (r: Partial<typeof rules>) => onChange?.({ ...settings, rules: { ...rules, ...r } });
-  return (
-    <div class="form">
-      {fixed && <p class="hint">{t('这场已经开打，规矩下一场再改。')}</p>}
-      <Choice label={t('打 A 不过')} disabled={disabled} value={rules.ace} options={[[0, t('三次退回 2')], [2, t('三次退回 K')], [1, t('一直打 A')]]} onChange={(ace) => set({ ace })} />
-      {rules.ace !== 1 && <Choice label={t('三次怎么算')} disabled={disabled} value={rules.streak} options={[[false, t('累计')], [true, t('连续')]]} onChange={(streak) => set({ streak })} />}
-      <Choice label={t('报牌')} disabled={disabled} value={rules.report} options={[[6, t('剩 {n} 张|规矩', { n: 6 })], [10, t('剩 {n} 张|规矩', { n: 10 })], [27, t('一直看得到')]]} onChange={(report) => set({ report })} />
-      <Choice label={t('双下')} disabled={disabled} value={rules.double} options={[[3, t('升 {n} 级', { n: 3 })], [4, t('升 {n} 级', { n: 4 })]]} onChange={(double) => set({ double })} />
-      <Choice label={t('级牌还贡')} disabled={disabled} value={rules.giveLevel} options={[[false, t('不可以')], [true, t('可以')]]} onChange={(giveLevel) => set({ giveLevel })} />
-      <Choice label={t('每手时限')} disabled={!onChange} value={settings.clock} options={[[0, t('不限')], [60, t('{n} 秒', { n: 60 })], [30, t('{n} 秒', { n: 30 })], [15, t('{n} 秒', { n: 15 })]]} onChange={(clock) => onChange?.({ ...settings, clock })} />
-      <Choice label={t('出过的牌')} disabled={disabled} value={settings.recall} options={[['all', t('随时能翻看')], ['last', t('只看上一轮')], ['none', t('不能看')]]} onChange={(recall) => onChange?.({ ...settings, recall })} />
-      <Choice label={t('打字聊天')} disabled={!onChange} value={settings.chat} options={[[true, t('可以')], [false, t('不可以')]]} onChange={(chat) => onChange?.({ ...settings, chat })} />
-    </div>
-  );
-}
-
-/** What differs from the usual rules, in a few words. */
-export function gist({ rules, clock, recall, chat }: Settings): string {
-  return [
-    [t('三次不过 A 退回 2'), t('一直打 A'), t('三次不过 A 退回 K')][rules.ace] + (rules.ace !== 1 && rules.streak !== RULES.streak ? t('（连续算）') : ''),
-    rules.report === 27 ? t('张数一直看得到') : t('剩 {n} 张报牌', { n: rules.report }),
-    rules.double !== RULES.double && t('双下升 4 级'),
-    rules.giveLevel && t('级牌可以还贡'),
-    clock ? t('每手 {n} 秒', { n: clock }) : t('不限时'),
-    recall !== 'all' && (recall === 'last' ? t('出过的牌只能看上一轮') : t('出过的牌不能翻看')),
-    !chat && t('不打字聊天'),
-  ].filter(Boolean).join(' · ');
-}
 
 function Skill({ scene, seat, choose, onClose }: { scene: Scene; seat: Seat; choose: (seat: Seat, level: Level) => void; onClose: () => void }) {
   const s = scene.seats[seat];
@@ -67,7 +36,6 @@ function Skill({ scene, seat, choose, onClose }: { scene: Scene; seat: Seat; cho
 export function Room({ scene }: { scene: Scene }) {
   const { table, link, door } = session.value!;
   const moving = useSignal<Seat | null>(null);
-  const rules = useSignal(false);
   const opening = useSignal(false);
   /** The robot whose skill is being chosen. */
   const asked = useSignal<Seat | null>(null);
@@ -143,7 +111,7 @@ export function Room({ scene }: { scene: Scene }) {
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
         ) : <p class="offer">{t('等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。')}</p>}
-        <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
+        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
         {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
         {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
@@ -153,7 +121,6 @@ export function Room({ scene }: { scene: Scene }) {
         <DiscButton class="begin" label={people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')} onClick={() => table.begin()} />
       )}
       {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
-      {rules.value && <Sheet title={t('规矩')} onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}
     </main>
   );
 }

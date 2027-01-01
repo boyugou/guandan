@@ -16,7 +16,7 @@ const save = (path, bytes) => {
 };
 save('apple/App/AppIcon.icon/Assets/icon.png', art);
 
-await slot('browser', 4);
+await slot('browser', 7);
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage();

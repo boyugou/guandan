@@ -21,21 +21,36 @@ pub struct Rules {
     pub double_gain: u8,
     /// Whether a level card of ten or lower may be given back.
     pub return_level: bool,
-    /// Enable tribute (进贡/还贡/抗贡) from the 2nd round on.
+    /// Tribute (进贡/还贡/抗贡) from the 2nd round on. Without it whoever was first leads the next round.
     pub tribute: bool,
+    /// A is passed only by taking the first and the second place.
+    pub a_double: bool,
+    /// The match ends after so many rounds and the higher level wins. 0 = it goes on until somebody passes A.
+    pub rounds: u8,
+    /// The cards are hardly mixed, so that there are more bombs.
+    pub bunched: bool,
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { a_fail_limit: 3, a_fail_to: 0, a_fail_consecutive: false, report: 6, double_gain: 3, return_level: false, tribute: true }
+        Rules { a_fail_limit: 3, a_fail_to: 0, a_fail_consecutive: false, report: 6, double_gain: 3, return_level: false, tribute: true, a_double: false, rounds: 0, bunched: false }
     }
 }
 
 impl Rules {
-    /// Six bytes: what happens after failing at A (0 back to 2, 1 nothing, 2 back to K), consecutive, report,
-    /// gain for a double win, level cards may be returned, tribute. Shared with src/engine/engine.ts.
+    pub const BYTES: usize = 9;
+
+    /// Nine bytes: what happens after failing at A (0 back to 2, 1 nothing, 2 back to K), consecutive, report,
+    /// gain for a double win, level cards may be returned, tribute, A only by a double win,
+    /// rounds of a match, bunched cards. Older games have the first six only. Shared with src/engine/engine.ts.
     pub fn from_bytes(b: &[u8]) -> Option<Rules> {
-        if b.len() != 6 || b[0] > 2 || b[1] > 1 || ![6, 10, 27].contains(&b[2]) || ![3, 4].contains(&b[3]) || b[4] > 1 || b[5] > 1 {
+        let mut all = Rules::default().to_bytes();
+        if b.len() != 6 && b.len() != Self::BYTES {
+            return None;
+        }
+        all[..b.len()].copy_from_slice(b);
+        let b = all;
+        if b[0] > 2 || b[1] > 1 || ![6, 10, 27].contains(&b[2]) || ![3, 4].contains(&b[3]) || b[4] > 1 || b[5] > 1 || b[6] > 1 || ![0, 4, 8].contains(&b[7]) || b[8] > 1 {
             return None;
         }
         Some(Rules {
@@ -46,12 +61,15 @@ impl Rules {
             double_gain: b[3],
             return_level: b[4] == 1,
             tribute: b[5] == 1,
+            a_double: b[6] == 1,
+            rounds: b[7],
+            bunched: b[8] == 1,
         })
     }
 
-    pub fn to_bytes(&self) -> [u8; 6] {
+    pub fn to_bytes(&self) -> [u8; Self::BYTES] {
         let a = if self.a_fail_limit == 0 { 1 } else if self.a_fail_to == 11 { 2 } else { 0 };
-        [a, self.a_fail_consecutive as u8, self.report, self.double_gain, self.return_level as u8, self.tribute as u8]
+        [a, self.a_fail_consecutive as u8, self.report, self.double_gain, self.return_level as u8, self.tribute as u8, self.a_double as u8, self.rounds, self.bunched as u8]
     }
 }
 
@@ -78,6 +96,8 @@ pub struct RoundResult {
     pub win_team: u8,
     pub gain: u8,
     pub match_over: bool,
+    /// The match is over because A was passed, and not because all rounds were played.
+    pub passed: bool,
     pub levels_before: [u8; 2],
     pub levels_after: [u8; 2],
     pub a_reset: bool,
@@ -209,15 +229,41 @@ impl Game {
         self.banker = banker;
     }
 
+    fn deal_mixed(&mut self) -> [Hand; 4] {
+        let mut deck: Vec<u8> = (0..54u8).flat_map(|t| [t, t]).collect();
+        self.rng.shuffle(&mut deck);
+        let mut hands = [[0; 54]; 4];
+        for (i, &c) in deck.iter().enumerate() {
+            hands[i / 27][c as usize] += 1;
+        }
+        hands
+    }
+
+    /// The cards lie as they were gathered, rank by rank. A few are put elsewhere, the deck is cut, and everybody
+    /// takes five at a time.
+    fn deal_bunched(&mut self) -> [Hand; 4] {
+        const MOVED: usize = 30;
+        let mut ranks: Vec<u8> = (0..14).collect();
+        self.rng.shuffle(&mut ranks);
+        // the last pile holds the four jokers
+        let mut deck: Vec<u8> = ranks.iter().flat_map(|&r| (r * 4..(r * 4 + 4).min(54)).flat_map(|t| [t, t])).collect();
+        for _ in 0..MOVED {
+            let c = deck.remove(self.rng.below(108) as usize);
+            deck.insert(self.rng.below(108) as usize, c);
+        }
+        deck.rotate_left(self.rng.below(108) as usize);
+        let mut hands = [[0; 54]; 4];
+        for (i, &c) in deck.iter().enumerate() {
+            let seat = if i < 100 { i / 5 % 4 } else { (i - 100) / 2 };
+            hands[seat][c as usize] += 1;
+        }
+        hands
+    }
+
     pub fn start_round(&mut self) {
         self.round_no += 1;
         self.level = if self.banker < 0 { self.team_level[0] } else { self.team_level[self.banker as usize] };
-        let mut deck: Vec<u8> = (0..54u8).flat_map(|t| [t, t]).collect();
-        self.rng.shuffle(&mut deck);
-        self.hands = [[0; 54]; 4];
-        for (i, &c) in deck.iter().enumerate() {
-            self.hands[i / 27][c as usize] += 1;
-        }
+        self.hands = if self.rules.bunched { self.deal_bunched() } else { self.deal_mixed() };
         self.played = [[0; 54]; 4];
         self.last_move = None;
         self.passes = 0;
@@ -234,9 +280,8 @@ impl Game {
 
         match (self.prev_order, self.rules.tribute) {
             (Some(order), true) => self.do_tribute(order),
-            _ => {
-                self.current = self.rng.below(4) as u8;
-            }
+            (Some(order), false) => self.current = order[0],
+            (None, _) => self.current = self.rng.below(4) as u8,
         }
         self.dealt = self.hands;
     }
@@ -517,11 +562,13 @@ impl Game {
             _ => 1,
         };
         let before = self.team_level;
-        let mut match_over = false;
+        let mut winner = None;
+        let mut passed = false;
         let mut a_reset = false;
         let banker_at_a = self.banker >= 0 && self.level == ACE && self.team_level[self.banker as usize] == ACE;
-        if banker_at_a && self.banker as u8 == w && gain >= 2 {
-            match_over = true;
+        if banker_at_a && self.banker as u8 == w && (pp == 1 || pp == 2 && !self.rules.a_double) {
+            passed = true;
+            winner = Some(w);
         } else {
             let mut skip_gain = false;
             if self.rules.a_fail_consecutive {
@@ -547,20 +594,31 @@ impl Game {
                 self.team_level[w as usize] = (self.team_level[w as usize] + gain).min(ACE);
             }
             self.banker = w as i8;
+            if self.rules.rounds > 0 && self.round_no >= self.rules.rounds as u32 {
+                let [a, b] = self.team_level;
+                winner = match a.cmp(&b) {
+                    // one more round has been played, and whoever was first in it has won
+                    _ if self.round_no > self.rules.rounds as u32 => Some(w),
+                    std::cmp::Ordering::Greater => Some(0),
+                    std::cmp::Ordering::Less => Some(1),
+                    std::cmp::Ordering::Equal => None,
+                };
+            }
         }
         self.last_result = Some(RoundResult {
             order,
             win_team: w,
             gain,
-            match_over,
+            match_over: winner.is_some(),
+            passed,
             levels_before: before,
             levels_after: self.team_level,
             a_reset,
         });
         self.prev_order = Some(order);
         self.last_move = None;
-        if match_over {
-            self.winner = w as i8;
+        if let Some(t) = winner {
+            self.winner = t as i8;
             self.phase = Phase::MatchOver;
         } else {
             self.phase = Phase::RoundOver;
@@ -593,7 +651,7 @@ impl Game {
             None => 0.0,
             Some(r) => {
                 // what the players learned to play for knows three steps, whatever this table pays
-                let v = if r.match_over { 3.0 } else { r.gain.min(3) as f32 };
+                let v = if r.passed { 3.0 } else { r.gain.min(3) as f32 };
                 if r.win_team == t { v } else { -v }
             }
         }
@@ -657,6 +715,52 @@ mod tests {
         }
         assert_eq!(g.current, 2);
         g.apply(&Move::new(Kind::Single, strength(4, g.level), vec![ctype(4, 0)])).unwrap();
+    }
+
+    #[test]
+    fn without_tribute_the_first_one_leads() {
+        let mut g = setup_endgame(0, [5, 7], 5);
+        g.rules.tribute = false;
+        double_win(&mut g);
+        g.next_round();
+        assert_eq!((g.phase, g.current, g.tribute.len()), (Phase::Play, 0, 0));
+    }
+
+    #[test]
+    fn a_short_match_goes_to_the_higher_level() {
+        let played = |levels, round_no| {
+            let mut g = setup_endgame(0, levels, levels[0]);
+            g.rules.rounds = 4;
+            g.round_no = round_no;
+            double_win(&mut g);
+            (g.winner, g.last_result.unwrap().passed)
+        };
+        assert_eq!(played([5, 7], 3), (-1, false));
+        assert_eq!(played([5, 7], 4), (0, false));
+        assert_eq!(played([2, 7], 4), (1, false));
+        // equal: one more, which the winners of the round take whatever the levels
+        assert_eq!(played([4, 7], 4), (-1, false));
+        assert_eq!(played([0, 7], 5), (0, false));
+        assert_eq!(played([ACE, 7], 2), (0, true));
+    }
+
+    #[test]
+    fn bunched_cards_make_more_bombs() {
+        let bombs = |bunched: bool| {
+            let mut n = 0;
+            for seed in 0..4000 {
+                let g = Game::new(seed, Rules { bunched, ..Rules::default() });
+                for h in &g.hands {
+                    assert_eq!(hand_count(h), 27);
+                    n += (0..13).filter(|r| h[r * 4..r * 4 + 4].iter().sum::<u8>() >= 4).count();
+                }
+                assert!((0..54).all(|t| g.hands.iter().map(|h| h[t]).sum::<u8>() == 2));
+            }
+            n as f64 / 16000.0
+        };
+        let (mixed, bunched) = (bombs(false), bombs(true));
+        println!("bombs in a hand: {mixed:.2} mixed, {bunched:.2} bunched");
+        assert!((1.2..1.6).contains(&mixed) && (2.5..2.9).contains(&bunched));
     }
 
     #[test]
@@ -738,4 +842,5 @@ impl Game {
         // Before giving a card back one holds 28.
         (n <= self.rules.report || self.rules.report >= 27).then_some(n)
     }
+
 }

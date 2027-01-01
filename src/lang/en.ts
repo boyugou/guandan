@@ -125,7 +125,7 @@ export const en: Words = {
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
-  '规矩': 'House rules', '规矩和时限': 'Rules and timer', '这场已经开打，规矩下一场再改。': 'The match has begun. Rules can change before the next one.',
+ 
   '打 A 不过': '3 misses', '三次退回 2': 'Back to 2', '三次退回 K': 'Back to K', '一直打 A': 'Stay on A',
   '三次怎么算': 'Misses count', '累计': 'In total', '连续': 'In a row', '报牌': 'Count shown', '剩 {n} 张|规矩': '{n} cards', '一直看得到': 'Always',
   '双下': '1-2 win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Turn timer', '不限': 'Off', '{n} 秒': '{n} s',
@@ -149,4 +149,14 @@ export const en: Words = {
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '轮到你出牌了': 'Your turn to play',
+
+  // ---- one's own settings and those of the table ----
+  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
+  '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
+  '打牌': 'Play', '理牌': 'Sort', '从大到小': 'High first', '从小到大': 'Low first', '按牌型': 'By type', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
+  '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Table and language',
+  '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
+  '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
+  '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

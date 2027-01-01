@@ -12,6 +12,7 @@ import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
+import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
 export interface Prefs {
@@ -27,6 +28,12 @@ export interface Prefs {
   /** What is said aloud: nothing, how many cards are left, every move as well. */
   voice: 0 | 1 | 2;
   arrange: 'rank' | 'type';
+  /** By rank: the lowest first. */
+  rising: boolean;
+  /** Asks before a bomb is taken apart. */
+  careful: boolean;
+  /** Each suit has a colour of its own. */
+  four: boolean;
   counter: boolean;
   /** Passes by itself where nothing can be played. */
   skip: boolean;
@@ -59,7 +66,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -72,6 +79,8 @@ effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
   jokers.value = prefs.value.jokers ?? lang.value;
+  four.value = prefs.value.four;
+  document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
   document.title = t('掼蛋');
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));
