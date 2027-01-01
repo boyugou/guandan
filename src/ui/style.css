@@ -321,7 +321,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .calls-small { position: absolute; left: 50%; bottom: 46%; translate: -50%; padding: 8px 16px; border-radius: 20px; background: var(--red); color: #fff6e4; }
 
 /* The address of a room has a row of its own under the code, or it would be cut off on a phone. */
-.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link { grid-column: 1 / -1; } .real .invitation .link, .real .gist { text-shadow: 0 1px 2px #1a0500, 0 0 8px #1a0500, 0 0 14px #1a0500; }
+.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link, .real .invitation .send, .real .invitation .ways-in, .real .invitation > div > .button { grid-column: 1 / -1; justify-self: start; } .real .invitation .ways-in { order: -1; } .room.real .invitation { row-gap: calc(7px * var(--u)); } .real .invitation > div > .button { max-width: 100%; white-space: normal; text-align: left; } .real .invitation .link, .real .gist { text-shadow: 0 1px 2px #1a0500, 0 0 8px #1a0500, 0 0 14px #1a0500; }
 
 /* A phone held upright: the page lies on its side, and the finger goes the other way. */
 .turned .sheet .body { touch-action: pan-x; }
