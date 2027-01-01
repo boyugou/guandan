@@ -105,7 +105,7 @@ for (const flat of [false, true]) {
   // the table is sent again in the same turn
   const old = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);
   await press(page, '菜单');
-  await press(page, '规矩和时限');
+  await press(page, '全桌一样');
   await press(page, '60 秒');
   await page.waitForTimeout(200);
   const now = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);
@@ -265,7 +265,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });

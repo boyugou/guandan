@@ -748,7 +748,7 @@ impl EState {
             }
         }
         let last = g.last_move.as_ref().map(|m| (m.kind, m.key, m.cards.len() as u8));
-        let banker_at_a = if g.rules.tribute && g.banker >= 0 && g.level == ACE && g.team_level[g.banker as usize] == ACE {
+        let banker_at_a = if !g.rules.a_double && g.banker >= 0 && g.level == ACE && g.team_level[g.banker as usize] == ACE {
             g.banker
         } else {
             -1

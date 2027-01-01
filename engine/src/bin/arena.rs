@@ -6,6 +6,7 @@
 //! looseness, `loose:0/8,12` to remember 8 plays and the cards from strength 12 on, or `casual:miss,hasty,watch,vague,greedy` to try other habits.
 //! A player may have its own time: `4@300`. Milliseconds are those a thread has worked, whatever else the machine does.
 //! OTHER=<file> gives the second player another network, THREADS says how many deals are played at a time.
+//! RULES=<bytes> plays by other rules, as `0,0,6,3,0,1,0,0,1`: see `Rules::from_bytes`.
 //! One deal is one round at a random level. The error is taken over deals, whose two rounds belong together.
 
 use guandan_engine::agent::{choose, Effort, Level, Memory, LEVELS};
@@ -50,9 +51,9 @@ fn player(s: &str, budget: f64) -> Player {
     }
 }
 
-fn round(seed: u64, who: [(Player, &FastNet); 2], times: &mut Vec<f64>) -> (bool, f64) {
+fn round(seed: u64, rules: &Rules, who: [(Player, &FastNet); 2], times: &mut Vec<f64>) -> (bool, f64) {
     let mut rng = Rng::new(seed);
-    let mut g = Game::new(seed, Rules::default());
+    let mut g = Game::new(seed, rules.clone());
     // as in the middle of a match: some level, and tribute for the round before
     let level = rng.below(13) as u8;
     g.set_levels([level, level], rng.below(2) as i8);
@@ -93,6 +94,7 @@ fn main() {
     let other = std::env::var("OTHER").ok().map(|f| guandan_engine::net::load(std::fs::read(f).unwrap()).unwrap());
     let (x, y) = ((player(&a[1], budget), &net), (player(&a[2], budget), other.as_ref().unwrap_or(&net)));
     let seed: u64 = a.get(5).map_or(1, |s| s.parse().unwrap());
+    let rules = std::env::var("RULES").map_or(Rules::default(), |s| Rules::from_bytes(&s.split(',').map(|x| x.parse().unwrap()).collect::<Vec<u8>>()).expect("rules"));
     let next = AtomicUsize::new(0);
     let all = Mutex::new((Vec::new(), Vec::new()));
     let threads = std::env::var("THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(std::thread::available_parallelism().unwrap().get());
@@ -109,8 +111,8 @@ fn main() {
                         break;
                     }
                     let d = seed * 10_000_000 + i as u64;
-                    let (w1, l1) = round(d, [x, y], &mut times);
-                    let (w2, l2) = round(d, [y, x], &mut times);
+                    let (w1, l1) = round(d, &rules, [x, y], &mut times);
+                    let (w2, l2) = round(d, &rules, [y, x], &mut times);
                     mine.push(((w1 as u8 + !w2 as u8) as f64 / 2.0, (l1 - l2) / 2.0));
                 }
                 let mut all = all.lock().unwrap();

@@ -376,20 +376,27 @@ macro_rules! events {
     };
 }
 events!(
-    DoubleWin, PartnerThird, PartnerLast, GainCutAtA, BothTeamsAtA, MatchWon, FailOwnHead, FailOppHead,
+    DoubleWin, PartnerThird, PartnerLast, GainCutAtA, BothTeamsAtA, PassedA, FailOwnHead, FailOppHead,
     ResetOwnHead, ResetOppHead, FailsKept, FailsCleared, SingleTribute, TributeToPartner, DoubleTribute,
     EqualGives, EqualGivesLastIsNext, AntiSingle, AntiDoubleOne, AntiDoubleSplit, LevelReturned,
     LevelReturnBarred, NothingReturnable, WindToPartner, PlaysAfterPass, CountHidden,
+    HeadLeads, PassedByDouble, PassedWithThird, FailWithThird, PassedEarly, PassedInLast, PassedInExtra,
+    EndByLevel, EndByLevelHeadLoses, EndByLevelAfterReset, ExtraNeeded, ExtraWonByHigher, ExtraWonAtEqual,
+    ExtraWonByLower,
 );
 
-const SLOTS: [&str; 12] = [
+const SLOTS: [&str; N_SLOTS] = [
     "a:forever", "a:3->2", "a:3->K", "cumulative", "consecutive", "report6", "report10", "report27", "double3",
-    "double4", "level-ret:no", "level-ret:yes",
+    "double4", "level-ret:no", "level-ret:yes", "tribute:yes", "tribute:no", "pass:not-last", "pass:double",
+    "until-A", "rounds4", "rounds8", "shuffled", "bunched",
 ];
+const N_SLOTS: usize = 21;
+const COMBOS: u64 = 1728;
 
-/// The options of one of the 72 combinations, and the columns of the event table it counts for.
-fn combo(i: u64) -> (Rules, [usize; 5]) {
+/// The options of one of the combinations, and the columns of the event table it counts for.
+fn combo(i: u64) -> (Rules, [usize; 9]) {
     let (m, c, r, d, l) = (i % 3, i / 3 % 2, i / 6 % 3, i / 18 % 2, i / 36 % 2);
+    let (t, a, n, b) = (i / 72 % 2, i / 144 % 2, i / 288 % 3, i / 864 % 2);
     let rules = Rules {
         a_fail_limit: [0, 3, 3][m as usize],
         a_fail_to: [0, 0, 11][m as usize],
@@ -397,21 +404,41 @@ fn combo(i: u64) -> (Rules, [usize; 5]) {
         report: [6, 10, 27][r as usize],
         double_gain: [3, 4][d as usize],
         return_level: l == 1,
+        tribute: t == 0,
+        a_double: a == 1,
+        rounds: [0, 4, 8][n as usize],
+        bunched: b == 1,
         ..Rules::default()
     };
-    (rules, [m, 3 + c, 5 + r, 8 + d, 10 + l].map(|x| x as usize))
+    (rules, [m, 3 + c, 5 + r, 8 + d, 10 + l, 12 + t, 14 + a, 16 + n, 19 + b].map(|x| x as usize))
 }
 
 /// Events an option rules out.
 fn impossible(e: Ev, slot: usize) -> bool {
     use Ev::*;
     match SLOTS[slot] {
-        "a:forever" => matches!(e, ResetOwnHead | ResetOppHead | FailsKept | FailsCleared),
+        "a:forever" => matches!(
+            e,
+            ResetOwnHead | ResetOppHead | FailsKept | FailsCleared | EndByLevelAfterReset | ExtraWonByLower
+        ),
         "cumulative" => e == FailsCleared,
         "consecutive" => e == FailsKept,
         "report27" => e == CountHidden,
         "level-ret:no" => e == LevelReturned,
         "level-ret:yes" => e == LevelReturnBarred,
+        "tribute:yes" => e == HeadLeads,
+        "tribute:no" => matches!(
+            e,
+            SingleTribute | TributeToPartner | DoubleTribute | EqualGives | EqualGivesLastIsNext | AntiSingle
+                | AntiDoubleOne | AntiDoubleSplit | LevelReturned | LevelReturnBarred | NothingReturnable
+        ),
+        "pass:not-last" => e == FailWithThird,
+        "pass:double" => e == PassedWithThird,
+        "until-A" => matches!(
+            e,
+            PassedEarly | PassedInLast | PassedInExtra | EndByLevel | EndByLevelHeadLoses | EndByLevelAfterReset
+                | ExtraNeeded | ExtraWonByHigher | ExtraWonAtEqual | ExtraWonByLower
+        ),
         _ => false,
     }
 }
@@ -426,12 +453,14 @@ struct Stats {
     sampled: u64,
     refused: u64,
     kinds: BTreeMap<(Kind, u8, bool), u64>,
-    events: Vec<[u64; 12]>,
+    events: Vec<[u64; N_SLOTS]>,
+    combos: Vec<u64>,    // rounds of each combination
+    dealt: [[u64; 3]; 2], // shuffled and bunched: hands, ranks of four or more, hands with all jokers
 }
 
 impl Stats {
     fn new() -> Stats {
-        Stats { events: vec![[0; 12]; EVENTS.len()], ..Default::default() }
+        Stats { events: vec![[0; N_SLOTS]; EVENTS.len()], combos: vec![0; COMBOS as usize], ..Default::default() }
     }
     fn add(&mut self, o: &Stats) {
         self.rounds += o.rounds;
@@ -441,6 +470,8 @@ impl Stats {
         self.reachable += o.reachable;
         self.sampled += o.sampled;
         self.refused += o.refused;
+        self.combos.iter_mut().zip(&o.combos).for_each(|(a, b)| *a += b);
+        self.dealt.iter_mut().flatten().zip(o.dealt.iter().flatten()).for_each(|(a, b)| *a += b);
         o.kinds.iter().for_each(|(k, v)| *self.kinds.entry(*k).or_default() += v);
         for (a, b) in self.events.iter_mut().zip(&o.events) {
             a.iter_mut().zip(b).for_each(|(x, y)| *x += y);
@@ -448,7 +479,7 @@ impl Stats {
     }
 }
 
-// ---------------------------------------------------------------- the game (sections 6 to 10)
+// ---------------------------------------------------------------- the game (sections 6 to 10 and 12)
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Stage {
@@ -475,10 +506,12 @@ struct Model {
     gain: u8,
     was_reset: bool,
     winner: Option<u8>,
+    round_no: u32,
+    passed_a: bool,
     gives: Vec<(u8, u8, u8)>, // from, to, card
     returns: Vec<(u8, u8, u8)>,
     anti: bool,
-    slots: [usize; 5],
+    slots: [usize; 9],
     log: Vec<Ev>,
 }
 
@@ -522,6 +555,7 @@ impl Model {
 
     /// A new round with freshly dealt hands; `opener` is used only when the rules leave it to chance.
     fn deal(&mut self, hands: [Hand; 4], opener: u8) {
+        self.round_no += 1;
         self.level = self.banker.map_or(0, |b| self.levels[b as usize]);
         self.hands = hands;
         self.top = None;
@@ -535,6 +569,11 @@ impl Model {
         self.stage = Stage::Playing;
         self.turn = opener;
         let Some([head, second, third, last]) = self.order else { return };
+        if !self.rules.tribute {
+            self.turn = head;
+            self.log.push(Ev::HeadLeads);
+            return;
+        }
         let double = side(head) == side(second);
         let givers = if double { vec![third, last] } else { vec![last] };
         let bigs: Vec<u8> = givers.iter().map(|&g| self.hands[g as usize][53]).collect();
@@ -649,7 +688,7 @@ impl Model {
         self.turn = (1..4).map(|i| (me + i) % 4).find(|&p| self.has_cards(p)).unwrap();
     }
 
-    /// Sections 8 and 9.
+    /// Sections 8, 9 and 12.
     fn score(&mut self, order: [u8; 4]) {
         self.order = Some(order);
         let head = side(order[0]);
@@ -663,11 +702,27 @@ impl Model {
             self.log.push(Ev::BothTeamsAtA);
         }
         self.banker = Some(head);
-        if own_a == Some(head) && place != 3 {
+        // 12: the round after the last one is the extra one
+        let limit = self.rules.rounds as u32;
+        let extra = limit > 0 && self.round_no > limit;
+        // 9.1
+        if own_a == Some(head) && (place == 1 || (place == 2 && !self.rules.a_double)) {
             self.stage = Stage::MatchDone;
             self.winner = Some(head);
-            self.log.push(Ev::MatchWon);
+            self.passed_a = true;
+            self.log.push(Ev::PassedA);
+            self.log.push(if place == 1 { Ev::PassedByDouble } else { Ev::PassedWithThird });
+            if limit > 0 {
+                self.log.push(match self.round_no.cmp(&limit) {
+                    std::cmp::Ordering::Less => Ev::PassedEarly,
+                    std::cmp::Ordering::Equal => Ev::PassedInLast,
+                    std::cmp::Ordering::Greater => Ev::PassedInExtra,
+                });
+            }
             return;
+        }
+        if own_a == Some(head) && place == 2 {
+            self.log.push(Ev::FailWithThird);
         }
         let mut rises = true;
         for t in 0..2u8 {
@@ -702,6 +757,30 @@ impl Model {
             }
             self.levels[head as usize] = to.min(ACE);
         }
+        if limit == 0 || self.round_no < limit {
+            return;
+        }
+        let (mine, other) = (self.levels[head as usize], self.levels[1 - head as usize]);
+        if extra {
+            // 12.3: the head's team wins, whatever the levels
+            self.winner = Some(head);
+            self.log.push(match mine.cmp(&other) {
+                std::cmp::Ordering::Less => Ev::ExtraWonByLower,
+                std::cmp::Ordering::Equal => Ev::ExtraWonAtEqual,
+                std::cmp::Ordering::Greater => Ev::ExtraWonByHigher,
+            });
+        } else if mine == other {
+            self.log.push(Ev::ExtraNeeded);
+            return;
+        } else {
+            // 12.2
+            self.winner = Some(if mine > other { head } else { 1 - head });
+            self.log.push(if mine > other { Ev::EndByLevel } else { Ev::EndByLevelHeadLoses });
+            if self.was_reset {
+                self.log.push(Ev::EndByLevelAfterReset);
+            }
+        }
+        self.stage = Stage::MatchDone;
     }
 }
 
@@ -773,6 +852,7 @@ impl<'a> Duel<'a> {
             Phase::MatchOver => Stage::MatchDone,
         };
         same!(self, "phase", stage, m.stage);
+        same!(self, "round number", g.round_no, m.round_no);
         same!(self, "hands", g.hands, m.hands);
         same!(self, "levels", g.team_level, m.levels);
         same!(self, "fails", g.a_fail, m.fails);
@@ -807,6 +887,7 @@ impl<'a> Duel<'a> {
             same!(self, "winning team", r.win_team, side(m.out[0]));
             same!(self, "gain", r.gain, m.gain);
             same!(self, "match over", r.match_over, m.stage == Stage::MatchDone);
+            same!(self, "passed A", r.passed, m.passed_a);
             same!(self, "levels after", r.levels_after, m.levels);
             same!(self, "reset", r.a_reset, m.was_reset);
         }
@@ -831,6 +912,10 @@ impl<'a> Duel<'a> {
         }
         same!(self, "cards dealt", hands.map(|h| size(&h)), [27; 4]);
         same!(self, "two decks", (0..54).all(|t| hands.iter().map(|h| h[t]).sum::<u8>() == 2), true);
+        let d = &mut self.st.dealt[self.m.rules.bunched as usize];
+        d[0] += 4;
+        d[1] += hands.iter().map(fours).sum::<u64>();
+        d[2] += hands.iter().filter(|h| h[52] + h[53] == 4).count() as u64;
         self.m.deal(hands, self.g.current);
         self.compare();
     }
@@ -1032,6 +1117,16 @@ impl<'a> Duel<'a> {
         }
     }
 
+    /// Failures as if the banker had played its A before; they take many rounds to come by.
+    fn preset_fails(&mut self) {
+        let b = self.m.banker.unwrap() as usize;
+        if self.m.rules.a_fail_limit == 3 && self.m.levels[b] == ACE {
+            let n = self.rng.below(3) as u8;
+            self.g.a_fail[b] = n;
+            self.m.fails[b] = n;
+        }
+    }
+
     fn run(&mut self) {
         let mut who = styles(&mut self.rng);
         for _ in 0..30 {
@@ -1052,14 +1147,21 @@ impl<'a> Duel<'a> {
             }
             same!(self, "levels before", self.g.last_result.as_ref().unwrap().levels_before, before);
             self.st.rounds += 1;
+            self.st.combos[(self.id % COMBOS) as usize] += 1;
             if self.m.stage == Stage::MatchDone {
                 break;
             }
-            // now and then put the teams back near the top
-            if self.rng.below(12) == 0 {
+            // now and then put the teams back near the top, but leave the tie before an extra round
+            let limit = self.m.rules.rounds as u32;
+            if limit > 0 && self.m.round_no == limit {
+                if self.rng.below(2) == 0 {
+                    self.preset_fails();
+                }
+            } else if self.rng.below(12) == 0 {
                 let lv = [0, 1].map(|_| 9 + self.rng.below(4) as u8);
                 self.g.team_level = lv;
                 self.m.levels = lv;
+                self.preset_fails();
             }
             if self.rng.below(3) == 0 {
                 who = styles(&mut self.rng);
@@ -1074,7 +1176,7 @@ impl<'a> Duel<'a> {
 
 fn one_match(id: u64, books: &[Book]) -> Stats {
     let mut rng = Rng::new(id ^ 0x5eed_0000_0000);
-    let (rules, slots) = combo(id % 72);
+    let (rules, slots) = combo(id % COMBOS);
     let mut g = Game::new(rng.below(u64::MAX), rules.clone());
     let (mut levels, mut banker) = ([0u8; 2], None);
     if rng.below(5) > 0 {
@@ -1082,6 +1184,7 @@ fn one_match(id: u64, books: &[Book]) -> Stats {
         levels = [0, 1].map(|_| low + rng.below(13 - low as u64) as u8);
         banker = Some(rng.below(2) as u8);
         g.set_levels(levels, banker.unwrap() as i8);
+        g.round_no = 0; // the round that `new` has dealt does not count
         g.start_round();
     }
     let m = Model {
@@ -1101,6 +1204,8 @@ fn one_match(id: u64, books: &[Book]) -> Stats {
         gain: 0,
         was_reset: false,
         winner: None,
+        round_no: 0,
+        passed_a: false,
         gives: vec![],
         returns: vec![],
         anti: false,
@@ -1148,11 +1253,24 @@ fn whole_rounds() {
     for ((kind, n, w), c) in &st.kinds {
         println!("  played {kind:?} of {n}{}: {c}", if *w { " with wild" } else { "" });
     }
-    println!("{:>22} {}", "", SLOTS.map(|s| format!("{s:>13}")).join(""));
-    for &e in EVENTS {
-        println!("{:>22} {}", format!("{e:?}"), st.events[e as usize].map(|n| format!("{n:>13}")).join(""));
+    for from in (0..N_SLOTS).step_by(12) {
+        let part = from..N_SLOTS.min(from + 12);
+        println!("{:>22} {}", "", SLOTS[part.clone()].iter().map(|s| format!("{s:>14}")).collect::<String>());
+        for &e in EVENTS {
+            let row: String = st.events[e as usize][part.clone()].iter().map(|n| format!("{n:>14}")).collect();
+            println!("{:>22} {row}", format!("{e:?}"));
+        }
+    }
+    println!("rounds of each of the {COMBOS} combinations: {} to {}", st.combos.iter().min().unwrap(), st.combos.iter().max().unwrap());
+    let mean = st.dealt.map(|d| d[1] as f64 / d[0] as f64);
+    for (i, name) in ["shuffled", "bunched"].iter().enumerate() {
+        let d = st.dealt[i];
+        println!("{name}: {} hands, {:.3} ranks of four or more in a hand, all jokers in {}", d[0], mean[i], d[2]);
     }
     if goal >= 50_000 {
+        assert!(st.combos.iter().all(|&n| n > 0), "a combination of options was never played");
+        // 1.6
+        assert!((mean[0] - 1.4).abs() < 0.1 && (mean[1] - 2.7).abs() < 0.1, "ranks of four or more: {mean:?}");
         for &e in EVENTS {
             for (i, s) in SLOTS.iter().enumerate() {
                 let n = st.events[e as usize][i];
@@ -1325,12 +1443,72 @@ fn defaults() {
     let r = Rules::default();
     assert_eq!((r.a_fail_limit, r.a_fail_to, r.a_fail_consecutive), (3, 0, false));
     assert_eq!((r.report, r.double_gain, r.return_level, r.tribute), (6, 3, false, true));
+    assert_eq!((r.a_double, r.rounds, r.bunched), (false, 0, false));
+}
+
+/// Ranks, jokers aside, of which the hand has four cards or more.
+fn fours(h: &Hand) -> u64 {
+    (0..13).filter(|r| h[r * 4..r * 4 + 4].iter().sum::<u8>() >= 4).count() as u64
+}
+
+/// 1.6, the cards that are not shuffled.
+fn bunched_deal(rng: &mut Rng) -> [Hand; 4] {
+    let mut piles: Vec<Vec<u8>> = (0..13u8).map(|r| (0..8).map(|i| r * 4 + i / 2).collect()).collect();
+    piles.push(vec![52, 52, 53, 53]);
+    rng.shuffle(&mut piles);
+    let mut deck = piles.concat();
+    for _ in 0..30 {
+        let c = deck.remove(rng.below(108) as usize);
+        deck.insert(rng.below(108) as usize, c);
+    }
+    deck.rotate_left(rng.below(108) as usize);
+    let mut hands = [[0; 54]; 4];
+    let mut cards = deck.into_iter();
+    for n in [5, 5, 5, 5, 5, 2] {
+        for h in &mut hands {
+            cards.by_ref().take(n).for_each(|c| h[c as usize] += 1);
+        }
+    }
+    hands
+}
+
+/// 1.6: how the cards of a rank spread over the seats, in the engine's deals and in those above.
+#[test]
+fn bunched_deals() {
+    const DEALS: u64 = 40_000;
+    let mut rng = Rng::new(0xb0b5);
+    let rules = Rules { bunched: true, ..Rules::default() };
+    // share of each spread, from the seat with the most cards on, and ranks of four or more by seat
+    let mut spread: BTreeMap<(bool, [u8; 4]), [f64; 2]> = BTreeMap::new();
+    let mut by_seat = [[0.0; 4]; 2];
+    for seed in 0..DEALS {
+        for (i, hands) in [Game::new(seed, rules.clone()).hands, bunched_deal(&mut rng)].iter().enumerate() {
+            for r in 0..14 {
+                let mut n = hands.map(|h| h[r * 4..54.min(r * 4 + 4)].iter().sum::<u8>());
+                let most = (0..4).max_by_key(|&s| (n[s], std::cmp::Reverse(s))).unwrap();
+                n.rotate_left(most);
+                spread.entry((r == 13, n)).or_default()[i] += 1.0 / (DEALS * if r == 13 { 1 } else { 13 }) as f64;
+            }
+            (0..4).for_each(|s| by_seat[i][s] += fours(&hands[s]) as f64 / DEALS as f64);
+        }
+    }
+    let worst = |jokers| {
+        let of = spread.iter().filter(|(k, _)| k.0 == jokers).map(|(k, v)| ((v[0] - v[1]).abs(), k.1, *v));
+        of.max_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
+    };
+    println!("{DEALS} bunched deals: ranks of four or more by seat {by_seat:.3?}; largest differences {:.4?} {:.4?}", worst(false), worst(true));
+    assert!(worst(false).0 < 0.005, "{:?}", worst(false));
+    assert!(worst(true).0 < 0.02, "{:?}", worst(true));
+    assert!((0..4).all(|s| (by_seat[0][s] - by_seat[1][s]).abs() < 0.05), "{by_seat:?}");
 }
 
 /// 7: chance decides who opens the first round.
 #[test]
 fn first_opener() {
-    let mut n = [0; 4];
-    (0..8000).for_each(|seed| n[Game::new(seed, Rules::default()).current as usize] += 1);
-    assert!(n.iter().all(|&x| (1800..2200).contains(&x)), "{n:?}");
+    for (bunched, tribute) in [(false, true), (true, true), (false, false), (true, false)] {
+        let rules = Rules { bunched, tribute, ..Rules::default() };
+        let mut n = [0; 4];
+        (0..8000).for_each(|seed| n[Game::new(seed, rules.clone()).current as usize] += 1);
+        assert!(n.iter().all(|&x| (1800..2200).contains(&x)), "bunched {bunched}, tribute {tribute}: {n:?}");
+    }
 }
