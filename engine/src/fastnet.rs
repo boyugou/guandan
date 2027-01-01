@@ -1,88 +1,105 @@
 // Derived from guandan-rl (https://github.com/wlx7/guandan-rl, commit f2fe08e), Copyright (c) 2026 wlx7,
 // MIT License (licenses/guandan-rl.txt). Changed for this project.
-//! Pure-Rust neural network inference, incremental-LSTM rollout search, and root-cached SMC
-//! action-likelihood world filtering (`FastNet`).
+//! The network, and playing on with it.
 //!
-//! Zero external ML dependencies: runs identically across Python (`_core.FastNet`), the
-//! PyTorch-free portable Windows `.exe` (`NumpyNet` -> `FastNet`), and Android (`guandan_server`).
-//!
-//! Key speedups (~200-500x faster than naive CPU sequence Rollouts):
-//! 1. Binary `{0, 1}` sparse input layers (`STATE_DIM`, `HIST_DIM`, `ACTION_DIM`) add rows of
-//!    transposed weights directly without `u8 -> f32` conversion or multiplications.
-//! 2. ReLU-sparse hidden layers skip zero activations (~55-65% zeros after ReLU) and stream
-//!    transposed rows via contiguous 8-way SIMD `axpy`.
-//! 3. Incremental `T=1` lazy per-seat LSTM during rollouts: root `(h, c)` for all 4 seats is
-//!    computed once before world sampling; during rollouts, forced moves (`legal_moves == 1`,
-//!    ~40% of turns) skip network evaluation completely, finished seats never update again,
-//!    and active seats catch up `T=1` per move.
-//! 4. Public-history-invariant SMC world weighting: `g.history` is identical across all sampled
-//!    worlds, so historical LSTM states and public `state_mlp[0]` contributions are computed
-//!    once at the root before scoring candidate worlds in parallel across threads.
+//! It runs on one thread of a phone, so:
+//! 1. Inputs of zeros and ones add rows of the transposed weights, without multiplications.
+//! 2. Hidden layers skip what ReLU has made zero, which is most of it, and add eight rows at a time with SIMD.
+//! 3. When playing on, the memory of the four seats is computed once for the past; then a seat follows the new plays
+//!    only when it has a choice, and a forced play needs no network at all.
 
 use crate::cards::*;
 use crate::endgame::Solver;
 use crate::features::*;
 use crate::game::*;
 use crate::moves::*;
+use crate::net::half;
+use crate::search::Search;
 
-/// Linear layer stored both transposed (`wt: [n_in * n_out]` for sparse / ReLU-sparse row
-/// accumulation) and row-major (`w: [n_out * n_in]` for dense small-output dot products).
+/// A layer as it is in the file: weights in half precision, one row for each output.
+pub struct Layer<'a> {
+    pub w: &'a [u8],
+    pub b: Vec<f32>,
+    pub n_out: usize,
+    pub n_in: usize,
+}
+
+/// A linear layer that is read either by columns, for inputs of which many are zero, or by rows, for few outputs.
 #[derive(Clone)]
 pub struct FastLin {
     pub n_in: usize,
     pub n_out: usize,
+    /// By rows.
     pub w: Vec<f32>,
+    /// By columns.
     pub wt: Vec<f32>,
     pub b: Vec<f32>,
 }
 
 impl FastLin {
-    pub fn new(w: Vec<f32>, b: Vec<f32>, n_out: usize, n_in: usize) -> Self {
-        assert_eq!(w.len(), n_out * n_in);
-        assert_eq!(b.len(), n_out);
-        let mut wt = vec![0f32; n_in * n_out];
-        for o in 0..n_out {
-            for i in 0..n_in {
-                wt[i * n_out + o] = w[o * n_in + i];
+    fn columns(l: Layer) -> Self {
+        assert_eq!((l.w.len(), l.b.len()), (2 * l.n_out * l.n_in, l.n_out));
+        let mut wt = vec![0f32; l.n_in * l.n_out];
+        for (o, row) in l.w.chunks_exact(2 * l.n_in).enumerate() {
+            for (i, h) in row.chunks_exact(2).enumerate() {
+                wt[i * l.n_out + o] = half(h);
             }
         }
-        FastLin { n_in, n_out, w, wt, b }
+        FastLin { n_in: l.n_in, n_out: l.n_out, w: vec![], wt, b: l.b }
     }
 
-    /// For layers that are only ever read by columns: half the memory.
-    fn columns(w: Vec<f32>, b: Vec<f32>, n_out: usize, n_in: usize) -> Self {
-        let mut l = Self::new(w, b, n_out, n_in);
-        l.w = vec![];
-        l
+    fn rows(l: Layer) -> Self {
+        assert_eq!((l.w.len(), l.b.len()), (2 * l.n_out * l.n_in, l.n_out));
+        FastLin { n_in: l.n_in, n_out: l.n_out, w: l.w.chunks_exact(2).map(half).collect(), wt: vec![], b: l.b }
     }
 
-    /// For layers that are only ever read by rows.
-    fn rows(w: Vec<f32>, b: Vec<f32>, n_out: usize, n_in: usize) -> Self {
-        assert_eq!((w.len(), b.len()), (n_out * n_in, n_out));
-        FastLin { n_in, n_out, w, wt: vec![], b }
+    #[inline(always)]
+    fn col(&self, i: usize) -> &[f32] {
+        &self.wt[i * self.n_out..(i + 1) * self.n_out]
+    }
+
+    /// `y += W[:, i]` for every `i`.
+    #[inline]
+    fn add_columns(&self, at: impl Iterator<Item = usize>, y: &mut [f32]) {
+        let y = &mut y[..self.n_out];
+        let mut wait = [0usize; 8];
+        let mut n = 0;
+        for i in at {
+            wait[n] = i;
+            n += 1;
+            if n == 8 {
+                add_rows(wait.map(|i| self.col(i)), y);
+                n = 0;
+            }
+        }
+        for &i in &wait[..n] {
+            add_rows([self.col(i)], y);
+        }
     }
 
     /// `y += W[:, off + idx]` for binary `{0, 1}` feature slices.
     #[inline]
     pub fn add_bits(&self, bits: &[u8], off: usize, y: &mut [f32]) {
-        let n_out = self.n_out;
-        for (i, &v) in bits.iter().enumerate() {
-            if v != 0 {
-                let row = &self.wt[(off + i) * n_out..(off + i + 1) * n_out];
-                add_assign_slice(y, row);
-            }
-        }
+        self.add_columns(ones(bits).map(|i| off + i), y);
     }
 
     /// `y += W[:, off..off+x.len()] * x`, skipping exact zeros (ideal after ReLU).
     #[inline]
     pub fn add_sparse_f32(&self, x: &[f32], off: usize, y: &mut [f32]) {
-        let n_out = self.n_out;
+        let y = &mut y[..self.n_out];
+        let (mut wait, mut by) = ([0usize; 8], [0f32; 8]);
+        let mut n = 0;
         for (i, &v) in x.iter().enumerate() {
-            if v != 0.0 {
-                let row = &self.wt[(off + i) * n_out..(off + i + 1) * n_out];
-                axpy_slice(v, row, y);
+            wait[n] = off + i;
+            by[n] = v;
+            n += (v != 0.0) as usize;
+            if n == 8 {
+                axpy_rows(by, wait.map(|i| self.col(i)), y);
+                n = 0;
             }
+        }
+        for k in 0..n {
+            axpy_rows([by[k]], [self.col(wait[k])], y);
         }
     }
 
@@ -109,161 +126,97 @@ impl FastLin {
     }
 }
 
-#[cfg(target_arch = "x86_64")]
+/// Where the ones are in a slice of zeros and ones, looking at eight at a time.
 #[inline]
-fn has_avx2_fma() -> bool {
-    use std::sync::atomic::{AtomicU8, Ordering};
-    static FLAG: AtomicU8 = AtomicU8::new(0);
-    let v = FLAG.load(Ordering::Relaxed);
-    if v != 0 {
-        return v == 2;
-    }
-    let ok = std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma");
-    FLAG.store(if ok { 2 } else { 1 }, Ordering::Relaxed);
-    ok
+fn ones(bits: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    bits.chunks(8).enumerate().flat_map(|(k, c)| {
+        let mut word = [0u8; 8];
+        word[..c.len()].copy_from_slice(c);
+        let mut word = u64::from_le_bytes(word);
+        std::iter::from_fn(move || {
+            (word != 0).then(|| {
+                let at = word.trailing_zeros() as usize / 8;
+                word &= word - 1;
+                k * 8 + at
+            })
+        })
+    })
 }
 
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2,fma")]
-unsafe fn add_assign_avx2(y: &mut [f32], x: &[f32]) {
-    use std::arch::x86_64::*;
-    let n = y.len().min(x.len());
-    let yp = y.as_mut_ptr();
-    let xp = x.as_ptr();
-    let mut i = 0usize;
-    while i + 16 <= n {
-        let vy0 = _mm256_loadu_ps(yp.add(i));
-        let vx0 = _mm256_loadu_ps(xp.add(i));
-        _mm256_storeu_ps(yp.add(i), _mm256_add_ps(vy0, vx0));
-        let vy1 = _mm256_loadu_ps(yp.add(i + 8));
-        let vx1 = _mm256_loadu_ps(xp.add(i + 8));
-        _mm256_storeu_ps(yp.add(i + 8), _mm256_add_ps(vy1, vx1));
-        i += 16;
-    }
-    while i + 8 <= n {
-        let vy = _mm256_loadu_ps(yp.add(i));
-        let vx = _mm256_loadu_ps(xp.add(i));
-        _mm256_storeu_ps(yp.add(i), _mm256_add_ps(vy, vx));
-        i += 8;
-    }
-    while i < n {
-        *yp.add(i) += *xp.add(i);
-        i += 1;
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2,fma")]
-unsafe fn axpy_avx2(a: f32, x: &[f32], y: &mut [f32]) {
-    use std::arch::x86_64::*;
-    let n = y.len().min(x.len());
-    let yp = y.as_mut_ptr();
-    let xp = x.as_ptr();
-    let va = _mm256_set1_ps(a);
-    let mut i = 0usize;
-    while i + 16 <= n {
-        let vy0 = _mm256_loadu_ps(yp.add(i));
-        let vx0 = _mm256_loadu_ps(xp.add(i));
-        _mm256_storeu_ps(yp.add(i), _mm256_fmadd_ps(va, vx0, vy0));
-        let vy1 = _mm256_loadu_ps(yp.add(i + 8));
-        let vx1 = _mm256_loadu_ps(xp.add(i + 8));
-        _mm256_storeu_ps(yp.add(i + 8), _mm256_fmadd_ps(va, vx1, vy1));
-        i += 16;
-    }
-    while i + 8 <= n {
-        let vy = _mm256_loadu_ps(yp.add(i));
-        let vx = _mm256_loadu_ps(xp.add(i));
-        _mm256_storeu_ps(yp.add(i), _mm256_fmadd_ps(va, vx, vy));
-        i += 8;
-    }
-    while i < n {
-        *yp.add(i) += a * *xp.add(i);
-        i += 1;
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2,fma")]
-unsafe fn dot_avx2(a: &[f32], b: &[f32]) -> f32 {
-    use std::arch::x86_64::*;
-    let n = a.len().min(b.len());
-    let ap = a.as_ptr();
-    let bp = b.as_ptr();
-    let mut acc0 = _mm256_setzero_ps();
-    let mut acc1 = _mm256_setzero_ps();
-    let mut i = 0usize;
-    while i + 16 <= n {
-        acc0 = _mm256_fmadd_ps(_mm256_loadu_ps(ap.add(i)), _mm256_loadu_ps(bp.add(i)), acc0);
-        acc1 = _mm256_fmadd_ps(_mm256_loadu_ps(ap.add(i + 8)), _mm256_loadu_ps(bp.add(i + 8)), acc1);
-        i += 16;
-    }
-    while i + 8 <= n {
-        acc0 = _mm256_fmadd_ps(_mm256_loadu_ps(ap.add(i)), _mm256_loadu_ps(bp.add(i)), acc0);
-        i += 8;
-    }
-    let sum8 = _mm256_add_ps(acc0, acc1);
-    let mut tmp = [0f32; 8];
-    _mm256_storeu_ps(tmp.as_mut_ptr(), sum8);
-    let mut t = tmp.iter().sum::<f32>();
-    while i < n {
-        t += *ap.add(i) * *bp.add(i);
-        i += 1;
-    }
-    t
-}
-
-#[inline]
-fn add_assign_slice(y: &mut [f32], x: &[f32]) {
-    #[cfg(target_arch = "x86_64")]
-    {
-        if has_avx2_fma() {
-            unsafe { add_assign_avx2(y, x) };
-            return;
+/// `y += a[0] * x[0] + a[1] * x[1] + …`, added up from left to right, so that the result is to the last bit what one
+/// row after the other would give. Eight rows at a time spare seven of eight loads and stores of `y`.
+#[inline(always)]
+fn axpy_rows<const N: usize>(a: [f32; N], x: [&[f32]; N], y: &mut [f32]) {
+    let n = y.len();
+    let x: [&[f32]; N] = x.map(|r| &r[..n]);
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    unsafe {
+        use core::arch::wasm32::*;
+        let whole = n & !3;
+        let a4 = a.map(|v| f32x4_splat(v));
+        let mut k = 0;
+        while k < whole {
+            let at = y.as_mut_ptr().add(k) as *mut v128;
+            let mut sum = v128_load(at);
+            for i in 0..N {
+                sum = f32x4_add(sum, f32x4_mul(a4[i], v128_load(x[i].as_ptr().add(k) as *const v128)));
+            }
+            v128_store(at, sum);
+            k += 4;
+        }
+        for k in whole..n {
+            for i in 0..N {
+                y[k] += a[i] * x[i][k];
+            }
         }
     }
-    let n = y.len().min(x.len());
-    let (cy, ry) = y[..n].split_at_mut(n - n % 8);
-    let (cx, rx) = x[..n].split_at(n - n % 8);
-    for (ys, xs) in cy.chunks_exact_mut(8).zip(cx.chunks_exact(8)) {
-        for k in 0..8 {
-            ys[k] += xs[k];
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    for k in 0..n {
+        let mut sum = y[k];
+        for i in 0..N {
+            sum += a[i] * x[i][k];
         }
-    }
-    for (yi, &xi) in ry.iter_mut().zip(rx.iter()) {
-        *yi += xi;
+        y[k] = sum;
     }
 }
 
-#[inline]
-fn axpy_slice(a: f32, x: &[f32], y: &mut [f32]) {
-    #[cfg(target_arch = "x86_64")]
-    {
-        if has_avx2_fma() {
-            unsafe { axpy_avx2(a, x, y) };
-            return;
+/// The same without factors.
+#[inline(always)]
+fn add_rows<const N: usize>(x: [&[f32]; N], y: &mut [f32]) {
+    let n = y.len();
+    let x: [&[f32]; N] = x.map(|r| &r[..n]);
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    unsafe {
+        use core::arch::wasm32::*;
+        let whole = n & !3;
+        let mut k = 0;
+        while k < whole {
+            let at = y.as_mut_ptr().add(k) as *mut v128;
+            let mut sum = v128_load(at);
+            for r in x {
+                sum = f32x4_add(sum, v128_load(r.as_ptr().add(k) as *const v128));
+            }
+            v128_store(at, sum);
+            k += 4;
+        }
+        for k in whole..n {
+            for r in x {
+                y[k] += r[k];
+            }
         }
     }
-    let n = y.len().min(x.len());
-    let (cy, ry) = y[..n].split_at_mut(n - n % 8);
-    let (cx, rx) = x[..n].split_at(n - n % 8);
-    for (ys, xs) in cy.chunks_exact_mut(8).zip(cx.chunks_exact(8)) {
-        for k in 0..8 {
-            ys[k] += a * xs[k];
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    for k in 0..n {
+        let mut sum = y[k];
+        for r in x {
+            sum += r[k];
         }
-    }
-    for (yi, &xi) in ry.iter_mut().zip(rx.iter()) {
-        *yi += a * xi;
+        y[k] = sum;
     }
 }
 
 #[inline]
 fn dot_slice(a: &[f32], b: &[f32]) -> f32 {
-    #[cfg(target_arch = "x86_64")]
-    {
-        if has_avx2_fma() {
-            return unsafe { dot_avx2(a, b) };
-        }
-    }
     let mut s = [0f32; 8];
     let n = a.len().min(b.len());
     let (ca, ra) = a[..n].split_at(n - n % 8);
@@ -280,9 +233,28 @@ fn dot_slice(a: &[f32], b: &[f32]) -> f32 {
     t
 }
 
-#[inline]
-fn fast_sigmoid(x: f32) -> f32 {
-    0.5 * ((0.5 * x).tanh() + 1.0)
+/// e^x without a branch or a call, so that the compiler can do four at a time: 2^n by the exponent bits, the rest by
+/// a polynomial. Good to 1e-7 of the value, and the same on every machine.
+#[inline(always)]
+fn exp(x: f32) -> f32 {
+    const SHIFT: f32 = 12_582_912.0;
+    let x = if x < -80.0 { -80.0 } else if x > 80.0 { 80.0 } else { x };
+    let shifted = x * std::f32::consts::LOG2_E + SHIFT;
+    let n = shifted - SHIFT;
+    let r = x - n * 0.693_359_4 + n * 2.121_944_4e-4;
+    let p = 1.0 + r * (1.0 + r * (0.5 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0 + r * (1.0 / 720.0))))));
+    p * f32::from_bits((shifted.to_bits() << 23).wrapping_add(0x3F80_0000))
+}
+
+/// 1 / (1 + e^-x)
+#[inline(always)]
+fn sigmoid(x: f32) -> f32 {
+    1.0 / (1.0 + exp(-x))
+}
+
+#[inline(always)]
+fn tanh(x: f32) -> f32 {
+    1.0 - 2.0 / (1.0 + exp(2.0 * x))
 }
 
 #[inline]
@@ -300,7 +272,7 @@ fn erff_exact(x: f32) -> f32 {
     let ax = x.abs();
     let t = 1.0 / (1.0 + 0.327_591_1 * ax);
     let poly = (((((1.061_405_4 * t - 1.453_152) * t) + 1.421_413_7) * t - 0.284_496_74) * t + 0.254_829_6) * t;
-    sign * (1.0 - poly * (-ax * ax).exp())
+    sign * (1.0 - poly * exp(-ax * ax))
 }
 
 #[inline]
@@ -438,6 +410,51 @@ pub struct OracleHead {
     fc2: FastLin,
 }
 
+/// What a layer makes of an input that changes little from one play to the next. Only entries that have moved by more
+/// than `SMALL` since they were last counted are brought up to date, which is a quarter of them.
+#[derive(Clone, Default)]
+struct Sum {
+    at: Vec<f32>,
+    of: Vec<f32>,
+}
+
+impl Sum {
+    /// The states of the LSTM lie between -1 and 1. At 0.1 the choice of moves was worth as much as at 0 (docs/ai.md).
+    const SMALL: f32 = 0.1;
+
+    /// `start` + what the columns of `layer` from `off` on make of `x`.
+    fn new(start: &[f32], layer: &FastLin, off: usize, x: &[f32]) -> Sum {
+        let mut of = start.to_vec();
+        layer.add_sparse_f32(x, off, &mut of);
+        Sum { at: x.to_vec(), of }
+    }
+
+    fn follow(&mut self, layer: &FastLin, off: usize, x: &[f32]) {
+        let mut change = [0f32; 512];
+        for ((d, at), &x) in change.iter_mut().zip(&mut self.at).zip(x) {
+            let moved = x - *at;
+            let big = moved.abs() > Self::SMALL;
+            *d = if big { moved } else { 0.0 };
+            *at = if big { x } else { *at };
+        }
+        layer.add_sparse_f32(&change[..x.len()], off, &mut self.of);
+    }
+
+    fn copy(&mut self, from: &Sum) {
+        self.at.copy_from_slice(&from.at);
+        self.of.copy_from_slice(&from.of);
+    }
+}
+
+/// What one seat remembers of the plays: the state of the LSTM, and what two layers make of it.
+#[derive(Clone, Default)]
+struct Memory {
+    h: Vec<f32>,
+    c: Vec<f32>,
+    gates: Sum,
+    first: Sum,
+}
+
 /// Compact representation of one history move: the seat `player` who played it, plus the
 /// non-zero indices in `0..136` (`cards108 + kind + key`, at most 14 active bits).
 /// Seat-relative index `136 + ((player + 4 - me) & 3)` is added on the fly per seat!
@@ -482,7 +499,7 @@ impl CompactHistMove {
     }
 }
 
-/// Reusable per-thread scratch buffers so rollouts and SMC do zero heap allocations per ply.
+/// Buffers that are used again and again, so that nothing is allocated for a play.
 pub struct FastScratch {
     gates: Vec<f32>,
     s_buf: [u8; STATE_DIM],
@@ -493,18 +510,17 @@ pub struct FastScratch {
     head_base: Vec<f32>,
     head_a: Vec<f32>,
     head_b: Vec<f32>,
+    q_buf: Vec<f32>,
+    seats: [Memory; 4],
+    plays: Vec<CompactHistMove>,
     ora_a: Vec<f32>,
     ora_b: Vec<f32>,
-    q_buf: Vec<f32>,
-    h_seats: [[f32; 512]; 4], // supports up to L = 512 (xlarge)
-    c_seats: [[f32; 512]; 4],
-    hist_log: Vec<CompactHistMove>,
 }
 
 impl FastScratch {
     pub fn new(net: &FastNet) -> Self {
-        let max_mlp = net.state_mlp.iter().map(|l| l.n_out).max().unwrap_or(768);
-        let max_head = net.head.iter().map(|l| l.n_out).max().unwrap_or(768);
+        let widest = |layers: &[FastLin]| layers.iter().map(|l| l.n_out).max().unwrap_or(0);
+        let (state, head) = (widest(&net.state_mlp), widest(&net.head));
         let (oa, ob) = match &net.oracle {
             Some(o) => (o.fc0.n_out, o.fc1.n_out),
             None => (0, 0),
@@ -513,18 +529,17 @@ impl FastScratch {
             gates: vec![0f32; 4 * net.l],
             s_buf: [0u8; STATE_DIM],
             a_buf: [0u8; ACTION_DIM],
-            mlp_a: vec![0f32; max_mlp],
-            mlp_b: vec![0f32; max_mlp],
+            mlp_a: vec![0f32; state],
+            mlp_b: vec![0f32; state],
             z_buf: vec![0f32; net.z_dim],
             head_base: vec![0f32; net.head[0].n_out],
-            head_a: vec![0f32; max_head],
-            head_b: vec![0f32; max_head],
+            head_a: vec![0f32; head],
+            head_b: vec![0f32; head],
+            q_buf: Vec::with_capacity(128),
+            seats: Default::default(),
+            plays: Vec::with_capacity(160),
             ora_a: vec![0f32; oa],
             ora_b: vec![0f32; ob],
-            q_buf: Vec::with_capacity(128),
-            h_seats: [[0f32; 512]; 4],
-            c_seats: [[0f32; 512]; 4],
-            hist_log: Vec::with_capacity(160),
         }
     }
 }
@@ -542,36 +557,24 @@ pub struct FastNet {
     b_lstm: Vec<f32>,
     state_mlp: Vec<FastLin>,
     head: Vec<FastLin>,
-    belief: Option<FastLin>,
+    belief: FastLin,
+    /// The state `(h, c)` after 0, 1, 2, … empty plays, with which a short history is filled up.
+    pads: Vec<f32>,
     oracle: Option<OracleHead>,
 }
 
 impl FastNet {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        l: usize,
-        hist_len: usize,
-        w_ih: Vec<f32>,
-        w_hh: Vec<f32>,
-        b_lstm: Vec<f32>,
-        state_mlp: Vec<(Vec<f32>, Vec<f32>, usize, usize)>,
-        head: Vec<(Vec<f32>, Vec<f32>, usize, usize)>,
-        belief: Option<(Vec<f32>, Vec<f32>, usize, usize)>,
-    ) -> Result<Self, String> {
+    pub fn new(hist_len: usize, w_ih: Layer, w_hh: Layer, state_mlp: Vec<Layer>, head: Vec<Layer>, belief: Layer) -> Result<Self, String> {
+        let l = w_hh.n_in;
         if l == 0 || l > 512 {
             return Err(format!("unsupported lstm size {l}"));
         }
-        if w_ih.len() != 4 * l * HIST_DIM || w_hh.len() != 4 * l * l || b_lstm.len() != 4 * l {
+        if (w_ih.n_out, w_ih.n_in, w_hh.n_out) != (4 * l, HIST_DIM, 4 * l) {
             return Err("lstm weight shape mismatch".into());
         }
-        let s_layers: Vec<FastLin> = state_mlp
-            .into_iter()
-            .map(|(w, b, no, ni)| FastLin::columns(w, b, no, ni))
-            .collect();
-        let h_layers: Vec<FastLin> = head
-            .into_iter()
-            .map(|(w, b, no, ni)| if no == 1 { FastLin::rows(w, b, no, ni) } else { FastLin::columns(w, b, no, ni) })
-            .collect();
+        let b_lstm: Vec<f32> = w_ih.b.iter().zip(&w_hh.b).map(|(a, b)| a + b).collect();
+        let s_layers: Vec<FastLin> = state_mlp.into_iter().map(FastLin::columns).collect();
+        let h_layers: Vec<FastLin> = head.into_iter().map(|l| if l.n_out == 1 { FastLin::rows(l) } else { FastLin::columns(l) }).collect();
         if s_layers.is_empty() || h_layers.is_empty() {
             return Err("empty mlp layers".into());
         }
@@ -583,63 +586,56 @@ impl FastNet {
         if !s_ok || !a_ok || (s_in == STATE_DIM) != (a_in == ACTION_DIM) || h_layers.last().unwrap().n_out != 1 {
             return Err("mlp input/output dim mismatch".into());
         }
-        let b_lin = belief.map(|(w, b, no, ni)| FastLin::rows(w, b, no, ni));
-        Ok(FastNet {
+        let mut net = FastNet {
             l,
             z_dim,
             hist_len: hist_len.clamp(1, HIST_LEN),
             s_in,
             a_in,
-            w_ih: FastLin::columns(w_ih, vec![0.0; 4 * l], 4 * l, HIST_DIM),
-            w_hh: FastLin::columns(w_hh, vec![0.0; 4 * l], 4 * l, l),
+            w_ih: FastLin::columns(w_ih),
+            w_hh: FastLin::columns(w_hh),
             b_lstm,
             state_mlp: s_layers,
             head: h_layers,
-            belief: b_lin,
+            belief: FastLin::rows(belief),
+            pads: vec![],
             oracle: None,
-        })
+        };
+        let (mut h, mut c, mut gates) = (vec![0f32; l], vec![0f32; l], vec![0f32; 4 * l]);
+        for _ in 0..=net.hist_len {
+            net.pads.extend_from_slice(&h);
+            net.pads.extend_from_slice(&c);
+            gates.copy_from_slice(&net.b_lstm);
+            net.w_hh.add_sparse_f32(&h, 0, &mut gates);
+            Self::lstm_step(&mut h, &mut c, &gates);
+        }
+        Ok(net)
     }
 
     pub fn has_oracle(&self) -> bool {
         self.oracle.is_some()
     }
 
-    /// Attach a 4-hand level-invariant Perfect-Information `OracleHead` (`122 + 408 + z_dim + ACTION_DIM + 1 -> h1 -> h2 -> 1`).
-    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-    pub fn set_oracle(
-        &mut self,
-        fc0: (Vec<f32>, Vec<f32>, usize, usize),
-        ln0: (Vec<f32>, Vec<f32>),
-        fc1: (Vec<f32>, Vec<f32>, usize, usize),
-        ln1: (Vec<f32>, Vec<f32>),
-        fc2: (Vec<f32>, Vec<f32>, usize, usize),
-    ) -> Result<(), String> {
-        let v1_in = ORACLE_HAND_V1 + self.z_dim + ACTION_DIM_V1 + 1;
-        let v2_in = ORACLE_HAND + self.z_dim + self.a_in + 1;
-        let sf = fc0.3 == v2_in && self.a_in == ACTION_DIM;
-        if !(sf || (fc0.3 == v1_in && self.a_in == ACTION_DIM_V1)) || fc1.3 != fc0.2 || fc2.3 != fc1.2 || fc2.2 != 1 {
-            return Err(format!(
-                "oracle dim mismatch: got ({}, {}, {}, {}), expected in={} (v1.15) or {} (v1.16)",
-                fc0.3,
-                fc0.2,
-                fc1.2,
-                fc2.2,
-                ORACLE_HAND_V1 + self.z_dim + ACTION_DIM_V1 + 1,
-                ORACLE_HAND + self.z_dim + ACTION_DIM + 1
-            ));
+    /// Adds the head that judges a position with all four hands open:
+    /// hands + z + action + 1 -> fc0 -> norm, GELU -> fc1 -> norm, GELU -> fc2 -> 1.
+    pub fn set_oracle(&mut self, fc0: Layer, ln0: (Vec<f32>, Vec<f32>), fc1: Layer, ln1: (Vec<f32>, Vec<f32>), fc2: Layer) -> Result<(), String> {
+        let sf = fc0.n_in == ORACLE_HAND + self.z_dim + self.a_in + 1 && self.a_in == ACTION_DIM;
+        let old = fc0.n_in == ORACLE_HAND_V1 + self.z_dim + ACTION_DIM_V1 + 1 && self.a_in == ACTION_DIM_V1;
+        if !(sf || old) || fc1.n_in != fc0.n_out || fc2.n_in != fc1.n_out || fc2.n_out != 1 {
+            return Err("oracle dim mismatch".into());
         }
-        if ln0.0.len() != fc0.2 || ln0.1.len() != fc0.2 || ln1.0.len() != fc1.2 || ln1.1.len() != fc1.2 {
+        if ln0.0.len() != fc0.n_out || ln0.1.len() != fc0.n_out || ln1.0.len() != fc1.n_out || ln1.1.len() != fc1.n_out {
             return Err("oracle layernorm shape mismatch".into());
         }
         self.oracle = Some(OracleHead {
             sf,
-            fc0: FastLin::columns(fc0.0, fc0.1, fc0.2, fc0.3),
+            fc0: FastLin::columns(fc0),
             ln0_w: ln0.0,
             ln0_b: ln0.1,
-            fc1: FastLin::rows(fc1.0, fc1.1, fc1.2, fc1.3),
+            fc1: FastLin::rows(fc1),
             ln1_w: ln1.0,
             ln1_b: ln1.1,
-            fc2: FastLin::rows(fc2.0, fc2.1, fc2.2, fc2.3),
+            fc2: FastLin::rows(fc2),
         });
         Ok(())
     }
@@ -673,101 +669,51 @@ impl FastNet {
         (q_lvl + delta).clamp(-3.0, 3.0)
     }
 
-    /// Standalone single-game `OracleHead` evaluation for testing exact parity vs PyTorch.
-    pub fn eval_oracle_standalone(&self, g: &Game, move_idx: usize) -> f32 {
-        let me = g.current;
-        let moves = g.legal_moves();
-        if move_idx >= moves.len() {
-            return 0.0;
-        }
-        let mut sc = FastScratch::new(self);
-        self.init_root_lstm(&g.history, 1 << me, &mut sc.h_seats, &mut sc.c_seats, &mut sc.gates);
-        encode_state(g, me, &mut sc.s_buf);
-        let h_me = sc.h_seats[me as usize];
-        self.state_to_z(&h_me[..self.l], &mut sc);
-        self.score_moves(g, me, &moves, &mut sc);
-        let q_lvl = sc.q_buf[move_idx] * 3.0;
-        self.eval_oracle(g, me, &moves[move_idx], q_lvl, &mut sc)
-    }
-
-    /// Step `(h, c)` one LSTM tick on an all-zero padding row (`x = 0`).
-    #[inline]
-    fn lstm_step_zero(&self, h: &mut [f32], c: &mut [f32], gates: &mut [f32]) {
-        let l = self.l;
-        gates.copy_from_slice(&self.b_lstm);
-        self.w_hh.add_sparse_f32(&h[..l], 0, gates);
+    /// The next state of the LSTM from its four gates.
+    fn lstm_step(h: &mut [f32], c: &mut [f32], gates: &[f32]) {
+        let l = h.len();
+        let c = &mut c[..l];
+        let (i, rest) = gates.split_at(l);
+        let (f, rest) = rest.split_at(l);
+        let (new, o) = rest.split_at(l);
+        let o = &o[..l];
         for k in 0..l {
-            let i = fast_sigmoid(gates[k]);
-            let f = fast_sigmoid(gates[l + k]);
-            let gg = gates[2 * l + k].tanh();
-            let o = fast_sigmoid(gates[3 * l + k]);
-            let ck = f * c[k] + i * gg;
-            c[k] = ck;
-            h[k] = o * ck.tanh();
+            c[k] = sigmoid(f[k]) * c[k] + sigmoid(i[k]) * tanh(new[k]);
         }
-    }
-
-    /// Step `(h, c)` one LSTM tick on `cm` from `seat`'s perspective.
-    #[inline]
-    fn lstm_step_compact(&self, seat: u8, cm: &CompactHistMove, h: &mut [f32], c: &mut [f32], gates: &mut [f32]) {
-        let l = self.l;
-        let n_out = 4 * l;
-        gates.copy_from_slice(&self.b_lstm);
-        for &idx in &cm.nz[..cm.len as usize] {
-            let u = idx as usize;
-            add_assign_slice(gates, &self.w_ih.wt[u * n_out..(u + 1) * n_out]);
-        }
-        let rel_idx = 136 + (((cm.player + 4 - seat) & 3) as usize);
-        add_assign_slice(gates, &self.w_ih.wt[rel_idx * n_out..(rel_idx + 1) * n_out]);
-        self.w_hh.add_sparse_f32(&h[..l], 0, gates);
         for k in 0..l {
-            let i = fast_sigmoid(gates[k]);
-            let f = fast_sigmoid(gates[l + k]);
-            let gg = gates[2 * l + k].tanh();
-            let o = fast_sigmoid(gates[3 * l + k]);
-            let ck = f * c[k] + i * gg;
-            c[k] = ck;
-            h[k] = o * ck.tanh();
+            h[k] = sigmoid(o[k]) * tanh(c[k]);
         }
     }
 
-    /// Compute exact `(h, c)` for `seats_mask` (bit `s` = compute seat `s`) on `g.history`
-    /// matching the `hist_len` right-aligned window of `GuandanNet.encode_state`.
-    fn init_root_lstm(&self, history: &[(u8, Move)], seats_mask: u8, h_out: &mut [[f32; 512]; 4], c_out: &mut [[f32; 512]; 4], gates: &mut [f32]) {
-        let l = self.l;
-        let n = history.len();
-        let take = n.min(self.hist_len);
-        let pad = self.hist_len - take;
-
-        // Zero-padding prefix is IDENTICAL for all seats! Compute once and copy!
-        let mut h0 = [0f32; 512];
-        let mut c0 = [0f32; 512];
-        for _ in 0..pad {
-            self.lstm_step_zero(&mut h0[..l], &mut c0[..l], gates);
-        }
-        for s in 0..4usize {
-            if (seats_mask & (1 << s)) != 0 {
-                h_out[s][..l].copy_from_slice(&h0[..l]);
-                c_out[s][..l].copy_from_slice(&c0[..l]);
-            }
-        }
-        for (p, m) in &history[n - take..] {
-            let cm = CompactHistMove::from_move(*p, m);
-            for s in 0..4u8 {
-                if (seats_mask & (1 << s)) != 0 {
-                    self.lstm_step_compact(s, &cm, &mut h_out[s as usize][..l], &mut c_out[s as usize][..l], gates);
-                }
-            }
-        }
-    }
-
-    /// Compute `z` from `sc.s_buf` (`[STATE_DIM]`) and `h_lstm` (`[l]`) into `sc.z_buf`.
+    /// What a play says to the gates of `seat`.
     #[inline]
-    fn state_to_z(&self, h_lstm: &[f32], sc: &mut FastScratch) {
+    fn add_play(&self, seat: u8, m: &CompactHistMove, gates: &mut [f32]) {
+        let who = 136 + ((m.player + 4 - seat) & 3) as usize;
+        self.w_ih.add_columns(m.nz[..m.len as usize].iter().map(|&i| i as usize).chain([who]), gates);
+    }
+
+    /// The state `(h, c)` of `seat` after the last `hist_len` plays. A short history is filled up in front.
+    fn remember(&self, seat: u8, history: &[(u8, Move)], gates: &mut [f32]) -> (Vec<f32>, Vec<f32>) {
+        let l = self.l;
+        let take = history.len().min(self.hist_len);
+        let (h, c) = self.pads[(self.hist_len - take) * 2 * l..][..2 * l].split_at(l);
+        let (mut h, mut c) = (h.to_vec(), c.to_vec());
+        for (p, m) in &history[history.len() - take..] {
+            gates.copy_from_slice(&self.b_lstm);
+            self.add_play(seat, &CompactHistMove::from_move(*p, m), gates);
+            self.w_hh.add_sparse_f32(&h, 0, gates);
+            Self::lstm_step(&mut h, &mut c, gates);
+        }
+        (h, c)
+    }
+
+    /// The inner state `sc.z_buf` from the features in `sc.s_buf`. `remembered` is what the first layer makes of the LSTM,
+    /// with the bias.
+    #[inline]
+    fn state_to_z(&self, remembered: &[f32], sc: &mut FastScratch) {
         let first = &self.state_mlp[0];
-        sc.mlp_a[..first.n_out].copy_from_slice(&first.b);
+        sc.mlp_a[..first.n_out].copy_from_slice(remembered);
         first.add_bits(&sc.s_buf[..self.s_in], 0, &mut sc.mlp_a[..first.n_out]);
-        first.add_sparse_f32(&h_lstm[..self.l], self.s_in, &mut sc.mlp_a[..first.n_out]);
         relu_inplace(&mut sc.mlp_a[..first.n_out]);
 
         let mut prev_len = first.n_out;
@@ -860,142 +806,85 @@ impl FastNet {
             return (moves, vec![], None);
         }
         let mut sc = FastScratch::new(self);
-        self.init_root_lstm(&g.history, 1 << me, &mut sc.h_seats, &mut sc.c_seats, &mut sc.gates);
+        let (h, _) = self.remember(me, &g.history, &mut sc.gates);
         encode_state(g, me, &mut sc.s_buf);
-        let h_me = sc.h_seats[me as usize];
-        self.state_to_z(&h_me[..self.l], &mut sc);
+        let first = &self.state_mlp[0];
+        self.state_to_z(&Sum::new(&first.b, first, self.s_in, &h).of, &mut sc);
         self.score_moves(g, me, &moves, &mut sc);
-        let lg = if want_belief {
-            self.belief.as_ref().map(|b| {
-                let mut out = vec![0f32; b.n_out];
-                b.forward_dense(&sc.z_buf, &mut out);
-                out
-            })
-        } else {
-            None
-        };
+        let lg = want_belief.then(|| {
+            let mut out = vec![0f32; self.belief.n_out];
+            self.belief.forward_dense(&sc.z_buf, &mut out);
+            out
+        });
         (moves, sc.q_buf, lg)
     }
 
-    /// Simulate one determinized world after playing `first_move`, using lazy per-seat
-    /// incremental `T=1` LSTM updates (and optional exact `Solver` leaf cutoff when
-    /// `solver_leaf_cards > 0`), returning `round_reward(me_team)`.
+    /// What `first` comes to for the team `me` in a world, if afterwards everybody plays what the network likes best from
+    /// their own seat: to the end, to where the rest can be solved, or for `cfg.plies` plays and then as the head judges
+    /// that sees all hands. `past` is what the four seats remember of the plays so far; what comes after, a seat only
+    /// catches up with when it has a choice.
     #[allow(clippy::too_many_arguments)]
-    fn simulate_branch(
-        &self,
-        world: &Game,
-        first_move: &Move,
-        me_team: u8,
-        root_h: &[[f32; 512]; 4],
-        root_c: &[[f32; 512]; 4],
-        solver_leaf_cards: u32,
-        ora_plies: u32,
-        ora_blend: f32,
-        solver: &mut Option<Solver>,
-        sc: &mut FastScratch,
-    ) -> f32 {
+    fn play_on(&self, world: &Game, first: &Move, me: u8, past: &[Memory; 4], cfg: &Search, solver: &mut Option<Solver>, sc: &mut FastScratch) -> f32 {
+        for (seat, past) in sc.seats.iter_mut().zip(past) {
+            seat.h.copy_from_slice(&past.h);
+            seat.c.copy_from_slice(&past.c);
+            seat.gates.copy(&past.gates);
+            seat.first.copy(&past.first);
+        }
+        sc.plays.clear();
+        let mut seen = [0usize; 4];
         let mut g = world.clone();
-        let l = self.l;
-        for s in 0..4 {
-            sc.h_seats[s][..l].copy_from_slice(&root_h[s][..l]);
-            sc.c_seats[s][..l].copy_from_slice(&root_c[s][..l]);
-        }
-        sc.hist_log.clear();
-        let mut cursor = [0usize; 4];
-
-        let p0 = g.current;
-        let record0 = g.phase == Phase::Play;
-        if g.apply(first_move).is_err() {
-            return 0.0;
-        }
-        if record0 {
-            sc.hist_log.push(CompactHistMove::from_move(p0, first_move));
-        }
-
-        let use_ora = ora_plies > 0 && ora_blend > 0.0 && self.oracle.is_some();
-        let ob = ora_blend.clamp(0.0, 1.0);
-        let mut ora_sum = 0.0f32;
-        let mut ora_cnt = 0u32;
-
-        for step_idx in 0..400u32 {
-            match g.phase {
-                Phase::RoundOver | Phase::MatchOver => {
-                    let v_end = g.round_reward(me_team);
-                    return if ora_cnt > 0 {
-                        ob * (ora_sum / (ora_cnt as f32)) + (1.0 - ob) * v_end
-                    } else {
-                        v_end
-                    };
-                }
-                Phase::Play if solver_leaf_cards > 0 => {
-                    let cl: u32 = g.hands.iter().map(hand_count).sum();
-                    if cl <= solver_leaf_cards {
-                        if let Some(ref mut sol) = solver {
-                            if let Some(v_cur) = sol.leaf_value(&g, 60_000) {
-                                let sign = if team(g.current) == me_team { 1.0 } else { -1.0 };
-                                let v_end = v_cur * sign;
-                                return if ora_cnt > 0 {
-                                    ob * (ora_sum / (ora_cnt as f32)) + (1.0 - ob) * v_end
-                                } else {
-                                    v_end
-                                };
-                            }
-                        }
-                    }
-                }
-                _ => {}
+        let mut next = first.clone();
+        let mut judged: Option<f32> = None;
+        for done in 1.. {
+            if g.phase == Phase::Play {
+                sc.plays.push(CompactHistMove::from_move(g.current, &next));
             }
-            let me = g.current;
-            let moves = g.legal_moves();
-            if moves.is_empty() {
+            if g.apply(&next).is_err() || !matches!(g.phase, Phase::Play | Phase::Return) {
                 break;
             }
-            let need_ora_here = use_ora && (step_idx + 1 >= ora_plies) && ora_cnt < 2 && g.phase == Phase::Play;
-            let choice = if moves.len() == 1 && !need_ora_here {
-                0usize
-            } else {
-                // Lazily catch up ONLY `me`'s LSTM state to `sc.hist_log.len()`!
-                let mu = me as usize;
-                while cursor[mu] < sc.hist_log.len() {
-                    let cm = sc.hist_log[cursor[mu]];
-                    self.lstm_step_compact(me, &cm, &mut sc.h_seats[mu][..l], &mut sc.c_seats[mu][..l], &mut sc.gates);
-                    cursor[mu] += 1;
-                }
-                encode_state(&g, me, &mut sc.s_buf);
-                let h_copy = sc.h_seats[mu];
-                self.state_to_z(&h_copy[..l], sc);
-                self.score_moves(&g, me, &moves, sc)
-            };
-            let chosen_mv = &moves[choice];
-            if need_ora_here {
-                let q_lvl = sc.q_buf[choice] * 3.0;
-                let sgn = if team(me) == me_team { 1.0 } else { -1.0 };
-                ora_sum += self.eval_oracle(&g, me, chosen_mv, q_lvl, sc) * sgn;
-                ora_cnt += 1;
-                if ora_cnt == 2 && ob >= 0.999 {
-                    return 0.5 * ora_sum;
+            let p = g.current;
+            let sign = if team(p) == me { 1.0 } else { -1.0 };
+            if let Some(solver) = solver.as_mut().filter(|_| g.phase == Phase::Play && g.hands.iter().map(hand_count).sum::<u32>() <= cfg.leaf_cards) {
+                if let Some(v) = solver.leaf_value(&g, 60_000) {
+                    return judged.unwrap_or(v * sign);
                 }
             }
-            let rec = g.phase == Phase::Play;
-            if rec {
-                sc.hist_log.push(CompactHistMove::from_move(me, chosen_mv));
+            let mut moves = g.legal_moves();
+            let judge = cfg.plies > 0 && done >= cfg.plies && g.phase == Phase::Play && self.has_oracle();
+            let mut choice = 0;
+            if moves.len() > 1 || judge {
+                let mut seat = std::mem::take(&mut sc.seats[p as usize]);
+                for m in &sc.plays[seen[p as usize]..] {
+                    seat.gates.follow(&self.w_hh, 0, &seat.h);
+                    sc.gates.copy_from_slice(&seat.gates.of);
+                    self.add_play(p, m, &mut sc.gates);
+                    Self::lstm_step(&mut seat.h, &mut seat.c, &sc.gates);
+                }
+                seen[p as usize] = sc.plays.len();
+                seat.first.follow(&self.state_mlp[0], self.s_in, &seat.h);
+                encode_state(&g, p, &mut sc.s_buf);
+                self.state_to_z(&seat.first.of, sc);
+                choice = self.score_moves(&g, p, &moves, sc);
+                sc.seats[p as usize] = seat;
             }
-            if g.apply(chosen_mv).is_err() {
-                break;
+            if judge {
+                let q = sc.q_buf[choice] * 3.0;
+                let v = self.eval_oracle(&g, p, &moves[choice], q, sc) * sign;
+                // once with each team to move, or nearly so
+                match judged {
+                    Some(before) => return 0.5 * (before + v),
+                    None => judged = Some(v),
+                }
             }
+            next = moves.swap_remove(choice);
         }
-        let v_end = g.round_reward(me_team);
-        if ora_cnt > 0 {
-            ob * (ora_sum / (ora_cnt as f32)) + (1.0 - ob) * v_end
-        } else {
-            v_end
-        }
+        judged.unwrap_or_else(|| g.round_reward(me))
     }
 
-    /// Root-cached SMC action-likelihood log-weights for `worlds` from `me`'s perspective!
-    /// Uses public-history invariance: LSTM states at the last `last_k` decisions of the other
-    /// 3 seats are computed ONCE on `root` before scoring `worlds` in parallel across `threads`.
-    pub fn smc_log_weights(
+    /// How well each world explains the last plays of the others: the log of how likely the network would have made them
+    /// with the cards it gives them. What is public is worked out once for all worlds.
+    fn smc_log_weights(
         &self,
         root: &Game,
         worlds: &[Game],
@@ -1003,7 +892,6 @@ impl FastNet {
         last_k: usize,
         temp_levels: f32,
         floor_prob: f32,
-        threads: usize,
     ) -> Vec<f64> {
         let m_cnt = worlds.len();
         if m_cnt == 0 || last_k == 0 || root.history.is_empty() {
@@ -1045,9 +933,7 @@ impl FastNet {
         for i in 0..n {
             let (p, ref mv) = root.history[i];
             if keep[i] {
-                let mut h_s = [[0f32; 512]; 4];
-                let mut c_s = [[0f32; 512]; 4];
-                self.init_root_lstm(&root.history[..i], 1 << p, &mut h_s, &mut c_s, &mut gates);
+                let (h, _) = self.remember(p, &root.history[..i], &mut gates);
                 let mut ps = [0u8; 54];
                 for t in 0..54 {
                     ps[t] = root.played[p as usize][t].saturating_sub(skel.played[p as usize][t]);
@@ -1060,7 +946,7 @@ impl FastNet {
                 // Bytes 460..1550 (played, counts, levels, finished, trick, tribute) are invariant across worlds!
                 // (the v1.16 straight-flush bits after them describe the hand: private)
                 first.add_bits(&s_pub[460..STATE_DIM_V1], 460, &mut mlp0_pub);
-                first.add_sparse_f32(&h_s[p as usize][..l], self.s_in, &mut mlp0_pub);
+                first.add_sparse_f32(&h, self.s_in, &mut mlp0_pub);
                 snaps.push(Snap {
                     actor: p,
                     chosen_mv: mv.clone(),
@@ -1079,385 +965,233 @@ impl FastNet {
 
         let inv_temp = 3.0 / temp_levels.max(0.05);
         let min_lp = floor_prob.max(1e-4).ln() as f64;
-        let n_th = threads.max(1).min(m_cnt);
 
-        crate::par::chunks(worlds, n_th, |ws| {
-                    let sn_ref = &snaps;
-                    {
-                        let mut sc = FastScratch::new(self);
-                        let mut skel_local: Vec<Game> = sn_ref.iter().map(|s| s.skel_game.clone()).collect();
-                        let mut out = Vec::with_capacity(ws.len());
-                        for w in ws {
-                            let mut logw = 0.0f64;
-                            for (si, sn) in sn_ref.iter().enumerate() {
-                                let p = sn.actor;
-                                let pu = p as usize;
-                                let mut hand_then = w.hands[pu];
-                                for t in 0..54 {
-                                    hand_then[t] += sn.played_since[t];
-                                }
-                                let moves = legal_moves(&hand_then, sn.skel_game.level, sn.skel_game.last_move.as_ref());
-                                if moves.len() <= 1 {
-                                    continue;
-                                }
-                                let chosen_idx = moves.iter().position(|x| {
-                                    x.kind == sn.chosen_mv.kind && x.key == sn.chosen_mv.key && x.cards == sn.chosen_mv.cards
-                                });
-                                let Some(ci) = chosen_idx else {
-                                    logw += min_lp;
-                                    continue;
-                                };
-                                let g_tmp = &mut skel_local[si];
-                                g_tmp.hands[pu] = hand_then;
-                                encode_state(g_tmp, p, &mut sc.s_buf);
-                                // Start from precomputed public + h_lstm base, add ONLY private bytes 0..460!
-                                let n0 = first.n_out;
-                                sc.mlp_a[..n0].copy_from_slice(&sn.mlp0_public);
-                                first.add_bits(&sc.s_buf[..460], 0, &mut sc.mlp_a[..n0]);
-                                first.add_bits(&sc.s_buf[STATE_DIM_V1..self.s_in], STATE_DIM_V1, &mut sc.mlp_a[..n0]);
-                                relu_inplace(&mut sc.mlp_a[..n0]);
-                                let mut prev_len = n0;
-                                for (idx, lin) in self.state_mlp[1..].iter().enumerate() {
-                                    if idx % 2 == 0 {
-                                        lin.forward_sparse(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
-                                        relu_inplace(&mut sc.mlp_b[..lin.n_out]);
-                                    } else {
-                                        lin.forward_sparse(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
-                                        relu_inplace(&mut sc.mlp_a[..lin.n_out]);
-                                    }
-                                    prev_len = lin.n_out;
-                                }
-                                if (self.state_mlp.len() - 1) % 2 == 0 {
-                                    sc.z_buf.copy_from_slice(&sc.mlp_a[..self.z_dim]);
-                                } else {
-                                    sc.z_buf.copy_from_slice(&sc.mlp_b[..self.z_dim]);
-                                }
-                                self.score_moves(g_tmp, p, &moves, &mut sc);
-
-                                let mut mx = f32::NEG_INFINITY;
-                                for &qv in &sc.q_buf {
-                                    let sv = qv * inv_temp;
-                                    if sv > mx {
-                                        mx = sv;
-                                    }
-                                }
-                                let mut sum_exp = 0.0f64;
-                                for &qv in &sc.q_buf {
-                                    sum_exp += ((qv * inv_temp - mx) as f64).exp();
-                                }
-                                let lp = (sc.q_buf[ci] * inv_temp - mx) as f64 - sum_exp.ln();
-                                logw += lp.max(min_lp);
-                            }
-                            out.push(logw);
-                        }
-                        out
+        let mut sc = FastScratch::new(self);
+        let mut skel_local: Vec<Game> = snaps.iter().map(|s| s.skel_game.clone()).collect();
+        let mut out = Vec::with_capacity(m_cnt);
+        for w in worlds {
+            let mut logw = 0.0f64;
+            for (si, sn) in snaps.iter().enumerate() {
+                let p = sn.actor;
+                let pu = p as usize;
+                let mut hand_then = w.hands[pu];
+                for t in 0..54 {
+                    hand_then[t] += sn.played_since[t];
+                }
+                let moves = legal_moves(&hand_then, sn.skel_game.level, sn.skel_game.last_move.as_ref());
+                if moves.len() <= 1 {
+                    continue;
+                }
+                let chosen_idx = moves.iter().position(|x| {
+                    x.kind == sn.chosen_mv.kind && x.key == sn.chosen_mv.key && x.cards == sn.chosen_mv.cards
+                });
+                let Some(ci) = chosen_idx else {
+                    logw += min_lp;
+                    continue;
+                };
+                let g_tmp = &mut skel_local[si];
+                g_tmp.hands[pu] = hand_then;
+                encode_state(g_tmp, p, &mut sc.s_buf);
+                // Start from precomputed public + h_lstm base, add ONLY private bytes 0..460!
+                let n0 = first.n_out;
+                sc.mlp_a[..n0].copy_from_slice(&sn.mlp0_public);
+                first.add_bits(&sc.s_buf[..460], 0, &mut sc.mlp_a[..n0]);
+                first.add_bits(&sc.s_buf[STATE_DIM_V1..self.s_in], STATE_DIM_V1, &mut sc.mlp_a[..n0]);
+                relu_inplace(&mut sc.mlp_a[..n0]);
+                let mut prev_len = n0;
+                for (idx, lin) in self.state_mlp[1..].iter().enumerate() {
+                    if idx % 2 == 0 {
+                        lin.forward_sparse(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
+                        relu_inplace(&mut sc.mlp_b[..lin.n_out]);
+                    } else {
+                        lin.forward_sparse(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
+                        relu_inplace(&mut sc.mlp_a[..lin.n_out]);
                     }
-        })
-    }
+                    prev_len = lin.n_out;
+                }
+                if (self.state_mlp.len() - 1) % 2 == 0 {
+                    sc.z_buf.copy_from_slice(&sc.mlp_a[..self.z_dim]);
+                } else {
+                    sc.z_buf.copy_from_slice(&sc.mlp_b[..self.z_dim]);
+                }
+                self.score_moves(g_tmp, p, &moves, &mut sc);
 
-    /// Resample `target_n` worlds systematically from `cand_worlds` using `logw`.
-    pub fn systematic_resample(cand_worlds: &[Game], logw: &[f64], target_n: usize, rng: &mut Rng) -> Vec<Game> {
-        let m = cand_worlds.len();
-        if m == 0 || target_n == 0 {
-            return vec![];
-        }
-        let mx = logw.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let mut w: Vec<f64> = logw.iter().map(|&l| (l - mx).exp()).collect();
-        let sum: f64 = w.iter().sum();
-        if sum <= 0.0 || !sum.is_finite() {
-            return cand_worlds.iter().take(target_n).cloned().collect();
-        }
-        let mut cdf = Vec::with_capacity(m);
-        let mut acc = 0.0;
-        for wi in &mut w {
-            acc += *wi / sum;
-            cdf.push(acc);
-        }
-        let u0 = rng.uniform();
-        let mut out = Vec::with_capacity(target_n);
-        let mut idx = 0usize;
-        for k in 0..target_n {
-            let u = (u0 + k as f64) / (target_n as f64);
-            while idx + 1 < m && cdf[idx] < u {
-                idx += 1;
+                let mut mx = f32::NEG_INFINITY;
+                for &qv in &sc.q_buf {
+                    let sv = qv * inv_temp;
+                    if sv > mx {
+                        mx = sv;
+                    }
+                }
+                let mut sum_exp = 0.0f64;
+                for &qv in &sc.q_buf {
+                    sum_exp += ((qv * inv_temp - mx) as f64).exp();
+                }
+                let lp = (sc.q_buf[ci] * inv_temp - mx) as f64 - sum_exp.ln();
+                logw += lp.max(min_lp);
             }
-            out.push(cand_worlds[idx].clone());
+            out.push(logw);
         }
         out
     }
 
-    /// Multi-threaded belief-calibrated full-round rollout search for Mid-Game & `Phase::Return`!
-    /// Returns `Some(best_move_idx)` when a candidate beats `net_choice` on both the blended
-    /// objective `(1 - prior) * rollout_mean + prior * q_levels` AND paired LCB (`margin_se * SE`),
-    /// or `None` to keep `net_choice`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn rollout_choose(
-        &self,
-        g: &Game,
-        net_choice: usize,
-        q_levels: &[f32],
-        belief_logits: Option<&[f32]>,
-        cfg: &RolloutCfg,
-        seed: u64,
-    ) -> Option<usize> {
-        let moves = g.legal_moves();
-        let n_mv = moves.len();
-        if n_mv < 2 || net_choice >= n_mv || q_levels.len() != n_mv {
-            return None;
-        }
-        let is_ret = g.phase == Phase::Return;
-        let is_play = g.phase == Phase::Play;
-        if !is_ret && !is_play {
-            return None;
-        }
-        let cl: u32 = g.hands.iter().map(hand_count).sum();
-        let gap_limit = if is_ret {
-            if !cfg.search_return {
-                return None;
-            }
-            cfg.return_gap
-        } else {
-            if cl < cfg.min_cards || cl > cfg.max_cards {
-                return None;
-            }
-            if cfg.early_cards > 0 && cl > cfg.early_cards {
-                if cfg.early_oracle_plies > 0 && !self.has_oracle() {
-                    return None;
-                }
-                cfg.early_close_gap
-            } else {
-                cfg.close_gap
-            }
-        };
-
-        // Order moves by descending Q and check if top-2 gap triggers search!
-        let mut ord: Vec<usize> = (0..n_mv).collect();
-        ord.sort_unstable_by(|&a, &b| q_levels[b].partial_cmp(&q_levels[a]).unwrap_or(std::cmp::Ordering::Equal));
-        if q_levels[ord[0]] - q_levels[ord[1]] > gap_limit {
-            return None;
-        }
-
-        let max_k = if is_ret { cfg.return_top_k.max(2) } else { cfg.top_k.max(2) };
-        let top_q = q_levels[net_choice];
-        let mut cands: Vec<usize> = Vec::with_capacity(max_k.min(n_mv));
-        cands.push(net_choice);
-        for &i in &ord {
-            if cands.len() >= max_k {
-                break;
-            }
-            if i != net_choice && top_q - q_levels[i] <= cfg.max_cand_gap {
-                cands.push(i);
-            }
-        }
-        if cands.len() < 2 {
-            return None;
-        }
-
-        // 1. Compute exact root LSTM states for ALL 4 seats ONCE!
-        let mut root_h = [[0f32; 512]; 4];
-        let mut root_c = [[0f32; 512]; 4];
-        let mut gates = vec![0f32; 4 * self.l];
-        self.init_root_lstm(&g.history, 0b1111, &mut root_h, &mut root_c, &mut gates);
-
-        // 2. Sample belief-calibrated worlds (with optional SMC action-likelihood filtering)
-        let me = g.current;
-        let me_team = team(me);
-        let mut rng = Rng::new(seed);
-        let m_draw = cfg.worlds * cfg.smc_oversample.max(1);
-        let raw_worlds: Vec<Game> = (0..m_draw)
-            .map(|_| {
-                if let Some(lg) = belief_logits {
-                    g.determinize_belief_clustered(me, lg, cfg.floor, cfg.bomb_gamma, &mut rng)
-                } else {
-                    g.determinize(me, &mut rng)
-                }
+    /// How often each world is taken when `n` are drawn by weight, evenly spread.
+    fn resample(logw: &[f64], n: usize, rng: &mut Rng) -> Vec<u32> {
+        let top = logw.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let w: Vec<f64> = logw.iter().map(|&l| (l - top).exp()).collect();
+        let sum: f64 = w.iter().sum();
+        let (mut before, u) = (0.0, rng.uniform());
+        // the points (u + k) / n that fall into each share of the whole
+        w.iter()
+            .map(|w| {
+                let after = before + w / sum * n as f64;
+                let taken = (after - u).ceil() - (before - u).ceil();
+                before = after;
+                taken as u32
             })
-            .collect();
-        let worlds = if cfg.smc_oversample > 1 && is_play && !g.history.is_empty() {
-            let logw = self.smc_log_weights(g, &raw_worlds, me, cfg.smc_last_k, 0.40, 0.04, cfg.threads);
-            Self::systematic_resample(&raw_worlds, &logw, cfg.worlds, &mut rng)
-        } else {
-            raw_worlds
-        };
-        let nw = worlds.len();
-        if nw == 0 {
-            return None;
-        }
-        let leaf_cards = cfg.solver_leaf_cards;
-        let pr = cfg.prior.clamp(0.0, 0.95) as f64;
-        let (o_plies, o_blend) = if is_play && cfg.early_cards > 0 && cl > cfg.early_cards {
-            (cfg.early_oracle_plies, cfg.early_oracle_blend)
-        } else {
-            (cfg.oracle_plies, cfg.oracle_blend)
-        };
-
-        // What each candidate comes to in each world, one row for a world. Worlds the time did not suffice for are left out.
-        let eval_grid = |worlds: &[Game], cands: &[usize]| -> Vec<Vec<f32>> {
-            let (rh, rc, moves) = (&root_h, &root_c, &moves);
-            crate::par::chunks(worlds, cfg.threads, |part| {
-                let mut sc = FastScratch::new(self);
-                let mut sol = if leaf_cards > 0 { Some(Solver::new(60_000)) } else { None };
-                let mut rows = Vec::with_capacity(part.len());
-                for world in part {
-                    if crate::clock::now_ms() > cfg.deadline {
-                        break;
-                    }
-                    rows.push(
-                        cands
-                            .iter()
-                            .map(|&c| self.simulate_branch(world, &moves[c], me_team, rh, rc, leaf_cards, o_plies, o_blend, &mut sol, &mut sc))
-                            .collect(),
-                    );
-                }
-                rows
-            })
-        };
-        let mean = |rows: &[Vec<f32>], ci: usize| rows.iter().map(|r| r[ci] as f64).sum::<f64>() / rows.len() as f64;
-
-        // 3. Two stages when there are many candidates: all of them in the first half of the worlds, then the choice of
-        // the network and the two best others in the second half as well.
-        let (final_cands, rows) = if cands.len() >= 4 && nw >= 14 {
-            let w1 = nw / 2;
-            let first = eval_grid(&worlds[..w1], &cands);
-            if first.is_empty() {
-                return None;
-            }
-            let mut alts: Vec<(f64, usize)> =
-                (1..cands.len()).map(|ci| ((1.0 - pr) * mean(&first, ci) + pr * (q_levels[cands[ci]] as f64), ci)).collect();
-            alts.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-            let keep = [0, alts[0].1, alts[1].1];
-            let fc: Vec<usize> = keep.iter().map(|&ci| cands[ci]).collect();
-            let mut rows: Vec<Vec<f32>> = first.iter().map(|r| keep.iter().map(|&ci| r[ci]).collect()).collect();
-            rows.extend(eval_grid(&worlds[w1..], &fc));
-            (fc, rows)
-        } else {
-            let rows = eval_grid(&worlds, &cands);
-            (cands, rows)
-        };
-        let nw = rows.len();
-        if nw < 4 {
-            return None;
-        }
-        let flat_vals: Vec<f32> = (0..final_cands.len()).flat_map(|ci| rows.iter().map(move |r| r[ci])).collect();
-        let nc = final_cands.len();
-
-        // 4. Aggregate paired means, SEs, and blended scores against `final_cands[0] == net_choice`
-        let mut means = vec![0.0f64; nc];
-        for ci in 0..nc {
-            let slice = &flat_vals[ci * nw..(ci + 1) * nw];
-            means[ci] = slice.iter().map(|&x| x as f64).sum::<f64>() / (nw as f64);
-        }
-        let blended: Vec<f64> = (0..nc)
-            .map(|ci| (1.0 - pr) * means[ci] + pr * (q_levels[final_cands[ci]] as f64))
-            .collect();
-
-        let mut best_ci = 0usize;
-        let mut best_sc = blended[0];
-        let base_vals = &flat_vals[0..nw];
-
-        let min_diff = if is_play && cfg.early_cards > 0 && cl > cfg.early_cards {
-            cfg.early_margin_abs as f64
-        } else {
-            cfg.margin_abs as f64
-        };
-        for ci in 1..nc {
-            if blended[ci] <= best_sc + 1e-9 {
-                continue;
-            }
-            let cand_vals = &flat_vals[ci * nw..(ci + 1) * nw];
-            let diff_mean = means[ci] - means[0];
-            if diff_mean <= min_diff {
-                continue;
-            }
-            let se = if nw > 1 {
-                let var = cand_vals
-                    .iter()
-                    .zip(base_vals.iter())
-                    .map(|(&a, &b)| {
-                        let d = (a - b) as f64 - diff_mean;
-                        d * d
-                    })
-                    .sum::<f64>()
-                    / ((nw - 1) as f64);
-                (var / (nw as f64)).sqrt()
-            } else {
-                0.0
-            };
-            if diff_mean > (cfg.margin_se as f64) * se {
-                best_sc = blended[ci];
-                best_ci = ci;
-            }
-        }
-
-        if best_ci != 0 {
-            Some(final_cands[best_ci])
-        } else {
-            None
-        }
+            .collect()
     }
 
+    /// Deals of the hidden cards that fit what the one to move has seen, each with how often it counts, in no order:
+    /// drawn by what the network believes about the hands, twice as many as wanted, and then chosen by how well they
+    /// explain what the others have played last.
+    pub fn worlds(&self, g: &Game, belief: &[f32], n: usize, recall: usize, rng: &mut Rng) -> Vec<(Game, u32)> {
+        let weigh = recall > 0 && g.phase == Phase::Play && !g.history.is_empty();
+        let drawn: Vec<Game> = (0..if weigh { 2 * n } else { n }).map(|_| g.determinize_belief(g.current, belief, rng)).collect();
+        let times = if weigh { Self::resample(&self.smc_log_weights(g, &drawn, g.current, recall, 0.40, 0.04), n, rng) } else { vec![1; n] };
+        let mut worlds: Vec<(Game, u32)> = drawn.into_iter().zip(times).filter(|w| w.1 > 0).collect();
+        rng.shuffle(&mut worlds);
+        worlds
+    }
+
+    /// Plays any of the moves on in any world.
+    fn player<'a>(&'a self, g: &Game, moves: &'a [Move], cfg: &'a Search) -> impl FnMut(&Game, &[usize]) -> Vec<f32> + 'a {
+        let mut sc = FastScratch::new(self);
+        let first = &self.state_mlp[0];
+        let past: [Memory; 4] = std::array::from_fn(|seat| {
+            let (h, c) = self.remember(seat as u8, &g.history, &mut sc.gates);
+            Memory { gates: Sum::new(&self.b_lstm, &self.w_hh, 0, &h), first: Sum::new(&first.b, first, self.s_in, &h), h, c }
+        });
+        sc.seats = past.clone();
+        let mut solver = (cfg.leaf_cards > 0).then(|| Solver::new(60_000));
+        let me = team(g.current);
+        move |world, tried| tried.iter().map(|&i| self.play_on(world, &moves[i], me, &past, cfg, &mut solver, &mut sc)).collect()
+    }
+
+    /// The best of the moves by playing on in sampled worlds, or `None` for the first choice of the network. `q` is what
+    /// the network expects of each move, in levels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn rollout_choose(&self, g: &Game, moves: &[Move], q: &[f32], belief: &[f32], cfg: &Search, deadline: f64, rng: &mut Rng) -> Option<usize> {
+        let cands = cfg.candidates(q)?;
+        let worlds = self.worlds(g, belief, cfg.worlds, cfg.recall, rng);
+        let mut play = self.player(g, moves, cfg);
+        cfg.compare(&worlds, &cands, q, deadline, |world, tried| Some(play(world, tried)))
+    }
+
+    /// What each of the candidates comes to on average over `n` sampled worlds, to measure a search by.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_all(&self, g: &Game, moves: &[Move], cands: &[usize], belief: &[f32], cfg: &Search, n: usize, rng: &mut Rng) -> Vec<f64> {
+        let mut play = self.player(g, moves, cfg);
+        let mut sums = vec![0f64; cands.len()];
+        for (world, times) in self.worlds(g, belief, n, cfg.recall, rng) {
+            for (sum, v) in sums.iter_mut().zip(play(&world, cands)) {
+                *sum += v as f64 * times as f64 / n as f64;
+            }
+        }
+        sums
+    }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct RolloutCfg {
-    pub min_cards: u32,
-    pub max_cards: u32,
-    pub early_cards: u32,
-    pub early_close_gap: f32,
-    pub worlds: usize,
-    pub top_k: usize,
-    pub close_gap: f32,
-    pub max_cand_gap: f32,
-    pub prior: f32,
-    pub margin_se: f32,
-    pub margin_abs: f32,
-    pub early_margin_abs: f32,
-    pub floor: f32,
-    pub bomb_gamma: f32,
-    pub solver_leaf_cards: u32,
-    pub oracle_plies: u32,
-    pub oracle_blend: f32,
-    pub early_oracle_plies: u32,
-    pub early_oracle_blend: f32,
-    pub search_return: bool,
-    pub return_gap: f32,
-    pub return_top_k: usize,
-    pub smc_oversample: usize,
-    pub smc_last_k: usize,
-    pub threads: usize,
-    /// when to stop, by `clock::now_ms`
-    pub deadline: f64,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl Default for RolloutCfg {
-    fn default() -> Self {
-        RolloutCfg {
-            min_cards: 27,
-            max_cards: 56,
-            early_cards: 56,
-            early_close_gap: 0.06,
-            worlds: 16,
-            top_k: 3,
-            close_gap: 0.08,
-            max_cand_gap: 0.45,
-            prior: 0.35,
-            margin_se: 0.75,
-            margin_abs: 0.0,
-            early_margin_abs: 0.0,
-            floor: 0.02,
-            bomb_gamma: 0.0,
-            solver_leaf_cards: 0,
-            oracle_plies: 0,
-            oracle_blend: 0.0,
-            early_oracle_plies: 0,
-            early_oracle_blend: 0.0,
-            search_return: true,
-            return_gap: 0.20,
-            return_top_k: 4,
-            smc_oversample: 1,
-            smc_last_k: 6,
-            threads: 8,
-            deadline: f64::INFINITY,
+    /// `W x + b` as one would write it down.
+    fn plain(l: &FastLin, x: &[f32]) -> Vec<f32> {
+        assert_eq!(x.len(), l.n_in);
+        (0..l.n_out)
+            .map(|o| {
+                let weight = |i: usize| if l.w.is_empty() { l.wt[i * l.n_out + o] } else { l.w[o * l.n_in + i] };
+                l.b[o] + x.iter().enumerate().map(|(i, x)| x * weight(i)).sum::<f32>()
+            })
+            .collect()
+    }
+
+    fn layers(list: &[FastLin], mut x: Vec<f32>) -> Vec<f32> {
+        for l in list {
+            x = plain(l, &x).iter().map(|v| v.max(0.0)).collect();
+        }
+        x
+    }
+
+    /// The network without any of the shortcuts.
+    fn slowly(net: &FastNet, g: &Game) -> Vec<f32> {
+        let (me, l) = (g.current, net.l);
+        let (mut h, mut c) = (vec![0f32; l], vec![0f32; l]);
+        let n = g.history.len();
+        for i in 0..net.hist_len {
+            let mut x = vec![0f32; HIST_DIM];
+            if let Some((p, m)) = (i + n).checked_sub(net.hist_len).map(|i| &g.history[i]) {
+                for (t, k) in hand_from_cards(&m.cards).iter().enumerate() {
+                    (0..*k as usize).for_each(|k| x[2 * t + k] = 1.0);
+                }
+                x[108 + m.kind as usize] = 1.0;
+                x[120 + m.key as usize] = 1.0;
+                x[136 + ((p + 4 - me) & 3) as usize] = 1.0;
+            }
+            let (a, b) = (plain(&net.w_ih, &x), plain(&net.w_hh, &h));
+            // the sum of both biases is in `b_lstm`
+            let gate = |k: usize| (a[k] - net.w_ih.b[k]) + (b[k] - net.w_hh.b[k]) + net.b_lstm[k];
+            let sigmoid = |x: f32| 1.0 / (1.0 + (-x).exp());
+            for k in 0..l {
+                c[k] = sigmoid(gate(l + k)) * c[k] + sigmoid(gate(k)) * gate(2 * l + k).tanh();
+                h[k] = sigmoid(gate(3 * l + k)) * c[k].tanh();
+            }
+        }
+        let bits = |b: &[u8]| b.iter().map(|&b| b as f32).collect::<Vec<_>>();
+        let mut s = [0u8; STATE_DIM];
+        encode_state(g, me, &mut s);
+        let z = layers(&net.state_mlp, [bits(&s[..net.s_in]), h].concat());
+        let (last, hidden) = net.head.split_last().unwrap();
+        g.legal_moves()
+            .iter()
+            .map(|m| {
+                let mut a = [0u8; ACTION_DIM];
+                encode_action(g, me, m, &mut a);
+                plain(last, &layers(hidden, [z.clone(), bits(&a[..net.a_in])].concat()))[0]
+            })
+            .collect()
+    }
+
+    /// The shortcuts change nothing.
+    #[test]
+    fn fast_is_right() {
+        let net = crate::net::load(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap();
+        let mut g = Game::new(8, Rules::default());
+        let mut compared = 0;
+        for i in 0.. {
+            if g.phase != Phase::Play {
+                break;
+            }
+            let (mut moves, q, _) = net.evaluate_game(&g, false);
+            if i % 12 == 0 {
+                for (a, b) in q.iter().zip(slowly(&net, &g)) {
+                    assert!((a - b).abs() < 2e-5, "{a} {b}");
+                    compared += 1;
+                }
+            }
+            let best = (0..q.len()).max_by(|&a, &b| q[a].total_cmp(&q[b])).unwrap();
+            g.apply(&moves.swap_remove(best)).unwrap();
+        }
+        assert!(compared > 40);
+    }
+
+    #[test]
+    fn exponentials_are_good_enough() {
+        for i in -4000..4000 {
+            let x = i as f32 / 50.0;
+            assert!((exp(x) / x.exp() - 1.0).abs() < 3e-7 * (1.0 + x.abs()), "{x}");
+            assert!((tanh(x) - x.tanh()).abs() < 2e-7 && (sigmoid(x) - 1.0 / (1.0 + (-x).exp())).abs() < 2e-7, "{x}");
         }
     }
 }

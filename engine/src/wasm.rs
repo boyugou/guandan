@@ -158,11 +158,7 @@ pub extern "C" fn gd_save(id: usize) -> usize {
 #[no_mangle]
 pub extern "C" fn gd_save_blind(id: usize, seed: u32) -> usize {
     let mut d = desk();
-    let b = d.game(id).map_or(vec![], |g| {
-        let mut b = blind(g, &mut Rng::new(seed as u64));
-        b.dealt = [[0; 54]; 4];
-        b.save()
-    });
+    let b = d.game(id).map_or(vec![], |g| blind(g, &mut Rng::new(seed as u64)).save());
     d.say(b)
 }
 #[no_mangle]

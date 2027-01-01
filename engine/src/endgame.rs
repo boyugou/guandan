@@ -13,6 +13,7 @@
 use crate::cards::*;
 use crate::game::*;
 use crate::moves::*;
+use crate::search::Search;
 
 /// Stack-allocated move (every legal Guandan move has at most 10 cards).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1014,6 +1015,8 @@ pub struct Solver {
     bufs: Vec<Vec<EMove>>,
     pub nodes: u64,
     pub max_nodes: u64,
+    /// when to stop, by `clock::now_ms`
+    pub deadline: f64,
     pub aborted: bool,
 }
 
@@ -1030,6 +1033,7 @@ impl Solver {
             bufs,
             nodes: 0,
             max_nodes,
+            deadline: f64::INFINITY,
             aborted: false,
         }
     }
@@ -1103,7 +1107,7 @@ impl Solver {
         }
 
         self.nodes += 1;
-        if self.nodes > self.max_nodes {
+        if self.nodes > self.max_nodes || (self.nodes & 4095 == 0 && crate::clock::now_ms() > self.deadline) {
             self.aborted = true;
             return 0;
         }
@@ -1206,353 +1210,43 @@ impl Solver {
         }
     }
 
-    /// Solve only the subset `cands` (indices into `moves`), returning `cands.len()` values in levels.
-    pub fn solve_subset(&mut self, g: &Game, moves: &[Move], cands: &[usize], max_nodes: u64) -> Option<Vec<f32>> {
+    /// Begins with another deal. What is learnt about it serves all its moves; `max_nodes` is for them together.
+    pub fn enter(&mut self, g: &Game, max_nodes: u64) -> EState {
         let sf = EState::compute_sf_mask(g);
-        let root = EState::from_game_with_sf(g, &sf);
-        let me_team = team(root.current);
-        let (min_b, max_b) = root.tight_bounds();
         self.reset_for_world(sf, max_nodes);
-        let mut out = Vec::with_capacity(cands.len());
-        for &mi in cands {
-            let em = EMove::from_move(&moves[mi]);
-            let mut c = root;
-            let v = match c.play_emove(&em, &self.sf) {
-                Some(r) => r,
-                None => self.value_depth(c, min_b, max_b, 0),
-            };
-            if self.aborted {
-                return None;
-            }
-            out.push(if me_team == 0 { v as f32 } else { -(v as f32) });
-        }
-        Some(out)
+        EState::from_game_with_sf(g, &sf)
     }
 
-    fn solve_world(&mut self, g: &Game, moves: &[EMove], order: &[usize], max_nodes: u64) -> Option<Vec<f32>> {
-        let sf = EState::compute_sf_mask(g);
-        let root = EState::from_game_with_sf(g, &sf);
-        let me_team = team(root.current);
-        let (min_b, max_b) = root.tight_bounds();
-        self.reset_for_world(sf, max_nodes);
-        let mut out = vec![0f32; moves.len()];
-        for &i in order {
-            let mut c = root;
-            let v = match c.play_emove(&moves[i], &self.sf) {
-                Some(r) => r,
-                None => self.value_depth(c, min_b, max_b, 0),
-            };
-            if self.aborted {
-                return None;
-            }
-            out[i] = if me_team == 0 { v as f32 } else { -(v as f32) };
-        }
-        Some(out)
+    /// What `m` comes to at `root`, in levels for the team that plays it, or `None` if it took too long.
+    pub fn after(&mut self, root: &EState, m: &Move) -> Option<f32> {
+        let (low, high) = root.tight_bounds();
+        let mut c = *root;
+        let v = match c.play_emove(&EMove::from_move(m), &self.sf) {
+            Some(r) => r,
+            None => self.value_depth(c, low, high, 0),
+        };
+        (!self.aborted).then(|| if team(root.current) == 0 { v as f32 } else { -(v as f32) })
     }
 }
 
 /// Exact level change for the team of the player to move after each of `moves`, with all hands
 /// visible and perfect play to the end of the round; None when `max_nodes` was exceeded.
 pub fn solve_moves(g: &Game, moves: &[Move], max_nodes: u64) -> Vec<Option<f32>> {
-    let emoves: Vec<EMove> = moves.iter().map(EMove::from_move).collect();
-    let order: Vec<usize> = (0..emoves.len()).collect();
     let mut solver = Solver::new(max_nodes);
-    match solver.solve_world(g, &emoves, &order, max_nodes) {
-        Some(vals) => vals.into_iter().map(Some).collect(),
-        None => vec![None; moves.len()],
-    }
+    let root = solver.enter(g, max_nodes);
+    moves.iter().map(|m| solver.after(&root, m)).collect()
 }
 
-/// Expected copies of every card type in the hands of the players 1, 2, 3 seats after the one to
-/// move, from the network's belief logits (HIDDEN_DIM = 3 x 54 x 2: "at least one copy", "both
-/// copies"), as used by `Game::determinize_weighted`.
-pub fn belief_expectation(logits: &[f32]) -> [[f32; 54]; 3] {
-    let sig = |x: f32| 1.0 / (1.0 + (-x).exp());
-    let mut e = [[0f32; 54]; 3];
-    for r in 0..3 {
-        for t in 0..54 {
-            let p1 = sig(logits[(r * 54 + t) * 2]);
-            let p2 = sig(logits[(r * 54 + t) * 2 + 1]).min(p1);
-            e[r][t] = p1 + p2;
-        }
-    }
-    e
-}
-
-/// Settings of the endgame search used when playing.
-#[derive(Clone, Copy, Debug)]
-pub struct EndgameCfg {
-    /// search once at most this many cards are left in all hands together
-    pub cards: u32,
-    /// sampled worlds per decision
-    pub worlds: usize,
-    /// floor weight of the belief-guided world sampling (see Game::determinize_belief)
-    pub floor: f32,
-    /// node limit per world; a world that needs more is skipped
-    pub max_nodes: u64,
-    /// a move must beat the network's choice by this many levels on the blended score
-    pub margin: f32,
-    /// blend weight on the playing network's Q (in levels) to regularize PIMC and break ties
-    pub prior: f32,
-    /// max root candidate moves evaluated when `q_levels` is given (0 = all legal moves)
-    pub max_cands: usize,
-    /// max Q deficit (in levels) below `net_choice` for a root move to be considered (0 = off)
-    pub q_gap: f32,
-    pub threads: usize,
-    /// when to stop, by `clock::now_ms`
-    pub deadline: f64,
-}
-
-impl Default for EndgameCfg {
-    fn default() -> Self {
-        EndgameCfg {
-            cards: 26,
-            worlds: 24,
-            floor: 0.02,
-            max_nodes: 250_000,
-            margin: 0.0,
-            prior: 0.25,
-            max_cands: 12,
-            q_gap: 1.2,
-            threads: 4,
-            deadline: f64::INFINITY,
-        }
-    }
-}
-
-/// Perfect-information Monte-Carlo endgame search with optional full 324 belief logits and
-/// playing-network Q regularization (`q_levels`, in level units).
-pub fn endgame_choose_ext(
-    g: &Game,
-    net_choice: usize,
-    cfg: &EndgameCfg,
-    expect: Option<&[[f32; 54]; 3]>,
-    belief_logits: Option<&[f32]>,
-    q_levels: Option<&[f32]>,
-    seed: u64,
-) -> Option<usize> {
-    endgame_choose_full(g, net_choice, cfg, expect, belief_logits, q_levels, 0.0, None, seed)
-}
-
-/// Full endgame search supporting optional cross-suit bomb correlation (`bomb_gamma`) and
-/// root-cached SMC action-likelihood filtering (`smc = Some((fastnet, oversample, last_k))`).
+/// The best of the moves by solving sampled worlds exactly, or `None` for the first choice of the network.
+/// `nodes` is the limit for one world; a world that needs more is left out.
 #[allow(clippy::too_many_arguments)]
-pub fn endgame_choose_full(
-    g: &Game,
-    net_choice: usize,
-    cfg: &EndgameCfg,
-    expect: Option<&[[f32; 54]; 3]>,
-    belief_logits: Option<&[f32]>,
-    q_levels: Option<&[f32]>,
-    bomb_gamma: f32,
-    smc: Option<(&crate::fastnet::FastNet, usize, usize)>,
-    seed: u64,
-) -> Option<usize> {
-    if g.phase != Phase::Play {
-        return None;
-    }
-    let left: u32 = g.hands.iter().map(hand_count).sum();
-    if left > cfg.cards {
-        return None;
-    }
-    let moves = g.legal_moves();
-    let n_mv = moves.len();
-    if n_mv < 2 || net_choice >= n_mv {
-        return None;
-    }
-    let ql = match q_levels {
-        Some(v) if v.len() == n_mv => Some(v),
-        _ => None,
-    };
-
-    // Select root candidates ordered by descending Q (so the best moves warm up the TT first)
-    let mut eval_order: Vec<usize> = Vec::with_capacity(n_mv);
-    let mut mask = vec![false; n_mv];
-    if let Some(q) = ql {
-        let mut ord: Vec<usize> = (0..n_mv).collect();
-        ord.sort_unstable_by(|&a, &b| q[b].partial_cmp(&q[a]).unwrap_or(std::cmp::Ordering::Equal));
-        let top_q = q[net_choice];
-        let limit = if cfg.max_cands > 0 { cfg.max_cands.min(n_mv) } else { n_mv };
-        eval_order.push(net_choice);
-        mask[net_choice] = true;
-        for i in ord {
-            if eval_order.len() >= limit {
-                break;
-            }
-            if mask[i] {
-                continue;
-            }
-            if cfg.q_gap > 0.0 && top_q - q[i] > cfg.q_gap {
-                continue;
-            }
-            mask[i] = true;
-            eval_order.push(i);
-        }
-        // If no alternative move is within `q_gap` of `net_choice`, skip search immediately!
-        if eval_order.len() < 2 {
-            return None;
-        }
-    } else {
-        mask.fill(true);
-        eval_order.push(net_choice);
-        for i in 0..n_mv {
-            if i != net_choice {
-                eval_order.push(i);
-            }
-        }
-    }
-
-    let emoves: Vec<EMove> = moves.iter().map(EMove::from_move).collect();
-    let me = g.current;
-    let mut rng = Rng::new(seed);
-    let oversample = smc.map_or(1, |(_, ov, _)| ov.max(1));
-    let n_draw = cfg.worlds * oversample;
-    let raw_worlds: Vec<Game> = (0..n_draw)
-        .map(|_| {
-            if let Some(lg) = belief_logits {
-                g.determinize_belief_clustered(me, lg, cfg.floor, bomb_gamma, &mut rng)
-            } else if let Some(e) = expect {
-                g.determinize_weighted(me, e, cfg.floor, &mut rng)
-            } else {
-                g.determinize(me, &mut rng)
-            }
-        })
-        .collect();
-    let worlds: Vec<Game> = if let Some((fnet, ov, last_k)) = smc {
-        if ov > 1 && last_k > 0 && !g.history.is_empty() {
-            let logw = fnet.smc_log_weights(g, &raw_worlds, me, last_k, 0.40, 0.04, cfg.threads);
-            crate::fastnet::FastNet::systematic_resample(&raw_worlds, &logw, cfg.worlds, &mut rng)
-        } else {
-            raw_worlds
-        }
-    } else {
-        raw_worlds
-    };
-
-    let pr = if ql.is_some() { cfg.prior.clamp(0.0, 0.95) as f64 } else { 0.0 };
-    let run_batch = |ws: &[Game], ord: &[usize]| -> Vec<Option<Vec<f32>>> {
-        if ws.is_empty() {
-            return vec![];
-        }
-        let th = cfg.threads.max(1).min(ws.len());
-        crate::par::chunks(ws, th, |sub_ws| {
-            let mut solver = Solver::new(cfg.max_nodes);
-            sub_ws
-                .iter()
-                .map(|w| if crate::clock::now_ms() > cfg.deadline { None } else { solver.solve_world(w, &emoves, ord, cfg.max_nodes) })
-                .collect::<Vec<_>>()
-        })
-    };
-
-    // Two-stage Sequential Halving when many root candidates exist (`> 5` cands and `>= 18` worlds):
-    // Stage 1 evaluates all candidates on the first 1/3 of worlds, retains `net_choice` + top 4
-    // contenders, and Stage 2 evaluates those finalists across the remaining 2/3 of worlds.
-    let (results, final_mask) = if eval_order.len() > 5 && worlds.len() >= 18 {
-        let w1 = (worlds.len() / 3).max(6);
-        let mut res1 = run_batch(&worlds[..w1], &eval_order);
-        let mut sum1 = vec![0f64; n_mv];
-        let mut n1 = 0usize;
-        for vals in res1.iter().flatten() {
-            for &k in &eval_order {
-                sum1[k] += vals[k] as f64;
-            }
-            n1 += 1;
-        }
-        if n1 >= 4 {
-            let mut alts: Vec<(f64, usize)> = eval_order
-                .iter()
-                .copied()
-                .filter(|&k| k != net_choice)
-                .map(|k| {
-                    let pimc = sum1[k] / (n1 as f64);
-                    let sc = if let Some(q) = ql { (1.0 - pr) * pimc + pr * (q[k] as f64) } else { pimc };
-                    (sc, k)
-                })
-                .collect();
-            alts.sort_unstable_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-            let mut ord2 = Vec::with_capacity(5);
-            let mut m2 = vec![false; n_mv];
-            ord2.push(net_choice);
-            m2[net_choice] = true;
-            for &(_, k) in alts.iter().take(4) {
-                ord2.push(k);
-                m2[k] = true;
-            }
-            let res2 = run_batch(&worlds[w1..], &ord2);
-            res1.extend(res2);
-            (res1, m2)
-        } else {
-            let res2 = run_batch(&worlds[w1..], &eval_order);
-            res1.extend(res2);
-            (res1, mask)
-        }
-    } else {
-        (run_batch(&worlds, &eval_order), mask)
-    };
-
-    let mut sum = vec![0f64; n_mv];
-    let mut n = 0usize;
-    for r in &results {
-        if let Some(vals) = r {
-            for k in 0..n_mv {
-                if final_mask[k] {
-                    sum[k] += vals[k] as f64;
-                }
-            }
-            n += 1;
-        }
-    }
-    if n == 0 {
-        return None;
-    }
-
-    let score_of = |k: usize| -> f64 {
-        let pimc = sum[k] / n as f64;
-        if let Some(q) = ql {
-            (1.0 - pr) * pimc + pr * (q[k] as f64)
-        } else {
-            pimc
-        }
-    };
-
-    let mut best = net_choice;
-    let mut best_sc = score_of(net_choice);
-    for k in 0..n_mv {
-        if !final_mask[k] || k == net_choice {
-            continue;
-        }
-        let sc = score_of(k);
-        let better = if (sc - best_sc).abs() > 1e-9 {
-            sc > best_sc
-        } else if let Some(q) = ql {
-            q[k] > q[best] + 1e-7
-        } else {
-            false
-        };
-        if better {
-            best = k;
-            best_sc = sc;
-        }
-    }
-
-    let base_sc = score_of(net_choice);
-    let pimc_gain = (sum[best] - sum[net_choice]) / n as f64;
-    if best != net_choice && best_sc - base_sc > cfg.margin as f64 + 1e-9 && pimc_gain > 1e-9 {
-        Some(best)
-    } else {
-        None
-    }
-}
-
-/// Backward-compatible wrapper around `endgame_choose_ext`.
-pub fn endgame_choose(
-    g: &Game,
-    net_choice: usize,
-    cfg: &EndgameCfg,
-    expect: Option<&[[f32; 54]; 3]>,
-    seed: u64,
-) -> Option<usize> {
-    endgame_choose_ext(g, net_choice, cfg, expect, None, None, seed)
+pub fn endgame_choose(worlds: &[(Game, u32)], moves: &[Move], cands: &[usize], q: &[f32], cfg: &Search, nodes: u64, deadline: f64) -> Option<usize> {
+    let mut solver = Solver::new(nodes);
+    solver.deadline = deadline;
+    cfg.compare(worlds, cands, q, deadline, |world, tried| {
+        let root = solver.enter(world, nodes);
+        tried.iter().map(|&i| solver.after(&root, &moves[i])).collect()
+    })
 }
 
 #[cfg(test)]
@@ -1691,28 +1385,5 @@ mod tests {
                 assert_eq!(e.current, g.current, "seed {seed}: current player differs");
             }
         }
-    }
-
-    #[test]
-    fn endgame_choose_runs_on_small_endgames() {
-        let mut rng = Rng::new(11);
-        let cfg = EndgameCfg { cards: 20, worlds: 16, ..EndgameCfg::default() };
-        let mut searched = 0;
-        for seed in 0..20u64 {
-            let mut g = Game::new(seed, Rules::default());
-            while g.phase == Phase::Play {
-                let mv = g.legal_moves();
-                let left: u32 = g.hands.iter().map(hand_count).sum();
-                if left <= cfg.cards && mv.len() > 1 {
-                    if let Some(i) = endgame_choose(&g, 0, &cfg, None, seed) {
-                        assert!(i < mv.len());
-                    }
-                    searched += 1;
-                }
-                let m = mv[(rng.next_u64() % mv.len() as u64) as usize].clone();
-                g.apply(&m).unwrap();
-            }
-        }
-        assert!(searched > 0);
     }
 }

@@ -14,7 +14,6 @@ pub mod features;
 pub mod game;
 pub mod moves;
 pub mod net;
-pub mod par;
 pub mod save;
 pub mod search;
 pub mod wasm;

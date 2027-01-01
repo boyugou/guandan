@@ -2,8 +2,10 @@
 //!
 //!   cargo run --release --bin arena -- <network> <a> <b> [deals] [budget ms] [seed]
 //!
-//! A player is 1 to 4 for a level of the game, `rule` for the hand-written one, `random`, or
-//! `loose:plain:search` to try another level, such as 0.3:0.2:0.
+//! A player is 1 to 4 for a level of the game, `rule` for the hand-written one, `random`, or `loose:0.3` to try another
+//! looseness.
+//! A player may have its own time: `4@300`. Milliseconds are those a thread has worked, whatever else the machine does.
+//! OTHER=<file> gives the second player another network, THREADS says how many deals are played at a time.
 //! One deal is one round at a random level. The error is taken over deals, whose two rounds belong together.
 
 use guandan_engine::agent::{choose, Effort, Level, LEVELS};
@@ -18,24 +20,25 @@ use std::sync::Mutex;
 enum Player {
     Rule,
     Random,
-    Net(Level),
+    Net(Level, f64),
 }
 
-fn player(s: &str) -> Player {
+fn player(s: &str, budget: f64) -> Player {
+    let (s, budget) = s.split_once('@').map_or((s, budget), |(s, b)| (s, b.parse().expect("milliseconds")));
     match s {
         "rule" => Player::Rule,
         "random" => Player::Random,
         _ => match s.parse::<usize>() {
-            Ok(n) => Player::Net(LEVELS[n - 1]),
+            Ok(n) => Player::Net(LEVELS[n - 1], budget),
             _ => {
-                let v: Vec<f32> = s.split(':').map(|x| x.parse().expect("a player")).collect();
-                Player::Net(Level { loose: v[0], plain: v[1], search: v[2] > 0.0 })
+                let loose = s.strip_prefix("loose:").and_then(|x| x.parse().ok()).expect("a player");
+                Player::Net(Level { loose, search: false }, budget)
             }
         },
     }
 }
 
-fn round(net: &FastNet, seed: u64, who: [Player; 2], budget: f64, times: &mut Vec<f64>) -> (bool, f64) {
+fn round(seed: u64, who: [(Player, &FastNet); 2], times: &mut Vec<f64>) -> (bool, f64) {
     let mut rng = Rng::new(seed);
     let mut g = Game::new(seed, Rules::default());
     // as in the middle of a match: some level, and tribute for the round before
@@ -51,12 +54,13 @@ fn round(net: &FastNet, seed: u64, who: [Player; 2], budget: f64, times: &mut Ve
     let mut dice = Rng::new(seed ^ 0x5EED);
     while matches!(g.phase, Phase::Play | Phase::Return) {
         let moves = g.legal_moves();
-        let i = match who[(g.current & 1) as usize] {
+        let (player, net) = who[(g.current & 1) as usize];
+        let i = match player {
             Player::Rule => guandan_engine::bot::rule_choose(&g, &moves),
             Player::Random => dice.below(moves.len() as u64) as usize,
-            Player::Net(l) => {
+            Player::Net(l, budget) => {
                 let t = now_ms();
-                let i = choose(Some(net), &g, l, Effort { threads: 1, budget }, dice.next_u64());
+                let i = choose(Some(net), &g, l, Effort { budget }, dice.next_u64());
                 if l.search && moves.len() > 1 {
                     times.push(now_ms() - t);
                 }
@@ -72,14 +76,17 @@ fn round(net: &FastNet, seed: u64, who: [Player; 2], budget: f64, times: &mut Ve
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let net = guandan_engine::net::load(&std::fs::read(&a[0]).unwrap()).unwrap();
-    let (x, y) = (player(&a[1]), player(&a[2]));
     let deals: usize = a.get(3).map_or(2000, |s| s.parse().unwrap());
     let budget: f64 = a.get(4).map_or(f64::INFINITY, |s| s.parse().unwrap());
+    let other = std::env::var("OTHER").ok().map(|f| guandan_engine::net::load(&std::fs::read(f).unwrap()).unwrap());
+    let (x, y) = ((player(&a[1], budget), &net), (player(&a[2], budget), other.as_ref().unwrap_or(&net)));
     let seed: u64 = a.get(5).map_or(1, |s| s.parse().unwrap());
     let next = AtomicUsize::new(0);
     let all = Mutex::new((Vec::new(), Vec::new()));
     let threads = std::env::var("THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(std::thread::available_parallelism().unwrap().get());
-    let start = now_ms();
+    let start = std::time::Instant::now();
+    #[cfg(unix)]
+    guandan_engine::clock::count_work();
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
@@ -90,8 +97,8 @@ fn main() {
                         break;
                     }
                     let d = seed * 10_000_000 + i as u64;
-                    let (w1, l1) = round(&net, d, [x, y], budget, &mut times);
-                    let (w2, l2) = round(&net, d, [y, x], budget, &mut times);
+                    let (w1, l1) = round(d, [x, y], &mut times);
+                    let (w2, l2) = round(d, [y, x], &mut times);
                     mine.push(((w1 as u8 + !w2 as u8) as f64 / 2.0, (l1 - l2) / 2.0));
                 }
                 let mut all = all.lock().unwrap();
@@ -109,7 +116,7 @@ fn main() {
     };
     let (w, we) = stat(&|r| r.0);
     let (l, le) = stat(&|r| r.1);
-    println!("{} against {}: {} deals, {} rounds, {:.0} s", a[1], a[2], results.len(), results.len() * 2, (now_ms() - start) / 1000.0);
+    println!("{} against {}: {} deals, {} rounds, {:.0} s", a[1], a[2], results.len(), results.len() * 2, start.elapsed().as_secs_f64());
     println!("  rounds won {:.2}% ± {:.2} (95%: {:.2} to {:.2})   levels per round {:+.3} ± {:.3}", w * 100.0, we * 100.0, (w - we) * 100.0, (w + we) * 100.0, l, le);
     if !times.is_empty() {
         times.sort_by(f64::total_cmp);

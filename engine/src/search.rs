@@ -1,45 +1,27 @@
 // Derived from guandan-rl (https://github.com/wlx7/guandan-rl, commit f2fe08e), Copyright (c) 2026 wlx7,
 // MIT License (licenses/guandan-rl.txt). Changed for this project.
-//! Support for inference-time search: sampling the hidden hands consistently with
-//! everything one player has observed ("determinization"), and running many such
-//! sampled games forward in lock-step so that one batched network call drives all of them.
+//! Support for thinking ahead: sampling the hidden hands consistently with everything one
+//! player has observed ("determinization"), and comparing moves over such samples.
 
 use crate::cards::*;
 use crate::features::*;
 use crate::game::*;
-use crate::moves::*;
 
 impl Game {
     /// A copy of the game in which the hands of the other three players are re-dealt at
     /// random from the cards `me` has not seen, keeping each player's card count and the
     /// cards known to be in their hand (received through tribute / return and not played).
     pub fn determinize(&self, me: u8, rng: &mut Rng) -> Game {
-        self.determinize_with(me, None, 0.0, rng)
+        self.determinize_guided(me, None, rng)
     }
 
-    /// Like `determinize`, but every unseen card goes to one of the other players with
-    /// probability guided by `expect[r][t]`: the expected number of copies of card type `t`
-    /// in the hand of the player `r + 1` seats after `me` (e.g. predicted by the network's
-    /// belief head). `floor` keeps every player possible so that a wrong guess is never
-    /// ruled out completely. Card counts and known tribute constraints are respected exactly.
-    pub fn determinize_weighted(&self, me: u8, expect: &[[f32; 54]; 3], floor: f32, rng: &mut Rng) -> Game {
-        self.determinize_guided(me, Some(expect), None, floor, 0.0, rng)
-    }
-
-    /// Sample hidden hands from the network's 324 belief logits (`3 x 54 x 2`: `P(count >= 1)`
-    /// and `P(count == 2)` for seats `me + 1, me + 2, me + 3`), calibrated by Sinkhorn-Knopp
-    /// scaling to match exact hand sizes and unseen card counts, preserving exact 2-copy pair
-    /// correlations and hard tribute / anti-tribute deductions.
-    pub fn determinize_belief(&self, me: u8, logits: &[f32], floor: f32, rng: &mut Rng) -> Game {
+    /// Like `determinize`, but guided by what the network believes: 324 logits (`3 x 54 x 2`: `P(count >= 1)` and
+    /// `P(count == 2)` for the seats `me + 1, me + 2, me + 3`), scaled by Sinkhorn-Knopp to match the hand sizes and the
+    /// unseen cards, keeping the correlation of two equal cards and what tribute tells for certain. Cards of one rank
+    /// are somewhat more likely to sit together, because bombs are kept.
+    pub fn determinize_belief(&self, me: u8, logits: &[f32], rng: &mut Rng) -> Game {
         debug_assert_eq!(logits.len(), HIDDEN_DIM);
-        self.determinize_guided(me, None, Some(logits), floor, 0.0, rng)
-    }
-
-    /// Like `determinize_belief`, plus optional cross-suit same-rank bomb retention correlation
-    /// (`bomb_gamma`, e.g. `0.25`; `0.0` disables cross-suit clustering).
-    pub fn determinize_belief_clustered(&self, me: u8, logits: &[f32], floor: f32, bomb_gamma: f32, rng: &mut Rng) -> Game {
-        debug_assert_eq!(logits.len(), HIDDEN_DIM);
-        self.determinize_guided(me, None, Some(logits), floor, bomb_gamma, rng)
+        self.determinize_guided(me, Some(logits), rng)
     }
 
     fn tribute_forbidden(&self, me: u8) -> [[bool; 54]; 3] {
@@ -87,19 +69,11 @@ impl Game {
         forbidden
     }
 
-    fn determinize_with(&self, me: u8, expect: Option<&[[f32; 54]; 3]>, floor: f32, rng: &mut Rng) -> Game {
-        self.determinize_guided(me, expect, None, floor, 0.0, rng)
-    }
-
-    fn determinize_guided(
-        &self,
-        me: u8,
-        expect: Option<&[[f32; 54]; 3]>,
-        logits: Option<&[f32]>,
-        floor: f32,
-        bomb_gamma: f32,
-        rng: &mut Rng,
-    ) -> Game {
+    fn determinize_guided(&self, me: u8, logits: Option<&[f32]>, rng: &mut Rng) -> Game {
+        /// Every player keeps this share of their chance, so that a wrong belief rules nothing out.
+        const FLOOR: f64 = 0.02;
+        /// How much likelier each card of a rank makes the next one.
+        const TOGETHER: f64 = 0.25;
         let mut g = self.clone();
         let mut pool = unseen(self, me);
         let q_of: [u8; 3] = [(me + 1) & 3, (me + 2) & 3, (me + 3) & 3];
@@ -130,8 +104,8 @@ impl Game {
             g.rng = Rng::new(rng.next_u64());
             return g;
         }
-        // Uniform fast path when neither belief logits nor expectations are provided
-        if expect.is_none() && logits.is_none() {
+        // without a belief all deals are equally likely
+        let Some(logits) = logits else {
             let mut rest: Vec<u8> = Vec::with_capacity(81);
             for c in 0..54u8 {
                 for _ in 0..pool[c as usize] {
@@ -153,7 +127,7 @@ impl Game {
             }
             g.rng = Rng::new(rng.next_u64());
             return g;
-        }
+        };
 
         // 2. Hard tribute / anti-tribute deductions + belief probabilities (p1, p2)
         let forbidden = self.tribute_forbidden(me);
@@ -161,7 +135,6 @@ impl Game {
         let mut e = [[0f64; 54]; 3];
         let mut rho = [[0f64; 54]; 3];
         let mut q1_only = [[0f64; 54]; 3];
-        let fl = floor.max(1e-4) as f64;
         let tot_f = total_left as f64;
 
         for r in 0..3 {
@@ -170,7 +143,7 @@ impl Game {
                 continue;
             }
             let cap_share = left[q] as f64 / tot_f;
-            let eps = fl * cap_share;
+            let eps = FLOOR * cap_share;
             let unif_rho = if total_left > 1 && left[q] > 1 {
                 (left[q] - 1) as f64 / (total_left - 1) as f64
             } else {
@@ -181,24 +154,9 @@ impl Game {
                 if pc == 0 || forbidden[r][t] || new_hands[q][t] >= 2 {
                     continue;
                 }
-                let (p1, p2) = if let Some(lg) = logits {
-                    let base = (r * 54 + t) * 2;
-                    let a = sig(lg[base]) as f64;
-                    let b = (sig(lg[base + 1]) as f64).min(a);
-                    (a, b)
-                } else {
-                    let ex = expect.unwrap()[r][t].clamp(0.0, 2.0) as f64;
-                    // Reconstruct smooth (p1, p2) consistent with expected count `ex`
-                    // and hypergeometric pair clustering when only `expect` was supplied
-                    let p2_est = if ex >= 1.0 {
-                        unif_rho * ex * 0.5 + (ex - 1.0) * (1.0 - unif_rho * 0.5)
-                    } else {
-                        (0.5 * unif_rho * ex * ex).min(0.5 * ex)
-                    };
-                    let p2_c = p2_est.clamp(0.0, 0.5 * ex);
-                    let p1_c = (ex - p2_c).clamp(p2_c, 1.0);
-                    (p1_c, p2_c)
-                };
+                let base = (r * 54 + t) * 2;
+                let p1 = sig(logits[base]) as f64;
+                let p2 = (sig(logits[base + 1]) as f64).min(p1);
                 if new_hands[q][t] == 1 {
                     let rem_p = if p1 > 1e-4 { (p2 / p1).min(1.0) } else { 0.0 };
                     e[r][t] = rem_p + eps;
@@ -282,18 +240,10 @@ impl Game {
 
         // 4. Order unseen card types by highest concentration first (with small random tie-break)
         let wt = wild_type(self.level) as usize;
-        let bg = bomb_gamma.max(0.0) as f64;
         let mut rk_exp = [[0f64; 13]; 3];
-        if bg > 0.0 {
-            for rk in 0..13usize {
-                for s in 0..4usize {
-                    let t = 4 * rk + s;
-                    if t != wt {
-                        for r in 0..3 {
-                            rk_exp[r][rk] += e[r][t];
-                        }
-                    }
-                }
+        for t in (0..52).filter(|&t| t != wt) {
+            for r in 0..3 {
+                rk_exp[r][t >> 2] += e[r][t];
             }
         }
         let mut rem_e = [0f64; 3];
@@ -310,7 +260,7 @@ impl Game {
             }
             let pcf = pc as f64;
             let mut mx = (e[0][tu] / pcf).max(e[1][tu] / pcf).max(e[2][tu] / pcf);
-            if bg > 0.0 && tu < 52 && tu != wt {
+            if tu < 52 && tu != wt {
                 let rk = tu >> 2;
                 let unseen_rk: u8 = (0..4)
                     .map(|s| {
@@ -371,7 +321,7 @@ impl Game {
             let pc = pool[t];
             let mut cap_adj = [0f64; 3];
             let mut boost = [1.0f64; 3];
-            let is_nat_rk = bg > 0.0 && t < 52 && t != wt;
+            let is_nat_rk = t < 52 && t != wt;
             let rk = t >> 2;
             for r in 0..3 {
                 let q = q_of[r] as usize;
@@ -385,7 +335,7 @@ impl Game {
                             })
                             .sum();
                         if got_rk >= 2 {
-                            boost[r] = 1.0 + bg * ((got_rk - 1) as f64);
+                            boost[r] = 1.0 + TOGETHER * ((got_rk - 1) as f64);
                         }
                     }
                 }
@@ -424,7 +374,7 @@ impl Game {
                             })
                             .sum();
                         if got_rk >= 2 {
-                            b2 = 1.0 + 0.5 * bg * ((got_rk - 1) as f64);
+                            b2 = 1.0 + 0.5 * TOGETHER * ((got_rk - 1) as f64);
                         }
                     }
                     p_same = (rho[r1][t] * (left[q1] as f64 / rem_after) * b2).min(0.98);
@@ -469,18 +419,6 @@ impl Game {
     }
 }
 
-/// Encoded decisions of other players, replayed in one (possibly sampled) world.
-pub struct ReplayObs {
-    pub players: Vec<u8>,
-    pub states: Vec<u8>,
-    pub hists: Vec<u8>,
-    pub actions: Vec<u8>,
-    pub offsets: Vec<u32>,
-    /// index of the move actually played among the legal moves, or u32::MAX if the hand
-    /// of this world could not have produced it
-    pub chosen: Vec<u32>,
-}
-
 impl Game {
     /// The position at the start of this round's play phase, rebuilt from the current hands
     /// plus every card played since (all of them are in `history`).
@@ -507,162 +445,73 @@ impl Game {
         g.last_result = None;
         Some(g)
     }
+}
 
-    /// Replay this round's plays from `play_start` and encode the last `last` decisions of
-    /// players other than `me` that had more than one legal move.
-    pub fn replay_decisions(&self, me: u8, last: usize) -> ReplayObs {
-        let mut out = ReplayObs {
-            players: vec![],
-            states: vec![],
-            hists: vec![],
-            actions: vec![],
-            offsets: vec![0],
-            chosen: vec![],
-        };
-        let mut g = match self.play_start() {
-            Some(g) => g,
-            None => return out,
-        };
-        let n = self.history.len();
-        // which history steps to encode: the last `last` decisions of other players
-        let mut keep = vec![false; n];
-        let mut k = 0;
-        for i in (0..n).rev() {
-            if k >= last {
+/// How a close decision is thought over in sampled worlds.
+#[derive(Clone, Copy, Debug)]
+pub struct Search {
+    /// Only if the second best move is at most so much worse for the network, in levels.
+    pub gap: f32,
+    /// Which moves are tried: so many, and none that the network thinks worse than the best by more than this.
+    pub moves: usize,
+    pub worst: f32,
+    /// At most so many worlds, duplicates counted.
+    pub worlds: usize,
+    /// How much the opinion of the network counts next to what happened in the worlds.
+    pub prior: f64,
+    /// By how many standard errors another move must be better to be played.
+    pub margin: f64,
+    /// Solve exactly from so many cards on.
+    pub leaf_cards: u32,
+    /// Judge the position after so many plays instead of playing to the end. 0: play on.
+    pub plies: u32,
+    /// How many of the last plays of the others are asked whether they fit a sampled world.
+    pub recall: usize,
+}
+
+impl Search {
+    /// The moves worth a comparison, the best first. `None` if there is nothing to compare.
+    pub fn candidates(&self, q: &[f32]) -> Option<Vec<usize>> {
+        let mut order: Vec<usize> = (0..q.len()).collect();
+        order.sort_by(|&a, &b| q[b].total_cmp(&q[a]));
+        let top = q[*order.first()?];
+        if order.len() < 2 || top - q[order[1]] > self.gap {
+            return None;
+        }
+        order.truncate(self.moves);
+        order.retain(|&i| top - q[i] <= self.worst);
+        (order.len() > 1).then_some(order)
+    }
+
+    /// Tries the candidates, of which the first is the one to beat, in one world after the other until the time is over.
+    /// `values` gives what the moves come to in a world, in levels, or `None` if that cannot be found out. The answer is
+    /// another move only if it is better by more than chance.
+    pub fn compare(&self, worlds: &[(Game, u32)], cands: &[usize], q: &[f32], deadline: f64, mut values: impl FnMut(&Game, &[usize]) -> Option<Vec<f32>>) -> Option<usize> {
+        // against the first candidate: weights, and sums of differences and of their squares
+        let (mut n, mut n2) = (0f64, 0f64);
+        let mut sums = vec![(0f64, 0f64); cands.len()];
+        for (world, times) in worlds {
+            if crate::clock::now_ms() > deadline {
                 break;
             }
-            if self.history[i].0 != me {
-                keep[i] = true;
-                k += 1;
+            let Some(results) = values(world, cands) else { continue };
+            let w = *times as f64;
+            n += w;
+            n2 += w * w;
+            for (s, v) in sums.iter_mut().zip(&results) {
+                let d = (v - results[0]) as f64;
+                *s = (s.0 + w * d, s.1 + w * d * d);
             }
         }
-        for (i, (p, m)) in self.history.iter().enumerate() {
-            if keep[i] {
-                let mv = g.legal_moves();
-                if mv.len() > 1 {
-                    let idx = mv
-                        .iter()
-                        .position(|x| x.kind == m.kind && x.key == m.key && x.cards == m.cards)
-                        .map(|x| x as u32)
-                        .unwrap_or(u32::MAX);
-                    let base_s = out.states.len();
-                    out.states.resize(base_s + STATE_DIM, 0);
-                    encode_state(&g, *p, &mut out.states[base_s..]);
-                    let base_h = out.hists.len();
-                    out.hists.resize(base_h + HIST_LEN * HIST_DIM, 0);
-                    encode_history(&g, *p, &mut out.hists[base_h..]);
-                    let base_a = out.actions.len();
-                    out.actions.resize(base_a + mv.len() * ACTION_DIM, 0);
-                    for (j, x) in mv.iter().enumerate() {
-                        let o = base_a + j * ACTION_DIM;
-                        encode_action(&g, *p, x, &mut out.actions[o..o + ACTION_DIM]);
-                    }
-                    let last_off = *out.offsets.last().unwrap();
-                    out.offsets.push(last_off + mv.len() as u32);
-                    out.players.push(*p);
-                    out.chosen.push(idx);
-                }
-            }
-            if g.current != *p || g.apply(m).is_err() {
-                break; // this world cannot reproduce the history
-            }
+        if n < 4.0 {
+            return None;
         }
-        out
-    }
-}
-
-/// A batch of games played forward until each one ends its round.
-pub struct Rollouts {
-    pub games: Vec<Game>,
-    pub done: Vec<bool>,
-    active: Vec<usize>,
-    moves: Vec<Vec<Move>>,
-}
-
-impl Rollouts {
-    pub fn new(games: Vec<Game>) -> Rollouts {
-        let n = games.len();
-        let done = games.iter().map(|g| g.phase == Phase::RoundOver || g.phase == Phase::MatchOver).collect();
-        Rollouts { games, done, active: vec![], moves: vec![vec![]; n] }
-    }
-
-    /// Features of all unfinished games: (indices, players, states, hists, actions, offsets).
-    pub fn observe(&mut self) -> (Vec<u32>, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u32>) {
-        self.active = (0..self.games.len()).filter(|&i| !self.done[i]).collect();
-        let n = self.active.len();
-        let mut idx = Vec::with_capacity(n);
-        let mut players = Vec::with_capacity(n);
-        let mut s = vec![0u8; n * STATE_DIM];
-        let mut h = vec![0u8; n * HIST_LEN * HIST_DIM];
-        let mut a: Vec<u8> = Vec::new();
-        let mut off = vec![0u32];
-        for (j, &i) in self.active.iter().enumerate() {
-            let g = &self.games[i];
-            let me = g.current;
-            let mv = g.legal_moves();
-            encode_state(g, me, &mut s[j * STATE_DIM..(j + 1) * STATE_DIM]);
-            encode_history(g, me, &mut h[j * HIST_LEN * HIST_DIM..(j + 1) * HIST_LEN * HIST_DIM]);
-            let base = a.len();
-            a.resize(base + mv.len() * ACTION_DIM, 0);
-            for (k, m) in mv.iter().enumerate() {
-                let o = base + k * ACTION_DIM;
-                encode_action(g, me, m, &mut a[o..o + ACTION_DIM]);
-            }
-            off.push(off[j] + mv.len() as u32);
-            idx.push(i as u32);
-            players.push(me);
-            self.moves[i] = mv;
-        }
-        (idx, players, s, h, a, off)
-    }
-
-    /// Apply one move per game returned by the last `observe`.
-    pub fn step(&mut self, choices: &[u32]) {
-        let active = std::mem::take(&mut self.active);
-        for (j, &i) in active.iter().enumerate() {
-            let mv = &self.moves[i];
-            if mv.is_empty() {
-                self.done[i] = true;
-                continue;
-            }
-            let c = (choices[j] as usize).min(mv.len() - 1);
-            let m = mv[c].clone();
-            let g = &mut self.games[i];
-            if g.apply(&m).is_err() {
-                self.done[i] = true;
-                continue;
-            }
-            if g.phase == Phase::RoundOver || g.phase == Phase::MatchOver {
-                self.done[i] = true;
-            }
-        }
-    }
-
-    /// Choices of the rule bot for the games returned by the last `observe`.
-    pub fn rule_choices(&self) -> Vec<u32> {
-        self.active
-            .iter()
-            .map(|&i| crate::bot::rule_choose(&self.games[i], &self.moves[i]) as u32)
-            .collect()
-    }
-
-    /// Score of finished games for `team` under `rules` (NaN for unfinished ones).
-    pub fn scores(&self, team: u8, rules: &ScoreRules) -> Vec<f32> {
-        (0..self.games.len())
-            .map(|i| if self.done[i] { self.games[i].round_score(team, rules) } else { f32::NAN })
-            .collect()
-    }
-
-    /// Current multiplier of every game.
-    pub fn multipliers(&self, rules: &ScoreRules) -> Vec<u32> {
-        self.games.iter().map(|g| rules.multiplier(&g.bombs)).collect()
-    }
-
-    /// Outcome of finished games for `team` (NaN for unfinished ones).
-    pub fn rewards(&self, team: u8) -> Vec<f32> {
-        (0..self.games.len())
-            .map(|i| if self.done[i] { self.games[i].round_reward(team) } else { f32::NAN })
-            .collect()
+        let mean = |k: usize| sums[k].0 / n;
+        // a little spread is assumed from the start, so that a few equal results are not taken for certainty
+        let error = |k: usize| ((sums[k].1 - sums[k].0 * sums[k].0 / n + 0.25).max(0.0) / n * n2).sqrt() / n;
+        let score = |k: usize| (1.0 - self.prior) * mean(k) + self.prior * (q[cands[k]] - q[cands[0]]) as f64;
+        let best = (1..cands.len()).max_by(|&a, &b| score(a).total_cmp(&score(b)))?;
+        (score(best) > 1e-9 && mean(best) > 1e-9 && mean(best) > self.margin * error(best)).then(|| cands[best])
     }
 }
 
@@ -727,38 +576,35 @@ mod tests {
             assert_eq!(r.current, g.current);
             assert_eq!(r.finished, g.finished);
             let me = g.current;
-            let obs = g.replay_decisions(me, 1000);
-            assert!(obs.chosen.iter().all(|&c| c != u32::MAX));
-            assert_eq!(obs.offsets.len(), obs.chosen.len() + 1);
-            // a sampled world replays the same history (its legal move sets differ)
+            // a sampled world replays the same history
             let w = g.determinize(me, &mut rng);
             let mut rw = w.play_start().unwrap();
             for (_, m) in w.history.clone() {
                 rw.apply(&m).unwrap();
             }
             assert_eq!(rw.hands, w.hands);
-            let ow = w.replay_decisions(me, 1000);
-            assert_eq!(ow.offsets.len(), ow.chosen.len() + 1);
         }
     }
 
     #[test]
-    fn weighted_determinize_keeps_counts_and_follows_beliefs() {
+    fn belief_determinize_keeps_counts_and_follows_beliefs() {
         let mut rng = Rng::new(17);
         let g = Game::new(4, Rules::default());
         let me = g.current;
-        // belief: the next player holds exactly what they really hold
-        let mut e = [[0f32; 54]; 3];
+        // belief: the others hold exactly what they really hold
+        let mut logits = vec![-20f32; HIDDEN_DIM];
         for r in 0..3usize {
             let q = (me as usize + r + 1) % 4;
             for t in 0..54 {
-                e[r][t] = g.hands[q][t] as f32;
+                for k in 0..g.hands[q][t] as usize {
+                    logits[(r * 54 + t) * 2 + k] = 20.0;
+                }
             }
         }
         let mut hits = 0u32;
         let mut total = 0u32;
         for _ in 0..20 {
-            let d = g.determinize_weighted(me, &e, 0.01, &mut rng);
+            let d = g.determinize_belief(me, &logits, &mut rng);
             assert_eq!(d.hands[me as usize], g.hands[me as usize]);
             for p in 0..4 {
                 assert_eq!(hand_count(&d.hands[p]), hand_count(&g.hands[p]));
@@ -803,7 +649,7 @@ mod tests {
             let me = g.current;
             let logits = vec![0.0f32; HIDDEN_DIM]; // neutral logits (p1 = 0.5, p2 = 0.5 -> clamped to p1)
             for _ in 0..15 {
-                let d = g.determinize_belief(me, &logits, 0.02, &mut rng);
+                let d = g.determinize_belief(me, &logits, &mut rng);
                 for p in 0..4 {
                     assert_eq!(hand_count(&d.hands[p]), hand_count(&g.hands[p]));
                 }
@@ -830,22 +676,5 @@ mod tests {
             return;
         }
         panic!("no tribute round tested");
-    }
-
-    #[test]
-    fn rollouts_finish() {
-        let games: Vec<Game> = (0..8).map(|s| Game::new(s, Rules::default())).collect();
-        let mut r = Rollouts::new(games);
-        let mut rng = Rng::new(1);
-        for _ in 0..2000 {
-            let (idx, _, _, _, _, off) = r.observe();
-            if idx.is_empty() {
-                break;
-            }
-            let ch: Vec<u32> = (0..idx.len()).map(|j| rng.below((off[j + 1] - off[j]) as u64) as u32).collect();
-            r.step(&ch);
-        }
-        assert!(r.done.iter().all(|&d| d));
-        assert!(r.rewards(0).iter().all(|x| x.abs() >= 1.0));
     }
 }
