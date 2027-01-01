@@ -1,6 +1,6 @@
 // Drive the actual extracted app on a disposable Windows CI runner.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -17,7 +17,8 @@ await new Promise((resolve) => reservation.listen(0, '127.0.0.1', resolve));
 const { port } = reservation.address();
 await new Promise((resolve) => reservation.close(resolve));
 const url = 'http://127.0.0.1:' + port;
-const app = spawn(exe, [], {
+const app = spawn(exe, ['--diagnostics'], {
+  stdio: ['ignore', 'inherit', 'inherit'],
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port, WEBVIEW2_USER_DATA_FOLDER: home },
 });
 try {
@@ -26,20 +27,13 @@ try {
   while (true) {
     if (app.exitCode !== null) throw Error('Guandan.exe exited with code ' + app.exitCode);
     if (Date.now() > end) {
-      // Surface native error dialogs from this process when the browser never starts.
-      execFileSync('powershell.exe', ['-NoProfile', '-Command', `
-        Add-Type -AssemblyName UIAutomationClient
-        $root = [Windows.Automation.AutomationElement]::RootElement
-        $id = [Windows.Automation.AutomationElement]::ProcessIdProperty
-        $process = [Windows.Automation.PropertyCondition]::new($id, ${app.pid})
-        $root.FindAll([Windows.Automation.TreeScope]::Descendants, $process) |
-          Select-Object -First 12 | ForEach-Object { $_.Current.Name }
-      `], { stdio: 'inherit', timeout: 15000 });
       throw Error('Guandan.exe did not create a WebView2 window');
     }
     try {
-      if ((await fetch(url + '/json/version')).ok) break;
-    } catch {}
+      const response = await fetch(url + '/json/version', { signal: AbortSignal.timeout(5000) });
+      if (response.ok) break;
+      throw Error('WebView2 status ' + response.status);
+    } catch (e) { if (Date.now() + 1500 >= end) console.error(e.message, e.cause?.code); }
     await pause(250);
   }
   const browser = await chromium.connectOverCDP(url, { timeout: 15_000 });

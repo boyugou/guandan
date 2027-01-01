@@ -23,12 +23,27 @@ internal sealed class Guandan : Form
     readonly WebView2 game = new WebView2();
     bool failed;
 
+    static readonly bool Diagnostics = Array.IndexOf(Environment.GetCommandLineArgs(), "--diagnostics") >= 0;
+
+    static void TraceLaunch(string message)
+    {
+        if (Diagnostics) Console.Error.WriteLine(message);
+    }
+
     [STAThread]
     static void Main()
     {
+        TraceLaunch("Guandan starting");
+        if (Diagnostics) Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new Guandan());
+        try { Application.Run(new Guandan()); }
+        catch (Exception error)
+        {
+            TraceLaunch(error.ToString());
+            if (!Diagnostics) throw;
+            Environment.ExitCode = 1;
+        }
     }
 
     Guandan()
@@ -49,6 +64,7 @@ internal sealed class Guandan : Form
 
     async void Start(object sender, EventArgs e)
     {
+        TraceLaunch("Window shown");
         string web = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "web");
         if (!File.Exists(Path.Combine(web, "index.html")))
         {
@@ -61,9 +77,11 @@ internal sealed class Guandan : Form
             string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Guandan", "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(null, data);
+            TraceLaunch("WebView2 " + env.BrowserVersionString);
             if (IsDisposed) return;
             await game.EnsureCoreWebView2Async(env);
             if (IsDisposed) return;
+            TraceLaunch("Browser ready");
             var page = game.CoreWebView2;
             page.SetVirtualHostNameToFolderMapping(Host, web, CoreWebView2HostResourceAccessKind.Deny);
             page.Settings.IsStatusBarEnabled = false;
@@ -82,6 +100,7 @@ internal sealed class Guandan : Form
             page.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
             page.NavigationCompleted += (_, args) =>
             {
+                TraceLaunch("Navigation " + args.WebErrorStatus);
                 if (!args.IsSuccess && args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
                     Failed(Zh ? "没有打开本机游戏文件。请重新解压压缩包。" :
                         "The local game could not load. Extract the complete ZIP again.");
@@ -100,6 +119,7 @@ internal sealed class Guandan : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
+            TraceLaunch("WebView2 runtime not found");
             var answer = MessageBox.Show(this, Zh ? "需要 Microsoft Edge WebView2 运行时。打开微软下载页？" :
                 "Guandan needs the Microsoft Edge WebView2 Runtime. Open the Microsoft download page?",
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
@@ -108,6 +128,7 @@ internal sealed class Guandan : Form
         }
         catch (Exception error)
         {
+            TraceLaunch(error.ToString());
             Failed((Zh ? "游戏未能启动。请检查 WebView2 是否已安装，并确认文件已完整解压。" :
                 "Could not start Guandan. Check WebView2 and extract all files from the ZIP.") +
                 Environment.NewLine + error.Message);
@@ -118,6 +139,7 @@ internal sealed class Guandan : Form
     {
         if (failed || IsDisposed || Disposing) return;
         failed = true;
+        TraceLaunch(text);
         BeginInvoke((Action)(() =>
         {
             MessageBox.Show(this, text, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
