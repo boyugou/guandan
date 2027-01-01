@@ -7,11 +7,12 @@ import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { coming } from '../arrive';
 import { Button } from './kit';
-import { BACK, missed, onWay, Place, type PlaceId } from './place';
+import { Field } from './plain';
+import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
 import { dressing, leave, prefer, prefs, session, sheet } from './state';
-import { insets, stage } from './stage';
+import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
 import { Wardrobe } from './wardrobe';
@@ -42,7 +43,7 @@ function Line() {
 
 export function App() {
   const { w, h, turned } = stage.value;
-  const u = Math.max(0.82, Math.min(1.8, w / 844, h / 390));
+  const u = unit({ w, h, turned });
   const s = session.value;
   const scene = s?.link.scene.value;
   const { sound, voice, music } = prefs.value;
@@ -58,7 +59,7 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, place, big } = prefs.value;
+  const { flat, drive, place, big } = prefs.value;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -142,11 +143,12 @@ export function App() {
     );
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
+  useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
       <div class="ground" ref={host} />
-      {on === false && <Place home={!s} />}
+      {on === false && <Field />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {sheet.value && <Settings />}

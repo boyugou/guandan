@@ -19,14 +19,17 @@ const wears = (page, look, what) => page.waitForFunction((look) => {
 }, look, { timeout: 8000 }).then(() => must(true, what), () => must(false, what));
 const shoot = async (page, name) => shots && (await page.waitForTimeout(1600), page.screenshot({ path: `${shots}/wardrobe-${name}.png` }));
 
-for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180, 820, false], [820, 1180, false], [844, 390, true], [390, 844, true]]) {
+for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180, 820, false], [820, 1180, false], [390, 844, false], [844, 390, true], [390, 844, true]]) {
   const size = `${width}x${height}${flat ? '-flat' : ''}`;
-  const page = await open(b, url, { viewport: { width, height }, prefs: { face: 1, flat } });
+  // a phone is touched: where a finger lands on something else, or cannot get, this fails
+  const hasTouch = Math.min(width, height) < 500;
+  const hit = (what) => (hasTouch ? what.tap() : what.click());
+  const page = await open(b, url, { viewport: { width, height }, hasTouch, prefs: { face: 1, flat } });
   await press(page, '设置');
-  await page.locator('.own-egg').last().click();
+  await hit(page.locator('.own-egg').last());
   await page.waitForSelector('.wardrobe');
   must((await page.locator('.rack').first().getByRole('radio').count()) === 8, `${size}: all eight are seen at once`);
-  await page.locator('.rack').first().getByRole('radio').nth(5).click();
+  await hit(page.locator('.rack').first().getByRole('radio').nth(5));
   must((await kept(page)).face === 5, `${size}: one tap chooses and keeps`);
   if (!flat) await wears(page, SETS[5], `${size}: the egg on the table wears it`);
   await shoot(page, size);
@@ -35,8 +38,8 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   if (!COMPOSE) must(!(await page.getByRole('tab').count()) && !(await page.evaluate((text) => document.body.textContent.includes(text), say('随手搭一个'))), `${size}: nothing of putting together can be seen`);
   else {
   // put together from parts: another hat, another shell whose voice comes along, and a small thing on and off again
-  const tab = (i) => page.getByRole('tab').nth(i).click();
-  const part = (id) => page.locator(`[data-part=${id}]`).click();
+  const tab = (i) => hit(page.getByRole('tab').nth(i));
+  const part = (id) => hit(page.locator(`[data-part=${id}]`));
   await tab(2);
   await part('h9');
   await tab(1);
@@ -50,13 +53,31 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   if (!flat) await wears(page, 's10h9b6n3', `${size}: and stands on the table`);
   for (const [i, name] of ['sets', 'shell', 'hat', 'base', 'small', 'voice'].entries()) {
     await tab(i);
-    const bad = await page.evaluate(() => [...document.querySelectorAll('.wardrobe .body img')].filter((x) => !x.getAttribute('src')).length + [...document.querySelectorAll('.wardrobe .body button, .wardrobe .tabs button')].filter((x) => x.scrollWidth > x.clientWidth + 1).length);
+    const bad = await page.evaluate(() => [...document.querySelectorAll('.wardrobe .body img')].filter((x) => !x.getAttribute('src')).length + [...document.querySelectorAll('.wardrobe .body, .wardrobe .body button, .wardrobe .tabs button')].filter((x) => x.scrollWidth > x.clientWidth + 1).length);
     must(!bad, `${size}: ${name}: every choice has its picture and room for its name`);
     await shoot(page, `${size}-${name}`);
   }
+  if (hasTouch && b.browserType().name() === 'chromium') {
+    // a finger drags the list of hats to its end
+    await tab(2);
+    const turned = await page.evaluate(() => !!document.querySelector('#stage.turned'));
+    const list = await page.evaluate(() => {
+      const x = [...document.querySelectorAll('.wardrobe .body, .wardrobe .body *')].find((e) => e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      if (!x) return null;
+      x.id = 'dragged';
+      const q = x.getBoundingClientRect();
+      return { x: q.left + q.width / 2, y: q.top + q.height / 2, far: x.scrollHeight };
+    });
+    if (list) await (await page.context().newCDPSession(page)).send('Input.synthesizeScrollGesture', { x: list.x, y: list.y, ...(turned ? { xDistance: list.far } : { yDistance: -list.far }), speed: 4000, gestureSourceType: 'touch' });
+    must(await page.evaluate(() => {
+      const q = document.querySelector('[data-part=h16]').getBoundingClientRect();
+      return document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest('[data-part=h16]');
+    }), `${size}: the last hat can be reached with a finger${list ? '' : ', without scrolling'}`);
+    await tab(5);
+  }
   await part('voice3');
   must((await kept(page)).face === 3, `${size}: another voice for the same egg`);
-  await page.locator('.wardrobe footer .button').first().click();
+  await hit(page.locator('.wardrobe footer .button').first());
   must((await kept(page)).look !== 's10h9b6n3', `${size}: a surprise is another egg`);
   }
   const out = await page.evaluate(async () => {
@@ -73,19 +94,21 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   await page.waitForSelector('.room');
   await page.waitForTimeout(900);
   // in the real place one touches the egg itself
-  if (flat) await page.locator('.seat.at0 .sitter').click();
+  if (flat) await hit(page.locator('.seat.at0 .sitter'));
   else {
     const [x, y] = await page.evaluate(() => {
       const { stage } = document.querySelector('canvas.world');
       const { head, foot } = JSON.parse(stage.told).eggs[0];
-      return [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2];
+      const [x, y] = [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2];
+      // the page lies on its side on a phone that is held upright
+      return document.querySelector('#stage.turned') ? [innerWidth - y, x] : [x, y];
     });
-    await page.mouse.click(x, y);
+    await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   }
   await page.waitForSelector('.wardrobe');
-  if (COMPOSE) await page.getByRole('tab').first().click();
-  await page.locator('.rack').first().getByRole('radio').nth(2).click();
-  await page.locator('.wardrobe footer .main').click();
+  if (COMPOSE) await hit(page.getByRole('tab').first());
+  await hit(page.locator('.rack').first().getByRole('radio').nth(2));
+  await hit(page.locator('.wardrobe footer .main'));
   await page.waitForSelector('.room');
   must((await kept(page)).face === 2, `${size}: chosen in the room as well`);
   if (!flat) await wears(page, SETS[2], `${size}: and seen at the table`);

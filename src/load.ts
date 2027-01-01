@@ -5,7 +5,6 @@ import netUrl from './nets/brain.bin?url';
 // Inline, because a page opened from a disk may not start a worker from a file.
 import BrainWorker from './table/brain?worker&inline';
 import { arrive } from './arrive';
-import { unpack } from './packed';
 
 /** Bytes of the network: a server that compresses tells another length, or none. */
 declare const __NET_SIZE__: number;

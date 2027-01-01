@@ -10,7 +10,7 @@ import { company } from './together';
 import { Ear, MicButton, speaks } from './voice';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
-import { gist } from './rules';
+import { gist, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
@@ -111,7 +111,7 @@ export function Room({ scene }: { scene: Scene }) {
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
         ) : <p class="offer">{t('等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。')}</p>}
-        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
+        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) && <b>{t('这桌不一样：{rules}', { rules: unusual(scene.settings) })}</b>}{gist(scene.settings, !table)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
         {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
         {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}

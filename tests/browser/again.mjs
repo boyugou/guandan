@@ -268,7 +268,9 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
+/** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
+const single = url.startsWith('file:');
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -284,17 +286,17 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
   must(second.every(([t, g], i) => t <= first[i][0] + 1 && g <= first[i][1] + 1), `nothing of a place stays behind: ${first.join(' ')} / ${second.join(' ')}`);
   await close(page);
 }
-{
+if (!single) {
   // a place that cannot be fetched: one stays where one is, hears of it, and can try again
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
   await page.route(/train[^/]*\.glb/, (r) => r.abort());
   await press(page, '设置');
   await press(page, '车上');
-  await page.waitForSelector('.where [role=status]');
+  await page.waitForSelector('.not-there');
   must((await stage(page, (s) => s.place)) === 'yard' && (await page.textContent('.where .on')).includes('院子'), 'without a connection one stays in the place one has');
   await page.unroute(/train[^/]*\.glb/);
   await press(page, '车上');
-  await page.waitForFunction(() => !document.querySelector('.where i, .where [role=status]') && document.querySelector('.where .on').textContent.includes('车上'));
+  await page.waitForFunction(() => !document.querySelector('.where i, .not-there') && document.querySelector('.where .on').textContent.includes('车上'));
   must((await stage(page, (s) => s.place)) === 'train', 'and can go there later');
   await shoot(page, 'places');
   await close(page);
@@ -346,11 +348,13 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
   await page.keyboard.press(' ');
   must(await page.waitForSelector('.counter', { timeout: 3000 }).catch(() => null), 'the blank presses the button that has the keys');
   // no connection when another place is wanted
-  await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
-  await press(page, '菜单');
-  await press(page, '湖边');
-  await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
-  must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
+  if (!single) {
+    await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
+    await press(page, '菜单');
+    await press(page, '湖边');
+    await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
+    must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
+  }
   for (let i = errors.length; i--; ) if (/Failed to load|cannot load|due to access control/i.test(errors[i])) errors.splice(i, 1);
   await close(page);
 }
@@ -379,7 +383,7 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
   must(await other.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.includes('接着上回打')), null, { timeout: 5000 }).catch(() => null), 'the front page in another tab knows of it');
   await close(page);
 }
-{
+if (!single) {
   // a download that stands still
   const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
   await context.route(/\.glb/, () => {});
@@ -433,6 +437,27 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await close(page);
 }
 {
+  // a picture in which nothing moves is not drawn sixty times a second, and the choice of what it may cost does something
+  const page = await table({ deviceScaleFactor: 3, pace: 1 });
+  await mine(page);
+  await page.waitForTimeout(3000);
+  const calm = await stage(page, (s) => new Promise((ok) => {
+    const { render } = s.renderer;
+    let n = 0;
+    s.renderer.render = function (...a) { n++; return render.apply(this, a); };
+    setTimeout(() => ((s.renderer.render = render), ok(n / 2)), 2000);
+  }));
+  must(calm > 1 && calm < 32, 'at rest few pictures are drawn');
+  const wide = () => stage(page, (s) => s.canvas.width);
+  const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
+  await press(page, '菜单');
+  const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
+  must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
+  await choose('自动');
+  await shoot(page, 'picture');
+  await close(page);
+}
+{
   // what sends the link lies beside the disc that begins the match, never under it
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
   for (const [width, height] of [[568, 320], [844, 390], [390, 844], [1180, 820]]) for (const lang of ['zh', 'en']) {
@@ -452,6 +477,62 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     await close(page);
   }
   for (const x of brokers) await x.close();
+}
+{
+  // what moves is drawn at every turn of the screen, also when nobody has touched anything for a minute
+  const page = await table({ pace: 1 });
+  await mine(page);
+  await page.waitForTimeout(3000);
+  const seen = await stage(page, async (s) => {
+    // the clock is ours: sixty turns a second, however busy the machine is
+    s.next = () => {};
+    clearTimeout(s.sleep);
+    cancelAnimationFrame(s.asked);
+    s.renderer.render = () => void n++;
+    let n = 0, ms = s.last;
+    const run = (seconds) => {
+      n = 0;
+      for (let i = 0; i < seconds * 60; i++) s.frame((ms += 1000 / 60));
+      return Math.round(n / seconds);
+    };
+    const rest = () => {
+      s.eggs.forEach((e) => ((e.mood = 'calm'), (e.felt = e.way = null)));
+      run(70);
+      return run(2);
+    };
+    const out = { still: [rest()] };
+    const after = (name, seconds, f) => {
+      rest();
+      f();
+      run(0.1);
+      out[name] = run(seconds);
+    };
+    s.path.stand([2, 4]);
+    after('the small eggs', 0.3, () => s.path.hop(0, 3, 0.4, 2.6, () => {}));
+    after('the light that goes over', 0.2, () => s.lamp.light(-25, -6, 9, 7));
+    after('the light that goes out', 0.15, () => (s.lamp.shown = false));
+    after('what is planned', 0.5, () => s.later(0.8, () => {}));
+    after('paper from above', 1, () => s.burst.rain(10));
+    after('the light before a bomb', 0.3, () => (s.hush = { now: 0, to: 1, until: s.clock + 0.5 }));
+    after('an egg on its way', 0.6, () => s.eggs[1].go(3, 3, 0));
+    after('an egg that starts', 0.6, () => s.eggs[1].feel('startled', 1));
+    after('an egg that falls', 0.3, () => s.eggs[1].drop(16));
+    after('a seed', 0.15, () => s.world.jolt(1));
+    rest();
+    s.speaking = new Set([2]);
+    out.half = { 'an egg that speaks': run(2) };
+    s.speaking = new Set();
+    for (const place of ['train', 'stove']) {
+      await s.enter(place).catch(() => {});
+      if (s.place === place) rest(), (out.half[place] = run(2));
+    }
+    return out;
+  });
+  const { still, half, ...full } = seen;
+  must(still[0] <= 11, `left alone it is drawn ${still[0]} times a second`);
+  for (const [what, n] of Object.entries(full)) must(n >= 57, `${what}: ${n} pictures a second`);
+  for (const [what, n] of Object.entries(half)) must(n >= 29, `${what}: ${n} pictures a second, also when left alone`);
+  await close(page);
 }
 done('what was wrong once');
 await b.close();

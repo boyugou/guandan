@@ -96,7 +96,7 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 
 `node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 
-**A room on the web from the iPhone app in the simulator**: opened over the public brokers, a guest in Chromium on the same Mac was in after 1.9 s and had a direct connection half a second later.
+**A room on the web from the iPhone app in the simulator**: opened over the public brokers, two guests in Chromium on the same Mac were in after 1.7 s and had a direct connection within 0.3 s more. One of them spoke: the other one heard it through the app, and the app showed who it was.
 
 Never tried:
 
