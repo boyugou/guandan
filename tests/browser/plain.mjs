@@ -46,7 +46,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   }
   await mine();
   await page.waitForTimeout(1500);
-  await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.player .pass', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
   const still = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty));
   say(!still.length, `moves while one thinks: ${still}`);
   // every card, where it can be seen
@@ -67,6 +67,27 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     await page.waitForTimeout(260);
   }
   say(!missed, `${missed} of ${ids.length} cards were not hit`);
+  // one plays while the panel to talk is open, and a tap beside it takes no card out of the hand
+  await page.mouse.click(...await on(ids[0]));
+  await page.locator('.talk-button').click();
+  await page.waitForTimeout(500);
+  await clear('while one talks', '.talk', '.acts button', '.hand .card.chosen');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plain-talk-${width}x${height}.png` });
+  await page.mouse.click(...(width > height ? [4, height * 0.45] : [width * 0.55, 4]));
+  await page.waitForTimeout(100);
+  say(!(await page.locator('.talk').count()), 'a tap beside the panel does not close it');
+  say((await chosen()).join() === `${ids[0]}`, 'a tap beside the panel gives up the chosen card');
+  await page.locator('.talk-button').click();
+  await page.waitForTimeout(400);
+  const before = await page.locator('.hand .card').count();
+  // the hint chooses cards, or advises to pass; what is ready is played
+  const answer = async () => (await page.locator('.hand .card').count()) < before || (await page.locator('.playing .note').count()) > 0;
+  for (let i = 0; i < 3 && !(await answer()); i++) {
+    const ready = page.locator('.playing .button.main:not(.weak):not(:disabled)');
+    await ((await ready.count()) ? ready.first() : page.locator('.playing .button', { hasText: '提示' })).click({ timeout: 2000 });
+    await page.waitForTimeout(300);
+  }
+  say(await answer(), 'nothing can be played from the open panel');
   // one's own play flies from the hand into the middle
   let flew = 0;
   for (let i = 0; i < 400 && !flew; i++) {

@@ -17,7 +17,7 @@ import './talk.css';
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
 
-export function Talk({ scene, onSay, onClose }: { scene: Scene; onSay: (n: number) => void; onClose: () => void }) {
+export function Talk({ scene, low, onSay, onClose }: { scene: Scene; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
   const list = useSignal(false);
   const people = others(scene);
   useEffect(() => {
@@ -26,7 +26,7 @@ export function Talk({ scene, onSay, onClose }: { scene: Scene; onSay: (n: numbe
     return () => removeEventListener('pointerdown', away);
   }, []);
   return (
-    <div class={`talk ${people.length ? 'with-people' : ''}`}>
+    <div class={`talk ${people.length ? 'with-people' : ''} ${low ? 'low' : ''}`}>
       {people.length > 0 && (
         <div class="own-words">
           {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('写一句…')}</button> : <p>{t('房主关掉了打字')}</p>}
