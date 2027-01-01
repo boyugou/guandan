@@ -11,7 +11,10 @@ const at = (path) => new URL('../' + path, import.meta.url);
 
 /** What the first match does without. It is fetched when somebody wants it, or when everything else is there. */
 const worn = needed();
-const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(places|world)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
+const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(places|world|air)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
+
+/** Five megabytes each: a place is fetched when it is chosen. */
+const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(?!words)/.test(f));
 
 /** The egg of the loading screen is in the page itself, so that it is there at once. @returns {import('vite').Plugin} */
 export const veil = () => ({
@@ -47,10 +50,11 @@ export const web = () => ({
     const built = Object.keys(bundle).filter((id) => id.startsWith('assets/')).sort();
     const files = [...small, ...built.filter((id) => !later(bundle[id])), './'];
     const rest = built.filter((id) => later(bundle[id]));
+    const places = rest.filter((id) => asked(bundle[id]));
     const { code } = await transformWithOxc(readFileSync(at('src/sw.ts'), 'utf8'), 'sw.ts', { target: 'es2020' });
-    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(rest.join()).update(code);
+    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(rest.join()).update(places.join()).update(code);
     for (const f of small) hash.update(readFileSync(at('public/' + f)));
     const version = hash.digest('hex').slice(0, 10);
-    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)},LATER=${JSON.stringify(rest)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)},LATER=${JSON.stringify(rest)},ASKED=${JSON.stringify(places)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
   },
 });

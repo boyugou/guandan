@@ -88,7 +88,7 @@ it('does nothing, quietly, where there is no sound', async () => {
   a.play('bomb');
   a.say(3, PASS);
   a.prepare([0, 1, 2, 3]);
-  a.ambience(true);
+  a.ambience('lake');
   a.music(true);
   a.music(false);
 });
