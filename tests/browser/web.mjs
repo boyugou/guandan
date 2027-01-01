@@ -690,6 +690,46 @@ const T = {
     say((await scene(b)).me === seat, 'and sits where they sat');
     await r.close();
   },
+  /** A whole match of four rounds with a guest, then another: one touch and not waiting, with seats and rules as they were. */
+  async rematch() {
+    const r = await room();
+    for (const text of ['设置', '全桌一样', '短场']) await press(r.host, text);
+    await press(r.host, '关闭');
+    const b = await r.join('小丁丁');
+    await press(b, '', '.seat.at1 .sitter');
+    const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
+    await r.begin();
+    const look = async () => (await scene(b)).look;
+    const begun = (round) => until(async () => { const k = await look(); return k.round === round && k.phase < 2 && !(await over(r.host)) && !(await over(b)); }, `round ${round} begins`);
+    for (let n = 1; ; n++) {
+      await play(r.people);
+      const { phase, round } = await look();
+      if (phase === 3) { say(round >= 4, `the match is over after round ${round}`); break; }
+      if (n > 12) throw new Error('the match does not end');
+      await press(r.host, '下一副');
+      await press(r.host, '不等了，开打');
+      await begun(round + 1);
+    }
+    await press(r.host, '再来一场');
+    await sees(r.host, '等 小丁丁');
+    await sees(b, '阿庄在等你');
+    if (SHOTS) await pause(2500);
+    await shot(r.host, 'rematch-wait');
+    await press(r.host, '不等了，开打');
+    await begun(1);
+    say((await scene(b)).me === seat, 'another match: the guest has the same seat');
+    say((await kept(r)).settings.rules.rounds === 4, 'and the same rules hold');
+    // whoever goes after a round is named, and keeps the place they came in at
+    await play(r.people);
+    const order = () => r.host.page.evaluate(() => document.querySelector('.verdict .order').textContent);
+    const was = await order();
+    await press(b, '菜单');
+    await press(b, '离开');
+    await sees(r.host, '小丁丁走了，');
+    const now = await order();
+    say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
+    await r.close();
+  },
   /** A room was open once; a match against robots after that is nobody else's business. */
   async once() {
     const r = await room();
