@@ -6,8 +6,8 @@ import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
-import { stage as size } from './stage';
 import { Climax, Gone, Opening } from './climax';
+import { stage as size } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
@@ -207,9 +207,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
         // the partner has no room over the head, but where the winners stand in front
         const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
-        // on a small screen the buttons reach as far as that name: it goes to the other side
+        // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
         const before = beside && tight;
-        const [fx, fy] = !beside ? at.eggs[i].head : before ? [2 * at.eggs[i].head[0] - at.eggs[i].side[0], at.eggs[i].side[1]] : at.eggs[i].side;
+        const egg = at.eggs[i];
+        const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
