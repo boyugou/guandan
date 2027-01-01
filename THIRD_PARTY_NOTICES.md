@@ -12,3 +12,9 @@
 
 - 来源：<https://github.com/preactjs/preact>、<https://github.com/preactjs/signals>
 - 许可：MIT，全文在 [licenses/preact.txt](licenses/preact.txt)
+
+## Noto Serif SC（思源宋体）
+
+- 来源：<https://github.com/google/fonts/tree/main/ofl/notoserifsc>
+- 许可：SIL Open Font License 1.1，版权声明和全文在 [licenses/noto-serif-sc.txt](licenses/noto-serif-sc.txt)
+- 用了什么：`src/assets/fonts/` 和 `site/fonts/` 里的字体是它的子集，只留用到的字，改名为 GD Display 和 GD Index；GD Index 的数字改成一样宽
