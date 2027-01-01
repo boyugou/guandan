@@ -5,7 +5,7 @@ App Store Connect › App 审核信息 › 备注，最多 4000 字节。不需�
 ```text
 Guandan (掼蛋) is a traditional Chinese card game for four players in two teams, played with two decks. There is no account, nothing to buy and no advertising. There is no gambling: no bets, no chips and no virtual currency. The interface is in Chinese.
 
-A GAME ALONE. Choose 和机器人打. Three robots sit down with you. Tap cards to select them, then 出牌 to play or 不要 to pass. 提示 selects a move for you. Everything runs on the device, without a connection.
+A GAME ALONE. Choose 和机器人打. Three robots sit down with you. Tap cards to select them, then 出牌 to play or 不出 to pass. 提示 selects a move for you. Everything runs on the device, without a connection.
 
 A ROOM ON THE LOCAL NETWORK. No second Apple device is needed, a browser will do:
 1. Connect this device and a computer or phone to the same Wi-Fi. (A network that isolates its clients, as many guest networks do, will not work. The Personal Hotspot of the iPhone will.)
