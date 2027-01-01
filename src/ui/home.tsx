@@ -4,15 +4,16 @@ import { t } from '../lang';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/card';
 import { arrived } from '../table/thinker';
-import { Avatar, Button, IconButton } from './kit';
+import { Button, IconButton } from './kit';
 import { live } from './live';
-import { callRobots, canHost, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone } from './state';
+import { callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
+import { OwnEgg } from './wardrobe';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
-  const { name, face } = prefs.value;
+  const { name } = prefs.value;
   return (
     <div class="name-field">
-      <button type="button" aria-label={t('换一枚蛋')} onClick={() => prefer({ face: (face + 1) % 8 })}><Avatar who={{ kind: 'person', name: name || t('我'), face, here: true, host: false, auto: false }} /></button>
+      <OwnEgg />
       <input value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={() => prefer({ name: cleanName(prefs.value.name) })}
@@ -31,9 +32,13 @@ export function Home() {
   const stage = live.value;
   const cells = [CELL.start, ...(s ? [CELL.goOn] : []), ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
   const key = cells.join();
+  const going = useRef(false);
   const pick = (cell: number) => {
+    // a second press while the card still flies would begin a second match beside the first
+    if (going.current) return;
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
+    going.current = true;
     if (stage) stage.throwMenu(cell);
     const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: openRoom, [CELL.rules]: () => sitAlone(false) }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);
@@ -85,7 +90,7 @@ export function Guest() {
   return (
     <main class="home guest">
       <h1 class="sr">{t('掼蛋')}</h1>
-      <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button></div>
+      <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
   );
 }

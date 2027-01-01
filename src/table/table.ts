@@ -1,9 +1,12 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, RULES, type Engine, type Game, type Move, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from '../engine/engine';
 import { zh } from '../lang';
+import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
+import { badge, cleanWords, maySpeak } from './say';
+import { recalled, settle } from './settings';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -17,6 +20,7 @@ interface Person {
   key: string;
   name: string;
   face: number;
+  look?: string;
   host: boolean;
   port: Port | null;
   auto: boolean;
@@ -24,14 +28,15 @@ interface Person {
   slept: number;
   /** The others have waited for them since their line broke; from then on a robot plays without delay. */
   missed: boolean;
-  said: number;
+  /** When they spoke lately. */
+  said: number[];
 }
 type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null };
 
 export interface Saved {
   v: 1;
   settings: Settings;
-  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; host: boolean } }[];
+  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean } }[];
   game: string | null;
 }
 
@@ -111,12 +116,12 @@ export class Table {
         if (ask.v !== 1) return port({ at: 'no', why: 'version' });
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
-        me = this.hello(port, ask.key, ask.name, ask.face, host);
+        me = this.hello(port, ask.key, ask.name, ask, host);
       } else if (me?.port === port) this.hear(me, ask);
     };
   }
 
-  private hello(port: Port, key: string, name: string, face: number, host: boolean): Person | null {
+  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean): Person | null {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
@@ -126,7 +131,7 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, said: 0 };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, said: [] };
       this.sat.delete(key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
@@ -136,7 +141,7 @@ export class Table {
     p.port = port;
     p.missed = false;
     p.name = cleanName(name) || GUEST;
-    p.face = face;
+    Object.assign(p, { face, look });
     this.onroom();
     this.tell();
     this.stir(this.seatOf(p));
@@ -203,10 +208,14 @@ export class Table {
         this.tell();
         return this.stir(seat);
       case 'say': {
-        const now = Date.now();
-        if (now - p.said < 900) return;
-        p.said = now;
-        for (const q of this.people.values()) q.port?.({ at: 'say', seat, what: ask.what });
+        if (maySpeak(p.said, Date.now())) for (const q of this.people.values()) q.port?.({ at: 'say', seat, what: ask.what });
+        return;
+      }
+      case 'write': {
+        const text = cleanWords(ask.text);
+        if (!this.settings.chat || !text) return;
+        if (!maySpeak(p.said, Date.now())) return p.port?.({ at: 'no', why: 'slow' });
+        for (const q of this.people.values()) q.port?.({ at: 'write', seat, text });
         return;
       }
       case 'bye':
@@ -258,8 +267,8 @@ export class Table {
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
-    // rules are fixed while a match goes on
-    this.settings = this.game ? { ...settings, rules: this.settings.rules } : settings;
+    // rules are fixed while a match goes on, and what may be looked up is one of them
+    this.settings = this.game ? { ...settings, rules: this.settings.rules, recall: this.settings.recall } : settings;
     this.onroom();
     this.go();
     this.tell();
@@ -401,17 +410,19 @@ export class Table {
   // ---- what everybody sees ----
 
   sitters(): Scene['seats'] {
-    // no two alike; people choose before robots
-    const taken = new Set<number>();
+    // people look as they like; no robot looks like anybody else
+    const taken = new Set(this.chairs.flatMap(({ person }) => (person ? near(person) : [])));
     const take = (wish: number) => {
       let face = wish % NAMES.length;
       while (taken.has(face)) face = (face + 1) % NAMES.length;
       taken.add(face);
       return face;
     };
-    const people = this.chairs.map(({ person }) => person && take(person.face));
+    const named = (p: Person) => (p.host && p.name === ME && this.people.size > 1 ? HOST : p.name);
+    // two whom one could not tell apart get a number
+    const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: person.host && person.name === ME && this.people.size > 1 ? HOST : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
@@ -429,7 +440,7 @@ export class Table {
           settings: this.settings,
           me,
           host: p.host,
-          look: this.game && me !== null ? this.game.look(me) : null,
+          look: this.game && me !== null ? recalled(this.game.look(me), this.settings.recall) : null,
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
@@ -447,7 +458,7 @@ export class Table {
     return {
       v: 1,
       settings: this.settings,
-      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, host: p.host } }) })),
+      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host } }) })),
       game: this.game && text(this.game.save()),
     };
   }
@@ -456,7 +467,7 @@ export class Table {
   static restore(saved: Saved, engine: Engine, thinker: Thinker, pace: Pace = PACE): Table | null {
     try {
       if (saved.v !== 1 || saved.chairs.length !== 4) return null;
-      const settings: Settings = { clock: saved.settings?.clock ?? 0, rules: { ...RULES, ...saved.settings?.rules } };
+      const settings = settle(saved.settings);
       const t = new Table(engine, thinker, settings, saved.chairs.map((c) => c.robot) as [Level, Level, Level, Level], pace);
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
@@ -465,7 +476,7 @@ export class Table {
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
         if (!c.person) return;
-        const p: Person = { ...c.person, port: null, auto: false, slept: 0, missed: false, said: 0 };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), port: null, auto: false, slept: 0, missed: false, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

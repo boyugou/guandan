@@ -1,6 +1,7 @@
 // Keeps the web edition for times without a connection, and tells when there is a new version of it. Importing this is
 // enough. The apps and the single file have everything with them, and guests on the local network come over plain http.
 import { signal, type Signal } from '@preact/signals';
+import { lang } from './lang';
 
 /** Changes to the new version, which loads the page again. null while there is none. */
 export const update: Signal<(() => void) | null> = signal(null);
@@ -22,7 +23,7 @@ async function keep() {
   reg.addEventListener('updatefound', look);
   look();
   // What the first match did without comes when it is quiet.
-  void here.ready.then(({ active }) => setTimeout(() => active?.postMessage('rest'), 20_000));
+  void here.ready.then(({ active }) => setTimeout(() => active?.postMessage({ rest: lang.peek() }), 20_000));
   // An installed game can stay open for days.
   let asked = Date.now();
   document.addEventListener('visibilitychange', () => {

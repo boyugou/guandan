@@ -1,5 +1,6 @@
 // The faces of the deck: two inks on ivory, and the yolk, a third ink that only
 // the wild cards get. Writes src/assets/world/faces.webp, 10 × 8 cells of 384 × 556.
+//   node art/faces.mjs --lang en      only the cells with words, into words-en.webp; the order is WORDED in src/scene/faces.ts
 //   node art/faces.mjs [--only 1,2,3] [--svg dir] [--png dir] [--fast]
 // art/faces/glyphs.json holds outlines taken from Oswald and Smiley Sans (both OFL).
 import { execFile, execFileSync } from 'node:child_process'
@@ -9,14 +10,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { ace, number, W, H, INK, RED, PAPER, put, index } from './faces/parts.mjs'
+import { ace, number, LANG, W, H, INK, RED, PAPER, put, index } from './faces/parts.mjs'
 import { court } from './faces/court.mjs'
 import { joker } from './faces/jokers.mjs'
 import { menu, title } from './faces/menu.mjs'
 import { wild } from './faces/wild.mjs'
 
 const art = dirname(fileURLToPath(import.meta.url))
-const COLS = 10, ROWS = 8
+const [COLS, ROWS] = LANG ? [8, 3] : [10, 8]
+const WORDED = [52, 53, ...Array.from({ length: 21 }, (_, i) => 55 + i)]
 
 function card(t) {
   const rank = t >> 2, suit = t & 3
@@ -78,7 +80,7 @@ async function print(i) {
 }
 
 const only = arg('--only')
-const todo = only ? only.split(',').map(Number) : Array.from({ length: COLS * ROWS }, (_, i) => i)
+const todo = only ? only.split(',').map(Number) : LANG ? WORDED : Array.from({ length: COLS * ROWS }, (_, i) => i)
 const queue = [...todo]
 await Promise.all(Array.from({ length: Math.min(8, cpus().length) }, async () => {
   while (queue.length) await print(queue.shift())
@@ -93,6 +95,6 @@ if (!only) {
   const world = join(art, '..', 'src', 'assets', 'world')
   mkdirSync(world, { recursive: true })
   execFileSync('magick', ['montage', ...todo.map(i => f(`${i}.png`)), '-tile', `${COLS}x${ROWS}`, '-geometry', `${W}x${H}+0+0`, '-depth', '8', f('all.png')])
-  execFileSync('cwebp', ['-quiet', '-q', '93', '-m', '6', '-sharp_yuv', f('all.png'), '-o', join(world, 'faces.webp')])
+  execFileSync('cwebp', ['-quiet', '-q', '93', '-m', '6', '-sharp_yuv', f('all.png'), '-o', join(world, LANG ? `words-${LANG}.webp` : 'faces.webp')])
 }
 rmSync(dir, { recursive: true })

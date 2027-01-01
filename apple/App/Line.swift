@@ -35,7 +35,9 @@ final class Line {
   func start() {
     peer.stateUpdateHandler = { [weak self] state in
       switch state {
-      case .ready: self?.read()
+      case .ready:
+        guard let self, self.room.welcomes(self.peer) else { return self?.end(force: true) ?? () }
+        self.read()
       case .failed, .waiting, .cancelled: self?.end()
       default: break
       }
@@ -128,7 +130,7 @@ final class Line {
   private func here(_ head: [String: String]) -> String? {
     guard let host = head["host"]?.lowercased(), host.range(of: #"^[a-z0-9.-]+(:\d{1,5})?$"#, options: .regularExpression) != nil else { return nil }
     let name = host.split(separator: ":")[0]
-    if let address = IPv4Address(String(name)) { return Lan.near(address) ? host : nil }
+    if let address = IPv4Address(String(name)) { return Lan.near(address) || Lan.tail(address) ? host : nil }
     return name.hasSuffix(".local") || !name.contains(".") ? host : nil
   }
 

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, music, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
+import { company, lookOf } from '../looks';
 import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
+import { coming } from '../arrive';
 import { Button } from './kit';
 import { BACK, Place } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { leave, prefs, session, sheet } from './state';
+import { dressing, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
+import { writing } from './said';
+import { Writer } from './talk';
+import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次会慢一点。')],
@@ -23,7 +28,10 @@ function Line() {
   const s = session.value!;
   const state = s.link.state.value;
   if (state === 'open') return null;
-  const [title, text] = LOST[state];
+  const why = s.link.trouble?.value;
+  const [title, plain] = LOST[state];
+  // in a room on the web it can be said what one is waiting for
+  const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
   const out = state !== 'joining' && state !== 'lost';
   return (
     <div class="shade line" role="alertdialog" aria-label={title}>
@@ -52,6 +60,7 @@ export function App() {
   }, []);
   const host = useRef<HTMLDivElement>(null);
   const { flat, place, big } = prefs.value;
+  const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
   const lostAt = useRef(0);
@@ -59,8 +68,20 @@ export function App() {
     if (flat) return void (live.value = false);
     let gone = false;
     live.value = null;
-    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place)).then(
+    // where the download stands still for half a minute, one plays in the plain picture rather than not at all
+    let [came, quiet] = [coming(), 0];
+    const watch = setInterval(() => {
+      const now = coming();
+      quiet = now === null || now !== came || document.hidden ? 0 : quiet + 1;
+      came = now;
+      if (quiet < 30) return;
+      clearInterval(watch);
+      gone = true;
+      live.value = false;
+    }, 1000);
+    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
       (made) => {
+        clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = () => {
@@ -82,17 +103,21 @@ export function App() {
         live.value = made;
       },
       (e) => {
+        clearInterval(watch);
         console.warn(e);
-        live.value = false;
+        if (!gone) live.value = false;
       },
     );
     return () => {
+      clearInterval(watch);
       gone = true;
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
   }, [flat, lost]);
   const on = live.value;
-  const view = !s ? 'home' : scene?.look ? 'table' : 'room';
+  // when the cards are dealt there is no more time for that
+  const dress = dressing.value && !scene?.look;
+  const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
   useEffect(() => {
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
     insets.value = px('left') + px('right');
@@ -100,15 +125,22 @@ export function App() {
     on.turned = turned;
     on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
   }, [on, w, h, turned]);
+  useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
-  useEffect(() => void (on && on.enter(place)), [on, place]);
+  useEffect(() => void (on && on.dress(look)), [on, view, look]);
+  const placed = useRef(place);
+  useEffect(() => {
+    // without a connection one stays where one is
+    if (on) on.enter(place).then(() => (placed.current = place), () => prefs.peek().place === place && prefer({ place: placed.current }));
+  }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
-  useEffect(() => void (on && scene && !scene.look && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene]);
+  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
     <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Place home={!s} />}
-      {!s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {s && scene && writing.value && <Writer scene={scene} />}
       {s && <Line />}
       {sheet.value && <Settings />}
     </div>

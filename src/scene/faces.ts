@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { arrive } from '../arrive';
+import type { Lang } from '../lang';
 import { CELL, COLS, ROWS } from './card';
 
 const files = import.meta.glob<string>('../assets/world/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -65,7 +66,27 @@ function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
   return c;
 }
 
-export async function faces(size: number): Promise<THREE.Texture> {
+/** The cells with words on them, in the order of the pictures `words-en.webp` and so on, eight in a row. art/faces.mjs prints both. */
+const WORDED = [52, 53, ...Array.from({ length: 21 }, (_, i) => 55 + i)];
+
+/** The faces with the words of another language laid over the Chinese ones. Without a picture of its own it keeps those. */
+async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, which: (cell: number) => boolean) {
+  const url = picture(`words-${lang}`);
+  if (!url) return image;
+  const words = new Image();
+  words.src = url;
+  await words.decode();
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [image.width, image.height];
+  const g = c.getContext('2d')!;
+  g.drawImage(image, 0, 0);
+  const [w, h] = [words.width / 8, words.height / 3];
+  const [W, H] = [c.width / COLS, c.height / ROWS];
+  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 8) * w, Math.floor(i / 8) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
+  return c;
+}
+
+export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THREE.Texture> {
   arrive('stage');
   const url = picture('faces');
   let image: HTMLCanvasElement | HTMLImageElement;
@@ -78,7 +99,10 @@ export async function faces(size: number): Promise<THREE.Texture> {
     await Promise.all([document.fonts.load('78px "GD Index"', 'Q'), document.fonts.load('62px "GD Display"', '掼')]);
     image = draw();
   }
-  image = shrink(image, size);
+  // no connection: then the Chinese faces do
+  const plain = shrink(image, size);
+  const joker = (cell: number) => cell === 52 || cell === 53;
+  image = await worded(plain, lang, (c) => !joker(c)).then((i) => worded(i, jokers, joker)).catch(() => plain);
   const t = new THREE.Texture(image);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

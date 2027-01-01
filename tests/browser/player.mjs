@@ -1,12 +1,17 @@
 // Plays the game the way a person does: it looks at the page and clicks on it. Shared by the browser tests.
 import playwright from 'playwright-core';
+import { en } from '../../src/lang/en.ts';
+
+/** What a button says in the language of the page: the tests know them by the Chinese. LOCALE=en-US runs them in English. */
+export const locale = process.env.LOCALE ?? 'zh-CN';
+export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entries(en).find(([zh]) => zh.includes(text))[1] : text);
 
 export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
 export async function open(where, url, { pace = 0.02, prefs = {}, ...options } = {}) {
-  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale: 'zh-CN', ...options });
+  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, ...options });
   await context.addInitScript((prefs) => {
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
   }, { tempo: pace, ...prefs });
@@ -22,48 +27,80 @@ export async function open(where, url, { pace = 0.02, prefs = {}, ...options } =
 /** Nobody can touch anything before the loading screen has gone. */
 export const ready = (page) => page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
 
-/** What there is to do on the page right now, and does it. Returns what it did. */
-export async function act(page) {
-  return page.evaluate(async () => {
+/** Presses with a real mouse what is seen at a point of the stage, which lies on its side on a phone held upright. */
+const at = (page, x, y) => page.evaluate(([x, y]) => (document.querySelector('.turned') ? [innerWidth - y, x] : [x, y]), [x, y]).then(([x, y]) => page.mouse.click(x, y));
+
+/**
+ * What there is to do on the page right now, and does it with the mouse. Returns what it did; null where there is nothing
+ * to do, or where it cannot be touched yet: cards still fly, a disc still grows, something lies over it.
+ * With `next` false it leaves the end of a round alone, also when the round ends just before it looks.
+ */
+export async function act(page, { next: goOn = true } = {}) {
+  const todo = await page.evaluate(([en, goOn]) => {
     const $ = (q) => document.querySelector(q);
-    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === text && !b.disabled);
-    const tap = (el) => {
-      // in the picture with three dimensions the cards are on the page for the keyboard only
-      if (el.closest('.unseen')) return el.click();
+    const stage = $('canvas.world')?.stage;
+    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === (en?.[text] ?? text) && !b.disabled);
+    /** The middle of it on the page, if that is what a finger would touch there. */
+    const seen = (el, x = 0.5, y = 0.5) => {
       const r = el.getBoundingClientRect();
-      const at = { clientX: r.left + r.width * 0.2, clientY: r.top + 6, bubbles: true, pointerId: 1, button: 0 };
-      el.dispatchEvent(new PointerEvent('pointerdown', at));
-      el.dispatchEvent(new PointerEvent('pointerup', at));
+      const p = [r.left + r.width * x, r.top + r.height * y];
+      return el.contains(document.elementFromPoint(...p)) ? { p } : null;
     };
-    if ($('.sheet.over, .finale.match')) return 'match over';
+    const onStage = (q) => {
+      if (!q) return null;
+      const p = $('.turned') ? [innerWidth - q[1], q[0]] : q;
+      return document.elementFromPoint(...p) === stage.canvas ? { q } : null;
+    };
+    /** The disc in the real place, the button in the plain picture. */
+    const press = (id, el) => {
+      if (!el.closest('.unseen')) return seen(el);
+      const d = stage?.discs[id];
+      return d?.shown && !d.wait && d.size > 0.6 ? onStage([d.seen.x, d.seen.y]) : null;
+    };
+    const does = (what, where) => where && { what, ...where };
+    if ($('.sheet.over, .finale.match')) return { what: 'match over' };
     const next = button('下一副');
-    if (next) return next.click(), 'next';
+    if (next) return goOn ? does('next', seen(next)) : null;
     const reading = $('.readings .main');
-    if (reading) return reading.click(), 'reading';
-    if (button('要不起')) return button('要不起').click(), 'pass';
-    const giving = $('.giving');
-    if (giving) {
+    if (reading) return does('reading', seen(reading));
+    if (button('要不起')) return does('pass', press('pass', button('要不起')));
+    if ($('.giving')) {
+      if (button('还贡') && $('.hand .card.chosen')) return does('give', press('play', button('还贡')));
       const card = $('.hand .card:not(.barred)');
-      if (!$('.hand .card.chosen')) {
-        tap(card);
-        await wait(60);
-      }
-      if (button('还贡')) return button('还贡').click(), 'give';
-      return 'giving';
+      if (!card || $('.hand .card.chosen')) return null;
+      return does('giving', card.closest('.unseen') ? stage && !stage.dealing && !stage.busy && onStage(stage.cardOn(+card.dataset.id)) : seen(card, 0.2, 0.1));
     }
-    if (button('提示')) {
-      button('提示').click();
-      for (let i = 0; i < 200 && !$('.hand .card.chosen') && !$('.note'); i++) await wait(10);
-      await wait(20);
-      if (button('出牌') && !button('出牌').classList.contains('weak')) return button('出牌').click(), 'play';
-      if (button('不出')) return button('不出').click(), 'pass';
-      // the advice was to pass: the next hint says what could be played
-      await wait(30);
-      return 'hint';
+    const hint = button('提示');
+    if (!hint) return null;
+    if ($('.hand .card.chosen') && !button('出牌')?.classList.contains('weak')) return button('出牌') ? does('play', press('play', button('出牌'))) : null;
+    return does('hint', press('hint', hint));
+  }, [locale.startsWith('en') ? en : null, goOn]);
+  if (!todo) return null;
+  const { what, p, q } = todo;
+  if (p) await page.mouse.click(...p);
+  else if (q) await at(page, ...q);
+  if (what !== 'hint') return what;
+  // the advice comes from another thread
+  const got = await page.waitForFunction(() => (document.querySelector('.hand .card.chosen') ? 'cards' : document.querySelector('.note, .speaks p') ? 'pass' : ''), null, { timeout: 2500, polling: 10 }).then((x) => x.jsonValue(), () => null);
+  // where it is to pass, one passes if one may; else the next hint says what could be played
+  if (got === 'pass' && (await pass(page))) return 'pass';
+  return what;
+}
+async function pass(page) {
+  const word = say('不出');
+  const where = await page.evaluate((word) => {
+    const el = [...document.querySelectorAll('.playing button')].find((b) => b.textContent.trim() === word);
+    if (!el) return null;
+    if (!el.closest('.unseen')) {
+      const r = el.getBoundingClientRect();
+      return { p: [r.left + r.width / 2, r.top + r.height / 2] };
     }
-    return null;
-  });
+    const d = document.querySelector('canvas.world')?.stage.discs.pass;
+    return d?.shown && !d.wait && d.size > 0.6 ? { q: [d.seen.x, d.seen.y] } : null;
+  }, word);
+  if (where?.p) await page.mouse.click(...where.p);
+  else if (where?.q) await at(page, ...where.q);
+  return !!where;
 }
 
 /** Plays until the match is over, or `until` is true. */
