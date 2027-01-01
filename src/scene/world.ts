@@ -9,7 +9,8 @@ import { picture } from './faces';
 import { enliven, type Life } from './life';
 import { leaves, painted, shaded, sunFrom } from './light';
 
-const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
+// The old character model still makes the portraits and icon. The game dresses each egg in Workshop.
+const files = import.meta.glob<string>(['../assets/world/*.{glb,hdr}', '!../assets/world/eggs.glb'], { eager: true, query: '?url', import: 'default' });
 const notes = import.meta.glob<Notes>('../assets/world/*.json', { eager: true, import: 'default' });
 const file = (name: string) => files[`../assets/world/${name}`];
 
