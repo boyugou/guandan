@@ -515,6 +515,17 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await close(page);
 }
 {
+  // the keyboard goes on after a round, in the real place as well
+  const page = await table();
+  while (!(await page.evaluate(() => !!document.querySelector('main.over')))) await act(page, { next: false }), await page.waitForTimeout(20);
+  await page.waitForSelector('.over-disc');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Enter');
+  must(await page.waitForFunction(() => !document.querySelector('main.over') && document.querySelectorAll('.hand .card').length > 20, null, { timeout: 8000 }).then(() => true, () => false), 'Enter begins the next round');
+  await close(page);
+}
+{
   // no connection while the page loads: it says so, and goes on when asked
   const context = await b.newContext({ viewport: { width: 568, height: 320 }, locale: 'zh-CN', serviceWorkers: 'block' });
   const page = await context.newPage();
