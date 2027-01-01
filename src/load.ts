@@ -19,20 +19,30 @@ const single = import.meta.env.MODE === 'single';
 
 async function get(name: string, url: string, size = 0, onProgress?: Progress): Promise<ArrayBuffer> {
   if (single) return unpack(name, onProgress);
-  const answer = await fetch(url);
+  // a download from which nothing more comes is given up, and asked for again later
+  const stop = new AbortController();
+  let still: ReturnType<typeof setTimeout> | undefined;
+  const alive = () => {
+    clearTimeout(still);
+    if (size) still = setTimeout(() => stop.abort(new Error(`${name}: nothing comes`)), 20_000);
+  };
+  alive();
+  const answer = await fetch(url, { signal: stop.signal });
   // An app that serves its own files may leave the status at 0.
   if (!answer.ok && answer.status) throw new Error(`${name}: ${answer.status}`);
-  if (!size || !onProgress || !answer.body) return answer.arrayBuffer();
+  if (!size || !onProgress || !answer.body) return answer.arrayBuffer().finally(() => clearTimeout(still));
   const out = new Uint8Array(size);
   const reader = answer.body.getReader();
   let at = 0;
   for (;;) {
+    alive();
     const { done, value } = await reader.read();
     if (done) break;
     if (at + value.length > size) throw new Error(`${name}: too long`);
     out.set(value, at);
     onProgress((at += value.length) / size);
   }
+  clearTimeout(still);
   if (at !== size) throw new Error(`${name}: cut short`);
   return out.buffer;
 }

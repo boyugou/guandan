@@ -23,6 +23,9 @@ export class Robots implements Thinker {
   private count = 0;
   private coming: Promise<void> | null = null;
 
+  /** Until when a move may wait for the network. */
+  private patient = 0;
+
   constructor(private readonly engine: Engine) {}
 
   /** Begins to fetch them. Can be called again after a failure. */
@@ -74,8 +77,12 @@ export class Robots implements Thinker {
   }
   private async there(): Promise<boolean> {
     if (arrived.value === 1) return true;
-    // the first move may wait a little for the network, but not for ever
-    await Promise.race([this.call(), new Promise((r) => setTimeout(r, 15_000))]);
+    // the first move may wait a little for the network, but not for ever, and the others not again
+    this.patient ||= Date.now() + 15_000;
+    const left = this.patient - Date.now();
+    const coming = this.call();
+    if (left <= 0) return false;
+    await Promise.race([coming, new Promise((r) => setTimeout(r, left))]);
     return arrived.peek() === 1;
   }
 

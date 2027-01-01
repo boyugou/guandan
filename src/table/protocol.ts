@@ -48,6 +48,8 @@ export type Tell =
   | { at: 'scene'; scene: Scene }
   | { at: 'hint'; moves: Move[]; turn: number }
   | { at: 'say'; seat: Seat; what: number }
+  /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
+  | { at: 'here' }
   | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'closed' };
 
 /**

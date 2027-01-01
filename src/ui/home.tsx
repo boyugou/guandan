@@ -1,4 +1,3 @@
-import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { cleanName } from '../table/table';
@@ -22,7 +21,6 @@ export function NameField({ onEnter }: { onEnter?: () => void }) {
 }
 
 export function Home() {
-  const failed = useSignal(false);
   // the 13 MB come while one still looks around
   useEffect(() => {
     const t = setTimeout(callRobots, 600);
@@ -36,7 +34,7 @@ export function Home() {
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
     if (stage) stage.throwMenu(cell);
-    const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: room, [CELL.rules]: () => sitAlone(false) }[cell];
+    const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: openRoom, [CELL.rules]: () => sitAlone(false) }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);
   };
   const act = useRef(pick);
@@ -47,14 +45,6 @@ export function Home() {
     stage.touches = { menu: (cell) => act.current(cell), egg: () => play('hop'), landed: (strength) => play(strength > 0.4 ? 'slam' : 'play') };
   }, [stage, key]);
   useEffect(() => () => void (stage && stage.setMenu([])), [stage]);
-  const room = async () => {
-    try {
-      failed.value = false;
-      await openRoom();
-    } catch {
-      failed.value = true;
-    }
-  };
   if (stage !== false) {
     return (
       <main class="live front">
@@ -66,7 +56,6 @@ export function Home() {
           <button type="button" onClick={() => pick(CELL.rules)}>挑对手，改规矩</button>
           <button type="button" onClick={() => pick(CELL.settings)}>设置</button>
         </div>
-        {failed.value && <p class="calls-small">房间没开成。看看 Wi-Fi 和系统里的“本地网络”开关。</p>}
       </main>
     );
   }
@@ -77,9 +66,8 @@ export function Home() {
         <NameField />
         {s && <Button kind="main" onClick={goOn}>接着上回打</Button>}
         <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(true)}>和机器人打</Button>
-        {canHost() && <Button onClick={room}>开房间，和朋友打</Button>}
+        {canHost() && <Button onClick={openRoom}>开房间，和朋友打</Button>}
         <Button kind="quiet" onClick={() => sitAlone(false)}>挑对手，改规矩</Button>
-        {failed.value && <p class="lost-net">房间没开成。看看 Wi-Fi 和系统里的“本地网络”开关。</p>}
         <p class="coming" role="status">{arrived.value === -1 ? '机器人的本事没取到，先由简单的机器人陪你打' : arrived.value < 1 && arrived.value > 0 ? `机器人在路上 ${Math.round(arrived.value * 100)}%` : ' '}</p>
       </div>
       <nav class="tools"><IconButton name="gear" label="设置" onClick={() => (sheet.value = 'settings')} /></nav>

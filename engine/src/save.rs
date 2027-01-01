@@ -4,7 +4,7 @@ use crate::cards::*;
 use crate::game::*;
 use crate::moves::*;
 
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 
 struct Out(Vec<u8>);
 impl Out {
@@ -81,12 +81,16 @@ impl Game {
         if let Some(m) = &self.last_move {
             o.mv(m);
         }
-        o.0.push(self.history.len() as u8);
+        // four people who pass a lot can make more than 255 moves
+        o.all(&(self.history.len() as u16).to_le_bytes());
         for (p, m) in &self.history {
             o.0.push(*p);
             o.mv(m);
         }
-        o.list(&self.leads.iter().map(|&x| x as u8).collect::<Vec<_>>());
+        o.0.push(self.leads.len() as u8);
+        for l in &self.leads {
+            o.all(&l.to_le_bytes());
+        }
         o.0.push(self.tribute.len() as u8);
         for t in &self.tribute {
             o.all(&[t.from, t.to, t.card, t.is_return as u8]);
@@ -134,8 +138,8 @@ impl Game {
         let bombs = i.array()?;
         let finished = i.list(4)?;
         let last_move = if i.flag()? { Some(i.mv()?) } else { None };
-        let history = (0..i.byte()?).map(|_| Some((i.below(4)?, i.mv()?))).collect::<Option<Vec<_>>>()?;
-        let leads = i.list(255)?.into_iter().map(u16::from).collect::<Vec<_>>();
+        let history = (0..u16::from_le_bytes(i.array()?)).map(|_| Some((i.below(4)?, i.mv()?))).collect::<Option<Vec<_>>>()?;
+        let leads = (0..i.byte()?).map(|_| i.array().map(u16::from_le_bytes)).collect::<Option<Vec<_>>>()?;
         let tribute = (0..i.byte()?)
             .map(|_| Some(TributeRec { from: i.below(4)?, to: i.below(4)?, card: i.below(54)?, is_return: i.flag()? }))
             .collect::<Option<Vec<_>>>()?;

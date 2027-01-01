@@ -1,12 +1,12 @@
 import { version } from '../../package.json';
-import { Phase } from '../engine/engine';
+import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation, RulesForm } from './room';
-import { canHost, leave, openRoom, prefer, prefs, session, sheet } from './state';
+import { canHost, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
 
 
 export function Settings() {
@@ -21,11 +21,13 @@ export function Settings() {
       {playing && (
         <div class="menu">
           <Button onClick={() => (sheet.value = 'rules')}>规矩和时限</Button>
-          {s!.table && canHost() && !s!.door && <Button onClick={() => void openRoom().catch(() => {})}>请朋友进来</Button>}
+          {s!.table && canHost() && !s!.door && <Button onClick={openRoom}>请朋友进来</Button>}
+          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{x.name}掉线了，换机器人来</Button>)}
           {s!.table && <Button onClick={() => (s!.table!.end(), close())}>不打了，回去换座位</Button>}
           <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? '离开，下回接着打' : '离开'}</Button>
         </div>
       )}
+      {playing && roomFailed.value && !s!.door && <p class="lost-net">房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。</p>}
       {playing && s!.door && <Invitation />}
       <div class="form">
         {!p.flat && (

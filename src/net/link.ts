@@ -30,6 +30,7 @@ function hearer(link: Link) {
       link.state.value = 'open';
     } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
+    else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move') link.onno(t.why);
     else {
       link.state.value = t.why;
@@ -37,6 +38,9 @@ function hearer(link: Link) {
     }
   };
 }
+
+/** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
+const BEAT = 5000;
 
 const blank = (): Omit<Link, 'ask' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onno() {} });
 
@@ -61,6 +65,7 @@ export function far(url: string, me: Me): Link {
     close() {
       over = true;
       clearTimeout(timer);
+      clearInterval(pulse);
       removeEventListener('online', again);
       document.removeEventListener('visibilitychange', again);
       socket?.close();
@@ -77,6 +82,8 @@ export function far(url: string, me: Me): Link {
       tries = 0;
       heard = Date.now();
       s.send(JSON.stringify({ do: 'hello', v: 1, ...me } satisfies Ask));
+      // what was said last may have been lost with the old line
+      link.onno('turn');
     };
     s.onmessage = (e) => {
       heard = Date.now();
@@ -92,13 +99,16 @@ export function far(url: string, me: Me): Link {
   /** A phone that wakes up may hold a line that is long dead. */
   function again() {
     if (document.visibilityState !== 'visible') return;
-    if (socket?.readyState !== WebSocket.OPEN || Date.now() - heard > 20_000) {
-      const old = socket;
-      tries = 0;
-      dial();
-      old?.close();
-    }
+    if (socket?.readyState !== WebSocket.OPEN || Date.now() - heard > 4 * BEAT) anew();
   }
+  function anew() {
+    const old = socket;
+    if (link.state.value === 'open') link.state.value = 'lost';
+    tries = 0;
+    dial();
+    old?.close();
+  }
+  const pulse = setInterval(() => socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT && anew(), BEAT / 2);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);
   dial();
@@ -109,13 +119,21 @@ export function far(url: string, me: Me): Link {
 export class Door {
   readonly links = signal<string[]>([]);
   private guests = new Map<number, (ask: Ask | null) => void>();
+  private readonly beat = setInterval(() => {
+    for (const id of this.guests.keys()) this.lan.send(id, '{"at":"here"}');
+  }, BEAT);
   private constructor(private readonly lan: Lan, private readonly table: () => Table | null) {}
 
   static async open(lan: Lan, table: () => Table | null): Promise<Door> {
     const door = new Door(lan, table);
     lan.onguest = (guest, event, text) => door.guest(guest, event, text);
     lan.onlinks = (links) => (door.links.value = links);
-    door.links.value = (await lan.open()).links;
+    try {
+      door.links.value = (await lan.open()).links;
+    } catch (e) {
+      clearInterval(door.beat);
+      throw e;
+    }
     return door;
   }
 
@@ -136,6 +154,7 @@ export class Door {
     }
   }
   close() {
+    clearInterval(this.beat);
     for (const say of this.guests.values()) say(null);
     this.guests.clear();
     this.links.value = [];

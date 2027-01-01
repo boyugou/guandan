@@ -164,6 +164,7 @@ async function secrets(r) {
     const t = JSON.parse(o.text);
     if (t.at === 'hint' && all && !t.moves.every((m) => m.cards.every((c) => all[all[0].current].hand.includes(c)))) wrong.add('a hint with cards of others');
     if (t.at === 'hint') hints++;
+    if (t.at === 'here') continue;
     if (t.at !== 'scene') {
       only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], no: ['at', 'why'] }[t.at] ?? [], t.at);
       continue;

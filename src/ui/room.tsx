@@ -8,7 +8,7 @@ import type { Level, Scene, Settings } from '../table/protocol';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { DiscButton, live, places } from './live';
-import { canHost, closeRoom, leave, openRoom, session, sheet } from './state';
+import { canHost, closeRoom, leave, openRoom, roomFailed, session, sheet } from './state';
 import { around, LEVELS, team } from './words';
 
 function Code({ text }: { text: string }) {
@@ -78,7 +78,7 @@ export function Room({ scene }: { scene: Scene }) {
   const { table, link, door } = session.value!;
   const moving = useSignal<Seat | null>(null);
   const rules = useSignal(false);
-  const opening = useSignal<'no' | 'wait' | 'failed'>('no');
+  const opening = useSignal(false);
   const me = scene.me ?? 0;
   const stage = live.value;
   // In the real place the labels stand under the eggs, and wait until it is known where those are.
@@ -141,16 +141,12 @@ export function Room({ scene }: { scene: Scene }) {
         {door ? <Invitation /> : table && canHost() ? (
           <div class="offer">
             <p>朋友就在旁边？开个房间，他们用手机浏览器就能进来，不用装东西。</p>
-            <Button disabled={opening.value === 'wait'} onClick={async () => {
-              opening.value = 'wait';
-              try {
-                await openRoom();
-                opening.value = 'no';
-              } catch {
-                opening.value = 'failed';
-              }
+            <Button disabled={opening.value} onClick={async () => {
+              opening.value = true;
+              await openRoom();
+              opening.value = false;
             }}>开房间</Button>
-            {opening.value === 'failed' && <p class="lost-net">房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。</p>}
+            {roomFailed.value && <p class="lost-net">房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。</p>}
           </div>
         ) : table ? (
           <p class="offer">点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>

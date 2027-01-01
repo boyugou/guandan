@@ -229,3 +229,79 @@ test('a line is one person, who asks one thing at a time', async () => {
   await until(() => host.heard.some((t) => t.at === 'hint'));
   expect(asked).toBe(1);
 });
+
+/** A robot that takes its time. */
+const slow = { ...quick, async move(game: Uint8Array, level: 1 | 2 | 3 | 4) { await new Promise((r) => setTimeout(r, 60)); return quick.move(game, level); } };
+
+test('nobody can keep the robots from thinking', async () => {
+  table = new Table(engine, slow, SETTINGS, [1, 1, 1, 1], FAST);
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  a.say({ do: 'auto', on: true });
+  const { turn } = a.scene;
+  let on = false;
+  const noise = setInterval(() => {
+    if (b.scene.look!.current === 2) return;
+    b.say({ do: 'auto', on: (on = !on) });
+    b.say({ do: 'hello', v: 1, key: b.key, name: '乙', face: 1 });
+  }, 5);
+  // whoever is at turn plays, so that it comes round to the robots again
+  plays(b);
+  await until(() => a.scene.turn > turn + 12).finally(() => clearInterval(noise));
+});
+
+test('the others wait only once for whoever is gone', async () => {
+  open(SETTINGS, { ...FAST, gone: 300 });
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  plays(a);
+  b.say(null);
+  const began = Date.now();
+  await until(() => a.scene.look!.phase >= Phase.RoundOver);
+  expect(Date.now() - began).toBeGreaterThan(290);
+  expect(Date.now() - began).toBeLessThan(1500);
+});
+
+test('whoever comes back to the room finds the seat they had', () => {
+  open();
+  const a = new Guest(table, '甲', true);
+  const b = new Guest(table, '乙');
+  table.swap(2, 1);
+  expect(b.scene.me).toBe(1);
+  b.say(null);
+  expect(a.scene.seats[1].kind).toBe('robot');
+  expect(new Guest(table, '乙', false, b.key).scene.me).toBe(1);
+});
+
+test('another limit begins with a whole turn, and a device that slept has used nobody\'s time', async () => {
+  open({ ...SETTINGS, clock: 15 });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  await until(() => a.scene.look!.current === 0);
+  const real = Date.now;
+  try {
+    let ahead = 10_000;
+    Date.now = () => real() + ahead;
+    table.set({ ...table.settings, clock: 60 });
+    expect(a.scene.left).toBeGreaterThan(59_000);
+    // the device sleeps for two minutes in the middle of it
+    ahead += 120_000;
+    const { turn } = a.scene;
+    a.say({ do: 'auto', on: true });
+    a.say({ do: 'auto', on: false });
+    expect(a.scene.turn).toBe(turn);
+    expect(a.scene.left).toBeGreaterThan(59_000);
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('a match put away without its settings goes on by the usual ones', () => {
+  open();
+  new Guest(table, '甲', true);
+  table.begin();
+  const { settings: _, ...rest } = table.saved();
+  table.close();
+  table = Table.restore(rest as Saved, engine, quick, FAST)!;
+  expect(new Guest(table, '甲', true).scene.settings).toEqual(SETTINGS);
+});

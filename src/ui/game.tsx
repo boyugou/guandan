@@ -324,6 +324,7 @@ export function useTurn(scene: Scene) {
     };
     link.onno = (why) => {
       sent.value = -1;
+      waiting.current = false;
       if (why === 'move') say('这样不能出');
     };
     link.onsay = (seat, what) => {

@@ -93,6 +93,8 @@ export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 
+/** The last try to open a room came to nothing. */
+export const roomFailed = signal(false);
 export const canHost = () => !!window.guandanLan;
 
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
@@ -135,7 +137,9 @@ export async function openRoom() {
     s = session.value!;
   }
   if (!s.table || s.door || !window.guandanLan) return;
-  const door = await Door.open(window.guandanLan, () => session.value?.table ?? null);
+  roomFailed.value = false;
+  const door = await Door.open(window.guandanLan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
+  if (!door) return;
   if (session.value?.table === s.table) session.value = { ...s, door };
   else door.close();
 }
@@ -157,11 +161,11 @@ export function leave() {
   const s = session.value;
   if (!s) return;
   if (s.table) {
-    const gone = s.table.saved();
-    const there = s.table.game && s.table.game.look(0).phase !== Phase.MatchOver;
+    // Who only looked at the seats keeps the match that was put away before.
+    const { game } = s.table;
+    if (game) saved.value = game.look(0).phase === Phase.MatchOver ? null : s.table.saved();
     s.table.close();
     s.door?.close();
-    saved.value = there ? gone : null;
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   session.value = null;

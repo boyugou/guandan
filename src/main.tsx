@@ -30,8 +30,16 @@ let lock: WakeLockSentinel | null = null;
 const awake = async () => {
   const on = !!session.peek();
   window.guandanApp?.awake?.(on);
-  if (!on) return void (lock?.release().catch(() => {}), still?.pause());
-  if (document.visibilityState === 'visible') lock = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
+  if (!on) {
+    still?.pause();
+    lock?.release().catch(() => {});
+    return void (lock = null);
+  }
+  if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+  const got = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
+  // meanwhile the game may be over, or a second one have come
+  if (!session.peek() || (lock && !lock.released)) got?.release().catch(() => {});
+  else lock = got;
 };
 effect(() => {
   void session.value;

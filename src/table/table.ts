@@ -1,7 +1,7 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, RULES, type Engine, type Game, type Move, type Seat } from '../engine/engine';
 import type { Ask, Level, Scene, Settings, Sitter, Tell } from './protocol';
 
 export interface Thinker {
@@ -21,6 +21,8 @@ interface Person {
   auto: boolean;
   /** Turns in a row that the clock ended. */
   slept: number;
+  /** The others have waited for them since their line broke; from then on a robot plays without delay. */
+  missed: boolean;
   said: number;
 }
 type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null };
@@ -61,11 +63,15 @@ export class Table {
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
+  /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
+  private readonly sat = new Map<string, Seat>();
   private readonly hinting = new Set<Person>();
   private turn = 0;
   private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
   private clockAt: number | null = null;
   private epoch = 0;
+  /** The epoch in which a robot is at work. */
+  private busy = -1;
   private shut = false;
   /** Called whenever there is something new worth keeping. */
   onsave: (saved: Saved) => void = () => {};
@@ -109,37 +115,46 @@ export class Table {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
-      const seat = ORDER.find((s) => !this.chairs[s].person);
+      const old = this.sat.get(key);
+      const seat = old !== undefined && !this.chairs[old].person ? old : ORDER.find((s) => !this.chairs[s].person);
       if (seat === undefined) {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, said: 0 };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, said: 0 };
+      this.sat.delete(key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
     }
     // the same person on another tab or device: the old one is shown out
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed' });
     p.port = port;
+    p.missed = false;
     p.name = cleanName(name) || '牌友';
     p.face = face;
     this.onroom();
     this.tell();
-    this.go();
+    this.stir(this.seatOf(p));
     return p;
   }
 
   private lost(p: Person) {
     p.port = null;
+    const seat = this.seatOf(p);
     if (!this.game) this.leave(p);
     this.onroom();
     this.tell();
-    this.go();
+    this.stir(seat);
   }
 
   private leave(p: Person) {
     const seat = this.seatOf(p);
-    if (seat !== null) this.chairs[seat].person = null;
+    if (seat !== null) {
+      this.chairs[seat].person = null;
+      this.sat.set(p.key, seat);
+      // the oldest is forgotten first
+      if (this.sat.size > 24) this.sat.delete(this.sat.keys().next().value!);
+    }
     this.people.delete(p.key);
   }
 
@@ -177,10 +192,11 @@ export class Table {
         }
         return;
       case 'auto':
-        p.auto = ask.on;
         p.slept = 0;
+        if (p.auto === ask.on) return;
+        p.auto = ask.on;
         this.tell();
-        return this.go();
+        return this.stir(seat);
       case 'say': {
         const now = Date.now();
         if (now - p.said < 900) return;
@@ -193,7 +209,7 @@ export class Table {
         this.leave(p);
         this.onroom();
         this.tell();
-        return this.go();
+        return this.stir(seat);
     }
   }
 
@@ -232,13 +248,16 @@ export class Table {
     this.leave(p);
     this.onroom();
     this.tell();
-    this.go();
+    this.stir(seat);
   }
   set(settings: Settings) {
+    // another limit begins with a whole turn
+    if (settings.clock !== this.settings.clock) this.clockAt = null;
     // rules are fixed while a match goes on
     this.settings = this.game ? { ...settings, rules: this.settings.rules } : settings;
-    this.tell();
+    this.onroom();
     this.go();
+    this.tell();
   }
   begin() {
     this.game?.close();
@@ -292,8 +311,15 @@ export class Table {
 
   private seed = () => Math.floor(this.random() * 2 ** 32);
 
+  /** Somebody at `seat` has come, gone or changed. A robot that thinks for another seat is left in peace. */
+  private stir(seat: Seat | null) {
+    if (!this.game || this.over() || this.game.look(0).current === seat || (!this.due && this.busy !== this.epoch)) this.go();
+  }
+
   /** Sets what comes next: a robot's move, the end of somebody's time, the next round. */
   private go() {
+    // A timer that is long overdue has slept with the device: nobody's time was running.
+    if (this.due && Date.now() - this.due.at > 2000) this.clockAt = null;
     if (this.due) clearTimeout(this.due.timer);
     this.due = null;
     const epoch = ++this.epoch;
@@ -322,11 +348,21 @@ export class Table {
     // the cards have to be dealt first, and a bomb gets its moment
     const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? 1.8 : bomb ? 0.9 : 0);
     if (!person || person.auto) return void this.robotMove(epoch, person ? 3 : robot, wait);
-    if (!person.port) return after(this.pace.gone, () => this.robotMove(epoch, 3, 0));
+    if (!person.port) {
+      if (person.missed) return void this.robotMove(epoch, 3, wait);
+      return after(this.pace.gone, () => {
+        person.missed = true;
+        void this.robotMove(epoch, 3, 0);
+      });
+    }
     if (this.settings.clock) {
       // the time goes on while others come and go
       this.clockAt ??= Date.now() + this.settings.clock * 1000 + wait;
       after(Math.max(0, this.clockAt - Date.now()), () => {
+        if (Date.now() - this.due!.at > 2000) {
+          this.go();
+          return this.tell();
+        }
         if (++person.slept >= 2) person.auto = true;
         void this.robotMove(epoch, 2, 0);
       });
@@ -335,6 +371,7 @@ export class Table {
 
   private async robotMove(epoch: number, level: Level, wait: number) {
     const game = this.game!;
+    this.busy = epoch;
     const seat = game.look(0).current;
     const began = Date.now();
     let move: Move;
@@ -414,7 +451,8 @@ export class Table {
   static restore(saved: Saved, engine: Engine, thinker: Thinker, pace: Pace = PACE): Table | null {
     try {
       if (saved.v !== 1 || saved.chairs.length !== 4) return null;
-      const t = new Table(engine, thinker, saved.settings, saved.chairs.map((c) => c.robot) as [Level, Level, Level, Level], pace);
+      const settings: Settings = { clock: saved.settings?.clock ?? 0, rules: { ...RULES, ...saved.settings?.rules } };
+      const t = new Table(engine, thinker, settings, saved.chairs.map((c) => c.robot) as [Level, Level, Level, Level], pace);
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game) return null;
@@ -422,7 +460,7 @@ export class Table {
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
         if (!c.person) return;
-        const p: Person = { ...c.person, port: null, auto: false, slept: 0, said: 0 };
+        const p: Person = { ...c.person, port: null, auto: false, slept: 0, missed: false, said: 0 };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
