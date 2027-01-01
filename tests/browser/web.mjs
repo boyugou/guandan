@@ -47,7 +47,7 @@ function looks(saved) {
 }
 
 async function person(name, url, brokers, { live = false, direct = true, flat = true, face = 0, view = { width: 844, height: 390 } } = {}) {
-  const context = await where.newContext({ viewport: view, deviceScaleFactor: 1 });
+  const context = await where.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN' });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;

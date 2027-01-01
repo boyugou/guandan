@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'preact';
 import type { Card } from '../engine/engine';
+import { each, t } from '../lang';
 import { RANKS } from './words';
 
 const PATHS = [
@@ -23,8 +24,8 @@ const Crown = () => (
   </svg>
 );
 
-const SPOKEN = ['黑桃', '红桃', '梅花', '方块'];
-export const nameOfCard = (c: Card) => (c === 52 ? '小王' : c === 53 ? '大王' : SPOKEN[c & 3] + RANKS[c >> 2]);
+const SPOKEN = each(() => [t('黑桃'), t('红桃'), t('梅花'), t('方块')]);
+export const nameOfCard = (c: Card) => (c === 52 ? t('小王') : c === 53 ? t('大王') : t('{suit}{rank}', { suit: SPOKEN[c & 3], rank: RANKS[c >> 2] }));
 
 /** The face of a card. Its size comes from `--cw`, the width, in the styles around it. */
 export function Face({ card, level, class: more = '', ...rest }: { card: Card; level: number } & ComponentProps<'div'> & { [data: `data-${string}`]: unknown }) {
@@ -35,10 +36,10 @@ export function Face({ card, level, class: more = '', ...rest }: { card: Card; l
   return (
     <div class={`card ${red ? 'red' : 'black'} ${joker ? 'joker' : ''} ${lead ? 'lead' : ''} ${wild ? 'wild' : ''} ${more}`} {...rest}>
       <span class="index">
-        {joker ? <b class="king">{card === 53 ? '大王' : '小王'}</b> : <><b>{RANKS[card >> 2]}</b><Suit s={card & 3} /></>}
+        {joker ? <b class="king">{card === 53 ? t('大王|牌角') : t('小王|牌角')}</b> : <><b>{RANKS[card >> 2]}</b><Suit s={card & 3} /></>}
       </span>
       <span class="pip">{joker ? <Crown /> : <Suit s={card & 3} />}</span>
-      {wild && <span class="seal">配</span>}
+      {wild && <span class="seal">{t('配')}</span>}
     </div>
   );
 }

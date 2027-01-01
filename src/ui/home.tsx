@@ -1,19 +1,20 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
+import { t } from '../lang';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/card';
 import { arrived } from '../table/thinker';
-import { Avatar, Button, IconButton } from './kit';
+import { Button, IconButton } from './kit';
 import { live } from './live';
-import { t } from '../lang';
-import { callRobots, canHost, decline, webRoom, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone } from './state';
+import { callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
+import { OwnEgg } from './wardrobe';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
-  const { name, face } = prefs.value;
+  const { name } = prefs.value;
   return (
     <div class="name-field">
-      <button type="button" aria-label="换一枚蛋" onClick={() => prefer({ face: (face + 1) % 8 })}><Avatar who={{ kind: 'person', name: name || '我', face, here: true, host: false, auto: false }} /></button>
-      <input value={name} maxLength={16} placeholder="怎么称呼你" aria-label="你的名字" enterkeyhint="done" autocomplete="off" spellcheck={false}
+      <OwnEgg />
+      <input value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={() => prefer({ name: cleanName(prefs.value.name) })}
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
@@ -49,29 +50,29 @@ export function Home() {
   if (stage !== false) {
     return (
       <main class="live front">
-        <h1 class="sr">掼蛋</h1>
+        <h1 class="sr">{t('掼蛋')}</h1>
         <div class="unseen">
-          {s && <button type="button" onClick={() => pick(CELL.goOn)}>接着上回打</button>}
-          <button type="button" onClick={() => pick(CELL.start)}>和机器人打</button>
-          {canHost() && <button type="button" onClick={() => pick(CELL.room)}>开房间，和朋友打</button>}
-          <button type="button" onClick={() => pick(CELL.rules)}>挑对手，改规矩</button>
-          <button type="button" onClick={() => pick(CELL.settings)}>设置</button>
+          {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('接着上回打')}</button>}
+          <button type="button" onClick={() => pick(CELL.start)}>{t('和机器人打')}</button>
+          {canHost() && <button type="button" onClick={() => pick(CELL.room)}>{t('开房间，和朋友打')}</button>}
+          <button type="button" onClick={() => pick(CELL.rules)}>{t('挑对手，改规矩')}</button>
+          <button type="button" onClick={() => pick(CELL.settings)}>{t('设置')}</button>
         </div>
       </main>
     );
   }
   return (
     <main class="home">
-      <h1 class="sr">掼蛋</h1>
+      <h1 class="sr">{t('掼蛋')}</h1>
       <div class="ways">
         <NameField />
-        {s && <Button kind="main" onClick={goOn}>接着上回打</Button>}
-        <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(true)}>和机器人打</Button>
-        {canHost() && <Button onClick={openRoom}>开房间，和朋友打</Button>}
-        <Button kind="quiet" onClick={() => sitAlone(false)}>挑对手，改规矩</Button>
-        <p class="coming" role="status">{arrived.value === -1 ? '机器人的本事没取到，先由简单的机器人陪你打' : arrived.value < 1 && arrived.value > 0 ? `机器人在路上 ${Math.round(arrived.value * 100)}%` : ' '}</p>
+        {s && <Button kind="main" onClick={goOn}>{t('接着上回打')}</Button>}
+        <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(true)}>{t('和机器人打')}</Button>
+        {canHost() && <Button onClick={openRoom}>{t('开房间，和朋友打')}</Button>}
+        <Button kind="quiet" onClick={() => sitAlone(false)}>{t('挑对手，改规矩')}</Button>
+        <p class="coming" role="status">{arrived.value === -1 ? t('机器人的本事没取到，先由简单的机器人陪你打') : arrived.value < 1 && arrived.value > 0 ? t('机器人在路上 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
-      <nav class="tools"><IconButton name="gear" label="设置" onClick={() => (sheet.value = 'settings')} /></nav>
+      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>
     </main>
   );
 }
@@ -79,13 +80,13 @@ export function Home() {
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
   const go = () => {
-    prefer({ name: cleanName(prefs.value.name) || '牌友' });
+    prefer({ name: cleanName(prefs.value.name) });
     join();
   };
   return (
     <main class="home guest">
-      <h1 class="sr">掼蛋</h1>
-      <div class="ways"><p class="slip">朋友开好了房间，就等你</p><NameField onEnter={go} /><Button kind="main" onClick={go}>进房间</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
+      <h1 class="sr">{t('掼蛋')}</h1>
+      <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
   );
 }

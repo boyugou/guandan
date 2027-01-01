@@ -109,5 +109,10 @@ export const detour = ({ urls, direct = true }) => `(${(urls, direct) => {
       super({ ...o, ...(urls && { iceServers: [] }), ...(!direct && { iceTransportPolicy: 'relay' }) });
       window.calls.push(this);
     }
+    // Two pages of Playwright's WebKit do not find each other by the .local names that it gives out, as two Safaris do.
+    addIceCandidate(c) {
+      const here = /apple/i.test(navigator.vendor) && c?.candidate;
+      return super.addIceCandidate(here ? { ...c, candidate: c.candidate.replace(/\S+\.local/, '127.0.0.1') } : c);
+    }
   };
 }})(${JSON.stringify(urls)}, ${direct})`;

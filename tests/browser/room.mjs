@@ -48,7 +48,7 @@ const fast = await browser('chromium');
 let other = null;
 /** Somebody with a browser. Keeps every frame that comes over their lines. */
 async function person(name, url, { scripts = [], flat = true, where = fast, setup, face = 0 } = {}) {
-  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, locale: 'zh-CN' });
   for (const s of scripts) await context.addInitScript(s);
   await context.addInitScript(([prefs, setup]) => {
     if (location.protocol === 'about:') return;
@@ -286,7 +286,7 @@ const T = {
     const w = await raw('b'.repeat(32), { name: '<b>生人</b>\u202e\n很长很长很长很长的名字' });
     await until(() => w.got.length, 'the stranger sits');
     const name = w.got[0].scene.seats[w.got[0].scene.me].name;
-    say([...name].length <= 8 && !/[<>\n\u202e]/.test(name), `a name is made harmless: ${name}`);
+    say([...name].reduce((n, c) => n + (c < '\u0300' ? 1 : 2), 0) <= 16 && !/[<>\n\u202e]/.test(name), `a name is made harmless: ${name}`);
     for (const c of 'cdef') w.say({ do: 'hello', v: 1, key: c.repeat(32), name: '分身', face: 1 });
     await pause(700);
     say(w.got.at(-1).scene?.seats.filter((s) => s.kind === 'person').length === 3, 'one line, one seat');

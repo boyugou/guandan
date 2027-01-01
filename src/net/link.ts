@@ -1,7 +1,7 @@
 // A seat's line to the table: in this page, or on another device.
 
 import { signal, type Signal } from '@preact/signals';
-import type { Ask, Lan, Scene, Tell } from '../table/protocol';
+import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import { parseAsk, parseTell } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
@@ -12,6 +12,8 @@ export interface Link {
   scene: Signal<Scene | null>;
   state: Signal<LineState>;
   ask(a: Ask): void;
+  /** Says who one is once more: with another look. */
+  meet(me: Me): void;
   onhint: (moves: Extract<Tell, { at: 'hint' }>['moves'], turn: number) => void;
   onsay: (seat: number, what: number) => void;
   onno: (why: 'turn' | 'move') => void;
@@ -29,7 +31,7 @@ export interface Me {
 function hearer(link: Link) {
   return (t: Tell) => {
     if (t.at === 'scene') {
-      link.scene.value = t.scene;
+      link.scene.value = named(t.scene);
       link.state.value = 'open';
     } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
@@ -45,13 +47,13 @@ function hearer(link: Link) {
 /** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
 const BEAT = 5000;
 
-const blank = (): Omit<Link, 'ask' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onno() {} });
+const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onno() {} });
 
 export function near(table: Table, me: Me): Link {
-  const link: Link = { ...blank(), ask: () => {}, close() {} };
+  const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask({ do: 'hello', v: 1, ...me }), close() {} };
   const say = table.enter(hearer(link), true);
   link.ask = say;
-  say({ do: 'hello', v: 1, ...me });
+  link.meet(me);
   return link;
 }
 
@@ -67,6 +69,11 @@ export function far(where: string | WebWay, me: Me): Link {
   const link: Link = {
     ...blank(),
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
+    meet(now) {
+      // in a room on the web one goes by another key (nameAt)
+      me = { ...now, key: me.key };
+      if (link.state.value === 'open') link.ask({ do: 'hello', v: 1, ...me });
+    },
     close() {
       over = true;
       clearTimeout(timer);

@@ -2,7 +2,8 @@
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
 import { Kind, PASS, Phase, RULES, type Engine, type Game, type Move, type Seat } from '../engine/engine';
-import type { Ask, Level, Scene, Settings, Sitter, Tell } from './protocol';
+import { zh } from '../lang';
+import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -50,12 +51,16 @@ const SEATS: Seat[] = [0, 1, 2, 3];
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
 const ORDER: Seat[] = [0, 2, 1, 3];
 /** The eggs by their faces: tea egg, salted duck egg, quail egg, red egg, white egg, farm egg, century egg, porcelain. */
-export const NAMES = ['老秦', '三姐', '豆豆', '小满', '小周', '大刘', '九爷', '梅姨'];
+export const NAMES = [zh('老秦'), zh('三姐'), zh('豆豆'), zh('小满'), zh('小周'), zh('大刘'), zh('九爷'), zh('梅姨')];
 
 const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-export const cleanName = (name: string) => [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].slice(0, 8).join('');
+/** As long as eight Chinese characters or sixteen letters. */
+export const cleanName = (name: string) => {
+  let room = 16;
+  return [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
+};
 
 export class Table {
   settings: Settings;
@@ -130,7 +135,7 @@ export class Table {
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed' });
     p.port = port;
     p.missed = false;
-    p.name = cleanName(name) || '牌友';
+    p.name = cleanName(name) || GUEST;
     p.face = face;
     this.onroom();
     this.tell();
@@ -396,17 +401,19 @@ export class Table {
   // ---- what everybody sees ----
 
   sitters(): Scene['seats'] {
-    // no two alike; people choose before robots
-    const taken = new Set<number>();
+    // people look as they like; no robot looks like anybody else
+    const taken = new Set(this.chairs.flatMap(({ person }) => (person ? [person.face] : [])));
     const take = (wish: number) => {
       let face = wish % NAMES.length;
       while (taken.has(face)) face = (face + 1) % NAMES.length;
       taken.add(face);
       return face;
     };
-    const people = this.chairs.map(({ person }) => person && take(person.face));
+    const named = (p: Person) => (p.host && p.name === ME && this.people.size > 1 ? HOST : p.name);
+    // two whom one could not tell apart get a number
+    const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && q.face === p.face && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: person.host && person.name === '我' && this.people.size > 1 ? '房主' : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];

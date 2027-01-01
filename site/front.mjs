@@ -63,14 +63,14 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="eggs">
-<div class="say"><h2>三缺一，有蛋</h2><p>空着的位子由机器人坐，有八位可以遇上。新手、熟手、高手、大师，四档本事随你挑。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p></div>
+<div class="say"><h2>三缺一，有蛋</h2><p>空着的位子由机器人坐，有八位可以遇上。从入门到大师，七档本事随你挑：弱的记不住牌，强的每张都记得。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p></div>
 <ul>${EGGS.map(([name, kind], i) => `<li><img src="./eggs/${i}.webp" width="256" height="256" alt="" loading="lazy"><b class="d">${name}</b><small>${kind}</small></li>`).join('')}</ul>
 </section>
 
 <section class="scene room">
 <div class="screen">${picture('room', '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码', [2532, 1170], '(min-width: 1240px) 1160px, 100vw')}</div>
 <div class="say"><h2>人都在，<br>就开个房间</h2>
-<ol><li>一个人在 Mac、iPhone 或 iPad 的掼蛋应用里开房间。</li><li>其他人连同一个 Wi-Fi，用相机扫一下二维码。没有 Wi-Fi，开个人热点也行。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
+<ol><li>一个人在网页上开房间。</li><li>把链接发给朋友，或者让他们用相机扫一下二维码。不用在一个地方，也不用连同一个 Wi-Fi。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
 <p>几台设备直接相连，牌局不经过别的服务器。</p></div>
 </section>
 
@@ -103,7 +103,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <div class="list">
 <div><h3>放到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等它把东西取全（大约 ${game}），没有网也能打。从主屏幕头一回打开，也要连着网。</p></div>
 <div><h3>一个文件</h3><p>整个游戏装在一个网页文件里，在电脑上双击就开，不用联网，拷给别人也行。</p><p><a href="./guandan.html" download="掼蛋.html">下载掼蛋.html，${single}</a></p></div>
-<div><h3>应用</h3><p>${links.appstore || links.mac ? '能开房间，请朋友一起打。' : 'Mac、iPhone 和 iPad 的应用能开房间。现在还没有放出来，好了以后在这里下载。'}</p>${links.appstore || links.mac ? `<p>${[links.appstore && `<a href="${links.appstore}">App Store</a>`, links.mac && `<a href="${links.mac}">Mac 版</a>`].filter(Boolean).join('　')}</p>` : ''}</div>
+<div><h3>应用</h3><p>${links.appstore || links.mac ? '没有外网，也能在同一个 Wi-Fi 下开房间。' : 'Mac、iPhone 和 iPad 的应用没有外网也能开房间，大家连同一个 Wi-Fi 就行。现在还没有放出来，好了以后在这里下载。'}</p>${links.appstore || links.mac ? `<p>${[links.appstore && `<a href="${links.appstore}">App Store</a>`, links.mac && `<a href="${links.mac}">Mac 版</a>`].filter(Boolean).join('　')}</p>` : ''}</div>
 <div><h3>什么都不收集</h3><p>没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a></p></div>
 </div></section>
 

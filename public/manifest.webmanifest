@@ -1,7 +1,7 @@
 {
   "name": "掼蛋",
   "short_name": "掼蛋",
-  "description": "一个人和机器人打，或者在同一个 Wi-Fi 下和朋友打。",
+  "description": "一个人和机器人打，或者开个房间，和朋友打。",
   "lang": "zh-CN",
   "id": "./",
   "start_url": "./",
