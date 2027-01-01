@@ -96,7 +96,10 @@ export class World {
       has(place) ? load(`${place}.glb`) : null,
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
-    ]);
+    ]).catch((e) => {
+      this.place = '';
+      throw e;
+    });
     this.group.clear();
     this.seeds = [];
     if (model) {

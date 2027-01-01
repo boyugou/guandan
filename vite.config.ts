@@ -1,13 +1,13 @@
 import { statSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { single } from './scripts/single.mjs';
-import { web } from './scripts/web.mjs';
+import { veil, web } from './scripts/web.mjs';
 
 export default defineConfig(({ mode }) => ({
   // Relative, so that the game runs in any folder of any server.
   base: './',
   define: { __NET_SIZE__: statSync(new URL('src/nets/brain.bin', import.meta.url)).size },
-  plugins: [mode === 'single' ? single() : web()],
+  plugins: [veil(), mode === 'single' ? single() : web()],
   // The disk image in apple/build links to /Applications, which a watcher would follow.
   server: { watch: { ignored: ['**/apple/**', '**/engine/**', '**/art/**', '**/site/**', '**/dist/**', '**/.cache/**'] } },
   // scripts/budget.mjs minds the size.
