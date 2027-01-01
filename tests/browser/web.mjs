@@ -47,7 +47,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, view = { width: 844, height: 390 } } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 } } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct }));
   await context.addInitScript((prefs) => {
@@ -61,7 +61,8 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
       if (o?.at === 'scene') window.scenes.push(o.scene);
       return o;
     };
-  }, { name, face, look, flat, tempo: 0.05, sound: 0, voice: 0 });
+  }, { name, face, flat, tempo: 0.05, sound: 0, voice: 0, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
@@ -142,6 +143,16 @@ async function agrees(r, p) {
     return s?.look && k?.game && same(s.look.hand, looks(k)[s.me].hand);
   }, `${p.name} has the hand that is theirs`);
 }
+/** What a guest types is read at the table of the host. */
+async function writes(r, p) {
+  const words = `听得见吗，<i>${p.name}</i>`;
+  await p.page.evaluate(() => document.querySelector('.talk-button').click());
+  await press(p, '写一句');
+  await p.page.locator('.writer input').fill(words);
+  await p.page.keyboard.press('Enter');
+  for (const q of r.people) await until(() => q.page.evaluate((w) => [...document.querySelectorAll('.says.typed, .bubble.typed')].some((x) => x.textContent === w), words), `${q.name} reads what ${p.name} has typed`);
+  say(true, 'what a guest types is read by everybody');
+}
 /** What the brokers have seen is noise, and nobody got a scene of another seat. */
 async function secrets(r) {
   const all = r.brokers.flatMap((b) => b.log);
@@ -186,6 +197,7 @@ const T = {
     say(true, 'both guests are connected directly');
     await r.begin();
     await agrees(r, b);
+    await writes(r, b);
     await pause(3000);
     const before = r.brokers.map((x) => x.log.length).reduce((m, n) => m + n);
     await play(r.people);
@@ -198,6 +210,7 @@ const T = {
     const r = await room({ direct: false });
     const b = await r.join('小丁');
     await r.begin();
+    await writes(r, b);
     await play(r.people);
     say(!(await open(b)) && (await over(b)), 'a round over the brokers alone');
     const n = r.brokers.map((x) => x.log.length);
@@ -431,6 +444,72 @@ const T = {
     await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
+  },
+  /** Somebody in an egg of their own, where nothing may be looked up: they type, load anew, and are away for a while. */
+  async guest() {
+    for (const [flat, direct, width, height] of [[false, true, 568, 320], [true, false, 568, 320], [false, false, 390, 844]]) {
+      const view = { width, height }, look = 's9h11b9g1';
+      const r = await room({ flat, direct, view, recall: 'none' });
+      const b = await r.join('小丁', { look });
+      const what = `${width}x${height}${flat ? ' plain' : ''}${direct ? '' : ', relayed'}`;
+      await r.begin();
+      const seat = (await scene(b)).me;
+      const dressed = (p) => until(() => p.page.evaluate(([seat, look]) => {
+        const s = window.scenes.at(-1);
+        const stage = document.querySelector('canvas.world')?.stage;
+        return stage ? stage.eggs.some((e) => e.look === look && e.shell) : !s || s.seats[seat].look === look;
+      }, [seat, look]), `${p.name} sees the look`);
+      const blind = async (p) => {
+        const s = await scene(p);
+        return !s?.look?.result && s?.look && (s.look.leads.length > 1 || s.look.out || s.look.rest);
+      };
+      const write = async (p, text) => {
+        const spot = await until(() => p.page.evaluate(() => {
+          const b = document.querySelector('.talk-button');
+          const q = b?.getBoundingClientRect();
+          return q?.width && b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)) && [q.left + q.width / 2, q.top + q.height / 2];
+        }), 'the button for talking');
+        await p.page.touchscreen.tap(...spot);
+        await press(p, '写一句');
+        await p.page.waitForSelector('.writer input:focus');
+        await p.page.keyboard.type(text);
+        await p.page.keyboard.press('Enter');
+      };
+      const hears = (p, text) => until(() => p.page.evaluate((text) => [...document.querySelectorAll('.says.typed, .bubble.typed')].some((x) => x.textContent === text), text), `${p.name} reads ${text}`);
+      await dressed(r.host);
+      await write(b, '来了 1 2 3');
+      await hears(r.host, '来了 1 2 3');
+      await write(r.host, '好 h p');
+      await hears(b, '好 h p');
+      say(true, `${what}: in a look of their own, and both type`);
+      await play(r.people, async () => (await scene(b)).look.gone > 8);
+      say(!(await blind(b)) && !(await b.page.evaluate(() => document.querySelector('.counter, [aria-label="看出过的牌"], [aria-label="记牌器"]'))), 'nothing can be looked up');
+      await b.page.reload();
+      await until(async () => (await scene(b))?.look, 'back');
+      await agrees(r, b);
+      await dressed(b);
+      await dressed(r.host);
+      await write(b, '我又来了');
+      await hears(r.host, '我又来了');
+      say((await scene(b)).me === seat && !(await blind(b)), 'after loading anew: the same seat, hand and look, still nothing to look up, and they type again');
+      await b.page.goto('about:blank');
+      await until(() => r.host.page.evaluate(() => document.body.innerText.includes('掉线了')), 'the host sees that they are away');
+      await shot(r.host, `away-${width}${flat ? '-plain' : ''}`);
+      await write(r.host, '人呢');
+      await play([r.host], async () => (await kept(r))?.game && looks(await kept(r))[0].log.length > 40);
+      await b.page.goto(r.link);
+      await ready(b.page);
+      if (!(await scene(b))) await press(b, '进房间').catch(() => {});
+      await until(async () => (await scene(b))?.look, 'back again');
+      await agrees(r, b).catch((e) => say(false, e.message));
+      await until(() => r.host.page.evaluate(() => !document.body.innerText.includes('掉线了')), 'the host sees that they are back');
+      say((await scene(b)).me === seat, 'after a while away they have their seat and hand again');
+      await play(r.people);
+      await until(async () => (await over(b)) && (await over(r.host)), 'the end for both');
+      say(true, 'and the round comes to its end');
+      await secrets(r);
+      await r.close();
+    }
   },
   /** The real place, for looking at it. */
   async solid() {

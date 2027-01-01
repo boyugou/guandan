@@ -3,6 +3,7 @@
 import { Kind, type Seat } from '../engine/engine';
 import { cleanLook } from '../looks';
 import type { Ask, Tell } from './protocol';
+import { cleanWords } from './say';
 
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
@@ -89,8 +90,8 @@ export function parseTell(text: string): Tell | null {
     case 'scene': {
       const s = t.scene;
       const fine =
-        some(s) && list(s.seats, 4, (x) => some(x) && (x.kind === 'person' || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
-        (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        some(s) && list(s.seats, 4, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
+        (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
         maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe(isLook)(s.look);
       if (!fine) return null;
       // a look that makes no sense is left off, and the seat is still shown
@@ -101,8 +102,11 @@ export function parseTell(text: string): Tell | null {
       return list(t.moves, 500, move) && whole(t.turn, 2 ** 31) ? (t as Tell) : null;
     case 'say':
       return seat(t.seat) ? (t as Tell) : null;
-    case 'write':
-      return seat(t.seat) && typeof t.text === 'string' && t.text.length <= 500 ? { at: 'write', seat: t.seat as Seat, text: t.text } : null;
+    case 'write': {
+      // a table that is not ours may not have cleaned it
+      const words = seat(t.seat) && typeof t.text === 'string' && t.text.length <= 500 ? cleanWords(t.text) : '';
+      return words ? { at: 'write', seat: t.seat as Seat, text: words } : null;
+    }
     case 'here':
     case 'no':
       return t as Tell;
