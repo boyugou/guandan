@@ -1,9 +1,15 @@
 // What one can do: turned wooden discs with one carved character each, like the men of Chinese chess.
 
 import * as THREE from 'three';
+import { each, t } from '../lang';
 import { shaded } from './light';
 
 export type DiscId = 'play' | 'pass' | 'hint' | 'sort' | 'group' | 'talk';
+
+/** What is carved on them. They are known by the Chinese character, whatever the language. */
+const CARVED: Record<string, string> = each(() => ({
+  出: t('出|木饼'), 过: t('过|木饼'), 帮: t('帮|木饼'), 理: t('理|木饼'), 组: t('组|木饼'), 拆: t('拆|木饼'), 聊: t('聊|木饼'), 开: t('开|木饼'), 续: t('续|木饼'), 再: t('再|木饼'),
+}));
 
 const TURNED = [[0, 0.5], [0.8, 0.5], [0.845, 0.475], [0.9, 0.44], [0.96, 0.34], [1, 0.12], [1, -0.12], [0.96, -0.34], [0.86, -0.46], [0, -0.5]];
 
@@ -83,7 +89,7 @@ export class Disc {
     const m = this.mesh.material as THREE.MeshPhysicalMaterial;
     m.map?.dispose();
     m.bumpMap?.dispose();
-    [m.map, m.bumpMap] = grain(text, this.ink, this.strong ? ['#c33422', '#96200f'] : ['#dcae74', '#b67c42']);
+    [m.map, m.bumpMap] = grain(CARVED[text] ?? text, this.ink, this.strong ? ['#c33422', '#96200f'] : ['#dcae74', '#b67c42']);
     m.bumpScale = 3.2;
     m.needsUpdate = true;
     this.text = text;

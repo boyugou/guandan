@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
+import { t } from '../lang';
 import type { Sitter } from '../table/protocol';
 import { CRACKS, EGGS, GOLD } from './place';
 import { LEVELS } from './words';
@@ -58,7 +59,7 @@ export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }
     {mood === 'cracked' && <img src={CRACKS} alt="" draggable={false} />}
   </span>
 );
-export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? '掉线了' : s.auto ? '托管' : null);
+export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : null);
 
 /** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
 export function Sheet({ title, onClose, children, class: more = '' }: { title: string; onClose: () => void; children: ComponentChildren; class?: string }) {
@@ -80,7 +81,7 @@ export function Sheet({ title, onClose, children, class: more = '' }: { title: s
   return (
     <div class="shade" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div class={`sheet ${more}`} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
-        <header><h2>{title}</h2><IconButton name="close" label="关闭" onClick={onClose} /></header>
+        <header><h2>{title}</h2><IconButton name="close" label={t('关闭')} onClick={onClose} /></header>
         <div class="body">{children}</div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 // A seat's line to the table: in this page, or on another device.
 
 import { signal, type Signal } from '@preact/signals';
-import type { Ask, Lan, Scene, Tell } from '../table/protocol';
+import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import { parseAsk } from '../table/parse';
 import type { Table } from '../table/table';
 
@@ -26,7 +26,7 @@ export interface Me {
 function hearer(link: Link) {
   return (t: Tell) => {
     if (t.at === 'scene') {
-      link.scene.value = t.scene;
+      link.scene.value = named(t.scene);
       link.state.value = 'open';
     } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);

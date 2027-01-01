@@ -6,7 +6,7 @@ export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
 export async function open(where, url, { pace = 0.02, prefs = {}, ...options } = {}) {
-  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, ...options });
+  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale: 'zh-CN', ...options });
   await context.addInitScript((prefs) => {
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
   }, { tempo: pace, ...prefs });

@@ -1,9 +1,10 @@
 // Where one plays: a table in a real place, seen from above, with the light that falls on it.
 
 import { stage } from './stage';
+import { each, t } from '../lang';
 
 export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast';
-export const PLACES_: [PlaceId, string][] = [['yard', '院子'], ['lamp', '灯下'], ['feast', '团圆'], ['lake', '湖边']];
+export const PLACES_: [PlaceId, string][] = each(() => [['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')]]);
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
 const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });
