@@ -540,6 +540,8 @@ export class Table {
         if (!c.person) return;
         const { place = t.places + 1, loud = false } = c.person;
         t.places = Math.max(t.places, place);
+        // before a match only who is there has a seat, and the others are on their way back to theirs
+        if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
         const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;

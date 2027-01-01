@@ -177,6 +177,15 @@ const tab = {
     } catch { /* then one has to press once more */ }
   },
 };
+/** Who sat where when there was no match to keep: in this tab, for when it is loaded anew. */
+const chairs = {
+  get: (): Saved | null => {
+    try { return JSON.parse(sessionStorage.getItem('guandan.chairs') ?? 'null'); } catch { return null; }
+  },
+  set: (s: Saved) => {
+    try { sessionStorage.setItem('guandan.chairs', JSON.stringify({ ...s, game: null })); } catch { /* then they sit down as they come */ }
+  },
+};
 const hash = signal(location.hash);
 addEventListener('hashchange', () => (hash.value = location.hash));
 /** The room that the link leads to with which this page was opened. */
@@ -220,7 +229,12 @@ function resume() {
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table
   if (was === 'deals' && saved.value) goOn();
-  else sitAlone(false);
+  else {
+    callRobots();
+    const table = chairs.get() && Table.restore(chairs.get()!, engine, robots, pace);
+    if (table) sitDown(table);
+    else sitAlone(false);
+  }
   void roomOpens(true);
 }
 
@@ -234,11 +248,15 @@ function sitDown(table: Table, door: Door | null = null) {
     setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
-    if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    const over = table.game?.look(0).phase === Phase.MatchOver;
+    if (tab.get() === 'deals' || tab.get() === 'seats') {
+      tab.set(s.game && !over ? 'deals' : 'seats');
+      chairs.set(s);
+    }
     // back at the seats the match is kept until another one begins
     if (!table.game) return;
     // one that is over is nothing to come back to
-    saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
+    saved.value = over ? null : s;
   };
   session.value = { link: near(table, me()), table, door };
 }
