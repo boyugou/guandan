@@ -12,7 +12,7 @@ import { played } from '../table/settings';
 import burst from '../assets/plain/burst.svg?url';
 import { Face } from './card';
 import { blast, bubbles } from './fx';
-import { Clock, resultOf, spread } from './game';
+import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
 import { prefs } from './state';
 import { insets, stage, unit } from './stage';
@@ -190,7 +190,7 @@ export function Yolk({ look, plan: { at, egg, edge, u } }: { look: Look; plan: P
   return <i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} />;
 }
 
-export function Levels({ look }: { look: Look }) {
+export function Levels({ scene, look }: { scene: Scene; look: Look }) {
   const us = team(look.me);
   const score = (side: 0 | 1, name: string) => (
     <div class={`side ${side === us ? 'ours' : ''} ${look.banker === side ? 'banker' : ''}`}>
@@ -204,6 +204,7 @@ export function Levels({ look }: { look: Look }) {
     <div class="levels" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>
       <div class="now"><small>{t('打|级')}</small><b key={look.level}>{RANKS[look.level]}</b></div>
       <div class="sides">{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
+      <Nth scene={scene} look={look} />
     </div>
   );
 }

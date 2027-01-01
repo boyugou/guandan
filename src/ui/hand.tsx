@@ -74,7 +74,8 @@ export const columns = computed<Column[]>(() => {
     const k = strength[cardOf(id)];
     by.set(k, [...(by.get(k) ?? []), id]);
   }
-  return [...mine, ...[...by.values()].map((g) => ({ ids: g, own: false, whole: false }))];
+  const ranks = [...by.values()].map((g) => ({ ids: g, own: false, whole: false }));
+  return [...mine, ...(prefs.value.rising ? ranks.reverse() : ranks)];
 });
 
 export function choose(cards: Card[]) {

@@ -1,0 +1,17 @@
+/* Settings: what is one's own and what the whole table has in common, and sets of rules. */
+.sides-of { display: flex; gap: calc(6px * var(--u)); padding: calc(4px * var(--u)); margin-bottom: calc(6px * var(--u)); border-radius: calc(11px * var(--u)); background: #8882; }
+.sides-of button { flex: 1; min-height: max(44px, calc(42px * var(--u))); border-radius: calc(8px * var(--u)); color: var(--soft); line-height: 1.25; transition: background .15s, color .15s; } .sides-of b, .sides-of small { display: block; } .sides-of b { font-size: 1.08em; } .sides-of small { font-size: .86em; }
+.sides-of .on { background: var(--ink); color: var(--stock); } .deep .sides-of .on { color: #24140c; }
+.sets { display: flex; gap: calc(8px * var(--u)); padding: calc(4px * var(--u)) 0 calc(8px * var(--u)); }
+.sets button { flex: 1; min-height: max(44px, calc(42px * var(--u))); padding: calc(4px * var(--u)) calc(6px * var(--u)); border-radius: calc(9px * var(--u)); box-shadow: 0 0 0 1px var(--rule) inset; line-height: 1.3; } .sets b, .sets small { display: block; } .sets small { color: var(--soft); font-size: .86em; } .sets .on { box-shadow: 0 0 0 2px var(--red) inset; }
+.sheet .more { margin: calc(6px * var(--u)) 0; }
+.form h3 { font: 400 1.15em/1.3 var(--display); color: var(--soft); padding: calc(10px * var(--u)) 0 calc(3px * var(--u)); break-after: avoid; }
+.form h3 + .choice { border-top: 0 !important; } .section { break-inside: avoid; }
+.deep .sheet .form.own { columns: auto; display: grid; } @media (orientation: landscape) { .sheet .form.own { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(34px * var(--u)); } } .turned .sheet .form.own { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(34px * var(--u)); } .sheet .form.own .section { order: var(--at); }
+.of-table .label { white-space: nowrap; } .of-table .options button { padding: 0 calc(9px * var(--u)); }
+.readings b { align-self: center; padding: calc(5px * var(--u)) calc(12px * var(--u)); border-radius: 20px; background: #1a0c05b3; color: #fff3dd; font-weight: 400; }
+.nth { align-self: flex-start; padding-top: calc(2px * var(--u)); font-size: .92em; opacity: .85; white-space: nowrap; } .levels .nth { align-self: center; padding: 0 calc(10px * var(--u)) 0 0; color: var(--soft); }
+/* Four colours: what is drawn here, src/scene/faces.ts does the same for the printed ones. */
+.four-colours .card.s2 { color: #16703c; } .four-colours .card.s3 { color: #1f4fb8; }
+/* Room for two columns in the plain picture too. */
+@media (orientation: landscape) { #stage:not(.deep) .sheet.settings { width: min(calc(660px * var(--u)), 96vw); } }

@@ -124,7 +124,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
 
   // the host ends it for all
   await press(host, '菜单');
-  await press(host, '规矩和时限');
+  await press(host, '全桌一样');
   await host.evaluate(() => [...document.querySelectorAll('[aria-label="打字聊天"] button')].at(-1).click());
   must(await host.evaluate(() => document.querySelector('[aria-label="出过的牌"] button').disabled), 'what may be looked up is fixed for the match');
   await host.keyboard.press('Escape');

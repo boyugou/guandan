@@ -1,6 +1,6 @@
 // What is heavy takes turns on this machine, whichever copy of the project it comes from. On 2027-01-01 eleven lines of
 // work at once filled 128 GB and all of the swap, and the machine went down.
-//   browser tests: `await slot('browser', 4)`, done by tests/browser/player.mjs
+//   browser tests: `await slot('browser', 7)`, done by tests/browser/player.mjs
 //   anything else: node scripts/slots.mjs blender -b -P art/places.py …
 //     one at a time, with the lowest priority, and stopped when the machine runs short of memory
 //   node scripts/slots.mjs --cpu ./arena …: what needs neither graphics nor much memory has a queue of its own

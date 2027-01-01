@@ -4,7 +4,8 @@ use crate::cards::*;
 use crate::game::*;
 use crate::moves::*;
 
-const VERSION: u8 = 2;
+/// 2 had six bytes of rules, and a match was over only when A was passed.
+const VERSION: u8 = 3;
 
 struct Out(Vec<u8>);
 impl Out {
@@ -104,7 +105,7 @@ impl Game {
         o.0.push(self.last_result.is_some() as u8);
         if let Some(r) = &self.last_result {
             o.all(&r.order);
-            o.all(&[r.win_team, r.gain, r.match_over as u8, r.a_reset as u8]);
+            o.all(&[r.win_team, r.gain, r.match_over as u8, r.a_reset as u8, r.passed as u8]);
             o.all(&r.levels_before);
             o.all(&r.levels_after);
         }
@@ -114,13 +115,11 @@ impl Game {
         o.0
     }
 
-    /// None for anything that is not a whole game of this version.
+    /// None for anything that is not a whole game of this version or the one before.
     pub fn load(bytes: &[u8]) -> Option<Game> {
         let mut i = In(bytes);
-        if i.byte()? != VERSION {
-            return None;
-        }
-        let rules = Rules::from_bytes(i.take(6)?)?;
+        let version = i.byte().filter(|v| (2..=VERSION).contains(v))?;
+        let rules = Rules::from_bytes(i.take(if version == 2 { 6 } else { Rules::BYTES })?)?;
         let team_level = i.ranks()?;
         let a_fail = [i.byte()?, i.byte()?];
         let banker = i.below(3)? as i8 - 1;
@@ -149,7 +148,8 @@ impl Game {
         let last_result = if i.flag()? {
             let order = i.order()?;
             let (win_team, gain, match_over, a_reset) = (i.below(2)?, i.below(5)?, i.flag()?, i.flag()?);
-            Some(RoundResult { order, win_team, gain, match_over, a_reset, levels_before: i.ranks()?, levels_after: i.ranks()? })
+            let passed = if version == 2 { match_over } else { i.flag()? };
+            Some(RoundResult { order, win_team, gain, match_over, passed, a_reset, levels_before: i.ranks()?, levels_after: i.ranks()? })
         } else {
             None
         };
@@ -202,7 +202,7 @@ mod tests {
     fn a_game_goes_on_as_if_it_had_not_been_put_away() {
         let mut dice = Rng::new(11);
         for seed in 0..30 {
-            let mut g = Game::new(seed, Rules { a_fail_to: 11, a_fail_consecutive: true, ..Rules::default() });
+            let mut g = Game::new(seed, Rules { a_fail_to: 11, a_fail_consecutive: true, rounds: (seed % 3 * 4) as u8, bunched: seed % 2 == 0, tribute: seed % 5 > 0, ..Rules::default() });
             for _ in 0..1500 {
                 let bytes = g.save();
                 let mut h = Game::load(&bytes).expect("a whole game");
@@ -219,6 +219,29 @@ mod tests {
                     h.apply(m).unwrap();
                 }
                 assert_eq!(g.save(), h.save());
+            }
+        }
+    }
+
+    #[test]
+    fn a_game_of_the_version_before_goes_on() {
+        let mut dice = Rng::new(13);
+        let mut g = Game::new(5, Rules::default());
+        for _ in 0..3000 {
+            let now = g.save();
+            let mut old = now.clone();
+            if g.last_result.is_some() {
+                // in front of the two pairs of levels and the state of the dice
+                old.remove(now.len() - 32 - 4 - 1);
+            }
+            old.drain(7..10);
+            old[0] = 2;
+            assert_eq!(Game::load(&old).expect("an older game").save(), now);
+            if matches!(g.phase, Phase::RoundOver | Phase::MatchOver) {
+                g.next_round();
+            } else {
+                let m = g.legal_moves();
+                g.apply(&m[dice.below(m.len() as u64) as usize]).unwrap();
             }
         }
     }

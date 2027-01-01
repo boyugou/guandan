@@ -89,7 +89,7 @@ const position = (name) => (positions[name] ??= { bomb: POSITION_BOMB, end: POSI
 /** As the game itself keeps a match: src/table/table.ts. */
 const saved = (game) => ({
   v: 1,
-  settings: { rules: E.RULES, clock: 0 },
+  settings: { rules: E.RULES, clock: 0, recall: 'all', chat: true },
   chairs: [0, 6, 7, 2].map((face, i) => ({ robot: 3, face, ...(!i && { person: { key: KEY, name: PEOPLE[0], face, host: true } }) })),
   game,
 });
@@ -277,7 +277,7 @@ const titles = (size) => ({
   crf: size.height > size.width ? 27 : 26,
 });
 
-await slot('browser', 4);
+await slot('browser', 7);
 
 const browser = await playwright.chromium.launch({
   ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),

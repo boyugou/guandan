@@ -34,6 +34,8 @@ export const en = {
   '头游、二游，都是自己人': 'First and second, both on our side',
   '双下，升三级。三次打 A 不过，退回 2。规矩各处不一样，开局前照你们那儿的改。': 'A 1-2 win takes you up three levels. Miss the ace three times and it’s back to 2. Every table has its own rules, so set yours before you deal.',
   '规矩': 'House rule', '默认': 'Standard', '也可以': 'Or',
+  '一场打多长': 'Match length', '打到过 A': 'Past the ace', '4 副或 8 副，级数高的赢': '4 or 8 rounds, the higher level wins', '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, for more bombs', '进贡': 'Tribute', '要': 'Yes', '不要': 'No',
+  '出过的牌': 'Played cards', '随时能翻看': 'Can be looked up', '只看上一轮，或者不能看': 'Last trick only, or not at all', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only',
   '打 A 不过': '3 misses at the ace', '三次退回 2': 'Back to 2', '三次退回 K，或者一直打 A': 'Back to K, or stay on A',
   '三次怎么算': 'Misses count', '累计': 'In total', '连续': 'In a row', '双下': '1-2 win', '升 3 级': 'Up 3 levels', '升 4 级': 'Up 4 levels',
   '报牌': 'Card count shown', '剩 6 张': 'From 6 cards', '剩 10 张，或者一直看得到': 'From 10 cards, or always',
