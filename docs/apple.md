@@ -161,7 +161,10 @@ Run `npm run vision` on a Mac with the visionOS SDK. The simulator app is at
 
 Start an untimed game. The volume places a tilted green felt table behind two rows of individually
 selectable cards. A star marks the wild card. Pick a card to raise it, then use Play or Return.
-Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Classic table
+While you owe a return, the table shows the gift and who sent it. Both sorting modes keep all 28 cards.
+Only cards the engine allows are enabled on your turn. You can also wait for your partner to return first.
+Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Cancel closes the
+list and keeps your selection. Classic table
 restores the complete interface, including settings and the play history. Switching views keeps
 the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
 
@@ -171,7 +174,10 @@ before routing input through the original selection and move handlers. The engin
 Only the visionOS shell enables this bridge.
 
 With the local site running, use `node --experimental-strip-types tests/browser/spatial.mjs <url>`.
-Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale selection, clearing, hints and a legal play.
+Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale input, hints, a choice between two
+full houses, single and double tribute, both sort orders and a legal return. On macOS the test also
+compiles the app’s `TableState` with Swift and decodes the snapshots from those games. It checks that
+only a pending tribute allows a 28th card and rejects invalid seats, duplicates and unavailable faces.
 Set `CHROMIUM` to a local Chromium executable if the Playwright browser is unavailable.
 
 Simulator review on 2027-01-01 used an isolated copy with an automatic solo start. The first pass
