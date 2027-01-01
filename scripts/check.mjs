@@ -33,8 +33,8 @@ const server = createServer(async (q, a) => {
   await readFile(file).then((b) => a.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(b), () => a.writeHead(404).end());
 }).listen(0);
 if (await built) {
-  // two at a time on this machine, from whichever copy of the project: more at once only make each other late and wrong
-  const free = await slot('check', 2);
+  // three at a time on this machine, from whichever copy of the project: more at once only make each other late and wrong
+  const free = await slot('check', 3);
   const url = `http://localhost:${server.address().port}/`;
   const job = (label, ...rest) => Object.assign(() => run(label, ...rest), { label });
   const page = (name, browser = 'chromium') => job(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
