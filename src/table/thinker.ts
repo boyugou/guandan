@@ -72,7 +72,8 @@ export class Robots implements Thinker {
         done: (d) => (clearTimeout(timer), done(d)),
         no: (e) => (clearTimeout(timer), no(e)),
       });
-      this.worker!.postMessage(t);
+      // what is large is handed over, not copied
+      this.worker!.postMessage(t, 'net' in t ? [t.net] : []);
     });
   }
   private async there(): Promise<boolean> {

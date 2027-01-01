@@ -71,7 +71,7 @@ mod tests {
     /// played itself is not blamed.
     #[test]
     fn it_judges_by_what_could_be_known() {
-        let net = crate::net::load(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap();
+        let net = crate::net::load(std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap();
         let mut rng = Rng::new(4);
         let (mut blamed, mut asked) = (0, 0);
         for seed in 0..3 {

@@ -196,7 +196,7 @@ fn check(net: &FastNet, deals: u64, level: usize, budget: f64, seed: u64) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let net = guandan_engine::net::load(&std::fs::read(&args[1]).expect("the network")).expect("a network");
+    let net = guandan_engine::net::load(std::fs::read(&args[1]).expect("the network")).expect("a network");
     let n = |i: usize, or: f64| args.get(i).map_or(or, |x| x.parse().expect("a number"));
     match args[0].as_str() {
         "problems" => problems(&net, n(2, 40.0) as usize, n(3, 1.0) as u64),

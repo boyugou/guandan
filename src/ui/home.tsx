@@ -24,7 +24,7 @@ export function NameField({ onEnter }: { onEnter?: () => void }) {
 }
 
 export function Home() {
-  // the 13 MB come while one still looks around
+  // the network comes while one still looks around
   useEffect(() => {
     const t = setTimeout(callRobots, 600);
     return () => clearTimeout(t);

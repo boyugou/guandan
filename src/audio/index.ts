@@ -5,9 +5,9 @@ import soundsUrl from '../assets/sounds.m4a?url';
 import type { Move } from '../engine/engine';
 import { lineOf, type Line } from './calls';
 import { Desk } from './desk';
-import { Qin } from './qin';
 import { COURTYARD, make, RECORDED, SOUNDS, type Sound } from './sounds';
 import { unwrap, type Cut, type Sprite } from './sprite';
+import { Tune } from './tune';
 import { Voices, type Say } from './voice';
 
 export type { Line, Sound };
@@ -19,15 +19,14 @@ const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void =
   try { f(...a); } catch { /* silence */ }
 };
 
-const volume = { effects: 0.8, music: 0.5, voice: 0.8 };
+const volume = { effects: 0.8, music: 0, voice: 0.8 };
 /** What is left of the voices of robots, the music and the rest while people talk. */
 let low = { voice: 1, rest: 1 };
 let ctx: AudioContext | null = null;
 let desk: Desk | null = null;
 /** When a resume was asked for that has not come about. */
 let asked = 0;
-let tuneOn = false;
-const qin = new Qin(() => desk);
+const tune = new Tune(() => desk);
 const voices = new Voices(() => desk);
 
 const shelf = new Map<Sound, AudioBuffer[]>();
@@ -69,13 +68,13 @@ async function stock() {
       }
 }
 
-const quiet = () => !volume.effects && !volume.voice && !(tuneOn && volume.music);
+const quiet = () => !volume.effects && !volume.voice && !volume.music;
 
 function open() {
   ctx = new AudioContext({ latencyHint: 'interactive' });
   desk = new Desk(ctx);
   desk.effects.gain.value = volume.effects ** 2;
-  desk.music.gain.value = tuneOn ? volume.music ** 2 : 0;
+  desk.music.gain.value = volume.music ** 2;
   desk.voice.gain.value = volume.voice ** 2;
   air = null;
   outside();
@@ -159,7 +158,7 @@ function mix() {
   if (!ctx || !desk) return;
   const now = ctx.currentTime;
   desk.effects.gain.setTargetAtTime(volume.effects ** 2 * low.rest, now, 0.03);
-  desk.music.gain.setTargetAtTime(tuneOn ? volume.music ** 2 * low.rest : 0, now, 0.35);
+  desk.music.gain.setTargetAtTime(volume.music ** 2 * low.rest, now, 0.35);
   desk.voice.gain.setTargetAtTime(volume.voice ** 2 * low.voice, now, 0.06);
   outside();
 }
@@ -172,6 +171,7 @@ export const duck = quietly((on: boolean) => {
 });
 
 const unit = (x: number) => Math.min(1, Math.max(0, x || 0));
+/** Each by itself: music goes on where all the rest is off. */
 export const setVolume = quietly((effects: number, voice: number, music: number) => {
   volume.effects = unit(effects);
   volume.music = unit(music);
@@ -183,7 +183,9 @@ export const setVolume = quietly((effects: number, voice: number, music: number)
 /** With everything switched off the sound hardware may rest. */
 function settle() {
   mix();
-  qin.play(tuneOn && volume.music > 0);
+  tune.play(volume.music > 0);
+  // what is switched on by a touch is heard at once, also as the first sound of all
+  if (!ctx && !quiet() && navigator.userActivation?.isActive) return wake();
   if (!ctx) return;
   if (quiet()) setTimeout(() => { if (quiet()) void ctx?.suspend().catch(() => {}); }, 2000);
   else {
@@ -198,11 +200,6 @@ export const say = quietly((face: number, line: Line | Move, o: Say & { /** the 
 });
 /** Who sits at the table, so that the first word does not come late. */
 export const prepare = quietly((faces: readonly number[]) => voices.prepare(faces));
-
-export const music = quietly((on: boolean) => {
-  tuneOn = on;
-  settle();
-});
 
 let place = '';
 /** What is heard around the table, without an end, and no words in it. It goes with the volume of the effects. '' is silence. */

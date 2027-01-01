@@ -3,8 +3,9 @@
 //! The network, and playing on with it.
 //!
 //! It runs on one thread of a phone, so:
-//! 1. Inputs of zeros and ones add rows of the transposed weights, without multiplications.
-//! 2. Hidden layers skip what ReLU has made zero, which is most of it, and add eight rows at a time with SIMD.
+//! 1. Weights are bytes, which need a quarter of the memory of floats, and sixteen of them are taken at a time with SIMD.
+//!    Sums are whole numbers, the same on every machine.
+//! 2. Inputs that are zero are skipped, which are most of them, and the others added up eight at a time.
 //! 3. When playing on, the memory of the four seats is computed once for the past; then a seat follows the new plays
 //!    only when it has a choice, and a forced play needs no network at all.
 
@@ -13,116 +14,102 @@ use crate::endgame::Solver;
 use crate::features::*;
 use crate::game::*;
 use crate::moves::*;
-use crate::net::half;
 use crate::search::Search;
+use std::sync::Arc;
 
-/// A layer as it is in the file: weights in half precision, one row for each output.
-pub struct Layer<'a> {
-    pub w: &'a [u8],
-    pub b: Vec<f32>,
-    pub n_out: usize,
-    pub n_in: usize,
-}
+/// The file of the network, which stays in memory as it came. The weights are read where they lie in it.
+pub type File = Arc<Vec<u8>>;
 
-/// A linear layer that is read either by columns, for inputs of which many are zero, or by rows, for few outputs.
+/// A linear layer. The weights are whole numbers from -127 to 127, those of one input side by side; they count as many
+/// times as the scale of that input says.
 #[derive(Clone)]
 pub struct FastLin {
     pub n_in: usize,
     pub n_out: usize,
-    /// By rows.
-    pub w: Vec<f32>,
-    /// By columns.
-    pub wt: Vec<f32>,
+    pub file: File,
+    /// Where in the file the weights begin.
+    pub at: usize,
+    pub scale: Vec<f32>,
     pub b: Vec<f32>,
 }
 
+/// The most inputs or outputs a layer may have.
+pub const WIDEST: usize = 2048;
+
+/// What the largest input becomes: eight products of it with 127, less seven bits, go into sixteen bits.
+const FACTOR: f32 = 4095.0;
+
 impl FastLin {
-    fn columns(l: Layer) -> Self {
-        assert_eq!((l.w.len(), l.b.len()), (2 * l.n_out * l.n_in, l.n_out));
-        let mut wt = vec![0f32; l.n_in * l.n_out];
-        for (o, row) in l.w.chunks_exact(2 * l.n_in).enumerate() {
-            for (i, h) in row.chunks_exact(2).enumerate() {
-                wt[i * l.n_out + o] = half(h);
-            }
-        }
-        FastLin { n_in: l.n_in, n_out: l.n_out, w: vec![], wt, b: l.b }
+    fn weights(&self) -> &[u8] {
+        &self.file[self.at..][..self.n_in * self.n_out]
     }
 
-    fn rows(l: Layer) -> Self {
-        assert_eq!((l.w.len(), l.b.len()), (2 * l.n_out * l.n_in, l.n_out));
-        FastLin { n_in: l.n_in, n_out: l.n_out, w: l.w.chunks_exact(2).map(half).collect(), wt: vec![], b: l.b }
-    }
-
+    /// `y += W[:, i] * x` for every `(i, x)`, leaving out what is next to nothing beside the largest.
     #[inline(always)]
-    fn col(&self, i: usize) -> &[f32] {
-        &self.wt[i * self.n_out..(i + 1) * self.n_out]
-    }
-
-    /// `y += W[:, i]` for every `i`.
-    #[inline]
-    fn add_columns(&self, at: impl Iterator<Item = usize>, y: &mut [f32]) {
-        let y = &mut y[..self.n_out];
-        let mut wait = [0usize; 8];
-        let mut n = 0;
-        for i in at {
-            wait[n] = i;
-            n += 1;
-            if n == 8 {
-                add_rows(wait.map(|i| self.col(i)), y);
-                n = 0;
-            }
+    fn add(&self, inputs: impl Iterator<Item = (usize, f32)>, y: &mut [f32]) {
+        let (n_out, w) = (self.n_out, self.weights());
+        let (mut at, mut by) = ([0u16; WIDEST], [0f32; WIDEST]);
+        let (mut n, mut most) = (0, 0f32);
+        for (i, x) in inputs {
+            let x = x * self.scale[i];
+            at[n] = i as u16;
+            by[n] = x;
+            n += (x != 0.0) as usize;
+            most = if x.abs() > most { x.abs() } else { most };
         }
-        for &i in &wait[..n] {
-            add_rows([self.col(i)], y);
+        if n == 0 {
+            return;
+        }
+        let whole = FACTOR / most;
+        let mut room = [0i32; WIDEST];
+        let sum = &mut room[..n_out];
+        for (at, by) in at[..n].chunks(8).zip(by[..n].chunks(8)) {
+            let (mut a, mut x) = ([0i16; 8], [&w[..n_out]; 8]);
+            for (k, (&i, &v)) in at.iter().zip(by).enumerate() {
+                let v = v * whole;
+                a[k] = (v + if v < 0.0 { -0.5 } else { 0.5 }) as i32 as i16;
+                x[k] = &w[i as usize * n_out..][..n_out];
+            }
+            add_rows(a, x, sum);
+        }
+        // a product has lost seven bits
+        let unit = 128.0 / whole;
+        for (y, &s) in y[..n_out].iter_mut().zip(&*sum) {
+            *y += s as f32 * unit;
         }
     }
 
     /// `y += W[:, off + idx]` for binary `{0, 1}` feature slices.
     #[inline]
     pub fn add_bits(&self, bits: &[u8], off: usize, y: &mut [f32]) {
-        self.add_columns(ones(bits).map(|i| off + i), y);
+        self.add(ones(bits).map(|i| (off + i, 1.0)), y);
     }
 
-    /// `y += W[:, off..off+x.len()] * x`, skipping exact zeros (ideal after ReLU).
+    /// `y += W[:, off..off+x.len()] * x`.
     #[inline]
     pub fn add_sparse_f32(&self, x: &[f32], off: usize, y: &mut [f32]) {
-        let y = &mut y[..self.n_out];
-        let (mut wait, mut by) = ([0usize; 8], [0f32; 8]);
-        let mut n = 0;
-        for (i, &v) in x.iter().enumerate() {
-            wait[n] = off + i;
-            by[n] = v;
-            n += (v != 0.0) as usize;
-            if n == 8 {
-                axpy_rows(by, wait.map(|i| self.col(i)), y);
-                n = 0;
-            }
-        }
-        for k in 0..n {
-            axpy_rows([by[k]], [self.col(wait[k])], y);
-        }
+        self.add(x.iter().enumerate().map(|(i, &x)| (off + i, x)), y);
     }
 
-    /// `y = W * x + b` skipping zeros in `x` (fast when `n_out >= 64` and `x` is post-ReLU).
+    /// `y = W * x + b`.
     #[inline]
-    pub fn forward_sparse(&self, x: &[f32], y: &mut [f32]) {
+    pub fn forward(&self, x: &[f32], y: &mut [f32]) {
         y[..self.n_out].copy_from_slice(&self.b);
-        self.add_sparse_f32(x, 0, &mut y[..self.n_out]);
+        self.add_sparse_f32(x, 0, y);
     }
+}
 
-    /// Scalar output (`n_out == 1`) dot product.
-    #[inline]
-    pub fn dot1(&self, x: &[f32]) -> f32 {
-        debug_assert_eq!(self.n_out, 1);
-        self.b[0] + dot_slice(&self.w[..self.n_in], &x[..self.n_in])
-    }
+/// The last layer, with one output.
+#[derive(Clone)]
+pub struct Last {
+    pub w: Vec<f32>,
+    pub b: f32,
+}
 
-    /// Dense `y = W * x + b` (used for `belief_logits` where `x` is dense/post-ReLU).
+impl Last {
     #[inline]
-    pub fn forward_dense(&self, x: &[f32], y: &mut [f32]) {
-        for o in 0..self.n_out {
-            y[o] = self.b[o] + dot_slice(&self.w[o * self.n_in..(o + 1) * self.n_in], x);
-        }
+    fn of(&self, x: &[f32]) -> f32 {
+        self.b + dot_slice(&self.w, x)
     }
 }
 
@@ -143,75 +130,62 @@ fn ones(bits: &[u8]) -> impl Iterator<Item = usize> + '_ {
     })
 }
 
-/// `y += a[0] * x[0] + a[1] * x[1] + …`, added up from left to right, so that the result is to the last bit what one
-/// row after the other would give. Eight rows at a time spare seven of eight loads and stores of `y`.
+/// `y += (a[0] * x[0] + 64 >> 7) + (a[1] * x[1] + 64 >> 7) + …`. The product of a number of 13 bits and one of 8 is cut to 16
+/// bits, so that one instruction makes eight of them.
 #[inline(always)]
-fn axpy_rows<const N: usize>(a: [f32; N], x: [&[f32]; N], y: &mut [f32]) {
+fn add_rows(a: [i16; 8], x: [&[u8]; 8], y: &mut [i32]) {
     let n = y.len();
-    let x: [&[f32]; N] = x.map(|r| &r[..n]);
+    let x: [&[u8]; 8] = x.map(|r| &r[..n]);
+    #[allow(unused_mut)] // where there is neither kind of SIMD
+    let mut k = 0;
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
     unsafe {
         use core::arch::wasm32::*;
-        let whole = n & !3;
-        let a4 = a.map(|v| f32x4_splat(v));
-        let mut k = 0;
-        while k < whole {
+        let a = a.map(|a| i16x8_splat(a));
+        let zero = i8x16_splat(0);
+        while k + 16 <= n {
+            let (mut low, mut high) = (zero, zero);
+            for i in 0..8 {
+                let w = v128_load(x[i].as_ptr().add(k) as *const v128);
+                // the weight in the upper half of sixteen bits is the weight times 256
+                let (l, h) = (
+                    i8x16_shuffle::<16, 0, 17, 1, 18, 2, 19, 3, 20, 4, 21, 5, 22, 6, 23, 7>(w, zero),
+                    i8x16_shuffle::<16, 8, 17, 9, 18, 10, 19, 11, 20, 12, 21, 13, 22, 14, 23, 15>(w, zero),
+                );
+                low = i16x8_add(low, i16x8_q15mulr_sat(l, a[i]));
+                high = i16x8_add(high, i16x8_q15mulr_sat(h, a[i]));
+            }
             let at = y.as_mut_ptr().add(k) as *mut v128;
-            let mut sum = v128_load(at);
-            for i in 0..N {
-                sum = f32x4_add(sum, f32x4_mul(a4[i], v128_load(x[i].as_ptr().add(k) as *const v128)));
-            }
-            v128_store(at, sum);
-            k += 4;
-        }
-        for k in whole..n {
-            for i in 0..N {
-                y[k] += a[i] * x[i][k];
-            }
+            v128_store(at, i32x4_add(v128_load(at), i32x4_extend_low_i16x8(low)));
+            v128_store(at.add(1), i32x4_add(v128_load(at.add(1)), i32x4_extend_high_i16x8(low)));
+            v128_store(at.add(2), i32x4_add(v128_load(at.add(2)), i32x4_extend_low_i16x8(high)));
+            v128_store(at.add(3), i32x4_add(v128_load(at.add(3)), i32x4_extend_high_i16x8(high)));
+            k += 16;
         }
     }
-    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
-    for k in 0..n {
-        let mut sum = y[k];
-        for i in 0..N {
-            sum += a[i] * x[i][k];
-        }
-        y[k] = sum;
-    }
-}
-
-/// The same without factors.
-#[inline(always)]
-fn add_rows<const N: usize>(x: [&[f32]; N], y: &mut [f32]) {
-    let n = y.len();
-    let x: [&[f32]; N] = x.map(|r| &r[..n]);
-    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    #[cfg(target_arch = "aarch64")]
     unsafe {
-        use core::arch::wasm32::*;
-        let whole = n & !3;
-        let mut k = 0;
-        while k < whole {
-            let at = y.as_mut_ptr().add(k) as *mut v128;
-            let mut sum = v128_load(at);
-            for r in x {
-                sum = f32x4_add(sum, v128_load(r.as_ptr().add(k) as *const v128));
+        use core::arch::aarch64::*;
+        let zero = vdupq_n_s8(0);
+        while k + 16 <= n {
+            let (mut low, mut high) = (vdupq_n_s16(0), vdupq_n_s16(0));
+            for i in 0..8 {
+                let w = vld1q_s8(x[i].as_ptr().add(k) as *const i8);
+                low = vaddq_s16(low, vqrdmulhq_n_s16(vreinterpretq_s16_s8(vzip1q_s8(zero, w)), a[i]));
+                high = vaddq_s16(high, vqrdmulhq_n_s16(vreinterpretq_s16_s8(vzip2q_s8(zero, w)), a[i]));
             }
-            v128_store(at, sum);
-            k += 4;
-        }
-        for k in whole..n {
-            for r in x {
-                y[k] += r[k];
-            }
+            let at = y.as_mut_ptr().add(k);
+            vst1q_s32(at, vaddw_s16(vld1q_s32(at), vget_low_s16(low)));
+            vst1q_s32(at.add(4), vaddw_high_s16(vld1q_s32(at.add(4)), low));
+            vst1q_s32(at.add(8), vaddw_s16(vld1q_s32(at.add(8)), vget_low_s16(high)));
+            vst1q_s32(at.add(12), vaddw_high_s16(vld1q_s32(at.add(12)), high));
+            k += 16;
         }
     }
-    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
-    for k in 0..n {
-        let mut sum = y[k];
-        for r in x {
-            sum += r[k];
+    for k in k..n {
+        for i in 0..8 {
+            y[k] += (a[i] as i32 * x[i][k] as i8 as i32 + 64) >> 7;
         }
-        y[k] = sum;
     }
 }
 
@@ -407,7 +381,7 @@ pub struct OracleHead {
     fc1: FastLin,
     ln1_w: Vec<f32>,
     ln1_b: Vec<f32>,
-    fc2: FastLin,
+    fc2: Last,
 }
 
 /// What a layer makes of an input that changes little from one play to the next. Only entries that have moved by more
@@ -557,6 +531,7 @@ pub struct FastNet {
     b_lstm: Vec<f32>,
     state_mlp: Vec<FastLin>,
     head: Vec<FastLin>,
+    last: Last,
     belief: FastLin,
     /// The state `(h, c)` after 0, 1, 2, … empty plays, with which a short history is filled up.
     pads: Vec<f32>,
@@ -564,7 +539,7 @@ pub struct FastNet {
 }
 
 impl FastNet {
-    pub fn new(hist_len: usize, w_ih: Layer, w_hh: Layer, state_mlp: Vec<Layer>, head: Vec<Layer>, belief: Layer) -> Result<Self, String> {
+    pub fn new(hist_len: usize, w_ih: FastLin, w_hh: FastLin, state_mlp: Vec<FastLin>, head: Vec<FastLin>, last: Last, belief: FastLin) -> Result<Self, String> {
         let l = w_hh.n_in;
         if l == 0 || l > 512 {
             return Err(format!("unsupported lstm size {l}"));
@@ -573,17 +548,15 @@ impl FastNet {
             return Err("lstm weight shape mismatch".into());
         }
         let b_lstm: Vec<f32> = w_ih.b.iter().zip(&w_hh.b).map(|(a, b)| a + b).collect();
-        let s_layers: Vec<FastLin> = state_mlp.into_iter().map(FastLin::columns).collect();
-        let h_layers: Vec<FastLin> = head.into_iter().map(|l| if l.n_out == 1 { FastLin::rows(l) } else { FastLin::columns(l) }).collect();
-        if s_layers.is_empty() || h_layers.is_empty() {
+        if state_mlp.is_empty() || head.is_empty() {
             return Err("empty mlp layers".into());
         }
-        let z_dim = s_layers.last().unwrap().n_out;
-        let s_in = s_layers[0].n_in.wrapping_sub(l);
-        let a_in = h_layers[0].n_in.wrapping_sub(z_dim);
+        let z_dim = state_mlp.last().unwrap().n_out;
+        let s_in = state_mlp[0].n_in.wrapping_sub(l);
+        let a_in = head[0].n_in.wrapping_sub(z_dim);
         let s_ok = s_in == STATE_DIM || s_in == STATE_DIM_V1;
         let a_ok = a_in == ACTION_DIM || a_in == ACTION_DIM_V1;
-        if !s_ok || !a_ok || (s_in == STATE_DIM) != (a_in == ACTION_DIM) || h_layers.last().unwrap().n_out != 1 {
+        if !s_ok || !a_ok || (s_in == STATE_DIM) != (a_in == ACTION_DIM) || last.w.len() != head.last().unwrap().n_out {
             return Err("mlp input/output dim mismatch".into());
         }
         let mut net = FastNet {
@@ -592,12 +565,13 @@ impl FastNet {
             hist_len: hist_len.clamp(1, HIST_LEN),
             s_in,
             a_in,
-            w_ih: FastLin::columns(w_ih),
-            w_hh: FastLin::columns(w_hh),
+            w_ih,
+            w_hh,
             b_lstm,
-            state_mlp: s_layers,
-            head: h_layers,
-            belief: FastLin::rows(belief),
+            state_mlp,
+            head,
+            last,
+            belief,
             pads: vec![],
             oracle: None,
         };
@@ -618,10 +592,10 @@ impl FastNet {
 
     /// Adds the head that judges a position with all four hands open:
     /// hands + z + action + 1 -> fc0 -> norm, GELU -> fc1 -> norm, GELU -> fc2 -> 1.
-    pub fn set_oracle(&mut self, fc0: Layer, ln0: (Vec<f32>, Vec<f32>), fc1: Layer, ln1: (Vec<f32>, Vec<f32>), fc2: Layer) -> Result<(), String> {
+    pub fn set_oracle(&mut self, fc0: FastLin, ln0: (Vec<f32>, Vec<f32>), fc1: FastLin, ln1: (Vec<f32>, Vec<f32>), fc2: Last) -> Result<(), String> {
         let sf = fc0.n_in == ORACLE_HAND + self.z_dim + self.a_in + 1 && self.a_in == ACTION_DIM;
         let old = fc0.n_in == ORACLE_HAND_V1 + self.z_dim + ACTION_DIM_V1 + 1 && self.a_in == ACTION_DIM_V1;
-        if !(sf || old) || fc1.n_in != fc0.n_out || fc2.n_in != fc1.n_out || fc2.n_out != 1 {
+        if !(sf || old) || fc1.n_in != fc0.n_out || fc2.w.len() != fc1.n_out {
             return Err("oracle dim mismatch".into());
         }
         if ln0.0.len() != fc0.n_out || ln0.1.len() != fc0.n_out || ln1.0.len() != fc1.n_out || ln1.1.len() != fc1.n_out {
@@ -629,13 +603,13 @@ impl FastNet {
         }
         self.oracle = Some(OracleHead {
             sf,
-            fc0: FastLin::columns(fc0),
+            fc0,
             ln0_w: ln0.0,
             ln0_b: ln0.1,
-            fc1: FastLin::rows(fc1),
+            fc1,
             ln1_w: ln1.0,
             ln1_b: ln1.1,
-            fc2: FastLin::rows(fc2),
+            fc2,
         });
         Ok(())
     }
@@ -663,9 +637,9 @@ impl FastNet {
         ora.fc0.add_sparse_f32(&[q_lvl], hand_n + self.z_dim + a_n, &mut sc.ora_a[..n0]);
 
         layernorm_gelu_inplace(&mut sc.ora_a[..n0], &ora.ln0_w, &ora.ln0_b);
-        ora.fc1.forward_dense(&sc.ora_a[..n0], &mut sc.ora_b[..n1]);
+        ora.fc1.forward(&sc.ora_a[..n0], &mut sc.ora_b[..n1]);
         layernorm_gelu_inplace(&mut sc.ora_b[..n1], &ora.ln1_w, &ora.ln1_b);
-        let delta = ora.fc2.dot1(&sc.ora_b[..n1]);
+        let delta = ora.fc2.of(&sc.ora_b[..n1]);
         (q_lvl + delta).clamp(-3.0, 3.0)
     }
 
@@ -689,7 +663,7 @@ impl FastNet {
     #[inline]
     fn add_play(&self, seat: u8, m: &CompactHistMove, gates: &mut [f32]) {
         let who = 136 + ((m.player + 4 - seat) & 3) as usize;
-        self.w_ih.add_columns(m.nz[..m.len as usize].iter().map(|&i| i as usize).chain([who]), gates);
+        self.w_ih.add(m.nz[..m.len as usize].iter().map(|&i| i as usize).chain([who]).map(|i| (i, 1.0)), gates);
     }
 
     /// The state `(h, c)` of `seat` after the last `hist_len` plays. A short history is filled up in front.
@@ -719,10 +693,10 @@ impl FastNet {
         let mut prev_len = first.n_out;
         for (idx, lin) in self.state_mlp[1..].iter().enumerate() {
             if idx % 2 == 0 {
-                lin.forward_sparse(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
+                lin.forward(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
                 relu_inplace(&mut sc.mlp_b[..lin.n_out]);
             } else {
-                lin.forward_sparse(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
+                lin.forward(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
                 relu_inplace(&mut sc.mlp_a[..lin.n_out]);
             }
             prev_len = lin.n_out;
@@ -744,49 +718,32 @@ impl FastNet {
         h0.add_sparse_f32(&sc.z_buf, 0, &mut sc.head_base[..n0]);
 
         sc.q_buf.clear();
-        let n_layers = self.head.len();
         let mut best_i = 0usize;
         let mut best_q = f32::NEG_INFINITY;
 
         for (mi, mv) in moves.iter().enumerate() {
             encode_action(g, me, mv, &mut sc.a_buf);
-            if n_layers == 1 {
-                // Degenerate 1-layer head
-                let mut v = sc.head_base[0];
-                for (ai, &bit) in sc.a_buf[..self.a_in].iter().enumerate() {
-                    if bit != 0 {
-                        v += h0.wt[(self.z_dim + ai) * n0];
-                    }
-                }
-                sc.q_buf.push(v);
-                if v > best_q {
-                    best_q = v;
-                    best_i = mi;
-                }
-                continue;
-            }
             sc.head_a[..n0].copy_from_slice(&sc.head_base[..n0]);
             h0.add_bits(&sc.a_buf[..self.a_in], self.z_dim, &mut sc.head_a[..n0]);
             relu_inplace(&mut sc.head_a[..n0]);
 
             let mut cur_len = n0;
-            let mid_count = n_layers - 2; // hidden layers before the final scalar linear layer
+            let mid_count = self.head.len() - 1;
             for j in 0..mid_count {
                 let lin = &self.head[1 + j];
                 if j % 2 == 0 {
-                    lin.forward_sparse(&sc.head_a[..cur_len], &mut sc.head_b[..lin.n_out]);
+                    lin.forward(&sc.head_a[..cur_len], &mut sc.head_b[..lin.n_out]);
                     relu_inplace(&mut sc.head_b[..lin.n_out]);
                 } else {
-                    lin.forward_sparse(&sc.head_b[..cur_len], &mut sc.head_a[..lin.n_out]);
+                    lin.forward(&sc.head_b[..cur_len], &mut sc.head_a[..lin.n_out]);
                     relu_inplace(&mut sc.head_a[..lin.n_out]);
                 }
                 cur_len = lin.n_out;
             }
-            let last = &self.head[n_layers - 1];
             let qv = if mid_count % 2 == 0 {
-                last.dot1(&sc.head_a[..cur_len])
+                self.last.of(&sc.head_a[..cur_len])
             } else {
-                last.dot1(&sc.head_b[..cur_len])
+                self.last.of(&sc.head_b[..cur_len])
             };
             sc.q_buf.push(qv);
             if qv > best_q {
@@ -817,7 +774,7 @@ impl FastNet {
         self.score_moves(g, me, &moves, &mut sc);
         let lg = want_belief.then(|| {
             let mut out = vec![0f32; self.belief.n_out];
-            self.belief.forward_dense(&sc.z_buf, &mut out);
+            self.belief.forward(&sc.z_buf, &mut out);
             out
         });
         (moves, sc.q_buf, lg)
@@ -1005,10 +962,10 @@ impl FastNet {
                 let mut prev_len = n0;
                 for (idx, lin) in self.state_mlp[1..].iter().enumerate() {
                     if idx % 2 == 0 {
-                        lin.forward_sparse(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
+                        lin.forward(&sc.mlp_a[..prev_len], &mut sc.mlp_b[..lin.n_out]);
                         relu_inplace(&mut sc.mlp_b[..lin.n_out]);
                     } else {
-                        lin.forward_sparse(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
+                        lin.forward(&sc.mlp_b[..prev_len], &mut sc.mlp_a[..lin.n_out]);
                         relu_inplace(&mut sc.mlp_a[..lin.n_out]);
                     }
                     prev_len = lin.n_out;
@@ -1127,8 +1084,8 @@ mod tests {
         assert_eq!(x.len(), l.n_in);
         (0..l.n_out)
             .map(|o| {
-                let weight = |i: usize| if l.w.is_empty() { l.wt[i * l.n_out + o] } else { l.w[o * l.n_in + i] };
-                l.b[o] + x.iter().enumerate().map(|(i, x)| x * weight(i)).sum::<f32>()
+                let w = l.weights();
+                l.b[o] + x.iter().enumerate().map(|(i, x)| x * l.scale[i] * w[i * l.n_out + o] as i8 as f32).sum::<f32>()
             })
             .collect()
     }
@@ -1168,23 +1125,24 @@ mod tests {
         let mut s = [0u8; STATE_DIM];
         encode_state(g, me, &mut s);
         let z = layers(&net.state_mlp, [bits(&s[..net.s_in]), h].concat());
-        let (last, hidden) = net.head.split_last().unwrap();
         g.legal_moves()
             .iter()
             .map(|m| {
                 let mut a = [0u8; ACTION_DIM];
                 encode_action(g, me, m, &mut a);
-                plain(last, &layers(hidden, [z.clone(), bits(&a[..net.a_in])].concat()))[0]
+                let x = layers(&net.head, [z.clone(), bits(&a[..net.a_in])].concat());
+                net.last.b + x.iter().zip(&net.last.w).map(|(x, w)| x * w).sum::<f32>()
             })
             .collect()
     }
 
-    /// The shortcuts change nothing.
+    /// The shortcuts change next to nothing: what is lost by cutting the products to sixteen bits is a fifth of what the
+    /// network lost when its weights became bytes.
     #[test]
     fn fast_is_right() {
-        let net = crate::net::load(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap();
+        let net = crate::net::load(std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap();
         let mut g = Game::new(8, Rules::default());
-        let mut compared = 0;
+        let (mut compared, mut sum) = (0, 0f32);
         for i in 0.. {
             if g.phase != Phase::Play {
                 break;
@@ -1192,14 +1150,16 @@ mod tests {
             let (mut moves, q, _) = net.evaluate_game(&g, false);
             if i % 12 == 0 {
                 for (a, b) in q.iter().zip(slowly(&net, &g)) {
-                    assert!((a - b).abs() < 2e-5, "{a} {b}");
+                    assert!((a - b).abs() < 2e-2, "{a} {b}");
+                    sum += (a - b).powi(2);
                     compared += 1;
                 }
             }
             let best = (0..q.len()).max_by(|&a, &b| q[a].total_cmp(&q[b])).unwrap();
             g.apply(&moves.swap_remove(best)).unwrap();
         }
-        assert!(compared > 40);
+        let error = (sum / compared as f32).sqrt();
+        assert!(compared > 40 && error < 5e-3, "{error} over {compared}");
     }
 
     #[test]
