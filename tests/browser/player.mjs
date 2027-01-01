@@ -62,8 +62,7 @@ export async function act(page, { next: goOn = true } = {}) {
     };
     const does = (what, where) => where && { what, ...where };
     if ($('.sheet.over, .finale.match')) return { what: 'match over' };
-    const next = button('下一副');
-    if (next) return goOn ? does('next', seen(next)) : null;
+    if (button('下一副')) return goOn ? { what: 'next' } : null;
     const reading = $('.readings .main');
     if (reading) return does('reading', seen(reading));
     if (button('要不起')) return does('pass', press('pass', button('要不起')));
@@ -80,7 +79,9 @@ export async function act(page, { next: goOn = true } = {}) {
   }, [locale.startsWith('en') ? en : null, goOn]);
   if (!todo) return null;
   const { what, p, q } = todo;
-  if (p) await page.mouse.click(...p);
+  // The disc moves from Play to Next. Let the browser wait for a stable hit target before pressing.
+  if (what === 'next') await page.locator('.result').getByRole('button', { name: say('下一副'), exact: true }).click();
+  else if (p) await page.mouse.click(...p);
   else if (q) await at(page, ...q);
   if (what !== 'hint') return what;
   // the advice comes from another thread
