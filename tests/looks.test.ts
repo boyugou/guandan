@@ -121,7 +121,8 @@ test('four different eggs on the front page, whatever one wears', () => {
 
 test('every part is there, with its cloth and its picture', () => {
   const there = (f: string) => expect(existsSync(new URL(f, assets)), f).toBe(true);
-  const plain = new Set(['bead', 'glaze', 'brass', 'glass', 'leaf', 'petal', 'flesh', 'gilt', 'silver', 'hair', 'coin', 'horn', 'drop', 'stem', 'wire', 'matte']);
+  // these have a colour and no picture, see MATERIALS in art/characters.py and art/wardrobe.py
+  const plain = new Set(['bead', 'paint', 'matte', 'leaf', 'glaze', 'brass', 'glass', 'hair', 'petal', 'flesh', 'gilt', 'silver', 'drop', 'coin', 'horn']);
   for (const slot of SLOTS) for (let n = 1; n <= LAST[slot as Slot]; n++) {
     if (slot === 's') continue;
     const [id] = partsOf({ s: 0, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0, [slot]: n });

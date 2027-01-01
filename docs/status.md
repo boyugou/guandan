@@ -21,7 +21,7 @@
 | 线上的网站，先联网打一副，再真正断网、重新打开、接着打一副 | `node tests/browser/online.mjs` | <https://boyugou.github.io/guandan/>，Chromium 和 WebKit 都过；断网后没有再发出一个连接。断网前要先让页面开着约 20 秒，剩下的文件那时才下载 |
 | 八枚蛋说的话 | `art/voices.py` 里的 `judge`、`third`；成品再抽听一遍 | 776 句，每句由两三个语音识别程序听写；从成品里抽 112 句，104 句和台词一字不差，剩下的多是一两个字的报牌，例如大刘的“七炸”“九炸”不够清楚 |
 | 换样子，自己搭一个蛋 | `npx vitest run tests/looks.test.ts`、`node tests/browser/wardrobe.mjs 地址` | 每一件都取得到、戴得上，变金和裂开都试过；认不得的部分不画，不像话的样子丢掉，人照样进房间；存着旧号码的照样认得。网页房间里的客人戴着自己搭的样子坐下，房主看得到 |
-| 下载量 | `npm run budget` | @@ |
+| 下载量 | `npm run budget` | 看到牌桌前 8.0 MB，离线能打一场 23 MB，嗓音和别的帽子、蛋壳等以后再下载 12 MB，别的地方选了才下载，最大的 5.7 MB |
 
 地址是开着的游戏，例如 `npm run build` 以后用任何静态服务器打开 `dist/`。用 WebKit 试：前面加 `BROWSER=webkit`。
 
