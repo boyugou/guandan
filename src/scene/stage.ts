@@ -287,7 +287,7 @@ export class Stage {
     // where there is room beside the title, the menu is held there
     if (this.view === 'home') {
       s.shift = this.beside ? 0.17 : 0;
-      if (!this.beside) Object.assign(s, { to: [0, 3.6, -6], side: 0.44 });
+      if (!this.beside) Object.assign(s, { to: [0, 3.6, -6], side: 0.44, fov: 36 });
     }
     const aspect = this.size.w / this.size.h;
     // on an upright page the panel is below
@@ -477,10 +477,10 @@ export class Stage {
   // ---- where things are ----
 
   /** From the space of the camera, in cm, into the world. */
-  private held(x: number, y: number, z: number, q: THREE.Quaternion, size = 1): Pose {
+  private held(x: number, y: number, z: number, q: THREE.Quaternion, size = 1, frame = this.base): Pose {
     const p = pose(x * this.leant, y * this.leant, z, q.clone(), size * this.leant);
-    p.at.applyMatrix4(this.base.matrixWorld);
-    p.turn.premultiply(this.base.quaternion);
+    p.at.applyMatrix4(frame.matrixWorld);
+    p.turn.premultiply(frame.quaternion);
     return p;
   }
   private frame_ = (far: number) => {
@@ -530,6 +530,10 @@ export class Stage {
       gap: () => (whole ? 0.75 : 0.28) * wide,
     });
   }
+  // Playing cards need only show the rank at the top. Menu labels run to the bottom of the card.
+  private get handInset() {
+    return this.margins.bottom * 0.4;
+  }
   private layHand() {
     const far = this.reach;
     // what is held further away is drawn smaller instead, or the table would be before it
@@ -541,14 +545,20 @@ export class Stage {
       const n = this.menu.length;
       const beside = this.beside;
       const step = Math.min(beside ? 3.1 : 3.9, (right - left - W) / Math.max(1, n - 1));
+      const bottom = this.margins.bottom / px;
+      // Under the title the menu gets the lower third. Leave room for the tilt of the outside cards.
+      const rise = H / 2 + 1.25;
+      const scale = beside ? 1 : THREE.MathUtils.clamp((high * 2 / 3 - bottom) / (rise + H / 2), 0.5, 1);
       const mid = beside ? (this.shift + 0.235) * 2 * wide : 0;
       this.menu.forEach(({ cell, card }, i) => {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
         const up = this.over === -cell ? 1.5 : 0;
-        // Held much nearer and as much smaller, which looks the same: on a tall page the table would be before them.
-        const k = 0.3;
-        card.to(this.held((mid + x + Math.sin(-a) * up) * k, (-high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up) * k, (-far + i * 0.07) * k, turn(Z, a).multiply(turn(Y, 0.05)), k));
+        // Keep the lettering inside the safe area as the camera rocks. The menu stays in front of the table.
+        const k = 0.3 * (1 - i * 0.07 / far);
+        const cx = mid + (x + Math.sin(-a) * up) * scale;
+        const cy = -high + bottom + (rise - x * x * 0.0105 + up) * scale;
+        card.to(this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)), scale * k, this.camera));
       });
       return;
     }
@@ -559,7 +569,7 @@ export class Stage {
     const two = laid.rows > 1;
     this.rows = two ? 2 : 1;
     const stacked = this.shape === 'columns';
-    const low = -high + this.margins.bottom / px;
+    const low = -high + this.handInset / px;
     const seen = stacked ? LOW : two ? 3.6 : 5.3;
     // two rows are bent less: the ranks at the ends of the lower one would hang out of the picture
     const c_ = this.carried;
@@ -608,7 +618,7 @@ export class Stage {
     const laid = this.lay(without(this.columns, ids), right - left - W, px);
     const at = (x / this.size.w * 2 - 1) * wide - (left + right) / 2;
     // the rows hang down towards their ends
-    const up = (1 - y / this.size.h * 2) * high + high - this.margins.bottom / px + at * at * 0.004;
+    const up = (1 - y / this.size.h * 2) * high + high - this.handInset / px + at * at * 0.004;
     Object.assign(this.carried, aim(laid, at, laid.rows > 1 && up > 3.9 ? 1 : 0, W));
     this.stir();
   }
@@ -646,7 +656,7 @@ export class Stage {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
       const x = this.over_ ? edgeR - size * 1.5 : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
-      put(play, x + this.shift * 2 * wide, -high + this.margins.bottom / px + size * 1.25, size);
+      put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size);
       for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
       return;
     }

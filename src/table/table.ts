@@ -108,6 +108,12 @@ export class Table {
 
   // ---- coming and going ----
 
+  /** Who sits where is kept at once: the page of the host may be gone before the next card is played. */
+  private room() {
+    this.onsave(this.saved());
+    this.onroom();
+  }
+
   /** Somebody at the door. What they say goes into the function that comes back; `null` means their line is dead. */
   enter(port: Port, host = false): (ask: Ask | null) => void {
     let me: Person | null = null;
@@ -147,7 +153,7 @@ export class Table {
     p.missed = false;
     p.name = cleanName(name) || GUEST;
     Object.assign(p, { face, look });
-    this.onroom();
+    this.room();
     this.tell();
     this.stir(this.seatOf(p));
     return p;
@@ -157,7 +163,7 @@ export class Table {
     p.port = null;
     const seat = this.seatOf(p);
     if (!this.game) this.leave(p);
-    this.onroom();
+    this.room();
     this.tell();
     this.stir(seat);
   }
@@ -239,7 +245,7 @@ export class Table {
       case 'bye':
         p.port = null;
         this.leave(p);
-        this.onroom();
+        this.room();
         this.tell();
         return this.stir(seat);
     }
@@ -277,12 +283,12 @@ export class Table {
     [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
     // it is people who are ready, not seats
     this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
-    this.onroom();
+    this.room();
     this.tell();
   }
   robot(seat: Seat, level: Level) {
     this.chairs[seat].robot = level;
-    this.onroom();
+    this.room();
     this.tell();
   }
   dismiss(seat: Seat) {
@@ -291,7 +297,7 @@ export class Table {
     p.port?.({ at: 'no', why: 'closed' });
     p.port = null;
     this.leave(p);
-    this.onroom();
+    this.room();
     this.tell();
     this.stir(seat);
   }
@@ -300,7 +306,7 @@ export class Table {
     if (settings.clock !== this.settings.clock) this.clockAt = null;
     // rules are fixed while a match goes on, and what may be looked up is one of them
     this.settings = this.game ? { ...settings, rules: this.settings.rules, recall: this.settings.recall } : settings;
-    this.onroom();
+    this.room();
     this.go();
     this.tell();
   }
@@ -348,8 +354,7 @@ export class Table {
     this.turn++;
     this.ready.clear();
     this.clockAt = null;
-    this.onsave(this.saved());
-    this.onroom();
+    this.room();
     this.tell();
     this.go();
   }
