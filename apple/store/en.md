@@ -25,27 +25,26 @@ Open a room and send the link. Friends sit down in their browser, on the same Wi
 ## Description (4000)
 
 ```text
-Guandan is four people, two decks and one table. A Chinese classic: a race to get rid of your cards, two against two, with bombs that beat everything and a level that climbs from 2 to the ace. Here there are only the cards. No coins, no items, no ads, no sign-up.
+Guandan is a Chinese card game for four. Deal two decks, 27 cards each. Your partner sits across from you. Go out first and your team moves up. If your partner finishes second, the usual rules take you from 2 straight to 5 in your first round.
 
-ON YOUR OWN
-· Three robots sit down with you, at seven levels from Beginner to Master. They learned by playing against themselves, and they never see your cards.
-· New to the game? Hint picks a move for you.
-· It works without a connection. Close it in the middle of a round and carry on later.
+Practice on your own
+· Choose PLAY to deal yourself in with three bots. Play offline and pick up where you left off.
+· Want a Master as your partner? Set each seat independently, with seven levels from Beginner to Master.
+· Beginner and Novice follow simple rules. At Regular and above, the bots use a model trained through self-play. They all run on your device and never see your hand.
+· Stuck? Choose HINT to see a possible play. You decide which cards to put down.
 
-WITH FRIENDS
-· Open a room on an iPhone, iPad or Mac and send your friends the link.
-· They open it in the browser of any phone or computer and sit down. They need no app.
-· Together? The same Wi-Fi is enough, even without the internet. Apart? Get a link for the web.
-· Robots take the empty seats, and play for anyone who has to step away.
-· No Wi-Fi? A personal hotspot will do.
+Invite friends
+· Choose FRIENDS on an iPhone, iPad, or Mac. On the same Wi-Fi network or personal hotspot, friends can scan the code to join without internet access.
+· Playing from different places? Turn on web invitations and send the link privately. Friends can join in their browser without installing the app.
+· The host can swap two seats to put partners across from each other. Bots fill the empty seats.
 
-THE RULES
-· Level cards, wild cards, straight flushes, the joker bomb, tribute and all the way past the ace.
-· Every table plays a little differently, so you can set the house rules yourself.
+Play by your house rules
+· At level 2, the two of hearts is wild. Add it to five fours to make a six-card bomb that beats a straight flush.
+· Decide how far to climb when your team takes first and second, whether to play with tribute, and what it takes to get past the ace. Short on time? Play four or eight rounds.
 
-Local play connects devices directly over Wi-Fi. If you also enable a web invitation, public servers help players connect and may relay encrypted moves. See the privacy policy for details.
+Local rooms connect devices directly. Web invitations use public test services to connect players and may relay encrypted moves. See the privacy policy for details.
 
-There is no gambling of any kind, no virtual currency and nothing to buy. The source code is open.
+Free and open source. No account, ads, in-app purchases, virtual currency, or gambling.
 ```
 
 ## Keywords (100 bytes)
