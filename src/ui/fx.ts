@@ -82,7 +82,7 @@ export function react(before: Scene | null, now: Scene) {
   for (const { p, m } of fresh ? [] : since(a!, b)) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
-    if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });
+    if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p), delay: m.kind === Kind.Pass ? 0 : 0.2 }); // when they come down
     else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: throwOf(m).first - 0.02 });
     if (bomb) blast.value = { move: m, at: around(p, b.me), key: ++count };
     const last = b.left[p] === 0;

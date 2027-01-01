@@ -42,6 +42,17 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
       disc.say('出');
     };
   }, [disc, word]);
+  const go = useRef(onClick);
+  go.current = onClick;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
+      play('tap');
+      go.current();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   if (!at) return null;
   const [x, y, r] = at;
   return (
@@ -211,12 +222,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const before = beside && tight;
         const egg = at.eggs[i];
         const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
-        // over the head, but whole: a long name with a number of cards and a clock would reach out of the page
-        const inside = beside ? undefined : `max(${4 - fx}px, min(-50%, calc(${w - 4 - fx}px - 100%))) -100%`;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
-              <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ left: `${fx}px`, translate: inside, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}

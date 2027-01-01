@@ -47,6 +47,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
+  await press(host, '不洗牌，炸弹多');
   await host.waitForTimeout(600);
   await shoot(host, 'rules');
   await host.keyboard.press('Escape');
@@ -54,6 +55,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await press(guest, '进房间');
   await guest.waitForSelector('.gist');
   must((await guest.locator('.gist').textContent()).includes('只能看上一轮'), 'the guest reads that only the last trick can be looked up');
+  must((await guest.locator('.gist b').textContent()).includes('不洗牌') && (await host.locator('.gist b').count()) === 0, 'the guest reads first what is not as usual');
+  await guest.waitForTimeout(600);
+  await shoot(guest, 'room');
   await host.evaluate(() => document.querySelector('.begin').click());
   for (const p of [host, guest]) await p.waitForSelector('.hand .card');
   await host.waitForTimeout(2200);
@@ -118,6 +122,19 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForTimeout(300);
   must(!(await host.evaluate(() => document.body.innerText.includes('听得见吗'))), 'nor shown');
   await host.evaluate(() => document.querySelector('.silence .off').click());
+
+  // phrases count as well: what is typed after many of them comes a little later, and is not lost
+  for (let i = 0; i < 5; i++) {
+    await guest.locator('.talk-button').click();
+    await guest.locator('.talk .phrases button').nth(i).click();
+    await guest.waitForTimeout(950);
+  }
+  await guest.locator('.talk-button').click();
+  await guest.locator('.write').click();
+  await guest.keyboard.type('这句不能丢');
+  await guest.keyboard.press('Enter');
+  must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
+  must(await host.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.textContent === '这句不能丢'), words, { timeout: 20_000 }).then(() => true, () => false), 'and it does come');
 
   // the host ends it for all
   await press(host, '菜单');

@@ -9,6 +9,7 @@ import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
+import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
@@ -46,6 +47,8 @@ export interface Prefs {
   jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
+  /** What the real picture may cost. */
+  drive: Drive;
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
@@ -66,7 +69,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -177,7 +180,7 @@ export const decline = () => {
 /** `again`: the room that was open before, for which friends have the link. */
 function newWeb(again: boolean) {
   const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k));
-  tab.set('deals');
+  tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
   return web;
 }
 export const canOpenWeb = canSeal;
@@ -192,8 +195,9 @@ function resume() {
   const was = tab.get();
   if (!was) return;
   if (was === webRoom()) return join();
-  if (was !== 'deals' || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
-  if (saved.value) goOn();
+  if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
+  // who sat in the room without a match gets no older one on the table
+  if (was === 'deals' && saved.value) goOn();
   else sitAlone(false);
   void roomOpens(true);
 }
@@ -208,10 +212,35 @@ function sitDown(table: Table, door: Door | null = null) {
     setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
-    // a match that is over, or not begun, is nothing to come back to
-    saved.value = s.game && table.game && table.game.look(0).phase !== Phase.MatchOver ? s : null;
+    if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    // back at the seats the match is kept until another one begins
+    if (!table.game) return;
+    // one that is over is nothing to come back to
+    saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
   };
   session.value = { link: near(table, me()), table, door };
+}
+
+/** Another match would take the place of the one that was put away: what to do if that is wanted. */
+export const instead = signal<(() => void) | null>(null);
+/** The match at whose table one still sits, but does not want to play on. */
+let given: Table | null = null;
+/** Ends the match and goes back to the seats. */
+export function giveUp(table: Table) {
+  given = table;
+  table.end();
+}
+/** Whether there is a match put away in which something has happened. */
+function unfinished(): boolean {
+  const table = saved.value && Table.restore(saved.value, engine, robots, pace);
+  const look = table && table.game?.look(0);
+  table?.close();
+  return !!look && (look.round > 1 || look.log.length > 0);
+}
+/** Begins a match, but asks first if another one would be lost by it. */
+export function beginning(go: () => void) {
+  if (session.value?.table && session.value.table === given || !unfinished()) return go();
+  instead.value = go;
 }
 
 export function sitAlone(begin: boolean) {
@@ -293,5 +322,6 @@ export function leave() {
   tab.set(null);
   // what was open may be about the people who were here
   sheet.value = null;
+  instead.value = null;
   session.value = null;
 }

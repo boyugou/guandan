@@ -6,20 +6,21 @@ import type { Scene } from '../table/protocol';
 import { t } from '../lang';
 import { Face } from './card';
 import { played } from '../table/settings';
-import { blast, bubbles, react } from './fx';
+import { blast, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { useSpatialTable } from './spatial';
-import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
+import { Button, Icon, IconButton, Sheet } from './kit';
+import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
-import { heard } from './said';
-import { Ear, MicButton, speaks } from './voice';
+import { heard, refused, writing } from './said';
+import { MicButton } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { Talk } from './talk';
-import { around, breaks, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
+import { breaks, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
-function spread(m: Move, level: number): Card[] {
+export function spread(m: Move, level: number): Card[] {
   const wild = level * 4 + 1;
   const low = [Kind.Straight, Kind.StraightFlush, Kind.Tube, Kind.Plate].includes(m.kind) && m.key === 0;
   const rank = (c: Card) => (c >= 52 ? c : low && c >> 2 === 12 ? -1 : c >> 2);
@@ -62,86 +63,10 @@ export function Clock({ scene, mine, style }: { scene: Scene; mine?: boolean; st
   return <i key={r.n} class={mine ? `my-clock ${late.value ? 'late' : ''}` : 'clock'} style={{ ...style, animationDuration: `${clock}s`, animationDelay: `${r.delay}s` }} />;
 }
 
-function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat }) {
-  const who = scene.seats[seat];
-  const at = around(seat, look.me);
-  const place = look.finished.indexOf(seat);
-  const playing = look.phase <= Phase.Play;
-  const active = playing && look.current === seat;
-  const left = look.left[seat];
-  const tag = who.kind === 'person' ? tagOf(who) : null;
-  const said = bubbles.value[seat];
-  return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''}`}>
-      <div class="portrait">
-        <Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} />
-        {place >= 0 && <span class={`place p${place}`}>{PLACES[place]}</span>}
-        {at !== 0 && playing && place < 0 && (
-          <span class={`left ${left !== null ? 'told' : ''}`} aria-label={left === null ? t('还不用报牌') : t('剩 {n} 张', { n: left })}>
-            {left === null ? <><i /><i /><i /></> : <><b key={left}>{left}</b>{t('张|报牌')}</>}
-          </span>
-        )}
-      </div>
-      <div class="about">
-        <b class="name">{who.name}</b>
-        {active && <Clock scene={scene} />}
-        {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
-        {at !== 0 && <Ear seat={seat} name={who.name} />}
-      </div>
-      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
-    </div>
-  );
-}
-
-function Spot({ look, seat }: { look: Look; seat: Seat }) {
-  const at = around(seat, look.me);
-  const begin = look.leads.at(-1) ?? 0;
-  const old = look.last === null && look.phase === Phase.Play;
-  let found: { m: Move; i: number } | null = null;
-  for (let i = look.log.length - 1; i >= begin && !found; i--) if (look.log[i].p === seat) found = { m: look.log[i].m, i };
-  if (look.rest && look.phase >= Phase.RoundOver && look.rest[seat].length) {
-    return <div class={`spot at${at} rest`}><Cards cards={[...look.rest[seat]].reverse()} level={look.level} /></div>;
-  }
-  // whoever is to move is about to answer: what they said before is out of the way
-  if (!found || (!old && look.current === seat && look.phase === Phase.Play)) return <div class={`spot at${at}`} />;
-  const { m, i } = found;
-  // one's own lie where the buttons are, while there are none
-  if (at === 0 && old && look.current === seat) return <div class="spot at0" />;
-  const top = !old && look.lastPlayer === seat && look.last !== null;
-  return (
-    <div class={`spot at${at} ${old ? 'old' : ''} ${top ? 'top' : ''}`}>
-      {m.kind === Kind.Pass ? <span key={i} class="pass">{t('不出')}</span> : (
-        <div key={i} class={`laid ${isBomb(m) ? 'bomb' : ''}`}>
-          <Cards cards={spread(m, look.level)} level={look.level} />
-          {m.cards.length > 3 && <span class="kind">{nameOf(m)}</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** In a match of so many rounds: which one this is. */
 export function Nth({ scene, look }: { scene: Scene; look: Look }) {
   const { rounds } = scene.settings.rules;
   return rounds ? <small class="nth">{look.round > rounds ? t('加赛') : t('第 {n}/{all} 副', { n: look.round, all: rounds })}</small> : null;
-}
-
-export function Levels({ scene, look }: { scene: Scene; look: Look }) {
-  const us = team(look.me);
-  const score = (side: 0 | 1, name: string) => (
-    <div class={`side ${look.banker === side ? 'banker' : ''}`}>
-      <span>{name}</span>
-      <b key={look.levels[side]}>{RANKS[look.levels[side]]}</b>
-      {look.fails[side] > 0 && <small title={t('打 A 没过的次数')}>{t('A 失 {n}', { n: look.fails[side] })}</small>}
-    </div>
-  );
-  return (
-    <div class="levels" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>
-      <div class="now"><small>{t('打|级')}</small><b>{RANKS[look.level]}</b></div>
-      <div class="sides">{score(us, t(t('我们')))}{score((1 - us) as 0 | 1, t(t('他们')))}</div>
-      <Nth scene={scene} look={look} />
-    </div>
-  );
 }
 
 export function Counter({ look }: { look: Look }) {
@@ -155,29 +80,6 @@ export function Counter({ look }: { look: Look }) {
           <small>{r === 14 ? t('大|王') : r === 13 ? t('小|王') : RANKS[r]}</small><b>{out[r]}</b>
         </span>
       ))}
-    </div>
-  );
-}
-
-function Tribute({ scene, look }: { scene: Scene; look: Look }) {
-  if (look.log.length || look.phase > Phase.Play || (!look.anti && !look.tribute.length)) return null;
-  const name = (s: Seat) => (s === look.me ? t('你') : scene.seats[s].name);
-  if (look.anti) return <div class="tribute anti"><b>{t('抗贡')}</b><span>{t('两张大王在手，这副不进贡')}</span></div>;
-  const gifts = look.tribute.filter((g) => !g.back);
-  return (
-    <div class="tribute">
-      {gifts.map((g) => {
-        const back = look.tribute.find((x) => x.back && x.from === g.to);
-        return (
-          <div class="gift" key={g.from}>
-            <span>{name(g.from)}</span>
-            <Face card={g.card} level={look.level} />
-            <Icon name="swap" />
-            {back ? <Face card={back.card} level={look.level} /> : <span class="empty" />}
-            <span>{name(g.to)}</span>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -243,33 +145,6 @@ export function resultOf(scene: Scene, look: Look) {
     !r.over && last > 0 && look.round >= last && t('级数一样，加赛一副'),
   ].filter(Boolean).join(t('。'));
   return { us: us as 0 | 1, won, ready, waiting, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
-}
-
-export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, ready, waiting, title, gain, change, levels, order, over } = resultOf(scene, look);
-  if (hidden) return <Button class="peek" onClick={onHide}>{t('看结果')}</Button>;
-  return (
-    <div class="shade result">
-      <div class={`sheet ${won ? 'won' : 'lost'} ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
-        <h2>{title}</h2>
-        <p class="gain">{gain}</p>
-        <ol class="order">
-          {order.map((s, i) => (
-            <li class={team(s) === us ? 'ours' : ''}>
-              <small>{PLACES[i]}</small>
-              <Avatar who={scene.seats[s]} />
-              <span>{s === look.me ? t('你') : scene.seats[s].name}</span>
-            </li>
-          ))}
-        </ol>
-        {levels && <div class="changes">{change(us)}{change((1 - us) as 0 | 1)}</div>}
-        <footer>
-          <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
-          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
-        </footer>
-      </div>
-    </div>
-  );
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
@@ -364,7 +239,7 @@ export function useTurn(scene: Scene) {
       showHint();
     };
     link.onno = (why) => {
-      if (why === 'slow') return say(t('说得太快了，歇一下'));
+      if (why === 'slow') return refused(), say(t('说得太快了，过一会儿自动发出去'));
       sent.value = -1;
       waiting.current = false;
       if (why === 'move') say(t('这样不能出'));
@@ -413,12 +288,19 @@ export function Table({ scene }: { scene: Scene }) {
   const width = stage.value.w - 24 - insets.value / 2;
   const tallest = Math.max(1, ...columns.value.map((c) => c.ids.length));
   const m = measure(width, stage.value.h, prefs.value.big, columns.value.length, tallest);
-  const partner = seats[2];
+  // as high as it has been in this round: nothing moves while the cards go
+  const steady = useRef({ of: '', high: 0 });
+  const of = `${look.round} ${look.me} ${width} ${stage.value.h} ${prefs.value.big}`;
+  steady.current = { of, high: Math.max(m.high, steady.current.of === of ? steady.current.high : 0) };
+  const counting = prefs.value.counter && !!look.out && !over;
+  const at = plan(steady.current.high, counting);
   const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''}`} style={{ '--hand': `${m.high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts') || clear()}>
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
+      // a tap beside an open panel closes the panel, and the cards stay chosen
+      onPointerDown={(e) => open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts') || clear()}>
       <Levels scene={scene} look={look} />
-      {prefs.value.counter && look.out && !over && <Counter look={look} />}
+      {counting && <Counter look={look} />}
       <nav class="tools">
         <MicButton />
         {(over || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
@@ -426,11 +308,12 @@ export function Table({ scene }: { scene: Scene }) {
         <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
       </nav>
-      {seats.map((s) => <Player key={s} scene={scene} look={look} seat={s} />)}
-      {seats.map((s) => <Spot key={s} look={look} seat={s} />)}
-      <Tribute scene={scene} look={look} />
-      <Blast />
-      {look.relay && look.last === null && !over && <p class="relay" key={played(look)}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
+      <Yolk look={look} plan={at} />
+      {seats.map((s) => <Player key={s} scene={scene} look={look} seat={s} plan={at} />)}
+      <Pile key={`${look.round} ${look.me}`} scene={scene} look={look} plan={at} />
+      <Tribute scene={scene} look={look} plan={at} />
+      <Burst plan={at} />
+      {look.relay && look.last === null && !over && look.current === look.me && <p class="relay" key={played(look)} style={{ left: `${at.pile[0]}px`, top: `${at.pile[1]}px` }}>{t('你接风')}</p>}
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}
@@ -458,12 +341,12 @@ export function Table({ scene }: { scene: Scene }) {
           </div>
         </div>
         <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0} />
-        {look.finished.includes(look.me) && !over && team(partner) === team(look.me) && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
+        {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );

@@ -415,9 +415,10 @@ const T = {
     await pause(800);
     say((await Promise.all(all.map(sending))).every((n) => n === 0) && (await Promise.all(all.map((p) => p.page.evaluate(() => document.querySelectorAll('.ear, .mic.on').length)))).every((n) => n === 0), 'nobody is heard before they tap the microphone');
     await r.begin();
+    // each listener by itself: the microphone beeps about once a second, and two signs may light up in turn
     const ear = (p, who) => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
     await press(b, '开话筒');
-    await until(async () => /loud/.test((await ear(r.host, '小丁')) ?? '') && /loud/.test((await ear(c, '小丁')) ?? ''), 'both hear them');
+    await Promise.all([[r.host, '小丁'], [c, '小丁']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'one speaks, and the host and the other guest hear it, and see who it is');
     await until(() => b.page.evaluate(() => !!document.querySelector('.mic.on.loud')), 'one sees that one is heard');
     await shot(r.host, 'voice-host');
@@ -426,11 +427,11 @@ const T = {
     say(/off/.test(await ear(c, '小丁')) && !/off/.test(await ear(r.host, '小丁')), 'muted for one, still heard by the other');
     await press(c, '听小丁');
     await press(c, '开话筒');
-    await until(async () => /loud/.test((await ear(b, '老魏')) ?? '') && /loud/.test((await ear(r.host, '老魏')) ?? ''), 'two speak');
+    await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
     if (process.env.BROWSER !== 'webkit') {
       await press(r.host, '开话筒');
-      await until(async () => /loud/.test((await ear(b, '阿庄')) ?? '') && /loud/.test((await ear(c, '阿庄')) ?? ''), 'the host speaks');
+      await Promise.all([[b, '阿庄'], [c, '阿庄']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
       say(true, 'and the host');
       await press(r.host, '关话筒');
     }
@@ -576,6 +577,14 @@ const T = {
     await pause(3000);
     await press(r.host, '菜单');
     say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    await press(r.host, '离开，下回接着打');
+    await press(r.host, '开房间');
+    await page.waitForSelector('.invitation');
+    await pause(500);
+    await page.reload();
+    await ready(page);
+    await page.waitForSelector('.invitation');
+    say(!(await page.evaluate(() => document.querySelector('.hand'))) && !!(await kept(r))?.game, 'a room that is loaded anew before the match does not put an old one on its table');
     await r.close();
   },
   /** The smallest screen with every button there is, both tables, both languages: nothing lies over anything else. */
@@ -610,10 +619,17 @@ const T = {
           await p.page.waitForSelector('.tools .mic', { timeout: 30000 });
         }
         await until(async () => (await open(b)) && (await open(r.host)), 'directly again');
-        for (const p of r.people) await p.page.evaluate(() => document.querySelector('.mic button').click());
-        await until(async () => (await Promise.all(r.people.map((p) => p.page.evaluate(() => !!document.querySelector('.ear.loud'))))).every(Boolean), 'both are heard');
+        // connected is not yet open: whoever presses in between is told that there is no way yet, and presses again
+        for (const p of r.people) await until(() => p.page.evaluate(() => {
+          const mic = document.querySelector('.mic');
+          if (mic.matches('.off')) mic.querySelector('button').click();
+          return mic.matches('.on');
+        }), `the microphone of ${p.name}`);
+        await Promise.all(r.people.map((p) => until(() => p.page.evaluate(() => !!document.querySelector('.ear.loud')), `${p.name} hears the other`)));
         for (const p of r.people) {
           const bad = await p.page.evaluate(() => {
+            // the longest name there can be, on every seat
+            for (const n of document.querySelectorAll('.who .tag b, .about .name')) n.textContent = '一二三四五六七八';
             const all = ['.tools', '.scores, .levels', '.counter', '.tag, .about', '.sorting'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => [q, e.getBoundingClientRect(), e]));
             const out = all.filter(([, r]) => r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)).map(([q]) => `${q} out of the page`);
             all.forEach(([q, a, e], i) => all.slice(i + 1).forEach(([p, b, f]) => {

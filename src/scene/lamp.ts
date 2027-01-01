@@ -35,7 +35,7 @@ export class Lamp {
     this.shown = true;
   }
   get busy() {
-    return this.mesh.visible && this.mesh.position.distanceToSquared(this.to) > 0.05;
+    return this.mesh.position.distanceToSquared(this.to) > 0.05 || Math.abs((this.shown ? 1 : 0) - this.on) > 0.03;
   }
   step(dt: number, t: number, still: boolean) {
     this.on += ((this.shown ? 1 : 0) - this.on) * (1 - Math.exp(-dt * 7));

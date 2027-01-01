@@ -15,6 +15,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>
+      // who plays at the plain table sees its colour from the first moment, and does not fetch the other one
+      try { if (JSON.parse(localStorage.getItem('guandan.prefs')).flat) document.documentElement.classList.add('flat'); } catch (e) { /* the first time */ }
+    </script>
     <style>
       html, body { margin: 0; height: 100%; background: #1c120b; }
       #veil { --p: 0; position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: radial-gradient(ellipse 70% 90% at 50% 46%, #5a3a22, #2f1d11 55%, #170e08); font: 15px/1.5 system-ui, sans-serif; z-index: 99; }
@@ -23,9 +27,13 @@
       #veil i { width: 132px; height: 3px; margin-top: 30px; border-radius: 2px; overflow: hidden; background: #fff2; }
       #veil i::after { content: ''; display: block; height: 100%; border-radius: 2px; background: #f3e3c2; transform-origin: 0 0; transform: scaleX(var(--p)); transition: transform .5s ease-out; }
       #veil p { margin: 22px 0 0; max-width: 24em; padding: 0 24px; text-align: center; color: #f3e3c2; }
+      #veil div { display: grid; justify-items: center; } #veil button { margin-top: 16px; min-height: 44px; padding: 0 26px; border: 0; border-radius: 9px; background: #b3260f; color: #fff6e4; font: 600 16px system-ui, sans-serif; }
       @keyframes rock { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
       #veil.gone { opacity: 0; transition: opacity .7s ease-in; pointer-events: none; }
       #veil.gone i { opacity: 0; transition: opacity .2s; }
+      .flat, .flat body { background: #7a1c10 !important; }
+      .flat #veil { background: radial-gradient(circle at 50% 44%, #ffc53a 0 118px, transparent 119px), #7a1c10; } .flat #veil u { background: #47140a; opacity: .5; filter: none; height: 12px; }
+      .flat #veil i { display: none; }
       @media (prefers-reduced-motion: reduce) { #veil img { animation: none; } }
       @media (max-height: 340px) { #veil img { width: 132px; height: 132px; } }
     </style>

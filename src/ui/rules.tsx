@@ -62,12 +62,16 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
   );
 }
 
-/** The rules in a few words: what people ask first, and whatever differs from the usual. */
-export function gist({ rules, clock, recall, chat }: Settings): string {
+/** What changes a whole match, where it is not as usual: nobody should find it out while playing. */
+export const unusual = ({ rules }: Settings): string =>
+  [rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡')].filter(Boolean).join(' · ');
+
+/** The rules in a few words: what people ask first, and whatever differs from the usual; or only what `unusual` has not said. */
+export function gist(settings: Settings, rest = false): string {
+  const { rules, clock, recall, chat } = settings;
   return [
-    rules.rounds ? t('打 {n} 副', { n: rules.rounds }) : t('打到过 A'),
-    rules.bunched && t('不洗牌'),
-    !rules.tribute && t('不进贡'),
+    !rules.rounds && t('打到过 A'),
+    !rest && unusual(settings),
     rules.aceDouble && t('双上才过 A'),
     [t('三次不过 A 退回 2'), t('一直打 A'), t('三次不过 A 退回 K')][rules.ace] + (rules.ace !== 1 && rules.streak !== RULES.streak ? t('（连续算）') : ''),
     rules.report === 27 ? t('张数一直看得到') : t('剩 {n} 张报牌', { n: rules.report }),
