@@ -179,6 +179,10 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .sheet .button:active:not(:disabled) { box-shadow: none; background: var(--ink); color: var(--stock); }
 .menu { display: grid; grid-template-columns: 1fr 1fr; gap: calc(8px * var(--u)); margin-bottom: calc(12px * var(--u)); } .menu .button { font-size: 1.12em; padding: 0 6px; }
 .fine { margin-top: calc(12px * var(--u)); color: var(--soft); font-size: .9em; line-height: 1.6; } .hint { color: var(--red); padding-bottom: 6px; }
+.licenses { font-size: max(14px, .95em); }
+.licenses summary { padding: .8em 0; cursor: pointer; color: var(--ink); font-weight: 600; }
+.licenses details { border-top: 1px solid var(--rule); }
+.licenses pre { margin: 0 0 1em; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; user-select: text; -webkit-user-select: text; }
 .past ol { display: grid; --cw: calc(33px * var(--u)); min-height: calc(160px * var(--u)); align-content: start; }
 .past li { display: grid; grid-template-columns: 5em 1fr; align-items: center; padding: calc(5px * var(--u)) 0; } .past li + li { border-top: 1px solid var(--rule); } .past li > span { font-weight: 600; } .past .ours { color: var(--red); } .past em { color: var(--soft); font-style: normal; }
 .past footer { display: flex; justify-content: space-between; margin-top: calc(12px * var(--u)); }
