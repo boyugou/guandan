@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2b2b" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="掼蛋" />
+    <meta name="description" content="掼蛋：一个人和机器人打，或者在同一个 Wi-Fi 下和朋友打。" />
+    <title>掼蛋</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b2b2b; }
+      #veil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse 75% 85% at 50% 42%, #1c5a50, #0b2b2b); color: #f3ead3; font: 15px/1.5 system-ui, sans-serif; z-index: 99; }
+      #veil svg { width: 92px; height: auto; }
+      #veil i { width: 92px; height: 2px; border-radius: 1px; overflow: hidden; background: #f3ead326; }
+      #veil i::after { content: ''; display: block; width: 40%; height: 100%; background: #dcb56b; animation: veil 1.5s ease-in-out infinite alternate; }
+      #veil p { margin: 0; max-width: 26em; padding: 0 24px; text-align: center; }
+      @keyframes veil { to { transform: translateX(150%); } }
+      @media (prefers-reduced-motion: reduce) { #veil i::after { width: 100%; opacity: .5; animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="veil" role="status" aria-label="正在打开掼蛋">
+      <svg viewBox="0 0 92 84" aria-hidden="true"><g fill="#fdf9ee" stroke="#0b2b2b" stroke-opacity=".25"><rect x="12" y="8" width="42" height="60" rx="5" transform="rotate(-10 33 38)" /><rect x="38" y="8" width="42" height="60" rx="5" transform="rotate(10 59 38)" /></g><ellipse cx="46" cy="57" rx="17" ry="22" fill="#dcb56b" /><ellipse cx="40" cy="49" rx="5" ry="8" fill="#f7e3b0" opacity=".7" transform="rotate(18 40 49)" /></svg>
+      <i></i>
+    </div>
+    <noscript><style>#veil { display: none; }</style><p style="color: #f3ead3; text-align: center; padding: 40vh 24px">这个游戏要打开浏览器的 JavaScript 才能玩。</p></noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
