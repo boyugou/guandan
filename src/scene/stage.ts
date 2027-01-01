@@ -631,13 +631,16 @@ export class Stage {
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x, z] = SEATS[at];
-    const way = new THREE.Vector3(-x, 0, -4 - z).normalize();
-    const face = new THREE.Quaternion().setFromUnitVectors(Z, way.clone().negate());
-    const q = turn(Y, Math.atan2(-way.x, -way.z)).multiply(turn(X, 0.24)).multiply(turn(Z, ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / Math.max(1, n))));
-    void face;
+    // Place the side hands just beyond the played cards. Leave room for the players to
+    // lean in, and mirror the spread so the near edge clears both faces as the camera sways.
+    const side = Math.sign(x);
+    const yaw = turn(Y, side ? side * (Math.PI / 2 + 0.34) : Math.PI);
+    const foot = new THREE.Vector3(x - side * 7, side ? 0.65 : 0.35, z + (side ? -6 : 5.4));
+    foot.addScaledVector(Z.clone().applyQuaternion(yaw), -i * 0.07);
+    const spread = ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / n);
+    const q = yaw.multiply(turn(X, side ? 0.06 : 0.24)).multiply(turn(Z, side < 0 ? -spread : spread));
     const size = 0.52;
     const p = new THREE.Vector3(0, H * size * 0.78, 0).applyQuaternion(q);
-    const foot = new THREE.Vector3(x, 0.35, z).addScaledVector(way, 5.4 + i * 0.07);
     return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
   }
   private setFan(at: number, n: number) {

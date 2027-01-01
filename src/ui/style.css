@@ -338,7 +338,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .table:has(.counter) .player.at1, .table:has(.counter) .spot.at1 { margin-top: calc(30px * var(--u)); }
 
 /* Letters take more room than characters. */
-:root:not(:lang(zh)) { --reach: 88px; --display: 'GD Index', 'GD Display', sans-serif; }
+:root:not(:lang(zh)) { --reach: 88px; --display: 'GD Digits', 'GD Display', sans-serif; }
 :root:not(:lang(zh)) .skills b { width: 5em; } :root:not(:lang(zh)) .past li { grid-template-columns: 7em 1fr; } :root:not(:lang(zh)) .talk { width: calc(378px * var(--u)); }
 :root:not(:lang(zh)) .own-egg > i { padding: 0 calc(5px * var(--u)); border-radius: 20px; } :root:not(:lang(zh)) .rack span { white-space: normal; line-height: 1.2; text-align: center; }
 
