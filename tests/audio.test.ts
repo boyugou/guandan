@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import index from '../src/assets/voices/index.json';
-import { callOf, lineFor, lineOf } from '../src/audio/calls';
+import { lineOf } from '../src/audio/calls';
 import type { Desk } from '../src/audio/desk';
 import { phrase } from '../src/audio/qin';
 import { dice } from '../src/audio/studio';
@@ -11,38 +11,22 @@ import { Voices } from '../src/audio/voice';
 import { Kind, PASS, type Move } from '../src/engine/engine';
 import { PHRASES } from '../src/ui/words';
 
-const say = (kind: Kind, key: number, n: number, level = 0) => callOf({ kind, key, cards: Array(n).fill(0) } as Move, level);
+const lineFor = (kind: Kind, key: number, n: number, level = 0) => lineOf({ kind, key, cards: Array(n).fill(0) } as Move, level);
 
-describe('callOf', () => {
-  it('reads every rank', () => {
-    const level = 12; // the ace, so that no lower rank is taken out of its place
-    expect(Array.from({ length: 12 }, (_, k) => say(Kind.Single, k, 1, level))).toEqual(['二', '三', '四', '五', '六', '七', '八', '九', '十', 'J', 'Q', 'K']);
-    expect([13, 14, 15].map((k) => say(Kind.Single, k, 1, level))).toEqual(['A', '小王', '大王']);
+describe('lineOf', () => {
+  it('knows every rank', () => {
+    // with the ace as level, no lower rank is taken out of its place
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15].map((k) => lineFor(Kind.Single, k, 1, 12)).join(' ')).toBe('s2 s3 s4 s5 s6 s7 s8 s9 s10 sJ sQ sK sA sx sX');
   });
   it('calls a level card by what is printed on it', () => {
-    for (const [level, name] of [[0, '二'], [6, '八'], [8, '十'], [9, 'J'], [12, 'A']] as const) {
-      expect(say(Kind.Single, 13, 1, level)).toBe(name);
-      expect(say(Kind.Pair, 13, 2, level)).toBe(`对${name}`);
-      expect(say(Kind.Triple, 13, 3, level)).toBe(`三个${name}`);
-      expect(say(Kind.Bomb, 13, 4, level)).toBe(`四个${name} 炸弹`);
+    for (const [level, name] of [[0, '2'], [6, '8'], [8, '10'], [9, 'J'], [12, 'A']] as const) {
+      expect(lineFor(Kind.Single, 13, 1, level)).toBe(`s${name}`);
+      expect(lineFor(Kind.Pair, 13, 2, level)).toBe(`p${name}`);
+      expect(lineFor(Kind.Triple, 13, 3, level)).toBe(`t${name}`);
     }
   });
-  it('knows all kinds', () => {
-    expect(say(Kind.Pair, 1, 2)).toBe('对三');
-    expect(say(Kind.Pair, 0, 2, 5)).toBe('对二');
-    expect(say(Kind.Pair, 14, 2)).toBe('对小王');
-    expect(say(Kind.Pair, 15, 2)).toBe('对大王');
-    expect(say(Kind.Triple, 6, 3)).toBe('三个八');
-    expect(say(Kind.FullHouse, 6, 5)).toBe('三带二');
-    expect(say(Kind.Straight, 0, 5)).toBe('顺子');
-    expect(say(Kind.Tube, 3, 6)).toBe('三连对');
-    expect(say(Kind.Plate, 3, 6)).toBe('钢板');
-    expect(say(Kind.Bomb, 7, 5)).toBe('五个九 炸弹');
-    expect(say(Kind.Bomb, 11, 10)).toBe('十个K 炸弹');
-    expect(say(Kind.StraightFlush, 9, 5)).toBe('同花顺');
-    expect(say(Kind.JokerBomb, 0, 4)).toBe('四大天王');
-    expect(say(Kind.Tribute, 3, 1)).toBe('还贡');
-    expect(callOf(PASS, 0)).toBe('不要');
+  it('calls a bomb by its size', () => {
+    for (let n = 4; n <= 10; n++) expect(lineFor(Kind.Bomb, 7, n)).toBe(`b${n}`);
   });
 });
 
@@ -59,7 +43,7 @@ describe('the clips', () => {
   it('are there for every call, count and phrase, in all eight voices', () => {
     expect(FACES).toHaveLength(8);
     const wanted = new Set(['wind', 'resist', 'won', 'lost', 'ally', 'cross', 'think', ...PHRASES.map((_, i) => `say${i}`), ...Array.from({ length: 10 }, (_, n) => `left${n + 1}`)]);
-    for (const level of [0, 8, 12]) for (const [kind, key, n] of MOVES) wanted.add(lineOf({ kind, key, cards: Array(n).fill(0) } as Move, level));
+    for (const level of [0, 8, 12]) for (const [kind, key, n] of MOVES) wanted.add(lineFor(kind, key, n, level));
     for (const mine of FACES) expect([...wanted].filter((id) => !(id in mine))).toEqual([]);
   });
   it('do not overlap and are short', () => {
@@ -76,15 +60,6 @@ describe('the clips', () => {
   it('say what the bubbles show', () => {
     const script = readFileSync(new URL('../art/voices.py', import.meta.url), 'utf8');
     for (const p of PHRASES) expect(script).toContain(`("${p}", `);
-  });
-  it('are found again from the words', () => {
-    for (const [kind, key, n] of MOVES) {
-      const m = { kind, key, cards: Array(n).fill(0) } as Move;
-      expect(lineFor(callOf(m, 5))).toBe(lineOf(m, 5));
-    }
-    expect(lineFor('小明，还剩两张')).toBe('left2');
-    expect(lineFor('小明，还剩27张')).toBeUndefined();
-    expect(lineFor('别的话')).toBeUndefined();
   });
   it('are measured from the blip, wherever the decoder puts it', () => {
     const d = new Float32Array(32000).map((_, i) => (i >= 5000 && i < 5064 ? 0.8 : i < 5000 ? 0.001 : 0.5 * +(i > 20000)));
@@ -111,7 +86,6 @@ it('does nothing, quietly, where there is no sound', async () => {
   a.wake();
   a.setVolume(1, 1, 1);
   a.play('bomb');
-  a.speak('对三');
   a.say(3, PASS);
   a.prepare([0, 1, 2, 3]);
   a.ambience(true);

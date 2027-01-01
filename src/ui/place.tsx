@@ -7,6 +7,8 @@ export const PLACES_: [PlaceId, string][] = [['yard', '院子'], ['lamp', '灯�
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
 const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });
+/** A small picture by which it is chosen. */
+export const thumb = (id: PlaceId) => place(`thumb-${id}`);
 const place = (name: string) => files[`../assets/places/${name}.webp`] ?? '';
 const egg = (name: string | number) => eggs[`../assets/eggs/${name}.webp`] ?? '';
 export const EGGS = [0, 1, 2, 3, 4, 5, 6, 7].map(egg);

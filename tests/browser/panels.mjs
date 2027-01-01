@@ -1,0 +1,61 @@
+// Every panel lies within the screen at every size and can be closed: node tests/browser/panels.mjs [address]
+import { act, browser, done, open } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5199/';
+const b = await browser();
+const faults = [];
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844]]) {
+  const page = await open(b, url, { viewport: { width, height } });
+  const size = `${width}x${height}`;
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), text);
+  /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways. */
+  const check = async (name, q) => {
+    await page.waitForTimeout(700);
+    const wrong = await page.evaluate(([q, w, h]) => {
+      const box = document.querySelector(q);
+      if (!box) return ['is not there'];
+      const r = box.getBoundingClientRect();
+      const out = [];
+      if (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1) out.push(`reaches ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+      for (const x of box.querySelectorAll('button, input, .options, h2')) {
+        const s = x.getBoundingClientRect();
+        if (s.width && (s.left < r.left - 6 || s.right > r.right + 6) && innerWidth > innerHeight) out.push(`“${(x.textContent || x.ariaLabel || x.tagName).slice(0, 12)}” sticks out`);
+      }
+      return out;
+    }, [q, width, height]);
+    for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
+    await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}.png` }).catch(() => {});
+  };
+  await press('设置');
+  await check('settings', '.sheet');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await press('挑对手');
+  await page.waitForSelector('.gist');
+  await page.click('.gist');
+  await check('rules', '.sheet');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.begin').click());
+  await page.waitForTimeout(3500);
+  for (let i = 0, n = 0; i < 400 && n < 3; i++) {
+    if (await act(page)) n++;
+    await page.waitForTimeout(40);
+  }
+  await press('看出过的牌');
+  await check('past', '.past');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => document.querySelector('.past .icon-button')?.click());
+  await press('说句话');
+  await check('talk', '.talk');
+  await press('说句话');
+  await press('记牌器');
+  await check('counter', '.counter');
+  await press('菜单');
+  await check('menu', '.sheet');
+  await page.close();
+  console.log(size);
+}
+await b.close();
+if (faults.length) throw new Error(faults.join('\n'));
+done('panels');

@@ -2,7 +2,8 @@ import { version } from '../../package.json';
 import { Phase } from '../engine/engine';
 import { update } from '../pwa';
 import { Button, Choice, Sheet } from './kit';
-import { PLACES_ } from './place';
+import { play } from '../audio';
+import { PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation, RulesForm } from './room';
 import { canHost, leave, openRoom, prefer, prefs, session, sheet } from './state';
@@ -27,8 +28,16 @@ export function Settings() {
       )}
       {playing && s!.door && <Invitation />}
       <div class="form">
+        {!p.flat && (
+          <div class="choice where" role="radiogroup" aria-label="地方">
+            {PLACES_.map(([id, name]) => (
+              <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
+                <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!s && <NameField />}
-        <Choice label="地方" value={p.place} options={PLACES_} onChange={(place) => prefer({ place })} />
         <Choice label="声音" value={p.sound} options={[[0, '关'], [0.4, '轻'], [0.8, '正常']]} onChange={(sound) => prefer({ sound })} />
         <Choice label="说话" value={p.voice} options={[[0, '不说'], [1, '少说点'], [2, '有说有笑']]} onChange={(voice) => prefer({ voice })} />
         <Choice label="琴声" value={p.music} options={[[false, '关'], [true, '开']]} onChange={(music) => prefer({ music })} />
@@ -38,7 +47,7 @@ export function Settings() {
         <Choice label="画面" value={p.flat} options={[[false, '实景'], [true, '简洁']]} onChange={(flat) => prefer({ flat })} />
       </div>
       {update.value && <Button kind="main" onClick={() => update.value!()}>有新版本，换上</Button>}
-      <p class="fine">掼蛋 {version} · 没有账号，没有广告，什么都不收集。<br />电脑上：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。</p>
+      <p class="fine">掼蛋 {version} · 没有账号，没有广告，什么都不收集。<span class="keys"><br />键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。</span></p>
     </Sheet>
   );
 }
