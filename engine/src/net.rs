@@ -1,6 +1,6 @@
 //! Reads the file that scripts/pack-net.py writes, and makes the network of it.
 
-use crate::fastnet::{FastNet, Layer};
+use crate::fastnet::{FastLin, FastNet, File, Last, WIDEST};
 use std::collections::HashMap;
 
 /// A number in half precision, two bytes.
@@ -17,15 +17,20 @@ pub fn half(b: &[u8]) -> f32 {
     }
 }
 
-struct Reader<'a>(&'a [u8]);
+struct Reader<'a> {
+    file: &'a File,
+    at: usize,
+}
 impl<'a> Reader<'a> {
+    /// Steps over so many bytes, and says where they begin.
+    fn skip(&mut self, n: usize) -> Result<usize, String> {
+        let at = self.at;
+        self.at = at.checked_add(n).filter(|&end| end <= self.file.len()).ok_or("the network file is cut off")?;
+        Ok(at)
+    }
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        if n > self.0.len() {
-            return Err("the network file is cut off".into());
-        }
-        let (a, b) = self.0.split_at(n);
-        self.0 = b;
-        Ok(a)
+        let at = self.skip(n)?;
+        Ok(&self.file[at..self.at])
     }
     fn byte(&mut self) -> Result<usize, String> {
         Ok(self.take(1)?[0] as usize)
@@ -38,44 +43,67 @@ impl<'a> Reader<'a> {
 /// How many plays back the network was trained to look (`hist_len` of its configuration).
 const HISTORY: usize = 96;
 
-pub fn load(bytes: &[u8]) -> Result<FastNet, String> {
-    let mut r = Reader(bytes);
-    if r.take(8)? != b"GDNET1\0\0" {
+enum Tensor {
+    Numbers(Vec<f32>),
+    Weights { n_out: usize, n_in: usize, scale: Vec<f32>, at: usize },
+}
+
+pub fn load(bytes: Vec<u8>) -> Result<FastNet, String> {
+    let file = File::new(bytes);
+    let mut r = Reader { file: &file, at: 0 };
+    if r.take(8)? != b"GDNET2\0\0" {
         return Err("this is no network".into());
     }
-    // the weights stay where they are until they go to their place: the file is as large as all the rest of the page
-    let mut t: HashMap<&[u8], (Vec<usize>, &[u8])> = HashMap::new();
+    let mut t: HashMap<&[u8], Tensor> = HashMap::new();
     for _ in 0..r.word()? {
         let n = r.byte()?;
         let name = r.take(n)?;
-        let dims = r.byte()?;
-        let shape: Vec<usize> = (0..dims).map(|_| r.word()).collect::<Result<_, _>>()?;
-        let size = shape.iter().try_fold(2usize, |a, &b| a.checked_mul(b)).ok_or("size")?;
-        t.insert(name, (shape, r.take(size)?));
+        let tensor = match r.byte()? {
+            1 => {
+                let n = r.word()?;
+                Tensor::Numbers(r.take(n.checked_mul(2).ok_or("size")?)?.chunks_exact(2).map(half).collect())
+            }
+            2 => {
+                let (n_out, n_in) = (r.word()?, r.word()?);
+                if n_out.max(n_in) > WIDEST {
+                    return Err("a layer is too wide".into());
+                }
+                let scale = r.take(4 * n_in)?.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+                Tensor::Weights { n_out, n_in, scale, at: r.skip(n_out * n_in)? }
+            }
+            _ => return Err("an unknown kind of tensor".into()),
+        };
+        t.insert(name, tensor);
     }
-    let take = |name: &str| t.get(name.as_bytes()).ok_or_else(|| format!("the network has no {name}"));
-    let list = |name: &str| -> Result<Vec<f32>, String> { Ok(take(name)?.1.chunks_exact(2).map(half).collect()) };
-    let layer_of = |w: &str, b: &str| -> Result<Layer, String> {
-        let (shape, w) = take(w)?;
+    let list = |name: &str| match t.get(name.as_bytes()) {
+        Some(Tensor::Numbers(v)) => Ok(v.clone()),
+        _ => Err(format!("the network has no {name}")),
+    };
+    let layer_of = |w: &str, b: &str| {
         let b = list(b)?;
-        match shape[..] {
-            [n_out, n_in] if b.len() == n_out => Ok(Layer { w, b, n_out, n_in }),
-            _ => Err("a layer has the wrong shape".into()),
+        match t.get(w.as_bytes()) {
+            Some(Tensor::Weights { n_out, n_in, scale, at }) if b.len() == *n_out => {
+                Ok(FastLin { n_in: *n_in, n_out: *n_out, file: file.clone(), at: *at, scale: scale.clone(), b })
+            }
+            _ => Err(format!("the network has no {w}")),
         }
     };
     let layer = |name: &str| layer_of(&format!("{name}.weight"), &format!("{name}.bias"));
-    let mut head: Vec<Layer> = [0, 2, 4, 6].iter().filter_map(|i| layer(&format!("head.0.{i}")).ok()).collect();
-    head.push(layer("head.1")?);
+    let last = |name: &str| match list(&format!("{name}.bias"))?[..] {
+        [b] => Ok(Last { w: list(&format!("{name}.weight"))?, b }),
+        _ => Err(format!("{name} has more than one output")),
+    };
     let norm = |name: &str| -> Result<_, String> { Ok((list(&format!("{name}.weight"))?, list(&format!("{name}.bias"))?)) };
     let mut net = FastNet::new(
         HISTORY,
         layer_of("lstm.weight_ih_l0", "lstm.bias_ih_l0")?,
         layer_of("lstm.weight_hh_l0", "lstm.bias_hh_l0")?,
         vec![layer("state_mlp.0")?, layer("state_mlp.2")?],
-        head,
+        [0, 2, 4, 6].iter().map(|i| layer(&format!("head.0.{i}"))).collect::<Result<_, _>>()?,
+        last("head.1")?,
         layer("belief")?,
     )?;
-    net.set_oracle(layer("oracle_head.fc0")?, norm("oracle_head.ln0")?, layer("oracle_head.fc1")?, norm("oracle_head.ln1")?, layer("oracle_head.fc2")?)?;
+    net.set_oracle(layer("oracle_head.fc0")?, norm("oracle_head.ln0")?, layer("oracle_head.fc1")?, norm("oracle_head.ln1")?, last("oracle_head.fc2")?)?;
     Ok(net)
 }
 
