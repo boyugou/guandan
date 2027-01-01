@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'preact/hooks';
 import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
@@ -18,6 +19,10 @@ export function Settings() {
   const scene = s?.link.scene.value;
   const playing = scene?.look;
   const close = () => (sheet.value = null);
+  // each side begins at its top
+  useLayoutEffect(() => {
+    for (const x of document.querySelectorAll('.settings, .settings .body')) x.scrollTop = 0;
+  }, [sheet.value]);
   const common = sheet.value === 'rules';
   // the one who deals chooses for the table; at home, for the next one
   const settings = scene?.settings ?? setup.value.settings;

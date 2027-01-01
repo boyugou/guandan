@@ -13,3 +13,5 @@
 .nth { align-self: flex-start; padding-top: calc(2px * var(--u)); font-size: .92em; opacity: .85; white-space: nowrap; } .levels .nth { align-self: center; padding: 0 calc(10px * var(--u)) 0 0; color: var(--soft); }
 /* Four colours: what is drawn here, src/scene/faces.ts does the same for the printed ones. */
 .four-colours .card.s2 { color: #16703c; } .four-colours .card.s3 { color: #1f4fb8; }
+/* Room for two columns in the plain picture too. */
+@media (orientation: landscape) { #stage:not(.deep) .sheet.settings { width: min(calc(660px * var(--u)), 96vw); } }
