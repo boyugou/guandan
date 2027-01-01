@@ -5,6 +5,7 @@ import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
+import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
@@ -137,7 +138,7 @@ export class Stage {
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.lamp.mesh);
     // in another language other words are carved
-    const words = computed(() => `${lang.value} ${jokers.value}`);
+    const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
     let now = words.peek();
     const follow = words.subscribe((next) => {
       if (next === now) return;
@@ -874,7 +875,8 @@ export class Stage {
       if (!this.still) own.drop(16);
     }
     this.eggs[2].sit(1.5, -21, SIZE);
-    if (this.final) this.later(wait, () => this.crown(r.team === (look.me & 1)));
+    // whoever was first in the last round of a short match may still have lost it
+    if (this.final) this.later(wait, () => this.crown(look.winner === (look.me & 1)));
     else this.later(wait + 0.6, () => this.walk(r.before, r.after, look.me & 1));
   }
   /** The way from the 2 to the ace, and how far this round has brought them. */

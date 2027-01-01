@@ -11,6 +11,7 @@ The rules of the game live in one place, `engine/src/`. This document puts them 
 3. Each team has a level of its own. Both begin at 2 and climb through 3, … 10, J, Q, K to A.
 4. The team of whoever went out first in the last round is the declarer. Each round is played at the declarer’s level. The first round is played at 2 and has no declarer. 〔4〕
 5. The eight cards of the rank of the level are **level cards**. The two of them in hearts are **wild cards**.
+6. **[Option] Shuffle**: full* / light, for more bombs. Online games offer a game “without shuffling” 〔10〕, none of them says how it is dealt. Ours: the eight cards of each rank lie together, the four jokers too, in a random order of ranks. Thirty times a random card is put in a random place, then the deck is cut, and from seat 0 on everybody takes five at a time for five turns and two in the last. A hand then has 2.7 ranks of four or more cards on average (jokers not counted), against 1.4 with a full shuffle. [Our choice]
 
 ## 2. Ranking
 
@@ -63,6 +64,8 @@ A wild card in a straight may stand for another suit. So `♠3 ♠4 W ♠6 ♠7`
 
 ## 7. Tribute
 
+**[Option] Tribute**: yes* / no. 〔1〕〔2〕〔5〕〔6〕 have it; some tournaments go without, and from the second round on whoever was first in the last one leads. 〔7〕〔8〕 With “no” nothing is paid or given back, the first of the last round always leads, and the rest of this section does not apply.
+
 There is none in the first round. From the second on, after the deal and before the first play: 〔1〕〔2〕
 
 1. **Single tribute**: if first and second place went to different teams, whoever was last pays one card to whoever was first, even if they are partners. 〔1〕
@@ -86,10 +89,11 @@ Who leads the first round is drawn at random. In tournaments a card is turned fo
 
 ## 9. Past the ace
 
-1. The declarer is at A, so the round is played at their own ace, one of them is first and the partner is not last: they are past the ace and win the match. 〔1〕〔2〕〔4〕
-2. Otherwise they are not past it, even if one of them was first and the partner last, and it counts as a miss. If somebody of the other team is first it is a miss too, and the others go up as usual.
+1. The declarer is at A, so the round is played at their own ace, one of them is first and the partner is not last: they are past the ace and win the match. 〔1〕〔2〕〔4〕〔5〕〔7〕
+   - **[Option] What gets past the ace**: partner not last* / 1-2 win only. In some places both partners have to be first and second. 〔4〕〔9〕 With “1-2 win only”, first and third is a miss as well and counts by rules 2 and 3.
+2. Otherwise they are not past it, even if one of them was first and the partner last (with “1-2 win only”, also third), and it counts as a miss. If somebody of the other team is first it is a miss too, and the others go up as usual.
 3. **[Option] Missing the ace**: back to 2 after three misses* / stay on A / back to K after three misses. 〔2〕 goes back to 2; 〔1〕 does not mention it; 〔4〕 knows of places that go back to K. With “stay on A” misses are not counted.
-   - In the round of the third miss the level of that team becomes 2 (or K), its misses are cleared, and it does not go up in that round. [Our choice: it only matters when the third miss is “first, but the partner last”]
+   - In the round of the third miss the level of that team becomes 2 (or K), its misses are cleared, and it does not go up in that round. [Our choice: it only matters when the third miss is one where they were first]
    - After that the declarer is still found by rule 4 of section 8.
 4. **[Option] How three misses count**: in total* / in a row. In total, every round played at one’s own ace without getting past it counts, whatever lies between. 〔4〕 says they need not be in a row. In a row, a single round that is not played at one’s own ace clears them. [Our choice: the sources differ on what “in a row” means]
 
@@ -106,10 +110,34 @@ Who leads the first round is drawn at random. In tournaments a card is turned fo
 - With “only the last trick” you see the trick being played and the one before it, with “none” only the trick being played. In both cases there is no card counter, and the cards of the tribute can no longer be seen once the first play is made.
 - The device that deals sees to it: what may not be seen is never sent. Robots are not affected; how much they remember depends only on their level.
 
+## 12. Length of a match
+
+**[Option]** until somebody gets past the ace* / at most 4 rounds / at most 8 rounds. Tournaments mostly have a time limit and a number of rounds, such as 6, 7 or 9, and then the higher level wins. 〔5〕〔6〕〔7〕 [Our choice: the numbers 4 and 8]
+
+With a number of rounds:
+
+1. Whoever gets past the ace before that wins at once, by section 9.
+2. After the last round levels change by sections 8 and 9 first, then they are compared: the higher level wins. Whoever gets past the ace in that round wins by rule 1.
+3. If the levels are equal there is **one extra round**. 〔5〕 Its level, declarer, tribute and changes of level are as usual; when it is over the team of the first wins the match, whatever the levels. Getting past the ace counts as such there too. [Our choice: 〔5〕 ends it as soon as somebody is out, we play it to the end]
+
 ## Sources
 
 - 〔1〕 Competition rules for Guandan (trial), approved by the Board and Card Games Administration Center of the General Administration of Sport of China, 2022, in Chinese, [as reprinted by Sohu](https://www.sohu.com/a/621481154_121124679)
 - 〔2〕 Rules for the Guandan exchange among office staff, 2024, in Chinese, [cup.edu.cn](https://www.cup.edu.cn/jiguan/docs/2024-03/a37a68b7f82c405f94a214c2becf7cc3.pdf)
 - 〔3〕 An introduction from the Chinese Guandan website, March 2024, in Chinese, [Sina Sports](https://sports.sina.cn/others/qipai/2024-03-06/detail-inamkpzh8694481.d.html?vt=4); also the leisure rules of the China Guandan Research Institute, 2020, [Xiaomi Game Center](https://game.xiaomi.com/viewpoint/1133127342_1601028050592_14)
 - 〔4〕 Guan Dan, [pagat.com](https://www.pagat.com/climbing/guan_dan.html), with regional variants
-- 〔5〕 World Guandan competition rules (2025), in Chinese, [PDF on the gawsf website](https://gawsf.b-cdn.net/files/%E4%B8%96%E7%95%8C%E6%8E%BC%E7%89%8C%EF%BC%88%E6%8E%BC%E8%9B%8B%EF%BC%89%E7%AB%9E%E8%B5%9B%E8%A7%84%E5%88%99%EF%BC%882025%EF%BC%89.pdf)
+- 〔5〕 Competition rules for World Guandan, 2025, in Chinese, [PDF from the website of the GAWSF](https://gawsf.b-cdn.net/files/%E4%B8%96%E7%95%8C%E6%8E%BC%E7%89%8C%EF%BC%88%E6%8E%BC%E8%9B%8B%EF%BC%89%E7%AB%9E%E8%B5%9B%E8%A7%84%E5%88%99%EF%BC%882025%EF%BC%89.pdf)
+- 〔6〕 Regulations of the first Beijing Guandan Open, 2023, in Chinese, [Beijing Municipal Bureau of Sports](https://tyj.beijing.gov.cn/bjsports/zfxxgk_/tzgg40/436176569/2023080416340446212.doc)
+- 〔7〕 Regulations of a Guandan tournament in Chongli, 2025, in Chinese, [Sina Sports](https://sports.sina.cn/others/qipai/2025-06-27/detail-infcnmtn6279426.d.html?vt=4)
+- 〔8〕 Guandan at the games of the veterans of Jinhu county, “no tribute”, in Chinese, [guandan.work](https://guandan.work/p/nmwnkc9f8f5b2)
+- 〔9〕 Guandan, [Chinese Wikipedia](https://zh.wikipedia.org/zh-hans/掼蛋)
+- 〔10〕 Two Guandan apps in the App Store, in Chinese, [Duole](https://apps.apple.com/app/id6443812311) and [Tencent](https://apps.apple.com/us/app/id6476842364)
+
+## What is not an option
+
+- **Other ways to count for “no tribute”, who leads after tribute, the place of the straight flush, the number of wild cards**: all sources agree.
+- **The next player takes the lead instead of the partner**: only in early rules. 〔9〕
+- **Another level to begin or end with**: we found nobody who plays so. Section 12 makes a match short.
+- **Changing partners every round**: a different kind of event, scored by person. 〔8〕
+- **Seeing the partner’s hand**: hands never leave the device that deals, and there is no exception.
+- **Back after two misses, no showing of the count**: one source, or very rare.

@@ -110,7 +110,7 @@ export function react(before: Scene | null, now: Scene) {
   if (voice && b.anti && !a?.anti && !b.log.length) tell((b.current + 1) % 4, 'resist');
   if (voice && a && b.tribute.length > a.tribute.length && b.tribute.at(-1)!.back) tell(b.tribute.at(-1)!.from, 'tribute');
   if (b.result && !wasOver) {
-    const won = b.result.team === team(b.me);
+    const won = (b.result.over ? b.winner : b.result.team) === team(b.me);
     play(b.result.over ? (won ? 'match' : 'lose') : won ? 'win' : 'lose', { delay: 0.5 });
     if (b.result.over && live.peek()) play('crack', { delay: 1.2 });
     if (voice) {

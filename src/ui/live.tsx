@@ -12,7 +12,7 @@ import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
-import { Clock, Counter, Past, resultOf, useTurn } from './game';
+import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
@@ -57,7 +57,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
         <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
-        {!r.over && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
+        {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {r.ready ? <p class="finale-wait">{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>
         : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} onClick={ask} /></div>}
@@ -183,7 +183,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   );
   return (
     <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
+      <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></div>
       <nav class="tools">
         <MicButton />
         {(over || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
@@ -228,7 +228,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && (
         <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
-          {turn.asking.value ? <div class="readings">{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
+          {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样就拆了炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>
