@@ -61,7 +61,11 @@ export async function act(page, { next: goOn = true } = {}) {
       return d?.shown && !d.wait && d.size > 0.6 ? onStage([d.seen.x, d.seen.y]) : null;
     };
     const does = (what, where) => where && { what, ...where };
-    if ($('.sheet.over, .finale.match')) return { what: 'match over' };
+    // `again`: also into another match
+    if ($('.sheet.over, .finale.match')) {
+      const more = goOn === 'again' && button('再来一场');
+      return more ? does('again', seen(more)) : { what: 'match over' };
+    }
     const next = button('下一副');
     if (next) return goOn ? does('next', seen(next)) : null;
     const reading = $('.readings .main');

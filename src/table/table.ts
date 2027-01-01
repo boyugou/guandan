@@ -44,8 +44,10 @@ export interface Saved {
   /** Who has gone, and where they sat. */
   sat?: Sat[];
 }
-/** The key of somebody, their seat and room, and the round whose hand they have seen there, 0 for none. */
-type Sat = { key: string; seat: Seat; place: number; round: number };
+/** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
+type Sat = { key: string; seat: Seat; place: number; round: number; held?: number };
+/** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
+const HOLD = 20_000;
 
 export interface Pace {
   /** How long a robot seems to think at least, in ms. */
@@ -141,7 +143,7 @@ export class Table {
     if (p && p.host !== host) return null;
     if (!p) {
       const old = this.sat.get(key);
-      const empty = ORDER.filter((s) => !this.chairs[s].person);
+      const empty = ORDER.filter((s) => !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.round();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
       const seat = old && empty.includes(old.seat) ? old.seat
@@ -171,7 +173,11 @@ export class Table {
   private lost(p: Person) {
     p.port = null;
     const seat = this.seatOf(p);
-    if (!this.game) this.leave(p);
+    if (!this.game) {
+      this.leave(p);
+      const sat = this.sat.get(p.key);
+      if (sat) sat.held = Date.now() + HOLD;
+    }
     this.room();
     this.tell();
     this.stir(seat);
@@ -295,6 +301,8 @@ export class Table {
   swap(a: Seat, b: Seat) {
     if (!this.mayMove()) return;
     [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
+    // whoever comes back goes where the chair is now
+    for (const x of this.sat.values()) x.seat = x.seat === a ? b : x.seat === b ? a : x.seat;
     // it is people who are ready, not seats
     this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
     this.room();
