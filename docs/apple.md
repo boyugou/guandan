@@ -100,4 +100,33 @@ Never tried:
 - **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
 - **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.
 - Anything older than iOS 26.5 and macOS 26.5, and Intel Macs. The app is built for iOS 16.4 and macOS 13.3.
-- Signing, notarizing and uploading.
+- Notarizing the direct download and uploading to App Store Connect.
+
+## First Apple candidate · 2027-01-01
+
+Source `f193113`, 1.0.0. The signed iOS package is build `2027.101.1827` and the Mac package is
+`2027.101.1829`. Both exports succeeded. Apple validation requires the new App Store Connect record.
+Recheck the latest commit before submitting a build. The review notes cover both direct local play and
+the optional web invitation. Keep the two paths distinct when testing privacy and updating the listing.
+
+Use the same app record for iOS and macOS, primary language Simplified Chinese. Load credentials only
+for commands that contact Apple, outside the checkout. Use the existing account holder for
+`REVIEW_EMAIL` and provide `REVIEW_FIRSTNAME`, `REVIEW_LASTNAME` and `REVIEW_PHONE` to the listing script.
+All Python commands below use `uv run --with 'pyjwt[crypto]' python`.
+
+- Run `scripts/listing.py` locally to check both languages. With `--apply` it writes editable drafts,
+  review contacts, categories and manual release. It never submits a version.
+- Capture both galleries with `npm run pictures -- store` and `npm run pictures -- store --lang en`.
+  Inspect the five views for each language and device. Run `scripts/store_media.py` to verify all
+  dimensions. With `--apply` it uploads, checks the order and verifies processed checksums.
+  It stops if another set is already present.
+- Run `scripts/testflight.py --setup` after creating the record. It prepares the bilingual beta listing
+  and an automatic internal group for the owner. Check the app's compatibility settings in the store
+  separately. Keep iOS compatibility off for Mac and Vision Pro.
+- Validate both packages with altool before uploading. After processing, run
+  `scripts/testflight.py --verify IOS <number>` and `scripts/testflight.py --verify MAC_OS <number>`
+  to verify delivery and write and read back testing notes.
+- Before review, verify pricing, storefronts, age rating, content rights, the privacy declaration and
+  export compliance against the final binary. Try local network permission, joining from a second device,
+  reconnecting, resuming a saved round and declining network access on physical devices. External
+  TestFlight and App Review are separate release decisions.
