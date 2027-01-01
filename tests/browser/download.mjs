@@ -36,8 +36,29 @@ try {
   await page.waitForSelector('.settings', { state: 'detached' });
   await press('挑对手');
   await page.waitForSelector('.begin', { state: 'attached' });
-  await page.evaluate(() => document.querySelector('.begin').click());
-  await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0);
+  // Deal and Next round share a moving disc. Make its movement deterministic by resizing
+  // during a press. Moving the pointer off must still cancel, even if the disc itself moves.
+  const disc = page.locator('.over-disc.begin');
+  if (await disc.count()) {
+    await disc.click({ trial: true });
+    const { x, y, width, height } = await disc.boundingBox();
+    const center = [x + width / 2, y + height / 2];
+    await page.mouse.move(...center);
+    await page.mouse.down();
+    await page.mouse.move(10, 10);
+    await page.mouse.up();
+    assert(await disc.isVisible(), 'dragging off cancels Deal');
+    await page.mouse.move(...center);
+    await page.mouse.down();
+    await page.setViewportSize({ width: 1480, height: 850 });
+    await page.waitForFunction(([x, w]) => document.querySelector('canvas.world').stage.discs.play.seen.x > x + w,
+      [center[0], width / 2], { timeout: 5000 });
+    await page.mouse.up();
+  } else {
+    await page.locator('.begin').click();
+  }
+  await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0, null, { timeout: 8000 });
+  await page.setViewportSize({ width: 1180, height: 740 });
   const actions = await play(page, { until: (did) => did.next && did.play });
   console.log('Offline plays', actions.play);
   assert(actions.play && actions.next, 'play a hand without a network');
