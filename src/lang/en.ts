@@ -136,10 +136,10 @@ export const en: Words = {
   // ---- one's own settings and those of the table ----
   '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
   '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
-  '打牌': 'Play', '理牌': 'Sort hand', '从大到小': 'High first', '从小到大': 'Low first', '按牌型': 'By type', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
+  '打牌': 'Play', '理牌': 'Sort', '从大到小': 'High first', '从小到大': 'Low first', '按牌型': 'By type', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Table and language',
   '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
-  '一场打多长': 'Match length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
   '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

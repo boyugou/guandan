@@ -64,6 +64,8 @@ async function look(width, height) {
     if (await act(page)) n++;
     await page.waitForTimeout(40);
   }
+  // three moves may all have been passes on a round that has just begun
+  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('看出过的牌'));
   await press('看出过的牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');

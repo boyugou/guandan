@@ -5,6 +5,22 @@ import { act, browser, done, errors, open } from './player.mjs';
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const must = (ok, what) => (console.log(`  ${ok ? 'ok ' : 'BAD'} ${what}`), ok || errors.push(what));
+/** Tries to lead a part of four to six cards alike. False where there is nothing like it, or it is not one's turn to lead. */
+const breaks = (page) => page.evaluate(async () => {
+  const button = (text) => [...document.querySelectorAll('.playing button')].find((b) => b.textContent.trim() === text);
+  const cards = [...document.querySelectorAll('.hand .card')];
+  const rank = (c) => Number(c.dataset.id) >> 3;
+  const alike = (c) => cards.filter((x) => rank(x) === rank(c));
+  // one of four, two of five, or three of six
+  const one = cards.find((c) => rank(c) > 0 && rank(c) < 13 && alike(c).length >= 4 && alike(c).length <= 6);
+  if (!one || !button('提示') || button('不出')) return false;
+  document.querySelectorAll('.card.chosen').forEach((c) => c.click());
+  const ids = alike(one).slice(3).map((c) => c.dataset.id);
+  for (const id of ids) document.querySelector(`.hand [data-id="${id}"]`).click();
+  await new Promise((done) => setTimeout(done, 100));
+  button('出牌').click();
+  return true;
+});
 const RULES = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
@@ -29,12 +45,20 @@ for (const flat of [false, true]) {
   await shoot('hand');
   let asked = false;
   for (const end = Date.now() + 240e3; Date.now() < end; await page.waitForTimeout(20)) {
-    if (!asked && (await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆了炸弹')))) asked = true, await shoot('asked');
+    if (!flat && !asked && (await breaks(page))) {
+      await page.waitForTimeout(300);
+      await shoot('asked');
+      asked = await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆了炸弹'));
+      must(asked, 'one is asked before a bomb is taken apart');
+      await page.evaluate(() => [...document.querySelectorAll('.readings button')].at(-1).click());
+      asked = true;
+    }
     if ((await act(page)) === 'match over') break;
   }
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
   must(/打满了|过 A|过了 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  if (!flat && !asked) console.log('  no bomb to take apart this time');
   await shoot('end');
   await page.close();
 }
