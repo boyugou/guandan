@@ -646,6 +646,48 @@ const T = {
     await c.context.close();
     await r.close();
   },
+  /** Four have played a match and one goes home: the fifth, who waits, gets that seat and plays the next one. */
+  async relief() {
+    const r = await room({ rounds: 4 });
+    const [b, c, d] = [await r.join('小丁'), await r.join('老魏'), await r.join('大伟')];
+    const look = async () => (await scene(b)).look;
+    await r.begin();
+    const e = await person('老五', r.link, r.brokers);
+    await press(e, '进房间');
+    await sees(e, '坐满了', 20_000);
+    await shot(e, 'relief-waits');
+    for (let n = 1; ; n++) {
+      await play(r.people);
+      const { phase, round } = await look();
+      if (phase === 3) break;
+      if (n > 12) throw new Error('the match does not end');
+      await press(r.host, '下一副');
+      await press(r.host, '不等了，开打');
+      await until(async () => { const k = await look(); return k.round === round + 1 && k.phase < 2 && !(await Promise.all(r.people.map(over))).some(Boolean); }, `round ${round + 1} begins`);
+    }
+    say(await e.page.evaluate(() => document.body.innerText.includes('坐满了')), 'the fifth has waited for the whole match');
+    const seat = (await scene(d)).me;
+    await press(d, '菜单');
+    await press(d, '离开');
+    await sees(r.host, '大伟走了');
+    await sees(r.host, '老五来了', 20_000);
+    say((await scene(e)).me === seat, 'the fifth has the seat of who went home');
+    await shot(r.host, 'relief-came');
+    await shot(e, 'relief-in');
+    await sees(e, '刚打完一场');
+    const book = (p) => p.page.evaluate(() => { const b = JSON.parse(localStorage.getItem('guandan.record')); return b ? [b.matches[0], b.rounds[0]].join() : 'none'; });
+    say((await book(e)) === 'none' && (await book(b)).startsWith('1,'), `a match counts for who has played it: ${await book(b)}, and not for who came after it: ${await book(e)}`);
+    r.people.splice(r.people.indexOf(d), 1, e);
+    for (const p of r.people) await press(p, '再来一场');
+    await until(async () => { const k = await look(); return k.round === 1 && k.phase < 2; }, 'the next match');
+    await agrees(r, e);
+    await play(r.people);
+    say((await scene(e)).me === seat, 'and plays a round of the next match there');
+    say((await book(e)) === '0,1', 'which then counts for them');
+    await secrets(r);
+    await d.context.close();
+    await r.close();
+  },
   /** A new version is published while two play, and each of them needs something that is gone since. */
   async renew() {
     const r = await room();

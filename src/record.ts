@@ -35,11 +35,15 @@ export function reads(r: Book | null): Book {
 
 const team = (s: number) => s & 1;
 const add = ([n, won]: Tally, win: boolean): Tally => [n + 1, won + +win];
-/** The record with this scene in it. The same one if there is nothing new to write down. */
-export function written(r: Book, scene: Scene, now: number): Book {
+/** The round of this scene, the same while it is played and when it is over, also after the page has been loaded anew. */
+export const roundOf = ({ seats, look }: Scene): string =>
+  look ? [seats.map((s) => (s.kind === 'person' && s.host ? s.id : '')).join(''), look.round, ...(look.result?.before ?? look.levels)].join(' ') : '';
+/** The record with this scene in it. The same one if there is nothing new to write down. `played` is the round that this
+ * device saw being played last: whoever gets a seat while a result is shown has no part in it. */
+export function written(r: Book, scene: Scene, now: number, played: string): Book {
   const { look } = scene;
   const result = look?.result;
-  if (!look || !result || look.phase < Phase.RoundOver) return r;
+  if (!look || !result || look.phase < Phase.RoundOver || played !== roundOf(scene)) return r;
   const self = scene.seats[look.me];
   const last = [look.round, look.me, ...result.order, ...result.before, ...result.after, look.log.length, ...look.log.slice(-3).flatMap((x) => x.m.cards)].join();
   if (last === r.last) return r;
