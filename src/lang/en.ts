@@ -125,6 +125,8 @@ export const en: Words = {
   '你们坐在一起，声音都从这台出来。': 'You are in the same room. All sound comes from this device.',
   '声音从{name}那台出来，点一下换成这台': 'The sound comes from {name}’s device. Tap to use this one',
   '现在声音从{name}那台出来。': 'The sound comes from {name}’s device now.', '现在声音从这台出来。': 'The sound comes from this device now.',
+  '话筒被电话或别的程序占着，它一放开就接着用。': 'A call or another app has the microphone. It goes on once that is over.', '话筒断开了，已经关上。再点一下重新打开。': 'The microphone was disconnected and is off. Tap again to turn it on.',
+  '话筒开着，但没有声音进来。看看它是不是被关了静音。': 'The microphone is on, but no sound comes in. Is it muted somewhere?', '朋友在说话。点一下屏幕就能听到。': 'Your friends are talking. Tap the screen to hear them.', '和朋友的连线断了，暂时听不到说话，正在重新连。': 'The connection for voices has broken. Connecting again.',
   '没找到话筒，或者别的程序占着它。': 'No microphone found, or another app is using it.',
   '正在和朋友直接连线，一通话筒就自己打开。': 'Connecting to your friends. Your mic turns on as soon as it’s ready.', '正在连线，再点一下就不开了': 'Connecting. Tap again to cancel',
   '没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。': 'No direct connection to your friends, so your mic is off. Keep playing, and try again later.',

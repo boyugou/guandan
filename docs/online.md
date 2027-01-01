@@ -74,6 +74,10 @@ What the guest reads meanwhile: after 3 s without an answer a small “网有点
 - The browser takes away echo and noise. While somebody speaks, the robots, the music and the rest get quieter, and the egg of whoever speaks moves. Muting somebody is for oneself only.
 - **The apps** hear voices and pass them on, but have no microphone yet: nobody has tried it there, and it takes a permission text and, in the Mac store, an entitlement.
 
+- **When the microphone is taken away**: during a call it waits and goes on afterwards. When headphones go and it ends with them, the page opens the one that is there now, once, and only while the page is seen; if that fails it is off. If nothing at all has come in for six seconds after it was opened, the page says that it may be switched off somewhere.
+- **When one hears nobody**: a page that was not touched yet may not make a sound on an iPhone, so it says “点一下屏幕就能听到” for as long as that lasts. Voices that the system stopped in the background are started again when the page is seen. Whoever only listens is told too when the connection for voices has been gone for 2.5 seconds.
+- All of this is played by the page in `web.mjs`, `mishaps`. What an iPhone really does is not known: [voice-test.md](voice-test.md) is a test of five minutes with real devices.
+
 ### People in the same room
 
 Two devices side by side would play everything twice, and each microphone would hear the other's loudspeaker. So each room has one device that is heard, and only that one has its microphone open: its browser knows what it plays and can take it out of what it records.

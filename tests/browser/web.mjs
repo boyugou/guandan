@@ -552,6 +552,94 @@ const T = {
     for (const p of [b, c]) await p.context.close();
     await loud.close();
   },
+  /** What happens to a microphone and to voices on real devices, played by the page: a call, headphones, a lock screen. */
+  async mishaps() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud });
+    const [b, c] = [await r.join('小丁', { at: loud }), await r.join('老魏', { at: loud })];
+    await until(async () => (await open(b)) && (await open(c)), 'direct connections');
+    await b.page.evaluate(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      window.mic = { how: 'real', all: [] };
+      navigator.mediaDevices.getUserMedia = async (o) => {
+        if (window.mic.how === 'refused') throw new DOMException('', 'NotAllowedError');
+        const s = window.mic.how === 'still' ? new AudioContext().createMediaStreamDestination().stream : await real(o);
+        window.mic.all.push(s.getAudioTracks()[0]);
+        return s;
+      };
+      window.turns = (what, value, event) => {
+        const t = window.mic.all.at(-1);
+        Object.defineProperty(t, what, { value, configurable: true });
+        t.dispatchEvent(new Event(event));
+      };
+    });
+    const ear = (p, who = '小丁') => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
+    const heard = (p) => until(async () => /loud/.test((await ear(p)) ?? ''), `${p.name} hears 小丁`);
+    const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
+    await r.begin();
+    await b.page.evaluate(() => (window.mic.how = 'refused'));
+    await press(b, '开话筒');
+    await sees(b, '没有用话筒的权限');
+    await pause(300);
+    await readable(b, '没有用话筒的权限');
+    say(/off/.test(await mic(b)), 'not allowed: it says so, and the microphone stays off');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await Promise.all([r.host, c].map(heard));
+    await b.page.evaluate(() => window.turns('muted', true, 'mute'));
+    await sees(b, '话筒被电话或别的程序占着');
+    say(/lost/.test(await mic(b)), 'a call has the microphone: it says so and looks like it');
+    await b.page.evaluate(() => window.turns('muted', false, 'unmute'));
+    await until(async () => /on/.test(await mic(b)) && !/lost/.test(await mic(b)), 'after the call');
+    say(true, 'after the call it goes on by itself');
+    await b.page.evaluate(() => window.turns('readyState', 'ended', 'ended'));
+    await until(() => b.page.evaluate(() => window.mic.all.length === 2), 'the next microphone');
+    await pause(700);
+    await Promise.all([r.host, c].map(heard));
+    say(/on/.test(await mic(b)), 'headphones pulled out: the microphone that is there now takes over, and is heard');
+    await b.page.evaluate(() => { window.mic.how = 'refused'; window.turns('readyState', 'ended', 'ended'); });
+    await sees(b, '话筒断开了');
+    await until(async () => (await ear(c)) === null, 'their microphone is off');
+    say(/off/.test(await mic(b)), 'and if there is none, it is off, and it says so');
+    await b.page.evaluate(() => (window.mic.how = 'still'));
+    await press(b, '开话筒');
+    await sees(b, '没有声音进来', 12_000);
+    say(true, 'a microphone that is switched off somewhere: it says that nothing comes in');
+    await press(b, '关话筒');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await heard(c);
+    // the system stops what a page plays while it is not seen
+    const plays = (p) => p.page.evaluate(() => window.voices.filter((a) => a.srcObject && !a.paused).length);
+    await c.page.evaluate(() => { for (const a of window.voices) a.pause(); document.dispatchEvent(new Event('visibilitychange')); });
+    await until(async () => (await plays(c)) === 1, 'voices again');
+    say(true, 'after the page was in the background voices go on by themselves');
+    // Loaded anew and not touched yet: an iPhone lets nothing be heard. Chromium still counts the touches of before, so the page does it here.
+    await c.page.addInitScript(() => {
+      const { play } = HTMLMediaElement.prototype;
+      let touched = false;
+      addEventListener('pointerup', () => (touched = true), true);
+      HTMLMediaElement.prototype.play = function () { return touched ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError')); };
+    });
+    await c.page.reload();
+    await sees(c, '点一下屏幕就能听到');
+    await pause(3000);
+    await readable(c, '点一下屏幕就能听到');
+    await shot(c, 'mishap-touch');
+    say((await plays(c)) === 0, 'a page that was not touched yet says what to do');
+    await c.page.touchscreen.tap(300, 120);
+    await until(async () => (await plays(c)) === 1, 'after the touch');
+    await until(() => c.page.evaluate(() => !document.body.innerText.includes('点一下屏幕就能听到')), 'the notice is gone');
+    await heard(c);
+    say(true, 'one touch anywhere, and friends are heard');
+    for (const x of r.brokers) x.die();
+    await c.page.evaluate(() => window.calls.forEach((x) => (x.close(), x.onconnectionstatechange?.())));
+    await c.page.evaluate(() => window.calls.length = 0);
+    await sees(c, '暂时听不到说话', 20_000);
+    say(true, 'whoever only listens is told too when the connection breaks');
+    await r.close();
+    await loud.close();
+  },
   /** No voice where there can be none, and then it is said why. */
   async mute() {
     const loud = await browser('chromium', ...BEEP);

@@ -11,8 +11,10 @@ import type { WebRoom, WebWay } from './web';
 /** What one's own microphone is doing. Waiting: it may be used, but there is no direct connection yet to speak over. */
 export type Mic = 'off' | 'asking' | 'waiting' | 'on';
 /** Why nobody hears one: not allowed, no microphone, the direct connection has broken, is still being made, or has not
- * come about, or the app, which hears and passes on but has no microphone of its own yet. */
-export type Trouble = 'refused' | 'missing' | 'far' | 'soon' | 'never' | 'app';
+ * come about, or the app, which hears and passes on but has no microphone of its own yet. Taken: a call, or another
+ * program, has the microphone; gone: it was open and is closed now; still: it is open, and not a sound comes in.
+ * And why one hears nobody: the browser wants a touch first, or the connection on which somebody spoke is broken. */
+export type Trouble = 'refused' | 'missing' | 'far' | 'soon' | 'never' | 'app' | 'taken' | 'gone' | 'still' | 'touch' | 'cut';
 /** Where the voices come from and go to, for the two kinds of devices. */
 interface Side {
   /** One's own microphone has opened or closed. */
@@ -35,6 +37,11 @@ const LOUD = 0.02;
 const PAUSE = 450;
 /** ms that an open microphone waits for the direct connection: one try of pair.ts, and a little more. */
 const WAIT = 30_000;
+/** ms after it was opened in which not the faintest noise has come from a microphone: then it is switched off somewhere.
+ * Only from the beginning: some give nothing at all between two words. */
+const STILL = 6000;
+/** ms until somebody is told that a voice has broken off: most of the time it is back by then. */
+const CUT = 2500;
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -42,6 +49,8 @@ export class Voice {
   readonly trouble = signal<Trouble | null>(null);
   /** The microphone is open, but for now nothing leads from it to the others. */
   readonly lost = signal(false);
+  /** Somebody else has the microphone for now, or nothing comes out of it. */
+  readonly held = signal(false);
   /** Seats whose microphones are open, but for one's own. */
   readonly open = signal<ReadonlySet<number>>(new Set());
   /** Who is speaking right now; -1 is oneself. */
@@ -59,6 +68,11 @@ export class Voice {
   /** When waiting comes to an end. */
   private until = 0;
   private own = 0;
+  /** Since when one waits for a first noise; Infinity once there was one. */
+  private stir = 0;
+  /** Since when voices are blocked, or broken off; 0 while all is well. */
+  private blocked = 0;
+  private cut = 0;
   private readonly watch = setInterval(() => this.listen(), 120);
   private readonly stop: () => void;
 
@@ -75,11 +89,37 @@ export class Voice {
     });
     this.stop = () => (mutes(), sorts());
     addEventListener('pointerup', this.wake);
+    addEventListener('keyup', this.wake);
+    document.addEventListener('visibilitychange', this.back);
+    navigator.mediaDevices?.addEventListener?.('devicechange', this.plugged);
   }
   /** A page that has just been loaded may not make a sound before it was touched. */
   private readonly wake = () => {
-    for (const e of this.ears.values()) if (e.sound.paused) e.sound.play().catch(() => {});
+    for (const e of this.ears.values()) if (e.sound.paused) this.play(e.sound);
   };
+  private play(sound: HTMLAudioElement) {
+    sound.play().then(() => (this.blocked = 0), (e: Error) => e.name === 'NotAllowedError' && (this.blocked ||= performance.now()));
+  }
+  /** The page is seen again. Meanwhile the system may have stopped the voices, and taken the microphone. */
+  private readonly back = () => {
+    if (document.visibilityState !== 'visible') return;
+    this.wake();
+    void this.meter?.ctx.resume().catch(() => {});
+    this.stir = performance.now();
+    if (this.track()?.readyState === 'ended') void this.again();
+  };
+  /** Headphones came or went. A browser goes on with another microphone by itself, or the one that was used is gone. */
+  private readonly plugged = async () => {
+    const track = this.track();
+    if (!track) return;
+    const id = track.getSettings().deviceId;
+    const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    const there = !id || all.some((d) => d.kind === 'audioinput' && d.deviceId === id);
+    if (track === this.track() && (track.readyState === 'ended' || !there)) void this.again();
+  };
+  private track() {
+    return this.stream?.getAudioTracks()[0];
+  }
 
   /** Only ever at the wish of the person who sits there. */
   async toggle() {
@@ -91,31 +131,73 @@ export class Voice {
     const no = ++this.asked;
     this.trouble.value = null;
     this.mic.value = 'asking';
-    let stream: MediaStream;
+    const stream = await this.ask(no);
+    if (!stream) return;
+    this.take(stream);
+    if (this.side.ready()) return this.speak();
+    // A browser opens a microphone only for a tap, so it is open from now on. Nothing leads anywhere from it, and it is mute.
+    stream.getAudioTracks()[0].enabled = false;
+    this.until = performance.now() + WAIT;
+    this.mic.value = 'waiting';
+    this.fail('soon');
+  }
+  private async ask(no: number): Promise<MediaStream | null> {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (no === this.asked) return stream;
+      // meanwhile one may have left, or thought better of it
+      stream.getTracks().forEach((t) => t.stop());
     } catch (e) {
       if (no === this.asked) this.fail((e as Error).name === 'NotAllowedError' || (e as Error).name === 'SecurityError' ? 'refused' : 'missing');
-      return;
     }
-    // meanwhile one may have left, or thought better of it
-    if (no !== this.asked) return stream.getTracks().forEach((t) => t.stop());
+    return null;
+  }
+  private take(stream: MediaStream) {
     this.stream = stream;
     const [track] = stream.getAudioTracks();
-    track.onended = () => this.stream === stream && this.hush();
+    const mine = () => this.stream === stream;
+    // a call on a phone: the microphone is there, and silent until the call is over
+    track.onmute = () => mine() && ((this.held.value = true), this.fail('taken'));
+    track.onunmute = () => {
+      if (!mine()) return;
+      this.held.value = false;
+      this.stir = performance.now();
+      if (this.trouble.peek() === 'taken') this.trouble.value = null;
+    };
+    track.onended = () => mine() && void this.again();
+    this.held.value = false;
+    this.stir = performance.now();
+    void this.meter?.ctx.close().catch(() => {});
+    this.meter = null;
     try {
       const ctx = new AudioContext();
       const node = new AnalyserNode(ctx, { fftSize: 1024 });
       new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }).connect(node);
       this.meter = { ctx, node };
     } catch { /* then one does not see oneself speak */ }
-    if (this.side.ready()) return this.speak();
-    // A browser opens a microphone only for a tap, so it is open from now on. Nothing leads anywhere from it, and it is mute.
-    track.enabled = false;
-    this.until = performance.now() + WAIT;
-    this.mic.value = 'waiting';
-    this.fail('soon');
   }
+  /**
+   * The microphone that was open is gone, and its owner has not closed it: with the headphones, or to another program.
+   * Once, and only while the page is seen, the one that is there now is opened. Nobody finds it open behind their back.
+   */
+  private async again() {
+    const old = this.stream;
+    if (!old || this.renewing || document.visibilityState !== 'visible') return;
+    this.renewing = true;
+    const no = this.asked;
+    const stream = await this.ask(no);
+    this.renewing = false;
+    if (!stream) {
+      if (no === this.asked) this.hush(), this.fail('gone');
+      return;
+    }
+    this.take(stream);
+    old.getTracks().forEach((t) => t.stop());
+    const [track] = stream.getAudioTracks();
+    if (this.mic.peek() === 'on') this.side.mine(track);
+    else track.enabled = false;
+  }
+  private renewing = false;
   private speak() {
     const [track] = this.stream!.getAudioTracks();
     track.enabled = true;
@@ -137,7 +219,7 @@ export class Voice {
     void this.meter?.ctx.close().catch(() => {});
     this.meter = null;
     this.mic.value = 'off';
-    this.lost.value = false;
+    this.lost.value = this.held.value = false;
     if (!was) return;
     this.side.mine(null);
     was.getTracks().forEach((t) => t.stop());
@@ -151,6 +233,8 @@ export class Voice {
   hear(lines: Map<number, RTCRtpReceiver>) {
     for (const [seat, e] of this.ears) {
       if (lines.get(seat) === e.receiver) continue;
+      // the same voice on a new connection is no news
+      if (!lines.has(seat) && !this.side.ready()) this.cut ||= performance.now();
       e.sound.pause();
       e.sound.srcObject = null;
       this.ears.delete(seat);
@@ -160,7 +244,7 @@ export class Voice {
       const sound = new Audio();
       sound.srcObject = new MediaStream([receiver.track]);
       sound.muted = this.muted.value.has(seat);
-      sound.play().catch(() => {});
+      this.play(sound);
       this.ears.set(seat, { track: receiver.track, receiver, sound, loud: 0 });
     }
     if ([...lines.keys()].sort().join() !== [...this.open.value].sort().join()) this.open.value = new Set(lines.keys());
@@ -175,6 +259,15 @@ export class Voice {
     const lost = this.mic.value === 'on' && !this.side.ready();
     if (lost && !this.lost.value) this.fail('far');
     this.lost.value = lost;
+    if (this.side.ready()) this.cut = 0;
+    else if (this.cut && now - this.cut > CUT && !lost) {
+      this.cut = Infinity;
+      this.fail('cut');
+    }
+    // for as long as it is so: nothing is heard until the screen is touched
+    const blocked = !!this.blocked && now - this.blocked > 400 && [...this.ears.values()].some((e) => e.sound.paused);
+    if (blocked && !this.trouble.peek()) this.trouble.value = 'touch';
+    else if (!blocked && this.trouble.peek() === 'touch') this.trouble.value = null;
     for (const [seat, e] of this.ears) {
       const level = e.receiver.getSynchronizationSources?.()[0]?.audioLevel ?? 0;
       if (level > LOUD) e.loud = now;
@@ -183,6 +276,14 @@ export class Voice {
     if (this.meter) {
       const wave = new Float32Array(this.meter.node.fftSize);
       this.meter.node.getFloatTimeDomainData(wave);
+      if (wave.some((x) => Math.abs(x) > 1e-5)) {
+        if (!this.track()?.muted) this.held.value = false;
+        this.stir = Infinity;
+      } else if (this.stir !== Infinity && (this.meter.ctx.state !== 'running' || this.mic.value !== 'on')) this.stir = now;
+      else if (now - this.stir > STILL && !this.held.peek()) {
+        this.held.value = true;
+        this.fail('still');
+      }
       if (Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length) > LOUD) this.own = now;
       if (now - this.own < PAUSE) loud.add(-1);
     }
@@ -194,6 +295,9 @@ export class Voice {
     clearInterval(this.watch);
     this.stop();
     removeEventListener('pointerup', this.wake);
+    removeEventListener('keyup', this.wake);
+    document.removeEventListener('visibilitychange', this.back);
+    navigator.mediaDevices?.removeEventListener?.('devicechange', this.plugged);
     this.side.close();
   }
 }
