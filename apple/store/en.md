@@ -19,7 +19,7 @@ Four players, two decks, bombs
 ## Promotional text (170)
 
 ```text
-One of you opens a room. The others join the same Wi-Fi, open a link in their browser and sit down. Nothing to install, no sign-up. Robots fill the empty seats.
+Open a room and send the link. Friends sit down in their browser, on the same Wi-Fi or far away. Nothing to install, no sign-up. Robots fill the empty seats.
 ```
 
 ## Description (4000)
@@ -34,7 +34,8 @@ ON YOUR OWN
 
 WITH FRIENDS
 · Open a room on an iPhone, iPad or Mac and send your friends the link.
-· They join the same Wi-Fi, open it in the browser of any phone or computer, and sit down. They need no app.
+· They open it in the browser of any phone or computer and sit down. They need no app.
+· Together? The same Wi-Fi is enough, even without the internet. Apart? Get a link for the web.
 · Robots take the empty seats, and play for anyone who has to step away.
 · No Wi-Fi? A personal hotspot will do.
 
@@ -42,7 +43,7 @@ THE RULES
 · Level cards, wild cards, straight flushes, the joker bomb, tribute and all the way past the ace.
 · Every table plays a little differently, so you can set the house rules yourself.
 
-The game travels only between your own devices, through nobody else’s server. We collect nothing.
+On the same Wi-Fi the game travels only between your devices. Rooms on the web use a few public relays to find each other; those see network addresses, never the cards. We have no server and collect nothing.
 
 There is no gambling of any kind, no virtual currency and nothing to buy. The source code is open.
 ```

@@ -1,0 +1,93 @@
+// The direct way between two browsers: WebRTC, with one channel for the game and room for voices. The guest calls. What
+// the two have to tell each other before they meet goes through the sealed line that they have already (pair.ts).
+
+import type { Signal } from '../table/parse';
+import type { Bytes } from './mqtt';
+
+/** They tell a browser under which address the internet sees it. Two operators, one of them in China. */
+const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
+/** How many voices can come from the other side. */
+export const VOICES = 3;
+
+export const canMeet = () => typeof RTCPeerConnection === 'function';
+
+export class Direct {
+  onframe: (frame: Bytes) => void = () => {};
+  /** It is open, or it was and is no more. */
+  onchange: () => void = () => {};
+  open = false;
+  over = false;
+  /** Lines for voices. At the guest the first one goes both ways and the others only come; at the table they only go. */
+  voices: RTCRtpTransceiver[] = [];
+  private readonly pc: RTCPeerConnection;
+  private readonly channel: RTCDataChannel;
+  /** One after the other, in the order in which they came. */
+  private work: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    readonly no: number,
+    private readonly tell: (s: Signal) => void,
+    private readonly calls: boolean,
+  ) {
+    this.pc = new RTCPeerConnection({ iceServers: [{ urls: STUN }], bundlePolicy: 'max-bundle' });
+    this.channel = this.pc.createDataChannel('', { negotiated: true, id: 0 });
+    this.channel.binaryType = 'arraybuffer';
+    this.channel.onopen = () => {
+      this.open = true;
+      this.onchange();
+    };
+    this.channel.onmessage = (e) => e.data instanceof ArrayBuffer && this.onframe(new Uint8Array(e.data));
+    this.channel.onclose = () => this.close();
+    this.pc.onicecandidate = ({ candidate: c }) => c?.candidate && tell({ no, ice: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });
+    this.pc.onconnectionstatechange = () => this.pc.connectionState === 'failed' && this.close();
+    if (calls) {
+      for (let i = 0; i < VOICES; i++) this.voices.push(this.pc.addTransceiver('audio', { direction: i ? 'recvonly' : 'sendrecv' }));
+      this.do(async () => {
+        await this.pc.setLocalDescription();
+        this.describe();
+      });
+    }
+  }
+
+  private describe() {
+    const { type, sdp } = this.pc.localDescription!;
+    this.tell({ no: this.no, sdp: { type: type as 'offer' | 'answer', sdp } });
+  }
+  private do(what: () => Promise<unknown>) {
+    this.work = this.work.then(() => this.over || what()).catch((e) => {
+      console.warn(e);
+      this.close();
+    });
+  }
+  hear(s: Signal) {
+    if ('ice' in s) {
+      // a way that leads nowhere is no reason to give up the others
+      return this.do(() => this.pc.addIceCandidate(s.ice).catch(() => {}));
+    }
+    if (s.sdp.type !== (this.calls ? 'answer' : 'offer')) return;
+    this.do(async () => {
+      await this.pc.setRemoteDescription(s.sdp);
+      if (this.calls) return;
+      this.voices = this.pc.getTransceivers().slice(0, VOICES);
+      this.voices.forEach((v, i) => (v.direction = i ? 'sendonly' : 'sendrecv'));
+      await this.pc.setLocalDescription();
+      this.describe();
+    });
+  }
+  send(frame: Bytes): boolean {
+    if (!this.open) return false;
+    try {
+      this.channel.send(frame);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  close() {
+    if (this.over) return;
+    this.over = true;
+    this.open = false;
+    this.pc.close();
+    this.onchange();
+  }
+}

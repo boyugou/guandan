@@ -294,7 +294,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .link { display: grid; text-align: left; font: 600 1.15em ui-monospace, Menlo, monospace; color: var(--red); user-select: text; } .link small { font: 400 .78em system-ui; color: var(--soft); }
 
 /* In the real place the eggs sit there themselves, and the labels lie before them. */
-.room.real { pointer-events: none; } .room.real .shade, .room.real aside, .room.real header, .room.real .seat > * { pointer-events: auto; }
+.room.real { pointer-events: none; } .room.real .shade, .room.real .over-disc, .room.real aside, .room.real header, .room.real .seat > * { pointer-events: auto; }
 .room.real .places { position: static; } .real .seat.seat { position: absolute; grid-area: auto; translate: -50% 0; justify-items: center; gap: calc(3px * var(--u)); } .real .sitter .egg { display: none; }
 .real .sitter { height: auto; padding: calc(3px * var(--u)) calc(13px * var(--u)); text-align: center; border-radius: 20px; background: #1a0c05a6; color: #fff3dd; box-shadow: none; } .real .sitter > span:last-child { display: flex; align-items: baseline; gap: .5em; } .real .sitter b, .real .ours .sitter > span:last-child b { color: inherit; } .real .ours .sitter { background: #b3260fd9; } .real .sitter small { color: inherit; opacity: .8; } .real .sitter small:empty { display: none; }
 .real .moving .sitter { background: #fff6e4; color: var(--ink); } .real .target .sitter { box-shadow: 0 0 0 2px #fff6e4; }
@@ -341,3 +341,9 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
   .says, .says.short, .calls, .bubble, .relay, .place-picture i { animation: none; } .blast i { display: none; } .blast b { animation: none; }
 }
 @media (pointer: coarse) { .keys { display: none; } }
+
+/* ---- a room on the web ---- */
+.code { transition: opacity .4s; } .code.off { opacity: .28; }
+.invitation .send { display: flex; flex-wrap: wrap; gap: calc(7px * var(--u)); margin-top: calc(7px * var(--u)); } .invitation .send .button { min-height: calc(36px * var(--u)); padding: 0 calc(13px * var(--u)); } .deep .invitation .send .button.main { --stock: #d6452b; background: #d6452b; color: #fff6e4; }
+.ways-in { display: flex; gap: calc(3px * var(--u)); margin: 0 0 calc(6px * var(--u)); } .ways-in button { padding: calc(4px * var(--u)) calc(9px * var(--u)); min-height: calc(30px * var(--u)); border-radius: calc(7px * var(--u)); color: var(--soft); white-space: nowrap; } .ways-in .on { background: var(--ink); color: var(--stock); }
+.real .ways-in button, .real .invitation .ways-in { color: #fff1d8a6; } .real .ways-in .on { background: #fff1d8; color: #24140c; }

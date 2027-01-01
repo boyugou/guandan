@@ -81,7 +81,7 @@ const plain = (file) => read(file).replace(/\]\(licenses\//g, '](./').replace(/\
 const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋：和机器人打，和身边的朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者在同一个 Wi-Fi 下和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋：和机器人打，和朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋不收集任何东西。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
@@ -110,7 +110,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
       .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
   }
   if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
-  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|能开房间，请朋友|Mac 版|源代码|有问题/.test(k));
+  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在|Mac 版|源代码|有问题/.test(k));
   if (idle.length) throw new Error(`site/${id}.mjs has what no page says:\n${idle.join('\n')}`);
 }
 for (const p of PAGES) files.set(`${p}index.html`, zhPages[p].replace(LANG_LINKS, () => languages('../'.repeat(p.split('/').length - 1) || './', p, '')));
