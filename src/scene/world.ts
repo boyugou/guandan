@@ -31,8 +31,22 @@ const load = async (name: string, tell?: (share: number) => void) => {
   l.setMeshoptDecoder(MeshoptDecoder);
   const model = await l.loadAsync(file(name), (e) => (arriving('place')(e), e.total > 0 && tell?.(e.loaded / e.total)));
   arrive('place');
+  model.scene.updateMatrixWorld();
+  model.scene.traverse((o) => (o as THREE.Mesh).isMesh && unpacked(o as THREE.Mesh));
   return model;
 };
+
+/** The files keep places as whole numbers, and the way back from them in the node. Here every length is in cm again. */
+function unpacked(m: THREE.Mesh) {
+  const at = m.geometry.getAttribute('position');
+  if (at.array instanceof Float32Array) return;
+  const out = new Float32Array(at.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).applyMatrix4(m.matrix).toArray(out, i * 3);
+  m.geometry.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  m.geometry.boundingBox = m.geometry.boundingSphere = null;
+  m.position.set(0, 0, 0);
+  m.scale.setScalar(1);
+}
 
 /** Gives back what a place held on the graphics chip: some 200 MB, which a phone does not have four times. */
 function free(root: THREE.Object3D) {

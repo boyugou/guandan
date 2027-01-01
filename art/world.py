@@ -525,7 +525,8 @@ def load_back(name):
     bpy.ops.import_scene.gltf(filepath=os.path.join(bake.DEST, name + ".glb"))
     for o in list(bpy.data.objects):
         if o.parent is None:
-            o.scale = (0.01,) * 3
+            # a packed file has a scale of its own there
+            o.scale *= 0.01
             o.location *= 0.01
         if o.type != "MESH" or o.name in ("seed", "leaf"):
             continue
