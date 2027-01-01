@@ -194,7 +194,7 @@ mod tests {
     use crate::game::Rules;
 
     fn net() -> FastNet {
-        crate::net::load(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap()
+        crate::net::load(std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap()
     }
 
     /// The same game for whoever is to move, with other cards in the hands this seat cannot see.
