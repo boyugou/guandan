@@ -2,7 +2,7 @@
 // on: each guest gets those of the others on lines of their own, so that everybody can be muted by everybody. Without a
 // direct connection there is no voice: the brokers carry the game, and nothing so heavy.
 
-import { computed, effect, signal } from '@preact/signals';
+import { computed, effect, signal, untracked } from '@preact/signals';
 import { parseVoice } from '../table/parse';
 import type { Direct } from './direct';
 import type { Door } from './link';
@@ -10,8 +10,9 @@ import type { WebRoom, WebWay } from './web';
 
 /** What one's own microphone is doing. */
 export type Mic = 'off' | 'asking' | 'on';
-/** Why nobody hears one: not allowed, no microphone, or no direct connection. */
-export type Trouble = 'refused' | 'missing' | 'far';
+/** Why nobody hears one: not allowed, no microphone, no direct connection, or the app, which
+ * hears and passes on but has no microphone of its own yet. */
+export type Trouble = 'refused' | 'missing' | 'far' | 'app';
 /** Where the voices come from and go to, for the two kinds of devices. */
 interface Side {
   /** One's own microphone has opened or closed. */
@@ -19,10 +20,15 @@ interface Side {
   /** False while there is no direct connection. */
   ready(): boolean;
   close(): void;
+  /** The device that is heard in a room is also the one that hears. */
+  take?(): void;
 }
+/** In which room the person on a seat is, and whether theirs is the device that is heard there. */
+export type Sits = (seat: number) => { place: number; loud: boolean };
 interface Ear { track: MediaStreamTrack; receiver: RTCRtpReceiver; sound: HTMLAudioElement; loud: number }
 
-export const canTalk = () => typeof RTCPeerConnection === 'function' && !!navigator.mediaDevices?.getUserMedia;
+const inApp = () => 'guandanApp' in window;
+export const canTalk = () => typeof RTCPeerConnection === 'function' && (inApp() || !!navigator.mediaDevices?.getUserMedia);
 /** From here on it is a voice and not the room. */
 const LOUD = 0.02;
 /** ms that somebody counts as speaking between two words. */
@@ -75,7 +81,9 @@ export class Voice {
   async toggle() {
     if (this.mic.value === 'asking') return;
     if (this.mic.value === 'on') return this.hush();
+    if (inApp()) return this.fail('app');
     if (!this.side.ready()) return this.fail('far');
+    this.side.take?.();
     const no = ++this.asked;
     this.trouble.value = null;
     this.mic.value = 'asking';
@@ -176,8 +184,11 @@ const put = (d: Direct, i: number, track: MediaStreamTrack | null) => {
   if (sender && sender.track !== track) sender.replaceTrack(track).catch(() => {});
 };
 
-/** At the table: hears each guest, and passes on to each what the others say. */
-export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat: number) => string) => new Voice(name, (v) => {
+/**
+ * At the table: hears each guest, and passes on to each what the others say. People in the same room hear each other
+ * as it is: no voice of theirs is sent to any device there, and the voices of others only to the one that is heard.
+ */
+export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat: number) => string, sits: Sits, take: () => void) => new Voice(name, (v) => {
   let mine: MediaStreamTrack | null = null;
   const on = new Set<number>();
   const told = new Map<number, string>();
@@ -185,21 +196,25 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
     const seats = [...door.seats()].sort(([a], [b]) => a - b);
     for (const no of on) if (!seats.some(([n]) => n === no)) on.delete(no);
     const lines = new Map<number, RTCRtpReceiver>();
-    const line = (no: number) => (on.has(no) ? web.direct(no)?.voices[0]?.receiver : undefined);
+    const at = new Map(seats);
+    const hears = (a: number, b: number) => sits(a).loud && sits(b).loud && sits(a).place !== sits(b).place;
+    const line = (no: number) => (on.has(no) && sits(at.get(no)!).loud ? web.direct(no)?.voices[0]?.receiver : undefined);
     for (const [no, seat] of seats) {
       const l = line(no);
-      if (l) lines.set(seat, l);
+      if (l && hears(own(), seat)) lines.set(seat, l);
     }
-    for (const [no] of seats) {
+    for (const [no, me] of seats) {
       const d = web.direct(no);
       if (!d?.voices.length) {
         told.delete(no);
         continue;
       }
       const others = seats.filter(([n]) => n !== no).slice(0, d.voices.length - 1);
-      put(d, 0, mine);
-      for (let i = 1; i < d.voices.length; i++) put(d, i, (others[i - 1] && line(others[i - 1][0])?.track) ?? null);
-      const text = JSON.stringify({ who: [[own(), !!mine], ...others.map(([n, seat]) => [seat, !!line(n)])] });
+      const host = mine && hears(me, own()) ? mine : null;
+      const theirs = others.map(([n, seat]) => (hears(me, seat) ? line(n)?.track : null) ?? null);
+      put(d, 0, host);
+      for (let i = 1; i < d.voices.length; i++) put(d, i, theirs[i - 1] ?? null);
+      const text = JSON.stringify({ who: [[own(), !!host], ...others.map(([, seat], i) => [seat, !!theirs[i]])] });
       if (told.get(no) === text) continue;
       told.set(no, text);
       web.voice(no, text);
@@ -218,20 +233,26 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
     arrange();
   };
   door.onseats = arrange;
+  const stop = effect(() => {
+    [0, 1, 2, 3].forEach(sits);
+    untracked(arrange);
+  });
   return {
+    take,
     mine(track) {
       mine = track;
       arrange();
     },
     ready: () => [...door.seats().keys()].some((no) => web.direct(no)?.open),
     close() {
+      stop();
       web.onvoice = web.ondirect = door.onseats = () => {};
     },
   };
 });
 
 /** In somebody else's room: one line to the table, on which all voices come. */
-export const asGuest = (way: WebWay, name: (seat: number) => string) => new Voice(name, (v) => {
+export const asGuest = (way: WebWay, name: (seat: number) => string, take: () => void) => new Voice(name, (v) => {
   let mine: MediaStreamTrack | null = null;
   let who: [number, boolean][] = [];
   const arrange = () => {
@@ -257,6 +278,7 @@ export const asGuest = (way: WebWay, name: (seat: number) => string) => new Voic
     tell();
   };
   return {
+    take,
     mine(track) {
       mine = track;
       tell();

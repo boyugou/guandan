@@ -12,6 +12,8 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 | `src/net/mqtt.ts` | the lines to the brokers, MQTT 3.1.1 over WebSocket |
 | `src/net/seal.ts` | keys and sealing |
 | `src/ui/invite.tsx` | the link and the QR code |
+| `src/net/voice.ts`, `src/ui/voice.tsx` | talking |
+| `src/ui/together.tsx` | people in the same room |
 
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
 2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
@@ -31,6 +33,25 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 - **Somebody with the link** can sit down; that is what it is for. They cannot read what the table tells others, because the keys of each guest come from that guest's own secret. They cannot pass for the table, because they do not have the key that belongs to the mark.
 - **The key by which a player gets their seat back** is another one at every table, so that no host can use it elsewhere.
 - Everything that arrives goes through `src/table/parse.ts`, from the table as well as from a guest.
+
+## Talking
+
+- **Off until tapped**, and off again when the page is loaded anew. Only rooms on the web have it: a page on plain http gets no microphone from a browser.
+- **A star, not a mesh**: each guest has the one connection to the page that deals, with three lines for voices that are there from the start. That page passes the voices on by putting the track of one guest on the line to another. It costs its network up to three voices out for each guest, and it can hear everybody, which everybody at the table can anyway.
+- **Without a direct connection there is no voice.** The brokers never carry it, and whoever taps the microphone is told so.
+- The browser takes away echo and noise. While somebody speaks, the robots, the music and the rest get quieter, and the egg of whoever speaks moves. Muting somebody is for oneself only.
+- **The apps** hear voices and pass them on, but have no microphone yet: nobody has tried it there, and it takes a permission text and, in the Mac store, an entitlement.
+
+### People in the same room
+
+Two devices side by side would play everything twice, and each microphone would hear the other's loudspeaker. So each room has one device that is heard, and only that one has its microphone open: its browser knows what it plays and can take it out of what it records.
+
+- Everybody says it **of themselves** (`{ do: 'place', with }`), and it is their own device that falls silent. Nobody can silence anybody else by claiming to sit beside them.
+- `{ do: 'loud' }` takes the role over, with one tap on the crossed-out loudspeaker. The microphone of the other device closes.
+- The table decides (`gather` in `table.ts`): when the device that is heard goes, the next one there takes over and keeps the role. A device that sleeps is gone when its line is, after 15 seconds at most.
+- The table does not send a voice to any device in the room it comes from, nor to a silent one (`hears` in `voice.ts`). It is not muted there: it never arrives.
+- A silent device still plays what only its owner needs: touches, sorting, the last seconds, “your turn” (`OWN` in `src/audio/index.ts`).
+- In rooms on the web everybody is apart at first. Who comes by an address of the local Wi-Fi is put into the host's room once, and told so on the screen. Tailscale does not count as near.
 
 ## Brokers and STUN servers
 

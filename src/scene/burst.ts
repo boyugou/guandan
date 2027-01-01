@@ -3,14 +3,23 @@
 import * as THREE from 'three';
 import { shaded } from './light';
 
-const MOST = 90;
-const INKS = ['#fff3dc', '#fff3dc', '#f4e3c0', '#c8321f', '#c8321f', '#eba62b'];
+const MOST = 130;
+/** What flies: bits of shell, gold leaf, petals, paper for a feast. */
+const INKS = {
+  shell: ['#fff3dc', '#fff3dc', '#f4e3c0', '#c8321f', '#c8321f', '#eba62b'],
+  gold: ['#ffcf4a', '#ffdf85', '#f2a81d', '#fff0c0'],
+  feast: ['#d6301f', '#ffcf4a', '#fff0d0', '#ff8a5c', '#f2a81d'],
+  petal: ['#ff9f9a', '#ffc9c2', '#ffe6df', '#f0635c'],
+};
+export type Bits = keyof typeof INKS;
+
+const INK = new THREE.Color();
 
 export class Burst {
   readonly group = new THREE.Group();
   private bits: THREE.InstancedMesh;
   readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private all: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Euler; spin: THREE.Vector3; size: number; life: number }[] = [];
+  private all: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Euler; spin: THREE.Vector3; size: number; life: number; /** how much the air holds it */ drag: number }[] = [];
   private next = 0;
   busy = false;
 
@@ -24,8 +33,8 @@ export class Burst {
     const none = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < MOST; i++) {
       this.bits.setMatrixAt(i, none);
-      this.bits.setColorAt(i, new THREE.Color(INKS[i % INKS.length]));
-      this.all.push({ at: new THREE.Vector3(), speed: new THREE.Vector3(), turn: new THREE.Euler(), spin: new THREE.Vector3(), size: 0, life: 0 });
+      this.bits.setColorAt(i, new THREE.Color(INKS.shell[i % INKS.shell.length]));
+      this.all.push({ at: new THREE.Vector3(), speed: new THREE.Vector3(), turn: new THREE.Euler(), spin: new THREE.Vector3(), size: 0, life: 0, drag: 0 });
     }
     this.ring = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -52,14 +61,20 @@ export class Burst {
     this.group.add(this.bits, this.ring);
   }
 
-  at(x: number, z: number, strength: number) {
+  at(x: number, z: number, strength: number, what: Bits = 'shell') {
     this.ring.position.set(x, 0.5, z);
     this.ring.userData.size = 15 + strength * 9;
     this.ring.material.uniforms.t.value = 0;
     this.ring.visible = true;
     const n = Math.round(Math.min(MOST, 14 + strength * 24));
+    this.puff(x, z, n, what, strength);
+  }
+  /** Bits without the ring. */
+  puff(x: number, z: number, n: number, what: Bits, strength = 0.3) {
     for (let i = 0; i < n; i++) {
-      const p = this.all[this.next++ % MOST];
+      const k = this.next++ % MOST;
+      const p = this.all[k];
+      this.bits.setColorAt(k, INK.set(INKS[what][k % INKS[what].length]));
       const a = Math.random() * Math.PI * 2;
       const v = (16 + Math.random() * 34) * (0.7 + strength * 0.35);
       p.at.set(x + Math.cos(a) * (3 + Math.random() * 5), 0.4, z + Math.sin(a) * (2 + Math.random() * 3));
@@ -68,7 +83,30 @@ export class Burst {
       p.spin.set((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22);
       p.size = 0.32 + Math.random() * 0.55;
       p.life = 1.5 + Math.random() * 1.1;
+      p.drag = what === 'petal' ? 2.6 : what === 'gold' ? 1.2 : 0;
     }
+    this.bits.instanceColor!.needsUpdate = true;
+  }
+
+  /** What still flies is gone soon. */
+  hush() {
+    for (const p of this.all) p.life = Math.min(p.life, 0.4);
+  }
+  /** Paper that comes down slowly, over everybody. */
+  rain(n: number) {
+    for (let i = 0; i < n; i++) {
+      const k = this.next++ % MOST;
+      const p = this.all[k];
+      this.bits.setColorAt(k, INK.set(INKS.feast[k % INKS.feast.length]));
+      p.at.set((Math.random() - 0.5) * 46, 24 + Math.random() * 6, -16 + Math.random() * 30);
+      p.speed.set((Math.random() - 0.5) * 14, -4, (Math.random() - 0.5) * 8);
+      p.turn.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      p.spin.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 12);
+      p.size = 0.5 + Math.random() * 0.5;
+      p.life = 4.5;
+      p.drag = 9;
+    }
+    this.bits.instanceColor!.needsUpdate = true;
   }
 
   private M = new THREE.Matrix4();
@@ -88,6 +126,7 @@ export class Burst {
       any = true;
       p.life -= dt;
       p.speed.y -= 120 * dt;
+      if (p.drag) p.speed.multiplyScalar(Math.exp(-p.drag * dt));
       p.at.addScaledVector(p.speed, dt);
       if (p.at.y < 0.15) {
         p.at.y = 0.15;

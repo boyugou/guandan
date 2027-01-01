@@ -1,5 +1,6 @@
 // What a review found wrong once must not come back: node tests/browser/again.mjs [address]
 import { act, browser, done, errors, open, play, ready } from './player.mjs';
+import { Broker, detour } from './broker.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -264,7 +265,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -418,6 +419,83 @@ for (const [what, script] of [
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');
   await shoot(page, 'picture');
+  await close(page);
+}
+{
+  // what sends the link lies beside the disc that begins the match, never under it
+  const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  for (const [width, height] of [[568, 320], [844, 390], [390, 844], [1180, 820]]) for (const lang of ['zh', 'en']) {
+    const page = await open(b, url, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { lang } });
+    await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));
+    await page.evaluate(() => {
+      navigator.share = async () => {};
+      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 3].click();
+    });
+    await page.waitForSelector('.invitation .send');
+    await page.waitForFunction(() => document.querySelector('.room .seat').getBoundingClientRect().width && document.querySelector('.over-disc.begin'));
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.invitation button')].filter((x) => {
+      const r = x.getBoundingClientRect();
+      return [0.1, 0.5, 0.9].some((u) => [0.1, 0.5, 0.9].some((v) => !x.contains(document.elementFromPoint(r.left + r.width * u, r.top + r.height * v))));
+    }).map((x) => x.textContent));
+    must(!hidden.length, `the link can be sent and copied at ${width} x ${height}, ${lang} ${hidden}`);
+    await close(page);
+  }
+  for (const x of brokers) await x.close();
+}
+{
+  // what moves is drawn at every turn of the screen, also when nobody has touched anything for a minute
+  const page = await table({ pace: 1 });
+  await mine(page);
+  await page.waitForTimeout(3000);
+  const seen = await stage(page, async (s) => {
+    // the clock is ours: sixty turns a second, however busy the machine is
+    s.next = () => {};
+    clearTimeout(s.sleep);
+    cancelAnimationFrame(s.asked);
+    s.renderer.render = () => void n++;
+    let n = 0, ms = s.last;
+    const run = (seconds) => {
+      n = 0;
+      for (let i = 0; i < seconds * 60; i++) s.frame((ms += 1000 / 60));
+      return Math.round(n / seconds);
+    };
+    const rest = () => {
+      s.eggs.forEach((e) => ((e.mood = 'calm'), (e.felt = e.way = null)));
+      run(70);
+      return run(2);
+    };
+    const out = { still: [rest()] };
+    const after = (name, seconds, f) => {
+      rest();
+      f();
+      run(0.1);
+      out[name] = run(seconds);
+    };
+    s.path.stand([2, 4]);
+    after('the small eggs', 0.3, () => s.path.hop(0, 3, 0.4, 2.6, () => {}));
+    after('the light that goes over', 0.2, () => s.lamp.light(-25, -6, 9, 7));
+    after('the light that goes out', 0.15, () => (s.lamp.shown = false));
+    after('what is planned', 0.5, () => s.later(0.8, () => {}));
+    after('paper from above', 1, () => s.burst.rain(10));
+    after('the light before a bomb', 0.3, () => (s.hush = { now: 0, to: 1, until: s.clock + 0.5 }));
+    after('an egg on its way', 0.6, () => s.eggs[1].go(3, 3, 0));
+    after('an egg that starts', 0.6, () => s.eggs[1].feel('startled', 1));
+    after('an egg that falls', 0.3, () => s.eggs[1].drop(16));
+    after('a seed', 0.15, () => s.world.jolt(1));
+    rest();
+    s.speaking = new Set([2]);
+    out.half = { 'an egg that speaks': run(2) };
+    s.speaking = new Set();
+    for (const place of ['train', 'stove', 'market']) {
+      await s.enter(place).catch(() => {});
+      if (s.place === place) rest(), (out.half[place] = run(2));
+    }
+    return out;
+  });
+  const { still, half, ...full } = seen;
+  must(still[0] <= 11, `left alone it is drawn ${still[0]} times a second`);
+  for (const [what, n] of Object.entries(full)) must(n >= 57, `${what}: ${n} pictures a second`);
+  for (const [what, n] of Object.entries(half)) must(n >= 29, `${what}: ${n} pictures a second, also when left alone`);
   await close(page);
 }
 done('what was wrong once');
