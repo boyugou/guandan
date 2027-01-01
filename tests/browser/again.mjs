@@ -35,6 +35,22 @@ const mine = async (page, buttons = ['出牌']) => {
   throw new Error('never at turn');
 };
 const close = (page) => page.context().close();
+// The last character in 座位规矩 reaches the bottom of the printed strip (art/faces/menu.mjs).
+const readableMenu = (page) => stage(page, (s) => {
+  const V = s.camera.position.constructor;
+  const { w, h } = s.size;
+  return s.menu.length >= 3 && s.menu.every(({ cell, card: { now } }) => {
+    const project = (x, y) => {
+      const q = new V(x, y, 0.006 * x * x).applyQuaternion(now.turn).multiplyScalar(now.size).add(now.at).project(s.camera);
+      return [(1 + q.x) * w / 2, (1 - q.y) * h / 2];
+    };
+    for (const x of [-2.54, -0.5]) for (const y of [3.85, -4]) {
+      const [u, v] = project(x, y);
+      if (u < s.margins.left || u > w - s.margins.right || v < 0 || v > h - s.margins.bottom) return false;
+    }
+    return s.cardAt(...project(-1.5, 0)) === -cell;
+  });
+});
 
 {
   const page = await table();
@@ -44,6 +60,7 @@ const close = (page) => page.context().close();
   await page.waitForSelector('.front');
   await page.waitForTimeout(900);
   must((await stage(page, (s) => s.hand.size + s.columns.length)) === 0, 'no hand is left over on the front page');
+  must(await readableMenu(page), 'with a saved game all home labels are visible and selectable');
   await shoot(page, 'home');
   must(await page.evaluate(() => !!localStorage.getItem('guandan.table')), 'the match is put away');
   await press(page, '挑对手');
@@ -203,7 +220,7 @@ for (const flat of [false, true]) {
   await play(page, { until: (did) => (did.play ?? 0) + (did.pass ?? 0) > 3 });
   await close(page);
 }
-for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 1000], [1194, 834], [844, 390], [568, 320]]) {
+for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 1000], [1194, 834], [1376, 1032], [1440, 900], [844, 390], [568, 320]]) {
   const page = await open(b, url, { viewport: { width, height } });
   await page.waitForTimeout(900);
   // what of a hand is on the page is before the table, down to the lower edge
@@ -222,16 +239,7 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   // on a busy machine the cards take longer to fly in
   for (let i = 0; i < 20 && !(await whole()); i++) await page.waitForTimeout(250);
   must(await whole(), `no table before the menu at ${width} x ${height}`);
-  // whether the index of each card of the menu is before the table, and on the page
-  const seen = await stage(page, (s, [w, h]) => {
-    const V = s.camera.position.constructor;
-    return s.menu.map(({ card: { now } }) => {
-      const p = new V(-2, 3, 0).applyQuaternion(now.turn).multiplyScalar(now.size).add(now.at);
-      const q = p.clone().project(s.camera);
-      return p.y > 0.2 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1;
-    });
-  }, [width, height]);
-  must(seen.length >= 3 && seen.every(Boolean), `the menu is seen at ${width} x ${height}`);
+  must(await readableMenu(page), `all menu labels are visible and selectable at ${width} x ${height}`);
   await shoot(page, `menu-${width}`);
   await press(page, '和机器人打');
   await page.waitForSelector('main.live .hand .card');

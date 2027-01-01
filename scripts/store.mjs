@@ -184,6 +184,13 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
 
 const webp = (from, to, quality = 84, width = 0) => execFileSync('cwebp', ['-quiet', '-q', String(quality), '-m', '6', '-sharp_yuv', '-resize', String(width), '0', from, '-o', to]);
 
+/** The 3D table stamps the letters as the cards land. Wait for the last one to settle. */
+const stamped = (g) => g.page.evaluate(() => {
+  const title = document.querySelector('.climax b');
+  return !!title?.textContent.trim() && getComputedStyle(title.parentElement).opacity === '1'
+    && title.getAnimations({ subtree: true }).every((a) => a.playState === 'finished');
+});
+
 /** Every scene, up to the moment of its picture. */
 const scenes = {
   async home(g) {
@@ -199,9 +206,7 @@ const scenes = {
     await g.choose(position('bomb').move.cards);
     await g.run(500);
     await g.put();
-    // until it has come down and the dust is in the air
-    for (let t = 0; t < 1500 && !(await g.page.$('.blast')); t += 33) await g.run(33);
-    await g.run(330);
+    for (let t = 0; t < 1500 && !(await stamped(g)); t += 33) await g.run(33);
   },
   async end(g) {
     await g.press('接着上回打');
@@ -234,6 +239,7 @@ async function still(browser, name, path, size, { app = false } = {}) {
   await scenes[name](g);
   // nobody blinks in a picture
   for (let t = 0; t < 1000 && (await g.page.evaluate(() => document.querySelector('canvas.world').stage.eggs.some((e) => e.blink < 0.1))); t += 33) await g.run(33);
+  if (name === 'bomb' && !(await stamped(g))) throw new Error('The bomb caption is missing from ' + basename(path));
   await g.shot(path);
   await g.close();
   console.log(path.startsWith(root) ? path.replace(root, '') : `${relative(root, SITE)}/${basename(path, '.png')}.webp`);

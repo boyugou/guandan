@@ -144,7 +144,7 @@ export function App() {
     insets.value = px('left') + px('right');
     if (!on) return;
     on.turned = turned;
-    on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
+    on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') });
   }, [on, w, h, turned]);
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
