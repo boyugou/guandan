@@ -1022,10 +1022,10 @@ def pencil():
     return by_ear(out)
 
 
-def by_ear(pieces, lon=1.12, z=3.74, off=0.4, tilt=-16):
+def by_ear(pieces, lon=1.12, z=3.74, off=0.34, tilt=-24):
     """Lies along the side of the head, below every hat; x runs towards the face and a little away from it."""
     p, _ = on_egg(lon, z, off)
-    m = Matrix.Translation(p) @ Matrix.Rotation(lon + math.pi + math.radians(32), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Translation((0.3, 0, 0))
+    m = Matrix.Translation(p) @ Matrix.Rotation(lon + math.pi + math.radians(64), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Translation((0.3, 0, 0))
     return [q.move(m) for q in pieces]
 
 
@@ -1070,17 +1070,21 @@ def jar_lid():
     rng = np.random.default_rng(6)
     prof = [(1.50, 0.02), (1.90, 0.0), (1.99, 0.05), (2.0, 0.16), (1.95, 0.26), (1.80, 0.33), (1.68, 0.42), (1.60, 0.62), (1.46, 0.84), (1.2, 1.04), (0.86, 1.18), (0.5, 1.26), (0.30, 1.30),
             (0.22, 1.36), (0.21, 1.42), (0.30, 1.50), (0.37, 1.60), (0.36, 1.72), (0.27, 1.84), (0.12, 1.93), (0.03, 1.96)]
+    # high enough for the pointed end of the shell
+    high = lambda z: np.where(np.asarray(z) > 0.3, 0.3 + (np.asarray(z) - 0.3) * 1.2, z)
+    prof = [(q, float(high(z))) for q, z in prof]
     g = lathe(prof, "lid", 64, cap1=True)
-    m = Matrix.Translation((0, 0.08, 4.2)) @ Matrix.Rotation(math.radians(-8), 4, "X") @ Matrix.Rotation(math.radians(5), 4, "Y")
+    m = Matrix.Translation((0, 0.08, 4.25)) @ Matrix.Rotation(math.radians(-8), 4, "X") @ Matrix.Rotation(math.radians(5), 4, "Y")
     out = [g]
     # cord round the neck of the knob and over the rim
     a = np.arange(20) / 20 * TAU
     red = "#b3201a"
-    out.append(tube(np.stack([np.sin(a) * 0.26, -np.cos(a) * 0.26, 1.39 + 0 * a], -1), 0.055, "yarn", 6, (5, 1), red, closed=True))
+    out.append(tube(np.stack([np.sin(a) * 0.26, -np.cos(a) * 0.26, float(high(1.39)) + 0 * a], -1), 0.055, "yarn", 6, (5, 1), red, closed=True))
     dirn = np.array([math.sin(0.95), -math.cos(0.95), 0])
     path = [(0.27, 1.40), (0.5, 1.33), (0.9, 1.24), (1.25, 1.09), (1.52, 0.86), (1.68, 0.60), (1.82, 0.42), (2.02, 0.30), (2.1, 0.12), (2.1, -0.18)]
     k = np.linspace(0, len(path) - 1, 24)
     r, z = (np.interp(k, range(len(path)), [q[c] for q in path]) for c in (0, 1))
+    z = high(z)
     pts = np.outer(r, dirn) + np.outer(z, [0, 0, 1])
     out.append(tube(pts, 0.05, "yarn", 6, (9, 1), red))
     end = pts[-1]
