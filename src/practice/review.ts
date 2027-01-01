@@ -11,7 +11,9 @@ export const ENOUGH = 0.12;
 /** Times that a move is tried out, and ms for each. */
 const STEPS = 4, STEP = 400;
 /** From what on a loss is told. */
-export const WORTH = 0.25;
+export const WORTH = 0.5;
+/** How many standard errors it has to be. */
+const SURE = 3;
 
 /** Adds up what several calls found. */
 export function weigh(all: Judgement[]): Verdict {
@@ -19,7 +21,7 @@ export function weigh(all: Judgement[]): Verdict {
   const cost = n ? d / n : 0;
   // a little spread is assumed from the start, so that a few equal results are not taken for certainty
   const error = n ? Math.sqrt((Math.max(0, dd - (d * d) / n + 0.25) / n) * n2) / n : 0;
-  return { best: all[0].best, gap: all[0].gap, cost, error, sure: n >= 16 && cost >= WORTH && cost > 2 * error };
+  return { best: all[0].best, gap: all[0].gap, cost, error, sure: n >= 16 && cost >= WORTH && cost > SURE * error };
 }
 
 type Judge = (game: Uint8Array, move: Move, enough: number, budget: number) => Promise<Judgement>;

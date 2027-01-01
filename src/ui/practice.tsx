@@ -30,7 +30,7 @@ const placesOf = (o: Outcome) => t('你{mine}，对家{partner}', { mine: PLACES
 const found = (round: Round) => {
   if (!round.verdicts) return null;
   const n = Object.values(round.verdicts).filter((v) => v.sure).length;
-  return n ? t('{n} 处可以更好', { n }) : t('没有明显的失误');
+  return n ? t('{n} 处想法不同', { n }) : t('没有明显的分歧');
 };
 const when = (at: number) => new Intl.DateTimeFormat(lang.value === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
 
@@ -201,11 +201,11 @@ function Look({ p }: { p: Looking }) {
   const done = review.done.value;
   const bad = steps.filter((s) => verdicts[s]?.sure);
   const next = bad.find((s) => s > at.value) ?? bad.find((s) => s !== at.value);
-  const text = !here ? (done < 0 ? t('高手没请到，只能看看打过的牌') : done < 1 ? t('高手还在看') : bad.length ? t('这一副有 {n} 处可以更好', { n: bad.length }) : t('这一副没有明显的失误'))
-    : !v ? (done < 0 ? t('高手没请到，只能看看打过的牌') : t('高手还在看'))
-    : v.gap === 0 ? t('高手也这么出')
+  const text = !here ? (done < 0 ? t('网络没取到，只能看看打过的牌') : done < 1 ? t('网络还在看') : bad.length ? t('这一副有 {n} 处，网络更愿意出别的', { n: bad.length }) : t('这一副没有明显的分歧'))
+    : !v ? (done < 0 ? t('网络没取到，只能看看打过的牌') : t('网络还在看'))
+    : v.gap === 0 ? t('网络也这么出')
     : !v.sure ? t('两手差不多')
-    : t('平均少拿 {n} 级', { n: loss(v) });
+    : t('网络更愿意这样出，估计多拿 {n} 级', { n: loss(v) });
   const edge = useEdge();
   const from = () => playAgain(review, at.peek() < end ? at.peek() : 0);
   const finished = !!review.round.outcome;
@@ -222,7 +222,7 @@ function Look({ p }: { p: Looking }) {
         </div>
         <div class="verdict" aria-live="polite">
           {here && mine && <Choice name={t('你')} move={mine} level={look.level} on={(show.value ?? (v?.sure ? 'best' : 'mine')) === 'mine'} onClick={() => (show.value = 'mine')} />}
-          {here && v && !same && <Choice name={t('高手')} move={v.best} level={look.level} on={(show.value ?? (v.sure ? 'best' : 'mine')) === 'best'} onClick={() => (show.value = 'best')} />}
+          {here && v && !same && <Choice name={t('网络')} move={v.best} level={look.level} on={(show.value ?? (v.sure ? 'best' : 'mine')) === 'best'} onClick={() => (show.value = 'best')} />}
           <p>
             <b class={here ? mark(v) : ''}>{text}{v?.sure && here && <small>±{(v.error * 2).toFixed(1)}</small>}</b>
             {why.length > 0 && <span>{why.join(t('；'))}</span>}
