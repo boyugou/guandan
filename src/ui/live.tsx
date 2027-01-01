@@ -224,7 +224,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {look.anti && !look.log.length && !over && <p class="calls later">{t('抗贡')}</p>}
       {at && <Climax at={at} />}
       {!over && <Gone scene={scene} />}
-      {opening.value && <Opening level={look.level} />}
+      {opening.value && !played(look) && <Opening level={look.level} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && (
         <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">

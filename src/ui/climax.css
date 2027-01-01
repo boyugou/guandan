@@ -9,7 +9,8 @@
 @keyframes climax-in { from { opacity: 0; scale: 2.5; } 45% { opacity: 1; } 70% { scale: .9; } to { scale: 1; } }
 @keyframes climax-stroke { from { opacity: 0; transform: scaleX(0); } }
 @keyframes climax-out { to { opacity: 0; scale: 1.06; } }
-@media (prefers-reduced-motion: reduce) { .climax span, .climax > i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .climax span, .climax > i { animation-name: climax-there; } }
+@keyframes climax-there { from { opacity: 0; } }
 
 .gone-out { position: absolute; z-index: 9; left: 50%; top: 45%; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; color: #fff3dd; text-shadow: 0 2px 12px #1a0a02, 0 0 2px #1a0a02; animation: gone-out 2.1s .45s both; }
 .gone-out.late { animation-delay: 1.9s; }
