@@ -20,6 +20,8 @@
 
 .look-back { position: absolute; left: calc(12px * var(--u) + var(--left)); right: calc(102px * var(--u) + var(--right)); max-width: calc(620px * var(--u)); border-radius: calc(14px * var(--u)); background: #24140ce8; color: #fff1d8; box-shadow: 0 0 0 1px #fff1d824, 0 8px 26px #0a030080; --ring: #ffd76e; --so: #ffd76e; --bad: #ff8a70; --under: #24140c; --quiet-dot: #fff1d859; }
 .look-back.at-end { right: calc(262px * var(--u) + var(--right)); bottom: calc(12px * var(--u) + var(--bottom)) !important; }
+/* the disc is under the left thumb */
+.lefty:not(.plain) .look-back { left: calc(102px * var(--u) + var(--left)); right: calc(12px * var(--u) + var(--right)); } .lefty:not(.plain) .look-back.at-end { left: calc(262px * var(--u) + var(--left)); } .lefty .from-here:not(.over-disc) { order: -1; } #stage.lefty .from-here.over-disc span { left: 50%; }
 .line-of { display: flex; align-items: center; } .line-of .icon-button { flex: none; width: max(40px, calc(40px * var(--u))); height: calc(30px * var(--u)); color: inherit; }
 /* Where the network would rather have played something else the dot is larger, not only of another colour. */
 .dots { flex: 1; display: flex; min-width: 0; height: calc(30px * var(--u)); } .dots button { flex: 1; min-width: 0; display: grid; place-items: center; } .dots i { width: calc(7px * var(--u)); height: calc(7px * var(--u)); border-radius: 50%; background: var(--quiet-dot); transition: transform .25s var(--spring); }

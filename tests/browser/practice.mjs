@@ -1,15 +1,15 @@
 // Practising alone in a real browser: a finished round is looked back at, played on from the middle and with another hand,
 // a play is taken back, and an endgame is lost, gone back to where it went wrong, and solved.
-// node tests/browser/practice.mjs [URL], with SHOTS=folder to keep pictures, FLAT=1 for the plain table, SIZE=WxH
+// node tests/browser/practice.mjs [URL], with SHOTS=folder to keep pictures, FLAT=1 for the plain table, LEFT=1 for the left hand, SIZE=WxH
 import { act, browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
 const [width, height] = (process.env.SIZE ?? '844x390').split('x').map(Number);
 const flat = !!process.env.FLAT;
 const b = await browser();
-const page = await open(b, url, { viewport: { width, height }, prefs: { flat, sound: 0 } });
+const page = await open(b, url, { viewport: { width, height }, prefs: { flat, sound: 0, lefty: !!process.env.LEFT } });
 let n = 0;
-const shot = async (name, wait = 1200) => process.env.SHOTS && (await page.waitForTimeout(wait), await page.screenshot({ path: `${process.env.SHOTS}/${width}${flat ? 'f' : ''}-${String(++n).padStart(2, '0')}-${name}.png` }));
+const shot = async (name, wait = 1200) => process.env.SHOTS && (await page.waitForTimeout(wait), await page.screenshot({ path: `${process.env.SHOTS}/${width}${flat ? 'f' : ''}${process.env.LEFT ? 'l' : ''}-${String(++n).padStart(2, '0')}-${name}.png` }));
 const check = (ok, what) => ok || errors.push(what);
 const press = (text) => page.evaluate((text) => {
   const all = [...document.querySelectorAll('button:not(:disabled)')];
@@ -114,6 +114,7 @@ await press('回去接着看');
 await press('回到牌局');
 await page.waitForTimeout(600);
 check(await has('.look-back-now'), 'the match is as it was left');
+check(await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')).rounds[0]) === 1, 'only the round of the match stands in the record');
 
 // the endgames: a wrong first play, back to it, and the right ones
 await page.evaluate(() => localStorage.removeItem('guandan.table'));

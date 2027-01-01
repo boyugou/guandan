@@ -314,7 +314,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
 }
 /** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
 const single = url.startsWith('file:');
-const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove'])];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -578,7 +578,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));
     await page.evaluate(() => {
       navigator.share = async () => {};
-      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 3].click();
+      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 4].click();
     });
     await page.waitForSelector('.invitation .send');
     await page.waitForFunction(() => document.querySelector('.room .seat').getBoundingClientRect().width && document.querySelector('.over-disc.begin'));
@@ -610,6 +610,9 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     };
     const rest = () => {
       s.eggs.forEach((e) => ((e.mood = 'calm'), (e.felt = e.way = null)));
+      // as if somebody had just come on move: those who wait fidget for half a minute, and that must not count as news
+      s.stir();
+      Object.assign(s.minds, { since: s.minds.clock, fidget: 11 });
       run(70);
       return run(2);
     };
@@ -635,7 +638,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.speaking = new Set([2]);
     out.half = { 'an egg that speaks': run(2) };
     s.speaking = new Set();
-    for (const place of ['train', 'stove']) {
+    for (const place of ['train', 'stove', 'market']) {
       await s.enter(place).catch(() => {});
       if (s.place === place) rest(), (out.half[place] = run(2));
     }

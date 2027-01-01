@@ -146,7 +146,10 @@ export function resultOf(scene: Scene, look: Look) {
     back !== undefined && t(back === us ? '我们三次没过 A，退回 {rank}' : '他们三次没过 A，退回 {rank}', { rank: RANKS[r.after[back]] }),
     !r.over && last > 0 && look.round >= last && t('级数一样，加赛一副'),
   ].filter(Boolean).join(t('。'));
-  return { us: us as 0 | 1, won, ready, waiting, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  // somebody may have gone for tea without closing the page
+  const { table } = session.value!;
+  const goOn = ready && waiting.length && table ? () => table.goOn() : null;
+  return { us: us as 0 | 1, won, ready, waiting, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
@@ -355,7 +358,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && !scene.watch && <Sorter bottom={`${steady.current.high + 6}px`} level={look.level} />}
+      {sorting.value && !over && !scene.watch && <Sorter buttons={at.acts - 2} hand={at.edge - 6} level={look.level} />}
       {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

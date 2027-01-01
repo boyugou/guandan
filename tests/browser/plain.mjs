@@ -1,6 +1,8 @@
 // The plain table at every size: nothing lies over what one has to see or touch, every card answers to a finger, nothing
 // moves while one thinks, and nothing of the other table is fetched. node tests/browser/plain.mjs [address of a build]
-import { act, browser, done, errors, open } from './player.mjs';
+import { readFileSync } from 'node:fs';
+import { runnerImport } from 'vite';
+import { act, browser, done, errors, open, ready } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -102,6 +104,42 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
   await page.context().close();
 }
+// The widest plays from every side, beside the counter: the engine plays on until one lies there.
+const { module: E } = await runnerImport(new URL('../../src/engine/engine.ts', import.meta.url).pathname);
+const engine = await E.Engine.start(readFileSync(new URL('../../src/engine/rules.wasm', import.meta.url)));
+const wide = [];
+for (let seed = 1; seed < 400 && !wide.length; seed++) {
+  const game = engine.open(E.RULES, [seed, 77]);
+  for (let n = 0; n < 40 && !wide.length && game.look(0).phase === E.Phase.Play; n++) {
+    const long = game.legal().find((m) => m.cards.length > 5);
+    const { current } = game.look(0);
+    if (!game.play(current, long ?? game.think(1, 0, seed + n))) break;
+    if (long) for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: Buffer.from(game.save()).toString('base64'), n: long.cards.length });
+  }
+  game.close();
+}
+if (!wide.length) errors.push('no wide play was found');
+for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [390, 844]]) {
+  const page = await open(b, url, { pace: 300, viewport: { width, height }, prefs: { flat: true, sound: 0, air: false, counter: true } });
+  await page.evaluate(({ me, game, rules }) => {
+    localStorage.setItem('guandan.key', '"plain-test-seat-1"');
+    localStorage.setItem('guandan.table', JSON.stringify({ v: 1, settings: { rules, clock: 0 }, chairs: [4, 0, 5, 6].map((face, i) => ({ robot: 3, face, ...(i === me && { person: { key: 'plain-test-seat-1', name: 'Jun', face, host: true } }) })), game }));
+  }, { me, game, rules: E.RULES });
+  await page.reload();
+  await page.waitForSelector('.home .ways');
+  await ready(page);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('接着上回打')).click());
+  await page.waitForSelector('.deep0 .fan');
+  await page.waitForTimeout(1500);
+  const by = await page.evaluate(() => {
+    const [p, q] = ['.counter', '.deep0 .fan'].map((s) => document.querySelector(s).getBoundingClientRect());
+    return [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+  });
+  if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and the counter by ${by.join(' x ')}`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}-${side}.png` });
+  await page.context().close();
+}
+console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, beside the counter`);
 // the result, with the longest texts there are, at every size: what one has to press is on the screen
 {
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat: true, sound: 0, air: false, tempo: 0.02 } });

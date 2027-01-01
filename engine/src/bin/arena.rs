@@ -7,6 +7,7 @@
 //! A player may have its own time: `4@300`. Milliseconds are those a thread has worked, whatever else the machine does.
 //! OTHER=<file> gives the second player another network, THREADS says how many deals are played at a time.
 //! RULES=<bytes> plays by other rules, as `0,0,6,3,0,1,0,0,1`: see `Rules::from_bytes`.
+//! MATCHES=1 plays whole matches from 2 on instead, so many as there would be deals, twice each.
 //! One deal is one round at a random level. The error is taken over deals, whose two rounds belong together.
 
 use guandan_engine::agent::{choose, Effort, Level, Memory, LEVELS};
@@ -51,21 +52,29 @@ fn player(s: &str, budget: f64) -> Player {
     }
 }
 
-fn round(seed: u64, rules: &Rules, who: [(Player, &FastNet); 2], times: &mut Vec<f64>) -> (bool, f64) {
+fn round(seed: u64, rules: &Rules, who: [(Player, &FastNet); 2], whole: bool, times: &mut Vec<f64>) -> (bool, f64, u32) {
     let mut rng = Rng::new(seed);
     let mut g = Game::new(seed, rules.clone());
-    // as in the middle of a match: some level, and tribute for the round before
-    let level = rng.below(13) as u8;
-    g.set_levels([level, level], rng.below(2) as i8);
-    if rng.below(4) > 0 {
-        let mut order = [0u8, 1, 2, 3];
-        rng.shuffle(&mut order);
-        g.prev_order = Some(order);
-        g.banker = (order[0] & 1) as i8;
+    if !whole {
+        // as in the middle of a match: some level, and tribute for the round before
+        let level = rng.below(13) as u8;
+        g.set_levels([level, level], rng.below(2) as i8);
+        if rng.below(4) > 0 {
+            let mut order = [0u8, 1, 2, 3];
+            rng.shuffle(&mut order);
+            g.prev_order = Some(order);
+            g.banker = (order[0] & 1) as i8;
+        }
+        g.start_round();
     }
-    g.start_round();
     let mut dice = Rng::new(seed ^ 0x5EED);
-    while matches!(g.phase, Phase::Play | Phase::Return) {
+    loop {
+        if g.phase == Phase::RoundOver && whole {
+            g.next_round();
+        }
+        if !matches!(g.phase, Phase::Play | Phase::Return) {
+            break;
+        }
         let moves = g.legal_moves();
         let (player, net) = who[(g.current & 1) as usize];
         let i = match player {
@@ -83,7 +92,7 @@ fn round(seed: u64, rules: &Rules, who: [(Player, &FastNet); 2], times: &mut Vec
         g.apply(&moves[i]).unwrap();
     }
     let r = g.last_result.as_ref().unwrap();
-    (r.win_team == 0, g.round_reward(0) as f64)
+    (if whole { g.winner == 0 } else { r.win_team == 0 }, g.round_reward(0) as f64, g.round_no)
 }
 
 fn main() {
@@ -95,6 +104,7 @@ fn main() {
     let (x, y) = ((player(&a[1], budget), &net), (player(&a[2], budget), other.as_ref().unwrap_or(&net)));
     let seed: u64 = a.get(5).map_or(1, |s| s.parse().unwrap());
     let rules = std::env::var("RULES").map_or(Rules::default(), |s| Rules::from_bytes(&s.split(',').map(|x| x.parse().unwrap()).collect::<Vec<u8>>()).expect("rules"));
+    let whole = std::env::var("MATCHES").is_ok();
     let next = AtomicUsize::new(0);
     let all = Mutex::new((Vec::new(), Vec::new()));
     let threads = std::env::var("THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(std::thread::available_parallelism().unwrap().get());
@@ -111,9 +121,9 @@ fn main() {
                         break;
                     }
                     let d = seed * 10_000_000 + i as u64;
-                    let (w1, l1) = round(d, &rules, [x, y], &mut times);
-                    let (w2, l2) = round(d, &rules, [y, x], &mut times);
-                    mine.push(((w1 as u8 + !w2 as u8) as f64 / 2.0, (l1 - l2) / 2.0));
+                    let (w1, l1, n1) = round(d, &rules, [x, y], whole, &mut times);
+                    let (w2, l2, n2) = round(d, &rules, [y, x], whole, &mut times);
+                    mine.push(((w1 as u8 + !w2 as u8) as f64 / 2.0, (l1 - l2) / 2.0, [n1, n2]));
                 }
                 let mut all = all.lock().unwrap();
                 all.0.extend(mine);
@@ -122,7 +132,7 @@ fn main() {
         }
     });
     let (results, mut times) = all.into_inner().unwrap();
-    let stat = |f: &dyn Fn(&(f64, f64)) -> f64| {
+    let stat = |f: &dyn Fn(&(f64, f64, [u32; 2])) -> f64| {
         let n = results.len() as f64;
         let m = results.iter().map(f).sum::<f64>() / n;
         let v = results.iter().map(|r| (f(r) - m).powi(2)).sum::<f64>() / (n - 1.0);
@@ -130,8 +140,15 @@ fn main() {
     };
     let (w, we) = stat(&|r| r.0);
     let (l, le) = stat(&|r| r.1);
-    println!("{} against {}: {} deals, {} rounds, {:.0} s", a[1], a[2], results.len(), results.len() * 2, start.elapsed().as_secs_f64());
-    println!("  rounds won {:.2}% ± {:.2} (95%: {:.2} to {:.2})   levels per round {:+.3} ± {:.3}", w * 100.0, we * 100.0, (w - we) * 100.0, (w + we) * 100.0, l, le);
+    if whole {
+        let n: Vec<u32> = results.iter().flat_map(|r| r.2).collect();
+        let extra = n.iter().filter(|&&n| rules.rounds > 0 && n > rules.rounds as u32).count();
+        println!("{} against {}: {} matches, {:.0} s", a[1], a[2], n.len(), start.elapsed().as_secs_f64());
+        println!("  matches won {:.2}% ± {:.2}   {:.1} rounds each, {:.1}% with an extra one", w * 100.0, we * 100.0, n.iter().sum::<u32>() as f64 / n.len() as f64, extra as f64 * 100.0 / n.len() as f64);
+    } else {
+        println!("{} against {}: {} deals, {} rounds, {:.0} s", a[1], a[2], results.len(), results.len() * 2, start.elapsed().as_secs_f64());
+        println!("  rounds won {:.2}% ± {:.2} (95%: {:.2} to {:.2})   levels per round {:+.3} ± {:.3}", w * 100.0, we * 100.0, (w - we) * 100.0, (w + we) * 100.0, l, le);
+    }
     if !times.is_empty() {
         times.sort_by(f64::total_cmp);
         let at = |p: f64| times[((times.len() - 1) as f64 * p) as usize];

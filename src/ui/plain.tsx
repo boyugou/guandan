@@ -279,12 +279,12 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 
 /** All four in the order in which they were out, each as large as the place. */
 export function Podium({ scene, look }: { scene: Scene; look: Look }) {
-  const { over, order, team: first } = look.result!;
+  const { over, order } = look.result!;
   return (
     <ol class="order">
       {order.map((s, i) => (
         <li class={`o${i} ${team(s) === team(look.me) ? 'ours' : ''}`}>
-          <Avatar who={scene.seats[s]} mood={over ? (team(s) === first ? 'gold' : 'cracked') : undefined} />
+          <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
           <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : scene.seats[s].name}</span>
         </li>
       ))}
@@ -293,7 +293,7 @@ export function Podium({ scene, look }: { scene: Scene; look: Look }) {
 }
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, ready, waiting, title, gain, over } = resultOf(scene, look);
+  const { us, won, ready, waiting, goOn, title, gain, over } = resultOf(scene, look);
   if (hidden) return <Button class="peek" onClick={onHide}>{t('看结果')}</Button>;
   const { before, after } = look.result!;
   return (
@@ -307,7 +307,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
           <LookBack />
-          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
+          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
         </footer>
       </div>
     </div>

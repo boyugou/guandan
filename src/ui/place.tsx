@@ -4,12 +4,12 @@ import { signal } from '@preact/signals';
 import { each, t } from '../lang';
 import { lookOf, outfit, setOf, type Dressed } from '../looks';
 
-export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train' | 'stove';
+export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train' | 'stove' | 'market';
 /** The single file has to stay small enough to be sent around: see scripts/single.mjs. */
 const SOME = import.meta.env.MODE === 'single';
 export const PLACES_: [PlaceId, string][] = each(() => [
   ['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')],
-  ...(SOME ? [] : [['train', t('车上')], ['stove', t('围炉')]] as [PlaceId, string][]),
+  ...(SOME ? [] : [['train', t('车上')], ['stove', t('围炉')], ['market', t('夜市')]] as [PlaceId, string][]),
 ]);
 /** A place is fetched when somebody chooses it. This one is on its way, `share` of it is here. */
 export const onWay = signal<{ id: PlaceId; share: number } | null>(null);
