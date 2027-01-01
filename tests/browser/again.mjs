@@ -63,6 +63,7 @@ const close = (page) => page.context().close();
   const was = await game();
   await press(page, '和机器人打');
   must(await asks(), 'another match asks before it takes the place of one');
+  await page.waitForTimeout(shots ? 500 : 0);
   await shoot(page, 'instead');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(700);
@@ -512,6 +513,22 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');
   await shoot(page, 'picture');
+  await close(page);
+}
+{
+  // the seats of the real room, with a finger on the smallest screen
+  const page = await open(b, url, { viewport: { width: 568, height: 320 } });
+  await press(page, '挑对手');
+  await page.waitForSelector('.real .seat .sitter');
+  await page.waitForTimeout(2500);
+  const high = await page.evaluate(() => [...document.querySelectorAll('.real .seat button')].map((e) => {
+    const r = e.getBoundingClientRect();
+    const hit = (y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
+    let n = 0;
+    for (let y = r.top - 20; y < r.bottom + 20; y++) n += +hit(y);
+    return n;
+  }));
+  must(high.length === 7 && Math.min(...high) >= 42, `a finger finds the seats and the skills: ${high}`);
   await close(page);
 }
 {
