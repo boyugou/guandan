@@ -264,7 +264,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
