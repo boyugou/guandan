@@ -12,7 +12,8 @@ import { bubbles } from './fx';
 import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
-import { prefer, prefs, sheet } from './state';
+import { LookBack, PracticeTools } from './practice';
+import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
 import { around, fullName, PLACES, RANKS, team } from './words';
 
@@ -48,7 +49,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
+        <div><h2>{r.title}</h2><p class="gain">{r.gain}</p><LookBack /></div>
         {!r.over && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {r.ready ? <p class="finale-wait">{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>
@@ -64,8 +65,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const at = places.value;
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
+  const { practice } = session.value!;
   const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
 
+  stage.aside = !!scene.watch;
+  stage.open = practice?.kind === 'problem';
+  useEffect(() => () => void (stage.aside = stage.open = false), [stage]);
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
@@ -78,11 +83,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { discs } = stage;
   const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
   useEffect(() => {
-    if (!over) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
+    if (!over && !scene.watch) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
     discs.pass.shown = can.pass;
     discs.hint.shown = can.hint;
-    discs.sort.shown = !over && look.hand.length > 2;
-    discs.group.shown = !over && chosen.value.size > 1;
+    discs.sort.shown = !over && !scene.watch && look.hand.length > 2;
+    discs.group.shown = !over && !scene.watch && chosen.value.size > 1;
     const word = own ? '拆' : '组';
     if (discs.group.word !== word) discs.group.say(word);
   });
@@ -104,7 +109,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const now = useRef({ act, giving, playChosen: turn.playChosen });
   now.current = { act, giving, playChosen: turn.playChosen };
   useEffect(() => {
-    stage.touches = {
+    stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
       flick: (id) => {
@@ -161,13 +166,17 @@ export function LiveTable({ scene }: { scene: Scene }) {
   );
   return (
     <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
+      {practice?.kind !== 'problem' && <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>}
       <nav class="tools">
         <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
-        <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
-        <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
-        <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+        {practice ? <PracticeTools scene={scene} practice={practice} /> : (
+          <>
+            <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
+            <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
+            <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+          </>
+        )}
       </nav>
       {prefs.value.counter && !over && <Counter look={look} />}
       {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
@@ -199,7 +208,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {look.anti && !look.log.length && !over && <p class="calls">{t('抗贡')}</p>}
       <Blast />
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
-      {at && !dealing.value && (
+      {at && !dealing.value && !scene.watch && (
         <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
             : turn.note.value ? <p>{turn.note.value}</p>
@@ -222,7 +231,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
+      {over && look.result && !practice && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>

@@ -33,7 +33,11 @@ export interface Saved {
   settings: Settings;
   chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; host: boolean } }[];
   game: string | null;
+  round?: Played | null;
 }
+
+/** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
+export interface Played { start: string; moves: number[][] }
 
 export interface Pace {
   /** How long a robot seems to think at least, in ms. */
@@ -53,8 +57,8 @@ const ORDER: Seat[] = [0, 2, 1, 3];
 /** The eggs by their faces: tea egg, salted duck egg, quail egg, red egg, white egg, farm egg, century egg, porcelain. */
 export const NAMES = [zh('老秦'), zh('三姐'), zh('豆豆'), zh('小满'), zh('小周'), zh('大刘'), zh('九爷'), zh('梅姨')];
 
-const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
-const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+export const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** As long as eight Chinese characters or sixteen letters. */
 export const cleanName = (name: string) => {
@@ -65,6 +69,8 @@ export const cleanName = (name: string) => {
 export class Table {
   settings: Settings;
   game: Game | null = null;
+  /** The round that goes on, to look back at. */
+  round: Played | null = null;
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
@@ -268,6 +274,7 @@ export class Table {
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
+    this.round = { start: text(this.game.save()), moves: [] };
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
       p.auto = false;
@@ -298,8 +305,9 @@ export class Table {
     return phase === Phase.RoundOver || phase === Phase.MatchOver;
   }
 
-  private play(seat: Seat, move: Move): boolean {
+  private play(seat: Seat, move: Move, robot = false): boolean {
     if (!this.game?.play(seat, move)) return false;
+    this.round?.moves.push([seat, move.kind, move.key, +robot, ...move.cards]);
     this.changed();
     return true;
   }
@@ -339,6 +347,7 @@ export class Table {
       const waiting = SEATS.filter((s) => this.chairs[s].person?.port && !this.chairs[s].person!.auto && !this.ready.has(s));
       const next = () => {
         game.next();
+        this.round = { start: text(game.save()), moves: [] };
         this.changed();
       };
       // nobody here at all: the match waits for somebody to come back
@@ -395,7 +404,7 @@ export class Table {
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
-    if (!this.play(seat, move)) this.play(seat, game.legal()[0] ?? PASS);
+    if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);
   }
 
   // ---- what everybody sees ----
@@ -449,6 +458,7 @@ export class Table {
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, host: p.host } }) })),
       game: this.game && text(this.game.save()),
+      round: this.game && this.round,
     };
   }
 
@@ -461,6 +471,7 @@ export class Table {
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game) return null;
+        t.round = saved.round ?? null;
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;

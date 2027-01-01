@@ -1,0 +1,130 @@
+// Practising alone in a real browser: a finished round is looked back at, played on from the middle and with another hand,
+// a play is taken back, and an endgame is lost, gone back to where it went wrong, and solved.
+// node tests/browser/practice.mjs [URL], with SHOTS=folder to keep pictures, FLAT=1 for the plain table, SIZE=WxH
+import { act, browser, done, errors, open } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:4173/';
+const [width, height] = (process.env.SIZE ?? '844x390').split('x').map(Number);
+const flat = !!process.env.FLAT;
+const b = await browser();
+const page = await open(b, url, { viewport: { width, height }, prefs: { flat, sound: 0 } });
+let n = 0;
+const shot = async (name, wait = 1200) => process.env.SHOTS && (await page.waitForTimeout(wait), await page.screenshot({ path: `${process.env.SHOTS}/${width}${flat ? 'f' : ''}-${String(++n).padStart(2, '0')}-${name}.png` }));
+const check = (ok, what) => ok || errors.push(what);
+const press = (text) => page.evaluate((text) => {
+  const all = [...document.querySelectorAll('button:not(:disabled)')];
+  const el = all.find((e) => e.textContent.trim() === text || e.ariaLabel === text) ?? all.find((e) => e.textContent.includes(text));
+  if (!el) throw new Error(`no button ${text}`);
+  el.click();
+}, text);
+const has = (q) => page.$(q).then(Boolean);
+const text = () => page.evaluate(() => document.body.textContent);
+const until = async (q) => {
+  for (let i = 0; i < 6000 && !(await has(q)); i++) (await act(page), await page.waitForTimeout(20));
+  check(await has(q), `never came to ${q}`);
+};
+const OVER = '.practice-end, .practice-layer.result .sheet';
+
+await shot('home');
+await press('练牌');
+check((await text()).includes('自己和机器人打完一副'), 'the list is not empty at first');
+await shot('list');
+await page.keyboard.press('Escape');
+await press('和机器人打');
+
+// in the middle of a round, and back to it
+await page.waitForSelector('.hand .card');
+for (let i = 0, mine = 0; i < 2000 && mine < 3; i++) ((await act(page)) === 'play' && mine++, await page.waitForTimeout(20));
+await until('.look-back-now');
+await shot('over', 2500);
+await press('回看这一副');
+await page.waitForSelector('.look-back');
+await shot('asking');
+await page.waitForFunction(() => !document.querySelector('.dots .open'), null, { timeout: 90000 });
+const dots = await page.$$eval('.dots button', (x) => x.length);
+check(dots > 3, 'there are plays to look at');
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(300);
+check((await page.$$eval('.dots button', (x) => x.findIndex((d) => d.classList.contains('on')))) > 0, 'the arrow key goes on');
+await page.evaluate(() => (document.querySelector('.dots .bad, .dots .so') ?? document.querySelector('.dots button:nth-child(4)')).click());
+await shot('mistake', 2500);
+await press('亮出各家的牌');
+check((await page.$$eval('.hands .fan', (x) => x.length)) >= 2, 'the hands are open');
+await shot('hands');
+await page.keyboard.press('Escape');
+await page.evaluate(() => document.querySelector('.dots .flag').click());
+await shot('end', 2500);
+
+// from the middle on, one play taken back
+await page.evaluate(() => document.querySelector('.dots button:nth-child(3)').click());
+await page.waitForTimeout(300);
+await press('从这里打');
+await shot('from');
+await press('从这一手接着打');
+await page.waitForTimeout(600);
+const cards = () => page.$$eval('.hand .card', (x) => x.length);
+const held = await cards();
+for (let i = 0; i < 400 && (await cards()) === held && !(await has(OVER)); i++) (await act(page), await page.waitForTimeout(40));
+await page.waitForFunction(() => !document.querySelector('[aria-label="退一手"]')?.disabled);
+await shot('again');
+for (let i = 0; i < 20 && (await cards()) < held; i++) (await page.evaluate(() => document.querySelector('[aria-label="退一手"]:not(:disabled)')?.click()), await page.waitForTimeout(150));
+check((await cards()) === held, 'a play is taken back');
+await until(OVER);
+await shot('again-over', 2500);
+await press('回去接着看');
+await page.waitForSelector('.look-back');
+
+// with the cards of the partner, from the deal
+await press('从这里打');
+await press('拿对家的牌');
+await page.waitForTimeout(800);
+check((await cards()) >= 26, 'a whole hand from the deal');
+await shot('partner');
+await until(OVER);
+await shot('partner-over', 2500);
+await press('回去接着看');
+await press('回到牌局');
+await page.waitForTimeout(600);
+check(await has('.look-back-now'), 'the match is as it was left');
+
+// the endgames: a wrong first play, back to it, and the right ones
+await page.evaluate(() => localStorage.removeItem('guandan.table'));
+await page.goto(`${url}?again`);
+await page.waitForTimeout(2500);
+await press('练牌');
+check(await has('.rows b'), 'the round stands in the list');
+await shot('list-after');
+await page.evaluate(() => document.querySelector('.tiers button').click());
+await page.waitForSelector('.goal');
+await shot('problem', 2500);
+await until(OVER);
+check((await text()).includes('解开了'), 'the hints solve it');
+await shot('solved', 2500);
+await press('从头再来');
+for (let i = 0; i < 400 && !(await has(OVER)); i++) {
+  // whatever the keyboard finds first, and never the hint
+  await page.evaluate(async () => {
+    const q = (x) => [...document.querySelectorAll('.playing button:not(:disabled)')].find((e) => e.textContent.trim() === x);
+    const hand = [...document.querySelectorAll('.hand .card:not(.barred)')];
+    if (q('要不起')) return q('要不起').click();
+    if (q('不出')) return q('不出').click();
+    if (hand.length && (q('出牌') || document.querySelector('.playing')) && !document.querySelector('.hand .card.chosen')) {
+      const low = hand.at(-1);
+      const r = low.getBoundingClientRect();
+      if (low.closest('.unseen')) low.click();
+      else for (const type of ['pointerdown', 'pointerup']) low.dispatchEvent(new PointerEvent(type, { clientX: r.left + 8, clientY: r.top + 6, bubbles: true, pointerId: 1, button: 0 }));
+      await new Promise((ok) => setTimeout(ok, 60));
+    }
+    q('出牌')?.click();
+  });
+  await page.waitForTimeout(40);
+}
+await shot('wrong', 2500);
+check((await text()).includes('没走通'), 'the lowest card first does not solve it');
+await press('回到走错的那手');
+await page.waitForFunction(() => !document.querySelector('.practice-end, .practice-layer.result'));
+await until(OVER);
+check((await text()).includes('解开了'), 'solved after going back');
+await shot('solved-after');
+await b.close();
+done('practice');

@@ -6,6 +6,7 @@ import { lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
+import type { Practice } from '../practice/session';
 import type { PlaceId } from './place';
 import { PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
@@ -31,14 +32,14 @@ export interface Prefs {
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
-const get = <T,>(key: string): T | null => {
+export const kept = <T,>(key: string): T | null => {
   try {
     return JSON.parse(localStorage.getItem(`guandan.${key}`) ?? 'null');
   } catch {
     return null;
   }
 };
-const put = (key: string, value: unknown) => {
+export const keep = (key: string, value: unknown) => {
   try {
     if (value === null) localStorage.removeItem(`guandan.${key}`);
     else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
@@ -49,9 +50,9 @@ const put = (key: string, value: unknown) => {
 
 export const prefs = signal<Prefs>({
   ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted(navigator.languages ?? [navigator.language]), flat: false },
-  ...get<Partial<Prefs>>('prefs'),
+  ...kept<Partial<Prefs>>('prefs'),
 } as Prefs);
-effect(() => put('prefs', prefs.value));
+effect(() => keep('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
   document.documentElement.lang = LANGS[lang.value].html;
@@ -65,11 +66,11 @@ export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ..
 const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
-const kept = get<Setup & { of?: number }>('setup');
-export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
-effect(() => put('setup', { ...setup.value, of: OF }));
+const setups = kept<Setup & { of?: number }>('setup');
+export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: { clock: setups.settings?.clock ?? 0, rules: { ...RULES, ...setups.settings?.rules } } } : SETUP);
+effect(() => keep('setup', { ...setup.value, of: OF }));
 
-const pace = { ...PACE };
+export const pace = { ...PACE };
 effect(() => {
   const { tempo } = prefs.value;
   Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo });
@@ -77,10 +78,10 @@ effect(() => {
 
 /** Who this device is, for every table: with it a player finds their seat again. */
 const key = (() => {
-  const old = get<string>('key');
+  const old = kept<string>('key');
   if (typeof old === 'string' && /^[\w-]{16,64}$/.test(old)) return old;
   const made = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  put('key', made);
+  keep('key', made);
   return made;
 })();
 export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face });
@@ -88,7 +89,7 @@ export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.va
 // ---- the engine ----
 
 export let engine: Engine;
-let robots: Robots;
+export let robots: Robots;
 export async function start() {
   engine = await Engine.start(await rules());
   robots = new Robots(engine);
@@ -99,11 +100,13 @@ export const callRobots = () => void robots.call();
 // ---- where we are ----
 
 /** At home, at a table of one's own, or at somebody else's. */
-export interface Session { link: Link; table: Table | null; door: Door | null }
+export interface Session { link: Link; table: Table | null; door: Door | null; /** not the match, but something beside it: src/practice */ practice?: Practice }
+/** Told when a round played here is over: src/practice/session.ts writes it down. */
+export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
-export const saved = signal<Saved | null>(get<Saved>('table'));
-effect(() => put('table', saved.value));
+export const saved = signal<Saved | null>(kept<Saved>('table'));
+effect(() => keep('table', saved.value));
 
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
@@ -120,6 +123,7 @@ function sitDown(table: Table, door: Door | null = null) {
   };
   table.onsave = (s) => {
     // a match that is over, or not begun, is nothing to come back to
+    hooks.write?.(table, s);
     saved.value = s.game && table.game && table.game.look(0).phase !== Phase.MatchOver ? s : null;
   };
   session.value = { link: near(table, me()), table, door };
@@ -172,7 +176,8 @@ export function join() {
 export function leave() {
   const s = session.value;
   if (!s) return;
-  if (s.table) {
+  if (s.practice) s.table?.close();
+  else if (s.table) {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
     if (game) saved.value = game.look(0).phase === Phase.MatchOver ? null : s.table.saved();

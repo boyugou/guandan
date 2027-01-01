@@ -7,6 +7,7 @@ import { play } from '../audio';
 import { PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation, RulesForm } from './room';
+import { alone, reviewNow } from '../practice/session';
 import { canHost, leave, openRoom, prefer, prefs, roomFailed, session, sheet } from './state';
 
 
@@ -22,6 +23,7 @@ export function Settings() {
       {playing && (
         <div class="menu">
           <Button onClick={() => (sheet.value = 'rules')}>{t('规矩和时限')}</Button>
+          {alone.value && playing.log.length > 0 && <Button onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Button>}
           {s!.table && canHost() && !s!.door && <Button onClick={openRoom}>{t('请朋友进来')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
           {s!.table && <Button onClick={() => (s!.table!.end(), close())}>{t('不打了，回去换座位')}</Button>}

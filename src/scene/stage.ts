@@ -310,9 +310,14 @@ export class Stage {
     return { high, wide: high * this.base.aspect, px: this.size.h / (2 * high) };
   };
   big = false;
+  /** The hand is only looked at: held further away, in one row, so that there is room above it. */
+  aside = false;
+  /** All hands lie open on the page: nobody holds anything. */
+  open = false;
 
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
+    if (this.aside) return 40;
     const near = this.big ? 24 : 27.5;
     const { wide, px } = this.frame_(near);
     const step = (2 * wide - (this.margins.left + this.margins.right) / px - 2.25 - W - 12 * 0.28) / 27;
@@ -346,13 +351,14 @@ export class Stage {
     const whole = cols.some((c) => c.whole);
     const room = right - left - W;
     const gap = whole ? 0.75 : 0.28;
+    const flat = this.aside ? 0.45 : 1;
     // a 10 is wider than the others, and needs more to be seen of it
     const wide_ = (id: number) => (id >> 3 === 8 ? 1.22 : 1);
     const sum_ = (row: Column[]) => row.reduce((a, c) => a + c.ids.reduce((b, id) => b + wide_(id), 0), 0);
     const fit = (ids: number, groups: number) => Math.min(whole ? 1.5 : 2.3, (room - gap * (groups - 1)) / Math.max(1, ids - 1));
     // two rows where one would leave too little of each card for a finger
     let rows = [cols];
-    if (fit(sum_(cols), cols.length) * px < 20) {
+    if (!this.aside && fit(sum_(cols), cols.length) * px < 20) {
       let [at, sum] = [0, 0];
       while (at < cols.length - 1 && sum + cols[at].ids.length / 2 < n / 2) sum += cols[at++].ids.length;
       rows = [cols.slice(0, at), cols.slice(at)];
@@ -364,18 +370,18 @@ export class Stage {
       const step = fit(count, row.length);
       const span = step * (count - 1) + gap * (row.length - 1);
       const back = rows.length > 1 && r === 0;
-      const seen = rows.length === 1 ? 5.3 : back ? 6.5 : 3.6;
+      const seen = rows.length === 1 ? (this.aside ? 4.6 : 5.3) : back ? 6.5 : 3.6;
       let x = (left + right) / 2 - span / 2;
       for (const c of row) {
         const raised = c.ids.every((id) => this.chosen.has(id));
         for (const id of c.ids) {
           const card = this.hand.get(id);
           const at = x - (left + right) / 2;
-          const a = -at * 0.0135;
+          const a = -at * 0.0135 * flat;
           const on = this.chosen.has(id);
           const up = (on ? (rows.length > 1 ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0) + (this.over === id || this.swept.has(id) ? 0.5 : 0);
           if (card) {
-            const p = this.held((x + Math.sin(-a) * up) * less, (low + seen - H / 2 - at * at * 0.0067 + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)), less);
+            const p = this.held((x + Math.sin(-a) * up) * less, (low + seen - H / 2 - at * at * 0.0067 * flat + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)), less);
             if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn), (card.goal.size = p.size);
             else card.to(p);
             card.glowTo = on ? 1 : 0;
@@ -386,7 +392,7 @@ export class Stage {
         x += gap;
       }
     });
-    const seenTop = low + (rows.length > 1 ? 6.5 : 5.3);
+    const seenTop = low + (rows.length > 1 ? 6.5 : this.aside ? 4.6 : 5.3);
     this.top = seenTop;
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
@@ -580,7 +586,8 @@ export class Stage {
     this.stir(2);
     const look = scene.look!;
     const before = this.shown?.look ?? null;
-    const fresh = !before || before.round !== look.round || before.me !== look.me;
+    // looking back, one also goes the other way
+    const fresh = !before || before.round !== look.round || before.me !== look.me || look.log.length < before.log.length;
     if (fresh) this.sweepTable();
     this.shown = scene;
     const rel = (s: number) => (s - look.me + 4) % 4;
@@ -612,7 +619,7 @@ export class Stage {
       if (over) egg.eyesOn.set(0, 12, 50);
       else egg.eyesOn.set(x, 3, z);
       if (!at) continue;
-      if (!over) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
+      if (!over && !this.open) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
       else this.setFan(at, 0);
     }
 

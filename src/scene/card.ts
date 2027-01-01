@@ -11,7 +11,7 @@ const ROUND = 0.42;
 export const COLS = 10;
 export const ROWS = 8;
 /** Cells of the picture with all faces: see art/faces. */
-export const CELL = { back: 54, title: [55, 56], start: 57, goOn: 58, room: 59, rules: 60, settings: 61, join: 62, wild: 63 };
+export const CELL = { back: 54, title: [55, 56], start: 57, goOn: 58, room: 59, rules: 60, settings: 61, join: 62, wild: 63, practice: 76 };
 const MOST = 220;
 
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */

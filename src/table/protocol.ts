@@ -34,6 +34,8 @@ export interface Scene {
   turn: number;
   /** Who is ready for the next round. */
   ready: Seat[];
+  /** Only to be looked at: nobody is to move. */
+  watch?: true;
 }
 
 /** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */

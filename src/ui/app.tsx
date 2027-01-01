@@ -6,6 +6,8 @@ import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { Button } from './kit';
 import { BACK, Place } from './place';
+import { opened } from '../practice/session';
+import { PracticeLayer, PracticeSheet } from './practice';
 import { Room } from './room';
 import { Settings } from './settings';
 import { leave, prefs, session, sheet } from './state';
@@ -108,8 +110,10 @@ export function App() {
     <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Place home={!s} />}
-      {!s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {!s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && <Line />}
+      {opened.value && !s && <PracticeSheet />}
       {sheet.value && <Settings />}
     </div>
   );

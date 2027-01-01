@@ -38,6 +38,7 @@ function cell(i) {
   if (i < 57) return title(i - 55)
   if (i < 63) return menu(i - 57)
   if (i < 76) return wild(i - 63)
+  if (i === 76) return menu(6)
   return ''
 }
 
