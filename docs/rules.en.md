@@ -97,9 +97,19 @@ Who leads the first round is drawn at random. In tournaments a card is turned fo
 
 **[Option]** From how many cards on the others can see how many you hold: 6 or fewer* / 10 or fewer / always. 〔1〕〔2〕〔3〕 have 10, 〔4〕 knows of places with 6. The game shows and announces it by itself.
 
+## 11. Looking back at played cards
+
+**[Option]** Whether cards played by others can still be looked at during a round: all of them, at any time* / only the last trick / none. Once a round is over all four hands lie open and the whole round can be looked through, whatever was chosen here.
+
+- In tournaments cards are turned over once played, and nobody may look at them again; for that one calls the referee. 〔1〕〔2〕〔5〕
+- Our standard for everyday play lets you look. On a phone it is easy to miss something, a call comes in or somebody plays fast, and missing it should not count as playing badly. At a real table somebody would also answer when you ask what was just played. All you can see is what everyone has seen; no card in anybody’s hand is among them.
+- With “only the last trick” you see the trick being played and the one before it, with “none” only the trick being played. In both cases there is no card counter, and the cards of the tribute can no longer be seen once the first play is made.
+- The device that deals sees to it: what may not be seen is never sent. Robots are not affected; how much they remember depends only on their level.
+
 ## Sources
 
 - 〔1〕 Competition rules for Guandan (trial), approved by the Board and Card Games Administration Center of the General Administration of Sport of China, 2022, in Chinese, [as reprinted by Sohu](https://www.sohu.com/a/621481154_121124679)
 - 〔2〕 Rules for the Guandan exchange among office staff, 2024, in Chinese, [cup.edu.cn](https://www.cup.edu.cn/jiguan/docs/2024-03/a37a68b7f82c405f94a214c2becf7cc3.pdf)
 - 〔3〕 An introduction from the Chinese Guandan website, March 2024, in Chinese, [Sina Sports](https://sports.sina.cn/others/qipai/2024-03-06/detail-inamkpzh8694481.d.html?vt=4); also the leisure rules of the China Guandan Research Institute, 2020, [Xiaomi Game Center](https://game.xiaomi.com/viewpoint/1133127342_1601028050592_14)
 - 〔4〕 Guan Dan, [pagat.com](https://www.pagat.com/climbing/guan_dan.html), with regional variants
+- 〔5〕 World Guandan competition rules (2025), in Chinese, [PDF on the gawsf website](https://gawsf.b-cdn.net/files/%E4%B8%96%E7%95%8C%E6%8E%BC%E7%89%8C%EF%BC%88%E6%8E%BC%E8%9B%8B%EF%BC%89%E7%AB%9E%E8%B5%9B%E8%A7%84%E5%88%99%EF%BC%882025%EF%BC%89.pdf)
