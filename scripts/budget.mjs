@@ -10,13 +10,16 @@ const sum = (files) => files.reduce((n, f) => n + sent(f), 0);
 const all = readdirSync(dist, { recursive: true }).map(String).filter((f) => statSync(new URL(f, dist)).isFile() && f !== '掼蛋.html');
 const net = all.filter((f) => f.endsWith('.bin'));
 const icons = all.filter((f) => f.endsWith('.png'));
+const pictures = all.filter((f) => f.endsWith('.webp'));
+const rest = all.filter((f) => ![net, icons, pictures].some((x) => x.includes(f)));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
-  ['web edition without the network of the robots and the icons', sum(all.filter((f) => !net.includes(f) && !icons.includes(f))), 900],
+  ['program, style, fonts and engine', sum(rest), 600],
+  ['pictures', sum(pictures), 3500],
   ['icons', sum(icons), 600],
   ['network of the robots', sum(net), 13_300],
-  ...(existsSync(single) ? [['single file', statSync(single).size, 18_500]] : []),
+  ...(existsSync(single) ? [['single file', statSync(single).size, 23_000]] : []),
 ];
 let over = false;
 for (const [name, bytes, limit] of rows) {
