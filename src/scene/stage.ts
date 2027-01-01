@@ -17,6 +17,7 @@ import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
 import { Minds } from './minds';
+import { press } from './pack';
 import { HOP, Path } from './path';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
@@ -98,6 +99,10 @@ const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
 /** How low the biggest bomb lies in the picture, how high it may be there, and how much it leans towards whoever looks. */
 const PRIZE = { y: 0.88, high: 0.195, lean: 0.85 };
+/** The system has taken the graphics chip away. */
+export class Lost extends Error {
+  override name = 'Lost';
+}
 
 export class Stage {
   readonly canvas = document.createElement('canvas');
@@ -162,6 +167,9 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // from the beginning: a phone may take the chip away while everything is still on its way
+    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
+    press(this.renderer);
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '挑', false), talk: new Disc('talk', '聊', false) };
@@ -174,17 +182,32 @@ export class Stage {
       if (next === now) return;
       now = next;
       for (const d of Object.values(this.discs)) d.say(d.word);
-      void faces(this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+      void faces(this.renderer, this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
     });
     this.gone.signal.addEventListener('abort', follow);
   }
 
-  /** `looks` are those that will be seen first. */
+  /** The event that tells it comes later than what fails because of it. */
+  private get lost() {
+    return this.renderer.getContext().isContextLost();
+  }
+  /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
   static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
+    try {
+      await s.fill(host, place, looks);
+      if (!s.lost) return s;
+    } catch (e) {
+      if (!s.lost) throw (s.close(), e);
+    }
+    s.close();
+    throw new Lost();
+  }
+  private async fill(host: HTMLElement, place: string, looks: string[]) {
+    const s = this;
     Object.assign(s.canvas, { stage: s });
-    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
+    const [picture, workshop] = await Promise.all([faces(s.renderer, s.sheet(), lang.peek(), jokers.peek()), Workshop.open(s.renderer, looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
@@ -211,7 +234,6 @@ export class Stage {
       await s.renderer.compileAsync(o, s.camera, s.scene);
     };
     s.next();
-    return s;
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
@@ -238,7 +260,13 @@ export class Stage {
 
   /** `tell` hears how much of it has arrived. Fails where it cannot be had, and then one stays where one was. */
   async enter(place: string, tell?: (share: number) => void) {
-    await this.world.enter(place, this.scene, tell);
+    try {
+      await this.world.enter(place, this.scene, tell);
+    } catch (e) {
+      // the stage that takes the place of this one goes there
+      if (this.lost) return new Promise<never>(() => {});
+      throw e;
+    }
     this.cast = -1;
     this.stir();
   }
@@ -401,6 +429,16 @@ export class Stage {
     this.awake = Math.max(this.awake, this.clock + seconds);
     if (this.sleep) this.next();
   }
+  private away = false;
+  /** Nobody sees it yet: nothing is drawn. */
+  hold(on: boolean) {
+    this.away = on;
+    this.canvas.hidden = on;
+    cancelAnimationFrame(this.asked);
+    clearTimeout(this.sleep);
+    this.last = performance.now();
+    if (!on) this.next();
+  }
   private asked = 0;
   private sleep: ReturnType<typeof setTimeout> | undefined;
   /**
@@ -408,6 +446,7 @@ export class Stage {
    * the screen at its highest rate: so one sleeps until shortly before.
    */
   private next(wait = 0) {
+    if (this.away) return;
     clearTimeout(this.sleep);
     cancelAnimationFrame(this.asked);
     this.sleep = undefined;
@@ -1292,7 +1331,6 @@ export class Stage {
   onlost: () => void = () => {};
   private listen() {
     const o = { signal: this.gone.signal };
-    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), o);
     // Two thumbs are two gestures: one on a disc, one on the cards.
     let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: { pointer: number; d: Disc } | null = null;
