@@ -33,4 +33,4 @@ async function keep() {
   });
 }
 
-if (import.meta.env.PROD && import.meta.env.MODE !== 'single' && location.protocol === 'https:' && 'serviceWorker' in navigator) keep().catch(() => {});
+if (import.meta.env.PROD && import.meta.env.MODE !== 'single' && !window.guandanApp && location.protocol === 'https:' && 'serviceWorker' in navigator) keep().catch(() => {});

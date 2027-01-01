@@ -1,0 +1,66 @@
+name: Windows download
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'windows/**'
+      - 'scripts/windows.ps1'
+      - 'tests/windows/**'
+      - '.github/workflows/windows.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - 'scripts/windows.ps1'
+      - 'tests/windows/**'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Build and play the extracted Windows app
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check the WebView2 runtime on this runner
+        shell: pwsh
+        run: |
+          $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = @("HKLM:\SOFTWARE\WOW6432Node\$client", "HKCU:\SOFTWARE\$client")
+          $runtime = Get-ItemPropertyValue -Path $keys -Name pv -ErrorAction SilentlyContinue
+          if (!$runtime -or $runtime -eq '0.0.0.0') {
+            Write-Host 'Installing the Evergreen runtime on the temporary runner'
+            $setup = Join-Path $env:RUNNER_TEMP 'WebView2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            $sig = Get-AuthenticodeSignature $setup
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+              throw 'Invalid WebView2 bootstrapper signature.'
+            }
+            $install = Start-Process $setup -ArgumentList '/silent','/install' -PassThru -Wait
+            if ($install.ExitCode -ne 0) { throw "Runtime installation failed ($($install.ExitCode))" }
+            $runtime = Get-ItemPropertyValue -Path $keys -Name pv -ErrorAction SilentlyContinue
+          }
+          Write-Host "WebView2 $runtime"
+      - name: Test the ZIP outside the source directory
+        run: ./scripts/windows.ps1 -TestZip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-pictures
+          path: windows/build/*.png
+          if-no-files-found: ignore
+          retention-days: 5
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guandan-windows-x64
+          path: windows/build/guandan-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 10
