@@ -1,6 +1,6 @@
 // Drive the actual extracted app on a disposable Windows CI runner.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -21,28 +21,45 @@ const app = spawn(exe, [], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port, WEBVIEW2_USER_DATA_FOLDER: home },
 });
 try {
-  const end = Date.now() + 70_000;
+  console.log('Starting the extracted app');
+  const end = Date.now() + 60_000;
   while (true) {
-    if (app.exitCode !== null || Date.now() > end) throw Error('Guandan.exe did not create a WebView2 window');
+    if (app.exitCode !== null) throw Error('Guandan.exe exited with code ' + app.exitCode);
+    if (Date.now() > end) {
+      // Surface native error dialogs from this process when the browser never starts.
+      execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+        Add-Type -AssemblyName UIAutomationClient
+        $root = [Windows.Automation.AutomationElement]::RootElement
+        $id = [Windows.Automation.AutomationElement]::ProcessIdProperty
+        $process = [Windows.Automation.PropertyCondition]::new($id, ${app.pid})
+        $root.FindAll([Windows.Automation.TreeScope]::Descendants, $process) |
+          Select-Object -First 12 | ForEach-Object { $_.Current.Name }
+      `], { stdio: 'inherit', timeout: 15000 });
+      throw Error('Guandan.exe did not create a WebView2 window');
+    }
     try {
       if ((await fetch(url + '/json/version')).ok) break;
     } catch {}
     await pause(250);
   }
   const browser = await chromium.connectOverCDP(url, { timeout: 15_000 });
+  console.log('Connected to WebView2', browser.version());
   let p;
   while (!p) {
     p = browser.contexts().flatMap((c) => c.pages()).find((q) => q.url().startsWith('https://guandan.example/'));
     if (Date.now() > end) throw Error('The local page did not open');
     await pause(150);
   }
+  console.log('Local game loaded');
   const errors = [];
+  p.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 250)); });
   p.on('pageerror', (e) => errors.push(e.message));
   await p.waitForSelector('.front,.home');
   await ready(p);
   assert(await p.evaluate(() => !!window.guandanApp && window.isSecureContext));
   await p.screenshot({ path: 'windows/build/start.png' });
   await p.evaluate(() => localStorage.setItem('guandan.prefs', JSON.stringify({ lang: 'zh', tempo: 0.04, sound: 0, voice: 0 })));
+  console.log('Testing offline play');
   await p.context().setOffline(true);
   await p.reload();
   await ready(p);
