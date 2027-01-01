@@ -62,4 +62,6 @@ Guandan is a traditional four-player partnership card game. No sign-in, advertis
 Choose PLAY (开局) to start an offline game against three robots. The default timer is off. The app opens a volumetric table for untimed play. Wait for your turn, select Hint to see a suggestion, then Play to commit the selected cards or Pass if available. Look at a card and pinch to toggle it. Use Classic table for settings and history. Select Spatial table to return to the same match. Timed games, autoplay and results use the classic interface.
 
 To test local hosting, choose FRIENDS and allow local network access. Connect another device to the same Wi-Fi, open the displayed link in its browser, choose Join, then choose DEAL on the host. Guests do not need this app or a headset. Optional web invitations use public MQTT and STUN services to connect guests and can relay encrypted game messages. Players at the same table can send preset phrases and, unless the host switches it off, typed messages. No public matchmaking.
+
+In a web room, browser guests can opt into live voice over direct connections. Use Classic table for the voice controls. The app can play and forward guest audio. Tapping its microphone explains that the app can only listen, without requesting microphone access. Play continues without voice if a direct connection is unavailable.
 ```
