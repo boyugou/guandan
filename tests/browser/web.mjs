@@ -83,7 +83,14 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 /** Like a finger: where the button is, and only if nothing lies over it. */
 const press = async (p, text, q = 'button') => {
-  const at = await until(() => p.page.evaluate(([q, text]) => {
+  let before = '';
+  // a panel that slides in is not where it will be
+  const still = (at) => {
+    const same = at && (at === 'done' || before === `${at}`);
+    before = `${at}`;
+    return same ? at : null;
+  };
+  const at = await until(async () => still(await () => p.page.evaluate(([q, text]) => {
     for (const b of document.querySelectorAll(q)) {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
@@ -94,7 +101,7 @@ const press = async (p, text, q = 'button') => {
       if (r.width && hit && (b.contains(hit) || hit.contains(b))) return b.contains(hit) ? [x, y] : null;
     }
     return null;
-  }, [q, text]), `${p.name} presses ${text}`);
+  }, [q, text])), `${p.name} presses ${text}`);
   if (at !== 'done') await p.page.touchscreen.tap(...at);
 };
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
