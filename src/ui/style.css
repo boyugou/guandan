@@ -128,7 +128,7 @@ main { position: absolute; inset: 0; }
 .side b { font: 600 1.12em/1 var(--index); min-width: 1em; }
 .side.banker { color: var(--ink); font-weight: 600; }
 .side small { color: var(--red); font-size: .85em; }
-.tools { position: absolute; top: calc(8px * var(--u) + var(--top)); right: calc(10px * var(--u) + var(--right)); display: flex; overflow: hidden; height: calc(42px * var(--u)); }
+.tools { position: absolute; top: calc(8px * var(--u) + var(--top)); right: calc(10px * var(--u) + var(--right)); display: flex; overflow: hidden; height: calc(42px * var(--u)); /* over the cards while they are dealt */ z-index: 6; }
 .icon-button { width: max(40px, calc(42px * var(--u))); height: max(40px, calc(42px * var(--u))); display: grid; place-items: center; color: var(--ink); transition: background .15s, color .15s; }
 .tools .icon-button { height: 100%; } .tools .icon-button + .icon-button { border-left: 1px solid var(--rule); }
 .icon-button:active { background: #1d1a1718; } .icon-button.on { background: var(--ink); color: var(--stock); } .icon-button:disabled { opacity: .32; }
