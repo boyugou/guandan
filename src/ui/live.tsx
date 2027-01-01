@@ -207,7 +207,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
-    return { left: `${x - r}px`, top: `${y}px` };
+    return { left: `${prefs.value.lefty ? x + r : x - r}px`, top: `${y}px` };
   };
   const gift = ({ from, card, back }: (typeof look.tribute)[number]) => {
     const put = { name: scene.seats[from].name, card: nameOfCard(card) };
@@ -246,7 +246,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         // the partner has no room over the head, but where the winners stand in front
         const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
         // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
-        const before = beside && tight;
+        const before = beside && tight && !prefs.value.lefty;
         const egg = at.eggs[i];
         const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
