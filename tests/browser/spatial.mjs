@@ -1,7 +1,10 @@
 // Exercise the same revisioned calls a Vision Pro sends, without a second engine or a headset.
+import { slot } from '../../scripts/slots.mjs';
 import assert from 'node:assert/strict';
 import playwright from 'playwright-core';
 import { browser, done, open, say } from './player.mjs';
+
+await slot('browser', 4);
 
 const b = process.env.CHROMIUM ? await playwright.chromium.launch({ executablePath: process.env.CHROMIUM }) : await browser();
 try {
