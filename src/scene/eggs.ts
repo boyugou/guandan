@@ -135,9 +135,11 @@ export class Egg {
     const off = Math.atan2(Math.sin(to - this.home), Math.cos(to - this.home));
     this.yaw = ease(this.yaw, this.home + THREE.MathUtils.clamp(off, -1, 1) * 0.72 + Math.sin(s * 0.37) * 0.05, dt, 4.5);
     this.glance = ease(this.glance, THREE.MathUtils.clamp(off, -0.9, 0.9), dt, 9);
-    const lean = felt === 'startled' ? -0.3 : felt === 'bow' ? 0.46 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
+    this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
+    const lean = felt === 'startled' ? -0.3 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
     const roll = mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
-    this.lean = ease(this.lean, lean, dt, 6);
+    // A bow sets the whole angle. Leaning in again at a close finish puts the glasses in the cards.
+    this.lean = ease(this.lean, felt === 'bow' ? 0.35 : lean + this.tight * 0.09, dt, 6);
     this.roll = ease(this.roll, roll, dt, mood === 'glad' ? 18 : 6);
     this.jolt = ease(this.jolt, 0, dt, 5);
     if (mood === 'glad' && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
@@ -161,12 +163,11 @@ export class Egg {
       this.speed = 0;
     }
     this.squash = ease(this.squash, 0, dt, 11);
-    this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
     const shiver = this.tight * Math.max(0, Math.sin(s * 1.27) - 0.45) * Math.sin(s * 31) * 0.045;
     this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
     const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
-    this.body.rotation.set(this.lean + this.tight * 0.09, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;
