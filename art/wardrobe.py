@@ -1220,7 +1220,7 @@ def onion():
         d = np.array([-1, rng.normal() * 0.6, rng.normal() * 0.6])
         t = np.linspace(0, 1, 5)[:, None]
         out.append(tube(np.array([-1.02, 0, 0]) + d * t * 0.34 + rng.normal(size=3) * 0.05 * t ** 2, 0.014, "leaf", 4, tint="#e5dcc0"))
-    return C.by_ear(out, tilt=-20)
+    return C.by_ear(out, tilt=-28)
 
 
 # ---------------------------------------------------------------- the list
@@ -1439,7 +1439,7 @@ def cloth(name, m):
             subprocess.run(["cwebp", "-quiet", "-q", str(q), "-alpha_q", "90", "-m", "6", "-sharp_yuv", src, "-o", os.path.join(MODELS, f"{name}{mark}.webp")], check=True)
 
 
-THIN = {"h15": 0.72, "h16": 0.5, "h13": 0.55, "h9": 0.35, "b12": 0.6, "b15": 0.75, "b16": 0.4, "n2": 0.6, "n5": 0.75, "e1": 0.5, "e2": 0.72, "e3": 0.5, "f4": 0.6, "h11": 0.4}
+THIN = {"h14": 0.5, "h15": 0.72, "h16": 0.5, "h13": 0.55, "h9": 0.35, "b12": 0.6, "b15": 0.75, "b16": 0.4, "n2": 0.6, "n5": 0.75, "e1": 0.5, "e2": 0.72, "e3": 0.5, "f4": 0.6, "h11": 0.4}
 
 
 def models(keys):
@@ -1591,7 +1591,12 @@ def pictures(keys, opt):
             o = built("cracks", "cracks", [C.shell_piece("cracks", 0.012)])
             paint(o, np.ones(len(o.data.vertices)))
             E.world(scene, "symmetrical_garden_02", 0.55, 120)
-            turned([o])
+            # the eyes do not crack
+            eyes = [v for k, v in shell(6).items() if k != "shell"]
+            for e in eyes:
+                e.is_holdout = True
+            bpy.data.objects.remove(next(x for x in bpy.data.objects if x.name.startswith("s6_shell")))
+            turned([o, *eyes])
             keep(key, shoot(key))
             E.world(scene, "symmetrical_garden_02", 0.8, 120)
             continue

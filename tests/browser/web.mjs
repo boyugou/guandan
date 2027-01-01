@@ -47,7 +47,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, view = { width: 844, height: 390 } } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, view = { width: 844, height: 390 } } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct }));
   await context.addInitScript((prefs) => {
@@ -61,7 +61,7 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
       if (o?.at === 'scene') window.scenes.push(o.scene);
       return o;
     };
-  }, { name, face, flat, tempo: 0.05, sound: 0, voice: 0 });
+  }, { name, face, look, flat, tempo: 0.05, sound: 0, voice: 0 });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
@@ -174,8 +174,12 @@ const T = {
     const r = await room();
     say(/#r=[\w-]{22}$/.test(r.link), 'one short link');
     await shot(r.host, 'room-host');
-    const b = await r.join('小丁');
+    const b = await r.join('小丁', { look: 's9h11b9g1' });
     say(true, `in by the link in ${b.took} ms`);
+    // an egg that somebody put together is seen on the other page, part for part
+    const worn = () => r.host.page.evaluate(() => [...document.querySelectorAll('.sitter .egg')].map((e) => [...e.querySelectorAll('img')].filter((x) => x.complete && x.naturalWidth).map((x) => /(\w+)-[\w-]{8}\.webp/.exec(x.src)?.[1] ?? 'inline').join()));
+    await until(async () => (await worn()).some((x) => x.split(',').length === 4), 'the guest in the look they made');
+    say(true, 'a guest sits there in a look of their own');
     await shot(b, 'room-guest');
     await r.join('老魏');
     await until(async () => (await open(b)) && (await open(r.people[2])), 'direct connections');

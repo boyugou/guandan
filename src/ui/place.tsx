@@ -20,8 +20,8 @@ const OVER = ['b', 'f', 'g', 'n', 'h', 'e'] as const;
 /** The pictures of an egg, one over the other. Each of the eight is a single one. */
 export function portrait(who: Dressed, mood?: 'gold' | 'cracked'): string[] {
   const o = outfit(who), set = setOf(who);
-  const all = set >= 0 && mood !== 'gold' ? [egg(set)] : [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
-  return mood === 'cracked' ? [...all, layer('cracked')] : all;
+  if (set >= 0 && !mood) return [egg(set)];
+  return [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...(mood === 'cracked' ? [layer('cracked')] : []), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
 }
 import back from '../assets/back.webp?url';
 export const BACK = `url(${back})`;

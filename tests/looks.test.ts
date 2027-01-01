@@ -2,10 +2,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { change, cleanLook, company, LAST, lookOf, outfit, partsOf, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
+import { RULES } from '../src/engine/engine';
+import type { Settings } from '../src/table/protocol';
 import { parseAsk, parseTell } from '../src/table/parse';
 import { Table } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
+const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', chat: true };
 const KEY = 'k'.repeat(16);
 const hello = (more: object) => parseAsk(JSON.stringify({ do: 'hello', v: 1, key: KEY, name: '甲', face: 1, ...more }));
 const assets = new URL('../src/assets/', import.meta.url);
@@ -46,7 +49,7 @@ test('a look that makes no sense is dropped, and the guest comes in all the same
 });
 
 test('the look of others is checked by the guest too', async () => {
-  const table = new Table(engine, quick, { rules: { ...engine.rules }, clock: 0 } as never, [3, 3, 3, 3], FAST);
+  const table = new Table(engine, quick, SETTINGS, [3, 3, 3, 3], FAST);
   const a = new Guest(table, '甲', true);
   a.say({ do: 'hello', v: 1, key: a.key, name: '甲', face: 7, look: 's9h11b9' });
   const told = { at: 'scene', scene: a.scene } as const;
@@ -64,7 +67,7 @@ test('the look of others is checked by the guest too', async () => {
 
 test('a built egg sits at the table; no robot looks like a person; the look is there after a restart', async () => {
   for (let round = 0; round < 20; round++) {
-    const table = new Table(engine, quick, { rules: {} as never, clock: 0 }, [3, 3, 3, 3], FAST);
+    const table = new Table(engine, quick, SETTINGS, [3, 3, 3, 3], FAST);
     let saved = null as ReturnType<Table['saved']> | null;
     table.onsave = (s) => (saved = s);
     const a = new Guest(table, '甲', true), b = new Guest(table, '乙');
@@ -84,7 +87,7 @@ test('a built egg sits at the table; no robot looks like a person; the look is t
 });
 
 test('two of one look and one name are told apart, two of other looks are not numbered', () => {
-  const table = new Table(engine, quick, { rules: {} as never, clock: 0 }, [3, 3, 3, 3], FAST);
+  const table = new Table(engine, quick, SETTINGS, [3, 3, 3, 3], FAST);
   const a = new Guest(table, '甲', true), b = new Guest(table, '甲', false, 'b'.repeat(16));
   const names = (x: string, y: string) => {
     a.say({ do: 'hello', v: 1, key: a.key, name: '甲', face: 1, look: x });
