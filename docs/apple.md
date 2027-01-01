@@ -88,9 +88,10 @@ On one Mac (Apple silicon, macOS 26.5), with a small page for trying instead of 
 
 With the game itself, the 3D table on the host and one guest in Chrome with the plain picture, the host's side played by a script:
 
-- **A whole round in the Mac app**: 60 frames a second (5% of the seconds below 58; the longest gap 0.4 s), a window of 1180 × 740 at twice the pixels. The table was there after 1.3 s. Resident memory: 0.42 GB in WebKit's GPU process, 0.19 GB in the page's, 0.09 GB in the app's.
-- **A whole round in the iPhone app in the simulator**, 20 seconds of it in the background: 59 frames a second, and the picture was there again at once. The first start took 4.3 s to the table, later ones 1 s. It was still right after 100 s in the background, and after a WebGL context taken away and given back by hand: three.js restores it. The simulator draws with the Mac's GPU, so its speed says nothing about a phone.
-- In the simulator the whole table lies in a shadow with a straight edge, which the Mac does not show. Look for it on a real phone.
+- **A whole round in the Mac app**: 60 frames a second (5% of the seconds below 58; the longest gap 0.4 s), a window of 1180 × 740 at twice the pixels. From opening the app to the first picture: 2.7 to 3 s, of them 0.8 before the page begins. Resident memory: 0.42 GB in WebKit's GPU process, 0.19 GB in the page's, 0.09 GB in the app's.
+- **A whole round in the iPhone app in the simulator**, 20 seconds of it in the background: 59 frames a second, and the picture was there again at once. It was still right after 100 s in the background, and after a WebGL context taken away and given back by hand: three.js restores it. The simulator draws with the Mac's GPU, so its speed says nothing about a phone.
+- **The simulator's graphics are not a phone's.** It answers “in shadow” to every comparison of depths (`sampler2DShadow`), whatever the format, which Chrome and WebKit on the same Mac do not. `compares` in `src/scene/world.ts` finds that out at the start, and the shadows are then compared in the shader, with harder edges. It also takes a second to upload an sRGB picture of 3840 × 4448, for which WebKit on the Mac needs 15 ms.
+- From the icon to the first picture in the simulator, on a busy Mac: 18 s after installing, 9 s later. The first is mostly shaders being compiled, the second mostly that upload. How long a real phone takes is not known.
 
 `node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 

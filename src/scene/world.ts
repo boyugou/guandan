@@ -62,6 +62,49 @@ function planks(): THREE.Object3D {
   return o;
 }
 
+/** Whether this GPU compares depths when it reads them. The iOS simulator answers “in shadow” to everything. */
+function compares(renderer: THREE.WebGLRenderer): boolean {
+  const g = renderer.getContext() as WebGL2RenderingContext;
+  const program = g.createProgram()!;
+  const shaders = [
+    [g.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'],
+    [g.FRAGMENT_SHADER, 'precision highp float; precision highp sampler2DShadow; uniform sampler2DShadow s; out vec4 o; void main() { o = vec4(texture(s, vec3(.5, .5, .25)), texture(s, vec3(.5, .5, .75)), 0., 1.); }'],
+  ].map(([type, source]) => {
+    const s = g.createShader(type as number)!;
+    g.shaderSource(s, `#version 300 es\n${source}`);
+    g.compileShader(s);
+    g.attachShader(program, s);
+    return s;
+  });
+  g.linkProgram(program);
+  const buffers: WebGLFramebuffer[] = [];
+  const target = (format: number, at: number) => {
+    const t = g.createTexture()!;
+    g.bindTexture(g.TEXTURE_2D, t);
+    g.texStorage2D(g.TEXTURE_2D, 1, format, 4, 4);
+    buffers.push(g.createFramebuffer()!);
+    g.bindFramebuffer(g.FRAMEBUFFER, buffers.at(-1)!);
+    g.framebufferTexture2D(g.FRAMEBUFFER, at, g.TEXTURE_2D, t, 0);
+    return t;
+  };
+  const seen = target(g.RGBA8, g.COLOR_ATTACHMENT0);
+  const depth = target(g.DEPTH_COMPONENT24, g.DEPTH_ATTACHMENT);
+  for (const [name, value] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE], [g.TEXTURE_COMPARE_FUNC, g.LEQUAL]]) g.texParameteri(g.TEXTURE_2D, name, value);
+  g.clearBufferfv(g.DEPTH, 0, [0.5]);
+  g.bindFramebuffer(g.FRAMEBUFFER, buffers[0]);
+  g.viewport(0, 0, 4, 4);
+  g.useProgram(program);
+  g.drawArrays(g.TRIANGLES, 0, 3);
+  const px = new Uint8Array(4);
+  g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+  for (const b of buffers) g.deleteFramebuffer(b);
+  for (const t of [seen, depth]) g.deleteTexture(t);
+  for (const s of shaders) g.deleteShader(s);
+  g.deleteProgram(program);
+  renderer.resetState();
+  return px[0] > 200 && px[1] < 50;
+}
+
 export class World {
   readonly group = new THREE.Group();
   readonly sun = new THREE.DirectionalLight();
@@ -75,6 +118,8 @@ export class World {
   tone: THREE.ToneMapping = THREE.NeutralToneMapping;
 
   constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, shadows: number) {
+    // the plain kind compares in the shader, and only its edges are harder
+    if (!compares(renderer)) renderer.shadowMap.type = THREE.BasicShadowMap;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(shadows);
     Object.assign(this.sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 180 });
