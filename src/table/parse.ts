@@ -1,6 +1,7 @@
 // What comes over the line may be anything. Only what is exactly right gets through.
 
 import { Kind, type Seat } from '../engine/engine';
+import { cleanLook } from '../looks';
 import type { Ask, Tell } from './protocol';
 
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
@@ -16,8 +17,9 @@ export function parseAsk(text: string): Ask | null {
   if (typeof a !== 'object' || a === null) return null;
   switch (a.do) {
     case 'hello':
-      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 8)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face }
+      // a face or a look that is new to this table must not keep anybody out
+      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }) }
         : null;
     case 'sit':
       return whole(a.seat, 4) ? { do: 'sit', seat: a.seat as Seat } : null;
@@ -90,7 +92,10 @@ export function parseTell(text: string): Tell | null {
         some(s) && list(s.seats, 4, (x) => some(x) && (x.kind === 'person' || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
         (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
         maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe(isLook)(s.look);
-      return fine ? (t as Tell) : null;
+      if (!fine) return null;
+      // a look that makes no sense is left off, and the seat is still shown
+      for (const x of s.seats as { face: number; look?: unknown }[]) if (x.look !== undefined && !cleanLook(x.look)) delete x.look;
+      return t as Tell;
     }
     case 'hint':
       return list(t.moves, 500, move) && whole(t.turn, 2 ** 31) ? (t as Tell) : null;

@@ -1,0 +1,65 @@
+// What an egg can wear. A look is a short text, `s9h11b9g1`: a letter for the place and a number for what is there, each
+// letter at most once. It travels to other devices, also to older and newer ones: what somebody does not know is left off.
+
+/** Shell, head, what it stands in, glasses, face, neck, and behind the ear. */
+export const SLOTS = ['s', 'h', 'b', 'g', 'f', 'n', 'e'] as const;
+export type Slot = (typeof SLOTS)[number];
+export type Outfit = Record<Slot, number>;
+
+/** The highest number of each. 0 is nothing, but a shell there always is. */
+export const LAST: Outfit = { s: 13, h: 16, b: 16, g: 2, f: 5, n: 6, e: 4 };
+/** The eight players, by their faces. */
+export const SETS = ['s0h1b1g1f1', 's1h2b2', 's2h3b3n1', 's3h4b4', 's4h5b5e1', 's5h6b6', 's6h7b7f2', 's7h8b8'];
+/** Whose voice goes with a shell, as long as nobody chooses another. */
+export const VOICE = [0, 1, 2, 3, 4, 5, 6, 7, 5, 1, 7, 6, 0, 3];
+
+/** A look that came from outside, or undefined. It may have parts that are not known here. */
+export const cleanLook = (x: unknown) => (typeof x === 'string' && x.length <= 48 && /^s\d{1,3}(?:[a-rt-z]\d{1,3}){0,11}$/.test(x) && new Set(x.match(/[a-z]/g)).size === x.match(/[a-z]/g)!.length ? x : undefined);
+
+/** Who carries this face, and what they wear. */
+export interface Dressed { face: number; look?: string }
+export const lookOf = ({ face, look }: Dressed) => look ?? SETS[face % 8];
+
+/** Only what there is here. A shell that is not known becomes that of the face. */
+export function outfit(who: Dressed): Outfit {
+  const out: Outfit = { s: who.face % 8, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0 };
+  for (const [, slot, n] of lookOf(who).matchAll(/([a-z])(\d+)/g)) if (slot in LAST && +n <= LAST[slot as Slot]) out[slot as Slot] = +n;
+  return out;
+}
+export const spell = (o: Outfit) => SLOTS.filter((k) => k === 's' || o[k]).map((k) => k + o[k]).join('');
+/** The parts by the names of their files. */
+export const partsOf = (o: Outfit) => SLOTS.filter((k) => k !== 's' && o[k]).map((k) => k + o[k]);
+
+/** The same egg with something else on. The voice follows the shell until somebody has chosen another. */
+export function change(who: Dressed, slot: Slot, to: number): Dressed {
+  const o = outfit(who);
+  const face = slot === 's' && who.face === VOICE[o.s] ? VOICE[to] : who.face;
+  return tidy({ face, look: spell({ ...o, [slot]: to }) });
+}
+/** One of the eight needs no words. */
+export const tidy = ({ face, look }: Dressed): Dressed => (look === undefined || look === SETS[face] ? { face } : { face, look });
+/** Which of the eight it is, whatever its voice, or -1. */
+export const setOf = (who: Dressed) => SETS.indexOf(spell(outfit(who)));
+
+/** The faces that a robot had better not have beside this person: their voice, and whoever has their shell and hat. */
+export function near(who: Dressed): number[] {
+  return [who.face % 8, ...twin(lookOf(who))];
+}
+const twin = (look: string) => {
+  const o = outfit({ face: 0, look });
+  return SETS.flatMap((set, face) => { const p = outfit({ face, look: set }); return p.s === o.s && p.h === o.h ? [face] : []; });
+};
+
+/** Any egg, but one that somebody could have thought of: always something on the head, now and then a small thing or two. */
+export function surprise(random: () => number = Math.random): Dressed {
+  const any = (slot: Slot) => 1 + Math.floor(random() * LAST[slot]);
+  const s = Math.floor(random() * (LAST.s + 1));
+  const o: Outfit = { s, h: any('h'), b: any('b'), g: 0, f: 0, n: 0, e: 0 };
+  const small = (['g', 'f', 'n', 'e'] as const).map((slot) => ({ slot, by: random() })).sort((a, b) => a.by - b.by);
+  // a painted face has enough on it already
+  for (const { slot } of small.slice(0, Math.floor(random() * 3))) if (!(s === 12 && slot === 'f')) o[slot] = any(slot);
+  return tidy({ face: VOICE[s], look: spell(o) });
+}
+
+/** The four of the front page: one's own egg and three others that do not look like it. */
+export const company = (look: string) => [look, ...[2, 4, 6, 0].filter((face) => !twin(look).includes(face)).slice(0, 3).map((face) => SETS[face])];

@@ -13,7 +13,9 @@ import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { leaves } from './light';
-import { loadEggs, World } from './world';
+import { company, lookOf } from '../looks';
+import { Workshop } from './workshop';
+import { World } from './world';
 
 export type View = 'home' | 'room' | 'table' | 'self';
 interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number; shift?: number }
@@ -135,19 +137,20 @@ export class Stage {
     this.gone.signal.addEventListener('abort', follow);
   }
 
-  static async open(host: HTMLElement, place: string): Promise<Stage> {
+  /** `looks` are those that will be seen first. */
+  static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {
-      const egg = new Egg(eggs);
+      const egg: Egg = new Egg(workshop, () => (workshop.rest(s.eggs.map((e) => e.look)), s.stir(2)));
       s.eggs.push(egg);
       s.scene.add(egg.root);
     }
-    s.dress(0);
+    s.eggs.forEach((e, i) => looks[i] && e.wear(looks[i]));
     host.prepend(s.canvas);
     s.listen();
     s.look(true);
@@ -155,6 +158,13 @@ export class Stage {
     // All shaders at once, before the first picture. The tone mapping is part of them.
     s.renderer.toneMapping = s.world.tone;
     await s.renderer.compileAsync(s.scene, s.camera);
+    workshop.warm = async (o) => {
+      o.traverse((x) => {
+        const m = (x as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        for (const t of [m?.map, m?.normalMap]) if (t) s.renderer.initTexture(t);
+      });
+      await s.renderer.compileAsync(o, s.camera, s.scene);
+    };
     s.renderer.setAnimationLoop((t) => s.frame(t));
     return s;
   }
@@ -459,13 +469,13 @@ export class Stage {
   }
 
   /** One's own egg: on the front page it is the nearest of four who are all different. */
-  dress(face: number) {
+  dress(look: string) {
     const own = this.eggs[0];
-    const other = own.face !== face;
+    const other = own.look !== look;
     if (this.view === 'self') {
-      own.wear(face);
+      own.wear(look);
       if (other) own.hop(0.8), this.stir(2);
-    } else if (this.view === 'home') [face, ...[2, 4, 6, 0].filter((f) => f !== face)].slice(0, 4).forEach((f, i) => this.eggs[i].wear(f));
+    } else if (this.view === 'home') company(look).forEach((l, i) => this.eggs[i].wear(l));
   }
   private seat() {
     if (this.view === 'self') {
@@ -605,10 +615,10 @@ export class Stage {
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
-  setPeople(seats: { face: number; here: boolean }[], me: number) {
+  setPeople(seats: { look: string; here: boolean }[], me: number) {
     seats.forEach((s, i) => {
       const e = this.eggs[(i - me + 4) % 4];
-      e.wear(s.face % 8);
+      e.wear(s.look);
       e.end(null);
       e.mood = s.here ? 'calm' : 'away';
       e.eyesOn.set(0, 3, -4);
@@ -638,7 +648,7 @@ export class Stage {
       const at = rel(s);
       const egg = this.eggs[at];
       const who = scene.seats[s];
-      egg.wear(who.face % 8);
+      egg.wear(lookOf(who));
       const won = look.result && look.result.team === (s & 1);
       let mood: Mood = 'calm';
       if (who.kind === 'person' && !who.here) mood = 'away';
