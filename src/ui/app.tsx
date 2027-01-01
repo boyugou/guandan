@@ -4,11 +4,12 @@ import { each, t } from '../lang';
 import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
+import { coming } from '../arrive';
 import { Button } from './kit';
 import { BACK, Place } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { dressing, leave, prefs, session, sheet } from './state';
+import { dressing, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { Wardrobe } from './wardrobe';
 
@@ -63,8 +64,20 @@ export function App() {
     if (flat) return void (live.value = false);
     let gone = false;
     live.value = null;
+    // where the download stands still for half a minute, one plays in the plain picture rather than not at all
+    let [came, quiet] = [coming(), 0];
+    const watch = setInterval(() => {
+      const now = coming();
+      quiet = now === null || now !== came || document.hidden ? 0 : quiet + 1;
+      came = now;
+      if (quiet < 30) return;
+      clearInterval(watch);
+      gone = true;
+      live.value = false;
+    }, 1000);
     import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place)).then(
       (made) => {
+        clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = () => {
@@ -86,11 +99,13 @@ export function App() {
         live.value = made;
       },
       (e) => {
+        clearInterval(watch);
         console.warn(e);
-        live.value = false;
+        if (!gone) live.value = false;
       },
     );
     return () => {
+      clearInterval(watch);
       gone = true;
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
@@ -109,7 +124,11 @@ export function App() {
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
   useEffect(() => void (on && on.dress(face)), [on, view, face]);
-  useEffect(() => void (on && on.enter(place)), [on, place]);
+  const placed = useRef(place);
+  useEffect(() => {
+    // without a connection one stays where one is
+    if (on) on.enter(place).then(() => (placed.current = place), () => prefs.peek().place === place && prefer({ place: placed.current }));
+  }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (

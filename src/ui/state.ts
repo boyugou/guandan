@@ -118,6 +118,10 @@ export const dressing = signal(false);
 export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
+// another tab has played on, or ended the match: going on from the old one would take that back
+window.addEventListener('storage', (e) => {
+  if ((e.key === 'guandan.table' || e.key === null) && !session.peek()?.table?.game) saved.value = get<Saved>('table');
+});
 
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);

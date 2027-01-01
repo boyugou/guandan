@@ -137,7 +137,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const i = stage.over === null ? -1 : ids.indexOf(stage.over);
         stage.over = ids[i < 0 ? (e.key === 'ArrowLeft' ? ids.length - 1 : 0) : (i + (e.key === 'ArrowLeft' ? ids.length - 1 : 1)) % ids.length] ?? null;
-      } else if (e.key === ' ' && stage.over !== null) touch(stage.over, one);
+      } else if (e.key === ' ' && stage.over !== null && !(e.target as Element).closest?.('button')) touch(stage.over, one);
       else if (e.key === 'Escape') clear();
       else if (!byRank(e.key, one)) return;
       e.preventDefault();
