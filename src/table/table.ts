@@ -1,8 +1,9 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, RULES, type Engine, type Game, type Move, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from '../engine/engine';
 import type { Ask, Level, Scene, Settings, Sitter, Tell } from './protocol';
+import { recalled, settle } from './settings';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -253,8 +254,8 @@ export class Table {
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
-    // rules are fixed while a match goes on
-    this.settings = this.game ? { ...settings, rules: this.settings.rules } : settings;
+    // rules are fixed while a match goes on, and what may be looked up is one of them
+    this.settings = this.game ? { ...settings, rules: this.settings.rules, recall: this.settings.recall } : settings;
     this.onroom();
     this.go();
     this.tell();
@@ -424,7 +425,7 @@ export class Table {
           settings: this.settings,
           me,
           host: p.host,
-          look: this.game && me !== null ? this.game.look(me) : null,
+          look: this.game && me !== null ? recalled(this.game.look(me), this.settings.recall) : null,
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
@@ -451,7 +452,7 @@ export class Table {
   static restore(saved: Saved, engine: Engine, thinker: Thinker, pace: Pace = PACE): Table | null {
     try {
       if (saved.v !== 1 || saved.chairs.length !== 4) return null;
-      const settings: Settings = { clock: saved.settings?.clock ?? 0, rules: { ...RULES, ...saved.settings?.rules } };
+      const settings = settle(saved.settings);
       const t = new Table(engine, thinker, settings, saved.chairs.map((c) => c.robot) as [Level, Level, Level, Level], pace);
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));

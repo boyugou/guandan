@@ -7,6 +7,7 @@ import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
+import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
@@ -158,13 +159,13 @@ export function LiveTable({ scene }: { scene: Scene }) {
     <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
       <div class="scores" aria-label={`打 ${RANKS[look.level]}，我们 ${RANKS[look.levels[us]]}，他们 ${RANKS[look.levels[1 - us]]}`}>{score(us, '我们')}{score((1 - us) as 0 | 1, '他们')}</div>
       <nav class="tools">
-        <IconButton name="past" label="看出过的牌" disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
-        <IconButton name="count" label="记牌器" on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
+        {(over || scene.settings.recall !== 'none') && <IconButton name="past" label="看出过的牌" disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        {look.out && <IconButton name="count" label="记牌器" on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         <IconButton name="talk" label="说句话" class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
         <IconButton name="robot" label="托管" on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
         <IconButton name="gear" label="菜单" onClick={() => (sheet.value = 'settings')} />
       </nav>
-      {prefs.value.counter && !over && <Counter look={look} />}
+      {prefs.value.counter && look.out && !over && <Counter look={look} />}
       {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
         const i = around(seat, look.me);
         const who = scene.seats[seat];
@@ -178,7 +179,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
-              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : '你'}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>张</small></em> : null}
                 {tag && <small>{tag}</small>}
@@ -190,7 +191,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           </div>
         );
       })}
-      {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name}接风`}</p>}
+      {look.relay && look.last === null && !over && <p class="calls" key={played(look)}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name}接风`}</p>}
       {look.anti && !look.log.length && !over && <p class="calls">抗贡</p>}
       <Blast />
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
@@ -203,7 +204,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : acting && look.can === false && !chosen.value.size ? <p>没有牌压得过</p>
             : !over && look.finished.includes(look.me) ? <p>你出完了，看他们打</p>
             : !over && !look.log.length && look.tribute.length ? <p>{look.tribute.map((g) => `${name(g.from)}${g.back ? '还' : '进贡'} ${nameOfCard(g.card)}`).join('，')}{acting && !chosen.value.size ? '。你先出' : ''}</p>
-            : acting && !look.last && look.log.length < 2 && !chosen.value.size ? <p>你先出</p> : null}
+            : acting && !look.last && played(look) < 2 && !chosen.value.size ? <p>你先出</p> : null}
         </div>
       )}
       {/* the same for those who do not see the picture, and for the keyboard */}

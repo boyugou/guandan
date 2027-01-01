@@ -9,10 +9,14 @@ export type Sitter =
   | { kind: 'person'; name: string; face: number; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number };
 
+/** Which played cards may be looked up: all of them, the last trick, or none. */
+export type Recall = 'all' | 'last' | 'none';
+
 export interface Settings {
   rules: Rules;
   /** Seconds for one turn, 0: as long as you like. */
   clock: 0 | 15 | 30 | 60;
+  recall: Recall;
 }
 
 /** Everything a page shows, for one seat. */

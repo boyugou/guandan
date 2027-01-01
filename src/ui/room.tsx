@@ -8,6 +8,7 @@ import type { Level, Scene, Settings } from '../table/protocol';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { DiscButton, live, places } from './live';
+import { t } from '../lang';
 import { canHost, closeRoom, leave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
 
@@ -61,18 +62,20 @@ export function RulesForm({ settings, onChange, fixed }: { settings: Settings; o
       <Choice label="双下" disabled={disabled} value={rules.double} options={[[3, '升 3 级'], [4, '升 4 级']]} onChange={(double) => set({ double })} />
       <Choice label="级牌还贡" disabled={disabled} value={rules.giveLevel} options={[[false, '不可以'], [true, '可以']]} onChange={(giveLevel) => set({ giveLevel })} />
       <Choice label="每手时限" disabled={!onChange} value={settings.clock} options={[[0, '不限'], [60, '60 秒'], [30, '30 秒'], [15, '15 秒']]} onChange={(clock) => onChange?.({ ...settings, clock })} />
+      <Choice label={t('出过的牌')} disabled={disabled} value={settings.recall} options={[['all', t('随时能翻看')], ['last', t('只看上一轮')], ['none', t('不能看')]]} onChange={(recall) => onChange?.({ ...settings, recall })} />
     </div>
   );
 }
 
 /** What differs from the usual rules, in a few words. */
-export function gist({ rules, clock }: Settings): string {
+export function gist({ rules, clock, recall }: Settings): string {
   return [
     ['三次不过 A 退回 2', '一直打 A', '三次不过 A 退回 K'][rules.ace] + (rules.ace !== 1 && rules.streak !== RULES.streak ? '（连续算）' : ''),
     rules.report === 27 ? '张数一直看得到' : `剩 ${rules.report} 张报牌`,
     rules.double !== RULES.double && '双下升 4 级',
     rules.giveLevel && '级牌可以还贡',
     clock ? `每手 ${clock} 秒` : '不限时',
+    recall !== 'all' && (recall === 'last' ? t('出过的牌只能看上一轮') : t('出过的牌不能翻看')),
   ].filter(Boolean).join(' · ');
 }
 

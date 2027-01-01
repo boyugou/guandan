@@ -4,6 +4,7 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { Face } from './card';
+import { played } from '../table/settings';
 import { blast, bubble, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
@@ -131,12 +132,14 @@ export function Levels({ look }: { look: Look }) {
 }
 
 export function Counter({ look }: { look: Look }) {
+  const { out } = look;
+  if (!out) return null;
   const order = [14, 13, look.level, ...[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((r) => r !== look.level)];
   return (
     <div class="counter" aria-label="外面还有的牌">
       {order.map((r) => (
-        <span class={`${look.out[r] === 0 ? 'none' : ''} ${r === look.level ? 'lead' : ''}`}>
-          <small>{r === 14 ? '大' : r === 13 ? '小' : RANKS[r]}</small><b>{look.out[r]}</b>
+        <span class={`${out[r] === 0 ? 'none' : ''} ${r === look.level ? 'lead' : ''}`}>
+          <small>{r === 14 ? '大' : r === 13 ? '小' : RANKS[r]}</small><b>{out[r]}</b>
         </span>
       ))}
     </div>
@@ -184,7 +187,7 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
   const n = Math.min(at.value, look.leads.length - 1);
   const trick = look.log.slice(look.leads[n], look.leads[n + 1]);
   return (
-    <Sheet title={`第 ${n + 1} 轮`} onClose={onClose} class="past">
+    <Sheet title={`第 ${n + 1 + (look.goneTricks ?? 0)} 轮`} onClose={onClose} class="past">
       <ol>
         {trick.map(({ p, m }) => (
           <li>
@@ -406,10 +409,10 @@ export function Table({ scene }: { scene: Scene }) {
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''}`} style={{ '--hand': `${m.high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts') || clear()}>
       <Levels look={look} />
-      {prefs.value.counter && !over && <Counter look={look} />}
+      {prefs.value.counter && look.out && !over && <Counter look={look} />}
       <nav class="tools">
-        <IconButton name="past" label="看出过的牌" disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
-        <IconButton name="count" label="记牌器" on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
+        {(over || scene.settings.recall !== 'none') && <IconButton name="past" label="看出过的牌" disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        {look.out && <IconButton name="count" label="记牌器" on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         <IconButton name="robot" label="托管" on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
         <IconButton name="gear" label="菜单" onClick={() => (sheet.value = 'settings')} />
       </nav>
@@ -417,7 +420,7 @@ export function Table({ scene }: { scene: Scene }) {
       {seats.map((s) => <Spot key={s} look={look} seat={s} />)}
       <Tribute scene={scene} look={look} />
       <Blast />
-      {look.relay && look.last === null && !over && <p class="relay" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name} 接风`}</p>}
+      {look.relay && look.last === null && !over && <p class="relay" key={played(look)}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name} 接风`}</p>}
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}

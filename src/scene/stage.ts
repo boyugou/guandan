@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import type { Scene } from '../table/protocol';
+import { played } from '../table/settings';
 import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
@@ -587,7 +588,9 @@ export class Stage {
       this.eggs[0].root.visible = over;
       if (over) this.eggs[0].sit(-10, 9.5, SIZE);
     }
-    const begin = look.leads.at(-1) ?? 0;
+    // plays are counted from the beginning of the round, whether or not all of them are still told
+    const gone = look.gone ?? 0;
+    const begin = gone + (look.leads.at(-1) ?? 0);
 
     // who is who, and in which mood
     for (const s of [0, 1, 2, 3]) {
@@ -614,11 +617,11 @@ export class Stage {
     }
 
     // what lies there from earlier tricks goes away
-    for (const [at, spot] of this.spots) if (spot.i < begin && (look.last !== null || look.log.length > begin)) this.discard(spot.cards), this.spots.delete(at);
+    for (const [at, spot] of this.spots) if (spot.i < begin && (look.last !== null || played(look) > begin)) this.discard(spot.cards), this.spots.delete(at);
 
     // what has been played since
-    const from = fresh ? begin : (before?.log.length ?? 0);
-    look.log.slice(from).forEach(({ p, m }, k) => {
+    const from = fresh ? begin : Math.max(gone, before ? played(before) : 0);
+    look.log.slice(from - gone).forEach(({ p, m }, k) => {
       const i = from + k;
       const at = rel(p);
       const old = this.spots.get(at);
@@ -627,7 +630,6 @@ export class Stage {
         if (at && !fresh) this.eggs[at].shake(1);
         return;
       }
-      if (i < begin && look.last === null && i < (look.leads.at(-1) ?? 0) && !fresh && k + 1 < look.log.length - from && false) return;
       const order = spread(m, look.level);
       const strong = bomb(m);
       const cards = order.map((t, n) => {
@@ -679,7 +681,7 @@ export class Stage {
           c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 });
           return c;
         });
-        this.spots.set(at, { i: look.log.length, cards });
+        this.spots.set(at, { i: played(look), cards });
       }
     }
     for (const c of this.orphans) c.fade = 0.2;

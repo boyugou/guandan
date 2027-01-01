@@ -4,6 +4,7 @@ import { signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
 import type { Scene } from '../table/protocol';
+import { since } from '../table/settings';
 import { live } from './live';
 import { prefs } from './state';
 import { around, FACES, isBomb, PHRASES, team } from './words';
@@ -61,7 +62,7 @@ export function react(before: Scene | null, now: Scene) {
     play('deal');
     bubbles.value = {};
   }
-  for (const { p, m } of fresh ? [] : b.log.slice(a!.log.length)) {
+  for (const { p, m } of fresh ? [] : since(a!, b)) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
     if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });
