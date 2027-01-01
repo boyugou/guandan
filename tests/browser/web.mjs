@@ -425,7 +425,13 @@ const T = {
     await shot(c, 'voice-guest');
     await press(c, '不听小丁');
     say(/off/.test(await ear(c, '小丁')) && !/off/.test(await ear(r.host, '小丁')), 'muted for one, still heard by the other');
+    // An update can reload the listener's page in the middle of a hand.
+    const muted = () => c.page.evaluate(() => window.voices.find((a) => a.srcObject?.active)?.muted);
+    await c.page.reload();
+    await until(async () => (await ear(c, '小丁')) && (await muted()) !== undefined, 'the same speaker after rejoining');
+    say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
     await press(c, '听小丁');
+    say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
     await press(c, '开话筒');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
