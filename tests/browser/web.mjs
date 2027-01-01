@@ -531,16 +531,43 @@ const T = {
   },
   /** No voice where there can be none, and then it is said why. */
   async mute() {
-    const r = await room({ direct: false });
+    const loud = await browser('chromium', ...BEEP);
+    const r = await room({ direct: false, at: loud });
     const b = await r.join('小丁');
+    const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
     for (const p of [r.host, b]) {
       await press(p, '开话筒');
-      await sees(p, '还没和朋友直接连上');
+      await sees(p, '正在和朋友直接连线');
       await pause(300);
-      await readable(p, '还没和朋友直接连上');
+      await readable(p, '正在和朋友直接连线');
     }
-    await shot(b, 'voice-far');
+    await shot(b, 'voice-soon');
+    await press(r.host, '再点一下就不开了');
+    say(/off/.test(await mic(r.host)), 'who presses again does not wait any longer');
+    await sees(b, '没能和朋友直接连上', 40_000);
+    await pause(300);
+    await readable(b, '没能和朋友直接连上');
+    say(/off/.test(await mic(b)), 'and where no direct connection comes it is said, and the microphone is closed');
+    await shot(b, 'voice-never');
     await r.close();
+    // pressed before the direct connection is there, which takes its time
+    const early = await room({ at: loud });
+    await early.host.page.evaluate(() => {
+      const real = RTCPeerConnection.prototype.setRemoteDescription;
+      RTCPeerConnection.prototype.setRemoteDescription = async function (...a) {
+        await new Promise((ok) => setTimeout(ok, 4000));
+        return real.apply(this, a);
+      };
+    });
+    const d = await early.join('小丁');
+    await press(d, '开话筒');
+    await until(async () => /waiting/.test(await mic(d)), 'the microphone waits');
+    say(!(await open(d)) && !(await early.host.page.evaluate(() => document.querySelector('.ear'))), 'while it waits nobody hears anything');
+    await until(async () => /on/.test(await mic(d)) && !/waiting/.test(await mic(d)), 'the microphone turns on by itself');
+    await until(() => early.host.page.evaluate(() => !!document.querySelector('.ear.loud')), 'the host hears it');
+    say(true, 'pressed too early it turns on by itself when the connection is there');
+    await early.close();
+    await loud.close();
     const q = await room();
     const c = await q.join('小丁');
     await until(() => open(c), 'directly');

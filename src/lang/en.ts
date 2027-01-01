@@ -116,6 +116,8 @@ export const en: Words = {
   '声音从{name}那台出来，点一下换成这台': 'The sound comes from {name}’s device. Tap to use this one',
   '现在声音从{name}那台出来。': 'The sound comes from {name}’s device now.', '现在声音从这台出来。': 'The sound comes from this device now.',
   '没找到话筒，或者别的程序占着它。': 'No microphone found, or another app is using it.',
+  '正在和朋友直接连线，一通话筒就自己打开。': 'Connecting to your friends. Your mic turns on as soon as it’s ready.', '正在连线，再点一下就不开了': 'Connecting. Tap again to cancel',
+  '没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。': 'No direct connection to your friends, so your mic is off. Keep playing, and try again later.',
   '还没和朋友直接连上，话传不过去。牌照常打。': 'No direct connection to your friends yet, so they can’t hear you. You can keep playing.',
   '先自己玩': 'Play alone for now',
   '请朋友进来': 'Invite friends', '进房间的二维码': 'QR code to join the room',

@@ -8,11 +8,11 @@ import type { Direct } from './direct';
 import type { Door } from './link';
 import type { WebRoom, WebWay } from './web';
 
-/** What one's own microphone is doing. */
-export type Mic = 'off' | 'asking' | 'on';
-/** Why nobody hears one: not allowed, no microphone, no direct connection, or the app, which
- * hears and passes on but has no microphone of its own yet. */
-export type Trouble = 'refused' | 'missing' | 'far' | 'app';
+/** What one's own microphone is doing. Waiting: it may be used, but there is no direct connection yet to speak over. */
+export type Mic = 'off' | 'asking' | 'waiting' | 'on';
+/** Why nobody hears one: not allowed, no microphone, the direct connection has broken, is still being made, or has not
+ * come about, or the app, which hears and passes on but has no microphone of its own yet. */
+export type Trouble = 'refused' | 'missing' | 'far' | 'soon' | 'never' | 'app';
 /** Where the voices come from and go to, for the two kinds of devices. */
 interface Side {
   /** One's own microphone has opened or closed. */
@@ -33,6 +33,8 @@ export const canTalk = () => typeof RTCPeerConnection === 'function' && (inApp()
 const LOUD = 0.02;
 /** ms that somebody counts as speaking between two words. */
 const PAUSE = 450;
+/** ms that an open microphone waits for the direct connection: one try of pair.ts, and a little more. */
+const WAIT = 30_000;
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -54,6 +56,8 @@ export class Voice {
   private stream: MediaStream | null = null;
   private meter: { ctx: AudioContext; node: AnalyserNode } | null = null;
   private asked = 0;
+  /** When waiting comes to an end. */
+  private until = 0;
   private own = 0;
   private readonly watch = setInterval(() => this.listen(), 120);
   private readonly stop: () => void;
@@ -67,7 +71,7 @@ export class Voice {
     const sorts = effect(() => {
       const session = (navigator as { audioSession?: { type: string } }).audioSession;
       // an iPhone keeps quiet, or records nothing, unless it knows what the page is about
-      if (session) session.type = this.mic.value === 'on' || this.mic.value === 'asking' ? 'play-and-record' : this.open.value.size ? 'playback' : 'ambient';
+      if (session) session.type = this.mic.value !== 'off' ? 'play-and-record' : this.open.value.size ? 'playback' : 'ambient';
     });
     this.stop = () => (mutes(), sorts());
     addEventListener('pointerup', this.wake);
@@ -80,9 +84,9 @@ export class Voice {
   /** Only ever at the wish of the person who sits there. */
   async toggle() {
     if (this.mic.value === 'asking') return;
-    if (this.mic.value === 'on') return this.hush();
+    // whoever presses again does not want to wait any longer
+    if (this.mic.value !== 'off') return this.hush();
     if (inApp()) return this.fail('app');
-    if (!this.side.ready()) return this.fail('far');
     this.side.take?.();
     const no = ++this.asked;
     this.trouble.value = null;
@@ -105,6 +109,17 @@ export class Voice {
       new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }).connect(node);
       this.meter = { ctx, node };
     } catch { /* then one does not see oneself speak */ }
+    if (this.side.ready()) return this.speak();
+    // A browser opens a microphone only for a tap, so it is open from now on. Nothing leads anywhere from it, and it is mute.
+    track.enabled = false;
+    this.until = performance.now() + WAIT;
+    this.mic.value = 'waiting';
+    this.fail('soon');
+  }
+  private speak() {
+    const [track] = this.stream!.getAudioTracks();
+    track.enabled = true;
+    this.trouble.value = null;
     this.mic.value = 'on';
     this.side.mine(track);
   }
@@ -153,7 +168,11 @@ export class Voice {
   private listen() {
     const now = performance.now();
     const loud = new Set<number>();
-    const lost = !!this.stream && !this.side.ready();
+    if (this.mic.value === 'waiting') {
+      if (this.side.ready()) this.speak();
+      else if (now > this.until) this.hush(), this.fail('never');
+    }
+    const lost = this.mic.value === 'on' && !this.side.ready();
     if (lost && !this.lost.value) this.fail('far');
     this.lost.value = lost;
     for (const [seat, e] of this.ears) {
