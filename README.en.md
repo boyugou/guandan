@@ -10,7 +10,7 @@ Four players, two decks, from the 2 to the ace. Play three robots on your own, o
 
 A room opened in the browser works over any network. The devices find each other through a few public relays, which see network addresses but not the cards: see [docs/online.md](docs/online.md).
 
-No account, no ads, and nothing is collected: see [Privacy](PRIVACY.en.md).
+No account or ads. Games are saved locally. Online invitations use third-party connection services. See [Privacy](PRIVACY.en.md).
 
 ## Rules
 
