@@ -2,8 +2,9 @@
 
 import { signal, type Signal } from '@preact/signals';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
-import { parseAsk } from '../table/parse';
+import { parseAsk, parseTell } from '../table/parse';
 import type { Table } from '../table/table';
+import type { Trouble, WebRoom, WebWay } from './web';
 
 export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed';
 
@@ -16,6 +17,8 @@ export interface Link {
   onhint: (moves: Extract<Tell, { at: 'hint' }>['moves'], turn: number) => void;
   onsay: (seat: number, what: number) => void;
   onno: (why: 'turn' | 'move') => void;
+  /** Why it takes so long to get in, for a room on the web. */
+  trouble?: Signal<Trouble>;
   close(): void;
 }
 
@@ -54,9 +57,11 @@ export function near(table: Table, me: Me): Link {
   return link;
 }
 
-/** Looks for the table again whenever the line breaks, until told to stop. */
-export function far(url: string, me: Me): Link {
-  let socket: WebSocket | null = null;
+/** Looks for the table again whenever the line breaks, until told to stop: at an address of the local network, or over the web. */
+export function far(where: string | WebWay, me: Me): Link {
+  interface Line { readonly readyState: number; send(text: string): void; close(): void; onopen: unknown; onmessage: unknown; onclose: unknown }
+  const local = typeof where === 'string';
+  let socket: Line | null = null;
   let over = false;
   let tries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -65,7 +70,8 @@ export function far(url: string, me: Me): Link {
     ...blank(),
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
     meet(now) {
-      me = now;
+      // in a room on the web one goes by another key (nameAt)
+      me = { ...now, key: me.key };
       if (link.state.value === 'open') link.ask({ do: 'hello', v: 1, ...me });
     },
     close() {
@@ -75,14 +81,17 @@ export function far(url: string, me: Me): Link {
       removeEventListener('online', again);
       document.removeEventListener('visibilitychange', again);
       socket?.close();
+      if (!local) where.close();
     },
+    ...(!local && { trouble: where.trouble }),
   };
   const hear = hearer(link);
   function dial() {
     if (over) return;
     clearTimeout(timer);
-    const s = (socket = new WebSocket(url));
-    const late = setTimeout(() => s.close(), 5000);
+    const s: Line = (socket = local ? new WebSocket(where) : where.dial());
+    // a line over the web goes on knocking by itself
+    const late = local ? setTimeout(() => s.close(), 5000) : undefined;
     s.onopen = () => {
       clearTimeout(late);
       tries = 0;
@@ -91,9 +100,10 @@ export function far(url: string, me: Me): Link {
       // what was said last may have been lost with the old line
       link.onno('turn');
     };
-    s.onmessage = (e) => {
+    s.onmessage = (e: { data: string }) => {
       heard = Date.now();
-      if (s === socket && !over) hear(JSON.parse(e.data));
+      const t = s === socket && !over && parseTell(e.data);
+      if (t) hear(t);
     };
     s.onclose = () => {
       clearTimeout(late);
@@ -104,7 +114,7 @@ export function far(url: string, me: Me): Link {
   }
   /** A phone that wakes up may hold a line that is long dead. */
   function again() {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible' || (!local && socket?.readyState === 0)) return;
     if (socket?.readyState !== WebSocket.OPEN || Date.now() - heard > 4 * BEAT) anew();
   }
   function anew() {
@@ -121,49 +131,76 @@ export function far(url: string, me: Me): Link {
   return link;
 }
 
-/** Lets guests from the network in. */
+/** Lets guests in, from the local network, from the web, or from both. */
 export class Door {
   readonly links = signal<string[]>([]);
-  private guests = new Map<number, (ask: Ask | null) => void>();
+  /** The room on the web, if there is one. */
+  readonly web = signal<WebRoom | null>(null);
+  private readonly lans: { lan: Lan; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null }> }[] = [];
+  /** A guest sits, moves or goes. */
+  onseats: () => void = () => {};
   private readonly beat = setInterval(() => {
-    for (const id of this.guests.keys()) this.lan.send(id, '{"at":"here"}');
+    for (const { lan, guests } of this.lans) for (const id of guests.keys()) lan.send(id, '{"at":"here"}');
   }, BEAT);
-  private constructor(private readonly lan: Lan, private readonly table: () => Table | null) {}
+  private constructor(private readonly table: () => Table | null) {}
 
   static async open(lan: Lan, table: () => Table | null): Promise<Door> {
-    const door = new Door(lan, table);
-    lan.onguest = (guest, event, text) => door.guest(guest, event, text);
-    lan.onlinks = (links) => (door.links.value = links);
+    const door = new Door(table);
     try {
-      door.links.value = (await lan.open()).links;
+      await door.also(lan);
     } catch (e) {
       clearInterval(door.beat);
       throw e;
     }
     return door;
   }
+  /** One more way in. */
+  async also(lan: Lan) {
+    const way = { lan, links: [] as string[], guests: new Map() };
+    const tell = (links: string[]) => {
+      way.links = links;
+      this.links.value = this.lans.flatMap((l) => l.links);
+    };
+    lan.onguest = (guest, event, text) => this.guest(way, guest, event, text);
+    lan.onlinks = tell;
+    const { links } = await lan.open();
+    this.lans.push(way);
+    tell(links);
+  }
 
-  private guest(id: number, event: 'open' | 'text' | 'gone', text?: string) {
+  private guest({ lan, guests }: Door['lans'][number], id: number, event: 'open' | 'text' | 'gone', text?: string) {
     if (event === 'open') {
       const table = this.table();
-      if (!table) return this.lan.drop(id);
-      this.guests.set(
-        id,
-        table.enter((t) => this.lan.send(id, JSON.stringify(t))),
-      );
+      if (!table) return lan.drop(id);
+      const guest = { say: (_: Ask | null) => {}, seat: null as number | null };
+      guests.set(id, guest);
+      guest.say = table.enter((t) => {
+        lan.send(id, JSON.stringify(t));
+        const seat = t.at === 'scene' ? t.scene.me : t.at === 'no' && t.why === 'closed' ? null : guest.seat;
+        if (seat === guest.seat) return;
+        guest.seat = seat;
+        this.onseats();
+      });
     } else if (event === 'gone') {
-      this.guests.get(id)?.(null);
-      this.guests.delete(id);
+      guests.get(id)?.say(null);
+      if (guests.delete(id)) this.onseats();
     } else {
       const ask = parseAsk(text ?? '');
-      if (ask) this.guests.get(id)?.(ask);
+      if (ask) guests.get(id)?.say(ask);
     }
+  }
+  /** Who of the web guests sits where. */
+  seats(): Map<number, number> {
+    const web = this.lans.find((l) => l.lan === this.web.peek());
+    return new Map([...(web?.guests ?? [])].flatMap(([id, g]) => (g.seat === null ? [] : [[id, g.seat]])));
   }
   close() {
     clearInterval(this.beat);
-    for (const say of this.guests.values()) say(null);
-    this.guests.clear();
+    for (const { lan, guests } of this.lans) {
+      for (const g of guests.values()) g.say(null);
+      guests.clear();
+      lan.close();
+    }
     this.links.value = [];
-    this.lan.close();
   }
 }

@@ -1,53 +1,18 @@
 // Before the match: who sits where, how strong the robots are, by which rules, and how friends get in.
 
 import { useSignal } from '@preact/signals';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { RULES, type Seat } from '../engine/engine';
-import { qr } from '../net/qr';
 import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene, type Settings } from '../table/protocol';
+import { Invitation } from './invite';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { DiscButton, live, places } from './live';
-import { canHost, closeRoom, dressing, leave, openRoom, roomFailed, session, sheet } from './state';
+import { canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
-
-function Code({ text }: { text: string }) {
-  const { n, path } = useMemo(() => {
-    const m = qr(text);
-    return { n: m.length, path: m.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('') };
-  }, [text]);
-  return <svg class="code" viewBox={`-3 -3 ${n + 6} ${n + 6}`} role="img" aria-label={t('进房间的二维码')} shape-rendering="crispEdges"><rect x="-3" y="-3" width={n + 6} height={n + 6} rx="2" fill="#fdf9ee" /><path d={path} fill="#1d2321" /></svg>;
-}
-
-export function Invitation() {
-  const { door } = session.value!;
-  const at = useSignal(0);
-  const copied = useSignal(false);
-  if (!door) return null;
-  const links = door.links.value;
-  if (!links.length) return <p class="lost-net">{t('没有连上网络。先连 Wi-Fi，或者打开个人热点。')}</p>;
-  const link = `${links[at.value % links.length]}#join`;
-  return (
-    <div class="invitation">
-      <Code text={link} />
-      <div>
-        <p>{t('连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。')}</p>
-        <button type="button" class="link" onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(link);
-            copied.value = true;
-            setTimeout(() => (copied.value = false), 1500);
-          } catch { /* it can still be read aloud */ }
-        }}><b>{link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}</b><small>{copied.value ? t('复制好了') : t('点一下复制')}</small></button>
-        {links.length > 1 && <Button kind="quiet" onClick={() => at.value++}>{t('扫了进不来？换个地址')}</Button>}
-      </div>
-    </div>
-  );
-}
-export const RoomSheet = ({ onClose }: { onClose: () => void }) => <Sheet title={t('请朋友进来')} onClose={onClose}><Invitation /></Sheet>;
 
 export function RulesForm({ settings, onChange, fixed }: { settings: Settings; onChange?: (s: Settings) => void; fixed?: boolean }) {
   const { rules } = settings;
@@ -158,24 +123,25 @@ export function Room({ scene }: { scene: Scene }) {
       <aside>
         {door ? <Invitation /> : table && canHost() ? (
           <div class="offer">
-            <p>{t('朋友就在旁边？开个房间，他们用手机浏览器就能进来，不用装东西。')}</p>
+            <p>{t('开个房间，朋友用浏览器就能进来，不用装东西。')}</p>
             <Button disabled={opening.value} onClick={async () => {
               opening.value = true;
               await openRoom();
               opening.value = false;
             }}>{t('开房间')}</Button>
-            {roomFailed.value && <p class="lost-net">{t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。')}</p>}
+            {roomFailed.value && <p class="lost-net">{failed()}</p>}
           </div>
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
         ) : <p class="offer">{t('等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。')}</p>}
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
-        {table && real && (
-          <DiscButton class="begin" label={people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')} onClick={() => table.begin()} />
-        )}
         {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
       </aside>
+      {/* not inside: its place is counted from the edge of the page */}
+      {table && real && (
+        <DiscButton class="begin" label={people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')} onClick={() => table.begin()} />
+      )}
       {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
       {rules.value && <Sheet title={t('规矩')} onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}
     </main>

@@ -1,0 +1,226 @@
+// A small MQTT 3.1.1 client over WebSocket, as much of it as a room needs: subscribe, publish without receipts, a last
+// will. `Hub` holds lines to several brokers at once, so that it does not matter when one of them is gone.
+// https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
+
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+/**
+ * Public brokers that answered when they were tried (docs/online.md), of three operators. They are meant for trying
+ * things out and promise nothing: that is why there are several, why all that they see is noise to them, and why the
+ * game leaves them as soon as two devices have found each other.
+ */
+export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+
+/** Seconds after which the broker takes a silent client for dead; we say something twice as often. */
+const ALIVE = 20;
+const PATIENCE = 15_000;
+const LARGEST = 2 ** 17;
+
+const utf8 = new TextEncoder();
+const text = (s: string): number[] => {
+  const b = utf8.encode(s);
+  return [b.length >> 8, b.length & 255, ...b];
+};
+export function packet(head: number, start: number[], rest: Uint8Array = new Uint8Array()): Bytes {
+  const size: number[] = [];
+  let n = start.length + rest.length;
+  do {
+    size.push((n & 127) | (n > 127 ? 128 : 0));
+    n >>= 7;
+  } while (n);
+  const out = new Uint8Array(1 + size.length + start.length + rest.length);
+  out.set([head, ...size, ...start]);
+  out.set(rest, 1 + size.length + start.length);
+  return out;
+}
+
+/** Cuts what comes, in pieces of any size, into packets. Throws if it cannot be MQTT. */
+export class Cutter {
+  private left: Bytes = new Uint8Array();
+  *feed(more: Uint8Array): Generator<[head: number, body: Bytes]> {
+    const all = new Uint8Array(this.left.length + more.length);
+    all.set(this.left);
+    all.set(more, this.left.length);
+    let at = 0;
+    for (;;) {
+      let [size, unit, i] = [0, 1, at + 1];
+      for (; ; i++, unit *= 128) {
+        if (i >= all.length) return void (this.left = all.slice(at));
+        size += (all[i] & 127) * unit;
+        if (all[i] < 128) break;
+        if (unit > 128 ** 2) throw new Error('not MQTT');
+      }
+      if (size > LARGEST) throw new Error('too long');
+      if (i + 1 + size > all.length) return void (this.left = all.slice(at));
+      yield [all[at], all.slice(i + 1, i + 1 + size)];
+      at = i + 1 + size;
+    }
+  }
+}
+
+export interface Will { topic: string; body: Bytes }
+
+export class Broker {
+  up = false;
+  private socket: WebSocket | null = null;
+  private over = false;
+  private tries = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private late: ReturnType<typeof setTimeout> | undefined;
+  private heard = 0;
+  private readonly pulse = setInterval(() => this.beat(), (ALIVE * 1000) / 2);
+
+  constructor(
+    readonly url: string,
+    private readonly topics: () => Iterable<string>,
+    private readonly will: Will | null,
+    private readonly hub: Pick<Hub, 'change' | 'hear'>,
+  ) {
+    this.dial();
+  }
+
+  private dial() {
+    clearTimeout(this.timer);
+    clearTimeout(this.late);
+    let s: WebSocket;
+    try {
+      s = this.socket = new WebSocket(this.url, 'mqtt');
+    } catch {
+      return this.again();
+    }
+    s.binaryType = 'arraybuffer';
+    const cutter = new Cutter();
+    this.late = setTimeout(() => this.again(), PATIENCE);
+    s.onopen = () => {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
+      const start = [...text('MQTT'), 4, this.will ? 6 : 2, 0, ALIVE, ...text(id)];
+      if (this.will) start.push(...text(this.will.topic), this.will.body.length >> 8, this.will.body.length & 255);
+      s.send(packet(0x10, start, this.will?.body));
+    };
+    s.onmessage = (e) => {
+      if (s !== this.socket || !(e.data instanceof ArrayBuffer)) return;
+      this.heard = Date.now();
+      try {
+        for (const [head, body] of cutter.feed(new Uint8Array(e.data))) this.take(head, body);
+      } catch {
+        this.again();
+      }
+    };
+    s.onclose = s.onerror = () => s === this.socket && this.again();
+  }
+
+  private take(head: number, body: Bytes) {
+    const kind = head >> 4;
+    if (kind === 2) {
+      if (body[1] !== 0) return this.again();
+      this.subscribe(this.topics());
+    } else if (kind === 9 && !this.up) {
+      clearTimeout(this.late);
+      this.up = true;
+      this.tries = 0;
+      this.hub.change();
+    } else if (kind === 3) {
+      const size = (body[0] << 8) | body[1];
+      // nothing was asked for that comes with a receipt
+      if (head & 6 || body.length < 2 + size) return;
+      this.hub.hear(new TextDecoder().decode(body.subarray(2, 2 + size)), body.slice(2 + size), this);
+    }
+  }
+
+  private put(bytes: Bytes) {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes);
+  }
+  subscribe(topics: Iterable<string>) {
+    const all = [...topics];
+    if (all.length) this.put(packet(0x82, [0, 1, ...all.flatMap((t) => [...text(t), 0])]));
+  }
+  unsubscribe(topic: string) {
+    if (this.up) this.put(packet(0xa2, [0, 2, ...text(topic)]));
+  }
+  publish(topic: string, body: Uint8Array) {
+    if (this.up) this.put(packet(0x30, text(topic), body));
+  }
+
+  private beat() {
+    if (!this.up) return;
+    if (Date.now() - this.heard > ALIVE * 1500) return this.again();
+    this.put(packet(0xc0, []));
+  }
+  /** The device was asleep, or is on another network: the line may be dead without having said so. */
+  check() {
+    if (this.over) return;
+    if (!this.up) {
+      this.tries = 0;
+      return this.dial();
+    }
+    const [s, asked] = [this.socket, Date.now()];
+    this.put(packet(0xc0, []));
+    setTimeout(() => s === this.socket && this.heard < asked && this.again(true), 2500);
+  }
+
+  private again(now = false) {
+    clearTimeout(this.late);
+    clearTimeout(this.timer);
+    const [old, was] = [this.socket, this.up];
+    this.socket = null;
+    this.up = false;
+    if (old) {
+      old.onopen = old.onmessage = old.onclose = old.onerror = null;
+      old.close();
+    }
+    if (was) this.hub.change();
+    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : Math.min(30_000, 800 * 2 ** this.tries++));
+  }
+  /** Takes its leave, so that the last will is not read out. */
+  close() {
+    this.over = true;
+    clearInterval(this.pulse);
+    if (this.up) this.put(packet(0xe0, []));
+    this.again();
+  }
+}
+
+export class Hub {
+  /** Something has come, on a topic that was subscribed to. */
+  onhear: (topic: string, body: Bytes, from: Broker) => void = () => {};
+  /** A broker has come or gone. */
+  onchange: () => void = () => {};
+  private readonly topics: Set<string>;
+  private readonly brokers: Broker[];
+  private readonly wake = () => document.visibilityState === 'visible' && this.brokers.forEach((b) => b.check());
+
+  constructor(topics: string[], will: Will | null = null, urls = BROKERS) {
+    this.topics = new Set(topics);
+    this.brokers = urls.map((url) => new Broker(url, () => this.topics, will, this));
+    addEventListener('online', this.wake);
+    document.addEventListener('visibilitychange', this.wake);
+  }
+  get up() {
+    return this.brokers.filter((b) => b.up).length;
+  }
+  change() {
+    this.onchange();
+  }
+  hear(topic: string, body: Bytes, from: Broker) {
+    if (this.topics.has(topic)) this.onhear(topic, body, from);
+  }
+  subscribe(topic: string) {
+    this.topics.add(topic);
+    for (const b of this.brokers) if (b.up) b.subscribe([topic]);
+  }
+  unsubscribe(topic: string) {
+    this.topics.delete(topic);
+    for (const b of this.brokers) b.unsubscribe(topic);
+  }
+  /** Over one broker if it is there, or else over all. */
+  publish(topic: string, body: Uint8Array, over: Broker | null = null) {
+    if (over?.up) over.publish(topic, body);
+    else for (const b of this.brokers) b.publish(topic, body);
+  }
+  close() {
+    removeEventListener('online', this.wake);
+    document.removeEventListener('visibilitychange', this.wake);
+    this.onhear = this.onchange = () => {};
+    for (const b of this.brokers) b.close();
+  }
+}

@@ -5,7 +5,10 @@ import { act, browser, done, locale, open, say } from './player.mjs';
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const faults = [];
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844]]) {
+const SIZES = [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844]];
+// three at a time
+const next = async () => { for (let size; (size = SIZES.shift()); ) await look(...size); };
+async function look(width, height) {
   const page = await open(b, url, { viewport: { width, height } });
   const size = `${width}x${height}`;
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), say(text));
@@ -69,6 +72,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [
   await page.close();
   console.log(size);
 }
+await Promise.all([next(), next(), next()]);
 await b.close();
 if (faults.length) throw new Error(faults.join('\n'));
 done('panels');
