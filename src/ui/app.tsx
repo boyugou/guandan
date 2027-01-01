@@ -167,7 +167,7 @@ export function App() {
   useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
