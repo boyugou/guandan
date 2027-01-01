@@ -155,7 +155,7 @@ fn check(net: &FastNet, deals: u64, level: usize, budget: f64, seed: u64) {
             let moves = g.legal_moves();
             let m = moves[choose(Some(net), &g, l, QUICK, dice.next_u64())].clone();
             if g.current == me && moves.len() > 1 {
-                // the same steps as src/practice/review.ts
+                // the same steps as src/practice/review.ts, which then asks for more: half a level, and three standard errors
                 let mut s = [0f64; 4];
                 let mut best = None;
                 let mut glance = false;
