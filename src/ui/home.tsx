@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
 import { cleanName } from '../table/table';
-import { CELL } from '../scene/card';
+import { CELL } from '../scene/cells';
 import { arrived } from '../table/thinker';
 import { Button, IconButton } from './kit';
 import { live } from './live';
+import { Poster } from './plain';
 import { callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
@@ -67,7 +68,7 @@ export function Home() {
   }
   return (
     <main class="home">
-      <h1 class="sr">{t('掼蛋')}</h1>
+      <Poster />
       <div class="ways">
         <NameField />
         {s && <Button kind="main" onClick={goOn}>{t('接着上回打')}</Button>}
@@ -89,7 +90,7 @@ export function Guest() {
   };
   return (
     <main class="home guest">
-      <h1 class="sr">{t('掼蛋')}</h1>
+      {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
       <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
   );

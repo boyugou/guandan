@@ -2,6 +2,7 @@ import type { ComponentProps } from 'preact';
 import type { Card } from '../engine/engine';
 import { each, jokers, say, t, zh } from '../lang';
 import { RANKS } from './words';
+import court from '../assets/plain/court.webp?url';
 
 const PATHS = [
   'M50 6C38 28 10 40 10 62c0 14 11 23 23 23 6 0 10-2 13-6-1 8-4 13-9 17h26c-5-4-8-9-9-17 3 4 7 6 13 6 12 0 23-9 23-23C90 40 62 28 50 6Z',
@@ -16,11 +17,13 @@ export const Suit = ({ s, ...rest }: { s: number } & ComponentProps<'svg'>) => (
   </svg>
 );
 
-/** A crown, for the jokers. */
-const Crown = () => (
-  <svg viewBox="0 0 100 92" aria-hidden="true">
-    <path d="M11 66 4 21l25 20L50 6l21 35 25-20-7 45Z" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round" />
-    <path d="M12 76h76v11H12Z" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round" />
+/** What is drawn on the guards, queens, kings, aces and jokers: a cell of art/plain.mjs. */
+const figure = (n: number) => ({ backgroundImage: `url(${court})`, backgroundPosition: `${(n % 6) * 20}% ${((n / 6) | 0) * 50}%` });
+/** The egg with a heart of yolk, on the card that stands for any other. */
+const Heart = () => (
+  <svg viewBox="0 0 76 100" aria-hidden="true">
+    <path d="M38 0c23 0 38 35 38 62 0 23-16 38-38 38S0 85 0 62C0 35 15 0 38 0Z" fill="#f8f3e6" />
+    <path d="M38 84C32 74 15 64 15 48c0-9 6-14 12-14 6 0 10 4 11 9 1-5 5-9 11-9 6 0 12 5 12 14 0 16-17 26-23 36Z" fill="#eba62b" />
   </svg>
 );
 
@@ -38,7 +41,7 @@ export function Face({ card, level, class: more = '', ...rest }: { card: Card; l
       <span class="index">
         {joker ? <b class="king">{card === 53 ? say(jokers.value, zh('大王|牌角')) : say(jokers.value, zh('小王|牌角'))}</b> : <><b>{RANKS[card >> 2]}</b><Suit s={card & 3} /></>}
       </span>
-      <span class="pip">{joker ? <Crown /> : <Suit s={card & 3} />}</span>
+      {wild ? <span class="pip"><Heart /></span> : card >= 36 ? <span class="figure" style={figure(card - 36)} /> : <span class="pip"><Suit s={card & 3} /></span>}
       {wild && <span class="seal">{t('配')}</span>}
     </div>
   );

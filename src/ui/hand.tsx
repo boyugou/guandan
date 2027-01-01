@@ -232,7 +232,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
       {cols.map((c, x) => {
         const raised = c.ids.every((id) => sel.has(id));
         return (
-          <div key={`${c.own}${c.ids[0]}`} class={`column ${raised ? 'raised' : ''} ${c.own ? 'own' : ''}`} style={{ transform: `translateX(${x * step}px)`, zIndex: x }}>
+          <div key={`${c.own}${c.ids[0]}`} class={`column ${raised ? 'raised' : ''} ${c.own ? 'own' : ''}`} style={{ transform: `translateX(${x * step}px)`, zIndex: x, '--from': `${(span - cw) / 2 - x * step}px` }}>
             {c.ids.map((id, i) => {
               const card = cardOf(id);
               const at = c.ids.length - 1 - i;
