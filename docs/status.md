@@ -13,7 +13,9 @@
 | 手牌点不点得准，划选，木饼 | `node tests/browser/touch.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900：27 张每张都点中；每张最少露出 22.9 像素；每秒 60 帧。Chromium 和 WebKit 都过 |
 | 每个面板都在屏幕里 | `node tests/browser/panels.mjs 地址` | 上面五种，加 956 × 440 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过 |
 | 一到四个人的房间 | `node tests/browser/room.mjs 构建的目录` | 59 项全过：换座位、断线、机器人代打、重连、乱发消息；客人收到的每条消息都和真牌比对过，没有泄露 |
-| 机器人 | 见 [ai.md](ai.md) | 见 [ai.md](ai.md) |
+| 机器人强弱，同一副牌换边，每组 2000 副 | `cargo run --release --bin arena -- …`，见 [ai.md](ai.md) | 熟手对新手 71.08% ± 1.16，高手对熟手 64.45% ± 1.16，大师对高手 52.83% ± 1.06；大师对规则机器人 93.97% ± 0.72（95% 置信区间） |
+| 大师一步多久 | `node scripts/bench-think.mjs 2 1400 4 webkit` | 在 M5 Max 上，WebKit 中位 4 毫秒，最长 1.47 秒 |
+| 线上的网站，先联网打一副，再真正断网、重新打开、接着打一副 | `node tests/browser/online.mjs` | <https://boyugou.github.io/guandan/>，Chromium 和 WebKit 都过；断网后没有再发出一个连接。断网前要先让页面开着约 20 秒，剩下的文件那时才下载 |
 | 下载量 | `npm run budget` | 看到牌桌前 10.8 MB，离线能打一场 25 MB，单文件 56 MB |
 
 地址是开着的游戏，例如 `npm run build` 以后用任何静态服务器打开 `dist/`。用 WebKit 试：前面加 `BROWSER=webkit`。
