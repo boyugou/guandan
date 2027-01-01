@@ -4,7 +4,7 @@ import { update } from '../pwa';
 import { LANGS, t, zh, type Lang } from '../lang';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
-import { PLACES_, thumb } from './place';
+import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation } from './invite';
 import { RulesForm } from './rules';
@@ -54,8 +54,10 @@ export function Settings() {
               {PLACES_.map(([id, name]) => (
                 <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
                   <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
+                  {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在过去')} />}
                 </button>
               ))}
+              {missed.value && <p role="status">{t('“{name}”还没下载过，连上网再去。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
             </div>
           )}
           <div class="form own">
@@ -69,6 +71,7 @@ export function Settings() {
               <h3>{t('声音')}</h3>
               <Choice label={t('音量')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} />
               <Choice label={t('说话')} value={p.voice} options={[[0, t('不说')], [1, t('少说点')], [2, t('有说有笑')]]} onChange={(voice) => prefer({ voice })} />
+              <Choice label={t('周围的声音')} value={p.air} options={[[false, t('关')], [true, t('开')]]} onChange={(air) => prefer({ air })} />
               <Choice label={t('琴声')} value={p.music} options={[[false, t('关')], [true, t('开')]]} onChange={(music) => prefer({ music })} />
             </section>
             <section class="section" style={{ '--at': 2 }}>
