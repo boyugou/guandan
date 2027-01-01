@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { shaded } from './light';
 
-const MOST = 90;
+const MOST = 130;
 /** What flies: bits of shell, gold leaf, petals, paper for a feast. */
 const INKS = {
   shell: ['#fff3dc', '#fff3dc', '#f4e3c0', '#c8321f', '#c8321f', '#eba62b'],
   gold: ['#ffcf4a', '#ffdf85', '#f2a81d', '#fff0c0'],
+  feast: ['#d6301f', '#ffcf4a', '#fff0d0', '#ff8a5c', '#f2a81d'],
   petal: ['#ff9f9a', '#ffc9c2', '#ffe6df', '#f0635c'],
 };
 export type Bits = keyof typeof INKS;
@@ -83,6 +84,27 @@ export class Burst {
       p.size = 0.32 + Math.random() * 0.55;
       p.life = 1.5 + Math.random() * 1.1;
       p.drag = what === 'petal' ? 2.6 : what === 'gold' ? 1.2 : 0;
+    }
+    this.bits.instanceColor!.needsUpdate = true;
+  }
+
+  /** What still flies is gone soon. */
+  hush() {
+    for (const p of this.all) p.life = Math.min(p.life, 0.4);
+  }
+  /** Paper that comes down slowly, over everybody. */
+  rain(n: number) {
+    for (let i = 0; i < n; i++) {
+      const k = this.next++ % MOST;
+      const p = this.all[k];
+      this.bits.setColorAt(k, INK.set(INKS.feast[k % INKS.feast.length]));
+      p.at.set((Math.random() - 0.5) * 46, 24 + Math.random() * 6, -16 + Math.random() * 30);
+      p.speed.set((Math.random() - 0.5) * 14, -4, (Math.random() - 0.5) * 8);
+      p.turn.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      p.spin.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 12);
+      p.size = 0.5 + Math.random() * 0.5;
+      p.life = 4.5;
+      p.drag = 9;
     }
     this.bits.instanceColor!.needsUpdate = true;
   }

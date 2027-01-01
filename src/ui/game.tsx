@@ -213,7 +213,7 @@ export function resultOf(scene: Scene, look: Look) {
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const title = r.over ? (won ? t('过 A，我们赢了') : t('他们过了 A')) : won ? t('这一副我们赢') : t('这一副他们赢');
   const change = (side: 0 | 1) => (
-    <div class={`change ${r.before[side] !== r.after[side] ? 'moved' : ''}`}>
+    <div class={`change ${side === us ? 'ours' : 'theirs'} ${r.before[side] !== r.after[side] ? 'moved' : ''}`} style={{ '--hops': Math.max(1, r.after[side] - r.before[side]) }}>
       <span>{side === us ? t('我们') : t('他们')}</span>
       <b>{RANKS[r.before[side]]}</b>
       {r.before[side] !== r.after[side] && <><i>→</i><b class="to">{RANKS[r.after[side]]}</b></>}

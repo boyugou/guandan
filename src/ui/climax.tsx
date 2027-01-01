@@ -32,7 +32,7 @@ export function Climax({ at }: { at: Places }) {
   const spot = at.spots[b.at];
   const side = b.at === 1 || b.at === 3;
   const x = side ? at.spots[0][0] + (spot[0] - at.spots[0][0]) * 0.42 : at.spots[0][0];
-  const place = b.at === 0 ? `calc(${at.spots[0][1]}px - 74px * var(--u))` : `calc(${spot[1]}px + ${side ? 78 : 70}px * var(--u))`;
+  const place = b.at === 0 ? `calc(${at.spots[0][1]}px - 74px * var(--u))` : `min(calc(${spot[1]}px + ${side ? 66 : 70}px * var(--u)), calc(${at.top}px - 38px * var(--u)))`;
   return (
     <div key={b.key} class={`climax ${kind} ${b.move.cards.length > 5 ? 'large' : ''}`} style={{ left: `${x}px`, top: place, '--last': `${way.last}s`, '--end': `${end - 0.3}s` }} aria-hidden="true">
       <i />

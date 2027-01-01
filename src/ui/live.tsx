@@ -116,6 +116,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       disc: (id) => now.current.act(id),
       miss: () => clear(),
       egg: () => play('hop'),
+      hopped: (last) => play(last ? 'levelup' : 'hop'),
       landed: (strength, pan) => {
         if (strength < 0.5) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
         play('slam', { pan });
@@ -181,11 +182,13 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
-        const [fx, fy] = i === 2 ? at.eggs[i].side : at.eggs[i].head;
+        // the partner has no room over the head, but where the winners stand in front
+        const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
+        const [fx, fy] = beside ? at.eggs[i].side : at.eggs[i].head;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
-              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''}`} style={{ left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}

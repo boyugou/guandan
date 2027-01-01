@@ -56,6 +56,7 @@ export class Egg {
   private seed = Math.random() * 100;
   private home = 0;
   private gold: THREE.MeshStandardMaterial | null = null;
+  private way: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
   private felt: { what: Feeling; left: number } | null = null;
 
   constructor(private workshop: THREE.Object3D | null) {
@@ -101,10 +102,21 @@ export class Egg {
 
   /** `home` is where it faces when nothing happens: the middle of the table, if nothing else is said. */
   sit(x: number, z: number, size: number, home = Math.atan2(-x, -z + 4)) {
+    this.way = null;
     this.root.position.set(x, 0, z);
     this.root.scale.setScalar(size);
     this.home = home;
     if (!this.yaw) this.yaw = this.home;
+  }
+  /** Comes down from above. */
+  drop(high: number) {
+    this.up = high;
+    this.speed = 0;
+  }
+  /** Hops over the table to another seat. */
+  go(x: number, z: number, home: number) {
+    this.way = { from: this.root.position.clone(), to: new THREE.Vector3(x, 0, z), t: 0 };
+    this.home = home;
   }
   hop(strength = 1) {
     if (this.up <= 0.01) this.speed = 26 * strength;
@@ -145,6 +157,13 @@ export class Egg {
     this.roll = ease(this.roll, roll, dt, mood === 'glad' ? 18 : 6);
     this.jolt = ease(this.jolt, 0, dt, 5);
     if (mood === 'glad' && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
+    if (this.way) {
+      const w = this.way;
+      w.t = Math.min(1, w.t + dt / 0.85);
+      this.root.position.lerpVectors(w.from, w.to, w.t);
+      if (w.t < 0.8) this.hop(0.85);
+      if (w.t >= 1) this.way = null;
+    }
     // up and down, and it gives a little when it lands
     this.speed -= 130 * dt;
     this.up += this.speed * dt;
