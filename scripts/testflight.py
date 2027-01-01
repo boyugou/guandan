@@ -83,14 +83,19 @@ def verify(app, platform, number, owner, *, set_notes=False):
 
 
 def instructions(platform, locale):
+    spatial = platform == 'VISION_OS'
     if locale == 'zh-Hans':
-        opening = '切到经典牌桌，' if platform == 'VISION_OS' else '和机器人打，'
+        opening = '切到经典牌桌，' if spatial else '和机器人打，'
         return (opening+'观察左右两家低头、摇摆和发牌时，手牌会不会遮住眼睛或眼镜。'
-                + ('再切回空间牌桌，试试捏合选牌、提示和出牌。' if platform == 'VISION_OS' else
+                + ('再切回空间牌桌。' if spatial else '')
+                + '收到贡牌后切换两种理牌方式，确认 28 张都在，还贡后剩 27 张。'
+                + ('试试捏合选牌。有多种打法时点「算了」，确认选好的牌还在。' if spatial else
                    '试试提示、退出续局，以及在同一 Wi-Fi 下扫码加入和断线重连。'))
-    opening = 'Switch to Classic table. ' if platform == 'VISION_OS' else 'Play a solo round. '
+    opening = 'Switch to Classic table. ' if spatial else 'Play a solo round. '
     return (opening+'Check that the side players’ cards stay clear of their eyes and glasses as they lean in or receive cards. '
-            + ('Switch back to Spatial table and try pinch selection, Hint and Play.' if platform == 'VISION_OS' else
+            + ('Switch back to Spatial table. ' if spatial else '')
+            + 'After receiving tribute, switch between rank and combo order. Check for 28 cards before returning one and 27 afterward. '
+            + ('Try pinch selection. When a hand has multiple readings, check that Cancel keeps the cards selected.' if spatial else
                'Try hints, resuming after quitting and reconnecting to a room on the same Wi-Fi.'))
 
 

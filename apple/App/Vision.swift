@@ -11,27 +11,6 @@ struct GuandanVision: App {
   }
 }
 
-struct TableState: Decodable {
-  let revision, level, me, current, lead: Int
-  let faces, levels, finished, hand, selected, last: [Int]
-  let counts: [Int?]
-  let names, choices: [String]
-  let trick: String
-  let note: String?
-  let english, canPass, canHint, canPlay, giving, byRank: Bool
-
-  func words(_ zh: String, _ en: String) -> String { english ? en : zh }
-  func seat(_ offset: Int) -> Int { (me + offset) % 4 }
-  var valid: Bool {
-    faces.count == 4 && names.count == 4 && counts.count == 4 && levels.count == 2 &&
-    [me, current, lead].allSatisfy { (0..<4).contains($0) } &&
-    (levels + [level]).allSatisfy { (0...12).contains($0) } &&
-    hand.count <= 27 && Set(hand).count == hand.count &&
-    hand.allSatisfy { (0..<108).contains($0) } &&
-    last.count <= 10 && last.allSatisfy { (0..<54).contains($0) }
-  }
-}
-
 final class SpatialRoom: ObservableObject, Shell {
   let game = Game()
   let top = 0.0
