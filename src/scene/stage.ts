@@ -11,6 +11,7 @@ import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { leaves } from './light';
+import { isStrong, throwOf } from './throw';
 import { loadEggs, World } from './world';
 
 export type View = 'home' | 'room' | 'table' | 'self';
@@ -37,7 +38,6 @@ const noise = (n: number) => {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 };
-const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Type[] {
@@ -87,6 +87,9 @@ export class Stage {
   private sway = new THREE.Vector2();
   private swayTo = new THREE.Vector2();
   private shake = 0;
+  /** While a bomb is in the air the light goes down and one leans in; when it lands the light flares up. */
+  private hush = { now: 0, to: 0, until: 0 };
+  private flare = 0;
   /** How far the place is moved to the left, as a share of the width. */
   private shift = 0;
   private last = 0;
@@ -240,6 +243,10 @@ export class Stage {
         this.camera.rotateZ(Math.sin(this.clock * 71) * this.shake * 0.007);
       }
     }
+    if (this.hush.now > 0.002) {
+      this.camera.fov *= 1 - this.hush.now * 0.075;
+      this.camera.updateProjectionMatrix();
+    }
     this.camera.updateMatrixWorld();
   }
 
@@ -286,7 +293,7 @@ export class Stage {
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
-    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02;
+    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02 || this.hush.now > 0.01 || this.flare > 0.01;
     if (moving) this.stir(0.4);
     // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
     if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
@@ -296,6 +303,9 @@ export class Stage {
     this.clock += dt;
     if (!this.still) leaves.uWind.value.z = this.clock;
     this.shake *= Math.exp(-dt * 9);
+    if (this.clock > this.hush.until) this.hush.to = 0;
+    this.hush.now += (this.hush.to - this.hush.now) * (1 - Math.exp(-dt * (this.hush.to ? 9 : 13)));
+    this.flare *= Math.exp(-dt * 5.5);
     this.look(false, dt);
     this.layHand();
     this.deck.step(dt);
@@ -304,7 +314,7 @@ export class Stage {
     this.burst.step(dt);
     this.layDiscs(dt);
     this.renderer.toneMapping = this.world.tone;
-    this.renderer.toneMappingExposure = this.world.exposure;
+    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 + this.flare);
     this.renderer.render(this.scene, this.camera);
     this.tell();
   }
@@ -663,7 +673,12 @@ export class Stage {
       }
       if (i < begin && look.last === null && i < (look.leads.at(-1) ?? 0) && !fresh && k + 1 < look.log.length - from && false) return;
       const order = spread(m, look.level);
-      const strong = bomb(m);
+      const strong = isStrong(m);
+      const way = throwOf(m);
+      // whose cards these beat: the last that were played in this trick
+      const beaten = look.log.slice(begin, i).filter((x) => x.m.kind !== Kind.Pass).at(-1);
+      const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
+      if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
       const cards = order.map((t, n) => {
         const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
         let c: Card | undefined;
@@ -675,7 +690,7 @@ export class Stage {
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
         const last = n === order.length - 1;
-        c.fly(this.laid(at, order.length, n, i * 13), { seconds: strong ? 0.44 : 0.34, wait: n * (strong ? 0.02 : 0.03), arc: strong ? 11 : 4.5, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at) : undefined });
+        c.fly(this.laid(at, order.length, n, i * 13), { seconds: way.seconds, wait: way.waits[n], arc: way.arc, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, n) : undefined });
         return c;
       });
       this.spots.set(at, { i, cards });
@@ -720,9 +735,23 @@ export class Stage {
     this.orphans = [];
   }
 
-  private land(m: Move, at: number) {
+  /** One card of those that come down one after the other. */
+  private beat(m: Move, at: number, n: number) {
+    const king = m.kind === Kind.JokerBomb;
+    this.thump(king ? 0.5 + n * 0.06 : 0.12, [0, 0.6, 0, -0.6][at]);
+    if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
+  }
+  private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
+  private land(m: Move, at: number, hit: number | null) {
     const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? 0.95 + (m.cards.length - 4) * 0.25 : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
-    if (strong > 0.7 && !this.still) this.burst.at(SPOTS[at][0], at ? SPOTS[at][1] : this.mine, strong);
+    if (strong > 0.7) {
+      if (!this.still) {
+        this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
+        this.flare = Math.min(0.55, 0.16 + strong * 0.15);
+      }
+      // everybody looks, whoever has been beaten starts back, and the partner is pleased
+      this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : i === (at + 2) % 4 ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));
+    }
     this.thump(strong, [0, 0.6, 0, -0.6][at]);
   }
   /** Something came down on the table, and everything on it feels that. */

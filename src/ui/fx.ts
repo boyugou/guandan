@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
+import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
 import { live } from './live';
 import { prefs } from './state';
@@ -65,7 +66,7 @@ export function react(before: Scene | null, now: Scene) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
     if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });
-    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: 0.32 });
+    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: throwOf(m).first - 0.02 });
     if (bomb) blast.value = { move: m, at: around(p, b.me), key: ++count };
     const last = b.left[p] === 0;
     if (voice === 2 || (voice && bomb)) say(faces[p], m, { level: b.level, pan: pan(p), urgent: bomb });

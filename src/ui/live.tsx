@@ -6,10 +6,11 @@ import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
+import { Climax } from './climax';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { bubbles } from './fx';
-import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
+import { Clock, Counter, Past, resultOf, Talk, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
@@ -116,8 +117,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
       miss: () => clear(),
       egg: () => play('hop'),
       landed: (strength, pan) => {
-        if (strength < 0.7) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
+        if (strength < 0.5) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
         play('slam', { pan });
+        if (strength < 0.9) return;
         play('bomb', { pan });
         play('seeds', { delay: 0.12 });
         play('cups', { delay: 0.05 });
@@ -197,7 +199,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       })}
       {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
       {look.anti && !look.log.length && !over && <p class="calls">{t('抗贡')}</p>}
-      <Blast />
+      {at && <Climax at={at} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && (
         <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
