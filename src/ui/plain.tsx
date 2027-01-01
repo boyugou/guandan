@@ -178,6 +178,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile 
       </div>
       {rest.length > 0 && at !== 0 && <div class="rest"><Cards cards={rest} level={look.level} width={5} /></div>}
       {said ? <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>
+        : look.relay && look.last === null && active && at !== 0 ? <span class="pass wind">{t('接风')}</span>
         : passed && at !== 0 && <span key={played(look)} class="pass">{t('不出')}</span>}
     </div>
   );

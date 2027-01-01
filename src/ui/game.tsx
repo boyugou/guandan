@@ -311,7 +311,7 @@ export function Table({ scene }: { scene: Scene }) {
       <Pile key={`${look.round} ${look.me}`} scene={scene} look={look} plan={at} />
       <Tribute scene={scene} look={look} plan={at} />
       <Burst plan={at} />
-      {look.relay && look.last === null && !over && <p class="relay" key={played(look)}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
+      {look.relay && look.last === null && !over && look.current === look.me && <p class="relay" key={played(look)} style={{ left: `${at.pile[0]}px`, top: `${at.pile[1]}px` }}>{t('你接风')}</p>}
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}

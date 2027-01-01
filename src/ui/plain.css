@@ -47,6 +47,7 @@
 @keyframes stamp { from { opacity: 0; scale: 2.2; } }
 .pass { position: absolute; padding: calc(2px * var(--u)) calc(10px * var(--u)); border-radius: 20px; background: #3d0c06b8; color: var(--ivory); font: 400 1.1em/1.4 var(--display); white-space: nowrap; animation: passed .3s var(--land); }
 .at1 .pass { right: calc(100% + 2px * var(--u)); top: -12%; } .at3 .pass { left: calc(100% + 2px * var(--u)); top: -12%; } .at2 .pass { left: calc(100% + 6px * var(--u)); top: calc(50% + 11px * var(--u)); }
+.wind { background: var(--ivory); color: #a5240f; }
 @keyframes passed { from { opacity: 0; transform: scale(.5); } }
 .dealt { position: absolute; inset: 0; } .dealt i { position: absolute; left: 50%; top: 50%; width: calc(25px * var(--u)); height: calc(35px * var(--u)); margin: calc(-17px * var(--u)) calc(-12px * var(--u)); border-radius: calc(3px * var(--u)); background: var(--ivory) var(--back) center / 100% 100%; box-shadow: 0 0 0 1px #f8f3e6; animation: give .42s cubic-bezier(.3, .5, .3, 1) both; }
 @keyframes give { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-60deg) scale(1.5); } 12%, 80% { opacity: 1; } to { opacity: 0; transform: none; } }
@@ -94,7 +95,7 @@
 .plain .acts .talk-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .button:active:not(:disabled) { transform: scale(.94); } .plain .button:focus-visible, .plain .icon-button:focus-visible { outline-color: var(--ivory); }
 .plain .note { background: none; box-shadow: none; color: var(--ivory); font: 400 1.45em/1.2 var(--display); padding: calc(6px * var(--u)) 0; }
-.relay { position: absolute; z-index: 7; left: 50%; top: 34%; translate: -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s both; pointer-events: none; white-space: nowrap; }
+.relay { position: absolute; z-index: 7; translate: -50% -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s .75s both; pointer-events: none; white-space: nowrap; }
 .done { position: absolute; left: 50%; bottom: calc(26px * var(--u)); translate: -50%; font: 400 calc(76px * var(--u))/1 var(--display); color: var(--yolk); rotate: -4deg; animation: stamp .4s; }
 .plain .hand .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 6px #2a070340; } .plain .hand .card.wild { box-shadow: 0 0 0 calc(var(--cw) * .022) #f8f3e6 inset, 0 2px 6px #2a070340; }
 .plain .column .card.chosen { background: linear-gradient(140deg, #ffe9ae, #ffd877); box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 8px 16px #2a070373; } .plain .column .card.chosen.wild { background: linear-gradient(140deg, #e8533a, #cf3a25); } .plain .column.own::before { background: var(--yolk); }
