@@ -5,5 +5,6 @@
   "contact": "https://github.com/boyugou/guandan/issues",
   "android": "https://github.com/boyugou/guandan/releases/latest/download/guandan.apk",
   "windows": "https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip",
-  "releases": "https://github.com/boyugou/guandan/releases/latest"
+  "releases": "https://github.com/boyugou/guandan/releases/latest",
+  "html": "https://github.com/boyugou/guandan/releases/latest/download/guandan.html"
 }

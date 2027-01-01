@@ -11,6 +11,8 @@ Use one tested commit for all four files. The version in `package.json` determin
 
 ## Single file
 
+The website offers two copies. The HTML release link downloads the file covered by the release's `SHA256SUMS`. The website build follows `main` and has a separate `guandan.html.sha256` beside it. Even identical game data can compress differently on different build machines. Verify each file with the checksum from the same source.
+
 Install the browsers with `npx playwright-core install chromium-headless-shell webkit`. After building the site, run these tests before another build replaces `dist`.
 
 ```sh

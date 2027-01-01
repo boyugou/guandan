@@ -51,7 +51,7 @@ export const en = {
   '带走一份': 'Take it with you', '放到主屏幕': 'On your home screen',
   '打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等它把东西取全（大约 {MB}），没有网也能打。从主屏幕头一回打开，也要连着网。': 'Open the <a href="./play/">web version</a> and choose “Add to Home Screen” or “Install” in the browser’s menu. Once everything has arrived (about {MB}) you can play without a connection. Be online the first time you open it from the home screen, too.',
   '一个文件': 'A single file', '一个网页文件，双击就能离线玩。内含四个场景，应用版还有“车上”和“围炉”。': 'Double-click one file to play offline in four settings. The apps also include Train and Snowy evening.',
-  '下载掼蛋.html，{MB}': 'Download guandan.html, {MB}', '掼蛋.html': 'guandan.html',
+  '下载 HTML 发布版': 'Download the HTML release', '网站同步版，{MB}': 'Website build, {MB}',
   '支持 Apple 芯片和 Intel 芯片，需 macOS 13.3 或更新版本。同一 Wi-Fi 下，没有外网也能开房间。': 'For Apple silicon and Intel Macs running macOS 13.3 or later. Host a game over local Wi-Fi even without internet access.',
   '下载已公证的 DMG': 'Download the notarized DMG',
   '适用于 Windows 10 和 11 的 64 位电脑（x64）。完整解压后打开 Guandan.exe。需要 WebView2 和 .NET Framework 4.8，程序未签名。': 'For Windows 10 and 11 on x64. Extract the whole ZIP and open Guandan.exe. This unsigned app requires WebView2 and .NET Framework 4.8.',

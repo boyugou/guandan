@@ -107,7 +107,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <section class="take" id="take"><h2>带走一份</h2>
 <div class="list">
 <div><h3>放到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等它把东西取全（大约 ${game}），没有网也能打。从主屏幕头一回打开，也要连着网。</p></div>
-<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景，应用版还有“车上”和“围炉”。</p><p><a href="./guandan.html" download="掼蛋.html">下载掼蛋.html，${single}</a></p></div>
+<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景，应用版还有“车上”和“围炉”。</p>${links.html ? `<p><a href="${links.html}">下载 HTML 发布版</a></p>` : ''}<p><a href="./guandan.html" download="guandan.html">网站同步版，${single}</a> · <a href="./guandan.html.sha256" download>SHA-256</a></p></div>
 ${links.mac || links.appstore ? `<div><h3>Mac</h3><p>支持 Apple 芯片和 Intel 芯片，需 macOS 13.3 或更新版本。同一 Wi-Fi 下，没有外网也能开房间。</p><p>${[links.mac && `<a href="${links.mac}">下载已公证的 DMG</a>`, links.appstore && `<a href="${links.appstore}">App Store</a>`].filter(Boolean).join('　')}</p></div>` : ''}
 ${links.windows ? `<div><h3>Windows</h3><p>适用于 Windows 10 和 11 的 64 位电脑（x64）。完整解压后打开 Guandan.exe。需要 WebView2 和 .NET Framework 4.8，程序未签名。</p><p><a href="${links.windows}">下载 Windows ZIP</a></p></div>` : ''}
 ${links.android ? `<div><h3>Android</h3><p>适用于 Android 8.0 或更新版本的手机和平板。请保持系统 WebView 为最新版本。</p><p><a href="${links.android}">下载已签名的 APK</a></p></div>` : ''}
