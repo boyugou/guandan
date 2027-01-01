@@ -72,7 +72,7 @@ For the store: validate the `.ipa` and `.pkg` with `xcrun altool --validate-app`
 
 ### Screenshots
 
-Still to be written: `scripts/store.mjs`, for iPhone 6.9", iPad 13" and Mac. The app in a simulator can be given a scene through `kept.json`, as diufang does it.
+`npm run pictures -- store` makes them from the running game, five for each of iPhone 6.9", iPad 13" and Mac, in `release/store/`. They show the page of the app, without the system around it.
 
 ## What can never change
 
