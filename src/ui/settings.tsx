@@ -50,7 +50,7 @@ export function Settings() {
         <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
         <Choice label={t('手牌')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
-        <Choice label={t('画面')} value={p.flat} options={[[false, t('实景')], [true, t('简洁')]]} onChange={(flat) => prefer({ flat })} />
+        <Choice label={t('画面')} value={p.flat ? 'flat' : p.drive} options={[['auto', t('自动')], ['save', t('省电')], ['full', t('高清')], ['flat', t('简洁')]]} onChange={(x) => prefer(x === 'flat' ? { flat: true } : { flat: false, drive: x })} />
       </div>
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('有新版本，换上')}</Button>}
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告，什么都不收集。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>

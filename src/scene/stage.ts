@@ -62,6 +62,14 @@ export interface Touches {
   landed(strength: number, pan: number): void;
 }
 
+/** How much is spent on the picture: what the machine can do, less than that for the battery, or all there is. */
+export type Drive = 'auto' | 'save' | 'full';
+/** Seconds between two pictures while nothing but a little breathing is to be seen: less than a tenth of a pixel moves in them. */
+const CALM = 1 / 20;
+const LOOKING = 1 / 30;
+/** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
+const LEFT = { after: 45, every: 1 / 10 };
+
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
@@ -113,6 +121,7 @@ export class Stage {
   private constructor() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
@@ -150,13 +159,25 @@ export class Stage {
     // All shaders at once, before the first picture. The tone mapping is part of them.
     s.renderer.toneMapping = s.world.tone;
     await s.renderer.compileAsync(s.scene, s.camera);
-    s.renderer.setAnimationLoop((t) => s.frame(t));
+    await s.rehearse();
+    s.next();
     return s;
+  }
+  /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
+  private async rehearse() {
+    for (const e of this.eggs) e.end('gold');
+    await this.renderer.compileAsync(this.scene, this.camera);
+    this.burst.ring.visible = true;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
+    this.burst.ring.visible = false;
+    for (const e of this.eggs) e.end(null);
   }
   /** How wide the picture with the faces may be. */
   private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
   close() {
-    this.renderer.setAnimationLoop(null);
+    cancelAnimationFrame(this.asked);
+    clearTimeout(this.sleep);
     this.renderer.dispose();
     this.gone.abort();
     // else its memory waits for the garbage collector
@@ -166,6 +187,8 @@ export class Stage {
 
   async enter(place: string) {
     await this.world.enter(place, this.scene);
+    this.cast = -1;
+    this.stir();
   }
 
   // ---- size and camera ----
@@ -173,11 +196,28 @@ export class Stage {
   resize(w: number, h: number, margins: Stage['margins']) {
     this.size = { w, h };
     this.margins = margins;
-    const most = Math.min(devicePixelRatio, w * h > 700_000 ? 2 : 2.5);
-    this.renderer.setPixelRatio(Math.max(1, Math.min(most, Math.sqrt(6.5e6 / (w * h))) * this.sharp));
+    this.fit();
+    // a canvas of another size is empty
+    this.stir();
+  }
+  private fit() {
+    const { w, h } = this.size;
+    const full = this.drive === 'full';
+    const most = Math.min(devicePixelRatio, full ? 3 : w * h > 700_000 ? 2 : 2.5);
+    const sharp = full ? 1 : this.drive === 'save' ? Math.min(0.72, this.sharp) : this.sharp;
+    this.renderer.setPixelRatio(Math.max(1, Math.min(most, Math.sqrt((full ? 15e6 : 6.5e6) / (w * h))) * sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
     this.look(true);
+  }
+  private drive: Drive = 'auto';
+  setDrive(drive: Drive) {
+    if (drive === this.drive) return;
+    this.drive = drive;
+    this.trial = null;
+    this.sharp = 1;
+    this.fit();
+    this.stir();
   }
   setView(view: View) {
     if (view === this.view) return;
@@ -249,13 +289,13 @@ export class Stage {
   /** Another resolution is being tried, and the frames since then are counted. */
   private trial: { from: number; slow: number; n: number; sum: number } | null = null;
   /** When to try again, and how long to wait after the next try that did not help. */
-  private retry = { down: 0, up: 20, wait: 20 };
+  private retry = { down: 0, up: 20, wait: 20, rest: 90 };
   private pace(gone: number) {
     this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
     const t = this.trial;
     const set = (sharp: number) => {
       this.sharp = sharp;
-      this.resize(this.size.w, this.size.h, this.margins);
+      this.fit();
     };
     if (t) {
       t.sum += gone;
@@ -265,7 +305,7 @@ export class Stage {
       this.slow = now;
       if (this.sharp < t.from) {
         // A phone that saves power draws half the frames whatever there is to draw: then better all the pixels.
-        if (now > t.slow * 0.85) set(t.from), (this.retry.down = this.clock + 90);
+        if (now > t.slow * 0.85) set(t.from), (this.retry.down = this.clock + this.retry.rest), (this.retry.rest *= 2);
         this.retry.up = this.clock + this.retry.wait;
       } else if (now > 0.021) {
         set(t.from);
@@ -280,18 +320,61 @@ export class Stage {
     set(sharp);
   }
   private awake = 0;
+  private rested = false;
   /** Full speed for a while: something moves or is touched. */
   private stir(seconds = 1.2) {
+    this.news = this.clock;
     this.awake = Math.max(this.awake, this.clock + seconds);
+    if (this.sleep) this.next();
+  }
+  private asked = 0;
+  private sleep: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Asks for the next picture. To ask at every turn of the screen and draw nothing costs half as much as drawing, and keeps
+   * the screen at its highest rate: so one sleeps until shortly before.
+   */
+  private next(wait = 0) {
+    clearTimeout(this.sleep);
+    cancelAnimationFrame(this.asked);
+    this.sleep = undefined;
+    const ask = () => {
+      this.sleep = undefined;
+      this.asked = requestAnimationFrame((t) => {
+        this.frame(t);
+        this.next(this.every() - (performance.now() - this.last) / 1000);
+      });
+    };
+    if (wait > 0.02) this.sleep = setTimeout(ask, wait * 1000 - 12);
+    else ask();
+  }
+  /** When something was touched or came last. */
+  private news = 0;
+  /** When the shadows were drawn last. */
+  private cast = -1;
+  /** Seconds to the next picture, 0 for as soon as the screen takes one. */
+  private every(): number {
+    if (this.clock - this.news > LEFT.after) return LEFT.every;
+    const save = this.drive === 'save';
+    if (this.clock < this.awake) return save ? LOOKING : 0;
+    if (this.drive === 'full') return 0;
+    const calm = this.eggs.every((e) => !e.root.visible || e.mood === 'calm' || e.mood === 'away');
+    return save ? 1 / 15 : calm ? CALM : LOOKING;
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
-    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02;
-    if (moving) this.stir(0.4);
-    // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
-    if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
-    if (this.clock < this.awake && gone < 0.2) this.pace(gone);
-    const dt = Math.min(0.05, gone || 0.016);
+    if (this.deck.busy || this.burst.busy || this.shake > 0.02) this.stir(0.4);
+    // eggs that hop for a whole evening do not keep the device awake
+    const hops = this.eggs.some((e) => e.hops);
+    if (hops) this.awake = Math.max(this.awake, this.clock + 0.1);
+    // while nothing happens but a little swaying, a few pictures are enough, and the phone stays cool
+    const every = this.every();
+    // the screen is never quite on time
+    if (gone > 0 && gone < every - 0.006) return;
+    const woken = this.rested && !every;
+    this.rested = every > 0;
+    if (!every && !woken && gone < 0.2 && this.drive === 'auto') this.pace(gone);
+    // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
+    const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;
     this.clock += dt;
     if (!this.still) leaves.uWind.value.z = this.clock;
@@ -305,6 +388,11 @@ export class Stage {
     this.layDiscs(dt);
     this.renderer.toneMapping = this.world.tone;
     this.renderer.toneMappingExposure = this.world.exposure;
+    // breathing moves a shadow by less than one can see
+    if (this.deck.busy || this.burst.busy || hops || this.world.busy || Math.abs(this.clock - this.cast) > (every ? 0.09 : 0.03)) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.cast = this.clock;
+    }
     this.renderer.render(this.scene, this.camera);
     this.tell();
   }
@@ -598,6 +686,7 @@ export class Stage {
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
   setPeople(seats: { face: number; here: boolean }[], me: number) {
+    this.stir();
     seats.forEach((s, i) => {
       const e = this.eggs[(i - me + 4) % 4];
       e.wear(s.face % 8);
@@ -781,7 +870,7 @@ export class Stage {
     // Two thumbs are two gestures: one on a disc, one on the cards.
     let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: { pointer: number; d: Disc } | null = null;
-    window.addEventListener('pointerdown', () => this.stir(), o);
+    for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => this.stir(), o);
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       const [x, y] = this.local(e);

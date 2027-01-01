@@ -106,6 +106,9 @@ export class Egg {
   hop(strength = 1) {
     if (this.up <= 0.01) this.speed = 26 * strength;
   }
+  get hops() {
+    return this.up > 0 || this.squash > 0.03 || this.jolt > 0.05;
+  }
   shake(strength = 1) {
     this.jolt = strength;
   }
@@ -137,7 +140,8 @@ export class Egg {
     if (mood === 'glad' && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
     // up and down, and it gives a little when it lands
     this.speed -= 130 * dt;
-    this.up += this.speed * dt;
+    // as high at every frame rate
+    this.up += (this.speed + 65 * dt) * dt;
     if (this.up <= 0) {
       if (this.speed < -9) this.squash = Math.min(1, -this.speed / 40);
       this.up = 0;

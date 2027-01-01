@@ -9,7 +9,7 @@ const INKS = ['#fff3dc', '#fff3dc', '#f4e3c0', '#c8321f', '#c8321f', '#eba62b'];
 export class Burst {
   readonly group = new THREE.Group();
   private bits: THREE.InstancedMesh;
-  private ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private all: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Euler; spin: THREE.Vector3; size: number; life: number }[] = [];
   private next = 0;
   busy = false;

@@ -32,7 +32,7 @@ const watch = () => {
   const s = document.querySelector('canvas.world').stage;
   const g = s.renderer.getContext();
   const timer = g.getExtension('EXT_disjoint_timer_query_webgl2');
-  const m = (window.speed = { drawn: 0, calls: [], triangles: [], script: [], chip: [], asked: 0, late: 0, long: 0, shadows: 0 });
+  const m = (window.speed = { drawn: 0, calls: [], triangles: [], script: [], chip: [], asked: 0, long: 0, shadows: 0 });
   const draw = s.renderer.render.bind(s.renderer);
   const open = [];
   s.renderer.render = (...a) => {
@@ -52,17 +52,15 @@ const watch = () => {
   s.frame = (ms) => {
     const t = performance.now();
     const n = m.drawn;
+    m.asked++;
     frame(ms);
     if (m.drawn > n) m.script.push(performance.now() - t);
   };
-  let last = performance.now();
-  const tick = (t) => (m.asked++, t - last > 25 && m.late++, (last = t), requestAnimationFrame(tick));
-  requestAnimationFrame(tick);
   try {
     new PerformanceObserver((l) => (m.long += l.getEntries().length)).observe({ entryTypes: ['longtask'] });
   } catch {}
 };
-const clear = () => Object.assign(window.speed, { drawn: 0, calls: [], triangles: [], script: [], chip: [], asked: 0, late: 0, long: 0, shadows: 0 });
+const clear = () => Object.assign(window.speed, { drawn: 0, calls: [], triangles: [], script: [], chip: [], asked: 0, long: 0, shadows: 0 });
 /** ms for one picture, with the pixels read at the end so that the chip has really done it. */
 const flatOut = () => {
   const s = document.querySelector('canvas.world').stage;
@@ -141,7 +139,7 @@ for (const [size, options] of Object.entries(SIZES)) {
     s.setHand([], new Set(), 0);
     s.setHand(c, new Set(), 0);
   }));
-  await measure(page, cdp, size, 'bomb', () => page.evaluate(() => document.querySelector('canvas.world').stage.land({ kind: 6, cards: [1, 2, 3, 4, 5, 6] }, 2)));
+  await measure(page, cdp, size, 'bomb', () => page.evaluate(() => document.querySelector('canvas.world').stage.land({ kind: 8, cards: [1, 2, 3, 4, 5, 6] }, 2)));
   if (!only || only.includes('over')) {
     await play(page, { until: () => page.evaluate(() => !!document.querySelector('.finale')), minutes: 5 });
     await measure(page, cdp, size, 'over');
