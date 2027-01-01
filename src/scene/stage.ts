@@ -618,7 +618,7 @@ export class Stage {
     const laid = this.lay(without(this.columns, ids), right - left - W, px);
     const at = (x / this.size.w * 2 - 1) * wide - (left + right) / 2;
     // the rows hang down towards their ends
-    const up = (1 - y / this.size.h * 2) * high + high - this.margins.bottom / px + at * at * 0.004;
+    const up = (1 - y / this.size.h * 2) * high + high - this.handInset / px + at * at * 0.004;
     Object.assign(this.carried, aim(laid, at, laid.rows > 1 && up > 3.9 ? 1 : 0, W));
     this.stir();
   }
