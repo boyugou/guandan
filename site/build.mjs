@@ -18,9 +18,11 @@ const letters = process.argv.includes('--letters');
 const { homepage } = JSON.parse(read('package.json'));
 const site = homepage.replace(/play\/?$/, '');
 const links = JSON.parse(read('site/links.json'));
-const pictures = ['table', 'room'].filter((n) => existsSync(path(`site/pictures/${n}.webp`)));
 const bytes = (p) => (existsSync(path(p)) ? statSync(path(p)).size : 0);
 const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
+
+/** What a match without a connection needs, as the service worker lists it. */
+const offline = () => (existsSync(path('dist/sw.js')) ? JSON.parse(/FILES=(\[.*?\])/.exec(read('dist/sw.js'))[1]).reduce((n, f) => n + bytes('dist/' + (f === './' ? 'index.html' : f)), 0) : 28e6);
 
 /** `up` leads from the page to the front page, `here` is its address on the site. */
 function page({ title, description, body, up, here, kind }) {
@@ -30,21 +32,21 @@ function page({ title, description, body, up, here, kind }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="${kind === 'paper' ? '#fdf9ee' : '#0b2b2b'}">
+<meta name="theme-color" content="#170d07">
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${site}${here}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${site}${here}">
-<meta property="og:image" content="${site}play/icon-512.png">
+<meta property="og:image" content="${site}end-small.webp">
 <link rel="icon" href="${up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${up}play/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="${up}display.woff2">
 <link rel="stylesheet" href="${up}site.css">
 </head>
 <body class="${kind}">
-<header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${item('rules/', '规则')}${item('privacy/', '隐私')}<a class="go" href="${up}play/">开打</a></nav></header>
+<header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}</nav></header>
 ${body}
 <footer><p>掼蛋以 Apache-2.0 许可发布。用到的别人的作品，在<a href="${up}notices/">这里</a>列明。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">有问题，在这里问</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
@@ -52,10 +54,12 @@ ${body}
 `;
 }
 
-const text = (title, source, here, lead = '') => {
-  const { html, heads } = markdown(source);
+/** Beside the title sits one of the eggs. */
+const text = (title, source, here, egg, lead = '') => {
+  const { html: all, heads } = markdown(source);
+  const html = all.replace(/<h1>.*?<\/h1>/, (h) => `<div class="title">${h}<img src="../eggs/${egg}.webp" width="256" height="256" alt=""></div>`);
   const toc = heads.length > 3 ? `<nav class="toc" aria-label="目录"><ol>${heads.map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\. /, '')}</a></li>`).join('')}</ol></nav>` : '';
-  return page({ title: `${title} · 掼蛋`, description: lead || `掼蛋：${title}`, up: '../', here, kind: 'paper', body: `<main class="text${toc ? ' with-toc' : ''}">${toc}<article>${html}</article></main>` });
+  return page({ title: `${title} · 掼蛋`, description: lead || `掼蛋：${title}`, up: '../', here, kind: 'read', body: `<main class="text${toc ? ' with-toc' : ''}">${toc}<article>${html}</article></main>` });
 };
 
 // The first paragraph of the rules is for those who work on the engine.
@@ -64,14 +68,14 @@ const rules = read('docs/rules.md').replace(/^# 规则\n\n.*\n\n.*\n/, '# 规则
 const notices = read('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品').replace(/\]\(licenses\//g, '](./').replace(/<(https:[^>]+)>/g, '[$1]($1)');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋：和机器人打，和身边的朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者在同一个 Wi-Fi 下和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'table', body: front({ links, pictures, single: megabytes(bytes('dist/掼蛋.html') || 17e6), game: megabytes(bytes('src/nets/brain.bin')) }) })],
-  ['rules/index.html', text('规则', rules, 'rules/', '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
-  ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', '掼蛋不收集任何东西。')],
-  ['notices/index.html', text('别人的作品', notices, 'notices/')],
-  ['404.html', page({ title: '没有这一页 · 掼蛋', description: '没有这一页', up: new URL(site).pathname, here: '404.html', kind: 'table', body: '<main class="lost"><h1>没有这一页</h1><p>牌桌还在老地方。</p></main>' })],
+  ['index.html', page({ title: '掼蛋：和机器人打，和身边的朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者在同一个 Wi-Fi 下和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
+  ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋不收集任何东西。')],
+  ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
+  ['404.html', page({ title: '没有这一页 · 掼蛋', description: '没有这一页', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>没有这一页</h1><p>牌桌还在老地方。</p></main>` })],
 ]);
 
-const set = [...files.values()].flatMap((html) => [...html.matchAll(/<(h[1-3])\b[^>]*>(.*?)<\/\1>|<(\w+)[^>]*class="(?:[^"]* )?(?:d|go)"[^>]*>(.*?)<\/\3>/gs)].map((m) => (m[2] ?? m[4]).replace(/<[^>]*>/g, ''))).join('');
+const set = [...files.values()].flatMap((html) => [...html.matchAll(/<(h[1-3])\b[^>]*>(.*?)<\/\1>|<(\w+)[^>]*class="(?:[^"]* )?d"[^>]*>(.*?)<\/\3>/gs)].map((m) => (m[2] ?? m[4]).replace(/<[^>]*>/g, ''))).join('');
 if (letters) {
   process.stdout.write(set);
   process.exit();
@@ -92,10 +96,11 @@ cpSync(path('public/favicon.svg'), out + 'favicon.svg');
 cpSync(path('site/fonts/display.woff2'), out + 'display.woff2');
 cpSync(path('src/assets/fonts/index.woff2'), out + 'index.woff2');
 cpSync(path('licenses'), out + 'notices', { recursive: true });
-for (const n of pictures) cpSync(path(`site/pictures/${n}.webp`), `${out}${n}.webp`);
+cpSync(path('site/pictures'), out, { recursive: true });
+cpSync(path('src/assets/eggs'), out + 'eggs', { recursive: true, filter: (f) => !f.includes('cracked') });
 if (!quick) {
   cpSync(path('dist'), out + 'play', { recursive: true, filter: (f) => !f.endsWith('掼蛋.html') });
   // A plain name in the address; it is saved under the Chinese one.
   cpSync(path('dist/掼蛋.html'), out + 'guandan.html');
 }
-console.log(`site/dist: ${files.size} pages${quick ? '' : ', the game and the single file'}${pictures.length < 2 ? '; drawings stand in for site/pictures/table.webp and room.webp' : ''}`);
+console.log(`site/dist: ${files.size} pages${quick ? '' : ', the game and the single file'}`);

@@ -31,9 +31,10 @@
 | `npm run budget` | 看看下载量有没有超 |
 | `npm run wasm` | 改了 `engine/src` 以后，重新编译引擎 |
 | `npm run fonts` | 界面或网站标题里添了新字以后，重新裁字体，要有 [uv](https://docs.astral.sh/uv/) |
+| `npm run pictures` | 画面变了以后，从游戏里重新拍网站的图和短片（`site/pictures/`），还有 App Store 的截图（`release/store/`），要有 `ffmpeg` 和 `cwebp` |
 | `npm run site` | 网站连同游戏，放在 `site/dist/` |
 
-网站上的截图放在 `site/pictures/table.webp` 和 `room.webp`，没有时用画的代替。应用的下载地址、源代码和联系地址写在 `site/links.json`，空着的就不显示。
+`npm run pictures` 头一回用之前，先 `npx playwright-core install chromium-headless-shell`，或者用环境变量 `CHROMIUM` 指一个装好的。应用的下载地址、源代码和联系地址写在 `site/links.json`，空着的就不显示。
 
 推到 `main` 以后，GitHub Actions 先检查，再把网站发布到 GitHub Pages。
 

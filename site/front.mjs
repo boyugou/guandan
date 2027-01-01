@@ -1,4 +1,4 @@
-import { card, fan, row, symbols } from './cards.mjs';
+import { card, row, symbols } from './cards.mjs';
 
 const BOMBS = [
   ['四张', '7s 7h 7c 7d'],
@@ -8,11 +8,16 @@ const BOMBS = [
   ['四王', 'J J j j'],
 ];
 
-const ROBOTS = [
-  ['新手', '多半照几条老规矩出牌，也会看走眼。'],
-  ['熟手', '出牌靠学来的本事，偶尔不挑最好的那手。'],
-  ['高手', '每次都出它认为最好的一手。'],
-  ['大师', '拿不准的时候，先把几种出法往后推一推，再决定。'],
+/** By their faces, as in src/table/table.ts. */
+const EGGS = [
+  ['老秦', '茶叶蛋'],
+  ['三姐', '咸鸭蛋'],
+  ['豆豆', '鹌鹑蛋'],
+  ['小满', '红鸡蛋'],
+  ['小周', '白煮蛋'],
+  ['大刘', '土鸡蛋'],
+  ['九爷', '松花蛋'],
+  ['梅姨', '青花瓷蛋'],
 ];
 
 const OPTIONS = [
@@ -24,48 +29,84 @@ const OPTIONS = [
   ['每手时限', '不限', '60 秒、30 秒、15 秒'],
 ];
 
-const picture = (have, name, alt, drawing) => `<figure class="shot">${have.includes(name) ? `<img src="./${name}.webp" alt="${alt}" loading="lazy">` : `<div class="drawing ${name}" role="img" aria-label="${alt}">${drawing}</div>`}</figure>`;
+/** A picture of the game in two sizes; `share` is how much of the width of the window it takes. */
+const picture = (name, alt, [w, h], share, more = 'loading="lazy"') =>
+  `<img src="./${name}.webp" srcset="./${name}-small.webp 1200w, ./${name}.webp ${w}w" sizes="${share}" width="${w}" height="${h}" alt="${alt}" ${more}>`;
+/** Silent, and only where it is seen: the script at the end chooses the file and starts it. */
+const film = (name, label, tall = '') => `<video muted loop playsinline preload="none" data-film="${name}"${tall && ` data-tall="${tall}"`} aria-label="${label}"></video>`;
+const play = (up) => `<a class="play" href="${up}play/"><span class="disc d" aria-hidden="true">玩</span><span><b class="d">直接玩</b><small>打开网页就开局，不用注册</small></span></a>`;
 
-const seat = (place, name, tail = '') => `<span class="seat ${place}"><b class="d">${name}</b>${tail}</span>`;
-const some = (names) => names.split(' ').map((n) => card(n)).join('');
+const SCRIPT = `
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+const seen = new IntersectionObserver((all) => all.forEach(({ target: v, isIntersecting }) => {
+  if (!isIntersecting) return v.pause();
+  if (!v.src) {
+    const name = v.dataset.tall && innerWidth / innerHeight < 0.8 ? v.dataset.tall : v.dataset.film;
+    v.src = './' + name + (v.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm');
+    v.onplaying = () => v.classList.add('on');
+  }
+  v.play().catch(() => {});
+}), { rootMargin: '120px' });
+if (!still) document.querySelectorAll('video').forEach((v) => seen.observe(v));
+`;
 
-export const front = ({ links, pictures, single, game }) => `${symbols}
+export const front = ({ links, single, game }) => `${symbols}
 <main>
 <section class="hero">
-<div class="words"><h1>掼蛋</h1><p>四个人，两副牌，从 2 打到 A。一个人来，有三个机器人陪你；朋友在旁边，连上同一个 Wi-Fi 就能凑一桌。</p>
-<p class="ways"><a class="button d" href="./play/">开打</a><a class="link" href="#take">带走一份</a></p></div>
-<div class="hand" aria-hidden="true">${fan('J j 2h* 2s Ah As Ac Ks Kd Qh Js 10s 9s 8s 7s 6d 6c')}</div>
+${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
+<div class="words"><h1><span class="sr">掼蛋：</span>四个人，两副牌，<br>从 2 打到 A</h1>${play('./')}</div>
 </section>
 
-<section class="two">
-<div><h2>三缺一，不用等</h2>
-<p>空着的位子由机器人坐。它们的本事来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 的神经网络，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p>
-<dl class="robots">${ROBOTS.map(([n, t]) => `<div><dt class="d">${n}</dt><dd>${t}</dd></div>`).join('')}</dl></div>
-${picture(pictures, 'table', '牌桌：对家刚出了三带二', `${seat('north', '对家')}${seat('west', '上家')}${seat('east', '下家')}<span class="row">${some('Ks Kh Kd 4s 4c')}</span>`)}
+<section class="scene">
+<div class="say"><h2>一炸下去，桌子都跳</h2><p>牌有分量，桌上的东西也有。炸弹落下来，瓜子乱蹦，一桌蛋跟着抖一抖。这一段就是游戏里的样子。</p></div>
+<div class="screen">${film('bomb', '一手炸弹落到桌上，碎屑飞起来')}</div>
 </section>
 
-<section class="two turned">
-<div><h2>坐在一起，各看各的牌</h2>
-<ol class="steps"><li>一个人在 Mac、iPhone 或 iPad 的掼蛋应用里开房间。</li><li>其他人连同一个 Wi-Fi，用手机相机扫房间的二维码。没有 Wi-Fi，开个人热点也行。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
-<p>几台设备直接相连，牌局不经过别的服务器。网页版和单文件版不能开房间。</p></div>
-${picture(pictures, 'room', '房间：你和朋友坐对家，另外两边是朋友和机器人', `${seat('north', '朋友')}${seat('west', '朋友')}${seat('east', '机器人')}${seat('south', '你')}<span class="cloth d">掼蛋</span>`)}
+<section class="eggs">
+<div class="say"><h2>三缺一，有蛋</h2><p>空着的位子由机器人坐，有八位可以遇上。新手、熟手、高手、大师，四档本事随你挑。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。</p></div>
+<ul>${EGGS.map(([name, kind], i) => `<li><img src="./eggs/${i}.webp" width="256" height="256" alt="" loading="lazy"><b class="d">${name}</b><small>${kind}</small></li>`).join('')}</ul>
 </section>
 
-<section class="bombs"><h2>谁炸得过谁</h2>
-<p>从左到右，一个比一个大。六张再往上，张数越多越大，最多十张；四个王压住一切。</p>
-<ol>${BOMBS.map(([name, cards]) => `<li>${row(cards, name)}<span class="d">${name}</span></li>`).join('')}</ol>
-<p class="wild">${card('2h*')}<span>打几，红桃几就是逢人配，可以当作除王以外的任何一张牌。<a href="./rules/">完整的规则</a></span></p>
+<section class="scene room">
+<div class="screen">${picture('room', '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码', [2532, 1170], '(min-width: 1240px) 1160px, 100vw')}</div>
+<div class="say"><h2>人都在，<br>就开个房间</h2>
+<ol><li>一个人在 Mac、iPhone 或 iPad 的掼蛋应用里开房间。</li><li>其他人连同一个 Wi-Fi，用相机扫一下二维码。没有 Wi-Fi，开个人热点也行。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
+<p>几台设备直接相连，牌局不经过别的服务器。</p></div>
 </section>
 
-<section class="options"><h2>规矩照你们那儿的来</h2>
-<div class="wide"><table><thead><tr><th>各处不同的地方</th><th>开局时</th><th>也可以</th></tr></thead><tbody>${OPTIONS.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table></div>
+<section class="wide-picture">
+<div class="shade">${picture('end', '一副打完：梅姨头游，老秦二游，我们从 2 升到 5', [2560, 1184], '100vw')}</div>
+<div class="say"><h2>头游、二游，都是自己人</h2><p>双下，升三级。三次打 A 不过，退回 2。规矩各处不一样，开局前照你们那儿的改。</p></div>
+</section>
+
+<section class="options">
+<div class="wide"><table><thead><tr><th>规矩</th><th>默认</th><th>也可以</th></tr></thead><tbody>${OPTIONS.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table></div>
+<p><a href="./rules/">完整的规则，连同来源</a></p>
+</section>
+
+<section class="bombs"><div class="say"><h2>谁炸得过谁</h2>
+<p>依次一个比一个大。六张再往上，张数越多越大，最多十张。四个王压住一切。</p></div>
+<ol>${BOMBS.map(([name, cards]) => `<li>${row(cards, name)}<b class="d">${name}</b></li>`).join('')}</ol>
+<p class="wild">${card('2h*')}<span>打几，红桃几就是<strong>逢人配</strong>，可以当作除王以外的任何一张牌。</span></p>
+</section>
+
+<section class="devices">
+<div class="say"><h2>手机横过来，就是牌桌</h2><p>电脑、平板、手机，大小都合适。手机竖着拿也行，桌子自己会躺下来。</p></div>
+<div class="stand">
+<span class="device mac">${picture('mac', '在电脑上：打开游戏看到的第一眼', [2880, 1800], '(min-width: 1240px) 860px, 75vw')}</span>
+<span class="device pad">${picture('pad', '在平板上：炸弹落桌', [2360, 1640], '(min-width: 1240px) 440px, 40vw')}</span>
+<span class="device phone">${picture('phone', '在手机上：轮到你出牌', [2532, 1170], '(min-width: 1240px) 420px, 46vw')}</span>
+</div>
 </section>
 
 <section class="take" id="take"><h2>带走一份</h2>
 <div class="list">
-<div><h3>放到主屏幕</h3><p>用浏览器打开<a href="./play/">网页版</a>，在菜单里选“添加到主屏幕”或“安装”。第一次要取大约 ${game}，取完以后没有网也能打。从主屏幕头一回打开，也要连着网。</p></div>
-<div><h3>一个文件</h3><p>整个游戏装在一个网页文件里，在电脑上双击就开，不用联网，拷给别人也行。</p><p><a class="link" href="./guandan.html" download="掼蛋.html">下载掼蛋.html（${single}）</a></p></div>
-<div><h3>应用</h3><p>${links.appstore || links.mac ? '能开房间，请朋友一起打。' : 'Mac、iPhone 和 iPad 的应用能开房间。现在还没有放出来，好了以后在这里下载。'}</p>${links.appstore || links.mac ? `<p>${[links.appstore && `<a class="link" href="${links.appstore}">App Store</a>`, links.mac && `<a class="link" href="${links.mac}">Mac 版</a>`].filter(Boolean).join('　')}</p>` : ''}</div>
-<div><h3>不收集任何东西</h3><p>没有账号，没有广告，没有统计。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a></p></div>
+<div><h3>放到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等它把东西取全（大约 ${game}），没有网也能打。从主屏幕头一回打开，也要连着网。</p></div>
+<div><h3>一个文件</h3><p>整个游戏装在一个网页文件里，在电脑上双击就开，不用联网，拷给别人也行。</p><p><a href="./guandan.html" download="掼蛋.html">下载掼蛋.html，${single}</a></p></div>
+<div><h3>应用</h3><p>${links.appstore || links.mac ? '能开房间，请朋友一起打。' : 'Mac、iPhone 和 iPad 的应用能开房间。现在还没有放出来，好了以后在这里下载。'}</p>${links.appstore || links.mac ? `<p>${[links.appstore && `<a href="${links.appstore}">App Store</a>`, links.mac && `<a href="${links.mac}">Mac 版</a>`].filter(Boolean).join('　')}</p>` : ''}</div>
+<div><h3>什么都不收集</h3><p>没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a></p></div>
 </div></section>
-</main>`;
+
+<section class="last"><img src="./eggs/gold.webp" width="256" height="256" alt="" loading="lazy">${play('./')}</section>
+</main>
+<script>${SCRIPT}</script>`;

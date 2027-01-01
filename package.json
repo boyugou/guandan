@@ -19,6 +19,7 @@
     "ios": "npm run build && node scripts/apple.mjs ios",
     "relay": "node scripts/relay.mjs",
     "icons": "node scripts/icons.mjs",
+    "pictures": "npm run build && node scripts/store.mjs",
     "test": "vitest run",
     "test:engine": "cargo test --release --manifest-path engine/Cargo.toml"
   },
