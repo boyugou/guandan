@@ -50,9 +50,9 @@ Guandan is released under Apache-2.0. The parts below come from others, each und
 
 ## Recordings from Freesound
 
-- Source: <https://freesound.org>, with numbers and authors one by one in [art/sounds.py](art/sounds.py)
+- Source: <https://freesound.org>, with numbers and authors one by one in [art/sounds.py](art/sounds.py) and [art/air.py](art/air.py)
 - Licence: CC0 1.0 (public domain)
-- What is used: the sounds of cards, wood, tea cups, sunflower seeds and eggshells and the ambience of the courtyard (`src/assets/sounds.m4a`, `src/assets/courtyard.m4a`), cut and mixed
+- What is used: the sounds of cards, wood, tea cups, sunflower seeds and eggshells and the ambience of the courtyard (`src/assets/sounds.m4a`, `src/assets/courtyard.m4a`), and of the other places (`src/assets/air/`), cut and mixed
 
 ## ZCOOL QingKe HuangYou
 

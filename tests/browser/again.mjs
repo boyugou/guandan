@@ -211,12 +211,43 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
+const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+{
+  // what a place had on the graphics card is given back when one leaves
+  const page = await open(b, url, { viewport: { width: 852, height: 393 } });
+  const held = (place) => stage(page, async (s, place) => {
+    await s.enter(place);
+    for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done));
+    return [s.renderer.info.memory.textures, s.renderer.info.memory.geometries];
+  }, place);
+  const first = [];
+  for (const place of PLACES) first.push(await held(place));
+  const second = [];
+  for (const place of PLACES) second.push(await held(place));
+  must(second.every(([t, g], i) => t <= first[i][0] + 1 && g <= first[i][1] + 1), `nothing of a place stays behind: ${first.join(' ')} / ${second.join(' ')}`);
+  await close(page);
+}
+{
+  // a place that cannot be fetched: one stays where one is, hears of it, and can try again
+  const page = await open(b, url, { viewport: { width: 852, height: 393 } });
+  await page.route(/train[^/]*\.glb/, (r) => r.abort());
+  await press(page, '设置');
+  await press(page, '车上');
+  await page.waitForSelector('.where [role=status]');
+  must((await stage(page, (s) => s.place)) === 'yard' && (await page.textContent('.where .on')).includes('院子'), 'without a connection one stays in the place one has');
+  await page.unroute(/train[^/]*\.glb/);
+  await press(page, '车上');
+  await page.waitForFunction(() => !document.querySelector('.where i, .where [role=status]') && document.querySelector('.where .on').textContent.includes('车上'));
+  must((await stage(page, (s) => s.place)) === 'train', 'and can go there later');
+  await shoot(page, 'places');
+  await close(page);
+}
 {
   // a phone keeps smaller pictures of the place, and they look like the large ones
   const looks = [];
   for (const [width, height] of [[852, 393], [1180, 820]]) {
     const page = await open(b, url, { viewport: { width, height } });
-    for (const place of ['yard', 'lamp', 'feast', 'lake']) {
+    for (const place of PLACES) {
       await stage(page, (s, place) => ((s.still = true), s.enter(place)), place);
       await page.waitForTimeout(500);
       // the middle of the lower edge of the table, without what stands on it
@@ -234,7 +265,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
     await close(page);
   }
   const hue = ([r, g, b]) => [r - g, g - b].map((x) => x / Math.max(r, g, b, 1));
-  const far = looks.slice(0, 4).map((c, i) => Math.max(...hue(c).map((x, k) => Math.abs(x - hue(looks[i + 4])[k]))));
+  const far = looks.slice(0, PLACES.length).map((c, i) => Math.max(...hue(c).map((x, k) => Math.abs(x - hue(looks[i + PLACES.length])[k]))));
   must(Math.max(...far) < 0.16, `the places have the same colours on a phone: ${looks.map((c) => c.join(' ')).join(', ')}`);
 }
 {

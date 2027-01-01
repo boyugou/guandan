@@ -7,9 +7,9 @@ import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { coming } from '../arrive';
 import { Button } from './kit';
-import { BACK, Place } from './place';
 import { opened } from '../practice/session';
 import { PracticeLayer, PracticeSheet } from './practice';
+import { BACK, missed, onWay, Place, type PlaceId } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
 import { dressing, leave, prefer, prefs, session, sheet } from './state';
@@ -49,7 +49,7 @@ export function App() {
   const scene = s?.link.scene.value;
   const { sound, voice, music: tune } = prefs.value;
   useEffect(() => setVolume(sound, sound && voice && 1, sound * 0.5), [sound, voice]);
-  useEffect(() => ambience(prefs.value.place === 'yard'), [prefs.value.place]);
+  useEffect(() => ambience(prefs.value.air ? prefs.value.place : ''), [prefs.value.place, prefs.value.air]);
   useEffect(() => music(tune && sound > 0), [tune, sound]);
   useEffect(() => {
     const f = () => wake();
@@ -130,10 +130,19 @@ export function App() {
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
   useEffect(() => void (on && on.dress(look)), [on, view, look]);
-  const placed = useRef(place);
   useEffect(() => {
-    // without a connection one stays where one is
-    if (on) on.enter(place).then(() => (placed.current = place), () => prefs.peek().place === place && prefer({ place: placed.current }));
+    if (!on) return;
+    const mine = () => onWay.peek()?.id === place;
+    if (on.place !== place) onWay.value = { id: place, share: 0 };
+    on.enter(place, (share) => mine() && (onWay.value = { id: place, share })).then(
+      () => void (mine() && ((onWay.value = null), (missed.value = null))),
+      () => {
+        if (!mine()) return;
+        onWay.value = null;
+        missed.value = place;
+        prefer({ place: on.place as PlaceId });
+      },
+    );
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);

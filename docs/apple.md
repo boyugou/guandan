@@ -40,8 +40,8 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 ### The room
 
 - It takes port 8899, or the next that is free up to 8919, or any. Opened again, or after the background, it keeps the port it had.
-- Links: Wi-Fi (`en0`), then cables, then the personal hotspot (`bridge…`). Tunnels and cellular are left out. They are looked at every five seconds; `onlinks` tells of changes.
-- Only private IPv4 addresses are answered. Only files that were in the bundle when the app began can be asked for, by exact name.
+- Links: Wi-Fi (`en0`), then cables, then the personal hotspot (`bridge…`). Supported private VPN addresses are also listed. Cellular addresses alone do not qualify. They are looked at every five seconds; `onlinks` tells of changes.
+- Private IPv4 peers and validated peers on the same supported VPN are answered. Only files that were in the bundle when the app began can be asked for, by exact name.
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
@@ -100,4 +100,110 @@ Never tried:
 - **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
 - **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.
 - Anything older than iOS 26.5 and macOS 26.5, and Intel Macs. The app is built for iOS 16.4 and macOS 13.3.
-- Signing, notarizing and uploading.
+- Notarizing the direct download and uploading to App Store Connect.
+
+## First Apple candidate · 2027-01-01
+
+Source `f193113`, 1.0.0. The signed iOS package is build `2027.101.1827` and the Mac package is
+`2027.101.1829`. Both packages passed validation, were uploaded and reached the owner's automatic internal
+TestFlight group. Processing was VALID and the internal state was IN_BETA_TESTING. Both builds have
+testing notes in English and Simplified Chinese. No external group was created.
+
+Both store drafts have the corresponding build selected, manual release, review notes, localized
+metadata and all 30 screenshots processed. The game is free in 173 storefronts, excluding mainland China
+and Vietnam. The age questionnaire treats preset table phrases as player communication. The content
+rights entry discloses third-party materials listed in the notices. Neither version was submitted.
+
+**Privacy review remains open.** The bundled page can offer internet invitations in addition to local
+invites. A simulator test in the iOS shell and a separate Mac WebKit probe of the same URL scheme
+both exposed Web Crypto. Before publishing a privacy label, establish retention for the public brokers
+and STUN services in [the networking notes](online.md). In particular, the absence of a developer
+backend does not establish what third parties log. Review the suitability of test brokers for production.
+
+Recheck the latest commit before submitting a build. The review notes cover both direct local play and
+the optional web invitation. Keep the two paths distinct when testing privacy and updating the listing.
+
+Use the same app record for iOS and macOS, primary language Simplified Chinese. Load credentials only
+for commands that contact Apple, outside the checkout. Use the existing account holder for
+`REVIEW_EMAIL` and provide `REVIEW_FIRSTNAME`, `REVIEW_LASTNAME` and `REVIEW_PHONE` to the listing script.
+All Python commands below use `uv run --with 'pyjwt[crypto]' python`.
+
+- Run `scripts/listing.py` locally to check both languages. With `--apply` it writes editable drafts,
+  review contacts, categories and manual release. It never submits a version.
+- Capture both galleries with `npm run pictures -- store` and `npm run pictures -- store --lang en`.
+  Inspect the five views for each language and device. Run `scripts/store_media.py` to verify all
+  dimensions. With `--apply` it uploads, checks the order and verifies processed checksums.
+  It stops if another set is already present.
+- Run `scripts/testflight.py --setup` after creating the record. It prepares the bilingual beta listing
+  and an automatic internal group for the owner. Check the app's compatibility settings in the store
+  separately. Keep iOS compatibility off for Mac and Vision Pro.
+- Validate both packages with altool before uploading. After processing, run
+  `scripts/testflight.py --verify IOS <number>` and `scripts/testflight.py --verify MAC_OS <number>`
+  to verify delivery and write and read back testing notes.
+- Before review, verify pricing, storefronts, age rating, content rights, the privacy declaration and
+  export compliance against the final binary. Try local network permission, joining from a second device,
+  reconnecting, resuming a saved round and declining network access on physical devices. External
+  TestFlight and App Review are separate release decisions.
+
+## Vision Pro preview
+
+Run `npm run vision` on a Mac with the visionOS SDK. The simulator app is at
+`apple/build/vision-simulator/Guandan.app`. With the account configuration the export is
+`apple/build/guandan-<version>-vision.ipa`. Keep it separate from the iOS package.
+
+Start an untimed game. The volume places a tilted green felt table behind two rows of individually
+selectable cards. A star marks the wild card. Pick a card to raise it, then use Play or Return.
+Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Classic table
+restores the complete interface, including settings and the play history. Switching views keeps
+the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
+
+The bridge in `src/ui/spatial.ts` projects only the current seat's hand and public table information.
+Distinct IDs preserve both copies of a card. The revision, current connection and turn are checked
+before routing input through the original selection and move handlers. The engine alone judges plays.
+Only the visionOS shell enables this bridge.
+
+With the local site running, use `node --experimental-strip-types tests/browser/spatial.mjs <url>`.
+Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale selection, clearing, hints and a legal play.
+Set `CHROMIUM` to a local Chromium executable if the Playwright browser is unavailable.
+
+Simulator review on 2027-01-01 used an isolated copy with an automatic solo start. The first pass
+revealed clipping of the near half of the volume. Centering the board on the scene's depth origin
+restored the rack and controls. The second pass added a dark backing for the cards, a brass outline
+on the felt and larger controls. Test direct pinch accuracy, sustained play, comfort, accessibility,
+room hosting and the full tribute cycle on hardware before a public release. This preview has no
+physical surface anchoring or SharePlay.
+
+For the spatial listing, run `scripts/listing.py --vision --apply` and prepare separate English
+and Simplified Chinese screenshots from the 4K simulator. Capture an untimed turn with all 27 cards,
+a selection with raised cards, and the opening menu in the same environment. Export opaque RGB PNGs
+as `1-table.png`, `2-select.png`, `3-home.png` in `release/store/vision/` and `release/store/en/vision/`.
+Verify with `scripts/store_media.py vision` before using `scripts/store_media.py --apply vision`.
+TestFlight verification takes `--verify VISION_OS <number>`.
+
+The first visionOS candidate is 1.0.0 (2027.101.1845) from `0047a86`. The signed package was
+verified as arm64, device family 7. It passed Apple's validation and upload. The gallery was
+captured in the visionOS 27 simulator using the real untimed table and scripted selection.
+
+The visionOS build reached the owner-only TestFlight group. The 1.0.0 visionOS store draft has
+the build selected, bilingual notes and three processed screenshots per language. Across all three
+platforms 36 screenshots were checked against the local files. Release remains manual.
+
+### Online play and the first review
+
+On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
+and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
+
+- [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
+  real-time processing from data retained beyond a request. Check connection logs as well as payloads.
+- [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
+  [HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/) advises against production use, and its
+  [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
+  addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
+- [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The
+  documentation checked did not establish endpoint-specific IP log retention for either STUN
+  service, or for the four MQTT addresses in [the network inventory](online.md).
+- Before review, obtain applicable production-use and logging terms or use services with documented
+  terms. Recheck every address in the actual candidate. Verify remote invitations, fallback relay,
+  direct play, revocation and reconnects across networks. Reconcile both policies, the store privacy
+  answers and the privacy manifest before publishing a label. Verify the publisher's description
+  against the release binary, including optional remote invitations. Keep the local-only path intact.
