@@ -17,6 +17,8 @@ const median = (a) => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1]
 
 /** Seconds of processor time of the WebKit that was started here; it does not say them itself. */
 const mine = () => execFileSync('ps', ['-axo', 'pid=,time=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((l) => /ms-playwright\/webkit/.test(l)).map((l) => l.trim().split(/\s+/)).map(([pid, t]) => [pid, t.split(':').reduce((a, x) => a * 60 + Number(x), 0)]);
+// the place among the tests is waited for first, or what others start meanwhile would be counted
+if (engine === 'webkit') await (await browser()).close();
 const others = new Set(engine === 'webkit' ? mine().map(([pid]) => pid) : []);
 
 const b = await browser();
