@@ -42,6 +42,17 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
       disc.say('出');
     };
   }, [disc, word]);
+  const go = useRef(onClick);
+  go.current = onClick;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
+      play('tap');
+      go.current();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   if (!at) return null;
   const [x, y, r] = at;
   return (

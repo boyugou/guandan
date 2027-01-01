@@ -63,6 +63,7 @@ const close = (page) => page.context().close();
   const was = await game();
   await press(page, '和机器人打');
   must(await asks(), 'another match asks before it takes the place of one');
+  await page.waitForTimeout(shots ? 500 : 0);
   await shoot(page, 'instead');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(700);
@@ -458,6 +459,28 @@ for (const [width, height] of [[834, 1194], [1000, 800], [1440, 900]]) {
   must(!out.length, `the whole hand is seen at ${width} x ${height} ${out.join(' ')}`);
   await close(page);
 }
+for (const [width, height] of [[834, 1194], [1194, 834]]) {
+  // one leans in while the strongest bomb is in the air: the table comes nearer, the hand and the discs stay
+  const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await mine(page);
+  await page.waitForTimeout(4500);
+  const moved = await page.evaluate(async () => {
+    const { stage } = document.querySelector('canvas.world');
+    const ids = [...document.querySelectorAll('.hand .card')].map((c) => +c.dataset.id);
+    const see = () => [...[ids[0], ids.at(-1)].map((id) => stage.cardOn(id)), [stage.discs.play.seen.x, stage.discs.play.seen.y]];
+    const before = see();
+    stage.hush = { now: 0, to: 1, until: stage.clock + 1.2 };
+    let [far, leant] = [0, 0];
+    for (const end = performance.now() + 2200; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame);
+      leant = Math.max(leant, stage.hush.now);
+      see().forEach((p, i) => (far = Math.max(far, Math.hypot(p[0] - before[i][0], p[1] - before[i][1]))));
+    }
+    return { far: Math.round(far), leant };
+  });
+  must(moved.leant > 0.9 && moved.far < 14, `the hand stays where it is while a bomb flies at ${width} x ${height}: ${moved.far} px`);
+  await close(page);
+}
 for (const [width, height] of [[568, 320], [320, 568]]) {
   // the longest name with all that may stand beside it
   const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -490,6 +513,52 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');
   await shoot(page, 'picture');
+  await close(page);
+}
+{
+  // the seats of the real room, with a finger on the smallest screen
+  const page = await open(b, url, { viewport: { width: 568, height: 320 } });
+  await press(page, '挑对手');
+  await page.waitForSelector('.real .seat .sitter');
+  await page.waitForTimeout(2500);
+  const high = await page.evaluate(() => [...document.querySelectorAll('.real .seat button')].map((e) => {
+    const r = e.getBoundingClientRect();
+    const hit = (y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
+    let n = 0;
+    for (let y = r.top - 20; y < r.bottom + 20; y++) n += +hit(y);
+    return n;
+  }));
+  must(high.length === 7 && Math.min(...high) >= 42, `a finger finds the seats and the skills: ${high}`);
+  await close(page);
+}
+{
+  // the keyboard goes on after a round, in the real place as well
+  const page = await table();
+  while (!(await page.evaluate(() => !!document.querySelector('main.over')))) await act(page, { next: false }), await page.waitForTimeout(20);
+  await page.waitForSelector('.over-disc');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Enter');
+  must(await page.waitForFunction(() => !document.querySelector('main.over') && document.querySelectorAll('.hand .card').length > 20, null, { timeout: 8000 }).then(() => true, () => false), 'Enter begins the next round');
+  await close(page);
+}
+{
+  // no connection while the page loads: it says so, and goes on when asked
+  const context = await b.newContext({ viewport: { width: 568, height: 320 }, locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let broken = true;
+  await page.route(/rules[^/]*\.wasm/, (r) => (broken ? r.abort() : r.continue()));
+  await page.goto(url);
+  const again = page.locator('#veil button');
+  await again.waitFor({ timeout: 15000 });
+  must((await page.locator('#veil').innerText()).includes('没下载完'), 'a download that failed is called that');
+  await shoot(page, 'missed');
+  await again.click();
+  await page.waitForTimeout(500);
+  must((await again.count()) === 1, 'and may fail again');
+  broken = false;
+  await again.click();
+  must(await page.waitForSelector('.front, .home', { timeout: 30000 }).then(() => true, () => false), 'and then the game opens');
   await close(page);
 }
 {
