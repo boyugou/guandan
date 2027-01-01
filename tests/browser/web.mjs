@@ -617,7 +617,14 @@ const T = {
   async full() {
     const r = await room();
     const [b, c] = [await r.join('小丁'), await r.join('老魏')];
-    await r.join('大伟');
+    const d = await r.join('大伟');
+    const at = () => Promise.all([b, c, d].map(async (p) => (await scene(p)).me));
+    const before = (await at()).join();
+    await r.host.page.reload();
+    await r.host.page.waitForSelector('.begin');
+    await until(() => r.host.page.evaluate(() => ['小丁', '老魏', '大伟'].every((n) => document.querySelector('.room, main').textContent.includes(n))), 'all are back');
+    await pause(1000);
+    say((await at()).join() === before, `the host loads anew at the seats: everybody sits where they sat, ${before}`);
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
     await sees(e, '坐满了', 20_000);

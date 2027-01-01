@@ -493,18 +493,20 @@ export class Table {
   sitters(): Scene['seats'] {
     // people look as they like; no robot looks like anybody else
     const taken = new Set(this.chairs.flatMap(({ person }) => (person ? near(person) : [])));
-    const take = (wish: number) => {
-      let face = wish % NAMES.length;
-      while (taken.has(face)) face = (face + 1) % NAMES.length;
-      taken.add(face);
-      return face;
-    };
+    // a robot keeps its face as long as it can, whoever comes and goes
+    const robots = this.chairs.filter((c) => !c.person);
+    const double = robots.filter((c) => c.face < 0 || taken.has(c.face) || !taken.add(c.face));
+    for (const c of double) {
+      while (c.face < 0 || taken.has(c.face)) c.face = (c.face + 1) % NAMES.length;
+      taken.add(c.face);
+    }
+    // the robot that was there before a person finds another face if its own is in use when it comes back
+    for (const c of this.chairs) if (c.person && taken.has(c.face)) c.face = -1;
     const named = (p: Person) => (p.host && p.name === ME && this.people.size > 1 ? HOST : p.name);
     // two whom one could not tell apart get a number
     const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
-    return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
+    return this.chairs.map(({ robot, face, person }, i): Sitter => {
       if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud };
-      const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
   }
@@ -566,6 +568,8 @@ export class Table {
         if (!c.person) return;
         const { place = t.places + 1, loud = false } = c.person;
         t.places = Math.max(t.places, place);
+        // before a match only who is there has a seat, and the others are on their way back to theirs
+        if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
         const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
