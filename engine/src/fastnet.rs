@@ -800,8 +800,12 @@ impl FastNet {
     /// Exact single-game forward pass matching `GuandanNet` / `NumpyNet`:
     /// returns `(moves, q_raw, Option<belief_logits>)`.
     pub fn evaluate_game(&self, g: &Game, want_belief: bool) -> (Vec<Move>, Vec<f32>, Option<Vec<f32>>) {
+        self.evaluate_moves(g, g.legal_moves(), want_belief)
+    }
+
+    /// The same for any moves: a person may have put other suits together than `Game::legal_moves` does.
+    pub fn evaluate_moves(&self, g: &Game, moves: Vec<Move>, want_belief: bool) -> (Vec<Move>, Vec<f32>, Option<Vec<f32>>) {
         let me = g.current;
-        let moves = g.legal_moves();
         if moves.is_empty() {
             return (moves, vec![], None);
         }
@@ -1086,6 +1090,18 @@ impl FastNet {
         let worlds = self.worlds(g, belief, cfg.worlds, cfg.recall, rng);
         let mut play = self.player(g, moves, cfg);
         cfg.compare(&worlds, &cands, q, deadline, |world, tried| Some(play(world, tried)))
+    }
+
+    /// Plays the candidates on in one likely deal after the other, and tells how often each deal counts and what they came
+    /// to in it, in levels, for as long as `more` answers true.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_worlds(&self, g: &Game, moves: &[Move], cands: &[usize], belief: &[f32], cfg: &Search, rng: &mut Rng, mut more: impl FnMut(u32, &[f32]) -> bool) {
+        let mut play = self.player(g, moves, cfg);
+        for (world, times) in self.worlds(g, belief, cfg.worlds, cfg.recall, rng) {
+            if !more(times, &play(&world, cands)) {
+                break;
+            }
+        }
     }
 
     /// What each of the candidates comes to on average over `n` sampled worlds, to measure a search by.

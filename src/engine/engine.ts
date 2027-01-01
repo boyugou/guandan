@@ -72,6 +72,15 @@ export interface Look {
   rest?: Card[][];
 }
 
+/** What was played against what the network would have played. */
+export interface Judgement {
+  best: Move;
+  /** How much better the network finds it at a glance, in levels; 0 where the same was played. */
+  gap: number;
+  /** Over likely deals: weights, their squares, weighted differences in levels, their squares. Several can be added up. */
+  sums: [number, number, number, number];
+}
+
 interface Exports {
   memory: WebAssembly.Memory;
   gd_room(n: number): number;
@@ -90,6 +99,10 @@ interface Exports {
   gd_learn(): number;
   gd_think(id: number, level: number, budget: number, seed: number): number;
   gd_hint(id: number, seed: number): number;
+  gd_judge(id: number, kind: number, key: number, enough: number, budget: number, seed: number): number;
+  gd_pose(): number;
+  gd_solve(id: number): number;
+  gd_reply(id: number): number;
 }
 
 export class Engine {
@@ -129,7 +142,14 @@ export class Engine {
   /** null for what is not a whole game of this version. */
   load(saved: Uint8Array): Game | null {
     this.put(saved);
-    const id = this.x.gd_load();
+    return this.made(this.x.gd_load());
+  }
+  /** An endgame problem: see engine/src/problem.rs for what its bytes mean. */
+  pose(bytes: ArrayLike<number>): Game | null {
+    this.put(bytes);
+    return this.made(this.x.gd_pose());
+  }
+  private made(id: number): Game | null {
     return id === -1 || id === 0xffffffff ? null : new Game(id, this.x, this);
   }
 
@@ -161,5 +181,14 @@ export class Game {
   think(level: number, budget: number, seed: number): Move { return this.e._json(this.x.gd_think(this.id, level, budget, seed)); }
   /** Good moves for the one to move, the best first. */
   hint(seed: number): Move[] { return this.e._json(this.x.gd_hint(this.id, seed)); }
+  /** What the one to move could have done better than `m`, as far as they could know. `budget` in ms, 0: only at a glance. */
+  judge(m: Move, enough: number, budget: number, seed: number): Judgement {
+    this.e._put(m.cards);
+    return this.e._json(this.x.gd_judge(this.id, m.kind, m.key, enough, budget, seed));
+  }
+  /** What each move comes to for the team to move, in levels, with all hands open and no mistakes. Only for endgames. */
+  solve(): { move: Move; value: number }[] { return this.e._json(this.x.gd_solve(this.id)); }
+  /** The best move of an endgame, and the most trying one. */
+  reply(): Move { return this.e._json(this.x.gd_reply(this.id)); }
   close() { this.x.gd_close(this.id); }
 }

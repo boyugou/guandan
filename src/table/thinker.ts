@@ -1,7 +1,7 @@
 // Asks the thread for moves. Until it has the network, and if it ever fails, the hand-written player of the engine steps in.
 
 import { signal } from '@preact/signals';
-import type { Engine, Move } from '../engine/engine';
+import type { Engine, Judgement, Move } from '../engine/engine';
 import { brain, brainWorker } from '../load';
 import type { Done, Task } from './brain';
 import type { Level } from './protocol';
@@ -106,6 +106,14 @@ export class Robots implements Thinker {
       }
     }
     return this.plain(game, (g) => g.hint(seed()));
+  }
+  /** For looking back. Without the network there is nobody to ask. */
+  async judge(game: Uint8Array, move: Move, enough: number, budget: number): Promise<Judgement> {
+    if (arrived.value !== 1) {
+      await this.call();
+      if (arrived.peek() !== 1) throw new Error('no network');
+    }
+    return (await this.ask({ id: ++this.count, game, judge: move, enough, budget, seed: seed() })).judged!;
   }
   private plain<T>(game: Uint8Array, f: (g: NonNullable<ReturnType<Engine['load']>>) => T): T {
     const g = this.engine.load(game)!;
