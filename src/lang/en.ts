@@ -134,7 +134,8 @@ export const en: Words = {
   '连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。': 'On the same Wi-Fi, scan this with the camera and join in the browser.',
   '点一下复制': 'Tap to copy', '复制好了': 'Copied', '扫了进不来？换个地址': 'Can’t get in? Try another address',
   '正在进房间': 'Joining', '第一次会慢一点。': 'The first time takes a little longer.', '线断了': 'Connection lost', '正在重新连。你的牌先由机器人照看。': 'Reconnecting. A robot is minding your cards.',
-  '坐满了': 'The table is full', '四个位子都有人了。': 'All four seats are taken.', '版本对不上': 'Versions don’t match', '刷新一下这个页面再进来。': 'Reload this page and join again.',
+  '坐满了': 'The table is full', '四个位子都有人了。': 'All four seats are taken.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
+  '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 

@@ -307,7 +307,7 @@ let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
-  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat);
+  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
   s.door.close();
   // nobody comes back by the old link
   put('room', null);

@@ -27,19 +27,21 @@ const wrap = (head, body) => {
 
 export class Broker {
   on = true;
+  /** Whose lines are cut: of pages that have put their name behind the address. */
+  away = new Set();
   /** Everything that was published: [topic, body]. */
   log = [];
   clients = new Set();
   async start() {
     this.server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-    this.server.on('connection', (s) => this.enter(s));
+    this.server.on('connection', (s, q) => this.enter(s, decodeURIComponent(q.url.slice(2))));
     await new Promise((ok) => this.server.once('listening', ok));
     this.url = `ws://127.0.0.1:${this.server.address().port}/`;
     return this;
   }
-  enter(s) {
-    if (!this.on) return s.terminate();
-    const c = { s, topics: new Set(), will: null };
+  enter(s, who) {
+    if (!this.on || this.away.has(who)) return s.terminate();
+    const c = { s, who, topics: new Set(), will: null };
     this.clients.add(c);
     s.on('error', () => {});
     s.on('close', () => {
@@ -74,6 +76,12 @@ export class Broker {
     const t = Buffer.from(topic);
     const out = wrap(0x30, Buffer.concat([Buffer.from([t.length >> 8, t.length & 255]), t, body]));
     for (const c of this.clients) if (c.topics.has(topic) && c.s.readyState === 1) c.s.send(out);
+  }
+  /** The network of one of them is gone, or there again. */
+  cut(who, gone) {
+    if (!gone) return this.away.delete(who);
+    this.away.add(who);
+    for (const c of this.clients) if (c.who === who) c.s.terminate();
   }
   die() {
     this.on = false;
