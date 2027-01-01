@@ -420,6 +420,19 @@ for (const [width, height] of [[834, 1194], [1000, 800], [1440, 900]]) {
   must(!out.length, `the whole hand is seen at ${width} x ${height} ${out.join(' ')}`);
   await close(page);
 }
+for (const [width, height] of [[568, 320], [320, 568]]) {
+  // the longest name with all that may stand beside it
+  const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await mine(page);
+  const out = await page.evaluate(() => [...document.querySelectorAll('.who .tag:not(.beside)')].filter((tag) => {
+    tag.querySelector('b').textContent = '一二三四五六七八';
+    tag.insertAdjacentHTML('beforeend', '<em class="few">10<small>张</small></em><small>掉线了</small>');
+    const r = tag.getBoundingClientRect();
+    return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+  }).length);
+  must(!out, `long names stay in the page at ${width} x ${height}`);
+  await close(page);
+}
 {
   // a picture in which nothing moves is not drawn sixty times a second, and the choice of what it may cost does something
   const page = await table({ deviceScaleFactor: 3, pace: 1 });
