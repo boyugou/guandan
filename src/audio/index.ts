@@ -45,7 +45,7 @@ const record = () => (fetching ??= unwrap(soundsUrl, 2, 44100).then((r) => void 
 }));
 
 /** The first of each in the order in which a game needs them, then the other kinds. */
-const ORDER: Sound[] = ['turn', 'straight', 'out', 'flush', 'say', 'kings', 'levelup', 'win', 'lose', 'gift', 'defy', 'join', 'leave', 'match'];
+const ORDER: Sound[] = ['turn', 'straight', 'out', 'flush', 'say', 'kings', 'levelup', 'win', 'lose', 'heart', 'gift', 'defy', 'join', 'leave', 'match'];
 
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
 

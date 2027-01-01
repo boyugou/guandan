@@ -30,6 +30,9 @@ export class Egg {
   readonly eyesOn = new THREE.Vector3(0, 0, 0);
   /** Something in the air that it looks at instead, as long as that lasts. */
   follow: THREE.Vector3 | null = null;
+  /** How much hangs on its cards: it sits up, and trembles now and then. */
+  nerve = 0;
+  private tight = 0;
   private yaw = 0;
   private glance = 0;
   private lean = 0;
@@ -158,14 +161,16 @@ export class Egg {
       this.speed = 0;
     }
     this.squash = ease(this.squash, 0, dt, 11);
+    this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
+    const shiver = this.tight * Math.max(0, Math.sin(s * 1.27) - 0.45) * Math.sin(s * 31) * 0.045;
     this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
     const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
-    this.body.rotation.set(this.lean, this.yaw, this.roll + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.body.rotation.set(this.lean + this.tight * 0.09, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;
-    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : felt === 'bow' ? 0.3 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1;
+    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : felt === 'bow' ? 0.3 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1 + this.tight * 0.16;
     for (const e of this.eyes) {
       e.mesh.position.set(e.at.x + this.glance * 0.2, e.at.y + (mood === 'think' ? -0.1 : 0), e.at.z - Math.abs(this.glance) * 0.05);
       e.mesh.scale.set(e.size.x, e.size.y * open, e.size.z);

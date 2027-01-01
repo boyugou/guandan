@@ -14,7 +14,7 @@ import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
-import { Lamp } from './lamp';
+import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
 import { HOP, Path } from './path';
 import { Rites } from './rites';
@@ -79,7 +79,7 @@ export interface Touches {
   miss(): void;
   landed(strength: number, pan: number): void;
   /** Something that is not a card coming down. */
-  cue(what: 'gift' | 'defy', pan: number): void;
+  cue(what: 'gift' | 'defy' | 'heart', pan: number): void;
   /** A side has come one level further, or as far as it gets. */
   hopped(last: boolean): void;
 }
@@ -110,6 +110,7 @@ export class Stage {
   private burst = new Burst();
   private path = new Path();
   private lamp = new Lamp();
+  private dusk = new Dusk();
   /** What happens a little later, by the clock of the picture. */
   private plans: { at: number; what: () => void }[] = [];
   private deck!: Deck;
@@ -160,7 +161,7 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
-    this.scene.add(this.burst.group, this.path.group, this.lamp.mesh);
+    this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
     const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
     let now = words.peek();
@@ -426,13 +427,13 @@ export class Stage {
     const save = this.drive === 'save';
     if (this.clock < this.awake) return save ? LOOKING : 0;
     if (this.drive === 'full') return 0;
-    const calm = this.eggs.every((e) => !e.root.visible || e.mood === 'calm' || e.mood === 'away');
+    const calm = this.eggs.every((e) => !e.root.visible || ((e.mood === 'calm' || e.mood === 'away') && !e.nerve));
     return lively ? LOOKING : save ? 1 / 15 : calm ? CALM : LOOKING;
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
     // Whatever moves by itself has to be named here, or it is seen at the rate of a picture that rests.
-    const moving = this.deck.busy || this.burst.busy || this.world.busy || this.shake > 0.02 || this.path.busy || this.lamp.busy || this.plans.length > 0 || this.rites.busy || this.hush.to > 0 || this.hush.now > 0.01 || this.flare > 0.01 || this.eggs.some((e) => e.root.visible && e.busy);
+    const moving = this.deck.busy || this.burst.busy || this.world.busy || this.shake > 0.02 || this.path.busy || this.lamp.busy || this.dusk.busy || this.plans.length > 0 || this.rites.busy || this.hush.to > 0 || this.hush.now > 0.01 || this.flare > 0.01 || this.eggs.some((e) => e.root.visible && e.busy);
     if (moving) this.stir(0.4);
     // the first hops of the winners are seen in full, not those of a whole evening
     const hops = this.eggs.some((e) => e.hops);
@@ -465,12 +466,13 @@ export class Stage {
     this.world.step(dt, this.base);
     this.path.step(dt);
     this.lamp.step(dt, this.clock, this.still);
+    this.dusk.step(dt, this.still);
     for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();
     this.burst.step(dt);
     this.layDiscs(dt);
     this.follow();
     this.renderer.toneMapping = this.world.tone;
-    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 + this.flare);
+    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
     // breathing moves a shadow by less than one can see
     if (moving || hops || Math.abs(this.clock - this.cast) > (every ? 0.09 : 0.03)) {
       this.renderer.shadowMap.needsUpdate = true;
@@ -868,6 +870,7 @@ export class Stage {
     this.burst.hush();
     this.final = false;
     this.lamp.shown = false;
+    this.dusk.to = 0;
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
@@ -902,6 +905,8 @@ export class Stage {
     if (over) this.lamp.shown = false;
     else if (now) this.lamp.light(SEATS[now][0] * 0.94, SEATS[now][1] + 2, 9.5, 7.5);
     else this.lamp.light(0, 6, 27, 10);
+
+    this.tighten(look, before, fresh);
 
     // who is who, and in which mood
     for (const s of [0, 1, 2, 3]) {
@@ -1005,6 +1010,27 @@ export class Stage {
     }
     for (const c of this.orphans) c.fade = 0.2;
     this.orphans = [];
+  }
+
+  /**
+   * How much hangs on the next cards: a side plays the ace, perhaps for the last time, or somebody will soon be out.
+   * It is seen in the light and in the eggs, and heard as a heart; nothing is written anywhere.
+   */
+  private tighten(look: Look, before: Look | null, fresh: boolean) {
+    const rel = (s: number) => (s - look.me + 4) % 4;
+    const ace = look.banker >= 0 && look.level === 12 && look.levels[look.banker as 0 | 1] === 12;
+    const last = ace && look.fails[look.banker as 0 | 1] === 2;
+    const short = [0, 1, 2, 3].map((s) => (look.left[s] ? Math.max(0, 1 - (look.left[s]! - 1) / 6) : 0));
+    const most = Math.max(...short);
+    const deep = this.over_ ? 0 : Math.min(1, (ace ? 0.5 : 0) + (last ? 0.25 : 0) + (most > 0.3 ? 0.7 * most : 0));
+    const rose = deep > this.dusk.to + 0.1;
+    this.dusk.to = deep;
+    for (const s of [0, 1, 2, 3]) this.eggs[rel(s)].nerve = this.over_ ? 0 : Math.max(short[s] > 0.3 ? short[s] : 0, last && (s & 1) === look.banker ? 0.7 : 0);
+    if (this.over_) return;
+    // one beat when it gets tighter, and one when somebody is on move who could end it
+    const moved = !fresh && before?.current !== look.current;
+    if (fresh) return void (ace && this.later(1.5, () => this.touches.cue?.('heart', 0)));
+    if (rose || (moved && short[look.current] > 0.6)) this.later(0.35, () => this.touches.cue?.('heart', [0, 0.6, 0, -0.6][rel(look.current)]));
   }
 
   private ritual() {

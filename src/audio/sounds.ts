@@ -13,7 +13,7 @@ export const COURTYARD = table.courtyard as unknown as Cut;
 export type Sound =
   | 'deal' | 'pick' | 'drop' | 'play' | 'play-many' | 'slam' | 'straight' | 'plate' | 'bomb' | 'flush' | 'kings' | 'pass' | 'sort'
   | 'tile' | 'tap' | 'tick' | 'seeds' | 'cups' | 'hop' | 'crack'
-  | 'gift' | 'defy' | 'turn' | 'out' | 'win' | 'lose' | 'levelup' | 'match' | 'say' | 'join' | 'leave';
+  | 'gift' | 'defy' | 'heart' | 'turn' | 'out' | 'win' | 'lose' | 'levelup' | 'match' | 'say' | 'join' | 'leave';
 
 /** The table under the felt. */
 const TABLE: Material = { swings: 13, longest: 0.11, modes: [[118, 0.9], [176, 1], [265, 0.75], [390, 0.45], [560, 0.25]] };
@@ -93,6 +93,8 @@ export const SOUNDS: Partial<Record<Sound, Recipe>> = {
       for (const k of [0, 2, 5]) s.pluck(1.01, gong(k), 0.55, { ring: 1.5, soft: 0.4 });
     },
   },
+  // felt more than heard
+  heart: { db: -27, long: 0.9, kinds: 2, make(s) { for (const [at, g] of [[0, 0.5], [0.26, 0.36]]) { s.tone(at, 92, 0.3, g, { to: 54, glide: 0.09, attack: 0.012, hot: true }); s.ring(at, TABLE, g * 0.12, { damp: 1.3 }); } } },
   turn: { db: -26, long: 0.9, kinds: 2, tuned: true, make(s) { bell(s, 0, gong(3), 0.5); bell(s, 0.14, gong(5), 0.6); s.ring(0, WOOD, 0.08); s.ring(0.14, WOOD, 0.08); } },
   out: {
     db: -22, long: 1.5, kinds: 2, tuned: true,
