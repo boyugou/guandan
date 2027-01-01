@@ -7,9 +7,13 @@ const inline = (s) =>
     .replace(/\*\*【选项】\*\*|【选项】/g, '<span class="tag">可选</span>')
     .replace(/\*\*【补充】\*\*|【补充】/g, '<span class="tag own">我们定的</span>')
     .replace(/【补充：([^】]+)】/g, '<span class="tag own">我们定的</span>$1')
+    .replace(/\*\*\[Option\]\*\*/g, '<span class="tag">Option</span>')
+    .replace(/\*\*\[Option\] ([^*]+)\*\*/g, '<span class="tag">Option</span><strong>$1</strong>')
+    .replace(/\*\*\[Our choice\]\*\*|\[Our choice\]/g, '<span class="tag own">Our choice</span>')
+    .replace(/\[Our choice: ([^\]]+)\]/g, '<span class="tag own">Our choice</span> $1')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/〔(\d)〕/g, '<a class="from" href="#from-$1" aria-label="来源 $1">$1</a>');
+    .replace(/〔(\d)〕/g, '<a class="from" href="#from-$1" aria-label="〔$1〕">$1</a>');
 
 /** @returns {{ html: string, heads: { id: string, text: string }[] }} */
 export function markdown(source) {

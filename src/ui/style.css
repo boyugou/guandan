@@ -321,7 +321,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .calls-small { position: absolute; left: 50%; bottom: 46%; translate: -50%; padding: 8px 16px; border-radius: 20px; background: var(--red); color: #fff6e4; }
 
 /* The address of a room has a row of its own under the code, or it would be cut off on a phone. */
-.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link { grid-column: 1 / -1; }
+.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link { grid-column: 1 / -1; } .real .invitation .link, .real .gist { text-shadow: 0 1px 2px #1a0500, 0 0 8px #1a0500, 0 0 14px #1a0500; }
 
 /* A phone held upright: the page lies on its side, and the finger goes the other way. */
 .turned .sheet .body { touch-action: pan-x; }
@@ -332,7 +332,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .table:has(.counter) .player.at1, .table:has(.counter) .spot.at1 { margin-top: calc(30px * var(--u)); }
 
 /* Letters take more room than characters. */
-:root:not(:lang(zh)) { --reach: 76px; --display: 'GD Index', 'GD Display', sans-serif; }
+:root:not(:lang(zh)) { --reach: 88px; --display: 'GD Index', 'GD Display', sans-serif; }
 :root:not(:lang(zh)) .skills b { width: 5em; } :root:not(:lang(zh)) .past li { grid-template-columns: 7em 1fr; } :root:not(:lang(zh)) .talk { width: calc(378px * var(--u)); }
 :root:not(:lang(zh)) .own-egg > i { padding: 0 calc(5px * var(--u)); border-radius: 20px; } :root:not(:lang(zh)) .rack span { white-space: normal; line-height: 1.2; text-align: center; }
 
