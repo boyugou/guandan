@@ -27,7 +27,8 @@ try {
   await page.waitForSelector('.begin', { state: 'attached' });
   await page.evaluate(() => document.querySelector('.begin').click());
   await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0);
-  const actions = await play(page, { until: (did) => did.next === 1 });
+  const actions = await play(page, { until: (did) => did.next && did.play });
+  console.log(actions);
   assert(actions.play && actions.next, 'play a hand without a network');
   await page.reload();
   await ready(page);

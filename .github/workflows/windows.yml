@@ -5,14 +5,14 @@ on:
     paths:
       - 'windows/**'
       - 'scripts/windows.ps1'
-      - 'tests/browser/windows.mjs'
+      - 'tests/windows/**'
       - '.github/workflows/windows.yml'
   push:
     branches: [main]
     paths:
       - 'windows/**'
       - 'scripts/windows.ps1'
-      - 'tests/browser/windows.mjs'
+      - 'tests/windows/**'
       - '.github/workflows/windows.yml'
 permissions:
   contents: read
@@ -29,7 +29,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: ./scripts/windows.ps1
       - name: Check the WebView2 runtime on this runner
         shell: pwsh
         run: |
@@ -50,11 +49,7 @@ jobs:
           }
           Write-Host "WebView2 $runtime"
       - name: Test the ZIP outside the source directory
-        shell: pwsh
-        run: |
-          $test = Join-Path $env:RUNNER_TEMP 'Guandan 下载'
-          Expand-Archive windows/build/guandan-windows-x64.zip $test
-          node --experimental-strip-types tests/browser/windows.mjs "$test/Guandan/Guandan.exe"
+        run: ./scripts/windows.ps1 -TestZip
       - uses: actions/upload-artifact@v7
         if: always()
         with:

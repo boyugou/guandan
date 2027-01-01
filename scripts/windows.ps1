@@ -1,4 +1,5 @@
 # Run on Windows after npm run build. Requires the .NET 4.8 targeting pack and the VS C# compiler.
+param([switch] $TestZip)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version Latest
@@ -75,3 +76,36 @@ Set-Content -Path "$work/version.cs" -Encoding UTF8 -Value ('[assembly:System.Re
 if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed.' }
 Compress-Archive -Path $folder -DestinationPath $zip -Force
 Get-FileHash $zip -Algorithm SHA256
+
+if ($TestZip) {
+    # Exercise the package in a new directory with spaces and non-ASCII characters.
+    $test = Join-Path ([IO.Path]::GetTempPath()) "Guandan 下载 $([guid]::NewGuid())"
+    Expand-Archive $zip $test
+    $app = Join-Path $test 'Guandan'
+    $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $test 'Profile'
+    try {
+        $launch = Start-Process "$app/Guandan.exe" -PassThru
+        try {
+            if (!$launch.WaitForInputIdle(30000)) { throw 'The extracted app did not start.' }
+            Start-Sleep -Seconds 8
+            $launch.Refresh()
+            if ($launch.HasExited -or !$launch.Responding -or $launch.MainWindowTitle -notin 'Guandan','掼蛋') {
+                throw 'The game window did not respond.'
+            }
+            Write-Host "Opened $($launch.MainWindowTitle)"
+        } finally {
+            if (!$launch.HasExited) {
+                $null = $launch.CloseMainWindow()
+                if (!$launch.WaitForExit(10000)) { $launch.Kill() }
+            }
+        }
+        $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $test 'PlayProfile'
+        & $csc /nologo /noconfig /nostdlib+ /langversion:latest /target:exe /platform:x64 /codepage:65001 "/out:$app/Play.exe" @refs "$root/tests/windows/Play.cs"
+        if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Windows test.' }
+        & "$app/Play.exe" $build
+        if ($LASTEXITCODE -ne 0) { throw 'Offline play check failed.' }
+    } finally {
+        Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER -ErrorAction SilentlyContinue
+        Remove-Item $test -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
