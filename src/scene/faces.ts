@@ -54,6 +54,19 @@ function draw(): HTMLCanvasElement {
   return c;
 }
 
+type Image_ = HTMLCanvasElement | HTMLImageElement | ImageBitmap;
+/** The same picture, no wider than that. */
+export function shrink<T extends Image_>(image: T, widest: number): T | HTMLCanvasElement {
+  if (image.width <= widest) return image;
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [widest, Math.round((image.height * widest) / image.width)];
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(image, 0, 0, c.width, c.height);
+  if ('close' in image) image.close();
+  return c;
+}
+
 export async function faces(size: number): Promise<THREE.Texture> {
   arrive('stage');
   const url = picture('faces');
@@ -67,14 +80,7 @@ export async function faces(size: number): Promise<THREE.Texture> {
     await Promise.all([document.fonts.load('78px "GD Index"', 'Q'), document.fonts.load('62px "GD Display"', '掼')]);
     image = draw();
   }
-  if (image.width > size) {
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [size, Math.round((image.height * size) / image.width)];
-    const g = c.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(image, 0, 0, c.width, c.height);
-    image = c;
-  }
+  image = shrink(image, size);
   const t = new THREE.Texture(image);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
-import { picture } from './faces';
+import { picture, shrink } from './faces';
 import { leaves, painted, shaded, sunFrom } from './light';
 
 const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
@@ -34,6 +34,20 @@ const load = async (name: string) => {
   return model;
 };
 export const loadEggs = async () => (file('eggs.glb') ? (await load('eggs.glb')).scene : null);
+
+/** Gives back what a place held on the graphics chip: some 200 MB, which a phone does not have four times. */
+function free(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    for (const material of [m.material].flat()) {
+      const used = [...Object.values(material), ...Object.values((material as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)];
+      for (const t of used) if ((t as THREE.Texture | null)?.isTexture && t !== leaves.uLeaves.value) (t as THREE.Texture).dispose();
+      material.dispose();
+    }
+  });
+}
 
 /** Stand-in for a table: planks. */
 function planks(): THREE.Object3D {
@@ -114,10 +128,12 @@ export class World {
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
   private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
   private place = '';
+  private around: THREE.WebGLRenderTarget | null = null;
   exposure = 1;
   tone: THREE.ToneMapping = THREE.NeutralToneMapping;
 
-  constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, shadows: number) {
+  /** `widest`: no picture of a place is kept larger than this. */
+  constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, shadows: number, private widest: number) {
     // the plain kind compares in the shader, and only its edges are harder
     if (!compares(renderer)) renderer.shadowMap.type = THREE.BasicShadowMap;
     this.sun.castShadow = true;
@@ -142,10 +158,18 @@ export class World {
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
     ]).catch((e) => {
-      this.place = '';
+      if (this.place === place) this.place = '';
       throw e;
     });
+    // somebody has chosen yet another one meanwhile
+    if (this.place !== place) {
+      if (model) free(model.scene);
+      for (const t of [env, gobo]) t?.dispose();
+      return;
+    }
+    const old = [...this.group.children];
     this.group.clear();
+    old.forEach(free);
     this.seeds = [];
     if (model) {
       model.scene.traverse((o) => {
@@ -158,7 +182,10 @@ export class World {
           return;
         }
         const map = old.emissiveMap ?? old.map;
-        if (map) map.anisotropy = 8;
+        if (map) {
+          map.anisotropy = 8;
+          map.image = shrink(map.image as ImageBitmap, this.widest);
+        }
         m.material = painted(map, old.color.clone().multiplyScalar(n.bakeScale ?? 1));
         m.material.side = old.side;
       });
@@ -167,16 +194,21 @@ export class World {
       if (seed) this.strew(seed);
       this.group.add(model.scene);
     } else this.group.add(planks());
+    const sky = this.around;
     if (env) {
       env.mapping = THREE.EquirectangularReflectionMapping;
       const p = new THREE.PMREMGenerator(this.renderer);
-      scene.environment = p.fromEquirectangular(env).texture;
+      this.around = p.fromEquirectangular(env);
+      scene.environment = this.around.texture;
       p.dispose();
+      env.dispose();
+      sky?.dispose();
     } else if (!scene.environment) scene.environment = plainSky(this.renderer);
     scene.environmentIntensity = n.env ?? 1;
     this.sky.intensity = env ? 0 : 0.5;
     if (gobo) {
       gobo.wrapS = gobo.wrapT = THREE.RepeatWrapping;
+      leaves.uLeaves.value?.dispose();
       leaves.uLeaves.value = gobo;
     }
     leaves.uWind.value.set(1 / 100, n.leaves ?? 0.62, 0);

@@ -59,6 +59,9 @@ export interface Touches {
   landed(strength: number, pan: number): void;
 }
 
+/** A phone: its picture is some 2100 pixels wide, and its memory is short. */
+const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
+
 export class Stage {
   readonly canvas = document.createElement('canvas');
   readonly discs: Record<DiscId, Disc>;
@@ -108,7 +111,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas.className = 'world';
-    this.world = new World(this.renderer, this.scene, 2048);
+    this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
@@ -118,7 +121,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, innerHeight < 500 && devicePixelRatio < 3 ? 2560 : 3840)), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, eggs] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840)), loadEggs(), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const i of [0, 1, 2, 3]) {
@@ -140,6 +143,8 @@ export class Stage {
   close() {
     this.renderer.setAnimationLoop(null);
     this.renderer.dispose();
+    // else its memory waits for the garbage collector
+    this.renderer.forceContextLoss();
     this.canvas.remove();
     this.gone.abort();
   }
