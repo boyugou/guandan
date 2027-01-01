@@ -35,9 +35,10 @@ export function Settings() {
         <Choice label="机器人出牌" value={p.tempo} options={[[1.7, '慢'], [1, '正常'], [0.45, '快']]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label="要不起时" value={p.skip} options={[[false, '自己点'], [true, '自动不出']]} onChange={(skip) => prefer({ skip })} />
         <Choice label="手牌" value={p.big} options={[[false, '正常'], [true, '大一些']]} onChange={(big) => prefer({ big })} />
+        <Choice label="画面" value={p.flat} options={[[false, '实景'], [true, '简洁']]} onChange={(flat) => prefer({ flat })} />
       </div>
       {update.value && <Button kind="main" onClick={() => update.value!()}>有新版本，换上</Button>}
-      <p class="fine">掼蛋 {version} · 没有账号，没有广告，什么都不收集。<br />电脑上：方向键选牌，空格拿起，回车出牌，P 不出，H 提示。</p>
+      <p class="fine">掼蛋 {version} · 没有账号，没有广告，什么都不收集。<br />电脑上：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。</p>
     </Sheet>
   );
 }

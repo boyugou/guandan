@@ -90,7 +90,8 @@ export class Stage {
   private columns: Column[] = [];
   private chosen: ReadonlySet<number> = new Set();
   private swept = new Set<number>();
-  private over: number | null = null;
+  /** The card under the finger, the pointer or the keys. */
+  over: number | null = null;
   private menu: { cell: number; card: Card }[] = [];
   private titles: Card[] = [];
   private spots = new Map<number, { i: number; cards: Card[] }>();
@@ -339,7 +340,14 @@ export class Stage {
   /** How near one's own played cards come: just before the hand would cover them. */
   private mine = 2;
 
+  /** Cards are being dealt: nothing to do yet. */
+  get dealing() {
+    return this.hand.size > 5 && this.clock < this.dealt;
+  }
+  private dealt = 0;
   private layDiscs(dt: number) {
+    const wait = this.view === 'table' && this.dealing;
+    if (this.view === 'table') for (const d of Object.values(this.discs)) d.wait = wait;
     const far = 25;
     const { high, wide, px } = this.frame_(far);
     const r = Math.max(23 / px, 1.22);
@@ -422,6 +430,7 @@ export class Stage {
       this.orphans.push(card);
     }
     const fresh = [...now].filter((id) => !this.hand.has(id));
+    if (fresh.length > 5) this.dealt = this.clock + 0.7 + fresh.length * 0.034;
     fresh.forEach((id, i) => {
       const t = id >> 1;
       const many = fresh.length > 5;
@@ -642,7 +651,7 @@ export class Stage {
     this.ray.setFromCamera(new THREE.Vector2((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2), this.camera);
   }
   private discAt(x: number, y: number): Disc | null {
-    return Object.values(this.discs).find((d) => d.shown && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
+    return Object.values(this.discs).find((d) => d.shown && !d.wait && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
   }
   /** The card of the hand or of the menu under a point, the uppermost first. */
   private cardAt(x: number, y: number): number | null {

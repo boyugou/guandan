@@ -69,7 +69,7 @@ test('no scene ever holds what its seat may not know', async () => {
       on(g);
     };
   }
-  await until(() => looked > 400, 30_000);
+  await until(() => looked > 400 && guests[0].scene.look!.hand.length > 0, 30_000);
   expect(guests[0].scene.look!.hand).not.toEqual(guests[1].scene.look!.hand);
 }, 40_000);
 
@@ -209,4 +209,19 @@ test('only what is exactly right gets through the door', () => {
   ]) expect(parseAsk(bad), bad).toBeNull();
   expect(cleanName('  小\u200b明<b>\n ')).toBe('小 明 b');
   expect(cleanName('一二三四五六七八九十')).toBe('一二三四五六七八');
+});
+
+test('a line is one person, who asks one thing at a time', async () => {
+  let asked = 0;
+  table = new Table(engine, { ...quick, hint: (g) => (asked++, quick.hint(g)) }, SETTINGS, [1, 1, 1, 1], FAST);
+  const host = new Guest(table, '甲', true);
+  const b = new Guest(table, '乙');
+  for (const key of ['c', 'd', 'e']) b.say({ do: 'hello', v: 1, key: key.repeat(16), name: key, face: 0 });
+  expect(host.scene.seats.filter((s) => s.kind === 'person')).toHaveLength(2);
+  table.begin();
+  plays(b);
+  await until(() => host.scene.look?.current === 0 && host.scene.look.phase === Phase.Play);
+  for (let i = 0; i < 50; i++) host.say({ do: 'hint' });
+  await until(() => host.heard.some((t) => t.at === 'hint'));
+  expect(asked).toBe(1);
 });

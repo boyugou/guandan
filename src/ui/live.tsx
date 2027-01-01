@@ -92,6 +92,13 @@ export function LiveTable({ scene }: { scene: Scene }) {
     else if (id === 'sort') resort();
     else if (id === 'group') group();
   };
+  const dealing = useSignal(false);
+  useEffect(() => {
+    if (look.log.length || look.hand.length < 20 || over) return void (dealing.value = false);
+    dealing.value = true;
+    const t = setTimeout(() => (dealing.value = false), 1700);
+    return () => clearTimeout(t);
+  }, [look.round, look.me]);
   const now = useRef({ act, giving, playChosen: t.playChosen });
   now.current = { act, giving, playChosen: t.playChosen };
   useEffect(() => {
@@ -118,6 +125,30 @@ export function LiveTable({ scene }: { scene: Scene }) {
       stage.touches = {};
       for (const d of Object.values(stage.discs)) d.shown = false;
     };
+  }, [stage]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || /INPUT/.test((e.target as Element).tagName)) return;
+      const ids = columns.peek().flatMap((c) => c.ids);
+      const one = now.current.giving;
+      const rank = RANKS.indexOf(e.key === '0' || e.key === '1' ? '10' : e.key.toUpperCase());
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const i = stage.over === null ? -1 : ids.indexOf(stage.over);
+        stage.over = ids[i < 0 ? (e.key === 'ArrowLeft' ? ids.length - 1 : 0) : (i + (e.key === 'ArrowLeft' ? ids.length - 1 : 1)) % ids.length] ?? null;
+      } else if (e.key === ' ' && stage.over !== null) touch(stage.over, one);
+      else if (e.key === 'Escape') clear();
+      else if (rank >= 0) {
+        // the next of this rank, and after the last one none
+        const all = ids.filter((id) => id >> 3 === rank);
+        const next = all.find((id) => !chosen.peek().has(id));
+        if (next !== undefined) one ? touch(next, one) : sweepOver([next], true);
+        else if (all.length) sweepOver(all, false);
+      } else return;
+      e.preventDefault();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
   }, [stage]);
 
   const begin = look.leads.at(-1) ?? 0;
@@ -167,7 +198,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name}接风`}</p>}
       {look.anti && !look.log.length && !over && <p class="calls">抗贡</p>}
       <Blast />
-      {at && (
+      {at && !dealing.value && (
         <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
           {t.asking.value ? <div class="readings">{t.asking.value.map((m) => <Button kind="main" onClick={() => t.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (t.asking.value = null)}>算了</Button></div>
             : t.note.value ? <p>{t.note.value}</p>

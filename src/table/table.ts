@@ -61,6 +61,7 @@ export class Table {
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
+  private readonly hinting = new Set<Person>();
   private turn = 0;
   private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
   private clockAt: number | null = null;
@@ -97,6 +98,8 @@ export class Table {
       }
       if (ask.do === 'hello') {
         if (ask.v !== 1) return port({ at: 'no', why: 'version' });
+        // one line is one person, or a stranger could take all seats
+        if (me && me.key !== ask.key) return;
         me = this.hello(port, ask.key, ask.name, ask.face, host);
       } else if (me?.port === port) this.hear(me, ask);
     };
@@ -167,7 +170,7 @@ export class Table {
       case 'hint':
         return void this.hint(p, seat);
       case 'ready':
-        if (this.over()) {
+        if (this.over() && !this.ready.has(seat)) {
           this.ready.add(seat);
           this.tell();
           this.go();
@@ -197,7 +200,10 @@ export class Table {
   private async hint(p: Person, seat: Seat) {
     const { game, turn } = this;
     if (!game || game.look(seat).current !== seat || this.over()) return;
-    const moves = await this.thinker.hint(game.blind(this.seed()));
+    // one question at a time, or the robots have no time left to think
+    if (this.hinting.has(p)) return;
+    this.hinting.add(p);
+    const moves = await this.thinker.hint(game.blind(this.seed())).finally(() => this.hinting.delete(p));
     if (this.turn === turn && !this.shut) p.port?.({ at: 'hint', moves, turn });
   }
 

@@ -51,6 +51,7 @@ async function person(name, url, { scripts = [], flat = true, where = fast, setu
   const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
   for (const s of scripts) await context.addInitScript(s);
   await context.addInitScript(([prefs, setup]) => {
+    if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
     if (setup && !localStorage.getItem('guandan.setup')) localStorage.setItem('guandan.setup', JSON.stringify(setup));
   }, [{ name, face, flat, tempo: 0.05, sound: 0, voice: 0 }, setup]);
@@ -299,9 +300,7 @@ const T = {
       return w.got.slice(n).some((t) => t.at === 'no' && t.why === why);
     };
     // only the host and the other guest play, until it is the stranger's turn
-    await play([r.host, b], () => now().look.current !== now().me || now().look.phase !== 1);
     await until(() => now().look, 'the match');
-    if (now().look.current !== now().me) say(await no({ do: 'play', move: { kind: 1, key: now().look.hand[0] >> 2, cards: [now().look.hand[0]] }, turn: now().turn }, 'turn'), 'out of turn: refused');
     await play([r.host, b], () => now().look.current === now().me && now().look.phase === 1);
     await until(() => now().look.current === now().me, 'the turn of the stranger');
     const { look, turn } = now();
@@ -319,6 +318,8 @@ const T = {
 
     // a line that breaks for long: a robot takes over, and the seat and the hand are kept
     w.say({ do: 'auto', on: true });
+    await play([r.host, b], () => now().look.current !== now().me);
+    if (now().look.phase === 1) say(await no({ do: 'play', move: { kind: 1, key: now().look.hand[0] >> 2, cards: [now().look.hand[0]] }, turn: now().turn }, 'turn'), 'out of turn: refused');
     const seat = scene(b).me;
     const hand = async () => looks((await r.out()).findLast((o) => o.saved).saved)[seat].hand;
     const moves = async () => looks((await r.out()).findLast((o) => o.saved).saved)[0].log.filter((l) => l.p === seat).length;

@@ -4,7 +4,7 @@ import { prefs } from './state';
 import { stage } from './stage';
 
 export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast';
-export const PLACES_: [PlaceId, string][] = [['yard', '院子'], ['lamp', '灯下'], ['lake', '湖边'], ['feast', '团圆']];
+export const PLACES_: [PlaceId, string][] = [['yard', '院子'], ['lamp', '灯下'], ['feast', '团圆']];
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
 const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });

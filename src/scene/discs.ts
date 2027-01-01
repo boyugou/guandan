@@ -59,6 +59,8 @@ export class Disc {
   /** Where its middle is on the page and how large it is, in px. */
   readonly seen = { x: 0, y: 0, r: 0 };
   shown = false;
+  /** Shown, but not yet. */
+  wait = false;
   ready = true;
   held = false;
   over = false;
@@ -91,7 +93,7 @@ export class Disc {
   }
   step(dt: number, size: number) {
     const k = 1 - Math.exp(-dt * 14);
-    this.size += ((this.shown ? 1 : 0) - this.size) * k;
+    this.size += ((this.shown && !this.wait ? 1 : 0) - this.size) * k;
     this.press += ((this.held ? 1 : this.over ? -0.35 : 0) - this.press) * (1 - Math.exp(-dt * 26));
     this.mesh.visible = this.size > 0.02;
     this.mesh.scale.setScalar(size * this.size * (1 - 0.07 * Math.max(0, this.press)));
