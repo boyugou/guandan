@@ -16,6 +16,7 @@ import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
+import { Minds } from './minds';
 import { HOP, Path } from './path';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
@@ -146,6 +147,7 @@ export class Stage {
   private fans = new Map<number, Card[]>();
   private pile: Card[] = [];
   private rites!: Rites;
+  private minds!: Minds;
   private shown: Scene | null = null;
   private over_ = false;
   private ray = new THREE.Raycaster();
@@ -183,6 +185,7 @@ export class Stage {
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
+    s.minds = new Minds(s.eggs);
     for (const _ of [0, 1, 2, 3]) {
       const egg: Egg = new Egg(workshop, () => (workshop.rest(s.eggs.map((e) => e.look)), s.stir(2)));
       s.eggs.push(egg);
@@ -427,7 +430,7 @@ export class Stage {
     const save = this.drive === 'save';
     if (this.clock < this.awake) return save ? LOOKING : 0;
     if (this.drive === 'full') return 0;
-    const calm = this.eggs.every((e) => !e.root.visible || ((e.mood === 'calm' || e.mood === 'away') && !e.nerve));
+    const calm = this.eggs.every((e) => !e.root.visible || (!e.turning && (e.mood === 'calm' || e.mood === 'away') && !e.nerve));
     return lively ? LOOKING : save ? 1 / 15 : calm ? CALM : LOOKING;
   }
   private frame(ms: number) {
@@ -458,9 +461,9 @@ export class Stage {
     this.layHand();
     this.rites.step(dt);
     this.deck.step(dt);
+    this.minds.step(dt, this.rites.gaze, this.still);
     this.eggs.forEach((e, i) => {
       e.speaking = this.speaking.has(i);
-      e.follow = this.rites.gaze?.now.at ?? null;
       e.step(dt, this.clock);
     });
     this.world.step(dt, this.base);
@@ -871,6 +874,8 @@ export class Stage {
     this.final = false;
     this.lamp.shown = false;
     this.dusk.to = 0;
+    this.minds?.rest();
+    for (const e of this.eggs) e.nerve = 0;
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
@@ -968,8 +973,17 @@ export class Stage {
         return c;
       });
       this.spots.set(at, { i, cards });
+      if (!fresh) {
+        this.minds.watch(cards[cards.length >> 1], way.last);
+        // five cards together, or one of the highest: that is worth something to the partner
+        const good = m.cards.length >= 5 || (!!beaten && m.cards[0] >= 52);
+        const against = beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
+        if (!strong && !this.still) this.later(way.last, () => this.minds.judge(at, against, good));
+      }
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
+    const pile = look.last ? this.spots.get(rel(look.lastPlayer))?.cards[0]?.goal.at : null;
+    this.minds.set({ turn: over ? null : now, pile: pile?.clone() ?? null, short: [0, 1, 2, 3].filter((s) => look.left[s] && look.left[s]! <= 4).map(rel), playing: [0, 1, 2, 3].map((at) => look.left[(at + look.me) % 4] !== 0) });
     // what is to be beaten lies in the light, what has been beaten in the shade
     const old = look.last === null && !over;
     for (const [at, s] of this.spots) for (const c of s.cards) c.dimTo = old ? 1 : over || at === rel(look.lastPlayer) ? 0 : 1;
