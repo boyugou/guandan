@@ -136,7 +136,12 @@ function slope(base: THREE.PerspectiveCamera, up: number): number {
  */
 function follow(model: THREE.Object3D, horizon: number, up: number): (base: THREE.PerspectiveCamera) => void {
   const sky = model.getObjectByName('sky')!;
-  return (base) => void (sky.position.y = base.position.y + slope(base, up) * (base.position.z + 150) - horizon);
+  const below = new THREE.Box3().setFromObject(sky).min.y - sky.position.y;
+  return (base) => {
+    const at = (up: number) => base.position.y + slope(base, up) * (base.position.z + 150);
+    // on a tall screen the view would otherwise end above the table
+    sky.position.y = Math.min(at(up) - horizon, at(0) - 3 - below);
+  };
 }
 
 /** Flakes between the edge of the table and the view behind it, the near ones large and soft. */

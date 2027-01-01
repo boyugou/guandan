@@ -152,7 +152,7 @@ const roundOf = async (r) => {
 
 const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn'];
 const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
-const SITTER = ['auto', 'face', 'here', 'host', 'id', 'kind', 'level', 'name'];
+const SITTER = ['auto', 'face', 'here', 'host', 'id', 'kind', 'level', 'look', 'loud', 'name', 'place'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
 async function secrets(r) {
   const out = await r.out();

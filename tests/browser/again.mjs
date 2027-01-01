@@ -1,5 +1,6 @@
 // What a review found wrong once must not come back: node tests/browser/again.mjs [address]
 import { act, browser, done, errors, open, play, ready } from './player.mjs';
+import { Broker, detour } from './broker.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -264,7 +265,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train', 'stove'];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -398,6 +399,27 @@ for (const [what, script] of [
   await press(page, '和机器人打');
   await page.waitForSelector('.hand .card');
   await close(page);
+}
+{
+  // what sends the link lies beside the disc that begins the match, never under it
+  const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  for (const [width, height] of [[568, 320], [844, 390], [390, 844], [1180, 820]]) for (const lang of ['zh', 'en']) {
+    const page = await open(b, url, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { lang } });
+    await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));
+    await page.evaluate(() => {
+      navigator.share = async () => {};
+      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 3].click();
+    });
+    await page.waitForSelector('.invitation .send');
+    await page.waitForFunction(() => document.querySelector('.room .seat').getBoundingClientRect().width && document.querySelector('.over-disc.begin'));
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.invitation button')].filter((x) => {
+      const r = x.getBoundingClientRect();
+      return [0.1, 0.5, 0.9].some((u) => [0.1, 0.5, 0.9].some((v) => !x.contains(document.elementFromPoint(r.left + r.width * u, r.top + r.height * v))));
+    }).map((x) => x.textContent));
+    must(!hidden.length, `the link can be sent and copied at ${width} x ${height}, ${lang} ${hidden}`);
+    await close(page);
+  }
+  for (const x of brokers) await x.close();
 }
 done('what was wrong once');
 await b.close();

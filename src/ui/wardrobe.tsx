@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { play, say } from '../audio';
 import { each, t } from '../lang';
-import { change, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOICE, type Dressed, type Slot } from '../looks';
+import { change, COMPOSE, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOICE, type Dressed, type Slot } from '../looks';
 import { NAMES } from '../table/table';
 import { Avatar, Button, Icon, IconButton, Portrait } from './kit';
 import { live } from './live';
@@ -43,8 +43,8 @@ const done = () => {
   from = null;
 };
 
-const own = (who: Dressed, name: string) => ({ ...who, kind: 'person', id: '', name, here: true, host: false, auto: false }) as const;
-const mine = (): Dressed => ({ face: prefs.value.face, look: prefs.value.look });
+const own = (who: Dressed, name: string) => ({ ...who, kind: 'person', id: '', name, here: true, host: false, auto: false, place: 0, loud: true }) as const;
+const mine = (): Dressed => (COMPOSE ? { face: prefs.value.face, look: prefs.value.look } : { face: prefs.value.face });
 
 /** One's own egg as a button. */
 export const OwnEgg = () => (
@@ -119,17 +119,17 @@ export function Wardrobe() {
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
       <section class="sheet" role="dialog" aria-label={t('换个样子')} ref={box}>
         <header>
-          <div class="tabs" role="tablist" aria-label={t('换个样子')} onKeyDown={steer}>
+          {!COMPOSE ? <h2>{t('换个样子')}</h2> : <div class="tabs" role="tablist" aria-label={t('换个样子')} onKeyDown={steer}>
             {TABS.map((id) => <button type="button" role="tab" key={id} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => tab !== id && (play('tap'), setTab(id))}>{TITLES[id]}</button>)}
-          </div>
+          </div>}
           <IconButton name="close" label={t('关闭')} onClick={done} />
         </header>
-        <div class="body" role="tabpanel" aria-label={TITLES[tab]} ref={body}>
+        <div class="body" role={COMPOSE ? 'tabpanel' : undefined} aria-label={TITLES[tab]} ref={body}>
           {tab === 'sets' && <Rack label={TITLES.sets} all={SETS.map((_, face) => ({ key: `set${face}`, word: KINDS()[face], on: setOf(me) === face, who: { face }, pick: () => put({ face }) }))} />}
           {(tab === 's' || tab === 'h' || tab === 'b') && <Rack key={tab} label={TITLES[tab]} all={all(tab)} />}
           {tab === 'small' && (
             // everything in one row after another; what one wears is taken off by another tap
-            <div class="rack" role="group" aria-label={TITLES.small}>
+            <div class="rack near" role="group" aria-label={TITLES.small}>
               {SMALL.flatMap((slot) => all(slot, 1)).map((c) => {
                 const off = change(me, c.key[0] as Slot, 0);
                 return (
@@ -152,7 +152,7 @@ export function Wardrobe() {
           )}
         </div>
         <footer>
-          <Button onClick={() => put(surprise())}>{t('随手搭一个')}</Button>
+          {COMPOSE && <Button onClick={() => put(surprise())}>{t('随手搭一个')}</Button>}
           <Button kind="main" onClick={done}>{t('就它了')}</Button>
         </footer>
       </section>

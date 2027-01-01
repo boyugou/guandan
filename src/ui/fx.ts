@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
+import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
 import { since } from '../table/settings';
 import { live } from './live';
@@ -16,6 +17,8 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 
 /** The last bomb, shown large for a moment. */
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
+/** Who has just played the last card, and as which of the four. */
+export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
 export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
 
 let count = 0;
@@ -74,12 +77,13 @@ export function react(before: Scene | null, now: Scene) {
   if (fresh && b.log.length === 0) {
     play('deal');
     bubbles.value = {};
+    gone.value = null;
   }
   for (const { p, m } of fresh ? [] : since(a!, b)) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
     if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p), delay: m.kind === Kind.Pass ? 0 : 0.2 }); // when they come down
-    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: 0.32 });
+    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: throwOf(m).first - 0.02 });
     if (bomb) blast.value = { move: m, at: around(p, b.me), key: ++count };
     const last = b.left[p] === 0;
     if (voice === 2 || (voice && bomb)) say(faces[p], m, { level: b.level, pan: pan(p), urgent: bomb });
@@ -93,7 +97,12 @@ export function react(before: Scene | null, now: Scene) {
       // when somebody comes down to where it is told, and once more for the last two
       if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
-    if (b.finished.length > a!.finished.length) play('out', { delay: 0.35 });
+    if (b.finished.length > a!.finished.length) {
+      const late = isBomb(b.log.at(-1)!.m);
+      play('out', { delay: late ? 1.1 : 0.4 });
+      gone.value = { seat: b.finished.at(-1)!, place: b.finished.length - 1, late, key: ++count };
+    }
+    if (b.relay && !a!.relay) gone.value = null;
     if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
     const mine = b.current === b.me && (a!.current !== b.me || a!.phase !== b.phase);
     if (mine) play('turn', { delay: 0.1 });
