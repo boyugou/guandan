@@ -476,7 +476,7 @@ def peel():
         p = n.coord()
         pores = n.voronoi(p, 620, "F1")
         big = n.noise(p, 45, 3)
-        color = n.mix(big, (0.80, 0.215, 0.008), (0.90, 0.32, 0.016))
+        color = n.mix(big, (0.68, 0.165, 0.005), (0.78, 0.245, 0.010))
         h = n.math("ADD", n.smooth(pores, 0.0, 0.45), n.math("MULTIPLY", n.noise(p, 160, 3), 0.8))
         return dict(color=color, rough=0.36, spec=0.5, coat=0.25, coat_rough=0.25, sss=0.18,
                     sss_radius=(1, 0.4, 0.1), sss_scale=0.004, normal=n.bump(h, 0.0007, 0.55))
@@ -500,7 +500,7 @@ def flesh():
         net = n.noise(p, 75, 6, 0.62, 1.4)
         threads = n.smooth(n.math("ABSOLUTE", n.math("SUBTRACT", net, 0.5)), 0.026, 0.006)
         groove = n.add("ShaderNodeAttribute", attribute_name="groove").outputs["Fac"]
-        color = n.mix(n.noise(p, 140, 3), (0.87, 0.30, 0.018), (0.80, 0.215, 0.008))
+        color = n.mix(n.noise(p, 140, 3), (0.74, 0.225, 0.011), (0.68, 0.165, 0.006))
         pale = n.math("MAXIMUM", n.math("MULTIPLY", threads, 0.62), n.smooth(groove, 0.55, 1.0, 0, 0.5))
         color = n.mix(pale, color, (0.88, 0.70, 0.42))
         return dict(color=color, rough=0.42, sss=0.4, sss_radius=(1, 0.35, 0.08), sss_scale=0.006,
@@ -638,7 +638,7 @@ def tea_glass(loc, turn=0.0, tea=0.066, radius=0.036, height=0.092):
 
 
 @once
-def celadon():
+def celadon(lip=0.040):
     def build(n):
         p = n.coord()
         x, y, z = n.split(p)
@@ -646,7 +646,7 @@ def celadon():
         edge = n.add("ShaderNodeLayerWeight")
         edge.inputs["Blend"].default_value = 0.5
         color = n.mix(pool, (0.30, 0.44, 0.355), (0.40, 0.535, 0.43))
-        color = n.mix(n.smooth(z, 0.0385, 0.0415), color, (0.56, 0.60, 0.46))
+        color = n.mix(n.smooth(z, lip - 0.0015, lip + 0.0015), color, (0.56, 0.60, 0.46))
         crack = n.voronoi(n.mix(0.03, p, n.noise(p, 120, 3, color=True)), 140, "DISTANCE_TO_EDGE")
         color = n.mix(n.smooth(crack, 0.018, 0.004, 0, 0.16), color, (0.16, 0.19, 0.12))
         return dict(color=color, rough=0.2, coat=0.9, coat_rough=0.06, sss=0.15, sss_scale=0.004,
@@ -660,7 +660,7 @@ def celadon_cup(loc, radius=0.038, height=0.042):
     lathe("Cup", [(0, 0.004), (r * 0.42, 0.004), (r * 0.45, 0.0), (r * 0.50, 0.0), (r * 0.52, 0.006), (r * 0.74, h * 0.28),
                   (r * 0.90, h * 0.6), (r * 0.975, h * 0.9), (r * 1.0, h * 0.985), (r * 0.985, h), (r * 0.955, h * 0.985),
                   (r * 0.925, h * 0.88), (r * 0.84, h * 0.60), (r * 0.66, h * 0.34), (r * 0.40, h * 0.20), (0, h * 0.18)],
-          celadon(), steps=6, turns=160, parent=g, wobble=0.008)
+          celadon(h * 0.95), steps=6, turns=160, parent=g, wobble=0.008)
     disc("Tea", r * 0.885, h * 0.72, tea_dark(r * 0.885, (0.27, 0.27, 0.055), (0.36, 0.42, 0.16)), g)
     return g
 
@@ -920,6 +920,9 @@ def candy(loc, turn=0.0, kind="gold", seed=0, scale=1.0):
         ragged = 1 + 0.05 * wing * math.sin(9 * a + seed)
         return (x * ragged, r * math.cos(a), r * math.sin(a) * flat)
     ob = sheet("Candy", wrapper(kind), 150, 160, s)
+    # open at both ends, so which side is out has to be told from the axis
+    if sum(p.normal.y * p.center.y + p.normal.z * p.center.z for p in ob.data.polygons if abs(p.center.x) < 0.009) < 0:
+        ob.data.flip_normals()
     ob.location = loc
     ob.scale = (scale,) * 3
     ob.rotation_euler = (rng.uniform(0, 1), 0, turn)
@@ -1105,5 +1108,5 @@ def vase(loc, height=0.20, turn=0.0):
     lathe("Vase", [(0, 0.004), (0.030, 0.004), (0.033, 0.0), (0.036, 0.001), (0.038, 0.008), (0.050, h * 0.16), (0.0575, h * 0.34),
                    (0.050, h * 0.53), (0.030, h * 0.68), (0.0175, h * 0.80), (0.0165, h * 0.91), (0.0225, h * 0.985),
                    (0.0215, h), (0.0185, h * 0.985), (0.0135, h * 0.91), (0.014, h * 0.80), (0, h * 0.70)],
-          celadon(), 6, 144, parent=g)
+          celadon(h * 0.978), 6, 144, parent=g)
     return g

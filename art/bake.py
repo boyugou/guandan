@@ -23,7 +23,7 @@ TEXELS = {"table": 4096, "mug": 2048, "bowl": 2048, "lantern": 2048, "pot": 2048
 PROJECTED = {"seeds", "leaves", "fan", "nuts", "sweets", "melon", "reeds"}
 BUDGET = {"fan": 24000, "seeds": 30000, "leaves": 10000, "mug": 16000, "bowl": 24000, "thermos": 14000, "lantern": 18000,
           "nuts": 32000, "fruit": 20000, "glass": 16000, "pot": 20000, "sweets": 26000, "melon": 30000, "pods": 40000, "eggs": 30000,
-          "vase": 10000, "cup": 12000}
+          "vase": 10000, "dish": 12000, "cup": 12000}
 
 
 def select(obs):
@@ -366,8 +366,8 @@ def finish(path, quality):
         source = os.path.join(OUT, image["name"] + ".png")
         target = source[:-4] + ".webp"
         q = quality.get(image["name"].split("-")[-1], 84)
-        subprocess.run(["cwebp", "-quiet", "-exact", "-m", "6", "-q", str(q), "-alpha_q", "60", "-sharp_yuv", source,
-                        "-o", target], check=True)
+        how = ["-lossless"] if q > 100 else ["-q", str(q), "-alpha_q", "60", "-sharp_yuv"]
+        subprocess.run(["cwebp", "-quiet", "-exact", "-m", "6", *how, source, "-o", target], check=True)
         chunks[image["bufferView"]] = open(target, "rb").read()
         image["mimeType"] = "image/webp"
         print("PICTURE %-16s %4d KB" % (image["name"], len(chunks[image["bufferView"]]) // 1024))
@@ -516,6 +516,10 @@ def lens_blur(a, radius):
     return np.maximum(out[pad:pad + h, pad:pad + w], 0).astype(np.float32)
 
 
+# the weave of a cloth is dear in bytes
+QUALITY = {"feast": 72}
+# lossy colours fall into blocks where a background is nearly black
+DARK = {"lamp", "feast"}
 SKY = dict(distance=150, span=(-300, 300, -190, 150), blur=16)
 
 
@@ -526,7 +530,26 @@ def sky_plane(sky):
                     uvs=[(0, 0), (1, 0), (1, 1), (0, 1)], smooth=False)
 
 
-def run(name, groups, sunlight, view, texels, samples, sky=None):
+def show_sky(sky, back):
+    """The background in its place, for the camera and for what looks through glass."""
+    top = max(float(back.max()), 1e-3)
+    plane = sky_plane(sky)
+    m = bpy.data.materials.new("sky")
+    m.use_nodes = True
+    n = kit.Nodes(m.node_tree)
+    m.node_tree.nodes.clear()
+    tex, e, out = n.add("ShaderNodeTexImage"), n.add("ShaderNodeEmission"), n.add("ShaderNodeOutputMaterial")
+    tex.image = picture("sky-look", back / top)
+    e.inputs[1].default_value = top
+    m.node_tree.links.new(tex.outputs[0], e.inputs[0])
+    m.node_tree.links.new(e.outputs[0], out.inputs[0])
+    plane.data.materials.append(m)
+    for k in ("diffuse", "glossy", "shadow"):
+        setattr(plane, "visible_" + k, False)
+    return plane
+
+
+def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
     os.makedirs(DEST, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     eye = Vector((view["position"][0] / 100, -view["position"][2] / 100, view["position"][1] / 100))
@@ -538,24 +561,33 @@ def run(name, groups, sunlight, view, texels, samples, sky=None):
             thin_out(o, BUDGET.get(key, 8000))
             (project if key in PROJECTED else unwrap)(o, eye)
         meshes[key] = o
-    loose = []
+    sky = {**SKY, **(sky or {})}
+    x0, x1, y0, y1 = sky["span"]
+    back = backdrop(name, view, **sky)
+    plane = show_sky(sky, back)
     if spare:
         for o in spare:
             o.hide_render = True
     out = []
     for key, o in meshes.items():
         size = int(TEXELS.get(key, 1024) * texels)
-        a = denoise(light(o, size, samples))
-        np.save(os.path.join(OUT, "%s-%s.npy" % (name, key)), a.astype(np.float16))
-        f = sun_share(o, a, size, max(48, samples // 4))
+        kept = os.path.join(OUT, "%s-%s" % (name, key))
+        if key in reuse:
+            a = np.load(kept + ".npy").astype(np.float32)
+        else:
+            a = denoise(light(o, size, samples))
+            np.save(kept + ".npy", a.astype(np.float16))
+        if sunlight.get("leaves") == 0:     # nothing moves before this light
+            f = None
+        elif key in reuse:
+            f = np.load(kept + "-sun.npy").astype(np.float32)
+        else:
+            f = sun_share(o, a, size, max(48, samples // 4))
+            np.save(kept + "-sun.npy", f.astype(np.float16))
         print("BAKED", key, size, "tris", sum(len(p.vertices) - 2 for p in o.data.polygons),
               "max %.2f p99 %.2f mean %.3f" % (a.max(), np.percentile(a, 99.5), a.mean()), flush=True)
         out.append((o, a, f))
     environment(os.path.join(DEST, name + "-env.hdr"))
-    sky = {**SKY, **(sky or {})}
-    x0, x1, y0, y1 = sky["span"]
-    back = backdrop(name, view, **sky)
-    plane = sky_plane(sky)
     final = []
     for o, a, f in out:
         cut_hidden(o)
@@ -576,7 +608,7 @@ def run(name, groups, sunlight, view, texels, samples, sky=None):
             dress(o, picture("%s-%s" % (name, key), a), unlit=False, rough=rough)
             final.append(o)
     path = os.path.join(DEST, name + ".glb")
-    export(path, final, {"table": 80, "sky": 95})
+    export(path, final, {"table": QUALITY.get(name, 80), "sky": 101 if name in DARK else 95})
     d = kit.direction(sunlight["azimuth"], sunlight["elevation"])
     sunlight = dict(sunlight)
     lamp, leaves = sunlight.pop("lamp", None), sunlight.pop("leaves", None)

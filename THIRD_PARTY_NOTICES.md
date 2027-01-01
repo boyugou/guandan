@@ -36,3 +36,8 @@
 - 许可：SIL Open Font License 1.1，版权声明和全文在 [licenses/oswald.txt](licenses/oswald.txt)
 - 用了什么：`src/assets/fonts/index.woff2` 是它的子集，只有 0 到 9 和 J、Q、K、A，改名为 GD Index，数字改成一样宽；牌角的数字用了它的字形（`art/faces/glyphs.json`）
 
+## Poly Haven 和 ambientCG
+
+- 来源：<https://polyhaven.com>、<https://ambientcg.com>，逐项列在 [art/SOURCES.md](art/SOURCES.md)
+- 许可：CC0 1.0（公有领域）
+- 用了什么：桌面的木纹、布纹、石纹，马灯，落叶，天光和背景。仓库里没有原文件，只有用它们渲染、烘焙出来的画面（`src/assets/world/`、`src/assets/places/`）

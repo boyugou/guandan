@@ -191,8 +191,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
                 {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? (said.face ? 62 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={look.log.length} class="says short" style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>不要</span> : null}
+            {said ? <span key={said.key} class={`says from${i} ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? (said.face ? 62 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={look.log.length} class={`says short from${i}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>不要</span> : null}
           </div>
         );
       })}

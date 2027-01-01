@@ -49,6 +49,7 @@ test('no scene ever holds what its seat may not know', async () => {
   table.begin();
   guests.forEach(plays);
   let looked = 0;
+  let apart = 0;
   for (const g of guests) {
     const on = g.on;
     g.on = () => {
@@ -65,12 +66,15 @@ test('no scene ever holds what its seat may not know', async () => {
         expect(look.rest).toBeUndefined();
         other.close();
         looked++;
+        // each sees a hand of their own; a whole match may pass between two looks from outside
+        const next = guests[(guests.indexOf(g) + 1) % 4].scene.look;
+        if (next?.hand.length && look.hand.length && JSON.stringify(next.hand) !== JSON.stringify(look.hand)) apart++;
       }
       on(g);
     };
   }
-  await until(() => looked > 400 && guests[0].scene.look!.hand.length > 0, 30_000);
-  expect(guests[0].scene.look!.hand).not.toEqual(guests[1].scene.look!.hand);
+  await until(() => looked > 400, 30_000);
+  expect(apart).toBeGreaterThan(100);
 }, 40_000);
 
 test('seats can be changed before the match and between two rounds only', async () => {

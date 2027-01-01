@@ -81,6 +81,8 @@ export function Room({ scene }: { scene: Scene }) {
   const opening = useSignal<'no' | 'wait' | 'failed'>('no');
   const me = scene.me ?? 0;
   const stage = live.value;
+  // In the real place the labels stand under the eggs, and wait until it is known where those are.
+  const real = !!stage;
   const spots = stage && places.value;
   const act = useRef<(i: number) => void>(() => {});
   act.current = (i) => pick(((me + i) % 4) as Seat);
@@ -101,14 +103,14 @@ export function Room({ scene }: { scene: Scene }) {
     } else if (scene.seats[seat].kind === 'robot') link.ask({ do: 'sit', seat });
   };
   return (
-    <main class={`room ${spots ? 'real' : ''}`}>
+    <main class={`room ${real ? 'real' : ''}`}>
       <header class="slip-head slip" style={{ padding: 0 }}>
         <IconButton name="back" label="离开" onClick={leave} />
         <h1>{table ? (door ? '房间开着' : '摆桌子') : '等开局'}</h1>
         <IconButton name="gear" label="设置" onClick={() => (sheet.value = 'settings')} />
-        {door && spots && <button type="button" class="close-room" onClick={closeRoom}>关掉房间</button>}
+        {door && real && <button type="button" class="close-room" onClick={closeRoom}>关掉房间</button>}
       </header>
-      <section class="places" aria-label="座位">
+      <section class="places" aria-label="座位" style={real && !spots ? { visibility: 'hidden' } : undefined}>
         <div class="cloth" aria-hidden="true"><b>掼蛋</b></div>
         {([0, 1, 2, 3] as Seat[]).map((seat) => {
           const s = scene.seats[seat];
@@ -119,12 +121,12 @@ export function Room({ scene }: { scene: Scene }) {
                 <Avatar who={s} />
                 <span><b>{seat !== scene.me ? s.name : /^(我|房主|牌友)$/.test(s.name) ? '你' : `${s.name}（你）`}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
               </button>
-              {spots && s.kind === 'robot' && table && (
+              {real && s.kind === 'robot' && table && (
                 <button type="button" class="skill" aria-label={`${s.name}的本事：${LEVELS[s.level]}，点一下换`} onClick={() => (play('tap'), table.robot(seat, ((s.level % 4) + 1) as Level))}>
                   {LEVELS[s.level]}<i aria-hidden="true">{[1, 2, 3, 4].map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i>
                 </button>
               )}
-              {!spots && s.kind === 'robot' && table && (
+              {!real && s.kind === 'robot' && table && (
                 <div class="strength" role="radiogroup" aria-label={`${s.name}的本事`}>
                   {([1, 2, 3, 4] as Level[]).map((l) => <button type="button" role="radio" aria-checked={s.level === l} class={s.level === l ? 'on' : ''} onClick={() => table.robot(seat, l)}>{LEVELS[l]}</button>)}
                 </div>
@@ -154,11 +156,11 @@ export function Room({ scene }: { scene: Scene }) {
           <p class="offer">点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>
         ) : <p class="offer">等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。</p>}
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
-        {table && !spots && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
-        {table && spots && (
+        {table && !real && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
+        {table && real && (
           <DiscButton class="begin" label={people > 1 ? `${people} 个人，开打` : '开打'} onClick={() => table.begin()} />
         )}
-        {door && !spots && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
+        {door && !real && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
       </aside>
       {rules.value && <Sheet title="规矩" onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}
     </main>

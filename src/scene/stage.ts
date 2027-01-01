@@ -131,6 +131,9 @@ export class Stage {
     s.listen();
     s.look(true);
     s.seat();
+    // All shaders at once, before the first picture. The tone mapping is part of them.
+    s.renderer.toneMapping = s.world.tone;
+    await s.renderer.compileAsync(s.scene, s.camera);
     s.renderer.setAnimationLoop((t) => s.frame(t));
     return s;
   }
@@ -282,7 +285,7 @@ export class Stage {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
         const up = this.over === -cell ? 1.5 : 0;
-        card.to(this.held(mid + x + Math.sin(-a) * up, -high + (beside ? 3.5 : 0.9) - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
+        card.to(this.held(mid + x + Math.sin(-a) * up, -high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
       });
       return;
     }

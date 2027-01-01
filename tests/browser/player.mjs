@@ -15,8 +15,12 @@ export async function open(where, url, { pace = 0.02, prefs = {}, ...options } =
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('.home, .front', { timeout: 20000 });
+  await ready(page);
   return page;
 }
+
+/** Nobody can touch anything before the loading screen has gone. */
+export const ready = (page) => page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
 
 /** What there is to do on the page right now, and does it. Returns what it did. */
 export async function act(page) {

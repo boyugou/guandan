@@ -1,5 +1,5 @@
 // One whole match alone against robots, from 2 to beyond A, in a real browser: node tests/browser/match.mjs [address]
-import { browser, done, open, play } from './player.mjs';
+import { browser, done, open, play, ready } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -22,6 +22,7 @@ const did = await play(page, {
     const before = await page.locator('.levels, .scores').getAttribute('aria-label');
     await page.reload();
     await page.waitForSelector('.home, .front');
+    await ready(page);
     await press('.unseen button, .home button', '接着');
     await page.waitForSelector('.levels, .scores');
     if ((await page.locator('.levels, .scores').getAttribute('aria-label')) !== before) throw new Error('not the match it was');

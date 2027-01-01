@@ -173,7 +173,7 @@ def free(x, z):
 def yard():
     light = dict(azimuth=82, elevation=40, strength=8.2, color=(1.0, 0.84, 0.62), angle=0.5,
                  sky=dict(blur=20, gain=0.5, bright=1.7, tint=(1.10, 0.96, 0.78), saturation=1.35, top=1.9, floor=0.42))
-    world_hdri("chinese_garden", "4k", 1.15, turn=float(os.environ.get("TURN", 62)), clamp=6.0, saturation=0.62, tint=(1.0, 1.0, 1.03))
+    world_hdri("chinese_garden", "4k", 1.15, turn=62, clamp=6.0, saturation=0.62, tint=(1.0, 1.0, 1.03))
     sun(**{k: v for k, v in light.items() if k != "sky"})
     groups = {"table": table(board_wood())}
 
@@ -261,13 +261,13 @@ def lamp():
         T.peeled_mandarin(P(-36.5, -9.0), math.radians(25), 0.0255)
         T.mandarin(P(-43, -12.5), math.radians(100), 0.029)
     group("fruit", fruit)
-    groups["spare"] = spare(T.peanut(P(0, 0), 0, 3), T.nut_half(P(0, 0), 0))
+    groups["spare"] = spare(T.nut_kernel(P(0, 0)), T.nut_half(P(0, 0), 0))
     groups["spare"][0].name, groups["spare"][1].name = "seed", "leaf"
     d = Vector(at).normalized()
     dist = Vector(at).length / 100
     light = dict(azimuth=math.degrees(math.atan2(-d.x, -d.z)), elevation=math.degrees(math.asin(d.y)),
                  strength=power / math.pi / dist ** 2, color=color, angle=8.5, leaves=0,
-                 lamp=dict(position=at, candela=power / math.pi * 1e4), sky=dict(lift=70, blur=17, gain=1.2, bright=5.0, tint=(2.0, 0.96, 0.36), saturation=1.35, top=2.2,
+                 lamp=dict(position=at, candela=power / math.pi * 1e4), sky=dict(lift=70, blur=17, gain=1.2, bright=5.0, tint=(2.0, 0.96, 0.36), saturation=1.35, top=1.7,
                           haze=(0.005, 0.010, 0.019)))
     return groups, light
 
@@ -400,8 +400,10 @@ def feast():
         T.candy(P(37.4, -13.0, 1.4), math.radians(50), "gold", 77, 1.15)
     group("sweets", sweets)
 
+    group("dish", lambda: T.bowl(P(38.5, -27), 0.060, 0.040, T.porcelain(0.060, "red"), 1.0))
+
     def melon():
-        g = T.bowl(P(38.5, -27), 0.060, 0.040, T.porcelain(0.060, "red"), 1.0)
+        g = kit.empty(P(38.5, -27))
         T.disc("Floor", 0.040, 0.022, T.melon_seed(), g)
         T.heap(rng, (0, 0, 0.0255), 0.0405, 0.014, 200, (0.0125, 0.0078, 0.0030), T.melon_seed(), g)
     group("melon", melon)
@@ -412,7 +414,7 @@ def feast():
         T.mandarin(P(-41.0, -24.5), math.radians(70), 0.031)
     group("fruit", fruit)
     groups["spare"] = spare(kit.ball("seed", T.melon_seed(), T.seed_shape(0.0125, 0.0078, 0.0030), 20, 12),
-                            T.candy(P(0, 0), 0, "gold", 3, 1.1))
+                            T.candy(P(0, 0), 0, "cream", 3, 1.1))
     return groups, light
 
 
@@ -424,10 +426,10 @@ def slab():
         p = n.coord()
         v = n.vmath("DOT_PRODUCT", c, (0.33, 0.34, 0.33))
         cloud = n.noise(p, 3.0, 6, 0.6, 0.7)
-        t = n.math("ADD", n.smooth(v, 0.045, 0.125, 0, 0.7), n.smooth(cloud, 0.3, 0.7, 0, 0.3))
+        t = n.math("ADD", n.smooth(v, 0.035, 0.20, 0, 0.7), n.smooth(cloud, 0.3, 0.7, 0, 0.3))
         c = n.mix(t, (0.050, 0.072, 0.070), (0.150, 0.196, 0.184))
         vein = n.smooth(n.math("ABSOLUTE", n.math("SUBTRACT", n.noise(p, 2.1, 7, 0.62, 1.8), 0.5)), 0.012, 0.001)
-        c = n.mix(n.math("MULTIPLY", vein, 0.30), c, (0.30, 0.35, 0.32))
+        c = n.mix(n.math("MULTIPLY", vein, 0.15), c, (0.30, 0.35, 0.32))
         grit = n.noise(p, 950, 2)
         c = n.mix(n.smooth(grit, 0.60, 0.72, 0, 0.35), c, (0.030, 0.040, 0.040))
         return n.mix(n.smooth(grit, 0.38, 0.27, 0, 0.35), c, (0.27, 0.32, 0.30))
@@ -444,8 +446,8 @@ def slab():
 def lake():
     """Morning by the water: cool shade with a little sun in it."""
     light = dict(azimuth=78, elevation=44, strength=5.2, color=(1.0, 0.90, 0.74), angle=0.7,
-                 sky=dict(blur=20, gain=0.5, bright=1.5, tint=(0.94, 1.0, 1.0), saturation=1.15, top=1.8, floor=0.75))
-    world_hdri("chinese_garden", "4k", 1.25, turn=float(os.environ.get("TURN", 310)), clamp=6.0, saturation=0.75, tint=(0.93, 1.0, 1.06))
+                 sky=dict(blur=20, gain=0.5, bright=2.7, tint=(1.0, 1.0, 0.90), saturation=1.15, top=2.0, floor=0.6))
+    world_hdri("chinese_garden", "4k", 1.6, turn=325, clamp=6.0, saturation=0.75, tint=(0.93, 1.0, 1.06))
     sun(**{k: v for k, v in light.items() if k != "sky"})
     groups = {"table": table(slab())}
 
@@ -463,8 +465,8 @@ def lake():
             T.egg(P(x, z, 3.0), turn, 5, T.plain_shell(*T.DUCK), None, 1.08)
     group("eggs", eggs)
     group("vase", lambda: T.vase(P(38, -26.5), 0.21))
-    group("pods", lambda: (T.lotus_pod(P(-36.5, -20.5, 4.6), math.radians(195), 0.80, 0.046, 2),
-                           T.lotus_pod(P(36.5, -11.5, 3.9), math.radians(-20), 0.95, 0.038, 5, True)))
+    group("pods", lambda: (T.lotus_pod(P(-36, -21.5, 4.4), math.radians(-62), 0.85, 0.046, 2),
+                           T.lotus_pod(P(38.5, -12, 3.6), math.radians(-115), 0.95, 0.038, 5, True)))
 
     def reeds():
         T.blade([P(-66, -30, 1.0), P(-52, -28, 4.5), P(-38, -29.5, 3.2), P(-25, -32, 0.6)], 0.022)
@@ -547,6 +549,7 @@ def main():
     a.add_argument("--texels", type=float, default=1.0)
     a.add_argument("--samples", type=int, default=64)
     a.add_argument("--shape", default="wide")
+    a.add_argument("--reuse", default="", help="groups whose last light is good enough, such as table")
     a.add_argument("--bare", action="store_true")
     a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
     kit.reset()
@@ -563,27 +566,15 @@ def main():
         if a.what == "look":
             import bake
             sky = {**bake.SKY, **light.get("sky", {})}
-            image = bake.picture("sky-look", np.clip(bake.backdrop(a.world, CAMERA, **sky) / 3, 0, 1))
-            plane = bake.sky_plane(sky)
-            m = bpy.data.materials.new("sky")
-            m.use_nodes = True
-            n = kit.Nodes(m.node_tree)
-            m.node_tree.nodes.clear()
-            tex, e, out = n.add("ShaderNodeTexImage"), n.add("ShaderNodeEmission"), n.add("ShaderNodeOutputMaterial")
-            tex.image = image
-            e.inputs[1].default_value = 3
-            m.node_tree.links.new(tex.outputs[0], e.inputs[0])
-            m.node_tree.links.new(e.outputs[0], out.inputs[0])
-            plane.data.materials.append(m)
-            for k in ("diffuse", "glossy", "shadow"):
-                setattr(plane, "visible_" + k, False)
+            bake.show_sky(sky, bake.backdrop(a.world, CAMERA, **sky))
             kit.engine(a.samples)
         if not a.bare:
             stand_ins()
         kit.render(os.path.join(kit.OUT, "%s-%s-%s.png" % (a.world, a.what, a.shape)), *size, scale=a.scale)
     else:
         import bake
-        bake.run(a.world, groups, {k: v for k, v in light.items() if k != "sky"}, CAMERA, a.texels, a.samples, light.get("sky"))
+        bake.run(a.world, groups, {k: v for k, v in light.items() if k != "sky"}, CAMERA, a.texels, a.samples, light.get("sky"),
+                 [k for k in a.reuse.split(",") if k])
 
 
 # the pictures of the game: playing, arranging the seats, the title

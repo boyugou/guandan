@@ -32,7 +32,11 @@ export class Voices {
   private waiting: Word[] = [];
   private busy: { stop(): void } | null = null;
 
-  constructor(private readonly desk: () => Desk | null, private readonly fetch = (face: number) => unwrap(FILES[`../assets/voices/${face}.m4a`], 1, RATE)) {}
+  constructor(private readonly desk: () => Desk | null, private readonly fetch = async (face: number) => {
+    const url = FILES[`../assets/voices/${face}.m4a`];
+    if (!url) throw new Error('no voice');
+    return unwrap(url, 1, RATE);
+  }) {}
 
   /** Has the voices of these faces at hand before they are needed. */
   prepare(faces: readonly number[]) {
