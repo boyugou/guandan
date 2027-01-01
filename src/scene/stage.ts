@@ -525,7 +525,7 @@ export class Stage {
     if (over !== this.over_) {
       this.over_ = over;
       this.eggs[0].root.visible = over;
-      if (over) this.eggs[0].sit(-10.5, 12.5, SIZE);
+      if (over) this.eggs[0].sit(-10, 9.5, SIZE);
     }
     const begin = look.leads.at(-1) ?? 0;
 
@@ -589,9 +589,6 @@ export class Stage {
     });
     const old = look.last === null && !over;
     for (const s of this.spots.values()) for (const c of s.cards) c.dimTo = old ? 0.5 : 0;
-    for (const c of this.orphans) c.fade = 0.2;
-    this.orphans = [];
-
     // tribute: the cards change hands in the middle of the table
     const gifts = look.log.length || over ? [] : look.tribute;
     if (!gifts.length) {
@@ -616,13 +613,17 @@ export class Stage {
         if (spot) this.discard(spot.cards);
         const rest = [...look.rest[s]].sort((x, y) => y - x);
         const cards = rest.map((t, n) => {
-          const c = this.deck.add(t, at ? this.fan(at, 9, n % 9) : this.held(0, -12, -26, turn(Z, 0)));
+          const o = at ? -1 : this.orphans.findIndex((x) => x.cell === t || x.cell === CELL.wild + look.level && t === look.level * 4 + 1);
+          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.fan(at, 9, n % 9) : this.held(0, -12, -26, turn(Z, 0)));
+          c.glowTo = c.dimTo = 0;
           c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 });
           return c;
         });
         this.spots.set(at, { i: look.log.length, cards });
       }
     }
+    for (const c of this.orphans) c.fade = 0.2;
+    this.orphans = [];
   }
 
   private land(m: Move, at: number) {

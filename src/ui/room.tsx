@@ -106,6 +106,7 @@ export function Room({ scene }: { scene: Scene }) {
         <IconButton name="back" label="离开" onClick={leave} />
         <h1>{table ? (door ? '房间开着' : '摆桌子') : '等开局'}</h1>
         <IconButton name="gear" label="设置" onClick={() => (sheet.value = 'settings')} />
+        {door && spots && <button type="button" class="close-room" onClick={closeRoom}>关掉房间</button>}
       </header>
       <section class="places" aria-label="座位">
         <div class="cloth" aria-hidden="true"><b>掼蛋</b></div>
@@ -113,7 +114,7 @@ export function Room({ scene }: { scene: Scene }) {
           const s = scene.seats[seat];
           const at = around(seat, me);
           return (
-            <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `${spots.eggs[around(seat, me)].foot[0]}px`, top: `${spots.eggs[around(seat, me)].foot[1]}px` } : undefined}>
+            <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `max(${spots.eggs[around(seat, me)].foot[0]}px, calc(var(--left) + 62px * var(--u)))`, top: `${spots.eggs[around(seat, me)].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person'} aria-label={`${s.name}，${team(seat) === team(me) ? '我们一队' : '对家一队'}，${table ? '换座位' : '坐这里'}`}>
                 <Avatar who={s} />
                 <span><b>{seat !== scene.me ? s.name : /^(我|房主|牌友)$/.test(s.name) ? '你' : `${s.name}（你）`}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
@@ -157,7 +158,7 @@ export function Room({ scene }: { scene: Scene }) {
         {table && spots && (
           <DiscButton class="begin" label={people > 1 ? `${people} 个人，开打` : '开打'} onClick={() => table.begin()} />
         )}
-        {door && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
+        {door && !spots && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
       </aside>
       {rules.value && <Sheet title="规矩" onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}
     </main>

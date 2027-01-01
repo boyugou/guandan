@@ -66,11 +66,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
 
   useEffect(() => {
-    stage.setHand(columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
+    stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
     stage.show(scene);
   }, [scene]);
   useEffect(() => {
-    stage.setHand(columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
+    stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
   }, [columns.value, chosen.value, giving, auto]);
 
   const { discs } = stage;
@@ -151,6 +151,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     return () => removeEventListener('keydown', key);
   }, [stage]);
 
+  const name = (seat: Seat) => (seat === look.me ? '你' : scene.seats[seat].name);
   const begin = look.leads.at(-1) ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
@@ -178,7 +179,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const said = bubbles.value[seat];
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
-        const [x, y] = i ? at.eggs[i].head : [at.spots[0][0], at.top - 8];
+        const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
         const [fx, fy] = i === 2 ? at.eggs[i].side : at.eggs[i].head;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
@@ -190,14 +191,15 @@ export function LiveTable({ scene }: { scene: Scene }) {
                 {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${said.face ? 62 : 46}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={look.log.length} class="says short" style={{ left: `${x}px`, top: `max(${y}px, calc(46px * var(--u) + var(--top)))` }}>不要</span> : null}
+            {said ? <span key={said.key} class={`says ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? (said.face ? 62 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={look.log.length} class="says short" style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>不要</span> : null}
           </div>
         );
       })}
       {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name}接风`}</p>}
       {look.anti && !look.log.length && !over && <p class="calls">抗贡</p>}
       <Blast />
+      {acting && scene.left !== null && at && <i key={scene.turn} class="my-clock" style={{ top: `${at.top + 4}px`, animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
       {at && !dealing.value && (
         <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
           {t.asking.value ? <div class="readings">{t.asking.value.map((m) => <Button kind="main" onClick={() => t.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (t.asking.value = null)}>算了</Button></div>
@@ -206,6 +208,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : giving ? <p>还一张给{scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name}</p>
             : acting && look.can === false && !chosen.value.size ? <p>没有牌压得过</p>
             : !over && look.finished.includes(look.me) ? <p>你出完了，看他们打</p>
+            : !over && !look.log.length && look.tribute.length ? <p>{look.tribute.map((g) => `${name(g.from)}${g.back ? '还' : '进贡'} ${nameOfCard(g.card)}`).join('，')}{acting && !chosen.value.size ? '。你先出' : ''}</p>
             : acting && !look.last && look.log.length < 2 && !chosen.value.size ? <p>你先出</p> : null}
         </div>
       )}

@@ -73,8 +73,13 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .deep .ways .button.main { background: #d6452b; color: #fff6e4; } .deep .name-field input::placeholder { color: #fff1d880; } .deep .lost-net { color: #ffb199; }
 .deep .guest { background: radial-gradient(ellipse 60% 90% at 88% 55%, #140803c2 30%, transparent 100%); }
 .real .invitation { display: grid; grid-template-columns: auto 1fr; gap: calc(14px * var(--u)); padding: 0; } .real .invitation > div { min-width: 0; align-content: center; line-height: 1.5; }
-.invitation .link b { font: 600 1.25em/1.2 var(--index); letter-spacing: .02em; } .real .invitation .link, .deep .sheet .invitation .link { color: #ffe3b0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; } .real .invitation .link small, .deep .sheet .invitation .link small { color: #fff1d8a6; }
+.invitation .link b { font: 600 1.12em/1.2 var(--index); white-space: nowrap; } .real .invitation .link, .deep .sheet .invitation .link { color: #ffe3b0; max-width: 100%; text-align: left; } .real .invitation .link small, .deep .sheet .invitation .link small { color: #fff1d8a6; }
 .real .code { width: calc(112px * var(--u)); }
+
+.my-clock { position: absolute; left: 50%; width: calc(190px * var(--u)); height: calc(5px * var(--u)); margin-left: calc(-95px * var(--u)); translate: 0 calc(-10px * var(--u)); border-radius: 5px; background: #ffd76e; box-shadow: 0 1px 6px #120701; transform-origin: 50% 50%; animation: clock linear forwards; pointer-events: none; }
+
+.close-room { padding: 0 calc(12px * var(--u)); min-height: calc(30px * var(--u)); border-radius: 20px; background: #1a0c0566; margin-left: calc(6px * var(--u)); }
+.deep .card { --stock: #f8f3e6; --ink: #1d1a17; --red: #c8321f; } .deep .button:disabled { color: #fff1d85c !important; }
 
 /* ---- card stock ---- */
 .slip, .levels, .tools, .counter, .about, .acts .talk-button, .note, .talk, .sheet, .kind, .pass, .bubble, .sitter, .gist, .offer, .invitation, .relay, .tribute, .name-field { background: var(--stock); color: var(--ink); border-radius: var(--r); box-shadow: var(--lie); }
