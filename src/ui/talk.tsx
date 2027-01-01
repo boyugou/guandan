@@ -36,7 +36,7 @@ export function Talk({ scene, onSay, onClose }: { scene: Scene; onSay: (n: numbe
       {list.value && people.length > 0 ? <Lately scene={scene} /> : (
         <>
           <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-          <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{t(p)}</button>)}</div>
+          <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{p}</button>)}</div>
         </>
       )}
     </div>

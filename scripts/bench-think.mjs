@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const [rounds = '3', budget = 'Infinity', level = '4', where = 'node', wasm = join(root, 'src/engine/brain.wasm'), net = join(root, 'src/nets/brain.bin')] = process.argv.slice(2);
+const [rounds = '3', budget = 'Infinity', level = '7', where = 'node', wasm = join(root, 'src/engine/brain.wasm'), net = join(root, 'src/nets/brain.bin')] = process.argv.slice(2);
 
 async function run(wasmBytes, netBytes, rounds, budget, level) {
   // in Node the time this process has worked, so that it matters less what else the machine does

@@ -22,7 +22,7 @@
 @keyframes typed-in { from { opacity: 0; scale: .5; } } @keyframes typed-out { to { opacity: 0; } }
 .says.typed.from2 { translate: calc(-100% - 46px * var(--u)) 0; } .says.typed.from2::after { bottom: auto; top: 14px; left: auto; right: -5px; }
 .says.typed.from0 { max-width: min(26em, 60vw); }
-.at0 .bubble.typed { max-width: min(26em, 60vw); }
+.at0 .bubble.typed { max-width: min(26em, 60vw); margin-left: calc(84px * var(--u)); }
 @media (prefers-reduced-motion: reduce) { .says.typed, .bubble.typed, .writer { animation: none; } }
 /* Under the buttons, one of which closes it again. */
 .live .talk { top: calc(50px * var(--u) + var(--top)); bottom: auto; transform-origin: 80% 0; } .live .with-people .phrases button { min-height: calc(27px * var(--u)); }

@@ -215,6 +215,7 @@ test('only what is exactly right gets through the door', () => {
   ]) expect(parseAsk(bad), bad).toBeNull();
   expect(cleanName('  小\u200b明<b>\n ')).toBe('小 明 b');
   expect(cleanName('一二三四五六七八九十')).toBe('一二三四五六七八');
+  expect(cleanName('Christopher Montgomery')).toBe('Christopher Mont');
 });
 
 test('a line is one person, who asks one thing at a time', async () => {
@@ -398,4 +399,17 @@ test('people are told apart without giving their keys away', () => {
 test('settings of an older version are completed', () => {
   expect(settle(undefined)).toEqual(USUAL);
   expect(settle({ clock: 30, recall: 'x' as Recall, rules: { ...RULES, double: 4 } })).toEqual({ ...USUAL, clock: 30, rules: { ...RULES, double: 4 } });
+});
+
+test('people look as they like, and no robot looks like one of them', () => {
+  for (let i = 0; i < 20; i++) {
+    table?.close();
+    open();
+    const [a, b] = [new Guest(table, '小李', true), new Guest(table, '小李', false, 'b'.repeat(16))];
+    for (const [g, face] of [[a, 4], [b, 4]] as const) g.say({ do: 'hello', v: 1, key: g.key, name: '小李', face });
+    const { seats } = a.scene;
+    expect(seats.filter((s) => s.kind === 'person').map((s) => [s.name, s.face])).toEqual([['小李', 4], ['小李 2', 4]]);
+    const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
+    expect(new Set([...robots, 4]).size).toBe(3);
+  }
 });

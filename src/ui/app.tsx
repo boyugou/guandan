@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, music, setVolume, wake } from '../audio';
+import { each, t } from '../lang';
 import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
@@ -7,18 +8,19 @@ import { Button } from './kit';
 import { BACK, Place } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { leave, prefs, session, sheet } from './state';
+import { dressing, leave, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
+import { Wardrobe } from './wardrobe';
 
-const LOST = {
-  joining: ['正在进房间', '第一次会慢一点。'],
-  lost: ['线断了', '正在重新连。你的牌先由机器人照看。'],
-  full: ['坐满了', '四个位子都有人了。'],
-  version: ['版本对不上', '刷新一下这个页面再进来。'],
-  closed: ['房间关了', '想再打，请朋友重新开一个。'],
-} as const;
+const LOST = each(() => ({
+  joining: [t('正在进房间'), t('第一次会慢一点。')],
+  lost: [t('线断了'), t('正在重新连。你的牌先由机器人照看。')],
+  full: [t('坐满了'), t('四个位子都有人了。')],
+  version: [t('版本对不上'), t('刷新一下这个页面再进来。')],
+  closed: [t('房间关了'), t('想再打，请朋友重新开一个。')],
+}));
 
 function Line() {
   const s = session.value!;
@@ -28,7 +30,7 @@ function Line() {
   const out = state !== 'joining' && state !== 'lost';
   return (
     <div class="shade line" role="alertdialog" aria-label={title}>
-      <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? '知道了' : '不等了'}</Button></div>
+      <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? t('知道了') : t('不等了')}</Button></div>
     </div>
   );
 }
@@ -52,7 +54,7 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, place, big } = prefs.value;
+  const { flat, place, big, face } = prefs.value;
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
   const lostAt = useRef(0);
@@ -93,7 +95,9 @@ export function App() {
     };
   }, [flat, lost]);
   const on = live.value;
-  const view = !s ? 'home' : scene?.look ? 'table' : 'room';
+  // when the cards are dealt there is no more time for that
+  const dress = dressing.value && !scene?.look;
+  const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
   useEffect(() => {
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
     insets.value = px('left') + px('right');
@@ -101,15 +105,17 @@ export function App() {
     on.turned = turned;
     on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
   }, [on, w, h, turned]);
+  useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
+  useEffect(() => void (on && on.dress(face)), [on, view, face]);
   useEffect(() => void (on && on.enter(place)), [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
-  useEffect(() => void (on && scene && !scene.look && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene]);
+  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
     <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Place home={!s} />}
-      {!s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {s && <Line />}
       {sheet.value && <Settings />}

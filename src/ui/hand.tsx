@@ -4,6 +4,7 @@ import { computed, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import type { Card } from '../engine/engine';
+import { t } from '../lang';
 import { Face, nameOfCard } from './card';
 import { engine, prefer, prefs } from './state';
 import { stage } from './stage';
@@ -227,7 +228,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
 
   const span = cols.length ? step * (cols.length - 1) + cw : 0;
   return (
-    <div class={`hand ${dealt ? 'dealing' : ''}`} style={{ '--cw': `${cw}px`, height: `${ch + strip * (tallest - 1) + 6}px`, width: `${span}px` }} onPointerDown={down} role="group" aria-label="你的牌">
+    <div class={`hand ${dealt ? 'dealing' : ''}`} style={{ '--cw': `${cw}px`, height: `${ch + strip * (tallest - 1) + 6}px`, width: `${span}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')}>
       {cols.map((c, x) => {
         const raised = c.ids.every((id) => sel.has(id));
         return (

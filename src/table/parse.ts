@@ -16,7 +16,7 @@ export function parseAsk(text: string): Ask | null {
   if (typeof a !== 'object' || a === null) return null;
   switch (a.do) {
     case 'hello':
-      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 64)
+      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 8)
         ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face }
         : null;
     case 'sit':

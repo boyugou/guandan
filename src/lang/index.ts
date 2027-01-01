@@ -1,11 +1,13 @@
 // The languages of the game. Chinese is written where it is shown, `t('设置')`, and is the key for every other language,
 // so a text that nobody has translated yet is still there, in Chinese. A new language is one more file like en.ts and
-// one more line below.
+// one more line below; docs/languages.md says what else belongs to it.
 
 import { signal } from '@preact/signals';
 import { en } from './en';
 
-export type Words = Record<string, string>;
+/** Where the number `{n}` changes the words, each form has its own: `{ one: '{n} card left', other: '{n} cards left' }`. */
+export type Word = string | (Partial<Record<Intl.LDMLPluralRule, string>> & { other: string });
+export type Words = Record<string, Word>;
 export type Lang = 'zh' | 'en';
 /** What each language calls itself. */
 export const LANGS: Record<Lang, { name: string; html: string; words: Words }> = {
@@ -15,7 +17,28 @@ export const LANGS: Record<Lang, { name: string; html: string; words: Words }> =
 /** Everything that shows words follows it. */
 export const lang = signal<Lang>('zh');
 
-/** `t('还剩 {n} 张', { n: 3 })` */
+/**
+ * `t('还剩 {n} 张', { n: 3 })`. Where one Chinese word is several in other languages, what stands behind a bar tells them
+ * apart and is not shown: `t('开|木饼')`.
+ */
 export function t(zh: string, put: Record<string, string | number> = {}): string {
-  return (LANGS[lang.value].words[zh] ?? zh).replace(/\{(\w+)\}/g, (all, k) => `${put[k] ?? all}`);
+  const { html, words } = LANGS[lang.value];
+  const word = words[zh] ?? zh.replace(/\|.*$/, '');
+  const text = typeof word === 'string' ? word : (word[new Intl.PluralRules(html).select(Number(put.n))] ?? word.other);
+  return text.replace(/\{(\w+)\}/g, (all, k) => `${put[k] ?? all}`);
+}
+
+/** Marks a Chinese text that is kept or sent as it is, and shown by `t(...)` in the language of whoever reads it. */
+export const zh = (text: string) => text;
+
+/** A list or table of words that is written once and always read in the language of the moment: `each(() => [t('头游'), …])`. */
+export const each = <T extends object>(make: () => T): T => new Proxy(make(), { get: (_, k) => Reflect.get(make(), k) });
+
+/** The language for somebody who has not chosen: the first of theirs that is here, or else English. */
+export function wanted(theirs: readonly string[]): Lang {
+  for (const one of theirs) {
+    const found = (Object.keys(LANGS) as Lang[]).find((l) => one.toLowerCase().split('-')[0] === l);
+    if (found) return found;
+  }
+  return 'en';
 }

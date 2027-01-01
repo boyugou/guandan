@@ -1,6 +1,7 @@
 import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
+import { LANGS, t, type Lang } from '../lang';
 import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { PLACES_, thumb } from './place';
@@ -15,23 +16,23 @@ export function Settings() {
   const scene = s?.link.scene.value;
   const playing = scene?.look;
   const close = () => (sheet.value = null);
-  if (sheet.value === 'rules') return <Sheet title="规矩" onClose={close}><RulesForm settings={scene!.settings} fixed={!!playing} onChange={s?.table ? (x) => s.table!.set(x) : undefined} /></Sheet>;
+  if (sheet.value === 'rules') return <Sheet title={t('规矩')} onClose={close}><RulesForm settings={scene!.settings} fixed={!!playing} onChange={s?.table ? (x) => s.table!.set(x) : undefined} /></Sheet>;
   return (
-    <Sheet title={playing ? '菜单' : '设置'} onClose={close} class="settings">
+    <Sheet title={playing ? t('菜单') : t('设置')} onClose={close} class="settings">
       {playing && (
         <div class="menu">
-          <Button onClick={() => (sheet.value = 'rules')}>规矩和时限</Button>
-          {s!.table && canHost() && !s!.door && <Button onClick={openRoom}>请朋友进来</Button>}
-          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{x.name}掉线了，换机器人来</Button>)}
-          {s!.table && <Button onClick={() => (s!.table!.end(), close())}>不打了，回去换座位</Button>}
-          <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? '离开，下回接着打' : '离开'}</Button>
+          <Button onClick={() => (sheet.value = 'rules')}>{t('规矩和时限')}</Button>
+          {s!.table && canHost() && !s!.door && <Button onClick={openRoom}>{t('请朋友进来')}</Button>}
+          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
+          {s!.table && <Button onClick={() => (s!.table!.end(), close())}>{t('不打了，回去换座位')}</Button>}
+          <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
         </div>
       )}
-      {playing && roomFailed.value && !s!.door && <p class="lost-net">房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。</p>}
+      {playing && roomFailed.value && !s!.door && <p class="lost-net">{t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。')}</p>}
       {playing && s!.door && <Invitation />}
       <div class="form">
         {!p.flat && (
-          <div class="choice where" role="radiogroup" aria-label="地方">
+          <div class="choice where" role="radiogroup" aria-label={t('地方')}>
             {PLACES_.map(([id, name]) => (
               <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
                 <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
@@ -40,16 +41,18 @@ export function Settings() {
           </div>
         )}
         {!s && <NameField />}
-        <Choice label="声音" value={p.sound} options={[[0, '关'], [0.4, '轻'], [0.8, '正常']]} onChange={(sound) => prefer({ sound })} />
-        <Choice label="说话" value={p.voice} options={[[0, '不说'], [1, '少说点'], [2, '有说有笑']]} onChange={(voice) => prefer({ voice })} />
-        <Choice label="琴声" value={p.music} options={[[false, '关'], [true, '开']]} onChange={(music) => prefer({ music })} />
-        <Choice label="机器人出牌" value={p.tempo} options={[[1.7, '慢'], [1, '正常'], [0.45, '快']]} onChange={(tempo) => prefer({ tempo })} />
-        <Choice label="要不起时" value={p.skip} options={[[false, '自己点'], [true, '自动不出']]} onChange={(skip) => prefer({ skip })} />
-        <Choice label="手牌" value={p.big} options={[[false, '正常'], [true, '大一些']]} onChange={(big) => prefer({ big })} />
-        <Choice label="画面" value={p.flat} options={[[false, '实景'], [true, '简洁']]} onChange={(flat) => prefer({ flat })} />
+        <Choice label={t('声音')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} />
+        <Choice label={t('说话')} value={p.voice} options={[[0, t('不说')], [1, t('少说点')], [2, t('有说有笑')]]} onChange={(voice) => prefer({ voice })} />
+        <Choice label={t('琴声')} value={p.music} options={[[false, t('关')], [true, t('开')]]} onChange={(music) => prefer({ music })} />
+        <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
+        <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
+        <Choice label={t('手牌')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
+        <Choice label={t('画面')} value={p.flat} options={[[false, t('实景')], [true, t('简洁')]]} onChange={(flat) => prefer({ flat })} />
+        {/* in every language's own words, for whoever cannot read the one that is on */}
+        <Choice label={p.lang === 'en' ? 'Language' : `${t('语言')} Language`} value={p.lang} options={Object.entries(LANGS).map(([id, l]) => [id as Lang, l.name])} onChange={(lang) => prefer({ lang })} />
       </div>
-      {update.value && <Button kind="main" onClick={() => update.value!()}>有新版本，换上</Button>}
-      <p class="fine">掼蛋 {version} · 没有账号，没有广告，什么都不收集。<span class="keys"><br />键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。</span></p>
+      {update.value && <Button kind="main" onClick={() => update.value!()}>{t('有新版本，换上')}</Button>}
+      <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告，什么都不收集。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
     </Sheet>
   );
 }

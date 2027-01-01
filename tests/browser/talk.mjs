@@ -31,7 +31,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   const relay = await start({ port: 0, root });
   const at = `http://127.0.0.1:${relay.port}/`;
   const person = async (name, scripts, path) => {
-    const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'zh-CN' });
     for (const s of scripts) await context.addInitScript(s);
     await context.addInitScript((prefs) => localStorage.getItem('guandan.prefs') ?? localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face: name.length, flat, tempo: 0.05, sound: 0, voice: 0, counter: true });
     const page = await context.newPage();
@@ -47,6 +47,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
+  await host.waitForTimeout(600);
   await shoot(host, 'rules');
   await host.keyboard.press('Escape');
   const guest = await person('小丁丁', [keyboard], `${at}#join`);
