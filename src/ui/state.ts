@@ -4,6 +4,7 @@ import { effect, signal } from '@preact/signals';
 import { Engine, Phase, RULES, type Seat } from '../engine/engine';
 import { lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
+import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
@@ -13,6 +14,8 @@ import { Robots } from '../table/thinker';
 export interface Prefs {
   name: string;
   face: number;
+  /** What one's own egg wears, where it is not one of the eight; `face` is its voice then. */
+  look?: string;
   sound: number;
   music: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
@@ -51,7 +54,10 @@ export const prefs = signal<Prefs>({
   ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted(navigator.languages ?? [navigator.language]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
-if (!NAMES[prefs.peek().face]) prefs.value = { ...prefs.peek(), face: 0 };
+{
+  const { face, look } = prefs.peek();
+  prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
+}
 effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
@@ -84,10 +90,10 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face });
+export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
-export function wear(face: number) {
-  prefer({ face });
+export function wear({ face, look }: Dressed) {
+  prefer({ face, look });
   session.value?.link.meet(me());
 }
 

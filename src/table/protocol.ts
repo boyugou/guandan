@@ -10,7 +10,7 @@ export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
-  | { kind: 'person'; name: string; face: number; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
+  | { kind: 'person'; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number };
 
 export interface Settings {
@@ -50,7 +50,7 @@ export const named = (scene: Scene): Scene => ({
 
 /** From a seat to the table. */
 export type Ask =
-  | { do: 'hello'; v: 1; key: string; name: string; face: number }
+  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string }
   | { do: 'sit'; seat: Seat }
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }

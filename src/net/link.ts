@@ -23,6 +23,8 @@ export interface Me {
   key: string;
   name: string;
   face: number;
+  /** What the egg wears, where it is not one of the eight. */
+  look?: string;
 }
 
 function hearer(link: Link) {

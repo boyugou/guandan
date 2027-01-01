@@ -3,6 +3,7 @@
 
 import { Kind, PASS, Phase, RULES, type Engine, type Game, type Move, type Seat } from '../engine/engine';
 import { zh } from '../lang';
+import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 
 export interface Thinker {
@@ -17,6 +18,7 @@ interface Person {
   key: string;
   name: string;
   face: number;
+  look?: string;
   host: boolean;
   port: Port | null;
   auto: boolean;
@@ -31,7 +33,7 @@ type Chair = { robot: Level; /** of the robot */ face: number; person: Person | 
 export interface Saved {
   v: 1;
   settings: Settings;
-  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; host: boolean } }[];
+  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean } }[];
   game: string | null;
 }
 
@@ -111,12 +113,12 @@ export class Table {
         if (ask.v !== 1) return port({ at: 'no', why: 'version' });
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
-        me = this.hello(port, ask.key, ask.name, ask.face, host);
+        me = this.hello(port, ask.key, ask.name, ask, host);
       } else if (me?.port === port) this.hear(me, ask);
     };
   }
 
-  private hello(port: Port, key: string, name: string, face: number, host: boolean): Person | null {
+  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean): Person | null {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
@@ -136,7 +138,7 @@ export class Table {
     p.port = port;
     p.missed = false;
     p.name = cleanName(name) || GUEST;
-    p.face = face;
+    Object.assign(p, { face, look });
     this.onroom();
     this.tell();
     this.stir(this.seatOf(p));
@@ -402,7 +404,7 @@ export class Table {
 
   sitters(): Scene['seats'] {
     // people look as they like; no robot looks like anybody else
-    const taken = new Set(this.chairs.flatMap(({ person }) => (person ? [person.face] : [])));
+    const taken = new Set(this.chairs.flatMap(({ person }) => (person ? near(person) : [])));
     const take = (wish: number) => {
       let face = wish % NAMES.length;
       while (taken.has(face)) face = (face + 1) % NAMES.length;
@@ -411,9 +413,9 @@ export class Table {
     };
     const named = (p: Person) => (p.host && p.name === ME && this.people.size > 1 ? HOST : p.name);
     // two whom one could not tell apart get a number
-    const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && q.face === p.face && named(q) === named(p)).length;
+    const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
@@ -449,7 +451,7 @@ export class Table {
     return {
       v: 1,
       settings: this.settings,
-      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, host: p.host } }) })),
+      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host } }) })),
       game: this.game && text(this.game.save()),
     };
   }
@@ -467,7 +469,7 @@ export class Table {
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
         if (!c.person) return;
-        const p: Person = { ...c.person, port: null, auto: false, slept: 0, missed: false, said: 0 };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), port: null, auto: false, slept: 0, missed: false, said: 0 };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

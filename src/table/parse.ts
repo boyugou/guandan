@@ -1,6 +1,7 @@
 // What comes over the line may be anything. Only what is exactly right gets through.
 
 import { Kind, type Seat } from '../engine/engine';
+import { cleanLook } from '../looks';
 import type { Ask } from './protocol';
 
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
@@ -16,8 +17,9 @@ export function parseAsk(text: string): Ask | null {
   if (typeof a !== 'object' || a === null) return null;
   switch (a.do) {
     case 'hello':
-      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 8)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face }
+      // a face or a look that is new to this table must not keep anybody out
+      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }) }
         : null;
     case 'sit':
       return whole(a.seat, 4) ? { do: 'sit', seat: a.seat as Seat } : null;
