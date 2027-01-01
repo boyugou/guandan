@@ -213,6 +213,8 @@ export function sitAlone(begin: boolean) {
 }
 export function goOn() {
   callRobots();
+  // the room that is kept may be one from before, and nobody asked for it in a match against robots
+  const friends = saved.value?.chairs.some((c) => c.person && !c.person.host);
   const table = saved.value && Table.restore(saved.value, engine, robots, pace);
   if (!table) {
     saved.value = null;
@@ -220,7 +222,7 @@ export function goOn() {
   }
   // whoever held the table then holds it now, and friends come back by the link that they have
   sitDown(table);
-  if (!window.guandanLan && get('room')) void roomOpens(true);
+  if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
 
 export const openRoom = () => roomOpens(false);
