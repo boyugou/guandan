@@ -90,7 +90,7 @@ const press = async (p, text, q = 'button') => {
     before = `${at}`;
     return same ? at : null;
   };
-  const at = await until(async () => still(await () => p.page.evaluate(([q, text]) => {
+  const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
     for (const b of document.querySelectorAll(q)) {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
