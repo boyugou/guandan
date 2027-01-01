@@ -59,3 +59,7 @@
 - 来源：<https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou>
 - 许可：SIL Open Font License 1.1
 - 用了什么：小周的报纸帽上印的字。只有画面，没有字体文件
+
+## Microsoft Edge WebView2
+
+Windows 版附带 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33) 的 WinForms、Core 组件和 x64 加载器。压缩包里有原始许可和声明，文件名为 `WebView2-LICENSE.txt` 和 `WebView2-NOTICE.txt`。WebView2 运行时单独安装。
