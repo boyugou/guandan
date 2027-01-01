@@ -1,5 +1,5 @@
 // One's own egg is chosen in a panel, from every place where it can be seen: node tests/browser/wardrobe.mjs [address]
-import { browser, done, open } from './player.mjs';
+import { browser, done, open, say } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -8,7 +8,7 @@ const must = (ok, what) => {
   if (!ok) throw new Error(what);
   console.log(`  ok  ${what}`);
 };
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).click(), text);
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).click(), say(text));
 const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.prefs')));
 /** What the egg on the table looks like, after a moment. */
 const wears = (page, face, what) => page.waitForFunction((face) => document.querySelector('canvas.world').stage.eggs[0].face === face, face, { timeout: 5000 }).then(() => must(true, what), () => must(false, what));
