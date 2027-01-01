@@ -35,6 +35,7 @@ export const en: Words = {
   'A 失 {n}': 'A missed ×{n}', '打 A 没过的次数': 'Failed tries at the ace',
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '还不用报牌': 'Number of cards not shown yet',
   '外面还有的牌': 'Cards still out', '你的牌': 'Your cards',
+  '这一副打 {level}': 'Playing level {level}', '红桃 {level} 是配，能当别的牌': 'The {level} of hearts is wild: it can stand for other cards',
   '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid',
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
@@ -104,6 +105,14 @@ export const en: Words = {
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the page with the table. You can wait here.',
   '关话筒': 'Turn off your mic', '开话筒，和朋友说话': 'Turn on your mic to talk', '听{name}说话': 'Unmute {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'The microphone is blocked. Allow it in your browser or system settings, then tap again.',
+  '应用里还开不了话筒，只能听朋友说。': 'The app can’t use the microphone yet, but you can hear your friends.',
+  '坐在一起': 'Same room', '不在一处': 'Elsewhere', '在一起': 'Here', '换成这台': 'Use this device',
+  '你和谁在一个屋里？在一起的人只用一台设备出声、开话筒，就没有回声。': 'Who is in the same room as you? People together use one device for sound and microphone, so there is no echo.',
+  '这台不出声，声音从{name}那台出来。点一下，换成这台。': 'This device is quiet: the sound comes from {name}’s. Tap to use this one.',
+  '你和{name}坐在一起，声音都从这台出来。': 'You and {name} are in the same room. All sound comes from this device.',
+  '你们坐在一起，声音都从这台出来。': 'You are in the same room. All sound comes from this device.',
+  '声音从{name}那台出来，点一下换成这台': 'The sound comes from {name}’s device. Tap to use this one',
+  '现在声音从{name}那台出来。': 'The sound comes from {name}’s device now.', '现在声音从这台出来。': 'The sound comes from this device now.',
   '没找到话筒，或者别的程序占着它。': 'No microphone found, or another app is using it.',
   '还没和朋友直接连上，话传不过去。牌照常打。': 'No direct connection to your friends yet, so they can’t hear you. You can keep playing.',
   '先自己玩': 'Play alone for now',
@@ -117,7 +126,7 @@ export const en: Words = {
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
-  '规矩': 'House rules', '规矩和时限': 'Rules and timer', '这场已经开打，规矩下一场再改。': 'The match has begun. Rules can change before the next one.',
+ 
   '打 A 不过': '3 misses', '三次退回 2': 'Back to 2', '三次退回 K': 'Back to K', '一直打 A': 'Stay on A',
   '三次怎么算': 'Misses count', '累计': 'In total', '连续': 'In a row', '报牌': 'Count shown', '剩 {n} 张|规矩': '{n} cards', '一直看得到': 'Always',
   '双下': '1-2 win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Turn timer', '不限': 'Off', '{n} 秒': '{n} s',
@@ -127,7 +136,7 @@ export const en: Words = {
 
   // ---- settings ----
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '离开，下回接着打': 'Save and leave', '不打了，回去换座位': 'Back to the seats',
-  '地方': 'Place', '车上': 'Train',
+  '地方': 'Place', '车上': 'Train', '围炉': 'Snowy evening',
   '正在过去': 'Getting there', '“{name}”还没下载过，连上网再去。': '“{name}” isn’t downloaded yet. Try again when you’re online.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '说话': 'Voices', '不说': 'Off', '少说点': 'Few', '有说有笑': 'Chatty', '周围的声音': 'Ambience', '背景音乐': 'Music',
@@ -141,4 +150,14 @@ export const en: Words = {
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '轮到你出牌了': 'Your turn to play',
+
+  // ---- one's own settings and those of the table ----
+  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
+  '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
+  '打牌': 'Play', '理牌': 'Sort', '从大到小': 'High first', '从小到大': 'Low first', '按牌型': 'By type', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
+  '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Table and language',
+  '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
+  '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
+  '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

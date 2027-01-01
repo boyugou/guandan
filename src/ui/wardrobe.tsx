@@ -43,7 +43,7 @@ const done = () => {
   from = null;
 };
 
-const own = (who: Dressed, name: string) => ({ ...who, kind: 'person', id: '', name, here: true, host: false, auto: false }) as const;
+const own = (who: Dressed, name: string) => ({ ...who, kind: 'person', id: '', name, here: true, host: false, auto: false, place: 0, loud: true }) as const;
 const mine = (): Dressed => (COMPOSE ? { face: prefs.value.face, look: prefs.value.look } : { face: prefs.value.face });
 
 /** One's own egg as a button. */
