@@ -34,7 +34,7 @@
 .about { left: 50%; top: calc(100% + 3px * var(--u)); translate: -50%; } .at2 .about { top: calc(100% - 1px * var(--u)); width: max-content; max-width: calc(164px * var(--u)); padding: 0 calc(5px * var(--u)); } .at2 .name { max-width: 8.2em; } .about > :not(.name) { flex: none; }
 .name { font-weight: 600; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; } .about small { opacity: .75; font-size: .88em; } .about small.away { color: #ffb9a6; opacity: 1; }
 .about::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--yolk); opacity: 0; transition: opacity .25s; } .active .about { color: #47140a; isolation: isolate; transition: color .2s; } .active .about::before { opacity: 1; } .active .about small.away { color: #a5240f; }
-.at2 .rank { bottom: 16%; }
+.at2 .rank { bottom: 16%; } /* what they did stands beside the egg, also where the name is shorter */ .at2 .about:has(.pass) { min-width: var(--egg); justify-content: center; }
 .plain .clock { left: 10%; bottom: calc(-6px * var(--u)); width: 80%; height: calc(4px * var(--u)); border-radius: 4px; background: var(--ivory); transform-origin: 0 50%; }
 .plain .my-clock { top: 0; box-shadow: none; }
 
