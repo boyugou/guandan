@@ -40,7 +40,7 @@ export const en: Words = {
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',
-  '接风': 'Takes the lead', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
+  '接风': 'Takes the lead', '报单': 'One left', '报双': 'Two left', '进贡': 'Tribute', '打 {level}': 'Level {level}', '第一副': 'First round', '过了这一关就赢': 'Pass it and you win', '别让他们过 A': 'Stop them at the ace', '我们坐庄': 'Our level', '他们坐庄': 'Their level', '你先出': 'You lead', '你接风': 'The lead is yours', '{name}接风': '{name} takes the lead',
   '要不起': 'Can’t beat it', '不要': 'Pass', '提示': 'Hint', '出牌': 'Play', '算了': 'Never mind', '自己来': 'I’ll play',
   '没有牌压得过': 'Nothing beats that', '压不过上家': 'That doesn’t beat it', '这几张凑不成牌型': 'That’s not a combination', '这张不能还': 'You can’t give that one back', '这样不能出': 'You can’t play that',
   '建议不出，再点一次看能出什么': 'Better to pass. Tap again to see what you could play',
@@ -171,7 +171,7 @@ export const en: Words = {
   '打牌': 'Play', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
   '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
-  '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
   '这桌不一样：{rules}': 'Different here: {rules}', '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

@@ -45,8 +45,15 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     await page.waitForTimeout(300);
   }
   await mine();
-  await page.waitForTimeout(1500);
+  // the title before the first card is over by then
+  await page.waitForTimeout(3000);
   await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.player .pass', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  // names of eight characters are read in full at every seat, and reach over nothing
+  const names = await page.$$eval('.player:not(.at0) .name', (all) => all.map((x) => { const was = x.textContent; x.textContent = '一二三四五六七八'; return was; }));
+  const cut = await page.$$eval('.player:not(.at0) .name', (all) => all.filter((x) => x.scrollWidth > x.clientWidth + 1).length);
+  say(!cut, `${cut} long names are cut`);
+  await clear('with long names', '.levels', '.tools button', '.counter', '.about', '.player .left', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  await page.$$eval('.player:not(.at0) .name', (all, names) => all.forEach((x, i) => (x.textContent = names[i])), names);
   const still = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty));
   say(!still.length, `moves while one thinks: ${still}`);
   // every card, where it can be seen
@@ -89,9 +96,12 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   }
   say(await answer(), 'nothing can be played from the open panel');
   // one's own play flies from the hand into the middle
+  // the page itself keeps watch: a flight is shorter than a busy machine may take to look
+  await page.evaluate(() => {
+    const watch = () => void (document.querySelector('.throw.mine .card')?.getAnimations().length ? (window.flew = true) : requestAnimationFrame(watch));
+    watch();
+  });
   let flew = 0;
-  // watched from before the play: on a busy machine the flight may be over when one comes to look
-  await page.evaluate(() => (function watch() { (window.flew ||= !!document.querySelector('.throw.mine .card')?.getAnimations().length) || requestAnimationFrame(watch); })());
   for (let i = 0; i < 400 && !flew; i++) {
     const what = await act(page);
     if (what === 'play') flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
