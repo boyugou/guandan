@@ -32,7 +32,7 @@ final class Game: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     c.mediaTypesRequiringUserActionForPlayback = []
     // The page deals for the guests too, when nobody looks at it.
     if #available(iOS 17, macOS 14, *) { c.preferences.inactiveSchedulingPolicy = .none }
-    #if os(iOS)
+    #if os(iOS) || os(visionOS)
     c.allowsInlineMediaPlayback = true
     #else
     // Otherwise Tab only stops where one can write.
@@ -62,6 +62,9 @@ final class Game: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     let text = { (i: Int) in i < words.count ? words[i] as? String ?? "" : "" }
     let number = { (i: Int) in i < words.count ? (words[i] as? NSNumber)?.doubleValue ?? 0 : 0 }
     switch name {
+    #if os(visionOS)
+    case "table": (shell as? SpatialRoom)?.receive(text(1))
+    #endif
     case "all": store.keep(words[1] as? [String: String] ?? [:])
     case "set":
       let before = store.language
@@ -103,7 +106,10 @@ final class Game: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
       // The page that held the room is gone.
       lan.close()
       // What the page is told before it begins is not the same each time it loads.
-      let facts: [String: Any] = ["kept": store.all ?? NSNull(), "top": shell?.top ?? 0]
+      var facts: [String: Any] = ["kept": store.all ?? NSNull(), "top": shell?.top ?? 0]
+      #if os(visionOS)
+      facts["spatial"] = true
+      #endif
       let json = String(decoding: try! JSONSerialization.data(withJSONObject: facts), as: UTF8.self)
       let scripts = view.configuration.userContentController
       scripts.removeAllUserScripts()

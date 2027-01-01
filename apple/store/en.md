@@ -43,7 +43,7 @@ THE RULES
 · Level cards, wild cards, straight flushes, the joker bomb, tribute and all the way past the ace.
 · Every table plays a little differently, so you can set the house rules yourself.
 
-On the same Wi-Fi the game travels only between your devices. Rooms on the web use a few public relays to find each other; those see network addresses, never the cards. We have no server and collect nothing.
+Local play connects devices directly over Wi-Fi. If you also enable a web invitation, public servers help players connect and may relay encrypted moves. See the privacy policy for details.
 
 There is no gambling of any kind, no virtual currency and nothing to buy. The source code is open.
 ```
@@ -51,7 +51,7 @@ There is no gambling of any kind, no virtual currency and nothing to buy. The so
 ## Keywords (100 bytes)
 
 ```text
-guan dan,card game,climbing,shedding,poker,tichu,big two,bomb,chinese,local,multiplayer,offline,lan
+guan dan,card game,climbing,shedding,poker,partners,teams,chinese,local,multiplayer,offline,lan
 ```
 
 ## What’s new (4000)
