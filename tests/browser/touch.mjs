@@ -10,7 +10,12 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   };
   await page.evaluate(() => [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('机器人')).click());
   await page.waitForSelector('.unseen .card');
-  await page.waitForFunction(() => document.querySelectorAll('.unseen .card').length >= 2 && [...document.querySelectorAll('.unseen button')].some((x) => x.textContent === '提示'), null, { timeout: 60000 });
+  // sometimes nothing in the hand beats the first trick: then one passes, and waits for the next
+  await page.waitForFunction(() => {
+    const button = (text) => [...document.querySelectorAll('.unseen button')].find((x) => x.textContent === text);
+    button('要不起')?.click();
+    return document.querySelectorAll('.unseen .card').length >= 2 && button('提示');
+  }, null, { timeout: 60000, polling: 300 });
   await page.waitForTimeout(2500);
   const ids = await page.$$eval('.unseen .card', (all) => all.map((x) => +x.dataset.id));
   const on = (id) => page.evaluate((id) => document.querySelector('.world').stage.cardOn(id), id);
