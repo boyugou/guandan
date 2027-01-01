@@ -2,8 +2,8 @@
 
 import type { Look, Move, Rules, Seat } from '../engine/engine';
 
-/** 1 新手, 2 熟手, 3 高手, 4 大师. */
-export type Level = 1 | 2 | 3 | 4;
+/** 1 入门, 2 新手, 3 常客, 4 熟手, 5 老手, 6 高手, 7 大师. */
+export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
   | { kind: 'person'; name: string; face: number; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }

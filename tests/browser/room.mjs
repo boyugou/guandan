@@ -95,7 +95,7 @@ async function room({ levels = [1, 1, 1], flat = true, clock = 0 } = {}) {
         setItem.call(this, key, value);
       };
     }],
-    setup: { settings: { rules: { ace: 0, streak: false, report: 6, double: 3, giveLevel: false }, clock }, levels: [3, ...levels] },
+    setup: { settings: { rules: { ace: 0, streak: false, report: 6, double: 3, giveLevel: false }, clock }, levels: [3, ...levels], of: 7 },
   });
   await host.page.waitForSelector('.home, .front', { timeout: LONG });
   await press(host, '开房间');
@@ -207,10 +207,12 @@ async function secrets(r) {
 
 const T = {
   async alone() {
-    const r = await room({ levels: [1, 2, 4] });
-    say((await r.host.page.locator('.strength .on').allTextContents()).sort().join() === ['新手', '熟手', '大师'].sort().join(), 'three robots, each with a skill of its own');
-    await r.host.page.locator('.seat.at2 .strength button').nth(2).click();
-    say((await r.host.page.locator('.seat.at2 .strength .on').textContent()) === '高手', 'another skill for the one opposite');
+    const r = await room({ levels: [1, 2, 7] });
+    say((await r.host.page.locator('.skill').allTextContents()).sort().join() === ['入门', '新手', '大师'].sort().join(), 'three robots, each with a skill of its own');
+    await r.host.page.locator('.seat.at2 .skill').click();
+    await r.host.page.locator('.skills button').nth(5).click();
+    await r.host.page.keyboard.press('Escape');
+    say((await r.host.page.locator('.seat.at2 .skill').textContent()) === '高手', 'another skill for the one opposite');
     await begin(r);
     await play(r.people);
     say((await r.host.page.locator('.result .order li, .result .gain').count()) > 0, 'a round to its end');

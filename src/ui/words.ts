@@ -2,7 +2,16 @@ import { Kind, type Move, type Seat } from '../engine/engine';
 import type { Level } from '../table/protocol';
 
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-export const LEVELS: Record<Level, string> = { 1: '新手', 2: '熟手', 3: '高手', 4: '大师' };
+export const LEVELS: Record<Level, string> = { 1: '入门', 2: '新手', 3: '常客', 4: '熟手', 5: '老手', 6: '高手', 7: '大师' };
+export const ABOUT: Record<Level, string> = {
+  1: '刚学会，常看漏，炸弹捏不住',
+  2: '会理牌，不记牌，有时看走眼',
+  3: '记得最近两圈，偶尔出错一手',
+  4: '出牌稳，只记得最近两圈和大牌',
+  5: '记得最近八圈，再往前只记大牌',
+  6: '打过的每张牌都记得',
+  7: '都记得，还会往后算',
+};
 export const PLACES = ['头游', '二游', '三游', '末游'];
 
 const NAMES: Record<Kind, string> = {

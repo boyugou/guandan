@@ -53,9 +53,11 @@ effect(() => put('prefs', prefs.value));
 export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ...p });
 
 const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
-const kept = get<Setup>('setup');
-export const setup = signal<Setup>(kept ? { levels: kept.levels ?? SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
-effect(() => put('setup', setup.value));
+/** How many levels there are. What was chosen when there were four meant something else. */
+const OF = 7;
+const kept = get<Setup & { of?: number }>('setup');
+export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
+effect(() => put('setup', { ...setup.value, of: OF }));
 
 const pace = { ...PACE };
 effect(() => {

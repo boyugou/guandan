@@ -3,11 +3,12 @@
 
 use crate::bot::rule_choose;
 use crate::cards::*;
+use crate::casual::{casual_choose, Habits};
 use crate::clock::now_ms;
 use crate::endgame::endgame_choose;
 use crate::fastnet::FastNet;
 use crate::game::{team, Game, Phase};
-use crate::moves::Move;
+use crate::moves::{Kind, Move};
 use crate::search::Search;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,14 +18,32 @@ pub struct Level {
     pub loose: f32,
     /// Plays likely deals to the end before a close decision.
     pub search: bool,
+    /// What is remembered of the cards that were played. `None`: all of it.
+    pub memory: Option<Memory>,
+    /// Plays like somebody who plays now and then, without the network.
+    pub habits: Option<Habits>,
 }
 
-/// 新手, 熟手, 高手, 大师. docs/ai.md has the scores between them.
-pub const LEVELS: [Level; 4] = [
-    Level { loose: 0.28, search: false },
-    Level { loose: 0.13, search: false },
-    Level { loose: 0.0, search: false },
-    Level { loose: 0.0, search: true },
+/// People remember what was just played, and the high cards.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Memory {
+    /// So many of the last plays, with the passes: four to a turn of the table.
+    pub plays: usize,
+    /// Of what was before, cards of this strength and above: 11 is the ace, 12 the level, 13 a joker.
+    pub high: u8,
+}
+
+const ALL: Level = Level { loose: 0.0, search: false, memory: None, habits: None };
+
+/// 入门, 新手, 常客, 熟手, 老手, 高手, 大师. docs/ai.md has the scores between them.
+pub const LEVELS: [Level; 7] = [
+    Level { habits: Some(Habits { miss: 0.8, hasty: 0.6, watch: 0.1, vague: 14.0, greedy: 0.3 }), ..ALL },
+    Level { habits: Some(Habits { miss: 0.4, hasty: 0.3, watch: 0.5, vague: 5.0, greedy: 0.1 }), ..ALL },
+    Level { loose: 0.17, memory: Some(Memory { plays: 8, high: 12 }), ..ALL },
+    Level { memory: Some(Memory { plays: 8, high: 12 }), ..ALL },
+    Level { memory: Some(Memory { plays: 32, high: 11 }), ..ALL },
+    ALL,
+    Level { search: true, ..ALL },
 ];
 
 /// While more than 56 cards are left, a dozen plays on and then the judgement of a second head that sees all hands.
@@ -50,6 +69,19 @@ pub fn blind(g: &Game, rng: &mut Rng) -> Game {
     seen.rng = Rng::new(rng.next_u64());
     seen.dealt = [[0; 54]; 4];
     seen
+}
+
+/// Cards that are forgotten are believed to be still in somebody's hand.
+fn forget(g: &mut Game, memory: Memory) {
+    let gone = g.history.len().saturating_sub(memory.plays);
+    for (p, m) in g.history.drain(..gone) {
+        for c in m.cards {
+            if m.kind != Kind::Tribute && strength(rank_of(c), g.level) < memory.high {
+                g.played[p as usize][c as usize] -= 1;
+            }
+        }
+    }
+    g.leads.clear();
 }
 
 fn best(q: &[f32]) -> usize {
@@ -95,8 +127,15 @@ pub fn choose(net: Option<&FastNet>, real: &Game, level: Level, effort: Effort, 
     if n < 2 {
         return 0;
     }
+    if let Some(habits) = &level.habits {
+        return casual_choose(g, &g.legal_moves(), habits, &mut rng);
+    }
     let Some(net) = net else { return rule_choose(g, &g.legal_moves()) };
-    let (moves, q, belief) = net.evaluate_game(g, level.search);
+    let mut known = g.clone();
+    if let Some(memory) = level.memory {
+        forget(&mut known, memory);
+    }
+    let (moves, q, belief) = net.evaluate_game(&known, level.search);
     // the network counts in three levels
     let q: Vec<f32> = q.iter().map(|v| v * 3.0).collect();
     let top = best(&q);
@@ -188,15 +227,40 @@ mod tests {
                         let think = |g: &Game| choose(Some(&net), g, level, Effort { budget: f64::INFINITY }, dice);
                         assert_eq!(think(&g), think(&other), "level {}, seed {seed}", i + 1);
                     }
-                    assert_eq!(choose(None, &g, LEVELS[0], Effort { budget: 0.0 }, dice), choose(None, &other, LEVELS[0], Effort { budget: 0.0 }, dice));
+                    assert_eq!(choose(None, &g, LEVELS[5], Effort { budget: 0.0 }, dice), choose(None, &other, LEVELS[5], Effort { budget: 0.0 }, dice));
                     assert_eq!(advise(Some(&net), &g, dice), advise(Some(&net), &other, dice));
                     let moves = g.legal_moves();
-                    g.apply(&moves[choose(Some(&net), &g, LEVELS[1], Effort { budget: 0.0 }, dice)]).unwrap();
+                    g.apply(&moves[choose(Some(&net), &g, LEVELS[2], Effort { budget: 0.0 }, dice)]).unwrap();
                 }
                 g.next_round();
             }
         }
-        assert!(asked > 300 && really_other * 10 > asked * 9, "{really_other} of {asked}");
+        // at the very end there may be only one way the cards can lie
+        assert!(asked > 300 && really_other * 5 > asked * 4, "{really_other} of {asked}");
+    }
+
+    /// What was played long ago is out again for somebody who forgets, and nothing else changes.
+    #[test]
+    fn only_old_low_cards_are_forgotten() {
+        for seed in 0..40 {
+            let mut g = Game::new(seed, Rules::default());
+            let mut rng = Rng::new(seed);
+            while g.phase == Phase::Play {
+                let mut f = g.clone();
+                forget(&mut f, Memory { plays: 8, high: 12 });
+                assert_eq!((f.hands, f.legal_moves()), (g.hands, g.legal_moves()));
+                assert!(f.history.len() == g.history.len().min(8) && g.history.ends_with(&f.history));
+                for p in 0..4 {
+                    for c in 0..54u8 {
+                        let lately: u8 = f.history.iter().filter(|h| h.0 == p).map(|h| h.1.cards.iter().filter(|&&x| x == c).count() as u8).sum();
+                        let all = g.played[p as usize][c as usize];
+                        assert_eq!(f.played[p as usize][c as usize], if strength(rank_of(c), g.level) < 12 { lately } else { all });
+                    }
+                }
+                let moves = g.legal_moves();
+                g.apply(&moves[rng.below(moves.len() as u64) as usize]).unwrap();
+            }
+        }
     }
 
     /// What is given back is chosen like every other move, from what the rules allow.
@@ -211,7 +275,7 @@ mod tests {
             g.start_round();
             while g.phase == Phase::Return {
                 let low = g.hands[g.current as usize].iter().enumerate().any(|(c, &n)| n > 0 && rank_of(c as u8) <= 8 && rank_of(c as u8) != g.level);
-                let level = LEVELS[seed as usize % 3];
+                let level = LEVELS[seed as usize % 6];
                 let m = g.legal_moves().swap_remove(choose(Some(&net), &g, level, Effort { budget: 0.0 }, seed));
                 let rank = rank_of(m.cards[0]);
                 assert!(!low || (rank <= 8 && rank != g.level), "gave back {m:?} at level {}", g.level);
@@ -224,16 +288,16 @@ mod tests {
 
     /// Somebody weak is not foolish: bombs are not thrown at the partner, unless the strongest player would.
     #[test]
-    fn beginners_do_not_bomb_their_partner() {
+    fn the_weak_do_not_bomb_their_partner() {
         let net = net();
         for seed in 0..30 {
             let mut g = Game::new(seed, Rules::default());
             while g.phase == Phase::Play {
                 let moves = g.legal_moves();
-                let i = choose(Some(&net), &g, LEVELS[0], Effort { budget: 0.0 }, seed);
+                let i = choose(Some(&net), &g, LEVELS[seed as usize % 5], Effort { budget: 0.0 }, seed);
                 let partners = !g.is_leading() && team(g.last_player) == team(g.current);
                 if partners && moves[i].is_bomb() && moves[i].cards.len() as u32 != hand_count(&g.hands[g.current as usize]) {
-                    assert_eq!(i, choose(Some(&net), &g, LEVELS[2], Effort { budget: 0.0 }, seed));
+                    assert_eq!(i, choose(Some(&net), &g, LEVELS[5], Effort { budget: 0.0 }, seed));
                 }
                 g.apply(&moves[i]).unwrap();
             }

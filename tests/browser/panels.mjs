@@ -23,6 +23,14 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [
       }
       return out;
     }, [q, width, height]);
+    // what is under the finger has to be the button, not the table behind the panel
+    await page.waitForTimeout(400);
+    wrong.push(...await page.evaluate((q) => [...document.querySelectorAll(`${q} button`)].flatMap((b) => {
+      const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = b.closest(q).getBoundingClientRect();
+      if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
+      const on = document.elementFromPoint(x, y);
+      return b.contains(on) || on?.closest('button') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+    }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}.png` }).catch(() => {});
   };
@@ -34,6 +42,10 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.locator('.skill').first().click();
+  await check('skill', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.begin').click());

@@ -2,7 +2,7 @@
 
 Guandan as a web app, a single HTML file, and apps for Mac, iPhone and iPad that can open a room on the local Wi-Fi.
 
-- Chinese only, for people. Code, comments and commits in English. Reply to the owner in Chinese.
+- Chinese is the first language of the game, English the second; more may follow. Every text that people see goes through `t(...)` in `src/lang`. Code, comments and commits in English. Reply to the owner in Chinese.
 - Rules live only in the Rust engine (`engine/src`), described in `docs/rules.md`. `engine/tests/reference.rs` is a second implementation: never fit it to the engine.
 - After changing `engine/src`: `npm run wasm`, and commit `src/engine/*.wasm`.
 - `src/table/` runs the match on the device that deals; the interface only knows a `Scene` (`src/table/protocol.ts`), also in a game alone. Hands of others never leave the dealing device, and robots never get them.

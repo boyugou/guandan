@@ -87,14 +87,15 @@ export class Robots implements Thinker {
   }
 
   async move(game: Uint8Array, level: Level): Promise<Move> {
-    if (await this.there()) {
+    // the two weakest do without the network, and need not wait for it
+    if (level < 3 ? arrived.value === 1 : await this.there()) {
       try {
         return (await this.ask({ id: ++this.count, game, level, budget: BUDGET, seed: seed() })).move!;
       } catch (e) {
         console.error(e);
       }
     }
-    return this.plain(game, (g) => g.think(1, 0, seed()));
+    return this.plain(game, (g) => g.think(level, 0, seed()));
   }
   async hint(game: Uint8Array): Promise<Move[]> {
     if (arrived.value === 1) {

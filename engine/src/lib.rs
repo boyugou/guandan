@@ -7,6 +7,7 @@ pub mod agent;
 pub mod arrange;
 pub mod bot;
 pub mod cards;
+pub mod casual;
 pub mod clock;
 pub mod endgame;
 pub mod fastnet;

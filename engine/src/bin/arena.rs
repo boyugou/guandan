@@ -2,14 +2,15 @@
 //!
 //!   cargo run --release --bin arena -- <network> <a> <b> [deals] [budget ms] [seed]
 //!
-//! A player is 1 to 4 for a level of the game, `rule` for the hand-written one, `random`, or `loose:0.3` to try another
-//! looseness.
+//! A player is 1 to 7 for a level of the game, `rule` for the hand-written one, `random`, `loose:0.3` to try another
+//! looseness, `loose:0/8,12` to remember 8 plays and the cards from strength 12 on, or `casual:miss,hasty,watch,vague,greedy` to try other habits.
 //! A player may have its own time: `4@300`. Milliseconds are those a thread has worked, whatever else the machine does.
 //! OTHER=<file> gives the second player another network, THREADS says how many deals are played at a time.
 //! One deal is one round at a random level. The error is taken over deals, whose two rounds belong together.
 
-use guandan_engine::agent::{choose, Effort, Level, LEVELS};
+use guandan_engine::agent::{choose, Effort, Level, Memory, LEVELS};
 use guandan_engine::cards::Rng;
+use guandan_engine::casual::Habits;
 use guandan_engine::clock::now_ms;
 use guandan_engine::fastnet::FastNet;
 use guandan_engine::game::{Game, Phase, Rules};
@@ -30,9 +31,20 @@ fn player(s: &str, budget: f64) -> Player {
         "random" => Player::Random,
         _ => match s.parse::<usize>() {
             Ok(n) => Player::Net(LEVELS[n - 1], budget),
+            _ if s.starts_with("casual:") => {
+                let v: Vec<f64> = s[7..].split(',').map(|x| x.parse().expect("five numbers")).collect();
+                Player::Net(Level { loose: 0.0, search: false, memory: None, habits: Some(Habits { miss: v[0], hasty: v[1], watch: v[2], vague: v[3], greedy: v[4] }) }, budget)
+            }
             _ => {
+                let (s, memory) = match s.split_once('/') {
+                    None => (s, None),
+                    Some((s, m)) => {
+                        let (plays, high) = m.split_once(',').expect("plays,high");
+                        (s, Some(Memory { plays: plays.parse().unwrap(), high: high.parse().unwrap() }))
+                    }
+                };
                 let loose = s.strip_prefix("loose:").and_then(|x| x.parse().ok()).expect("a player");
-                Player::Net(Level { loose, search: false }, budget)
+                Player::Net(Level { loose, search: false, memory, habits: None }, budget)
             }
         },
     }

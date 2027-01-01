@@ -9,7 +9,9 @@ import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { DiscButton, live, places } from './live';
 import { canHost, closeRoom, leave, openRoom, roomFailed, session, sheet } from './state';
-import { around, LEVELS, team } from './words';
+import { ABOUT, around, LEVELS, team } from './words';
+
+const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
 
 function Code({ text }: { text: string }) {
   const { n, path } = useMemo(() => {
@@ -74,11 +76,29 @@ export function gist({ rules, clock }: Settings): string {
   ].filter(Boolean).join(' · ');
 }
 
+function Skill({ scene, seat, choose, onClose }: { scene: Scene; seat: Seat; choose: (seat: Seat, level: Level) => void; onClose: () => void }) {
+  const s = scene.seats[seat];
+  if (s.kind !== 'robot') return null;
+  const robots = ([0, 1, 2, 3] as Seat[]).filter((i) => scene.seats[i].kind === 'robot');
+  return (
+    <Sheet title={`${s.name}打得多好`} onClose={onClose}>
+      <div class="skills" role="radiogroup" aria-label="本事">
+        {SKILLS.map((l) => (
+          <button type="button" role="radio" aria-checked={s.level === l} class={s.level === l ? 'on' : ''} onClick={() => (play('tap'), choose(seat, l))}><b>{LEVELS[l]}</b><span>{ABOUT[l]}</span></button>
+        ))}
+      </div>
+      {robots.length > 1 && <Button class="alike" disabled={robots.every((i) => (scene.seats[i] as { level: Level }).level === s.level)} onClick={() => robots.forEach((i) => choose(i, s.level))}>机器人都用{LEVELS[s.level]}</Button>}
+    </Sheet>
+  );
+}
+
 export function Room({ scene }: { scene: Scene }) {
   const { table, link, door } = session.value!;
   const moving = useSignal<Seat | null>(null);
   const rules = useSignal(false);
   const opening = useSignal(false);
+  /** The robot whose skill is being chosen. */
+  const asked = useSignal<Seat | null>(null);
   const me = scene.me ?? 0;
   const stage = live.value;
   // In the real place the labels stand under the eggs, and wait until it is known where those are.
@@ -121,15 +141,10 @@ export function Room({ scene }: { scene: Scene }) {
                 <Avatar who={s} />
                 <span><b>{seat !== scene.me ? s.name : /^(我|房主|牌友)$/.test(s.name) ? '你' : `${s.name}（你）`}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
               </button>
-              {real && s.kind === 'robot' && table && (
-                <button type="button" class="skill" aria-label={`${s.name}的本事：${LEVELS[s.level]}，点一下换`} onClick={() => (play('tap'), table.robot(seat, ((s.level % 4) + 1) as Level))}>
-                  {LEVELS[s.level]}<i aria-hidden="true">{[1, 2, 3, 4].map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i>
+              {s.kind === 'robot' && table && (
+                <button type="button" class="skill" aria-label={`${s.name}的本事：${LEVELS[s.level]}，点一下换`} onClick={() => (play('tap'), (asked.value = seat))}>
+                  {LEVELS[s.level]}<i aria-hidden="true">{SKILLS.map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i>
                 </button>
-              )}
-              {!real && s.kind === 'robot' && table && (
-                <div class="strength" role="radiogroup" aria-label={`${s.name}的本事`}>
-                  {([1, 2, 3, 4] as Level[]).map((l) => <button type="button" role="radio" aria-checked={s.level === l} class={s.level === l ? 'on' : ''} onClick={() => table.robot(seat, l)}>{LEVELS[l]}</button>)}
-                </div>
               )}
               {s.kind === 'robot' && !table && <span class="level">{LEVELS[s.level]}</span>}
               {s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>请离座</Button>}
@@ -158,6 +173,7 @@ export function Room({ scene }: { scene: Scene }) {
         )}
         {door && !real && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
       </aside>
+      {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
       {rules.value && <Sheet title="规矩" onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}
     </main>
   );

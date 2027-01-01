@@ -234,7 +234,7 @@ pub extern "C" fn gd_learn() -> u32 {
     d.net = crate::net::load(&b).ok();
     d.net.is_some() as u32
 }
-/// The move a player of `level` (1 to 4) makes, as JSON.
+/// The move a player of `level` (1 to 7) makes, as JSON.
 #[no_mangle]
 pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> usize {
     let mut d = desk();
@@ -244,7 +244,7 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
     if all.is_empty() {
         return 0;
     }
-    let level = LEVELS[level.clamp(1, 4) - 1];
+    let level = LEVELS[level.clamp(1, LEVELS.len()) - 1];
     let i = choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64);
     let b = mv(&all[i]).into_bytes();
     d.say(b)

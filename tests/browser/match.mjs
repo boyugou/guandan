@@ -6,10 +6,13 @@ const b = await browser();
 const page = await open(b, url);
 const press = (q, text) => page.evaluate(([q, text]) => [...document.querySelectorAll(q)].find((x) => x.textContent.includes(text)).click(), [q, text]);
 await press('.unseen button, .home button', '挑对手');
-await page.waitForSelector('.skill, .strength');
+await page.waitForSelector('.skill');
 // beginners, so that it takes its time
-for (const r of await page.locator('.strength button:nth-child(1)').all()) await r.click();
-for (let i = 0; i < 3; i++) for (let k = 0; k < 4 && !(await page.locator('.skill').nth(i).textContent().catch(() => '新手')).includes('新手'); k++) await page.locator('.skill').nth(i).click();
+await page.locator('.skill').first().click();
+await page.locator('.skills button').first().click();
+await page.locator('.alike').click();
+await page.keyboard.press('Escape');
+if ((await page.locator('.skill').allTextContents()).some((t) => !t.includes('入门'))) throw new Error('not all beginners');
 await page.evaluate(() => document.querySelector('.begin').click());
 const begin = Date.now();
 // after a while the page is loaded anew, and the match has to go on where it was
