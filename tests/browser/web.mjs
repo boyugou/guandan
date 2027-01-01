@@ -544,7 +544,19 @@ const T = {
     const q = await room();
     const c = await q.join('小丁');
     await until(() => open(c), 'directly');
-    await c.page.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotAllowedError'); }));
+    // A native web view can expose the capture API even though the app only listens.
+    await c.page.evaluate(() => {
+      window.guandanApp = {};
+      window.captureRequests = 0;
+      navigator.mediaDevices.getUserMedia = async () => {
+        window.captureRequests++;
+        throw new DOMException('', 'NotAllowedError');
+      };
+    });
+    await press(c, '开话筒');
+    await sees(c, '应用里还开不了话筒');
+    say(await c.page.evaluate(() => !window.captureRequests && !document.querySelector('.mic.on')), 'the app explains listening without requesting microphone access');
+    await c.page.evaluate(() => { delete window.guandanApp; });
     await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
@@ -607,12 +619,17 @@ const T = {
           await p.page.waitForSelector('.tools .mic', { timeout: 30000 });
         }
         await until(async () => (await open(b)) && (await open(r.host)), 'directly again');
-        for (const p of r.people) await p.page.evaluate(() => document.querySelector('.mic button').click());
+        // connected is not yet open: whoever presses in between is told that there is no way yet, and presses again
+        for (const p of r.people) await until(() => p.page.evaluate(() => {
+          const mic = document.querySelector('.mic');
+          if (mic.matches('.off')) mic.querySelector('button').click();
+          return mic.matches('.on');
+        }), `the microphone of ${p.name}`);
         await Promise.all(r.people.map((p) => until(() => p.page.evaluate(() => !!document.querySelector('.ear.loud')), `${p.name} hears the other`)));
         for (const p of r.people) {
           const bad = await p.page.evaluate(() => {
             // the longest name there can be, on every seat
-            for (const n of document.querySelectorAll('.who .tag b')) n.textContent = '一二三四五六七八';
+            for (const n of document.querySelectorAll('.who .tag b, .about .name')) n.textContent = '一二三四五六七八';
             const all = ['.tools', '.scores, .levels', '.counter', '.tag, .about', '.sorting'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => [q, e.getBoundingClientRect(), e]));
             const out = all.filter(([, r]) => r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)).map(([q]) => `${q} out of the page`);
             all.forEach(([q, a, e], i) => all.slice(i + 1).forEach(([p, b, f]) => {

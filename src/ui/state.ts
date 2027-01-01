@@ -163,7 +163,7 @@ export const failed = () => (window.guandanLan ? t('房间没开成。看看有�
 
 /** Where the game is on the web, for links out of an app or a file. */
 const HOME = 'https://boyugou.github.io/guandan/play/';
-const page = () => (/^https?:$/.test(location.protocol) && !window.guandanLan ? location.origin + location.pathname : HOME);
+const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp && !window.guandanLan ? location.origin + location.pathname : HOME);
 /** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
 const tab = {
   get: () => {

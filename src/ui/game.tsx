@@ -12,7 +12,7 @@ import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
-import { heard, refused } from './said';
+import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
@@ -299,7 +299,9 @@ export function Table({ scene }: { scene: Scene }) {
   const counting = prefs.value.counter && !!look.out && !over;
   const at = plan(steady.current.high, counting);
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
+      // a tap beside an open panel closes the panel, and the cards stay chosen
+      onPointerDown={(e) => open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
       {counting && <Counter look={look} />}
       <nav class="tools">
@@ -348,7 +350,7 @@ export function Table({ scene }: { scene: Scene }) {
       {sorting.value && !over && <Sorter bottom={`${steady.current.high + 6}px`} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );

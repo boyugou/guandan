@@ -5,14 +5,37 @@ import './fonts.css';
 import './ui/style.css';
 import './pwa';
 import { t } from './lang';
+import { Missed } from './load';
 import { App } from './ui/app';
 import { live } from './ui/live';
 import { watchStage } from './ui/stage';
 import { session, start } from './ui/state';
 
 const veil = document.getElementById('veil');
+/** Asks once more when something did not come, as often as one likes. */
+async function begin() {
+  for (;;) {
+    try {
+      return await start();
+    } catch (e) {
+      if (!(e instanceof Missed)) throw e;
+      console.warn(e);
+      await new Promise<void>((again) => {
+        const box = document.createElement('div');
+        const button = document.createElement('button');
+        box.append(Object.assign(document.createElement('p'), { textContent: t('没下载完。看看有没有连上网，再试一次。') }), button);
+        button.textContent = t('再试一次');
+        const go = () => (removeEventListener('online', go), box.remove(), again());
+        button.onclick = go;
+        addEventListener('online', go);
+        veil?.append(box);
+        button.focus();
+      });
+    }
+  }
+}
 try {
-  await start();
+  await begin();
   watchStage();
   render(<App />, document.getElementById('app')!);
   // the veil stays until the place behind it is there

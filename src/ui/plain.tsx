@@ -47,14 +47,15 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number }
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number }
 export function plan(hand: number, counter: boolean): Plan {
   const { w, h } = stage.value;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
   const acts = h - hand - Math.max(38, 38 * u) - 14 * u;
   const egg = Math.min(58 * u + more * 0.18, 150);
-  const top = 7 * u + egg * 0.42;
-  const free = top + egg * 0.5 + 6 * u;
+  const top = 3 * u + egg * 0.42;
+  // the name of the partner stands under the egg, lower than the buttons and the score on both sides
+  const free = top + egg * 0.42 + 18 * u;
   const cw = Math.max(40, Math.min((acts - free - 10 * u) / 1.5, 62 * u + more * 0.12, w / 9));
   const middle = free + (acts - free) / 2 - 3 * u;
   const y = Math.max(54 * u + egg / 2, middle - 10 * u);
@@ -63,7 +64,9 @@ export function plan(hand: number, counter: boolean): Plan {
   // the counter lies over the one on the right, who makes room for it
   const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u)) : egg;
   const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
-  return { u, egg, small, cw, off, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
+  // 15 ranks, and only where the cards are as high up as it is
+  const wall = counter && middle - cw * 0.72 < 96 * u ? w - insets.value / 2 - 271 * u : w;
+  return { u, egg, small, cw, off, acts, wall, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
 }
 
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
@@ -103,7 +106,7 @@ function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number]
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -135,9 +138,11 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off } }: { scene: S
       {trick.slice(-4).map(({ p, m, n }) => {
         const i = around(p, look.me);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
-        const [x, y] = [at[i][0] - pile[0], at[i][1] - pile[1]];
+        // many cards make room for the counter
+        const aside = Math.min(0, wall - pile[0] - (cw * (1 + (m.cards.length - 1) / 2)) / 2);
+        const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ '--fx': `${x}px`, '--fy': `${y}px`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
+          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ left: `${aside}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={cw} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
           </div>
@@ -160,6 +165,10 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile 
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
   const rest = look.rest && !playing ? [...look.rest[seat]].reverse() : [];
   const dealt = playing && !look.log.length && !look.tribute.length && !look.anti;
+  // what they did last; the one of the partner stands beside the name, where there is room in the top row
+  const did = said || at === 0 ? null
+    : look.relay && look.last === null && active ? <span class="pass wind">{t('接风')}</span>
+    : passed ? <span key={played(look)} class="pass">{t('不出')}</span> : null;
   return (
     <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${at === 1 ? small : egg * (at === 2 ? 0.84 : 1)}px` }}>
       <div class="portrait"><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
@@ -175,11 +184,11 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile 
         {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
         {at !== 0 && <Ear seat={seat} name={who.name} />}
         {active && <Clock scene={scene} />}
+        {at === 2 && did}
       </div>
       {rest.length > 0 && at !== 0 && <div class="rest"><Cards cards={rest} level={look.level} width={5} /></div>}
-      {said ? <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>
-        : look.relay && look.last === null && active && at !== 0 ? <span class="pass wind">{t('接风')}</span>
-        : passed && at !== 0 && <span key={played(look)} class="pass">{t('不出')}</span>}
+      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
+      {at !== 2 && did}
     </div>
   );
 }

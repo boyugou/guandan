@@ -122,6 +122,8 @@ export class Stage {
   /** While a bomb is in the air the light goes down and one leans in; when it lands the light flares up. */
   private hush = { now: 0, to: 0, until: 0 };
   private flare = 0;
+  /** How much narrower the picture is while one leans in: what is held shrinks as much, and so stays where it is. */
+  private leant = 1;
   /** How far the place is moved to the left, as a share of the width. */
   private shift = 0;
   private last = 0;
@@ -317,7 +319,7 @@ export class Stage {
     this.base.updateMatrixWorld();
     if (!this.still) {
       this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
-      this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * 0.22;
+      this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * (this.view === 'table' && this.tall ? 0.07 : 0.22);
       this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
       this.camera.lookAt(this.shot.to);
       if (this.shake > 0.01) {
@@ -326,11 +328,21 @@ export class Stage {
         this.camera.rotateZ(Math.sin(this.clock * 71) * this.shake * 0.007);
       }
     }
+    const before = this.leant;
+    this.leant = 1;
     if (this.hush.now > 0.002) {
+      const wide = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       this.camera.fov *= 1 - this.hush.now * 0.075;
+      this.leant = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / wide;
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
+    // at once, and not after the cards like everything else that moves them
+    const less = this.leant / before;
+    if (less !== 1) for (const { now } of this.hand.values()) {
+      now.at.applyMatrix4(this.base.matrixWorldInverse).multiply(new THREE.Vector3(less, less, 1)).applyMatrix4(this.base.matrixWorld);
+      now.size *= less;
+    }
   }
 
   /** Part of the full resolution: a slower machine gets fewer pixels rather than fewer frames. */
@@ -465,7 +477,7 @@ export class Stage {
 
   /** From the space of the camera, in cm, into the world. */
   private held(x: number, y: number, z: number, q: THREE.Quaternion, size = 1): Pose {
-    const p = pose(x, y, z, q.clone(), size);
+    const p = pose(x * this.leant, y * this.leant, z, q.clone(), size * this.leant);
     p.at.applyMatrix4(this.base.matrixWorld);
     p.turn.premultiply(this.base.quaternion);
     return p;
@@ -623,8 +635,8 @@ export class Stage {
     const [lineL, line] = this.ends.map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
-      const press = d.step(dt, size);
-      d.mesh.position.set(x, y, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
+      const press = d.step(dt, size * this.leant);
+      d.mesh.position.set(x * this.leant, y * this.leant, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
       d.mesh.quaternion.copy(this.camera.quaternion).multiply(turn(X, -0.3)).multiply(turn(Y, x > 0 ? -0.16 : 0.16));
       const p = d.mesh.position.clone().project(this.camera);
       Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
