@@ -90,9 +90,11 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(await answer(), 'nothing can be played from the open panel');
   // one's own play flies from the hand into the middle
   let flew = 0;
+  // watched from before the play: on a busy machine the flight may be over when one comes to look
+  await page.evaluate(() => (function watch() { (window.flew ||= !!document.querySelector('.throw.mine .card')?.getAnimations().length) || requestAnimationFrame(watch); })());
   for (let i = 0; i < 400 && !flew; i++) {
     const what = await act(page);
-    if (what === 'play') flew = await page.waitForFunction(() => document.querySelector('.throw.mine .card')?.getAnimations().length, null, { timeout: 1500, polling: 'raf' }).then(() => 1, () => -1);
+    if (what === 'play') flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
     await page.waitForTimeout(30);
   }
   say(flew === 1, 'the cards do not fly from the hand');
