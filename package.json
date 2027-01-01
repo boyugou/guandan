@@ -14,6 +14,11 @@
     "build:single": "vite build --mode single",
     "budget": "node scripts/budget.mjs",
     "site": "npm run build && npm run build:single && node site/build.mjs",
+    "mac": "npm run build && node scripts/apple.mjs mac",
+    "mas": "npm run build && node scripts/apple.mjs mas",
+    "ios": "npm run build && node scripts/apple.mjs ios",
+    "relay": "node scripts/relay.mjs",
+    "icons": "node scripts/icons.mjs",
     "test": "vitest run",
     "test:engine": "cargo test --release --manifest-path engine/Cargo.toml"
   },

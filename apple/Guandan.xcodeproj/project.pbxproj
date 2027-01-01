@@ -1,0 +1,223 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		60A0000000000000000000B1 /* web in Resources */ = {isa = PBXBuildFile; fileRef = 60A0000000000000000000F1 /* web */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		60A0000000000000000000F1 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = build/web; sourceTree = "<group>"; };
+		60A0000000000000000000F2 /* Guandan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Guandan.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		60A0000000000000000000F3 /* Guandan.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Guandan.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		60A0000000000000000000A1 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		60A0000000000000000000A2 /* About */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = About;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		60A0000000000000000000C1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		60A000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				60A0000000000000000000A1 /* App */,
+				60A0000000000000000000A2 /* About */,
+				60A0000000000000000000F3 /* Guandan.xcconfig */,
+				60A0000000000000000000F1 /* web */,
+				60A000000000000000000002 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		60A000000000000000000002 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				60A0000000000000000000F2 /* Guandan.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		60A000000000000000000003 /* Guandan */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 60A0000000000000000000E1 /* Build configuration list for PBXNativeTarget "Guandan" */;
+			buildPhases = (
+				60A0000000000000000000C0 /* The game has to be there */,
+				60A0000000000000000000C2 /* Sources */,
+				60A0000000000000000000C1 /* Frameworks */,
+				60A0000000000000000000C3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				60A0000000000000000000A1 /* App */,
+			);
+			name = Guandan;
+			packageProductDependencies = (
+			);
+			productName = Guandan;
+			productReference = 60A0000000000000000000F2 /* Guandan.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		60A000000000000000000004 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					60A000000000000000000003 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+				};
+			};
+			buildConfigurationList = 60A0000000000000000000E2 /* Build configuration list for PBXProject "Guandan" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				Base,
+			);
+			mainGroup = 60A000000000000000000001;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 60A000000000000000000002 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				60A000000000000000000003 /* Guandan */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		60A0000000000000000000C3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				60A0000000000000000000B1 /* web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		60A0000000000000000000C0 /* The game has to be there */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "The game has to be there";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ ! -f \"$SRCROOT/build/web/index.html\" ]; then\n  echo \"error: The game itself is missing. Open Terminal in the folder of the project and run: npm run ios\"\n  exit 1\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		60A0000000000000000000C2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		60A0000000000000000000D1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 60A0000000000000000000F3 /* Guandan.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		60A0000000000000000000D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 60A0000000000000000000F3 /* Guandan.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ONLY_ACTIVE_ARCH = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		60A0000000000000000000D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		60A0000000000000000000D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		60A0000000000000000000E1 /* Build configuration list for PBXNativeTarget "Guandan" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60A0000000000000000000D3 /* Debug */,
+				60A0000000000000000000D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		60A0000000000000000000E2 /* Build configuration list for PBXProject "Guandan" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60A0000000000000000000D1 /* Debug */,
+				60A0000000000000000000D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 60A000000000000000000004 /* Project object */;
+}

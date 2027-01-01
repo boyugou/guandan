@@ -1,0 +1,36 @@
+// Everything about the app that is not code. Mac, iPhone and iPad are one target.
+
+// What Apple's systems know the app by. It can never change once a version is out.
+PRODUCT_BUNDLE_IDENTIFIER = com.boyugou.guandan
+PRODUCT_NAME = Guandan
+
+// scripts/apple.mjs writes the version into this file, and the team, if one is given. The project is public, so it does not belong there.
+MARKETING_VERSION = 0
+CURRENT_PROJECT_VERSION = 0
+#include? "build/settings.xcconfig"
+
+// The players think in WebAssembly with SIMD, which came to WebKit with these.
+IPHONEOS_DEPLOYMENT_TARGET = 16.4
+MACOSX_DEPLOYMENT_TARGET = 13.3
+
+SDKROOT = auto
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator macosx
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+
+INFOPLIST_FILE[sdk=iphone*] = About/Phone.plist
+INFOPLIST_FILE[sdk=macosx*] = About/Mac.plist
+GENERATE_INFOPLIST_FILE = NO
+CODE_SIGN_STYLE = Automatic
+ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
+COMBINE_HIDPI_IMAGES[sdk=macosx*] = YES
+
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+SWIFT_VERSION = 5.0
+CLANG_ENABLE_MODULES = YES
+DEAD_CODE_STRIPPING = YES
+// A Mac has nothing to show before the app runs.
+EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] = Launch.storyboard
