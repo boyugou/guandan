@@ -37,8 +37,6 @@ export interface Prefs extends Habits {
   stay: boolean;
   /** How each round begins; null: as the last one ended. */
   begin: Way | null;
-  /** The panel for all this has been found. */
-  found: boolean;
   /** Asks before a bomb is taken apart. */
   careful: boolean;
   /** Each suit has a colour of its own. */
@@ -77,7 +75,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off

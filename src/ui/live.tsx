@@ -14,7 +14,7 @@ import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
-import { byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, sorting, sweepOver, touch } from './hand';
+import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
@@ -122,6 +122,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     discs.hint.shown = can.hint;
     discs.sort.shown = !over && look.hand.length > 2;
     discs.group.shown = !over && canGroup.value;
+    // beside the one for the next way, in the place of the one for groups
+    discs.ways.shown = discs.sort.shown && !canGroup.value && arranging.value;
     const word = grouped.value ? '拆' : '组';
     if (discs.group.word !== word) discs.group.say(word);
   });
@@ -132,6 +134,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     else if (id === 'hint') turn.hint();
     else if (id === 'sort') turn.sort();
     else if (id === 'group') group();
+    else if (id === 'ways') openSorter();
   };
   const dealing = useSignal(false);
   const opening = useSignal(false);
@@ -291,7 +294,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter bottom={`calc(100% - ${at.top - 4}px)`} level={look.level} />}
+      {sorting.value && at && !over && <Sorter top={at.top - 4} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

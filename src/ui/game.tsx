@@ -347,7 +347,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter bottom={`${steady.current.high + 6}px`} level={look.level} />}
+      {sorting.value && !over && <Sorter top={stage.value.h - steady.current.high - 6} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

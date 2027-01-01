@@ -254,9 +254,22 @@ const T = {
       await r.begin();
       await play(r.people, async () => (await kept(r))?.game && looks(await kept(r))[0].log.length > 6);
       const seat = (await scene(b)).me;
+      // the guest has put the lowest card in front
+      const made = () => b.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.hand')));
+      const [from, to] = await b.page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => c.getBoundingClientRect()).sort((p, q) => p.left - q.left).filter((_, i, all) => !i || i === all.length - 1).reverse().map((c) => [c.left + 8, c.bottom - 12]));
+      await b.page.mouse.move(...from);
+      await b.page.mouse.down();
+      await pause(400);
+      await b.page.mouse.move(to[0] - 20, to[1], { steps: 6 });
+      await b.page.mouse.up();
+      await until(async () => (await made()).fixed, 'a card moved by hand');
+      const was = (await made()).fixed;
       await b.page.reload();
       await until(() => scene(b), 'back after loading anew');
       await agrees(r, b);
+      const is = await made();
+      const line = (cols) => cols.flatMap((c) => c.ids).filter((id) => is.ids.includes(id)).join();
+      say(is.fixed && is.ids.length > 1 && line(is.fixed) === line(was), 'and finds the cards in the order that was made by hand');
       say((await scene(b)).me === seat, `${direct ? 'direct' : 'relay'}: a guest loads anew and is back at once, same seat and hand`);
       await b.page.evaluate(() => (window.scenes.length = 0));
       await r.host.page.reload();

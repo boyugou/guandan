@@ -12,7 +12,7 @@
 | 牌桌、联机服务、声音、字体 | `npm test` | 42 项全过 |
 | 一个人从 2 打到过 A，中途重新打开页面 | `node tests/browser/match.mjs 地址` | Chromium 12 副，WebKit 8 副，都打完了，页面没有报错 |
 | 手牌点不点得准，划选，木饼 | `node tests/browser/touch.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900：27 张每张都点中；每张最少露出 21.7 像素；每秒 60 帧。Chromium 和 WebKit 都过 |
-| 理牌：三种理法、四种摆法、面板、拖牌、退一步、刷新后还在、中途换画面也还在 | `npx vitest run tests/arrange.test.ts`，`node tests/browser/sort.mjs 地址` | 130 手随机的牌、13 种级数、84 种习惯的组合：每张牌都在，恰好一次。两种画面在 568 × 320、390 × 844（竖着拿）、1180 × 820：每种摆法里 27 张都点得中，面板不挡牌。Chromium 用真的触摸事件，WebKit 里拖牌用的是鼠标。没在真手机上试过 |
+| 理牌：三种理法、四种摆法、面板、拖牌、退一步；刷新、中途换画面、网页房间里客人重连以后，手排的次序还在 | `npx vitest run tests/arrange.test.ts`，`node tests/browser/sort.mjs 地址`，`node tests/browser/web.mjs dist reload` | 130 手随机的牌、13 种级数、84 种习惯的组合：每张牌都在，恰好一次。两种画面在 568 × 320、390 × 844（竖着拿）、1180 × 820：每种摆法里 27 张都点得中，面板不挡牌，不用滚动就看得全。进贡还贡、出掉一组里的几张以后次序怎么变，只有单元测试。Chromium 用真的触摸事件，WebKit 里拖牌用的是鼠标。没在真手机上试过 |
 | 简洁的牌桌：不互相遮挡，27 张都点得中，想牌时没有东西在动，不取实景的文件 | `node tests/browser/plain.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过；每秒 60 帧是在 Mac 上量的。到首页为止约 0.8 MB（没有压缩的大小）；之后离线用的文件仍会在后台全部下载 |
 | 每个面板都在屏幕里 | `node tests/browser/panels.mjs 地址` | 上面五种，加 956 × 440 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过 |
 | 审查里找到过的毛病不再出现 | `node tests/browser/again.mjs 地址` | 离开时不留旧牌、换画面不丢牌、时限看得见、两根手指、显卡被系统收走后重建、手机上颜色不变等。Chromium 和 WebKit 都过 |

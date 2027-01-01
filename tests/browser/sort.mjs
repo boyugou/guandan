@@ -102,9 +102,22 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await hits(way);
   }
 
-  // the panel, by resting on the disc or by its button
+  // the panel, by its button, or by the disc beside the one for the next way, or by resting on that one
+  const ways = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const { shown, seen: { x, y } } = document.querySelector('canvas.world').stage.discs.ways;
+      return shown && (document.querySelector('.turned') ? [innerWidth - y, x] : [x, y]);
+    });
+  };
   if (flat) await tap(await middle('.sort-button .icon-button'));
   else {
+    const at = await ways();
+    must(at, 'there is no disc that leads to the panel');
+    await tap(at);
+    await page.waitForSelector('.sorter');
+    await tap(await middle('.sorter header .icon-button >> nth=1'));
+    await page.waitForSelector('.sorter', { state: 'detached' });
     const p = await sort();
     if (sheet) await touch('touchStart', p), await page.waitForTimeout(600), await touch('touchEnd');
     else await page.mouse.move(...p), await page.mouse.down(), await page.waitForTimeout(600), await page.mouse.up();
@@ -127,9 +140,27 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);
   }
+  await press('自动');
+  await press('按牌型');
+  must(await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return b.scrollHeight <= b.clientHeight + 1; }), 'the panel does not show all it has at once');
   for (const text of ['按牌型', '手数少', '炸弹不拆', '同花顺', '按花色']) {
     await press(text);
     await hits(`columns ${text}`);
+  }
+  // one tap takes a combination, and two quick ones a single card of it; dragging takes the card under the finger
+  for (const { id, p } of await hand()) {
+    await tap(p);
+    await page.waitForTimeout(450);
+    const n = await chosen();
+    await page.evaluate(() => document.querySelectorAll('.hand .card.chosen').forEach((c) => c.click()));
+    await page.waitForTimeout(450);
+    must(!(await chosen()), 'nothing is chosen any more');
+    if (n < 2) continue;
+    await tap(p);
+    await tap(p);
+    await page.waitForTimeout(300);
+    must((await chosen()) === 1, `two quick taps choose ${await chosen()} cards, not the one (${id})`);
+    break;
   }
   await press('按点数');
   await press('自动');
