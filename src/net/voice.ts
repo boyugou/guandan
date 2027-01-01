@@ -38,7 +38,7 @@ export class Voice {
   readonly open = signal<ReadonlySet<number>>(new Set());
   /** Who is speaking right now; -1 is oneself. */
   readonly speaking = signal<ReadonlySet<number>>(new Set());
-  /** Whom one does not want to hear, by name: seats and lines change when somebody moves, leaves or comes back. */
+  /** Whom one does not want to hear, by their badges: seats and lines change when somebody moves, leaves or comes back. */
   private readonly shunned = signal<ReadonlySet<string>>(new Set());
   /** The same as seats. */
   readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3].filter((s) => this.shunned.value.has(this.name(s)))));
