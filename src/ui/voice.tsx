@@ -7,6 +7,7 @@ import { t } from '../lang';
 import { asGuest, atTable, canTalk, type Trouble, type Voice } from '../net/voice';
 import { IconButton } from './kit';
 import { session } from './state';
+import { beside, news as rooms, silence, silent, takeOver } from './together';
 import { around } from './words';
 
 /** One for each room that one is in. */
@@ -16,8 +17,13 @@ effect(() => {
   const web = s?.door?.web.value;
   if (!s || !canTalk() || !(s.way || web)) return;
   const name = (seat: number) => s.link.scene.value?.seats[seat].name ?? '';
+  const sits = (seat: number) => {
+    const p = s.link.scene.value?.seats[seat];
+    return p?.kind === 'person' ? { place: p.place, loud: p.loud } : { place: -1, loud: false };
+  };
+  const take = () => void (silent.peek() && takeOver());
   // what it reads while it is made is no reason to make it anew
-  const v = untracked(() => (s.way ? asGuest(s.way, name) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name)));
+  const v = untracked(() => (s.way ? asGuest(s.way, name, take) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name, sits, take)));
   voice.value = v;
   return () => {
     v.close();
@@ -25,10 +31,15 @@ effect(() => {
   };
 });
 
-/** As seats, oneself too. */
+// somebody else in the room has taken the sound over, and the microphone with it
+effect(() => {
+  if (silent.value) untracked(() => voice.value?.hush());
+});
+
+/** As seats, oneself too. One microphone serves a whole room, and nobody knows who of them it was. */
 const speakers = computed(() => {
-  const me = session.value?.link.scene.value?.me ?? 0;
-  return new Set([...(voice.value?.speaking.value ?? [])].map((s) => (s < 0 ? me : s)));
+  const scene = session.value?.link.scene.value ?? null;
+  return new Set([...(voice.value?.speaking.value ?? [])].map((s) => (s < 0 ? scene?.me ?? 0 : s)).flatMap((s) => [s, ...beside(scene, s)]));
 });
 // while people talk the robots and everything else speak lower
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -51,11 +62,21 @@ const NEWS: Record<Trouble, () => string> = {
 export function MicButton() {
   const v = voice.value;
   const scene = session.value?.link.scene.value;
-  if (!v || !scene || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
+  if (!scene || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
+  if (silent.value || !v) {
+    // without voices there is only something to say to people who sit together
+    if (!silent.value && !rooms.value) return null;
+    return (
+      <span class="mic quiet">
+        <IconButton name={silent.value ? 'hushed' : 'heard'} label={silent.value ? silence() : rooms.value!} onClick={() => silent.value && takeOver()} />
+        {rooms.value && <span class="news" role="status">{rooms.value}</span>}
+      </span>
+    );
+  }
   const mic = v.mic.value;
   const on = mic === 'on';
   const why = v.trouble.value;
-  const news = why && NEWS[why]();
+  const news = why ? NEWS[why]() : rooms.value;
   return (
     <span class={`mic ${mic} ${v.lost.value ? 'lost' : v.speaking.value.has(-1) ? 'loud' : ''}`}>
       <IconButton name={on ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />

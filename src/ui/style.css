@@ -47,7 +47,7 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .score { display: grid; justify-items: start; opacity: .8; } .score small { font-size: .95em; line-height: 1.1; } .score b { font: 600 2.5em/1.05 var(--index); animation: pop .6s var(--spring); } .score i { color: #ffb199; font-style: normal; line-height: .6; }
 .score.banker { opacity: 1; } .score.banker b { color: #ffd76e; }
 .tag { position: absolute; translate: -50% -100%; display: flex; align-items: center; gap: calc(6px * var(--u)); padding: calc(2px * var(--u)) calc(9px * var(--u)); border-radius: 20px; background: #1a0c05a6; color: #fff3dd; white-space: nowrap; pointer-events: none; transition: background .25s; overflow: hidden; }
-.at2 .tag { translate: 0 -50%; } .tag b { font-weight: 600; max-width: 7em; overflow: hidden; text-overflow: ellipsis; } .tag > small { opacity: .8; } .active .tag { background: var(--red); }
+.at2 .tag { translate: 0 -50%; } .at2 .tag.before { translate: -100% -50%; } .tag b { font-weight: 600; max-width: 7em; overflow: hidden; text-overflow: ellipsis; } .tag > small { opacity: .8; } .active .tag { background: var(--red); }
 .tag em { font: 600 1.5em/1 var(--index); color: #ffd76e; animation: pop .5s var(--spring); } .tag em small { font-size: .6em; } .tag em[class^=p] { font: 400 1.15em/1.2 var(--display); }
 .says { position: absolute; z-index: 6; translate: -50% -100%; padding: calc(6px * var(--u)) calc(12px * var(--u)); border-radius: calc(13px * var(--u)); background: #fffaf0; color: var(--ink); font-size: 1.1em; font-weight: 500; white-space: nowrap; box-shadow: 0 6px 18px #1a0a0273; transform-origin: 50% 120%; animation: speak 3.2s both; pointer-events: none; }
 .says::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; rotate: 45deg; border-radius: 0 0 3px 0; }
@@ -349,6 +349,8 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .real .ways-in button, .real .invitation .ways-in { color: #fff1d8a6; } .real .ways-in .on { background: #fff1d8; color: #24140c; }
 
 /* ---- talking ---- */
+.room:not(.real):has(.mic) .seat.at2 { translate: 0 calc(20px * var(--u)); }
+.together > p { line-height: 1.5; }
 .mic { position: relative; display: flex; } .mic .icon-button { position: relative; } .mic.on .icon-button, .live .tools .mic.on .icon-button, .room .mic.on .icon-button { background: #d6452b; color: #fff6e4; border-radius: 50%; }
 .mic .icon-button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 #ffd76e; transition: box-shadow .15s; pointer-events: none; } .mic.loud .icon-button::after { box-shadow: 0 0 0 calc(3px * var(--u)) #ffd76e; }
 .mic.lost .icon-button { opacity: .5; }

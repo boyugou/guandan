@@ -26,7 +26,7 @@ const done = () => {
   from = null;
 };
 
-const own = (face: number, name: string) => ({ kind: 'person', id: '', name, face, here: true, host: false, auto: false }) as const;
+const own = (face: number, name: string) => ({ kind: 'person', id: '', name, face, here: true, host: false, auto: false, place: 0, loud: true }) as const;
 
 /** One's own egg as a button. */
 export const OwnEgg = () => (

@@ -19,6 +19,9 @@ const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void =
 const volume = { effects: 0.8, music: 0.5, voice: 0.8 };
 /** What is left of the voices of robots, the music and the rest while people talk. */
 let low = { voice: 1, rest: 1 };
+/** Another device in the same room plays what everybody hears. What is left here is what only one person needs. */
+let apart = false;
+const OWN: readonly Sound[] = ['tap', 'pick', 'sort', 'tick', 'hop', 'turn'];
 let ctx: AudioContext | null = null;
 let desk: Desk | null = null;
 /** When a resume was asked for that has not come about. */
@@ -72,7 +75,7 @@ function open() {
   ctx = new AudioContext({ latencyHint: 'interactive' });
   desk = new Desk(ctx);
   desk.effects.gain.value = volume.effects ** 2;
-  desk.music.gain.value = tuneOn ? volume.music ** 2 : 0;
+  desk.music.gain.value = tuneOn && !apart ? volume.music ** 2 : 0;
   desk.voice.gain.value = volume.voice ** 2;
   yard = null;
   outside();
@@ -110,7 +113,7 @@ function resume() {
 interface How { /** -1 left … 1 right */ pan?: number; gain?: number; /** seconds */ delay?: number }
 
 export const play = quietly((sound: Sound, o: How = {}) => {
-  if (!ctx || !volume.effects) return;
+  if (!ctx || !volume.effects || (apart && !OWN.includes(sound))) return;
   // While the page sleeps sounds would pile up and burst out together. Just woken, it is about to run.
   if (ctx.state !== 'running' && !(asked && performance.now() - asked < 500)) return;
   const at = ctx.currentTime + Math.max(0, o.delay ?? 0);
@@ -156,7 +159,7 @@ function mix() {
   if (!ctx || !desk) return;
   const now = ctx.currentTime;
   desk.effects.gain.setTargetAtTime(volume.effects ** 2 * low.rest, now, 0.03);
-  desk.music.gain.setTargetAtTime(tuneOn ? volume.music ** 2 * low.rest : 0, now, 0.35);
+  desk.music.gain.setTargetAtTime(tuneOn && !apart ? volume.music ** 2 * low.rest : 0, now, 0.35);
   desk.voice.gain.setTargetAtTime(volume.voice ** 2 * low.voice, now, 0.06);
   outside();
 }
@@ -166,6 +169,14 @@ export const duck = quietly((on: boolean) => {
   if (on === low.voice < 1) return;
   low = on ? { voice: 0.15, rest: 0.45 } : { voice: 1, rest: 1 };
   mix();
+});
+
+/** The sound of the table comes from another device that stands beside this one. */
+export const aside = quietly((on: boolean) => {
+  if (on === apart) return;
+  apart = on;
+  if (on) voices.hush();
+  settle();
 });
 
 const unit = (x: number) => Math.min(1, Math.max(0, x || 0));
@@ -180,7 +191,7 @@ export const setVolume = quietly((effects: number, voice: number, music: number)
 /** With everything switched off the sound hardware may rest. */
 function settle() {
   mix();
-  qin.play(tuneOn && volume.music > 0);
+  qin.play(tuneOn && !apart && volume.music > 0);
   if (!ctx) return;
   if (quiet()) setTimeout(() => { if (quiet()) void ctx?.suspend().catch(() => {}); }, 2000);
   else {
@@ -191,7 +202,7 @@ function settle() {
 
 /** One of the eggs says something: a line by its name, as in src/assets/voices/index.json, or the call for a move. */
 export const say = quietly((face: number, line: Line | Move, o: Say & { /** the level, for a move */ level?: number } = {}) => {
-  if (volume.voice) voices.say(face, typeof line === 'string' ? line : lineOf(line, o.level ?? 0), o);
+  if (volume.voice && !apart) voices.say(face, typeof line === 'string' ? line : lineOf(line, o.level ?? 0), o);
 });
 /** Who sits at the table, so that the first word does not come late. */
 export const prepare = quietly((faces: readonly number[]) => voices.prepare(faces));
@@ -210,7 +221,7 @@ export const ambience = quietly((on: boolean) => {
 let yard: AudioBufferSourceNode | 'coming' | null = null;
 function outside() {
   if (!ctx || !desk) return;
-  const on = yardOn && volume.effects > 0;
+  const on = yardOn && !apart && volume.effects > 0;
   desk.ambience.gain.setTargetAtTime(on ? volume.effects ** 2 : 0, ctx.currentTime, 0.8);
   if (!on || yard) return;
   const mine = desk;

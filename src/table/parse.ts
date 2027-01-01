@@ -34,7 +34,10 @@ export function parseAsk(text: string): Ask | null {
       return whole(a.what, 64) ? { do: 'say', what: a.what } : null;
     case 'write':
       return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
+    case 'place':
+      return a.with === null || whole(a.with, 4) ? { do: 'place', with: a.with as Seat | null } : null;
     case 'hint':
+    case 'loud':
     case 'ready':
     case 'bye':
       return { do: a.do };
@@ -87,7 +90,7 @@ export function parseTell(text: string): Tell | null {
     case 'scene': {
       const s = t.scene;
       const fine =
-        some(s) && list(s.seats, 4, (x) => some(x) && (x.kind === 'person' || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
+        some(s) && list(s.seats, 4, (x) => some(x) && (x.kind === 'person' || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, 4))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud)) &&
         (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
         maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe(isLook)(s.look);
       return fine ? (t as Tell) : null;
