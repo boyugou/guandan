@@ -12,7 +12,7 @@ import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
-import { heard } from './said';
+import { heard, refused } from './said';
 import { MicButton } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
@@ -239,7 +239,7 @@ export function useTurn(scene: Scene) {
       showHint();
     };
     link.onno = (why) => {
-      if (why === 'slow') return say(t('说得太快了，歇一下'));
+      if (why === 'slow') return refused(), say(t('说得太快了，过一会儿自动发出去'));
       sent.value = -1;
       waiting.current = false;
       if (why === 'move') say(t('这样不能出'));

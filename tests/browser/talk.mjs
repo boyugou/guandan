@@ -123,6 +123,19 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must(!(await host.evaluate(() => document.body.innerText.includes('听得见吗'))), 'nor shown');
   await host.evaluate(() => document.querySelector('.silence .off').click());
 
+  // phrases count as well: what is typed after many of them comes a little later, and is not lost
+  for (let i = 0; i < 5; i++) {
+    await guest.locator('.talk-button').click();
+    await guest.locator('.talk .phrases button').nth(i).click();
+    await guest.waitForTimeout(950);
+  }
+  await guest.locator('.talk-button').click();
+  await guest.locator('.write').click();
+  await guest.keyboard.type('这句不能丢');
+  await guest.keyboard.press('Enter');
+  must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
+  must(await host.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.textContent === '这句不能丢'), words, { timeout: 20_000 }).then(() => true, () => false), 'and it does come');
+
   // the host ends it for all
   await press(host, '菜单');
   await press(host, '全桌一样');

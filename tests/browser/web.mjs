@@ -565,6 +565,14 @@ const T = {
     await pause(3000);
     await press(r.host, '菜单');
     say(!(await page.evaluate(() => document.querySelector('.invitation'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    await press(r.host, '离开，下回接着打');
+    await press(r.host, '开房间');
+    await page.waitForSelector('.invitation');
+    await pause(500);
+    await page.reload();
+    await ready(page);
+    await page.waitForSelector('.invitation');
+    say(!(await page.evaluate(() => document.querySelector('.hand'))) && !!(await kept(r))?.game, 'a room that is loaded anew before the match does not put an old one on its table');
     await r.close();
   },
   /** The smallest screen with every button there is, both tables, both languages: nothing lies over anything else. */

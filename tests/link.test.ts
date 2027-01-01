@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { far } from '../src/net/link';
+import { Door, far } from '../src/net/link';
+import { WebRoom } from '../src/net/web';
 
 /** A line that the test holds at its other end. */
 class Line extends EventTarget {
@@ -19,7 +20,7 @@ class Line extends EventTarget {
   }
   close() {
     this.readyState = 3;
-    queueMicrotask(() => this.onclose());
+    queueMicrotask(() => this.onclose?.());
   }
   open() {
     this.readyState = 1;
@@ -66,4 +67,41 @@ test('a line that has gone silent is given up, one that says it is there is not'
   const n = Line.all.length;
   await vi.advanceTimersByTimeAsync(60_000);
   expect(Line.all.length).toBe(n);
+});
+
+async function wifiRoom() {
+  const local = 'http://192.0.2.1/#join';
+  const wifi = { open: async () => ({ links: [local] }), close: vi.fn(), send() {}, drop() {}, onguest() {} };
+  const door = await Door.open(wifi, () => null);
+  const save = vi.fn();
+  const online = new WebRoom('https://example.org/', null, save);
+  door.web.value = online;
+  return { local, wifi, door, online, save };
+}
+
+test('closing the Wi-Fi room cancels a pending invitation without saving or connecting', async () => {
+  const { wifi, door, online, save } = await wifiRoom();
+  const opening = door.also(online);
+  door.close();
+  await opening;
+  expect(wifi.close).toHaveBeenCalledOnce();
+  expect(door.links.value).toEqual([]);
+  expect(save).not.toHaveBeenCalled();
+  expect(Line.all).toHaveLength(0);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('a new room can still add an online invitation and close both ways in', async () => {
+  const { local, wifi, door, online, save } = await wifiRoom();
+  expect(Line.all).toHaveLength(0);
+  await door.also(online);
+  expect(door.links.value).toEqual([local, expect.stringMatching(/^https:.*#r=/)]);
+  expect(save).toHaveBeenCalledOnce();
+  expect(Line.all.length).toBeGreaterThan(0);
+  door.close();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(door.links.value).toEqual([]);
+  expect(wifi.close).toHaveBeenCalledOnce();
+  expect(Line.all.every((line) => line.readyState === 3)).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
 });
