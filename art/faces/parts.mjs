@@ -50,6 +50,17 @@ export function text(font, ch, x, y, w, h, c, bold = 0) {
   return put(`<path fill="${c}"${more} d="${g.d}"/>`, x, y, kx, 0, ky)
 }
 
+// Words of another language, as words.py has drawn them. Without one the cards speak Chinese.
+const at = process.argv.indexOf('--lang')
+export const LANG = at > 0 ? process.argv[at + 1] : ''
+export const WORDS = LANG ? JSON.parse(readFileSync(new URL('./words.json', import.meta.url), 'utf8'))[LANG] : null
+/** A word fitted into a box, like text(). */
+export const word = (g, x, y, w, h, c, bold = 0) =>
+  put(`<path fill="${c}"${bold ? ` stroke="${c}" stroke-width="${bold}" stroke-linejoin="round"` : ''} d="${g.d}"/>`, x, y, w / g.w, 0, h / g.h)
+/** A word that runs down the left edge: x is its left side there, `high` how high its capitals are (a J hangs lower), `most` how long it may get. */
+export const down = (g, x, y, high, most, c, bold = 0) =>
+  `<g transform="translate(${x + g.h * high / 808} ${y}) rotate(90)">${word(g, 0, 0, Math.min(most, g.w * high / 808), g.h * high / 808, c, bold)}</g>`
+
 const TALL = 104, MID = 43, TOP = 17
 function rankSign(rank, c) {
   const name = '23456789'[rank] ?? 'XJQKA'[rank - 8]

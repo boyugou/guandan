@@ -269,7 +269,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 
 /* ---- at home ---- */
 .home { display: grid; align-items: center; justify-content: end; padding: calc(10px + var(--top)) calc(52px * var(--u) + var(--right)) calc(10px + var(--bottom)) 0; }
-.ways { display: grid; gap: calc(9px * var(--u)); width: calc(252px * var(--u)); }
+.ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); width: calc(252px * var(--u)); }
 .ways .button { min-height: calc(50px * var(--u)); font-size: 1.62em; animation: rise .6s backwards var(--spring); } .ways .button:nth-of-type(2) { animation-delay: .06s; } .ways .button:nth-of-type(3) { animation-delay: .12s; }
 .ways .quiet { min-height: calc(40px * var(--u)); font-size: 1.05em; }
 .slip { padding: calc(8px * var(--u)) calc(14px * var(--u)); }
@@ -330,6 +330,10 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .my-clock.late { background: #ff6a4d; }
 #stage:not(.deep) .talk { bottom: auto; top: calc(52px * var(--u) + var(--top)); max-height: calc(100% - 60px * var(--u) - var(--top)); overflow-y: auto; }
 .table:has(.counter) .player.at1, .table:has(.counter) .spot.at1 { margin-top: calc(30px * var(--u)); }
+
+/* Letters take more room than characters. */
+:root:not(:lang(zh)) { --reach: 76px; --display: 'GD Index', 'GD Display', sans-serif; }
+:root:not(:lang(zh)) .skills b { width: 5em; } :root:not(:lang(zh)) .past li { grid-template-columns: 7em 1fr; } :root:not(:lang(zh)) .talk { width: calc(378px * var(--u)); }
 
 @media (prefers-reduced-motion: reduce) {
   *:not(.clock, .my-clock), *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
