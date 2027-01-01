@@ -83,7 +83,7 @@ const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作
 const files = new Map([
   ['index.html', page({ title: '掼蛋：和机器人打，和朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
-  ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋不收集任何东西。')],
+  ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
   ['404.html', page({ title: '没有这一页 · 掼蛋', description: '没有这一页', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>没有这一页</h1><p>牌桌还在老地方。</p></main>` })],
 ]);
@@ -93,7 +93,7 @@ const zhPages = Object.fromEntries(PAGES.map((p) => [p, files.get(`${p}index.htm
 for (const [id, { html, words }] of Object.entries(LANGS)) {
   const docs = {
     'rules/': text('规则', read(`docs/rules.${id}.md`).replace(/^(# .*\n\n).*\n\n.*\n/, `$1${words.rules}\n`), 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。'),
-    'privacy/': text('隐私', read(`PRIVACY.${id}.md`), 'privacy/', 7, '掼蛋不收集任何东西。'),
+    'privacy/': text('隐私', read(`PRIVACY.${id}.md`), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。'),
     'notices/': text('别人的作品', plain(`THIRD_PARTY_NOTICES.${id}.md`).replace(/ The \[Chinese list\].*/, ''), 'notices/', 4),
   };
   const [missing, used] = [new Set(), new Set(['rules'])];

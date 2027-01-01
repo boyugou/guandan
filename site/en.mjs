@@ -9,7 +9,7 @@ export const en = {
   '源代码': 'Source code', '有问题，在这里问': 'Questions? Ask here',
   '规则 · 掼蛋': 'Rules · Guandan', '隐私 · 掼蛋': 'Privacy · Guandan', '别人的作品 · 掼蛋': 'Work of others · Guandan',
   '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。': 'How to play Guandan: combinations, ranking, wild cards, tribute, levels and getting past the ace.',
-  '掼蛋不收集任何东西。': 'Guandan collects nothing.', '掼蛋：别人的作品': 'Guandan: work of others',
+  '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。': 'How Guandan saves games and which services handle online invitations.', '掼蛋：别人的作品': 'Guandan: work of others',
 
   // ---- the front page ----
   '掼蛋：和机器人打，和朋友打': 'Guandan: play against robots or with friends',
@@ -52,5 +52,5 @@ export const en = {
   '下载掼蛋.html，{MB}': 'Download guandan.html, {MB}', '掼蛋.html': 'guandan.html',
   '应用': 'The apps', '没有外网，也能在同一个 Wi-Fi 下开房间。': 'Host a game on the same Wi-Fi, even without internet access.',
   'Mac、iPhone 和 iPad 的应用没有外网也能开房间，大家连同一个 Wi-Fi 就行。现在还没有放出来，好了以后在这里下载。': 'The Mac, iPhone and iPad apps let you host a game on the same Wi-Fi, even without internet access. They are not out yet. You’ll find them here when they are.', 'Mac 版': 'For Mac',
-  '什么都不收集': 'Nothing collected', '没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a>': 'No account, no ads, no analytics, no coins. Your games and settings stay on your own device. <a href="./privacy/">Privacy</a>',
+  '没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a>': 'No account, no ads, no analytics, no coins. Your games and settings stay on your own device. <a href="./privacy/">Privacy</a>',
 };

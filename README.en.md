@@ -8,7 +8,7 @@ Four players, two decks, from the 2 to the ace. Play three robots on your own, o
 - As a single file: the whole game in one `掼蛋.html`. Double-click it
 - As an app for Mac, iPhone and iPad: it can open a room, and others scan a code and join in their phone’s browser
 
-No account, no ads, and nothing is collected: see [Privacy](PRIVACY.en.md).
+No account or ads. Games are saved locally. Online invitations use third-party connection services. See [Privacy](PRIVACY.en.md).
 
 ## Rules
 

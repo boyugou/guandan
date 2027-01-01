@@ -183,3 +183,27 @@ TestFlight verification takes `--verify VISION_OS <number>`.
 The first visionOS candidate is 1.0.0 (2027.101.1845) from `0047a86`. The signed package was
 verified as arm64, device family 7. It passed Apple's validation and upload. The gallery was
 captured in the visionOS 27 simulator using the real untimed table and scripted selection.
+
+The visionOS build reached the owner-only TestFlight group. The 1.0.0 visionOS store draft has
+the build selected, bilingual notes and three processed screenshots per language. Across all three
+platforms 36 screenshots were checked against the local files. Release remains manual.
+
+### Online play and the first review
+
+On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
+and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
+
+- [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
+  real-time processing from data retained beyond a request. Check connection logs as well as payloads.
+- [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
+  [HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/) advises against production use, and its
+  [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
+  addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
+- [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The
+  documentation checked did not establish endpoint-specific IP log retention for either STUN
+  service, or for the four MQTT addresses in [the network inventory](online.md).
+- Before review, obtain applicable production-use and logging terms or use services with documented
+  terms. Recheck every address in the actual candidate. Verify remote invitations, fallback relay,
+  direct play, revocation and reconnects across networks. Reconcile both policies, the store privacy
+  answers and the privacy manifest before publishing a label. Verify the publisher's description
+  against the release binary, including optional remote invitations. Keep the local-only path intact.
