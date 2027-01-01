@@ -3,7 +3,7 @@
 The developer does not collect your personal information. Online invitations use third-party services that can see some network information.
 
 - No account, no ads, no analytics.
-- Your name, settings and unfinished game stay on your device. The web and single-file versions use browser storage. Clearing the corresponding browser data also clears the save. On Android, you can clear app data in Settings.
+- Your name, settings, unfinished game and record stay on your device. The record holds the display names of the people you played with and who won. You can erase it there at any time. The web and single-file versions use browser storage. Clearing the corresponding browser data also clears the save. On Android, you can clear app data in Settings.
 - The Mac and Windows downloads keep saves in the current user's application data folder, even after you remove the program. To clear them, quit the game and remove its data folder. On Mac this is `~/Library/Application Support/com.boyugou.guandan`. On Windows it is `%LOCALAPPDATA%\Guandan`.
 - The robots think on your device and ask no server.
 - When you play with friends, the host’s device runs the game. To resume an unfinished game, it saves the players’ display names, appearances and seat identifiers. Everyone at the table can see your moves, preset phrases and any messages you type. The host can turn off typing. The game leaves messages out of the saved match.

@@ -47,6 +47,8 @@ export interface Prefs extends Habits {
   /** Passes by itself where nothing can be played. */
   skip: boolean;
   big: boolean;
+  /** What one plays with lies under the left thumb. */
+  lefty: boolean;
   place: PlaceId;
   /** How long the robots take, 1 is as usual. */
   tempo: number;
@@ -77,7 +79,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -147,7 +149,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'about' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back

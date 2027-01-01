@@ -8,6 +8,7 @@ import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Licenses } from './licenses';
+import { RecordSheet } from './book';
 import { Invitation } from './invite';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
@@ -49,6 +50,7 @@ export function Settings() {
     for (const x of document.querySelectorAll('.settings, .settings .body')) x.scrollTop = 0;
   }, [sheet.value]);
   if (sheet.value === 'together') return <Together />;
+  if (sheet.value === 'record') return <RecordSheet />;
   const common = sheet.value === 'rules';
   // the one who deals chooses for the table; at home, for the next one
   const settings = scene?.settings ?? setup.value.settings;
@@ -80,13 +82,14 @@ export function Settings() {
         </>
       ) : (
         <>
-          {!s && <NameField />}
+          <div class="own-line">{!s && <NameField />}<Button kind="quiet" onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button></div>
           {!p.flat && <Places />}
           <div class="form own">
             <section class="section" style={{ '--at': 1 }}>
               <h3>{t('打牌')}</h3>
               <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
               <Choice label={t('拆炸弹')} value={p.careful} options={[[false, t('直接出')], [true, t('先问一声')]]} onChange={(careful) => prefer({ careful })} />
+              <Choice label={t('出牌的手')} value={p.lefty} options={[[false, t('右手')], [true, t('左手')]]} onChange={(lefty) => prefer({ lefty })} />
             </section>
             <section class="section" style={{ '--at': 3 }}>
               <h3>{t('声音')}</h3>

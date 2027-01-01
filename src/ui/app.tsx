@@ -11,6 +11,7 @@ import { Button, Sheet } from './kit';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
+import './record';
 import { Settings } from './settings';
 import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage, unit } from './stage';
@@ -79,7 +80,7 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, drive, place, big } = prefs.value;
+  const { flat, drive, place, big, lefty } = prefs.value;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -164,10 +165,11 @@ export function App() {
     );
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
+  useEffect(() => void (on && on.setLefty(lefty)), [on, lefty]);
   useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}

@@ -172,6 +172,8 @@ export const en: Words = {
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
   '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
   '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '战绩': 'Record', '还没有。打完一副就有了。': 'Nothing yet. Play a round.', '场赢了': 'matches won', '副赢了': 'rounds won', '双下对家': '1-2 wins', '被双下': '1-2 losses', '和谁打': 'With whom', '一队，赢': 'Together, won', '对面，赢': 'Against, won',
+  '从 {day} 记起。': 'Since {day}. ', '只记在这台设备上，不发给谁。托管打完的那副不算。': 'Kept on this device only. Rounds finished on autoplay do not count.', '都擦掉': 'Erase all', '从头记': 'Start over', '出牌的手': 'Playing hand', '右手': 'Right', '左手': 'Left',
   '这桌不一样：{rules}': 'Different here: {rules}', '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

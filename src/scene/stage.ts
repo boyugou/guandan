@@ -488,6 +488,12 @@ export class Stage {
     return { high, wide: high * this.base.aspect, px: this.size.h / (2 * high) };
   };
   big = false;
+  /** The discs one plays with lie under the left thumb. */
+  private lefty = false;
+  setLefty(on: boolean) {
+    this.lefty = on;
+    this.stir();
+  }
 
   private shape: Shape = 'auto';
   private gap: Gap = 1;
@@ -605,7 +611,8 @@ export class Stage {
     this.top = seenTop;
     // the discs lie above what stands at the ends, not above the tallest
     const end = (side: number, broad: number) => laid.parts.filter((p) => p.cards.some((c) => mid * side + c.x * side + W / 2 > wide - broad)).reduce((n, p) => Math.max(n, p.cards.length), 1);
-    this.ends = stacked ? [low + seen + (end(-1, 6.5) - 1) * STRIP, low + seen + (end(1, 11) - 1) * STRIP] : [seenTop, seenTop];
+    const [few, many] = this.lefty ? [11, 6.5] : [6.5, 11];
+    this.ends = stacked ? [low + seen + (end(-1, few) - 1) * STRIP, low + seen + (end(1, many) - 1) * STRIP] : [seenTop, seenTop];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.mine = THREE.MathUtils.clamp(near - 5.1 * (this.size.h < 360 ? 0.88 : 1), -4.5, 3);
@@ -640,10 +647,12 @@ export class Stage {
     const far = 25;
     const { high, wide, px } = this.frame_(far);
     const r = Math.max(23 / px, 1.22);
-    const edgeL = -wide + this.margins.left / px;
-    const edgeR = wide - this.margins.right / px;
+    // the two ends, seen from the side of the hand that plays
+    const s = this.lefty ? -1 : 1;
+    const edgeL = -wide + (this.lefty ? this.margins.right : this.margins.left) / px;
+    const edgeR = wide - (this.lefty ? this.margins.left : this.margins.right) / px;
     // above the ends of the fan, where it hangs lower
-    const [lineL, line] = this.ends.map((top) => (top * far) / this.reach + r * 1.15);
+    const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
       const press = d.step(dt, size * this.leant);
@@ -655,18 +664,18 @@ export class Stage {
     if (this.view === 'room' || this.over_) {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
-      const x = this.over_ ? edgeR - size * 1.5 : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
+      const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
       put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size);
       for (const d of [pass, hint, sort, group, talk]) d.shown = false, d.step(dt, 1);
       return;
     }
     const g = r * 2.16;
-    put(play, edgeR - r * 1.55, line + r * 0.2, r * 1.32);
-    put(pass, edgeR - r * 1.55 - g * 1.2, line + r * 0.02, r);
-    put(hint, edgeR - r * 1.55 - g * 2.2, line + r * 0.16, r);
-    put(sort, edgeL + r * 1.15, lineL, r * 0.9);
-    put(group, edgeL + r * 1.15 + g * 0.95, lineL, r * 0.9);
-    put(talk, edgeL + r * 1.15, lineL + g * 0.95, r * 0.72);
+    put(play, s * (edgeR - r * 1.55), line + r * 0.2, r * 1.32);
+    put(pass, s * (edgeR - r * 1.55 - g * 1.2), line + r * 0.02, r);
+    put(hint, s * (edgeR - r * 1.55 - g * 2.2), line + r * 0.16, r);
+    put(sort, s * (edgeL + r * 1.15), lineL, r * 0.9);
+    put(group, s * (edgeL + r * 1.15 + g * 0.95), lineL, r * 0.9);
+    put(talk, s * (edgeL + r * 1.15), lineL + g * 0.95, r * 0.72);
   }
 
   /** One's own egg: on the front page it is the nearest of four who are all different. */
@@ -764,7 +773,7 @@ export class Stage {
     const [x, z, a] = SPOTS[at];
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
-    const discs = out > 0 ? [play, pass, hint] : [sort, group];
+    const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
     const v = new THREE.Vector3();
     // the outer end of the near edge of the row, as it is seen
     const free = (by: number, back: number) => discs.every((d) => [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5].every((k) => {
@@ -780,7 +789,7 @@ export class Stage {
   }
   /** The rows follow when the discs or the window have moved. */
   private follow() {
-    const now = `${this.size.w} ${this.size.h} ${this.top.toFixed(1)} ${this.view}`;
+    const now = `${this.size.w} ${this.size.h} ${this.top.toFixed(1)} ${this.view} ${this.lefty}`;
     if (now === this.followed || this.over_) return;
     this.followed = now;
     for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
