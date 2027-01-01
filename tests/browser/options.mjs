@@ -40,7 +40,7 @@ for (const flat of [false, true]) {
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(3000);
   must((await page.textContent('.nth')) === '第 1/4 副', 'one sees which round it is');
-  const hand = await page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((x) => Number(x.dataset.id) >> 3));
+  const hand = await page.evaluate(() => [...document.querySelectorAll('.hand .card')].sort((a, b) => (a.closest('.unseen') ? 0 : a.getBoundingClientRect().x - b.getBoundingClientRect().x)).map((x) => Number(x.dataset.id) >> 3));
   must(hand.indexOf(Math.max(...hand)) > hand.indexOf(Math.min(...hand.filter((r) => r > 0))), 'the lowest cards come first');
   await shoot('hand');
   let asked = false;

@@ -12,6 +12,7 @@
 | 牌桌、联机服务、声音、字体 | `npm test` | 42 项全过 |
 | 一个人从 2 打到过 A，中途重新打开页面 | `node tests/browser/match.mjs 地址` | Chromium 12 副，WebKit 8 副，都打完了，页面没有报错 |
 | 手牌点不点得准，划选，木饼 | `node tests/browser/touch.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900：27 张每张都点中；每张最少露出 21.7 像素；每秒 60 帧。Chromium 和 WebKit 都过 |
+| 理牌：三种理法、四种摆法、面板、拖牌、退一步、刷新后还在 | `npx vitest run tests/arrange.test.ts`，`node tests/browser/sort.mjs 地址` | 130 手随机的牌、13 种级数、84 种习惯的组合：每张牌都在，恰好一次。两种画面在 568 × 320、390 × 844（竖着拿）、1180 × 820：每种摆法里 27 张都点得中，面板不挡牌。Chromium 用真的触摸事件，WebKit 里拖牌用的是鼠标。没在真手机上试过 |
 | 每个面板都在屏幕里 | `node tests/browser/panels.mjs 地址` | 上面五种，加 956 × 440 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过 |
 | 审查里找到过的毛病不再出现 | `node tests/browser/again.mjs 地址` | 离开时不留旧牌、换画面不丢牌、时限看得见、两根手指、显卡被系统收走后重建、手机上颜色不变等。Chromium 和 WebKit 都过 |
 | 网页上开的房间 | `node tests/browser/web.mjs 构建的目录` | 直接相连打一副，连接打开后中转上没有一条牌局的消息；直连不成，中转传完一副；客人和房主各自重新打开页面，回到原来的座位和手牌；中转一个个死掉；只知道话题的人重放、篡改、乱发，什么也改变不了。经过中转的消息没有一条读得懂。Chromium 和 WebKit 都过，见 [online.md](online.md) |

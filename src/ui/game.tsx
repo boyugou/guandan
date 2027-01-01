@@ -7,7 +7,7 @@ import { t } from '../lang';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, bubbles, react } from './fx';
-import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
+import { canGroup, chosenCards, clear, choose, columns, forget, group, grouped, Hand, nextWay, plan, sorting, take, undo } from './hand';
 import { useSpatialTable } from './spatial';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { RoomSheet } from './invite';
@@ -15,6 +15,7 @@ import { heard } from './said';
 import { Ear, MicButton, speaks } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
+import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
 import { around, breaks, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
 
@@ -288,7 +289,7 @@ export function useTurn(scene: Scene) {
   // the hand has to be there before it is drawn
   useMemo(() => {
     if (before.current?.look?.round !== look.round || before.current?.look?.me !== look.me) forget();
-    take(look.hand, look.level);
+    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`);
   }, [scene]);
   useEffect(() => {
     react(before.current, scene);
@@ -380,8 +381,12 @@ export function useTurn(scene: Scene) {
     return () => clearTimeout(timer);
   }, [scene, acting]);
 
-  const act = useRef({ playChosen, pass, hint });
-  act.current = { playChosen, pass, hint };
+  const sort = () => {
+    nextWay();
+    say(tellWay());
+  };
+  const act = useRef({ playChosen, pass, hint, sort });
+  act.current = { playChosen, pass, hint, sort };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
@@ -390,20 +395,21 @@ export function useTurn(scene: Scene) {
       else if (k === 'p' || e.key === 'Backspace') act.current.pass();
       else if (k === 'h') act.current.hint();
       else if (e.key === 'Escape') clear();
-      else if (k === 's') resort();
+      else if (k === 's') act.current.sort();
+      else if (k === 'z') undo();
       else if (k === 'g') group();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint };
+  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort };
   useSpatialTable(scene, controls);
   return controls;
 }
 
 export function Table({ scene }: { scene: Scene }) {
-  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint } = useTurn(scene);
+  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort } = useTurn(scene);
   const { door } = session.value!;
   const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
@@ -411,12 +417,10 @@ export function Table({ scene }: { scene: Scene }) {
   // the next round has nothing to look back at yet
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   const width = stage.value.w - 24 - insets.value / 2;
-  const tallest = Math.max(1, ...columns.value.map((c) => c.ids.length));
-  const m = measure(width, stage.value.h, prefs.value.big, columns.value.length, tallest);
+  const { high } = plan(columns.value, width, stage.value.h, prefs.value);
   const partner = seats[2];
-  const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''}`} style={{ '--hand': `${m.high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts') || clear()}>
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''}`} style={{ '--hand': `${high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
       <nav class="tools">
@@ -436,8 +440,8 @@ export function Table({ scene }: { scene: Scene }) {
         {acting && <Clock scene={scene} mine />}
         <div class="acts">
           <div class="sorting">
-            <Button kind="quiet" onClick={resort} aria-label={t('换一种理牌')}><Icon name="sort" />{prefs.value.arrange === 'rank' ? t('按牌型理') : t('按点数理')}</Button>
-            {chosen.value.size > 1 && <Button kind="quiet" onClick={group}><Icon name="group" />{own ? t('拆开') : t('成组')}</Button>}
+            <SortButton sort={sort} />
+            {canGroup.value && <Button kind="quiet" onClick={group}><Icon name="group" />{grouped.value ? t('拆开') : t('成组')}</Button>}
           </div>
           <div class="playing" aria-live="polite">
             {asking.value ? (
@@ -461,6 +465,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && team(partner) === team(look.me) && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
+      {sorting.value && !over && <Sorter bottom={`${high + 6}px`} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

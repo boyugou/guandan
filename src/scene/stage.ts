@@ -1,7 +1,7 @@
 // The whole picture: where the camera stands, where the cards lie, who sits where, and what a finger touches.
 
 import * as THREE from 'three';
-import type { Column } from '../ui/hand';
+import { aim, layColumns, layRows, move, places, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -35,6 +35,9 @@ const SHOTS: Record<View, Shot> = {
 const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
 const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -11.9, 0.02], 3: [-13.6, -6.4, 0.08] };
 const SIZE = 1.62;
+/** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
+const LOW = 3.9;
+const STRIP = 1.72;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -62,6 +65,12 @@ export interface Touches {
   /** A card was thrown onto the table. */
   flick(id: number): void;
   disc(id: DiscId): void;
+  /** A finger rests on a disc. True if that means something; then it is not a press any more. */
+  hold(id: DiscId): boolean;
+  /** A finger rests on a card: which ones it takes up. */
+  lift(id: number): number[];
+  /** They were put down elsewhere in the hand: see `move` in ui/arrange.ts. */
+  drop(ids: number[], at: number, into: boolean): void;
   menu(cell: number): void;
   egg(at: number): void;
   /** Nothing was hit. */
@@ -374,12 +383,46 @@ export class Stage {
   };
   big = false;
 
+  private shape: Shape = 'auto';
+  private gap: Gap = 1;
+  setShape(shape: Shape, gap: Gap) {
+    this.shape = shape;
+    this.gap = gap;
+    this.stir();
+  }
+  /** Cards that the finger has taken up, where it is on the page, and where they would go. */
+  private carried: { ids: number[]; x: number; y: number; at: number; into: boolean } | null = null;
+  /** The columns as they would be if the finger let go now. */
+  private get held_() {
+    const c = this.carried;
+    return c ? move(this.columns, c.ids, c.at, c.into) : this.columns;
+  }
+
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
     const near = this.big ? 24 : 27.5;
-    const { wide, px } = this.frame_(near);
-    const step = (2 * wide - (this.margins.left + this.margins.right) / px - 2.25 - W - 12 * 0.28) / 27;
+    const { wide, high, px } = this.frame_(near);
+    const edges = (this.margins.left + this.margins.right) / px;
+    if (this.shape === 'columns' && this.columns.length) {
+      // the hand takes half of the page, and no more
+      const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1));
+      const broad = (2.25 + W + 1.45 * (places(this.columns) - 1)) / (2 * wide - edges);
+      return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 2);
+    }
+    const step = (2 * wide - edges - 2.25 - W - 12 * 0.28) / 27;
     return near * THREE.MathUtils.clamp(((this.big ? 0.135 : 0.16) * W) / step, 1, 1.35);
+  }
+  /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
+  private rows: 1 | 2 = 1;
+  /** Where the cards lie, in cm before the camera, from the middle of the hand. */
+  private lay(cols: Column[], room: number, px: number): Laid {
+    const whole = cols.some((c) => c.whole);
+    const wide = this.gap === 2 ? 1.7 : this.gap ? 1 : 0.25;
+    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
+    return layRows(cols, {
+      room, most: whole ? 1.5 : 2.3, least: 20 / px, rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
+      gap: () => (whole ? 0.75 : 0.28) * wide,
+    });
   }
   private layHand() {
     const far = this.reach;
@@ -403,60 +446,70 @@ export class Stage {
       });
       return;
     }
-    const cols = this.columns;
-    const n = cols.reduce((a, c) => a + c.ids.length, 0);
-    if (!n) return;
-    const whole = cols.some((c) => c.whole);
-    const room = right - left - W;
-    const gap = whole ? 0.75 : 0.28;
-    // a 10 is wider than the others, and needs more to be seen of it
-    const wide_ = (id: number) => (id >> 3 === 8 ? 1.22 : 1);
-    const sum_ = (row: Column[]) => row.reduce((a, c) => a + c.ids.reduce((b, id) => b + wide_(id), 0), 0);
-    const fit = (ids: number, groups: number) => Math.min(whole ? 1.5 : 2.3, (room - gap * (groups - 1)) / Math.max(1, ids - 1));
-    // two rows where one would leave too little of each card for a finger
-    let rows = [cols];
-    if (fit(sum_(cols), cols.length) * px < 20) {
-      let [at, sum] = [0, 0];
-      while (at < cols.length - 1 && sum + cols[at].ids.length / 2 < n / 2) sum += cols[at++].ids.length;
-      rows = [cols.slice(0, at), cols.slice(at)];
-    }
+    const cols = this.held_;
+    if (!cols.length) return;
+    const laid = this.lay(cols, right - left - W, px);
+    const mid = (left + right) / 2;
+    const two = laid.rows > 1;
+    this.rows = two ? 2 : 1;
+    const stacked = this.shape === 'columns';
     const low = -high + this.margins.bottom / px;
+    const seen = stacked ? LOW : two ? 3.6 : 5.3;
+    // two rows are bent less: the ranks at the ends of the lower one would hang out of the picture
+    const c_ = this.carried;
     let order = 0;
-    rows.forEach((row, r) => {
-      const count = sum_(row);
-      const step = fit(count, row.length);
-      const span = step * (count - 1) + gap * (row.length - 1);
-      const back = rows.length > 1 && r === 0;
-      const seen = rows.length === 1 ? 5.3 : back ? 6.5 : 3.6;
-      let x = (left + right) / 2 - span / 2;
-      for (const c of row) {
-        const raised = c.ids.every((id) => this.chosen.has(id));
-        for (const id of c.ids) {
-          const card = this.hand.get(id);
-          const at = x - (left + right) / 2;
-          const a = -at * 0.0135;
-          const on = this.chosen.has(id);
-          const up = (on ? (rows.length > 1 ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0) + (this.over === id || this.swept.has(id) ? 0.5 : 0);
-          if (card) {
-            const p = this.held((x + Math.sin(-a) * up) * less, (low + seen - H / 2 - at * at * 0.0067 + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)), less);
-            if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn), (card.goal.size = p.size);
-            else card.to(p);
-            card.glowTo = on ? 1 : 0;
-          }
-          order++;
-          x += step * wide_(id);
+    for (const part of laid.parts) {
+      const c = cols[part.col];
+      const raised = c.ids.every((id) => this.chosen.has(id));
+      const back = part.row > 0;
+      for (const { id, x, y } of part.cards) {
+        const card = this.hand.get(id);
+        const a = -x * (stacked ? 0.004 : two ? 0.008 : 0.0135);
+        const on = this.chosen.has(id);
+        const i = c_ ? c_.ids.indexOf(id) : -1;
+        const up = y + (stacked ? (raised && on ? 0.85 : on ? 0.4 : 0) : (on ? (two ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0)) + (this.over === id || this.swept.has(id) ? (stacked ? 0.18 : 0.5) : 0);
+        if (card && i >= 0) {
+          // under the finger, before all the others
+          const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
+          const n = i - (c_!.ids.length - 1) / 2;
+          card.to(this.held((fx + n * 1.3) * less, (fy + 1.4 - n * n * 0.03) * less, (-far + 3 + i * 0.07) * less, turn(Z, -n * 0.05 - 0.04).multiply(turn(X, -0.1)), less * 0.86));
+          card.glowTo = 1;
+          card.swift = 30;
+        } else if (card) {
+          card.swift = 13;
+          const p = this.held((mid + x + Math.sin(-a) * up) * less, (low + seen + (back ? 2.9 : 0) - H / 2 - x * x * (stacked ? 0.002 : two ? 0.004 : 0.0067) + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), less);
+          if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn), (card.goal.size = p.size);
+          else card.to(p);
+          card.glowTo = on ? 1 : 0;
         }
-        x += gap;
+        order++;
       }
-    });
-    const seenTop = low + (rows.length > 1 ? 6.5 : 5.3);
+    }
+    const seenTop = low + seen + (two ? 2.9 : 0) + (stacked ? (Math.max(3, laid.tall) - 1) * STRIP : 0);
     this.top = seenTop;
+    // the discs lie above what stands at the ends, not above the tallest
+    const end = (side: number, broad: number) => laid.parts.filter((p) => p.cards.some((c) => mid * side + c.x * side + W / 2 > wide - broad)).reduce((n, p) => Math.max(n, p.cards.length), 1);
+    this.ends = stacked ? [low + seen + (end(-1, 6.5) - 1) * STRIP, low + seen + (end(1, 11) - 1) * STRIP] : [seenTop, seenTop];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.mine = THREE.MathUtils.clamp(near - 5.1 * (this.size.h < 360 ? 0.88 : 1), -4.5, 3);
   }
+  /** The finger has moved with what it carries, or has just taken it up. */
+  private carry(ids: number[], x: number, y: number) {
+    const { high, wide, px } = this.frame_(this.reach);
+    const [left, right] = [-wide + this.margins.left / px + 1.25, wide - this.margins.right / px - 1];
+    this.carried = { ids, x, y, at: 0, into: false };
+    const laid = this.lay(without(this.columns, ids), right - left - W, px);
+    const at = (x / this.size.w * 2 - 1) * wide - (left + right) / 2;
+    // the rows hang down towards their ends
+    const up = (1 - y / this.size.h * 2) * high + high - this.margins.bottom / px + at * at * 0.004;
+    Object.assign(this.carried, aim(laid, at, laid.rows > 1 && up > 3.9 ? 1 : 0, W));
+    this.stir();
+  }
   /** The upper edge of the hand, in the space of the camera. */
   private top = 0;
+  /** The same at its left and at its right end. */
+  private ends = [0, 0];
   /** How near one's own played cards come: just before the hand would cover them. */
   private mine = 2;
 
@@ -474,7 +527,7 @@ export class Stage {
     const edgeL = -wide + this.margins.left / px;
     const edgeR = wide - this.margins.right / px;
     // above the ends of the fan, where it hangs lower
-    const line = (this.top * far) / this.reach + r * 1.15;
+    const [lineL, line] = this.ends.map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
       const press = d.step(dt, size);
@@ -495,9 +548,9 @@ export class Stage {
     put(play, edgeR - r * 1.55, line + r * 0.2, r * 1.32);
     put(pass, edgeR - r * 1.55 - g * 1.2, line + r * 0.02, r);
     put(hint, edgeR - r * 1.55 - g * 2.2, line + r * 0.16, r);
-    put(sort, edgeL + r * 1.15, line, r * 0.9);
-    put(group, edgeL + r * 1.15 + g * 0.95, line, r * 0.9);
-    put(talk, edgeL + r * 1.15, line + g * 0.95, r * 0.72);
+    put(sort, edgeL + r * 1.15, lineL, r * 0.9);
+    put(group, edgeL + r * 1.15 + g * 0.95, lineL, r * 0.9);
+    put(talk, edgeL + r * 1.15, lineL + g * 0.95, r * 0.72);
   }
 
   /** One's own egg: on the front page it is the nearest of four who are all different. */
@@ -560,6 +613,8 @@ export class Stage {
     this.stir();
     this.columns = columns;
     this.chosen = chosen;
+    // what the finger holds may have been played by the clock
+    if (this.carried?.ids.some((id) => !columns.some((c) => c.ids.includes(id)))) this.carried = null;
     const now = new Set(columns.flatMap((c) => c.ids));
     for (const [id, card] of this.hand) {
       if (now.has(id)) continue;
@@ -998,6 +1053,7 @@ export class Stage {
     // Two thumbs are two gestures: one on a disc, one on the cards.
     let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: { pointer: number; d: Disc } | null = null;
+    let rest = 0;
     window.addEventListener('pointerdown', () => this.stir(), o);
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
@@ -1007,6 +1063,11 @@ export class Stage {
         if (disc) return;
         disc = { pointer: e.pointerId, d };
         d.held = true;
+        window.setTimeout(() => {
+          if (disc?.d !== d || disc.pointer !== e.pointerId || !d.held || !this.touches.hold?.(d.id)) return;
+          disc = null;
+          d.held = false;
+        }, 380);
         return;
       }
       if (begin) return;
@@ -1014,6 +1075,12 @@ export class Stage {
       if (id !== null) {
         begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
         this.over = id;
+        clearTimeout(rest);
+        if (this.view === 'table') rest = window.setTimeout(() => {
+          if (!begin || begin.pointer !== e.pointerId || begin.way) return;
+          const ids = this.touches.lift?.(id);
+          if (ids?.length) this.carry(ids, x, y);
+        }, 260);
         return;
       }
       const egg = this.eggAt(x, y);
@@ -1038,6 +1105,10 @@ export class Stage {
         return;
       }
       if (begin.pointer !== e.pointerId) return;
+      if (this.carried) {
+        if (Math.hypot(x - begin.x, y - begin.y) > 9) begin.way = 'along';
+        return this.carry(this.carried.ids, x, y);
+      }
       const [dx, dy] = [x - begin.x, y - begin.y];
       if (!begin.way && Math.hypot(dx, dy) > 11) begin.way = -dy > Math.abs(dx) * 1.3 ? 'up' : 'along';
       if (begin.way === 'along' && this.view !== 'home') {
@@ -1060,8 +1131,13 @@ export class Stage {
       begin = null;
       const swept = [...this.swept];
       this.swept.clear();
+      clearTimeout(rest);
+      const c = this.carried;
+      this.carried = null;
       if (e.pointerType !== 'mouse') this.over = null;
       if (e.type === 'pointercancel') return;
+      // taken up and not moved: a slow tap
+      if (c && b.way) return this.touches.drop?.(c.ids, c.at, c.into);
       if (b.way === 'up' && b.y - y > 38) return this.view === 'home' ? this.touches.menu?.(-b.id) : this.touches.flick?.(b.id);
       if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
       if (b.way === 'along' && swept.length > 1) this.touches.sweep?.(swept, b.on);
