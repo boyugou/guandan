@@ -1,0 +1,30 @@
+{
+  "name": "guandan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "homepage": "https://boyugou.github.io/guandan/play/",
+  "description": "掼蛋：单机、同一 Wi-Fi 下联机，机器人自学成才",
+  "scripts": {
+    "wasm": "node scripts/wasm.mjs",
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "vite build --mode single",
+    "test": "vitest run",
+    "test:engine": "cargo test --release --manifest-path engine/Cargo.toml"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

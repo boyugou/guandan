@@ -1,0 +1,256 @@
+//! What the page calls. Numbers go in as they are, cards and games as bytes in a buffer, answers come back as JSON or
+//! bytes in the same one. The other half is src/engine/engine.ts.
+
+use crate::agent::*;
+use crate::arrange::arrange;
+use crate::cards::*;
+use crate::fastnet::FastNet;
+use crate::game::*;
+use crate::moves::*;
+use std::fmt::Write;
+use std::sync::Mutex;
+
+struct Desk {
+    buffer: Vec<u8>,
+    games: Vec<Option<Game>>,
+    net: Option<FastNet>,
+}
+static DESK: Mutex<Desk> = Mutex::new(Desk { buffer: vec![], games: vec![], net: None });
+
+fn desk() -> std::sync::MutexGuard<'static, Desk> {
+    DESK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Room for `n` bytes, and where it is.
+#[no_mangle]
+pub extern "C" fn gd_room(n: usize) -> *mut u8 {
+    let mut d = desk();
+    d.buffer = vec![0; n];
+    d.buffer.as_mut_ptr()
+}
+#[no_mangle]
+pub extern "C" fn gd_answer() -> *const u8 {
+    desk().buffer.as_ptr()
+}
+
+impl Desk {
+    fn say(&mut self, bytes: Vec<u8>) -> usize {
+        self.buffer = bytes;
+        self.buffer.len()
+    }
+    fn keep(&mut self, g: Game) -> usize {
+        let at = self.games.iter().position(Option::is_none).unwrap_or(self.games.len());
+        if at == self.games.len() {
+            self.games.push(None);
+        }
+        self.games[at] = Some(g);
+        at
+    }
+    fn game(&mut self, id: usize) -> Option<&mut Game> {
+        self.games.get_mut(id)?.as_mut()
+    }
+}
+
+fn list<T>(items: impl IntoIterator<Item = T>, f: impl Fn(T) -> String) -> String {
+    format!("[{}]", items.into_iter().map(f).collect::<Vec<_>>().join(","))
+}
+fn cards(c: &[u8]) -> String {
+    list(c, |c| c.to_string())
+}
+fn mv(m: &Move) -> String {
+    format!(r#"{{"kind":{},"key":{},"cards":{}}}"#, m.kind as u8, m.key, cards(&m.cards))
+}
+fn moves(m: &[Move]) -> String {
+    list(m, mv)
+}
+
+/// The game as one seat may see it. Nothing else ever leaves the device that deals.
+pub fn view(g: &Game, me: u8) -> String {
+    let mut s = String::with_capacity(4096);
+    let over = matches!(g.phase, Phase::RoundOver | Phase::MatchOver);
+    let _ = write!(
+        s,
+        r#"{{"me":{me},"rules":{},"levels":{},"fails":{},"banker":{},"level":{},"round":{},"phase":{},"current":{},"hand":{},"left":{},"finished":{},"last":{},"lastPlayer":{},"anti":{},"relay":{},"winner":{}"#,
+        cards(&g.rules.to_bytes()),
+        cards(&g.team_level),
+        cards(&g.a_fail),
+        g.banker,
+        g.level,
+        g.round_no,
+        g.phase as u8,
+        g.current,
+        cards(&hand_to_vec(&g.hands[me as usize])),
+        // one's own cards one can count
+        list(0..4u8, |p| if p == me { Some(hand_count(&g.hands[p as usize]) as u8) } else { g.reported(p) }.map_or("null".into(), |n| n.to_string())),
+        cards(&g.finished),
+        g.last_move.as_ref().map_or("null".into(), mv),
+        g.last_player,
+        g.anti_tribute,
+        g.jiefeng,
+        g.winner,
+    );
+    let _ = write!(s, r#","log":{}"#, list(&g.history, |(p, m)| format!(r#"{{"p":{p},"m":{}}}"#, mv(m))));
+    let _ = write!(s, r#","leads":{}"#, list(&g.leads, |l| l.to_string()));
+    let _ = write!(
+        s,
+        r#","tribute":{}"#,
+        list(&g.tribute, |t| format!(r#"{{"from":{},"to":{},"card":{},"back":{}}}"#, t.from, t.to, t.card, t.is_return))
+    );
+    // what is still out, for whoever wants to be helped with counting: everybody can work it out
+    let out = crate::features::unseen(g, me);
+    let _ = write!(s, r#","out":{}"#, list(0..15usize, |r| if r < 13 { (0..4).map(|k| out[r * 4 + k]).sum::<u8>() } else { out[39 + r] }.to_string()));
+    if let Some(r) = g.last_result.as_ref().filter(|_| over) {
+        let _ = write!(
+            s,
+            r#","result":{{"order":{},"team":{},"gain":{},"over":{},"reset":{},"before":{},"after":{}}},"rest":{}"#,
+            cards(&r.order),
+            r.win_team,
+            r.gain,
+            r.match_over,
+            r.a_reset,
+            cards(&r.levels_before),
+            cards(&r.levels_after),
+            list(&g.hands, |h| cards(&hand_to_vec(h))),
+        );
+    }
+    s.push('}');
+    s
+}
+
+const NONE: usize = usize::MAX;
+
+/// Six bytes of rules in the buffer. Returns the number of the game.
+#[no_mangle]
+pub extern "C" fn gd_open(low: u32, high: u32) -> usize {
+    let mut d = desk();
+    let Some(rules) = Rules::from_bytes(&d.buffer) else { return NONE };
+    let g = Game::new((high as u64) << 32 | low as u64, rules);
+    d.keep(g)
+}
+#[no_mangle]
+pub extern "C" fn gd_load() -> usize {
+    let mut d = desk();
+    match Game::load(&d.buffer) {
+        Some(g) => d.keep(g),
+        None => NONE,
+    }
+}
+#[no_mangle]
+pub extern "C" fn gd_close(id: usize) {
+    if let Some(g) = desk().games.get_mut(id) {
+        *g = None;
+    }
+}
+#[no_mangle]
+pub extern "C" fn gd_save(id: usize) -> usize {
+    let mut d = desk();
+    let b = d.game(id).map_or(vec![], |g| g.save());
+    d.say(b)
+}
+/// The same, with the hands of the others dealt anew: for the players, who must not know them.
+#[no_mangle]
+pub extern "C" fn gd_save_blind(id: usize, seed: u32) -> usize {
+    let mut d = desk();
+    let b = d.game(id).map_or(vec![], |g| {
+        let mut b = blind(g, &mut Rng::new(seed as u64));
+        b.dealt = [[0; 54]; 4];
+        b.save()
+    });
+    d.say(b)
+}
+#[no_mangle]
+pub extern "C" fn gd_look(id: usize, seat: u8) -> usize {
+    let mut d = desk();
+    let b = d.game(id).filter(|_| seat < 4).map_or(vec![], |g| view(g, seat).into_bytes());
+    d.say(b)
+}
+#[no_mangle]
+pub extern "C" fn gd_next(id: usize) {
+    if let Some(g) = desk().game(id) {
+        g.next_round();
+    }
+}
+#[no_mangle]
+pub extern "C" fn gd_legal(id: usize) -> usize {
+    let mut d = desk();
+    let b = d.game(id).map_or(vec![], |g| moves(&g.legal_moves()).into_bytes());
+    d.say(b)
+}
+fn sound(cards: &[u8]) -> bool {
+    cards.len() <= 27 && cards.iter().all(|&c| c < 54) && hand_sound(cards)
+}
+fn hand_sound(cards: &[u8]) -> bool {
+    let mut n = [0u8; 54];
+    cards.iter().all(|&c| {
+        n[c as usize] += 1;
+        n[c as usize] <= 2
+    })
+}
+
+/// The cards are in the buffer. 1 if `seat` was to move and the move was legal and has been made.
+#[no_mangle]
+pub extern "C" fn gd_play(id: usize, seat: u8, kind: u8, key: u8) -> u32 {
+    let mut d = desk();
+    let c = std::mem::take(&mut d.buffer);
+    let (Some(kind), Some(g)) = (Kind::from_u8(kind), d.game(id)) else { return 0 };
+    if g.current != seat || !sound(&c) || (kind == Kind::Pass) != c.is_empty() {
+        return 0;
+    }
+    g.apply(&Move::new(kind, key, c)).is_ok() as u32
+}
+
+/// What the cards in the buffer can be played as on top of `kind`, `key`, `count`, which is 0 for whoever leads.
+#[no_mangle]
+pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
+    let mut d = desk();
+    let c = std::mem::take(&mut d.buffer);
+    let b = if level < 13 && sound(&c) {
+        let prev = Kind::from_u8(kind).filter(|_| count > 0 && count <= 10).map(|kind| Move { kind, key, cards: vec![0; count] });
+        let m: Vec<Move> = classify(&c, level).into_iter().filter(|m| prev.as_ref().map_or(true, |p| m.beats(p))).collect();
+        moves(&m).into_bytes()
+    } else {
+        b"[]".to_vec()
+    };
+    d.say(b)
+}
+#[no_mangle]
+pub extern "C" fn gd_sort(level: u8) -> usize {
+    let mut d = desk();
+    let c = std::mem::take(&mut d.buffer);
+    let b = if level < 13 && sound(&c) { moves(&arrange(&hand_from_cards(&c), level)) } else { "[]".into() };
+    d.say(b.into_bytes())
+}
+
+// ---- the players ----
+
+/// The network is in the buffer. 1 if it is one.
+#[no_mangle]
+pub extern "C" fn gd_learn() -> u32 {
+    let mut d = desk();
+    let b = std::mem::take(&mut d.buffer);
+    d.net = crate::net::load(&b).ok();
+    d.net.is_some() as u32
+}
+/// The move a player of `level` (1 to 4) makes, as JSON.
+#[no_mangle]
+pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> usize {
+    let mut d = desk();
+    let d = &mut *d;
+    let Some(Some(g)) = d.games.get(id) else { return 0 };
+    let all = g.legal_moves();
+    if all.is_empty() {
+        return 0;
+    }
+    let level = LEVELS[level.clamp(1, 4) - 1];
+    let i = choose(d.net.as_ref(), g, level, Effort { threads: 1, budget }, seed as u64);
+    let b = mv(&all[i]).into_bytes();
+    d.say(b)
+}
+#[no_mangle]
+pub extern "C" fn gd_hint(id: usize, seed: u32) -> usize {
+    let mut d = desk();
+    let d = &mut *d;
+    let Some(Some(g)) = d.games.get(id) else { return 0 };
+    let b = moves(&advise(d.net.as_ref(), g, seed as u64)).into_bytes();
+    d.say(b)
+}

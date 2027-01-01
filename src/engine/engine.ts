@@ -1,0 +1,162 @@
+// The engine in WebAssembly. It alone knows the rules; engine/src/wasm.rs is the other half.
+
+/** 0 to 51: rank × 4 + suit, ranks from the 2 to the ace, suits ♠ ♥ ♣ ♦. 52 is the small joker, 53 the big one. */
+export type Card = number;
+export type Seat = 0 | 1 | 2 | 3;
+
+export enum Kind { Pass, Single, Pair, Triple, FullHouse, Straight, Tube, Plate, Bomb, StraightFlush, JokerBomb, Tribute }
+export interface Move { kind: Kind; key: number; cards: Card[] }
+export const PASS: Move = { kind: Kind.Pass, key: 0, cards: [] };
+
+export enum Phase { Return, Play, RoundOver, MatchOver }
+
+/** What tables differ in. docs/rules.md says what each option means. */
+export interface Rules {
+  /** After failing at the ace: back to the 2 after three times, nothing, back to the king after three times. */
+  ace: 0 | 1 | 2;
+  /** Only failures in rounds directly after one another add up. */
+  streak: boolean;
+  /** From how many cards on the others are told how many are left. 27: always. */
+  report: 6 | 10 | 27;
+  double: 3 | 4;
+  /** Level cards may be given back. */
+  giveLevel: boolean;
+}
+export const RULES: Rules = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false };
+
+export interface Result {
+  order: Seat[];
+  team: 0 | 1;
+  gain: number;
+  over: boolean;
+  reset: boolean;
+  before: [number, number];
+  after: [number, number];
+}
+
+/** The game as one seat may see it. */
+export interface Look {
+  me: Seat;
+  rules: number[];
+  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of seats 0 and 2, and 1 and 3. */
+  levels: [number, number];
+  fails: [number, number];
+  /** The team whose level is played, -1 in the first round. */
+  banker: -1 | 0 | 1;
+  level: number;
+  round: number;
+  phase: Phase;
+  current: Seat;
+  hand: Card[];
+  /** Cards left, null for those that need not be told yet. */
+  left: (number | null)[];
+  finished: Seat[];
+  last: Move | null;
+  lastPlayer: Seat;
+  /** The one who would have paid tribute has both big jokers. */
+  anti: boolean;
+  /** 接风: the partner of somebody who is out leads. */
+  relay: boolean;
+  winner: -1 | 0 | 1;
+  log: { p: Seat; m: Move }[];
+  /** Where in `log` each trick begins. */
+  leads: number[];
+  tribute: { from: Seat; to: Seat; card: Card; back: boolean }[];
+  /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. */
+  out: number[];
+  /** Only once the round is over. */
+  result?: Result;
+  rest?: Card[][];
+}
+
+interface Exports {
+  memory: WebAssembly.Memory;
+  gd_room(n: number): number;
+  gd_answer(): number;
+  gd_open(low: number, high: number): number;
+  gd_load(): number;
+  gd_close(id: number): void;
+  gd_save(id: number): number;
+  gd_save_blind(id: number, seed: number): number;
+  gd_look(id: number, seat: number): number;
+  gd_next(id: number): void;
+  gd_legal(id: number): number;
+  gd_play(id: number, seat: number, kind: number, key: number): number;
+  gd_read(level: number, kind: number, key: number, count: number): number;
+  gd_sort(level: number): number;
+  gd_learn(): number;
+  gd_think(id: number, level: number, budget: number, seed: number): number;
+  gd_hint(id: number, seed: number): number;
+}
+
+export class Engine {
+  private constructor(private readonly x: Exports) {}
+
+  static async start(wasm: BufferSource): Promise<Engine> {
+    const { instance } = await WebAssembly.instantiate(wasm, { env: { now: () => performance.now() } });
+    return new Engine(instance.exports as unknown as Exports);
+  }
+
+  private put(bytes: ArrayLike<number>) {
+    const at = this.x.gd_room(bytes.length);
+    new Uint8Array(this.x.memory.buffer, at, bytes.length).set(bytes);
+  }
+  private bytes(n: number): Uint8Array {
+    return new Uint8Array(this.x.memory.buffer, this.x.gd_answer(), n).slice();
+  }
+  private json<T>(n: number): T {
+    return JSON.parse(new TextDecoder().decode(this.bytes(n)));
+  }
+
+  /** What `cards` can be played as on top of `last`, or by whoever leads. */
+  read(cards: Card[], level: number, last: Move | null): Move[] {
+    this.put(cards);
+    return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
+  }
+  /** A hand in combinations, bombs first. */
+  sort(hand: Card[], level: number): Move[] {
+    this.put(hand);
+    return this.json(this.x.gd_sort(level));
+  }
+
+  open(rules: Rules, seed: [number, number]): Game {
+    this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, 1]);
+    return new Game(this.x.gd_open(seed[0], seed[1]), this.x, this);
+  }
+  /** null for what is not a whole game of this version. */
+  load(saved: Uint8Array): Game | null {
+    this.put(saved);
+    const id = this.x.gd_load();
+    return id === -1 || id === 0xffffffff ? null : new Game(id, this.x, this);
+  }
+
+  // for the thread in which the players think
+  learn(net: Uint8Array): boolean {
+    this.put(net);
+    return !!this.x.gd_learn();
+  }
+
+  /** @internal */ _put(b: ArrayLike<number>) { this.put(b); }
+  /** @internal */ _json<T>(n: number): T { return this.json(n); }
+  /** @internal */ _bytes(n: number): Uint8Array { return this.bytes(n); }
+}
+
+/** A match, with all four hands. It exists only on the device that deals. */
+export class Game {
+  constructor(private readonly id: number, private readonly x: Exports, private readonly e: Engine) {}
+  look(seat: Seat): Look { return this.e._json(this.x.gd_look(this.id, seat)); }
+  legal(): Move[] { return this.e._json(this.x.gd_legal(this.id)); }
+  /** False if it is not the turn of `seat` or the move is not legal; then nothing has happened. */
+  play(seat: Seat, m: Move): boolean {
+    this.e._put(m.cards);
+    return !!this.x.gd_play(this.id, seat, m.kind, m.key);
+  }
+  next() { this.x.gd_next(this.id); }
+  save(): Uint8Array { return this.e._bytes(this.x.gd_save(this.id)); }
+  /** What the one to move knows, and nothing more: the hands of the others are dealt anew. */
+  blind(seed: number): Uint8Array { return this.e._bytes(this.x.gd_save_blind(this.id, seed)); }
+  think(level: number, budget: number, seed: number): Move { return this.e._json(this.x.gd_think(this.id, level, budget, seed)); }
+  /** Good moves for the one to move, the best first. */
+  hint(seed: number): Move[] { return this.e._json(this.x.gd_hint(this.id, seed)); }
+  close() { this.x.gd_close(this.id); }
+}

@@ -1,0 +1,11 @@
+node_modules
+dist/
+engine/target/
+apple/build/
+site/dist/
+release/
+.cache/
+test-results/
+*.tsbuildinfo
+__pycache__/
+.DS_Store

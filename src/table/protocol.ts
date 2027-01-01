@@ -1,0 +1,75 @@
+// What a seat and the table say to each other. The same words whether the table is in this page or on another device.
+
+import type { Look, Move, Rules, Seat } from '../engine/engine';
+
+/** 1 新手, 2 熟手, 3 高手, 4 大师. */
+export type Level = 1 | 2 | 3 | 4;
+
+export type Sitter =
+  | { kind: 'person'; name: string; face: number; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
+  | { kind: 'robot'; level: Level; name: string; face: number };
+
+export interface Settings {
+  rules: Rules;
+  /** Seconds for one turn, 0: as long as you like. */
+  clock: 0 | 15 | 30 | 60;
+}
+
+/** Everything a page shows, for one seat. */
+export interface Scene {
+  seats: [Sitter, Sitter, Sitter, Sitter];
+  settings: Settings;
+  /** Your seat; null while you have none and only the room can be seen. */
+  me: Seat | null;
+  host: boolean;
+  /** null before the match begins. */
+  look: Look | null;
+  /** Milliseconds left for this turn when the scene was sent, null without a clock. */
+  left: number | null;
+  /** Grows with each scene. */
+  turn: number;
+  /** Who is ready for the next round. */
+  ready: Seat[];
+}
+
+/** From a seat to the table. */
+export type Ask =
+  | { do: 'hello'; v: 1; key: string; name: string; face: number }
+  | { do: 'sit'; seat: Seat }
+  | { do: 'play'; move: Move; turn: number }
+  | { do: 'hint' }
+  | { do: 'ready' }
+  | { do: 'auto'; on: boolean }
+  | { do: 'say'; what: number }
+  | { do: 'bye' };
+
+/** From the table to a seat. */
+export type Tell =
+  | { at: 'scene'; scene: Scene }
+  | { at: 'hint'; moves: Move[]; turn: number }
+  | { at: 'say'; seat: Seat; what: number }
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'closed' };
+
+/**
+ * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;
+ * it knows its guests by numbers.
+ *
+ * The app serves the same web files to every guest over HTTP and carries their WebSocket (path /ws) messages, text
+ * frames with one JSON value each, to the page and back.
+ */
+export interface Lan {
+  /** Begins to serve. The links are where guests find the room, the likeliest first. */
+  open(): Promise<{ links: string[] }>;
+  close(): void;
+  send(guest: number, text: string): void;
+  /** Ends the connection of one guest. */
+  drop(guest: number): void;
+  onguest: (guest: number, event: 'open' | 'text' | 'gone', text?: string) => void;
+}
+
+declare global {
+  interface Window {
+    /** Given by the app to its own page: the only one that can open a room. */
+    guandanLan?: Lan;
+  }
+}
