@@ -30,7 +30,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     last = at;
     await page.mouse.click(...at);
     const now = await chosen();
-    if (now.length !== 1 || now[0] !== id) missed++;
+    // on top of a pair a card brings the other one along
+    if (!now.includes(id) || await page.evaluate((at) => document.querySelector('.world').stage.cardAt(...at), at) !== id && now.length > 1) missed++;
     await page.mouse.click(...empty);
     await page.waitForTimeout(150);
   }

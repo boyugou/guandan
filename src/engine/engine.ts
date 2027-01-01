@@ -101,6 +101,7 @@ interface Exports {
   gd_legal(id: number): number;
   gd_play(id: number, seat: number, kind: number, key: number): number;
   gd_read(level: number, kind: number, key: number, count: number): number;
+  gd_answers(level: number, kind: number, key: number, count: number): number;
   gd_sort(level: number, taste: number): number;
   gd_learn(): number;
   gd_think(id: number, level: number, budget: number, seed: number): number;
@@ -130,6 +131,11 @@ export class Engine {
   read(cards: Card[], level: number, last: Move | null): Move[] {
     this.put(cards);
     return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
+  }
+  /** Everything that a hand can play on top of `last`, but for passing. */
+  answers(hand: Card[], level: number, last: Move): Move[] {
+    this.put(hand);
+    return this.json(this.x.gd_answers(level, last.kind, last.key, last.cards.length));
   }
   /** A hand in combinations, bombs first, put together by taste. */
   sort(hand: Card[], level: number, taste: Taste = Taste.Even): Move[] {

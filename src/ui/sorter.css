@@ -18,3 +18,6 @@
 .low .fine { display: none; }
 /* There is more below. */
 .sorter .more { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), #0003); mask-image: linear-gradient(#000 calc(100% - 26px), #0003); }
+/* Beside the plays: as large as on a phone, one habit to a row. */
+.sorter.beside { width: var(--w); font-size: calc(13px * var(--u)); } .beside .habits { grid-template-columns: 1fr; } .beside .tastes { gap: 4px; } .beside > header { padding-left: calc(6px * var(--u)); } .beside .ways-to button { padding: 0 calc(9px * var(--u)); font-size: 1.15em; } .beside .habits .choice { min-height: 36px; }
+.sorter.beside.low .habits { justify-content: space-between; }

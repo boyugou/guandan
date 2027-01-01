@@ -15,7 +15,7 @@ import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
-import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, sorting, sweepOver, touch } from './hand';
+import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
@@ -26,6 +26,8 @@ import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
+/** Somebody on a slow line would rather begin at the plain table than wait. The real one comes with the next hand. */
+export const early = signal(false);
 // the egg of whoever speaks moves
 effect(() => {
   if (live.value) live.value.speaking = talking.value;
@@ -161,6 +163,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         setTimeout(() => now.current.playChosen());
       },
       disc: (id) => now.current.act(id),
+      means,
       hold: (id) => id === 'sort' && (openSorter(), true),
       lift: (id) => {
         const ids = lift(id);
@@ -220,6 +223,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
     return back ? t('{name}还 {card}', put) : t('{name}进贡 {card}', put);
   };
+  // the upper edge of the highest discs
+  const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
   const begin = look.leads.at(-1) ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
@@ -300,7 +305,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter buttons={at.discs.play[1] - at.discs.play[2] * 1.1} hand={at.top - 4} level={look.level} />}
+      {sorting.value && at && !over && <Sorter buttons={discsAt} hand={at.top - 4} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

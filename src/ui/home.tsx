@@ -24,13 +24,15 @@ export function NameField({ onEnter }: { onEnter?: () => void }) {
 }
 
 export function Home() {
-  // the network comes while one still looks around
-  useEffect(() => {
-    const t = setTimeout(callRobots, 600);
-    return () => clearTimeout(t);
-  }, []);
   const s = saved.value;
   const stage = live.value;
+  const there = stage !== null;
+  // the network comes while one still looks around, and not before there is something to look at: it is as large as all of that
+  useEffect(() => {
+    if (!there) return;
+    const t = setTimeout(callRobots, 600);
+    return () => clearTimeout(t);
+  }, [there]);
   const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
   const key = cells.join();
   const going = useRef(false);

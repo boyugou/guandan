@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '挑|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
+  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '摆|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -77,6 +77,7 @@ export const en: Words = {
   '机器人的本事没取到，先由简单的机器人陪你打': 'The clever robots couldn’t be loaded. Simple ones will play for now', '机器人在路上 {n}%': 'Robots on their way, {n}%',
   '朋友开好了房间，就等你': 'Your friend’s table is ready and waiting', '进房间': 'Join',
   '没下载完。看看有没有连上网，再试一次。': 'The download didn’t finish. Check your connection and try again.', '再试一次': 'Try again',
+  '网有点慢，画面还在路上。': 'Your connection is a bit slow. The scene is still on its way.', '先打着': 'Start playing', '画面马上回来': 'The table will be right back',
   '没打开。这个浏览器可能太旧了，换个新一点的再试。': 'That didn’t open. This browser may be too old. Please try a newer one.',
 
   // ---- the room ----
