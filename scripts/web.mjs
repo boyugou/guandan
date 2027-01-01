@@ -37,9 +37,11 @@ export const web = () => ({
       html = html.replace(/\s*<\/body>/, () => `${late.join('')}\n  </body>`);
       // The program asks for the three dimensions only once it runs.
       const stage = Object.values(bundle).find((x) => x.type === 'chunk' && x.facadeModuleId?.endsWith('/scene/stage.ts'));
-      const scene = [stage?.fileName, ...(stage?.imports ?? [])].filter((id) => id && !html.includes(id)).map((id) => `<link rel="modulepreload" crossorigin href="./${id}">\n    `).join('');
+      const scene = [stage?.fileName, ...(stage?.imports ?? [])].filter((id) => id && !html.includes(id));
+      // not where the plain table is played: the class is set by the script before this one
+      const ahead = scene.length ? `<script>if (!document.documentElement.classList.contains('flat')) for (const id of ${JSON.stringify(scene)}) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.crossOrigin = ''; l.href = './' + id; document.head.append(l); }</script>\n    ` : '';
       const early = late.map((tag) => `<link ${tag.includes('<script') ? 'rel="modulepreload"' : 'rel="preload" as="style"'} crossorigin href="${/(?:src|href)="([^"]+)"/.exec(tag)[1]}">\n    `).join('');
-      return html.replace('<style>', () => early + scene + hint(/\.woff2$/, 'font') + '<style>');
+      return html.replace('<style>', () => early + ahead + hint(/\.woff2$/, 'font') + '<style>');
     },
   },
   async generateBundle(_, bundle) {

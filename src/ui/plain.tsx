@@ -47,19 +47,20 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; pile: [number, number]; cw: number }
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number }
 export function plan(hand: number, counter: boolean): Plan {
   const { w, h } = stage.value;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
   const acts = h - hand - Math.max(38, 38 * u) - 14 * u;
-  const egg = Math.min(58 * u + more * 0.12, 120);
+  const egg = Math.min(58 * u + more * 0.18, 150);
   const top = 7 * u + egg * 0.42;
   const free = top + egg * 0.5 + 6 * u;
   const cw = Math.max(40, Math.min((acts - free - 10 * u) / 1.5, 62 * u + more * 0.12, w / 9));
   const middle = free + (acts - free) / 2 - 3 * u;
   const y = Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
-  return { u, egg, cw, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], [w - x, y + (counter ? 30 * u : 0)], [w / 2, top], [x, y]] };
+  const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - free) / 2 - cw * 0.45));
+  return { u, egg, cw, off, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], [w - x, y + (counter ? 30 * u : 0)], [w / 2, top], [x, y]] };
 }
 
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
@@ -99,7 +100,7 @@ function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number]
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -127,7 +128,7 @@ export function Pile({ scene, look, plan: { pile, cw, at, u } }: { scene: Scene;
   const over = look.phase >= Phase.RoundOver;
   const won = top ? TO[around(top.p, look.me)] : TO[0];
   return (
-    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
+    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
       {trick.slice(-4).map(({ p, m, n }) => {
         const i = around(p, look.me);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
@@ -179,12 +180,14 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, pile } }: { 
   );
 }
 
-/** Goes to whoever is to play; for oneself it comes down to the buttons, which are of the same yellow. */
-export function Yolk({ look, plan: { at, egg } }: { look: Look; plan: Plan }) {
+/** Goes to whoever is to play. */
+export function Yolk({ look, plan: { at, egg, edge, u } }: { look: Look; plan: Plan }) {
   const i = around(look.current, look.me);
-  const size = egg * (i === 2 ? 1.25 : 1.5);
-  const shown = look.phase <= Phase.Play;
-  return <i class={`yolk ${shown ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${at[i][0] - egg / 2}px, ${at[i][1] - egg / 2}px) scale(${size / egg})` }} />;
+  const { w } = stage.value;
+  // for oneself it grows and comes up behind the cards like a sun
+  const size = i === 0 ? w * 0.84 : egg * (i === 2 ? 1.25 : 1.5);
+  const [x, y] = i === 0 ? [w / 2, edge - 7 * u + size / 2] : at[i];
+  return <i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} />;
 }
 
 export function Levels({ look }: { look: Look }) {
