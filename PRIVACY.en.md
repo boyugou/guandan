@@ -1,14 +1,14 @@
 # Privacy
 
-Guandan collects nothing.
+The developer does not collect your personal information. Online invitations use third-party services that can see some network information.
 
 - No account, no ads, no analytics.
 - Your name, your settings and an unfinished game are kept on your own device. The web version and the single file keep them in the browser, and they are gone when you clear the data of this site. What the apps keep is gone when you delete the app.
 - The robots think on your device and ask no server.
-- When you play with friends, the game lives on the device that opened the room. We have no server. Names, moves and the short phrases said at the table travel only between the devices at the table, and everyone there can see them.
-- **A room opened on the web** needs public servers of others, so that the devices can find each other: four public MQTT relays, run by EMQ, HiveMQ and Eclipse Mosquitto, and two STUN servers, run by Cloudflare and Xiaomi, which tell a device its own address on the internet. After that the devices connect directly. If they cannot, the relays carry the game to the end. Everything that passes through a relay is encrypted on your device first, and the key stands behind the `#` of the invitation link, which a browser sends to no server. These operators cannot see names, cards or what is said, but they can see your IP address, when you were connected and how much was sent. With a direct connection the devices at the table also know each other’s IP addresses. If you neither open a room nor join one, these servers are never contacted.
-- Anyone who has the link can sit down, so send it only to the people you want. “Close room” makes the link useless.
-- **A room opened by an app on the same Wi-Fi** is reached directly by the other devices, through no other server. This connection is not encrypted, so somebody who can watch the traffic of that Wi-Fi may be able to see it too. Open such rooms on networks you trust.
+- When you play with friends, the host’s device runs the game. Everyone at the table sees your name, your moves and what you say there, in preset phrases or typed. Messages are not kept once the room is closed.
+- **Web rooms and optional web invitations** use public MQTT brokers operated by EMQ, HiveMQ and Eclipse Mosquitto, and STUN servers operated by Cloudflare and Xiaomi, to help devices connect. If a direct connection fails, brokers keep relaying encrypted messages. These services can see IP addresses, connection times and traffic volumes. Devices that connect directly can see each other’s IP addresses. The invitation secret stays after the `#` in the link and is not sent in the page request. We have not verified how long each provider retains connection logs such as IP addresses. Solo games and local invitations alone do not use these public servers.
+- Anyone with the link can take a seat. Share it only with people you want to invite. Closing the web room invalidates the link.
+- **Local rooms hosted in the app** connect guests directly to the host over the local network or a supported private VPN. The local game protocol is unencrypted, so use a network you trust.
 - iPhone, iPad and Mac ask whether the app may use the local network. It is needed only to open a room. You can say no and still play alone.
 - The voices and sounds at the table are recordings that come with the game and play on your device.
-- The website and the web version are hosted on GitHub Pages. Like any website, GitHub can see who fetches a page; see [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Once loaded, the web version only checks whether there is a new version, and apart from the rooms described above sends nothing else.
+- The website and the web version are hosted on GitHub Pages. Like any website, GitHub can see who fetches a page; see [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Apart from web rooms, the loaded game only checks for updates.

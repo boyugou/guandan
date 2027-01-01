@@ -8,6 +8,7 @@
 //
 // Time does not run by itself here: the page gets a clock that is pushed on picture by picture. So every picture is
 // complete, however long it takes to draw, and a slow machine makes the same film as a fast one.
+import { slot } from './slots.mjs';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -275,6 +276,8 @@ const titles = (size) => ({
   fade: 1,
   crf: size.height > size.width ? 27 : 26,
 });
+
+await slot('browser', 4);
 
 const browser = await playwright.chromium.launch({
   ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
