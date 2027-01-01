@@ -83,7 +83,8 @@ export class Direct {
     });
   }
   send(frame: Bytes): boolean {
-    if (!this.open) return false;
+    // the browser may know already that the other page is gone, a moment before it says so
+    if (!this.open || this.channel.readyState !== 'open' || /failed|closed/.test(this.pc.connectionState)) return false;
     try {
       this.channel.send(frame);
       return true;
