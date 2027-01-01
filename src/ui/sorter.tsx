@@ -1,6 +1,7 @@
 // The ways to arrange one's own cards, to be chosen while one looks at them: the panel leaves the hand free.
 
-import { useEffect } from 'preact/hooks';
+import { useSignal } from '@preact/signals';
+import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste } from '../engine/engine';
 import { each, t } from '../lang';
@@ -8,19 +9,19 @@ import { cardOf, type Column, type Gap, type Habits, type Shape, type Way } from
 import { canUndo, columns, habit, otherwise, sorting, undo } from './hand';
 import { Button, Choice, Icon, IconButton } from './kit';
 import { engine, prefer, prefs } from './state';
+import { unit } from './stage';
 import './sorter.css';
 
 const NAMES = each(() => ({ rank: t('按点数'), type: t('按牌型'), suit: t('按花色') }));
 const ways = (): [Way, string][] => [['rank', NAMES.rank], ['type', NAMES.type], ['suit', NAMES.suit]];
 const TASTES = each(() => [t('均衡'), t('手数少'), t('单张少'), t('炸弹不拆'), t('同花顺')]);
 
-/** What the cards were just arranged by, and, until the panel has been seen once, how to come to it. */
-export const tellWay = () => NAMES[prefs.peek().arrange] + (prefs.peek().found ? '' : t('。按住“理”，还能挑'));
+/** What the cards were just arranged by. */
+export const tellWay = () => NAMES[prefs.peek().arrange];
 
 export function openSorter() {
   play('tap');
   sorting.value = !sorting.peek();
-  if (sorting.peek() && !prefs.peek().found) prefer({ found: true });
 }
 
 /** How many plays a hand takes, and how many of them are single cards. */
@@ -79,9 +80,14 @@ export function HandChoices() {
   );
 }
 
-/** Lies above the hand. `bottom` is its distance from the lower edge. */
-export function Sorter({ bottom, level }: { bottom: string; level: number }) {
+/** Lies above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile; where there is no room for that, above the hand at `hand`. */
+export function Sorter({ buttons, hand, level }: { buttons: number; hand: number; level: number }) {
+  const top = Math.round(buttons >= 166 * Math.max(1, unit()) ? buttons : hand);
   const p = prefs.value;
+  const body = useRef<HTMLDivElement>(null);
+  const more = useSignal(false);
+  const look = () => void (more.value = body.current!.scrollHeight - body.current!.scrollTop - body.current!.clientHeight > 4);
+  useEffect(look);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('.shade')) return;
@@ -94,7 +100,7 @@ export function Sorter({ bottom, level }: { bottom: string; level: number }) {
   // the next time one sits down it is closed
   useEffect(() => () => void (sorting.value = false), []);
   return (
-    <section class="sorter" role="dialog" aria-label={t('理牌')} style={{ bottom, maxHeight: `calc(100% - ${bottom} - 6px - var(--top))` }}>
+    <section class={`sorter ${top < 262 * Math.max(1, unit()) ? 'low' : ''}`} role="dialog" aria-label={t('理牌')} style={{ bottom: `calc(100% - ${top}px)`, maxHeight: `calc(${top - 4}px - var(--top))` }}>
       <header>
         <div class="options ways-to" role="radiogroup" aria-label={t('理牌')}>
           {ways().map(([way, name]) => <button type="button" role="radio" aria-checked={p.arrange === way} class={p.arrange === way ? 'on' : ''} onClick={() => habit({ arrange: way })}>{name}</button>)}
@@ -102,7 +108,7 @@ export function Sorter({ bottom, level }: { bottom: string; level: number }) {
         <IconButton name="undo" label={t('退一步')} disabled={!canUndo.value} onClick={undo} />
         <IconButton name="close" label={t('关闭')} onClick={() => (sorting.value = false)} />
       </header>
-      <div class="body">
+      <div ref={body} class={`body ${more.value ? 'more' : ''}`} onScroll={look}>
         {p.arrange === 'type' && columns.value.length > 0 && <Tastes level={level} />}
         <div class="habits"><Common /></div>
         <p class="fine">{t('按住一张牌，可以拖到别处，或者拖进一组。')}</p>
