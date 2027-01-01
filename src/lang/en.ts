@@ -153,7 +153,8 @@ export const en: Words = {
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '说话': 'Voices', '不说': 'Off', '少说点': 'Few', '有说有笑': 'Chatty', '周围的声音': 'Ambience', '背景音乐': 'Music',
   '机器人出牌': 'Robot speed', '慢': 'Slow', '快': 'Fast', '要不起时': 'Nothing to play', '自己点': 'Ask me', '自动不出': 'Auto-pass',
   '手牌大小': 'Card size', '大一些': 'Larger', '画面': 'Picture', '省电': 'Battery', '高清': 'Sharp', '简洁': 'Simple', '语言': 'Language',
-  '有新版本，换上': 'Update to the new version', '没有账号，没有广告，什么都不收集。': 'No account, no ads, nothing collected.',
+  '有新版本，换上': 'Update to the new version', '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
+  '开源许可与致谢': 'Licenses and credits', '作品与来源': 'Works and sources',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
 
   // ---- looking back, and typing ----
