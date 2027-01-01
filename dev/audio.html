@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>听声</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 20%, #1c5a50, #0b2b2b) fixed; color: #f3ead3; font: 15px/1.5 'PingFang SC', system-ui, sans-serif; }
+      main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+      h1, h2 { font-family: 'Songti SC', 'Noto Serif SC', serif; margin: 0 0 8px; }
+      h2 { margin-top: 28px; font-size: 19px; color: #dcb56b; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+      button { font: inherit; text-align: left; color: #1d2321; background: #fdf9ee; border: 0; border-radius: 8px; padding: 10px 12px; cursor: pointer; box-shadow: 0 2px 5px #0006; touch-action: manipulation; }
+      button:active { transform: translateY(1px); }
+      button[aria-pressed='true'] { background: #dcb56b; }
+      button small { display: block; color: #1d2321a0; }
+      label { display: grid; grid-template-columns: 60px 1fr 44px; gap: 10px; align-items: center; max-width: 460px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>听声</h1>
+      <p>没有录音，都是现算的，同一个声音每次略有不同。</p>
+      <div id="sliders"></div>
+      <h2>单个</h2><div class="grid" id="sounds"></div>
+      <h2>连起来</h2><div class="grid" id="scenes"></div>
+      <h2>报牌</h2><div class="grid" id="calls"></div>
+    </main>
+    <script type="module">
+      import { callOf, music, play, setVolume, speak, wake } from '../src/audio/index.ts';
+      import { Desk } from '../src/audio/desk.ts';
+      import { phrase, Qin } from '../src/audio/qin.ts';
+      import { make, SOUNDS } from '../src/audio/sounds.ts';
+      import { dice } from '../src/audio/studio.ts';
+
+      const $ = (id) => document.getElementById(id);
+      const button = (where, title, note, act) => {
+        const b = document.createElement('button');
+        b.append(title);
+        b.append(Object.assign(document.createElement('small'), { textContent: note }));
+        b.onclick = () => { wake(); act(b); };
+        $(where).append(b);
+      };
+
+      const level = { 音效: 0.8, 人声: 0.8, 琴: 0.5, 左右: 0 };
+      const mix = () => setVolume(level.音效, level.人声, level.琴);
+      for (const name of Object.keys(level)) {
+        const input = Object.assign(document.createElement('input'), { type: 'range', min: name === '左右' ? -1 : 0, max: 1, step: 0.01 });
+        input.value = level[name];
+        const out = Object.assign(document.createElement('output'), { value: level[name] });
+        input.oninput = () => { out.value = level[name] = +input.value; mix(); };
+        const l = document.createElement('label');
+        l.append(name, input, out);
+        $('sliders').append(l);
+      }
+      mix();
+
+      const NAMES = {
+        deal: '发一张', pick: '拈起', drop: '放回', play: '出一张', 'play-many': '出几张', pass: '不要', straight: '顺子', plate: '钢板', bomb: '炸弹', flush: '同花顺', kings: '四大天王',
+        turn: '轮到你', tick: '读秒', out: '出完', win: '赢一副', lose: '输一副', levelup: '升级', match: '赢全场', tap: '按键', say: '说话', join: '进来', leave: '走了', sort: '理牌',
+      };
+      for (const s of Object.keys(SOUNDS)) button('sounds', NAMES[s], s, () => play(s, { pan: level.左右 }));
+
+      const SCENES = {
+        发牌: ['27 张，每秒 14 张', () => Array.from({ length: 27 }, (_, k) => ['deal', k * 0.07, [0, 0.8, 0, -0.8][k % 4]])],
+        一圈: ['出、压、不要、轮到你', () => [['play', 0, 0.8], ['play', 0.9, 0], ['pass', 1.7, -0.8], ['play-many', 2.6, 0], ['pass', 3.4, 0.8], ['turn', 3.9, 0]]],
+        炸来炸去: ['炸弹、同花顺、四王', () => [['bomb', 0, 0.6], ['flush', 1.5, -0.6], ['kings', 3.4, 0]]],
+        同时: ['六个最响的一起，不该破', () => ['bomb', 'kings', 'flush', 'match', 'win', 'plate'].map((s) => [s, 0, 0])],
+        最后: ['出完、赢、升级', () => [['play', 0, 0], ['out', 0.15, 0], ['win', 1.3, 0], ['levelup', 3.8, 0]]],
+      };
+      for (const [name, [note, list]] of Object.entries(SCENES)) button('scenes', name, note, () => list().forEach(([s, delay, pan]) => play(s, { delay, pan })));
+      let on = false;
+      button('scenes', '琴', '开 / 关', (b) => { music((on = !on)); b.setAttribute('aria-pressed', on); });
+
+      // kind, key, how many cards; the level is the 2
+      for (const [kind, key, n] of [[0, 0, 0], [1, 9, 1], [1, 15, 1], [2, 1, 2], [2, 13, 2], [2, 14, 2], [3, 6, 3], [4, 6, 5], [5, 3, 5], [6, 3, 6], [7, 3, 6], [8, 7, 5], [8, 12, 4], [9, 3, 5], [10, 0, 4]]) {
+        const text = () => callOf({ kind, key, cards: Array(n).fill(0) }, 0);
+        button('calls', text(), '', () => speak(text()));
+      }
+      button('calls', '插话', '打断前面的', () => speak('快点吧，我等得花儿都谢了', { urgent: true }));
+
+      // For measuring: what comes out, faster than real time.
+      const samples = (b) => [0, 1].map((c) => Array.from(b.getChannelData(c)));
+      window.measure = {
+        names: Object.keys(SOUNDS),
+        db: Object.fromEntries(Object.entries(SOUNDS).map(([k, v]) => [k, v.db])),
+        async one(name, seed) { const t = performance.now(); const b = await make(name, seed); return { took: performance.now() - t, rate: b.sampleRate, data: samples(b) }; },
+        async mix(list, seconds) {
+          const ctx = new OfflineAudioContext(2, seconds * 48000, 48000);
+          const desk = new Desk(ctx);
+          for (const [name, at, gain = 1] of list) desk.start(await make(name, 1), at, { gain });
+          return { rate: 48000, data: samples(await ctx.startRendering()) };
+        },
+        async music(seed, seconds) {
+          const ctx = new OfflineAudioContext(2, seconds * 48000, 48000);
+          const desk = new Desk(ctx);
+          desk.music.gain.value = 1;
+          const qin = new Qin(() => desk);
+          const r = dice(seed);
+          for (let at = 0.1; at < seconds - 6; ) { const { notes, rest } = phrase(r); await qin.perform(desk, notes, at); at += rest; }
+          return { rate: 48000, data: samples(await ctx.startRendering()) };
+        },
+      };
+    </script>
+  </body>
+</html>
