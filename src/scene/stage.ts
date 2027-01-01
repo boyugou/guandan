@@ -97,7 +97,7 @@ const LEFT = { after: 45, every: 1 / 10 };
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
 /** How low the biggest bomb lies in the picture, how high it may be there, and how much it leans towards whoever looks. */
-const PRIZE = { y: 0.875, high: 0.21, lean: 0.85 };
+const PRIZE = { y: 0.88, high: 0.195, lean: 0.85 };
 
 export class Stage {
   readonly canvas = document.createElement('canvas');
