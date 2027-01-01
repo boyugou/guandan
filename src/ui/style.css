@@ -275,6 +275,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 /* ---- talking ---- */
 .room > header:has(.mic) { overflow: visible; z-index: 5; }
 .room:not(.real):has(.mic) .seat.at2 { translate: 0 calc(20px * var(--u)); }
+.sheet.instead { width: calc(340px * var(--u)); } .instead .body { display: grid; gap: calc(10px * var(--u)); } .instead p { line-height: 1.5; }
 .together > p { line-height: 1.5; }
 .mic { position: relative; display: flex; } .mic .icon-button { position: relative; } .mic.on .icon-button, .live .tools .mic.on .icon-button, .room .mic.on .icon-button { background: #d6452b; color: #fff6e4; border-radius: 50%; }
 .mic .icon-button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 #ffd76e; transition: box-shadow .15s; pointer-events: none; } .mic.loud .icon-button::after { box-shadow: 0 0 0 calc(3px * var(--u)) #ffd76e; }

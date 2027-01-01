@@ -61,6 +61,7 @@ export const en: Words = {
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
   // ---- at home ----
+  '上回那场还没打完': 'Your last match isn’t finished', '开了新的，上回那场就没了。': 'A new match takes its place.', '开新的': 'Start a new one',
   '接着上回打': 'Continue', '和机器人打': 'Play the robots', '开房间，和朋友打': 'Play with friends', '挑对手，改规矩': 'Opponents and rules',
   '机器人的本事没取到，先由简单的机器人陪你打': 'The clever robots couldn’t be loaded. Simple ones will play for now', '机器人在路上 {n}%': 'Robots on their way, {n}%',
   '朋友开好了房间，就等你': 'Your friend’s table is ready and waiting', '进房间': 'Join',
@@ -149,7 +150,7 @@ export const en: Words = {
   '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Look back at the last trick only', '出过的牌不能翻看': 'No looking back at played cards',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
-  '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '轮到你出牌了': 'Your turn to play',
+  '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
   '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
