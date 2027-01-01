@@ -1,7 +1,8 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { music, setVolume, wake } from '../audio';
 import { Table } from './game';
 import { Landing } from './home';
+import { live, LiveTable, places } from './live';
 import { Button } from './kit';
 import { BACK, Place } from './place';
 import { Room } from './room';
@@ -45,10 +46,46 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f));
   }, []);
   void voice;
+  const host = useRef<HTMLDivElement>(null);
+  const { flat, place, big } = prefs.value;
+  useEffect(() => {
+    if (flat) return void (live.value = false);
+    let gone = false;
+    live.value = null;
+    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place)).then(
+      (made) => {
+        if (gone) return made.close();
+        made.onplace = (at) => (places.value = at);
+        made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        live.value = made;
+      },
+      (e) => {
+        console.warn(e);
+        live.value = false;
+      },
+    );
+    return () => {
+      gone = true;
+      if (live.peek()) (live.peek() as { close(): void }).close();
+    };
+  }, [flat]);
+  const on = live.value;
+  const view = !s ? 'home' : scene?.look ? 'table' : 'room';
+  useEffect(() => {
+    if (!on) return;
+    const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
+    on.turned = turned;
+    on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
+  }, [on, w, h, turned]);
+  useEffect(() => void (on && on.setView(view)), [on, view]);
+  useEffect(() => void (on && on.enter(place)), [on, place]);
+  useEffect(() => void (on && (on.big = big)), [on, big]);
+  useEffect(() => void (on && scene && !scene.look && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene]);
   return (
     <div id="stage" class={turned ? 'turned' : ''} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
-      <Place home={!s} />
-      {!s ? <Landing /> : scene?.look ? <Table scene={scene} /> : scene ? <Room scene={scene} /> : <main class="home" />}
+      <div class="ground" ref={host} />
+      {on === false && <Place home={!s} />}
+      {!s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && <Line />}
       {sheet.value && <Settings />}
     </div>

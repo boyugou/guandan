@@ -32,6 +32,7 @@ export function Settings() {
         <Choice label="声音" value={p.sound} options={[[0, '关'], [0.4, '轻'], [0.8, '正常']]} onChange={(sound) => prefer({ sound })} />
         <Choice label="说话" value={p.voice} options={[[0, '不说'], [1, '只报剩几张'], [2, '每手都喊']]} onChange={(voice) => prefer({ voice })} />
         <Choice label="琴声" value={p.music} options={[[false, '关'], [true, '开']]} onChange={(music) => prefer({ music })} />
+        <Choice label="机器人出牌" value={p.tempo} options={[[1.7, '慢'], [1, '正常'], [0.45, '快']]} onChange={(tempo) => prefer({ tempo })} />
         <Choice label="要不起时" value={p.skip} options={[[false, '自己点'], [true, '自动不出']]} onChange={(skip) => prefer({ skip })} />
         <Choice label="手牌" value={p.big} options={[[false, '正常'], [true, '大一些']]} onChange={(big) => prefer({ big })} />
       </div>

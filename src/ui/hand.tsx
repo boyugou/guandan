@@ -107,6 +107,32 @@ export function measure(w: number, h: number, big: boolean, cols: number, talles
 }
 
 const lastTap = { id: -1, at: 0 };
+/** A card was touched: it is chosen or not any more, and a combination as a whole. `one` allows only a single card. */
+export function touch(id: Id, one: boolean) {
+  const column = columns.peek().find((c) => c.ids.includes(id));
+  if (!column) return;
+  const sel = chosen.peek();
+  const next = new Set(sel);
+  const now = performance.now();
+  const twice = lastTap.id === id && now - lastTap.at < 350;
+  Object.assign(lastTap, { id, at: now });
+  if (one) {
+    next.clear();
+    if (!sel.has(id)) next.add(id);
+  } else if (twice && !column.whole) column.ids.forEach((i) => next.add(i));
+  else if (column.whole && !column.ids.some((i) => sel.has(i))) column.ids.forEach((i) => next.add(i));
+  else if (next.has(id)) next.delete(id);
+  else next.add(id);
+  chosen.value = next;
+  play(next.has(id) ? 'pick' : 'drop');
+}
+/** A finger went over several. */
+export function sweepOver(ids: Id[], on: boolean) {
+  const next = new Set(chosen.peek());
+  for (const id of ids) if (on) next.add(id); else next.delete(id);
+  chosen.value = next;
+  play(on ? 'pick' : 'drop');
+}
 
 export function Hand({ give, level, width, dealt }: { give?: Card[]; level: number; width: number; dealt: boolean }) {
   const cols = columns.value;
@@ -122,23 +148,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
     const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]');
     return el ? Number(el.dataset.id) : null;
   };
-  const tap = (id: Id) => {
-    const column = cols.find((c) => c.ids.includes(id));
-    if (!column) return;
-    const next = new Set(sel);
-    const now = performance.now();
-    const twice = lastTap.id === id && now - lastTap.at < 350;
-    Object.assign(lastTap, { id, at: now });
-    if (twice && !column.whole) column.ids.forEach((i) => next.add(i));
-    else if (column.whole && !column.ids.some((i) => sel.has(i)) && !give) column.ids.forEach((i) => next.add(i));
-    else if (next.has(id)) next.delete(id);
-    else {
-      if (give) next.clear();
-      next.add(id);
-    }
-    chosen.value = next;
-    play(next.has(id) ? 'pick' : 'drop');
-  };
+  const tap = (id: Id) => touch(id, !!give);
   const down = (e: PointerEvent) => {
     if (e.button) return;
     const id = idAt(e.clientX, e.clientY);
@@ -162,10 +172,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
       swept.value = new Set();
       if (!s || e.type === 'pointercancel') return;
       if (s.ids.size === 1) return tapRef.current([...s.ids][0]);
-      const next = new Set(chosen.peek());
-      for (const id of s.ids) if (s.on) next.add(id); else next.delete(id);
-      chosen.value = next;
-      play(s.on ? 'pick' : 'drop');
+      sweepOver([...s.ids], s.on);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);

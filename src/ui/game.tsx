@@ -85,7 +85,7 @@ function Spot({ look, seat }: { look: Look; seat: Seat }) {
   );
 }
 
-function Levels({ look }: { look: Look }) {
+export function Levels({ look }: { look: Look }) {
   const us = team(look.me);
   const side = (t: 0 | 1, name: string) => (
     <div class={`side ${look.banker === t ? 'banker' : ''}`}>
@@ -102,7 +102,7 @@ function Levels({ look }: { look: Look }) {
   );
 }
 
-function Counter({ look }: { look: Look }) {
+export function Counter({ look }: { look: Look }) {
   const order = [14, 13, look.level, ...[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((r) => r !== look.level)];
   return (
     <div class="counter" aria-label="外面还有的牌">
@@ -138,7 +138,7 @@ function Tribute({ scene, look }: { scene: Scene; look: Look }) {
   );
 }
 
-function Blast() {
+export function Blast() {
   const b = blast.value;
   useEffect(() => {
     if (!b) return;
@@ -150,7 +150,7 @@ function Blast() {
   return <div key={b.key} class={`blast at${b.at} ${size}`} aria-hidden="true"><i /><b>{nameOf(b.move)}</b></div>;
 }
 
-function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () => void }) {
+export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () => void }) {
   const done = look.leads.length - (look.last ? 1 : 0);
   const at = useSignal(Math.max(0, done - 1));
   const n = Math.min(at.value, look.leads.length - 1);
@@ -173,7 +173,7 @@ function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () 
   );
 }
 
-function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
+export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
   const r = look.result!;
   const us = team(look.me);
   const won = r.team === us;
@@ -217,7 +217,7 @@ function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: L
   );
 }
 
-function Talk({ onSay, onClose }: { onSay: (n: number) => void; onClose: () => void }) {
+export function Talk({ onSay, onClose }: { onSay: (n: number) => void; onClose: () => void }) {
   useEffect(() => {
     const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
     addEventListener('pointerdown', away);
@@ -231,13 +231,13 @@ function Talk({ onSay, onClose }: { onSay: (n: number) => void; onClose: () => v
   );
 }
 
-export function Table({ scene }: { scene: Scene }) {
+/** What one can do now, and doing it: the same for both pictures of the table. */
+export function useTurn(scene: Scene) {
   const look = scene.look!;
-  const { link, door } = session.value!;
+  const { link } = session.value!;
   const before = useRef<Scene | null>(null);
   const hints = useRef<{ moves: Move[]; turn: number; at: number } | null>(null);
   const asking = useSignal<Move[] | null>(null);
-  const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const hidden = useSignal(false);
   const note = useSignal<string | null>(null);
   const sent = useSignal(-1);
@@ -348,6 +348,13 @@ export function Table({ scene }: { scene: Scene }) {
     return () => removeEventListener('keydown', key);
   }, []);
 
+  return { look, link, cards, readings, asking, hidden, note, auto, giving, acting, send, playChosen, pass, hint };
+}
+
+export function Table({ scene }: { scene: Scene }) {
+  const { look, link, cards, readings, asking, hidden, note, auto, giving, acting, send, playChosen, pass, hint } = useTurn(scene);
+  const { door } = session.value!;
+  const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const seats = [0, 1, 2, 3].map((i) => ((look.me + i) % 4) as Seat);
   const width = stage.value.w - 24;

@@ -1,0 +1,103 @@
+// What one can do: turned wooden discs with one carved character each, like the men of Chinese chess.
+
+import * as THREE from 'three';
+import { shaded } from './light';
+
+export type DiscId = 'play' | 'pass' | 'hint' | 'sort' | 'group' | 'talk';
+
+const TURNED = [[0, 0.5], [0.8, 0.5], [0.845, 0.475], [0.9, 0.44], [0.96, 0.34], [1, 0.12], [1, -0.12], [0.96, -0.34], [0.86, -0.46], [0, -0.5]];
+
+function grain(text: string, ink: string, wood: [string, string]): [THREE.Texture, THREE.Texture] {
+  const n = 384;
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    return c;
+  };
+  const [color, height] = [make(), make()];
+  const g = color.getContext('2d')!;
+  const k = height.getContext('2d')!;
+  const ground = g.createLinearGradient(0, 0, n, n);
+  ground.addColorStop(0, wood[0]);
+  ground.addColorStop(1, wood[1]);
+  g.fillStyle = ground;
+  g.fillRect(0, 0, n, n);
+  k.fillStyle = '#808080';
+  k.fillRect(0, 0, n, n);
+  // year rings, cut lengthwise
+  for (let i = 0; i < 90; i++) {
+    const y = (i / 90) * n * 1.3 - n * 0.15 + Math.sin(i * 7.3) * 3;
+    for (const [q, a] of [[g, 0.05 + 0.09 * Math.abs(Math.sin(i * 3.7))], [k, 0.1]] as const) {
+      q.strokeStyle = `rgba(52,24,8,${a})`;
+      q.lineWidth = 0.8 + 1.6 * Math.abs(Math.sin(i * 1.9));
+      q.beginPath();
+      for (let x = 0; x <= n; x += 16) q.lineTo(x, y + 9 * Math.sin(x / 95 + i * 0.05) + 15 * Math.exp(-(((x - n * 0.62) / 60) ** 2)) * Math.sin(i * 0.35));
+      q.stroke();
+    }
+  }
+  for (const [q, style, line] of [[g, ink, 9], [k, '#1c1c1c', 11]] as const) {
+    q.strokeStyle = q.fillStyle = style;
+    q.lineWidth = line;
+    q.beginPath();
+    q.arc(n / 2, n / 2, n * 0.365, 0, 7);
+    q.stroke();
+    q.textAlign = 'center';
+    q.textBaseline = 'alphabetic';
+    q.font = `${n * 0.5}px "GD Display"`;
+    const m = q.measureText(text);
+    q.fillText(text, n / 2, n / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  }
+  const map = new THREE.CanvasTexture(color);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(height);
+  return [map, bump];
+}
+
+export class Disc {
+  readonly mesh: THREE.Mesh;
+  /** Where its middle is on the page and how large it is, in px. */
+  readonly seen = { x: 0, y: 0, r: 0 };
+  shown = false;
+  ready = true;
+  held = false;
+  over = false;
+  private size = 0;
+  private press = 0;
+  private ink: string;
+
+  constructor(readonly id: DiscId, private text: string, readonly strong: boolean) {
+    const g = new THREE.LatheGeometry(TURNED.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 64);
+    // the character lies on the top: projected from above
+    const [p, uv] = [g.getAttribute('position'), g.getAttribute('uv')];
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.5 + 0.5, -p.getZ(i) * 0.5 + 0.5);
+    g.rotateX(Math.PI / 2);
+    this.ink = strong ? '#f8eeda' : id === 'pass' ? '#1d3a33' : '#8c2014';
+    this.mesh = new THREE.Mesh(g, shaded(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.28 })));
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.say(text);
+  }
+  say(text: string) {
+    const m = this.mesh.material as THREE.MeshPhysicalMaterial;
+    m.map?.dispose();
+    m.bumpMap?.dispose();
+    [m.map, m.bumpMap] = grain(text, this.ink, this.strong ? ['#c33422', '#96200f'] : ['#dcae74', '#b67c42']);
+    m.bumpScale = 3.2;
+    m.needsUpdate = true;
+    this.text = text;
+  }
+  get word() {
+    return this.text;
+  }
+  step(dt: number, size: number) {
+    const k = 1 - Math.exp(-dt * 14);
+    this.size += ((this.shown ? 1 : 0) - this.size) * k;
+    this.press += ((this.held ? 1 : this.over ? -0.35 : 0) - this.press) * (1 - Math.exp(-dt * 26));
+    this.mesh.visible = this.size > 0.02;
+    this.mesh.scale.setScalar(size * this.size * (1 - 0.07 * Math.max(0, this.press)));
+    const m = this.mesh.material as THREE.MeshPhysicalMaterial;
+    const c = this.ready ? 1 : 0.5;
+    m.color.lerp(new THREE.Color(c, c, c), k);
+    return this.press;
+  }
+}

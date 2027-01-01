@@ -1,0 +1,711 @@
+// The whole picture: where the camera stands, where the cards lie, who sits where, and what a finger touches.
+
+import * as THREE from 'three';
+import type { Column } from '../ui/hand';
+import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
+import type { Scene } from '../table/protocol';
+import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
+import { Disc, type DiscId } from './discs';
+import { Egg, TALL, type Mood } from './eggs';
+import { faces } from './faces';
+import { leaves } from './light';
+import { loadEggs, World } from './world';
+
+export type View = 'home' | 'room' | 'table';
+interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number }
+/** `side` is what must be seen left and right, as a share of the distance. */
+const SHOTS: Record<View, Shot> = {
+  home: { at: [3, 15, 43], to: [3.5, 5.2, -6], fov: 30, side: 0.4 },
+  room: { at: [0, 30, 46], to: [0, 1, -5], fov: 34, side: 0.58 },
+  table: { at: [0, 33, 43], to: [0, 0.5, -4], fov: 34, side: 0.56 },
+};
+/** Right, opposite, left: as the turn goes round. */
+const SEATS: Record<number, [number, number]> = { 1: [25, -6.5], 2: [0, -22], 3: [-25, -6.5] };
+const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.2, -4.4, -0.1], 2: [0, -11.2, 0.02], 3: [-13.2, -4.4, 0.1] };
+const SIZE = 1.62;
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+const Y = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1);
+const X = new THREE.Vector3(1, 0, 0);
+const turn = (axis: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(axis, a);
+/** Always the same little disorder for the same thing. */
+const noise = (n: number) => {
+  const x = Math.sin(n * 127.1) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+};
+const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
+
+/** Played cards the way one reads them: what counts first, wild cards last. */
+export function spread(m: Move, level: number): Type[] {
+  const wild = level * 4 + 1;
+  const low = [Kind.Straight, Kind.StraightFlush, Kind.Tube, Kind.Plate].includes(m.kind) && m.key === 0;
+  const rank = (c: Type) => (c >= 52 ? c : low && c >> 2 === 12 ? -1 : c >> 2);
+  const n = (c: Type) => m.cards.filter((x) => x >> 2 === c >> 2 && x !== wild).length;
+  return [...m.cards].sort((a, b) => +(a === wild) - +(b === wild) || (m.kind === Kind.FullHouse ? n(b) - n(a) : 0) || rank(a) - rank(b) || a - b);
+}
+
+export interface Touches {
+  tap(id: number): void;
+  /** A finger went over several cards. */
+  sweep(ids: number[], on: boolean): void;
+  /** A card was thrown onto the table. */
+  flick(id: number): void;
+  disc(id: DiscId): void;
+  menu(cell: number): void;
+  egg(at: number): void;
+  /** Nothing was hit. */
+  miss(): void;
+  landed(strength: number, pan: number): void;
+}
+
+export class Stage {
+  readonly canvas = document.createElement('canvas');
+  readonly discs: Record<DiscId, Disc>;
+  touches: Partial<Touches> = {};
+  /** Called when things have moved on the page: where the heads of the eggs are and so on. */
+  onplace: (at: Places) => void = () => {};
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(34, 2, 1, 400);
+  /** Where the camera stands but for its swaying: the hand is held before this one. */
+  private base = new THREE.PerspectiveCamera(34, 2, 1, 400);
+  private world: World;
+  private deck!: Deck;
+  private eggs: Egg[] = [];
+  private size = { w: 1, h: 1 };
+  private margins = { left: 0, right: 0, bottom: 0 };
+  private view: View = 'home';
+  private shot = { at: new THREE.Vector3(), to: new THREE.Vector3(), fov: 34 };
+  private sway = new THREE.Vector2();
+  private swayTo = new THREE.Vector2();
+  private shake = 0;
+  private last = 0;
+  private clock = 0;
+  private hand = new Map<number, Card>();
+  private orphans: Card[] = [];
+  private columns: Column[] = [];
+  private chosen: ReadonlySet<number> = new Set();
+  private swept = new Set<number>();
+  private over: number | null = null;
+  private menu: { cell: number; card: Card }[] = [];
+  private titles: Card[] = [];
+  private spots = new Map<number, { i: number; cards: Card[] }>();
+  private fans = new Map<number, Card[]>();
+  private pile: Card[] = [];
+  private gifts: Card[] = [];
+  private shown: Scene | null = null;
+  private ray = new THREE.Raycaster();
+  still = false;
+
+  private constructor() {
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.canvas.className = 'world';
+    this.world = new World(this.renderer, this.scene, 2048);
+    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
+    for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
+  }
+
+  static async open(host: HTMLElement, place: string): Promise<Stage> {
+    await document.fonts.load('80px "GD Display"', '出过帮理组聊');
+    const s = new Stage();
+    const [picture, eggs] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, innerHeight < 500 && devicePixelRatio < 3 ? 2560 : 3840)), loadEggs(), s.world.enter(place, s.scene)]);
+    s.deck = new Deck(picture);
+    s.scene.add(s.deck.mesh);
+    for (const i of [0, 1, 2, 3]) {
+      const egg = new Egg(eggs);
+      egg.wear([0, 2, 4, 6][i]);
+      s.eggs.push(egg);
+      s.scene.add(egg.root);
+    }
+    host.prepend(s.canvas);
+    s.listen();
+    s.look(true);
+    s.seat();
+    s.renderer.setAnimationLoop((t) => s.frame(t));
+    return s;
+  }
+  close() {
+    this.renderer.setAnimationLoop(null);
+    this.renderer.dispose();
+    this.canvas.remove();
+    this.gone.abort();
+  }
+  private gone = new AbortController();
+
+  async enter(place: string) {
+    await this.world.enter(place, this.scene);
+  }
+
+  // ---- size and camera ----
+
+  resize(w: number, h: number, margins: Stage['margins']) {
+    this.size = { w, h };
+    this.margins = margins;
+    const most = Math.min(devicePixelRatio, w * h > 700_000 ? 2 : 2.5);
+    this.renderer.setPixelRatio(Math.min(most, Math.sqrt(6.5e6 / (w * h))));
+    this.renderer.setSize(w, h, false);
+    Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
+    this.look(true);
+  }
+  setView(view: View) {
+    if (view === this.view) return;
+    this.view = view;
+    this.seat();
+    if (view !== 'table') this.sweepTable();
+  }
+  private target() {
+    const s = SHOTS[this.view];
+    const aspect = this.size.w / this.size.h;
+    return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
+  }
+  private look(now: boolean, dt = 0) {
+    const t = this.target();
+    const k = now ? 1 : 1 - Math.exp(-dt * 2.6);
+    this.shot.at.lerp(new THREE.Vector3(...t.at), k);
+    this.shot.to.lerp(new THREE.Vector3(...t.to), k);
+    this.shot.fov += (t.fov - this.shot.fov) * k;
+    for (const c of [this.base, this.camera]) {
+      c.fov = this.shot.fov;
+      c.aspect = this.size.w / this.size.h;
+      c.position.copy(this.shot.at);
+      c.lookAt(this.shot.to);
+      c.updateProjectionMatrix();
+    }
+    this.base.updateMatrixWorld();
+    if (!this.still) {
+      this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
+      this.camera.position.x += this.sway.x * 1.7 + Math.sin(this.clock * 0.31) * 0.22;
+      this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
+      this.camera.lookAt(this.shot.to);
+      if (this.shake > 0.01) {
+        this.camera.position.x += Math.sin(this.clock * 83) * this.shake * 0.5;
+        this.camera.position.y += Math.sin(this.clock * 97 + 1) * this.shake * 0.7;
+        this.camera.rotateZ(Math.sin(this.clock * 71) * this.shake * 0.007);
+      }
+    }
+    this.camera.updateMatrixWorld();
+  }
+
+  private frame(ms: number) {
+    const dt = Math.min(0.05, (ms - this.last) / 1000 || 0.016);
+    this.last = ms;
+    this.clock += dt;
+    if (!this.still) leaves.uWind.value.z = this.clock;
+    this.shake *= Math.exp(-dt * 9);
+    this.look(false, dt);
+    this.layHand();
+    this.deck.step(dt);
+    for (const e of this.eggs) e.step(dt, this.clock);
+    this.world.step(dt);
+    this.layDiscs(dt);
+    this.renderer.toneMapping = this.world.tone;
+    this.renderer.toneMappingExposure = this.world.exposure;
+    this.renderer.render(this.scene, this.camera);
+    this.tell();
+  }
+
+  // ---- where things are ----
+
+  /** From the space of the camera, in cm, into the world. */
+  private held(x: number, y: number, z: number, q: THREE.Quaternion, size = 1): Pose {
+    const p = pose(x, y, z, q.clone(), size);
+    p.at.applyMatrix4(this.base.matrixWorld);
+    p.turn.premultiply(this.base.quaternion);
+    return p;
+  }
+  private frame_ = (far: number) => {
+    const high = Math.tan(THREE.MathUtils.degToRad(this.base.fov / 2)) * far;
+    return { high, wide: high * this.base.aspect, px: this.size.h / (2 * high) };
+  };
+  big = false;
+
+  private layHand() {
+    const far = this.big ? 24 : 27.5;
+    const { high, wide, px } = this.frame_(far);
+    const left = -wide + this.margins.left / px + 0.7;
+    const right = wide - this.margins.right / px - 0.7;
+    if (this.view === 'home' && this.menu.length) {
+      const n = this.menu.length;
+      const step = Math.min(5.1, (right - left - W) / Math.max(1, n - 1));
+      this.menu.forEach(({ cell, card }, i) => {
+        const x = (i - (n - 1) / 2) * step;
+        const a = -x * 0.021;
+        const up = this.over === -cell ? 1.5 : 0;
+        card.to(this.held(x + Math.sin(-a) * up, -high + 2.05 - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
+      });
+      return;
+    }
+    const cols = this.columns;
+    const n = cols.reduce((a, c) => a + c.ids.length, 0);
+    if (!n) return;
+    const whole = cols.some((c) => c.whole);
+    const room = right - left - W;
+    const gap = whole ? 0.75 : 0.28;
+    const fit = (ids: number, groups: number) => Math.min(whole ? 1.5 : 2.3, (room - gap * (groups - 1)) / Math.max(1, ids - 1));
+    // two rows where one would leave too little of each card for a finger
+    let rows = [cols];
+    if (fit(n, cols.length) * px < 22.5) {
+      let [at, sum] = [0, 0];
+      while (at < cols.length - 1 && sum + cols[at].ids.length / 2 < n / 2) sum += cols[at++].ids.length;
+      rows = [cols.slice(0, at), cols.slice(at)];
+    }
+    const low = -high + this.margins.bottom / px;
+    let order = 0;
+    rows.forEach((row, r) => {
+      const count = row.reduce((a, c) => a + c.ids.length, 0);
+      const step = fit(count, row.length);
+      const span = step * (count - 1) + gap * (row.length - 1);
+      const back = rows.length > 1 && r === 0;
+      const seen = rows.length === 1 ? 5.3 : back ? 7.1 : 3.9;
+      let x = (left + right) / 2 - span / 2;
+      for (const c of row) {
+        const raised = c.ids.every((id) => this.chosen.has(id));
+        for (const id of c.ids) {
+          const card = this.hand.get(id);
+          const at = x - (left + right) / 2;
+          const a = -at * 0.0135;
+          const on = this.chosen.has(id);
+          const up = (on ? (rows.length > 1 ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0) + (this.over === id || this.swept.has(id) ? 0.5 : 0);
+          if (card) {
+            const p = this.held(x + Math.sin(-a) * up, low + seen - H / 2 - at * at * 0.0067 + up * Math.cos(a), -far + order * 0.062 - (back ? 0.4 : 0), turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)));
+            if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn);
+            else card.to(p);
+            card.glowTo = on ? 1 : 0;
+          }
+          order++;
+          x += step;
+        }
+        x += gap;
+      }
+    });
+    this.top = low + (rows.length > 1 ? 7.1 : 5.3);
+  }
+  /** The upper edge of the hand, in the space of the camera. */
+  private top = 0;
+
+  private layDiscs(dt: number) {
+    const far = 25;
+    const { wide, px } = this.frame_(far);
+    const r = Math.max(23 / px, 1.22);
+    const edgeL = -wide + this.margins.left / px;
+    const edgeR = wide - this.margins.right / px;
+    // above the ends of the fan, where it hangs lower
+    const line = (this.top * far) / (this.big ? 24 : 27.5) + r * 0.72;
+    const { play, pass, hint, sort, group, talk } = this.discs;
+    const put = (d: Disc, x: number, y: number, size: number) => {
+      const press = d.step(dt, size);
+      d.mesh.position.set(x, y, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
+      d.mesh.quaternion.copy(this.camera.quaternion).multiply(turn(X, -0.3)).multiply(turn(Y, x > 0 ? -0.16 : 0.16));
+      const p = d.mesh.position.clone().project(this.camera);
+      Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
+    };
+    const g = r * 2.16;
+    put(play, edgeR - r * 1.55, line + r * 0.2, r * 1.32);
+    put(pass, edgeR - r * 1.55 - g * 1.2, line + r * 0.02, r);
+    put(hint, edgeR - r * 1.55 - g * 2.2, line + r * 0.16, r);
+    put(sort, edgeL + r * 1.15, line, r * 0.9);
+    put(group, edgeL + r * 1.15 + g * 0.95, line, r * 0.9);
+    put(talk, edgeL + r * 1.15, line + g * 0.95, r * 0.72);
+  }
+
+  private seat() {
+    const home = this.view === 'home';
+    const at: [number, number][] = home ? [[-15.5, 3.5], [14.5, -9], [-3, -14], [-21, -8]] : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
+    this.eggs.forEach((e, i) => {
+      e.sit(...at[i], home ? 1.75 : SIZE);
+      e.root.visible = home ? i < 4 : this.view === 'room' ? true : i > 0;
+      if (home) e.mood = 'calm';
+    });
+    if (this.view === 'room') this.eggs[0].sit(0, 9.5, SIZE);
+    for (const c of this.titles) c.fade = 0.3;
+    this.titles = [];
+    if (home) {
+      for (const [i, cell] of CELL.title.entries()) {
+        const c = this.deck.add(cell, pose(i * 12 - 9, 30, -5));
+        c.fly(pose([-6.6, 4.9][i], H * 0.98 - 0.25, [-4.6, -6.6][i], turn(Y, [0.2, -0.13][i]).multiply(turn(X, -0.2)).multiply(turn(Z, [0.05, -0.045][i])), 2), { seconds: 0.6, wait: 0.15 + i * 0.16, arc: 3, hard: true, landed: () => this.thump(0.45, 0) });
+        this.titles.push(c);
+      }
+    }
+  }
+
+  // ---- what the page says ----
+
+  /** The cards of the menu are held like a hand. */
+  setMenu(cells: number[]) {
+    for (const m of this.menu) if (!cells.includes(m.cell)) m.card.fade = 0.3;
+    this.menu = cells.map((cell, i) => this.menu.find((m) => m.cell === cell) ?? { cell, card: this.deck.add(cell, this.held(i * 2 - 5, -16, -26, turn(Z, 0.2))) });
+  }
+  /** One of them is thrown on the table. */
+  throwMenu(cell: number) {
+    const m = this.menu.find((x) => x.cell === cell);
+    if (!m) return;
+    this.menu = this.menu.filter((x) => x !== m);
+    m.card.fly(pose(0, 0.1, 6, FLAT.clone().premultiply(turn(Y, 0.1)), 1), { seconds: 0.34, arc: 4, hard: true, landed: () => this.thump(0.5, 0) });
+    m.card.fade = 1.1;
+    for (const x of this.menu) x.card.fade = 0.35;
+    this.menu = [];
+  }
+
+  setHand(columns: Column[], chosen: ReadonlySet<number>, level: number, give?: Type[]) {
+    this.columns = columns;
+    this.chosen = chosen;
+    const now = new Set(columns.flatMap((c) => c.ids));
+    for (const [id, card] of this.hand) {
+      if (now.has(id)) continue;
+      this.hand.delete(id);
+      card.glowTo = 0;
+      this.orphans.push(card);
+    }
+    const fresh = [...now].filter((id) => !this.hand.has(id));
+    fresh.forEach((id, i) => {
+      const t = id >> 1;
+      const many = fresh.length > 5;
+      const c = this.deck.add(t === level * 4 + 1 ? CELL.wild + level : t, many ? this.stack(i) : pose(0, 9, -12, turn(X, -0.6)));
+      c.warm = t < 52 && t >> 2 === level && (t & 3) !== 1 ? 1 : 0;
+      // the way there is found in the next frame
+      c.fly(c.now, { seconds: 0.5, wait: many ? 0.25 + i * 0.034 : 0.1, arc: many ? 7 : 2, spin: many ? 1.4 : 0 });
+      this.hand.set(id, c);
+    });
+    for (const [id, c] of this.hand) c.dimTo = give && !give.includes(id >> 1) ? 1 : 0;
+  }
+  private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
+
+  private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
+    const [x, z, a] = SPOTS[at];
+    const step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
+    const d = new THREE.Vector3((i - (n - 1) / 2) * step, 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
+    return pose(x + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+  }
+  private fan(at: number, n: number, i: number): Pose {
+    const [x, z] = SEATS[at];
+    const way = new THREE.Vector3(-x, 0, -4 - z).normalize();
+    const face = new THREE.Quaternion().setFromUnitVectors(Z, way.clone().negate());
+    const q = turn(Y, Math.atan2(-way.x, -way.z)).multiply(turn(X, 0.24)).multiply(turn(Z, ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / Math.max(1, n))));
+    void face;
+    const size = 0.6;
+    const p = new THREE.Vector3(0, H * size * 0.78, 0).applyQuaternion(q);
+    const foot = new THREE.Vector3(x, 0.35, z).addScaledVector(way, 5.4 + i * 0.07);
+    return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
+  }
+  private setFan(at: number, n: number) {
+    const fan = this.fans.get(at) ?? [];
+    while (fan.length > n) fan.pop()!.fade = 0.2;
+    while (fan.length < n) {
+      const i = fan.length;
+      const c = this.deck.add(CELL.back, this.stack(i));
+      c.fly(c.now, { seconds: 0.45, wait: 0.2 + i * 0.07 + at * 0.03, arc: 5 });
+      fan.push(c);
+    }
+    fan.forEach((c, i) => {
+      const p = this.fan(at, n, i);
+      c.goal.at.copy(p.at);
+      c.goal.turn.copy(p.turn);
+      c.goal.size = p.size;
+    });
+    this.fans.set(at, fan);
+  }
+
+  private discard(cards: Card[]) {
+    for (const c of cards) {
+      const k = this.pile.length + 1;
+      const s = c.cell * 7 + k;
+      c.fly(pose(12.5 + noise(s) * 2.4, 0.05 + (k % 40) * 0.05, -18.5 + noise(s + 2) * 1.6, turn(Y, noise(s + 4) * 1.3).multiply(FLAT).multiply(turn(Y, Math.PI)), 0.86), { seconds: 0.5, wait: Math.abs(noise(s)) * 0.12, arc: 2.5 });
+      c.dimTo = 0;
+      this.pile.push(c);
+    }
+    while (this.pile.length > 34) this.pile.shift()!.fade = 0.2;
+  }
+  private sweepTable() {
+    for (const c of [...this.pile, ...this.gifts, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
+    this.pile = [];
+    this.gifts = [];
+    this.orphans = [];
+    this.spots.clear();
+    this.fans.clear();
+    this.shown = null;
+  }
+
+  /** Sets the eggs on their seats. In the room there is one for oneself as well. */
+  setPeople(seats: { face: number; here: boolean }[], me: number) {
+    seats.forEach((s, i) => {
+      const e = this.eggs[(i - me + 4) % 4];
+      e.wear(s.face % 8);
+      e.end(null);
+      e.mood = s.here ? 'calm' : 'away';
+    });
+  }
+
+  show(scene: Scene) {
+    const look = scene.look!;
+    const before = this.shown?.look ?? null;
+    const fresh = !before || before.round !== look.round || before.me !== look.me;
+    if (fresh) this.sweepTable();
+    this.shown = scene;
+    const rel = (s: number) => (s - look.me + 4) % 4;
+    const over = look.phase >= Phase.RoundOver;
+    const begin = look.leads.at(-1) ?? 0;
+
+    // who is who, and in which mood
+    for (const s of [0, 1, 2, 3]) {
+      const at = rel(s);
+      if (!at) continue;
+      const egg = this.eggs[at];
+      const who = scene.seats[s];
+      egg.wear(who.face % 8);
+      const won = look.result && look.result.team === (s & 1);
+      let mood: Mood = 'calm';
+      if (who.kind === 'person' && !who.here) mood = 'away';
+      else if (over) mood = won ? 'glad' : 'sad';
+      else if (look.current === s) mood = 'think';
+      else if (look.finished.includes(s as 0)) mood = 'glad';
+      egg.mood = mood;
+      egg.end(look.phase === Phase.MatchOver ? (won ? 'gold' : 'cracked') : null);
+      const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
+      const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : [0, 30];
+      egg.eyesOn.set(x, 3, z);
+      if (!over) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
+      else this.setFan(at, 0);
+    }
+
+    // what lies there from earlier tricks goes away
+    for (const [at, spot] of this.spots) if (spot.i < begin && (look.last !== null || look.log.length > begin)) this.discard(spot.cards), this.spots.delete(at);
+
+    // what has been played since
+    const from = fresh ? begin : (before?.log.length ?? 0);
+    look.log.slice(from).forEach(({ p, m }, k) => {
+      const i = from + k;
+      const at = rel(p);
+      const old = this.spots.get(at);
+      if (old) this.discard(old.cards), this.spots.delete(at);
+      if (m.kind === Kind.Pass) {
+        if (at && !fresh) this.eggs[at].shake(1);
+        return;
+      }
+      if (i < begin && look.last === null && i < (look.leads.at(-1) ?? 0) && !fresh && k + 1 < look.log.length - from && false) return;
+      const order = spread(m, look.level);
+      const strong = bomb(m);
+      const cards = order.map((t, n) => {
+        const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
+        let c: Card | undefined;
+        if (!at) {
+          const o = this.orphans.findIndex((x) => x.cell === cell);
+          if (o >= 0) c = this.orphans.splice(o, 1)[0];
+        }
+        c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (n % 5)) : this.held(0, -12, -26, turn(Z, 0)));
+        c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
+        c.glowTo = c.dimTo = 0;
+        const last = n === order.length - 1;
+        c.fly(this.laid(at, order.length, n, i * 13), { seconds: strong ? 0.44 : 0.34, wait: n * (strong ? 0.02 : 0.03), arc: strong ? 11 : 4.5, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at) : undefined });
+        return c;
+      });
+      this.spots.set(at, { i, cards });
+      if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
+    });
+    const old = look.last === null && !over;
+    for (const s of this.spots.values()) for (const c of s.cards) c.dimTo = old ? 0.5 : 0;
+    for (const c of this.orphans) c.fade = 0.2;
+    this.orphans = [];
+
+    // tribute: the cards change hands in the middle of the table
+    const gifts = look.log.length || over ? [] : look.tribute;
+    if (!gifts.length) {
+      for (const c of this.gifts) c.fade = 0.3;
+      this.gifts = [];
+    }
+    gifts.slice(this.gifts.length).forEach((g) => {
+      const [a, b] = [rel(g.from), rel(g.to)];
+      const place = (at: number) => new THREE.Vector3(...(at ? [SEATS[at][0], 0, SEATS[at][1]] : [0, 0, 12]) as [number, number, number]);
+      const mid = place(a).lerp(place(b), 0.5).multiplyScalar(0.55);
+      const c = this.deck.add(g.card === look.level * 4 + 1 ? CELL.wild + look.level : g.card, a ? this.fan(a, 9, 4) : this.held(0, -12, -26, turn(Z, 0)));
+      c.fly(pose(mid.x + (g.back ? 3.4 : -3.4), 0.1 + this.gifts.length * 0.06, mid.z - 3, turn(Y, noise(g.card) * 0.15).multiply(FLAT)), { seconds: 0.55, wait: 0.9 + this.gifts.length * 0.45, arc: 6, hard: true, landed: () => this.thump(0.15, 0) });
+      this.gifts.push(c);
+    });
+
+    // at the end everybody shows what is left
+    if (over && look.rest && !before?.rest) {
+      for (const s of [0, 1, 2, 3]) {
+        const at = rel(s);
+        const spot = this.spots.get(at);
+        if (!look.rest[s].length) continue;
+        if (spot) this.discard(spot.cards);
+        const rest = [...look.rest[s]].sort((x, y) => y - x);
+        const cards = rest.map((t, n) => {
+          const c = this.deck.add(t, at ? this.fan(at, 9, n % 9) : this.held(0, -12, -26, turn(Z, 0)));
+          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 });
+          return c;
+        });
+        this.spots.set(at, { i: look.log.length, cards });
+      }
+    }
+  }
+
+  private land(m: Move, at: number) {
+    const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? 0.95 + (m.cards.length - 4) * 0.25 : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
+    this.thump(strong, [0, 0.6, 0, -0.6][at]);
+  }
+  /** Something came down on the table, and everything on it feels that. */
+  thump(strength: number, pan: number) {
+    if (!this.still) this.shake = Math.min(2.4, this.shake + strength);
+    this.touches.landed?.(strength, pan);
+    if (strength < 0.7) return;
+    this.world.jolt(Math.min(1.4, strength));
+    for (const e of this.eggs) e.hop(0.35 + strength * 0.45 + Math.random() * 0.2);
+    for (const c of [...this.pile, ...this.gifts]) if (!c.flight) c.fly(copyPose(c.goal), { seconds: 0.26 + Math.random() * 0.1, arc: 0.6 + Math.random() * 1.6 * strength });
+  }
+
+  // ---- fingers ----
+
+  /** The page may be turned by a quarter: a phone that is held upright. */
+  turned = false;
+  private local(e: PointerEvent): [number, number] {
+    return this.turned ? [e.clientY, document.documentElement.clientWidth - e.clientX] : [e.clientX, e.clientY];
+  }
+  private aim(x: number, y: number) {
+    this.ray.setFromCamera(new THREE.Vector2((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2), this.camera);
+  }
+  private discAt(x: number, y: number): Disc | null {
+    return Object.values(this.discs).find((d) => d.shown && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
+  }
+  /** The card of the hand or of the menu under a point, the uppermost first. */
+  private cardAt(x: number, y: number): number | null {
+    this.aim(x, y);
+    const all: [number, Card][] = this.view === 'home' ? this.menu.map((m) => [-m.cell, m.card]) : this.columns.flatMap((c) => c.ids.map((id) => [id, this.hand.get(id)!] as [number, Card]));
+    const [o, d, q] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion()];
+    for (let i = all.length - 1; i >= 0; i--) {
+      const [id, c] = all[i];
+      if (!c) continue;
+      q.copy(c.now.turn).invert();
+      o.copy(this.ray.ray.origin).sub(c.now.at).applyQuaternion(q).divideScalar(c.now.size);
+      d.copy(this.ray.ray.direction).applyQuaternion(q);
+      const t = -o.z / d.z;
+      // a raised card does not give up the place where it was
+      if (Math.abs(o.x + d.x * t) < W / 2 && o.y + d.y * t < H / 2 + 0.1 && o.y + d.y * t > -H / 2 - 2) return id;
+    }
+    return null;
+  }
+  private eggAt(x: number, y: number): number | null {
+    this.aim(x, y);
+    const hits = this.eggs.map((e, i) => {
+      const at = e.root.position.clone().add(new THREE.Vector3(0, (TALL / 2) * SIZE, 0));
+      return e.root.visible && this.ray.ray.distanceToPoint(at) < 3.1 * SIZE ? i : -1;
+    });
+    return hits.find((i) => i >= 0) ?? null;
+  }
+  private listen() {
+    const o = { signal: this.gone.signal };
+    let begin: { x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
+    let disc: Disc | null = null;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button || begin || disc) return;
+      const [x, y] = this.local(e);
+      disc = this.discAt(x, y);
+      if (disc) {
+        disc.held = true;
+        return;
+      }
+      const id = this.cardAt(x, y);
+      if (id !== null) {
+        begin = { x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
+        this.over = id;
+        return;
+      }
+      const egg = this.eggAt(x, y);
+      if (egg !== null) this.eggs[egg].hop(0.7), this.touches.egg?.(egg);
+      else this.touches.miss?.();
+    }, o);
+    window.addEventListener('pointermove', (e) => {
+      const [x, y] = this.local(e);
+      if (e.pointerType === 'mouse') this.swayTo.set((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2);
+      if (disc) {
+        disc.held = this.discAt(x, y) === disc;
+        return;
+      }
+      if (!begin) {
+        if (e.pointerType !== 'mouse') return;
+        const on = e.target === this.canvas;
+        const d = on ? this.discAt(x, y) : null;
+        for (const q of Object.values(this.discs)) q.over = q === d;
+        this.over = on && !d ? this.cardAt(x, y) : null;
+        this.canvas.style.cursor = d || this.over !== null ? 'pointer' : '';
+        return;
+      }
+      const [dx, dy] = [x - begin.x, y - begin.y];
+      if (!begin.way && Math.hypot(dx, dy) > 11) begin.way = -dy > Math.abs(dx) * 1.3 ? 'up' : 'along';
+      if (begin.way === 'along' && this.view !== 'home') {
+        const id = this.cardAt(x, y) ?? this.cardAt(x, Math.max(y, begin.y));
+        this.swept.add(begin.id);
+        if (id !== null) this.swept.add(id);
+      }
+    }, o);
+    const up = (e: PointerEvent) => {
+      if (disc) {
+        const d = disc;
+        disc = null;
+        if (d.held && e.type === 'pointerup') this.touches.disc?.(d.id);
+        d.held = false;
+        return;
+      }
+      if (!begin) return;
+      const b = begin;
+      const [, y] = this.local(e);
+      begin = null;
+      const swept = [...this.swept];
+      this.swept.clear();
+      if (e.pointerType !== 'mouse') this.over = null;
+      if (e.type === 'pointercancel') return;
+      if (b.way === 'up' && b.y - y > 38) return this.view === 'home' ? this.touches.menu?.(-b.id) : this.touches.flick?.(b.id);
+      if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
+      if (b.way === 'along' && swept.length > 1) this.touches.sweep?.(swept, b.on);
+      else this.touches.tap?.(b.id);
+    };
+    window.addEventListener('pointerup', up, o);
+    window.addEventListener('pointercancel', up, o);
+    document.addEventListener('visibilitychange', () => (this.last = 0), o);
+  }
+
+  // ---- for what the page writes beside things ----
+
+  private told = '';
+  private tell() {
+    const see = (v: THREE.Vector3): [number, number] => {
+      v.project(this.base);
+      return [Math.round(((v.x + 1) / 2) * this.size.w), Math.round(((1 - v.y) / 2) * this.size.h)];
+    };
+    const eggs = this.eggs.map((e) => {
+      const p = e.root.position;
+      return { head: see(new THREE.Vector3(p.x, TALL * SIZE * 1.06, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
+    });
+    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, SPOTS[i][1])));
+    const { px } = this.frame_(this.big ? 24 : 27.5);
+    const top = Math.round(this.size.h / 2 - this.top * px);
+    const at = { eggs, spots, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const s = JSON.stringify(at);
+    if (s !== this.told) {
+      this.told = s;
+      this.onplace(at as Places);
+    }
+  }
+  /** Where a card of the hand can be touched. For tests and for those who do not see the picture. */
+  cardOn(id: number): [number, number] | null {
+    const c = this.hand.get(id);
+    if (!c) return null;
+    const v = new THREE.Vector3(-W / 2 + 0.55, H / 2 - 0.9, 0).applyQuaternion(c.now.turn).multiplyScalar(c.now.size).add(c.now.at).project(this.camera);
+    return [((v.x + 1) / 2) * this.size.w, ((1 - v.y) / 2) * this.size.h];
+  }
+  get busy() {
+    return [...this.hand.values()].some((c) => c.flight);
+  }
+}
+const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
+
+export interface Places {
+  eggs: { head: [number, number]; foot: [number, number] }[];
+  spots: [number, number][];
+  /** The upper edge of the hand. */
+  top: number;
+  discs: Record<DiscId, [number, number, number]>;
+}
+export type { Look };

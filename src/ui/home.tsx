@@ -1,8 +1,11 @@
 import { useSignal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
+import { play } from '../audio';
 import { cleanName } from '../table/table';
+import { CELL } from '../scene/card';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
+import { live } from './live';
 import { callRobots, canHost, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone } from './state';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
@@ -26,6 +29,24 @@ export function Home() {
     return () => clearTimeout(t);
   }, []);
   const s = saved.value;
+  const stage = live.value;
+  const cells = [CELL.start, ...(s ? [CELL.goOn] : []), ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
+  const key = cells.join();
+  const pick = (cell: number) => {
+    play('pick');
+    if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (stage) stage.throwMenu(cell);
+    const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: room, [CELL.rules]: () => sitAlone(false) }[cell];
+    setTimeout(() => go?.(), stage ? 420 : 0);
+  };
+  const act = useRef(pick);
+  act.current = pick;
+  useEffect(() => {
+    if (!stage) return;
+    stage.setMenu(cells);
+    stage.touches = { menu: (cell) => act.current(cell), egg: () => play('tap') };
+  }, [stage, key]);
+  useEffect(() => () => void (stage && stage.setMenu([])), [stage]);
   const room = async () => {
     try {
       failed.value = false;
@@ -34,6 +55,21 @@ export function Home() {
       failed.value = true;
     }
   };
+  if (stage !== false) {
+    return (
+      <main class="live front">
+        <h1 class="sr">掼蛋</h1>
+        <div class="unseen">
+          {s && <button type="button" onClick={() => pick(CELL.goOn)}>接着上回打</button>}
+          <button type="button" onClick={() => pick(CELL.start)}>和机器人打</button>
+          {canHost() && <button type="button" onClick={() => pick(CELL.room)}>开房间，和朋友打</button>}
+          <button type="button" onClick={() => pick(CELL.rules)}>挑对手，改规矩</button>
+          <button type="button" onClick={() => pick(CELL.settings)}>设置</button>
+        </div>
+        {failed.value && <p class="calls-small">房间没开成。看看 Wi-Fi 和系统里的“本地网络”开关。</p>}
+      </main>
+    );
+  }
   return (
     <main class="home">
       <h1 class="sr">掼蛋</h1>

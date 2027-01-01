@@ -1,0 +1,208 @@
+// A card as a thing: thick, a little bent, and always on its way to where it belongs.
+
+import * as THREE from 'three';
+import { shaded } from './light';
+
+/** In cm. */
+export const W = 5.8;
+export const H = 8.4;
+const THICK = 0.05;
+const ROUND = 0.42;
+export const COLS = 10;
+export const ROWS = 8;
+/** Cells of the picture with all faces: see art/faces. */
+export const CELL = { back: 54, title: [55, 56], start: 57, goOn: 58, room: 59, rules: 60, settings: 61, join: 62, wild: 63 };
+const MOST = 220;
+
+/** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
+function build(): THREE.BufferGeometry {
+  const xs: number[] = [];
+  for (let i = 0; i <= 5; i++) xs.push(-W / 2 + ROUND * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  for (let i = 1; i < 9; i++) xs.push(-W / 2 + ROUND + ((W - 2 * ROUND) * i) / 9);
+  for (let i = 5; i >= 0; i--) xs.push(W / 2 - ROUND * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  const high = (x: number) => {
+    const d = Math.max(0, Math.abs(x) - (W / 2 - ROUND));
+    return H / 2 - ROUND + Math.sqrt(Math.max(0, ROUND * ROUND - d * d));
+  };
+  const [pos, nor, uv, side, index]: number[][] = [[], [], [], [], []];
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, s: number) => {
+    pos.push(x, y, z);
+    nor.push(nx, ny, nz);
+    uv.push(x / W + 0.5, y / H + 0.5);
+    side.push(s);
+    return pos.length / 3 - 1;
+  };
+  for (const s of [0, 1]) {
+    const z = s ? -THICK / 2 : THICK / 2;
+    const at = xs.map((x) => [put(x, -high(x), z, 0, 0, s ? -1 : 1, s), put(x, high(x), z, 0, 0, s ? -1 : 1, s)]);
+    for (let i = 0; i + 1 < at.length; i++) {
+      const [[a, b], [c, d]] = [at[i], at[i + 1]];
+      if (s) index.push(a, b, c, b, d, c);
+      else index.push(a, c, b, b, c, d);
+    }
+  }
+  const ring = [...xs.map((x) => [x, high(x)]), ...[...xs].reverse().map((x) => [x, -high(x)])];
+  for (let i = 0; i < ring.length; i++) {
+    const [[x, y], [X, Y]] = [ring[i], ring[(i + 1) % ring.length]];
+    const l = Math.hypot(X - x, Y - y) || 1;
+    const [nx, ny] = [-(Y - y) / l, (X - x) / l];
+    const a = put(x, y, THICK / 2, nx, ny, 0, 2), b = put(x, y, -THICK / 2, nx, ny, 0, 2), c = put(X, Y, THICK / 2, nx, ny, 0, 2), d = put(X, Y, -THICK / 2, nx, ny, 0, 2);
+    index.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
+  g.setIndex(index);
+  return g;
+}
+
+export interface Pose { at: THREE.Vector3; turn: THREE.Quaternion; size: number }
+export const pose = (x = 0, y = 0, z = 0, turn = new THREE.Quaternion(), size = 1): Pose => ({ at: new THREE.Vector3(x, y, z), turn, size });
+
+interface Flight { from: Pose; t: number; wait: number; seconds: number; arc: number; spin: number; hard: boolean; landed?: () => void }
+
+export class Card {
+  readonly now = pose();
+  readonly goal = pose();
+  flight: Flight | null = null;
+  bend = 0;
+  /** 0 as it is, towards 1 darker. */
+  dim = 0;
+  dimTo = 0;
+  /** Chosen, which puts a red line around it. */
+  glow = 0;
+  glowTo = 0;
+  /** A card of the level, a shade warmer. */
+  warm = 0;
+  /** Seconds left before it is gone. */
+  fade = Infinity;
+  swift = 13;
+  constructor(public cell: number) {}
+
+  put(p: Pose) {
+    copy(this.now, p);
+    copy(this.goal, p);
+    this.flight = null;
+    return this;
+  }
+  to(p: Pose) {
+    copy(this.goal, p);
+    return this;
+  }
+  /** Goes there through the air. */
+  fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; landed?: () => void } = {}) {
+    copy(this.goal, p);
+    this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, landed: o.landed };
+    return this;
+  }
+  step(dt: number) {
+    const k = 1 - Math.exp(-dt * this.swift);
+    this.dim += (this.dimTo - this.dim) * k;
+    this.glow += (this.glowTo - this.glow) * Math.min(1, k * 1.6);
+    const f = this.flight;
+    if (!f) {
+      this.now.at.lerp(this.goal.at, k);
+      this.now.turn.slerp(this.goal.turn, k);
+      this.now.size += (this.goal.size - this.now.size) * k;
+      this.bend += (0.006 - this.bend) * k;
+      return;
+    }
+    if (f.wait > 0) {
+      f.wait -= dt;
+      return;
+    }
+    f.t = Math.min(1, f.t + dt / f.seconds);
+    // thrown: it goes off fast, hangs a moment, and comes down hard
+    const s = f.hard ? f.t ** 1.15 : 1 - (1 - f.t) ** 3;
+    this.now.at.lerpVectors(f.from.at, this.goal.at, s);
+    this.now.at.y += f.arc * (f.hard ? Math.sin(Math.PI * f.t ** 0.72) : Math.sin(Math.PI * s));
+    this.now.turn.slerpQuaternions(f.from.turn, this.goal.turn, Math.min(1, s * 1.05));
+    if (f.spin) this.now.turn.multiply(Q.setFromAxisAngle(Z, f.spin * (1 - s)));
+    this.now.size = f.from.size + (this.goal.size - f.from.size) * s;
+    this.bend = 0.006 + 0.028 * Math.sin(Math.PI * f.t);
+    if (f.t >= 1) {
+      this.flight = null;
+      f.landed?.();
+    }
+  }
+}
+const Q = new THREE.Quaternion();
+const Z = new THREE.Vector3(0, 0, 1);
+function copy(to: Pose, from: Pose): Pose {
+  to.at.copy(from.at);
+  to.turn.copy(from.turn);
+  to.size = from.size;
+  return to;
+}
+
+/** All cards in one draw call. */
+export class Deck {
+  readonly mesh: THREE.InstancedMesh;
+  readonly cards = new Set<Card>();
+  private look = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private cell = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
+
+  constructor(faces: THREE.Texture) {
+    const g = build();
+    g.setAttribute('aLook', this.look);
+    g.setAttribute('aCell', this.cell);
+    const m = shaded(new THREE.MeshPhysicalMaterial({ roughness: 0.66, metalness: 0, map: faces, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.9 }), (s) => {
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float side; attribute vec4 aLook; attribute vec2 aCell; varying vec4 vLook; varying vec2 vCell; varying vec2 vOn; varying float vSide;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.x -= 2. * aLook.x * position.x * objectNormal.z;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += aLook.x * position.x * position.x; vLook = aLook; vCell = aCell; vOn = uv; vSide = side;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vLook; varying vec2 vCell; varying vec2 vOn; varying float vSide;')
+        .replace('#include <map_fragment>', /* glsl */ `
+          float cell_ = vSide < .5 ? vCell.x : ${CELL.back}.;
+          vec2 on_ = vSide < .5 ? vOn : vec2(1. - vOn.x, vOn.y);
+          vec2 uv_ = (vec2(mod(cell_ + .5, ${COLS}.) - .5, floor((cell_ + .5) / ${COLS}.)) + vec2(on_.x, 1. - on_.y)) / vec2(${COLS}., ${ROWS}.);
+          vec3 face_ = vSide > 1.5 ? vec3(.8, .76, .68) : textureGrad(map, vec2(uv_.x, 1. - uv_.y), dFdx(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.), dFdy(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.)).rgb;
+          vec2 cm_ = min(vOn, 1. - vOn) * vec2(${W}, ${H});
+          float rim_ = min(cm_.x, cm_.y);
+          if (vSide < .5) face_ *= mix(vec3(1.), vec3(1., .93, .74), vLook.w);
+          face_ = mix(face_, vec3(.62, .03, .015), vLook.z * (1. - smoothstep(.16, .2, rim_)));
+          face_ *= 1. - .62 * vLook.y;
+          diffuseColor.rgb *= face_;`);
+    });
+    this.mesh = new THREE.InstancedMesh(g, m, MOST);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  add(cell: number, at?: Pose): Card {
+    const c = new Card(cell);
+    if (at) c.put(at);
+    this.cards.add(c);
+    return c;
+  }
+  drop(c: Card) {
+    this.cards.delete(c);
+  }
+
+  step(dt: number) {
+    const M = new THREE.Matrix4();
+    const S = new THREE.Vector3();
+    let i = 0;
+    for (const c of this.cards) {
+      c.step(dt);
+      c.fade -= dt;
+      if (c.fade <= 0) {
+        this.cards.delete(c);
+        continue;
+      }
+      if (i >= MOST) break;
+      const size = c.now.size * Math.min(1, c.fade * 4);
+      M.compose(c.now.at, c.now.turn, S.setScalar(size));
+      this.mesh.setMatrixAt(i, M);
+      this.look.setXYZW(i, c.bend, c.dim, c.glow, c.warm);
+      this.cell.setX(i, c.cell);
+      i++;
+    }
+    this.mesh.count = i;
+    this.mesh.instanceMatrix.needsUpdate = this.look.needsUpdate = this.cell.needsUpdate = true;
+  }
+}

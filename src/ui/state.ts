@@ -6,7 +6,7 @@ import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import type { Level, Settings } from '../table/protocol';
 import type { PlaceId } from './place';
-import { Table, type Saved } from '../table/table';
+import { PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
 
 export interface Prefs {
@@ -22,6 +22,10 @@ export interface Prefs {
   skip: boolean;
   big: boolean;
   place: PlaceId;
+  /** How long the robots take, 1 is as usual. */
+  tempo: number;
+  /** The plain picture of the table, for old machines. */
+  flat: boolean;
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
@@ -42,7 +46,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 1, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 1, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 effect(() => put('prefs', prefs.value));
@@ -52,6 +56,12 @@ const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3
 const kept = get<Setup>('setup');
 export const setup = signal<Setup>(kept ? { levels: kept.levels ?? SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
 effect(() => put('setup', setup.value));
+
+const pace = { ...PACE };
+effect(() => {
+  const { tempo } = prefs.value;
+  Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo });
+});
 
 /** Who this device is, for every table: with it a player finds their seat again. */
 const key = (() => {
@@ -103,13 +113,13 @@ function sitDown(table: Table, door: Door | null = null) {
 
 export function sitAlone(begin: boolean) {
   callRobots();
-  const table = new Table(engine, robots, setup.value.settings, setup.value.levels);
+  const table = new Table(engine, robots, setup.value.settings, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
 export function goOn() {
   callRobots();
-  const table = saved.value && Table.restore(saved.value, engine, robots);
+  const table = saved.value && Table.restore(saved.value, engine, robots, pace);
   if (!table) {
     saved.value = null;
     return sitAlone(false);

@@ -1,0 +1,187 @@
+// The place: a table with what stands on it, its light painted on, and a sun that matches.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { picture } from './faces';
+import { leaves, painted, shaded, sunFrom } from './light';
+
+const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
+const notes = import.meta.glob<Notes>('../assets/world/*.json', { eager: true, import: 'default' });
+const file = (name: string) => files[`../assets/world/${name}`];
+
+interface Notes {
+  sun: { direction: [number, number, number]; color: [number, number, number]; intensity: number };
+  ambient?: number;
+  exposure?: number;
+  toneMapping?: string;
+  /** What of the painted light is left where a leaf takes the sun away. */
+  shade?: [number, number, number];
+  leaves?: number;
+  env?: number;
+}
+const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1, shade: [0.42, 0.46, 0.55] };
+
+export const has = (place: string) => !!file(`${place}.glb`);
+const load = (name: string) => {
+  const l = new GLTFLoader();
+  l.setMeshoptDecoder(MeshoptDecoder);
+  return l.loadAsync(file(name));
+};
+export const loadEggs = async () => (file('eggs.glb') ? (await load('eggs.glb')).scene : null);
+
+/** Stand-in for a table: planks. */
+function planks(): THREE.Object3D {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const g = c.getContext('2d')!;
+  for (let p = 0; p < 6; p++) {
+    g.fillStyle = `hsl(${24 + p * 1.5} ${36 + (p % 3) * 4}% ${30 + ((p * 7) % 5) * 1.6}%)`;
+    g.fillRect(0, (p * 1024) / 6, 1024, 1024 / 6 - 3);
+    for (let i = 0; i < 60; i++) {
+      g.strokeStyle = `rgba(20,8,0,${0.05 + Math.random() * 0.12})`;
+      g.lineWidth = 0.5 + Math.random() * 2;
+      const y = ((p + Math.random()) * 1024) / 6;
+      g.beginPath();
+      for (let x = 0; x <= 1024; x += 64) g.lineTo(x, Math.min(((p + 1) * 1024) / 6 - 5, y + Math.sin(x / 180 + i) * 4));
+      g.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(130, 90), painted(t, new THREE.Color(...PLAIN.shade!)));
+  top.rotation.x = -Math.PI / 2;
+  const o = new THREE.Group();
+  o.add(top);
+  return o;
+}
+
+export class World {
+  readonly group = new THREE.Group();
+  readonly sun = new THREE.DirectionalLight();
+  private sky = new THREE.HemisphereLight(0xcfe0ff, 0x6b4a30, 0.55);
+  private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
+  private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
+  exposure = 1;
+  tone: THREE.ToneMapping = THREE.NeutralToneMapping;
+
+  constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, shadows: number) {
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(shadows);
+    Object.assign(this.sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 180 });
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.05;
+    this.sun.shadow.radius = 3.2;
+    this.catcher.rotation.x = -Math.PI / 2;
+    this.catcher.position.y = 0.03;
+    this.catcher.receiveShadow = true;
+    scene.add(this.group, this.sun, this.sun.target, this.sky, this.catcher);
+  }
+
+  async enter(place: string, scene: THREE.Scene) {
+    const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
+    const shade = new THREE.Color(...(n.shade ?? PLAIN.shade!));
+    const [model, env, gobo] = await Promise.all([
+      has(place) ? load(`${place}.glb`) : null,
+      file(`${place}-env.hdr`) ? new RGBELoader().loadAsync(file(`${place}-env.hdr`)) : null,
+      n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
+    ]);
+    this.group.clear();
+    this.seeds = [];
+    if (model) {
+      model.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const old = m.material as THREE.MeshStandardMaterial;
+        if (/^(seed|leaf)/.test(m.name)) {
+          m.material = shaded(old);
+          m.castShadow = true;
+          return;
+        }
+        const map = old.emissiveMap ?? old.map;
+        if (map) map.anisotropy = 8;
+        m.material = /^sky/.test(m.name) ? new THREE.MeshBasicMaterial({ map, toneMapped: true }) : painted(map, shade);
+        Object.assign(m.material, { transparent: old.transparent, side: old.side, alphaTest: old.alphaTest });
+      });
+      const seed = model.scene.getObjectByName('seed') as THREE.Mesh | undefined;
+      model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
+      if (seed) this.strew(seed);
+      this.group.add(model.scene);
+    } else this.group.add(planks());
+    if (env) {
+      env.mapping = THREE.EquirectangularReflectionMapping;
+      const p = new THREE.PMREMGenerator(this.renderer);
+      scene.environment = p.fromEquirectangular(env).texture;
+      p.dispose();
+    } else if (!scene.environment) scene.environment = plainSky(this.renderer);
+    scene.environmentIntensity = n.env ?? 0.8;
+    this.sky.intensity = env ? 0 : 0.5;
+    if (gobo) {
+      gobo.wrapS = gobo.wrapT = THREE.RepeatWrapping;
+      leaves.uLeaves.value = gobo;
+    }
+    leaves.uWind.value.y = n.leaves ?? 1;
+    const d = new THREE.Vector3(...n.sun.direction).normalize();
+    sunFrom(d);
+    this.sun.position.copy(d).multiplyScalar(90);
+    this.sun.color.setRGB(...n.sun.color);
+    this.sun.intensity = n.sun.intensity;
+    this.exposure = n.exposure ?? 1;
+    this.tone = ({ AgX: THREE.AgXToneMapping, ACESFilmic: THREE.ACESFilmicToneMapping, none: THREE.NoToneMapping } as Record<string, THREE.ToneMapping>)[n.toneMapping ?? ''] ?? THREE.NeutralToneMapping;
+  }
+
+  /** A few seeds that lie loose, so that something jumps when the table shakes. */
+  private strew(seed: THREE.Mesh) {
+    for (let i = 0; i < 16; i++) {
+      const mesh = new THREE.Mesh(seed.geometry, seed.material);
+      const a = Math.random() * 7;
+      const r = 20.5 + Math.random() * 5;
+      const at = new THREE.Vector3(Math.cos(a) * r, 0.15, -4 + Math.sin(a) * r * 0.62);
+      if (at.z > 8) at.z = -14 - Math.random() * 6;
+      mesh.scale.copy(seed.scale);
+      mesh.position.copy(at);
+      mesh.rotation.y = Math.random() * 7;
+      mesh.castShadow = true;
+      this.seeds.push({ mesh, at, speed: new THREE.Vector3(), spin: 0 });
+      this.group.add(mesh);
+    }
+  }
+  jolt(strength: number) {
+    for (const s of this.seeds) {
+      s.speed.set((Math.random() - 0.5) * 9, (11 + Math.random() * 17) * strength, (Math.random() - 0.5) * 9);
+      s.spin = (Math.random() - 0.5) * 24;
+    }
+  }
+  step(dt: number) {
+    for (const s of this.seeds) {
+      if (!s.speed.lengthSq()) continue;
+      s.speed.y -= 130 * dt;
+      s.mesh.position.addScaledVector(s.speed, dt);
+      s.mesh.rotation.x += s.spin * dt;
+      s.mesh.rotation.y += s.spin * 0.6 * dt;
+      if (s.mesh.position.y < s.at.y) {
+        s.mesh.position.y = s.at.y;
+        s.speed.set(s.speed.x * 0.4, -s.speed.y * 0.32, s.speed.z * 0.4);
+        s.spin *= 0.4;
+        if (s.speed.y < 3) s.speed.set(0, 0, 0), (s.mesh.rotation.x = 0);
+      }
+    }
+  }
+}
+
+function plainSky(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const scene = new THREE.Scene();
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(50, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: 'varying vec3 v; void main() { v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec3 v; void main() { vec3 c = mix(vec3(.16,.1,.06), mix(vec3(.8,.72,.58), vec3(.5,.66,.9), smoothstep(0., .8, v.y)), smoothstep(-.08, .08, v.y)); c += vec3(9.,7.4,5.) * smoothstep(.93, .97, dot(v, normalize(vec3(-.5,.75,.35)))); gl_FragColor = vec4(c, 1.); }',
+    }),
+  );
+  scene.add(ball);
+  const p = new THREE.PMREMGenerator(renderer);
+  return p.fromScene(scene, 0.03).texture;
+}
