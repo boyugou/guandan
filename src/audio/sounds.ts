@@ -13,7 +13,7 @@ export const COURTYARD = table.courtyard as unknown as Cut;
 export type Sound =
   | 'deal' | 'pick' | 'drop' | 'play' | 'play-many' | 'slam' | 'straight' | 'plate' | 'bomb' | 'flush' | 'kings' | 'pass' | 'sort'
   | 'tile' | 'tap' | 'tick' | 'seeds' | 'cups' | 'hop' | 'crack'
-  | 'turn' | 'out' | 'win' | 'lose' | 'levelup' | 'match' | 'say' | 'join' | 'leave';
+  | 'gift' | 'defy' | 'turn' | 'out' | 'win' | 'lose' | 'levelup' | 'match' | 'say' | 'join' | 'leave';
 
 /** The table under the felt. */
 const TABLE: Material = { swings: 13, longest: 0.11, modes: [[118, 0.9], [176, 1], [265, 0.75], [390, 0.45], [560, 0.25]] };
@@ -79,6 +79,18 @@ export const SOUNDS: Partial<Record<Sound, Recipe>> = {
       // a gong grows brighter after the blow, before it fades
       s.ring(0.66, GONG, 0.13, { attack: 0.14, pitch: 2.01, damp: 0.8 });
       for (const k of [0, 3, 5]) s.pluck(0.64, gong(k) / 2, 0.5, { ring: 1.9, soft: 0.5 });
+    },
+  },
+  // a card is handed over: a low string and the one above it, like a bow and the rising from it
+  gift: { db: -28, long: 1.1, kinds: 2, tuned: true, make(s) { phrase(s, [[0, yu(-1), 0.7], [0.19, yu(2), 0.55]], 1, 0.7); s.air(0.02, 0.3, 500, 1500, 0.12, { q: 0.8, swell: 0.6 }); } },
+  // no tribute: two drums while the jokers rise, the gong when they come down
+  defy: {
+    db: -20, long: 2.6, kinds: 1, echo: 0.28, tuned: true,
+    make(s) {
+      drum(s, 0, 0.3); drum(s, 0.24, 0.36); drum(s, 0.48, 0.45);
+      s.air(0.4, 0.55, 200, 1300, 0.35, { q: 0.8, swell: 0.9 });
+      s.ring(1, GONG, 0.34, { attack: 0.01 });
+      for (const k of [0, 2, 5]) s.pluck(1.01, gong(k), 0.55, { ring: 1.5, soft: 0.4 });
     },
   },
   turn: { db: -26, long: 0.9, kinds: 2, tuned: true, make(s) { bell(s, 0, gong(3), 0.5); bell(s, 0.14, gong(5), 0.6); s.ring(0, WOOD, 0.08); s.ring(0.14, WOOD, 0.08); } },
