@@ -1,9 +1,10 @@
-// What was said at the table lately, and whom one does not want to hear. It is gone with the page.
+// What was said lately is gone with the page. The tab remembers whom to silence.
 
 import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import type { Scene } from '../table/protocol';
 import type { Seat } from '../engine/engine';
+import { tabMutes } from '../mutes';
 import { bubble, speech } from './fx';
 import { session } from './state';
 import { around, FACES, PHRASES } from './words';
@@ -13,22 +14,7 @@ export interface Said { key: number; id: string; name: string; mine: boolean; te
 /** The last ones, the newest at the end. */
 export const lately = signal<Said[]>([]);
 /** People whose words are not shown on this device, by their badges. Nobody else learns of it. */
-export const silenced = signal<ReadonlySet<string>>(kept());
-function kept(): Set<string> {
-  try {
-    return new Set(JSON.parse(sessionStorage.getItem('guandan.silenced') ?? '[]') as string[]);
-  } catch {
-    return new Set();
-  }
-}
-effect(() => {
-  const all = JSON.stringify([...silenced.value]);
-  try {
-    sessionStorage.setItem('guandan.silenced', all);
-  } catch {
-    // not allowed, or no room: it holds until the page is gone
-  }
-});
+export const silenced = tabMutes('guandan.silenced');
 /** The field to type in is open. */
 export const writing = signal(false);
 

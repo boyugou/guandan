@@ -378,7 +378,7 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 }
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, ready, waiting, title, gain, order, over } = resultOf(scene, look);
+  const { us, won, ready, waiting, goOn, title, gain, order, over } = resultOf(scene, look);
   // the last cards are still coming down; whoever comes back from looking at the rest does not wait again
   const wait = useRef(look.log.at(-1) && isBomb(look.log.at(-1)!.m) ? 1.3 : 0.6);
   if (hidden) wait.current = 0;
@@ -394,7 +394,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <ol class="order">
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
-              <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.result!.team ? 'gold' : 'cracked') : undefined} />
+              <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
               <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : scene.seats[s].name}</span>
             </li>
           ))}
@@ -403,7 +403,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
-          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
+          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
         </footer>
       </div>
     </div>

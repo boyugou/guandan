@@ -37,8 +37,6 @@ export interface Prefs extends Habits {
   stay: boolean;
   /** How each round begins; null: as the last one ended. */
   begin: Way | null;
-  /** The panel for all this has been found. */
-  found: boolean;
   /** Asks before a bomb is taken apart. */
   careful: boolean;
   /** Each suit has a colour of its own. */
@@ -47,6 +45,8 @@ export interface Prefs extends Habits {
   /** Passes by itself where nothing can be played. */
   skip: boolean;
   big: boolean;
+  /** What one plays with lies under the left thumb. */
+  lefty: boolean;
   place: PlaceId;
   /** How long the robots take, 1 is as usual. */
   tempo: number;
@@ -77,7 +77,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -147,7 +147,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'about' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -220,7 +220,14 @@ function resume() {
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table
   if (was === 'deals' && saved.value) goOn();
-  else sitAlone(false);
+  else {
+    const seats = get<Saved>('seats');
+    const table = seats && Table.restore(seats, engine, robots, pace);
+    callRobots();
+    table?.rise();
+    if (table) sitDown(table);
+    else sitAlone(false);
+  }
   void roomOpens(true);
 }
 
@@ -235,6 +242,8 @@ function sitDown(table: Table, door: Door | null = null) {
   };
   table.onsave = (s) => {
     if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    // who sat where, for when this page is loaded anew between two matches
+    put('seats', { ...s, game: null });
     // back at the seats the match is kept until another one begins
     if (!table.game) return;
     // one that is over is nothing to come back to
@@ -307,7 +316,7 @@ let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
-  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat);
+  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
   s.door.close();
   // nobody comes back by the old link
   put('room', null);

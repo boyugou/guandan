@@ -12,8 +12,9 @@ export const en = {
   '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。': 'How Guandan saves games and which services handle online invitations.', '掼蛋：别人的作品': 'Guandan: work of others',
 
   // ---- the front page ----
-  '掼蛋：和机器人打，和朋友打': 'Guandan: play against robots or with friends',
-  '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。': 'Guandan, the Chinese card game for four, right in your browser. Play three robots or share a link to play with friends. No account, no ads.',
+  '掼蛋 · 打开网页，和朋友开一桌': 'Guandan · Play the Chinese card game online',
+  '四个人，两副牌，从 2 打到 A。发个链接约朋友，缺几个人就补几个机器人。也能下载到本机，离线练牌。不用注册，没有广告。': 'Play Guandan in your browser. Invite friends with a link and let bots fill the empty seats. Download the game to play offline. No account or ads.',
+  '老秦、豆豆和九爷围着两张大牌，一张写着掼，一张写着蛋。': 'Old Qin, Doudou, and Grandpa Jiu gather around two oversized cards that spell GUAN DAN.',
   '牌桌上立着两张大牌：掼、蛋': 'Two big cards stand on the table: GUAN and DAN',
   '掼蛋：': 'Guandan: ', '四个人，两副牌，<br>从 2 打到 A': 'Four players, two decks,<br>from the 2 to the ace',
   '玩': 'PLAY', '打开网页就开局，不用注册': 'In your browser, no sign-up',
@@ -21,7 +22,7 @@ export const en = {
   '牌有分量，桌上的东西也有。炸弹落下来，瓜子乱蹦，一桌蛋跟着抖一抖。这一段就是游戏里的样子。': 'The cards have weight, and so does everything around them. When a bomb lands, sunflower seeds fly and the whole table of eggs gets a shake. This clip is the game itself.',
   '一手炸弹落到桌上，碎屑飞起来': 'A bomb lands on the table and crumbs fly',
   '三缺一，有蛋': 'One player short? Ask an egg',
-  '空着的位子由机器人坐，有八位可以遇上。从入门到大师，七档本事随你挑：弱的记不住牌，强的每张都记得。它们的牌技来自开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>，是自己跟自己打牌练出来的。它们和你一样，只看得见自己的牌和桌上打过的牌。': 'Robots take the empty seats, and there are eight of them to meet. Pick any of seven levels, from Beginner to Master: the weak ones forget what was played, the strong ones remember every card. Their skill comes from the open-source project <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a>, learned by playing against itself. Like you, they see only their own hand and the cards on the table.',
+  '八位蛋友随时来补位。七档难度，每个座位可以单独选。入门和新手按简单的规则出牌，常客往上用开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 通过自我对弈训练的模型。就算是大师，也看不到你的手牌。': 'Meet the eight eggs who fill the empty seats. Choose from seven levels for each seat. Beginner and Novice follow simple rules. At Regular and above, the bots use a model trained through self-play by the open-source <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> project. Even a Master can’t see your hand.',
   '老秦': 'Old Qin', '三姐': 'Sister San', '豆豆': 'Doudou', '小满': 'Manman', '小周': 'Little Zhou', '大刘': 'Big Liu', '九爷': 'Grandpa Jiu', '梅姨': 'Auntie Mei',
   '茶叶蛋': 'Tea egg', '咸鸭蛋': 'Salted egg', '鹌鹑蛋': 'Quail egg', '红鸡蛋': 'Red egg', '白煮蛋': 'Boiled egg', '土鸡蛋': 'Farm egg', '松花蛋': 'Century egg', '青花瓷蛋': 'Porcelain egg',
   '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码': 'A room: you and two friends at the table, and the QR code that lets others in',
