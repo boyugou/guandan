@@ -35,6 +35,7 @@ test('denying browser storage still allows muting and unmuting on the page', () 
 
 test('a receiver waits for a badge and the mute follows its player to another seat', () => {
   vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('document', { addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('removeEventListener', vi.fn());
   vi.stubGlobal('navigator', {});
   const seats = signal(['me', '', 'b', 'c']);
