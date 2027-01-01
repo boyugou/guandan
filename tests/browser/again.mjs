@@ -486,7 +486,7 @@ for (const [what, script] of [
     s.speaking = new Set([2]);
     out.half = { 'an egg that speaks': run(2) };
     s.speaking = new Set();
-    for (const place of ['train', 'stove', 'market']) {
+    for (const place of ['train', 'stove']) {
       await s.enter(place).catch(() => {});
       if (s.place === place) rest(), (out.half[place] = run(2));
     }

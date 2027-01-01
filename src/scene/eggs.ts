@@ -143,9 +143,12 @@ export class Egg {
       if (w.t >= 1) this.way = null;
     }
     // up and down, and it gives a little when it lands
-    this.speed -= 130 * dt;
-    // as high at every frame rate
-    this.up += (this.speed + 65 * dt) * dt;
+    // (standing is not falling: between two pictures that are far apart it would come down hard)
+    if (this.up > 0 || this.speed > 0) {
+      this.speed -= 130 * dt;
+      // as high at every frame rate
+      this.up += (this.speed + 65 * dt) * dt;
+    }
     if (this.up <= 0) {
       if (this.speed < -9) this.squash = Math.min(1, -this.speed / 40);
       this.up = 0;
