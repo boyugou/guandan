@@ -58,14 +58,13 @@ export function shaded<M extends THREE.Material>(m: M, more?: (s: THREE.WebGLPro
   return m;
 }
 
-/** A surface whose light is painted on already: where the sun does not get through, the blue of the sky is left. */
-export function painted(map: THREE.Texture | null, sky: THREE.Color, color?: THREE.Color): THREE.MeshBasicMaterial {
+/** A surface whose light is painted on already. Its alpha says how much of that light is the sun's, and only that much can a leaf take away. */
+export function painted(map: THREE.Texture | null, color?: THREE.Color): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ map, color: color ?? 0xffffff });
-  const uSky = { value: sky };
   return shaded(m, (s) => {
-    s.uniforms.uSky = uSky;
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= mix(uSky, vec3(1.), throughLeaves());\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#ifdef USE_MAP
+      outgoingLight *= 1. - clamp((1. - sampledDiffuseColor.a) / .75, 0., 1.) * (1. - throughLeaves());
+      #endif
+      #include <opaque_fragment>`);
   });
 }

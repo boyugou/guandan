@@ -1,11 +1,13 @@
 // Before the match: who sits where, how strong the robots are, by which rules, and how friends get in.
 
 import { useSignal } from '@preact/signals';
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { RULES, type Seat } from '../engine/engine';
 import { qr } from '../net/qr';
 import type { Level, Scene, Settings } from '../table/protocol';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
+import { play } from '../audio';
+import { live, places } from './live';
 import { canHost, closeRoom, leave, openRoom, session, sheet } from './state';
 import { around, LEVELS, team } from './words';
 
@@ -78,6 +80,25 @@ export function Room({ scene }: { scene: Scene }) {
   const rules = useSignal(false);
   const opening = useSignal<'no' | 'wait' | 'failed'>('no');
   const me = scene.me ?? 0;
+  const stage = live.value;
+  const spots = stage && places.value;
+  const act = useRef<(i: number) => void>(() => {});
+  act.current = (i) => pick(((me + i) % 4) as Seat);
+  useEffect(() => {
+    if (!stage) return;
+    stage.touches = { egg: (i) => act.current(i), miss: () => (moving.value = null) };
+    return () => void (stage.touches = {});
+  }, [stage]);
+  useEffect(() => {
+    if (!stage || !table) return;
+    const { play } = stage.discs;
+    play.say('开');
+    play.shown = play.ready = true;
+    return () => {
+      play.shown = false;
+      play.say('出');
+    };
+  }, [stage, table]);
   const people = scene.seats.filter((s) => s.kind === 'person').length;
 
   const pick = (seat: Seat) => {
@@ -90,7 +111,7 @@ export function Room({ scene }: { scene: Scene }) {
     } else if (scene.seats[seat].kind === 'robot') link.ask({ do: 'sit', seat });
   };
   return (
-    <main class="room">
+    <main class={`room ${spots ? 'real' : ''}`}>
       <header class="slip-head slip" style={{ padding: 0 }}>
         <IconButton name="back" label="离开" onClick={leave} />
         <h1>{table ? (door ? '房间开着' : '摆桌子') : '等开局'}</h1>
@@ -102,12 +123,17 @@ export function Room({ scene }: { scene: Scene }) {
           const s = scene.seats[seat];
           const at = around(seat, me);
           return (
-            <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat}>
+            <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `${spots.eggs[around(seat, me)].foot[0]}px`, top: `${spots.eggs[around(seat, me)].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person'} aria-label={`${s.name}，${team(seat) === team(me) ? '我们一队' : '对家一队'}，${table ? '换座位' : '坐这里'}`}>
                 <Avatar who={s} />
                 <span><b>{s.name}{seat === scene.me && '（你）'}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '机器人，点一下坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
               </button>
-              {s.kind === 'robot' && table && (
+              {spots && s.kind === 'robot' && table && (
+                <button type="button" class="skill" aria-label={`${s.name}的本事：${LEVELS[s.level]}，点一下换`} onClick={() => (play('tap'), table.robot(seat, ((s.level % 4) + 1) as Level))}>
+                  {LEVELS[s.level]}<i aria-hidden="true">{[1, 2, 3, 4].map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i>
+                </button>
+              )}
+              {!spots && s.kind === 'robot' && table && (
                 <div class="strength" role="radiogroup" aria-label={`${s.name}的本事`}>
                   {([1, 2, 3, 4] as Level[]).map((l) => <button type="button" role="radio" aria-checked={s.level === l} class={s.level === l ? 'on' : ''} onClick={() => table.robot(seat, l)}>{LEVELS[l]}</button>)}
                 </div>
@@ -137,7 +163,12 @@ export function Room({ scene }: { scene: Scene }) {
           <p class="offer">点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>
         ) : <p class="offer">人到齐了，由开房间的人开始。空着的位子由机器人打。</p>}
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
-        {table && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
+        {table && !spots && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
+        {table && spots && (
+          <button type="button" class="begin over-disc" aria-label="开打" style={{ left: `${spots.discs.play[0]}px`, top: `${spots.discs.play[1]}px`, width: `${spots.discs.play[2] * 2}px`, height: `${spots.discs.play[2] * 2}px` }}
+            onPointerEnter={() => (stage.discs.play.over = true)} onPointerLeave={() => (stage.discs.play.over = stage.discs.play.held = false)}
+            onPointerDown={() => (stage.discs.play.held = true)} onPointerUp={() => (stage.discs.play.held = false)} onClick={() => (play('tap'), table.begin())} />
+        )}
         {door && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
       </aside>
       {rules.value && <Sheet title="规矩" onClose={() => (rules.value = false)}><RulesForm settings={scene.settings} onChange={table ? (s) => table.set(s) : undefined} /></Sheet>}

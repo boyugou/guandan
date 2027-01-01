@@ -1,7 +1,7 @@
 // Plays the game the way a person does: it looks at the page and clicks on it. Shared by the browser tests.
 import playwright from 'playwright-core';
 
-export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch();
+export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
@@ -14,7 +14,7 @@ export async function open(where, url, { pace = 0.02, prefs = {}, ...options } =
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(url);
-  await page.waitForSelector('.home', { timeout: 20000 });
+  await page.waitForSelector('.home, .front', { timeout: 20000 });
   return page;
 }
 
@@ -25,6 +25,8 @@ export async function act(page) {
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === text && !b.disabled);
     const tap = (el) => {
+      // in the picture with three dimensions the cards are on the page for the keyboard only
+      if (el.closest('.unseen')) return el.click();
       const r = el.getBoundingClientRect();
       const at = { clientX: r.left + r.width * 0.2, clientY: r.top + 6, bubbles: true, pointerId: 1, button: 0 };
       el.dispatchEvent(new PointerEvent('pointerdown', at));
@@ -36,7 +38,7 @@ export async function act(page) {
     const reading = $('.readings .main');
     if (reading) return reading.click(), 'reading';
     if (button('要不起')) return button('要不起').click(), 'pass';
-    const giving = $('.table.giving');
+    const giving = $('.giving');
     if (giving) {
       const card = $('.hand .card:not(.barred)');
       if (!$('.hand .card.chosen')) {

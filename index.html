@@ -23,6 +23,7 @@
       #veil i::after { content: ''; display: block; width: 40%; height: 100%; background: #c8321f; animation: veil 1.5s ease-in-out infinite alternate; }
       #veil p { margin: 34px 0 0; max-width: 24em; padding: 0 24px; text-align: center; color: #f8f3e6; }
       @keyframes veil { to { transform: translateX(150%); } }
+      #veil.gone { opacity: 0; transition: opacity .6s; pointer-events: none; }
       @media (prefers-reduced-motion: reduce) { #veil i::after { width: 100%; opacity: .4; animation: none; } }
     </style>
   </head>

@@ -84,7 +84,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     </span>
   );
   return (
-    <main class={`live ${over ? 'over' : ''}`}>
+    <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
       <div class="scores" aria-label={`打 ${RANKS[look.level]}，我们 ${RANKS[look.levels[us]]}，他们 ${RANKS[look.levels[1 - us]]}`}>{score(us, '我们')}{score((1 - us) as 0 | 1, '他们')}</div>
       <nav class="tools">
         <IconButton name="past" label="看出过的牌" disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
@@ -103,11 +103,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? at.eggs[i].head : [at.spots[0][0], at.top - 8];
-        const [fx, fy] = at.eggs[i].foot;
+        const [fx, fy] = i === 2 ? at.eggs[i].side : at.eggs[i].head;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {i > 0 && (
-              <span class="tag" style={{ left: `${fx}px`, top: `${fy}px` }}>
+              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(80px * var(--u) + var(--top)))` }}>
                 <b>{who.name}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>张</small></em> : null}
                 {tag && <small>{tag}</small>}

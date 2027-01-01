@@ -37,6 +37,8 @@ export class Egg {
   private cracks: THREE.Object3D | null = null;
   private shells: THREE.Mesh[] = [];
   face = -1;
+  /** With hat and cup. */
+  tall = TALL;
   mood: Mood = 'calm';
   /** Where it looks, in the world. */
   readonly eyesOn = new THREE.Vector3(0, 0, 0);
@@ -76,15 +78,16 @@ export class Egg {
           (m.material as THREE.Material).userData.shaded = true;
         }
       }
-      if (/^eye[LR]/.test(o.name)) this.eyes.push({ mesh: o, at: o.position.clone(), size: o.scale.clone() });
-      if (/^shell/.test(o.name) && m.isMesh) this.shells.push(m);
+      if (/(^|_)eye[LR]/.test(o.name)) this.eyes.push({ mesh: o, at: o.position.clone(), size: o.scale.clone() });
+      if (/(^|_)shell/.test(o.name) && m.isMesh) this.shells.push(m);
     });
-    const cup = model.children.find((c) => /^cup/.test(c.name));
+    const cup = model.children.find((c) => /(^|_)cup/.test(c.name));
     if (cup) {
       model.remove(cup);
       this.root.add(cup);
     }
     this.body.add(model);
+    this.tall = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y / this.root.scale.y;
     this.cracks = this.workshop?.getObjectByName('cracks')?.clone() ?? null;
     if (this.cracks) {
       this.cracks.visible = false;

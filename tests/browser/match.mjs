@@ -4,9 +4,13 @@ import { browser, done, open, play } from './player.mjs';
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const page = await open(b, url);
-await page.click('text=挑对手');
+const press = (q, text) => page.evaluate(([q, text]) => [...document.querySelectorAll(q)].find((x) => x.textContent.includes(text)).click(), [q, text]);
+await press('.unseen button, .home button', '挑对手');
+await page.waitForSelector('.skill, .strength');
+// beginners, so that it takes its time
 for (const r of await page.locator('.strength button:nth-child(1)').all()) await r.click();
-await page.click('.begin');
+for (let i = 0; i < 3; i++) for (let k = 0; k < 4 && !(await page.locator('.skill').nth(i).textContent().catch(() => '新手')).includes('新手'); k++) await page.locator('.skill').nth(i).click();
+await page.evaluate(() => document.querySelector('.begin').click());
 const begin = Date.now();
 // after a while the page is loaded anew, and the match has to go on where it was
 let again = false;
@@ -15,11 +19,12 @@ const did = await play(page, {
   until: async (did) => {
     if (again || (did.next ?? 0) < 2 || (did.play ?? 0) < 20) return false;
     again = true;
-    const before = await page.locator('.levels').getAttribute('aria-label');
+    const before = await page.locator('.levels, .scores').getAttribute('aria-label');
     await page.reload();
-    await page.click('text=接着上回打');
-    await page.waitForSelector('.levels');
-    if ((await page.locator('.levels').getAttribute('aria-label')) !== before) throw new Error('not the match it was');
+    await page.waitForSelector('.home, .front');
+    await press('.unseen button, .home button', '接着');
+    await page.waitForSelector('.levels, .scores');
+    if ((await page.locator('.levels, .scores').getAttribute('aria-label')) !== before) throw new Error('not the match it was');
     return false;
   },
 });

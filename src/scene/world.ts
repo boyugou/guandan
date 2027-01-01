@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { picture } from './faces';
 import { leaves, painted, shaded, sunFrom } from './light';
 
@@ -16,12 +16,12 @@ interface Notes {
   ambient?: number;
   exposure?: number;
   toneMapping?: string;
-  /** What of the painted light is left where a leaf takes the sun away. */
-  shade?: [number, number, number];
+  /** By how much the painted light was made smaller to fit into a picture. */
+  bakeScale?: number;
   leaves?: number;
   env?: number;
 }
-const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1, shade: [0.42, 0.46, 0.55] };
+const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = (name: string) => {
@@ -51,7 +51,7 @@ function planks(): THREE.Object3D {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(130, 90), painted(t, new THREE.Color(...PLAIN.shade!)));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(130, 90), painted(t));
   top.rotation.x = -Math.PI / 2;
   const o = new THREE.Group();
   o.add(top);
@@ -62,6 +62,8 @@ export class World {
   readonly group = new THREE.Group();
   readonly sun = new THREE.DirectionalLight();
   private sky = new THREE.HemisphereLight(0xcfe0ff, 0x6b4a30, 0.55);
+  /** From behind the one who plays, as from a bright wall: the hand and the faces would be dark against the sun. */
+  private fill = new THREE.DirectionalLight(0xffeedb, 1.7);
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
   private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
   exposure = 1;
@@ -77,15 +79,15 @@ export class World {
     this.catcher.rotation.x = -Math.PI / 2;
     this.catcher.position.y = 0.03;
     this.catcher.receiveShadow = true;
-    scene.add(this.group, this.sun, this.sun.target, this.sky, this.catcher);
+    this.fill.position.set(8, 34, 70);
+    scene.add(this.fill, this.group, this.sun, this.sun.target, this.sky, this.catcher);
   }
 
   async enter(place: string, scene: THREE.Scene) {
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
-    const shade = new THREE.Color(...(n.shade ?? PLAIN.shade!));
     const [model, env, gobo] = await Promise.all([
       has(place) ? load(`${place}.glb`) : null,
-      file(`${place}-env.hdr`) ? new RGBELoader().loadAsync(file(`${place}-env.hdr`)) : null,
+      file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
     ]);
     this.group.clear();
@@ -102,8 +104,8 @@ export class World {
         }
         const map = old.emissiveMap ?? old.map;
         if (map) map.anisotropy = 8;
-        m.material = /^sky/.test(m.name) ? new THREE.MeshBasicMaterial({ map, toneMapped: true }) : painted(map, shade);
-        Object.assign(m.material, { transparent: old.transparent, side: old.side, alphaTest: old.alphaTest });
+        m.material = painted(map, old.color.clone().multiplyScalar(n.bakeScale ?? 1));
+        m.material.side = old.side;
       });
       const seed = model.scene.getObjectByName('seed') as THREE.Mesh | undefined;
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
@@ -116,19 +118,19 @@ export class World {
       scene.environment = p.fromEquirectangular(env).texture;
       p.dispose();
     } else if (!scene.environment) scene.environment = plainSky(this.renderer);
-    scene.environmentIntensity = n.env ?? 0.8;
+    scene.environmentIntensity = n.env ?? 1;
     this.sky.intensity = env ? 0 : 0.5;
     if (gobo) {
       gobo.wrapS = gobo.wrapT = THREE.RepeatWrapping;
       leaves.uLeaves.value = gobo;
     }
-    leaves.uWind.value.y = n.leaves ?? 1;
+    leaves.uWind.value.set(1 / 100, n.leaves ?? 0.62, 0);
     const d = new THREE.Vector3(...n.sun.direction).normalize();
     sunFrom(d);
     this.sun.position.copy(d).multiplyScalar(90);
     this.sun.color.setRGB(...n.sun.color);
     this.sun.intensity = n.sun.intensity;
-    this.exposure = n.exposure ?? 1;
+    this.exposure = (n.exposure ?? 1) * 1.14;
     this.tone = ({ AgX: THREE.AgXToneMapping, ACESFilmic: THREE.ACESFilmicToneMapping, none: THREE.NoToneMapping } as Record<string, THREE.ToneMapping>)[n.toneMapping ?? ''] ?? THREE.NeutralToneMapping;
   }
 

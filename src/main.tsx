@@ -4,6 +4,7 @@ import './fonts.css';
 import './ui/style.css';
 import './pwa';
 import { App } from './ui/app';
+import { live } from './ui/live';
 import { watchStage } from './ui/stage';
 import { session, start } from './ui/state';
 
@@ -12,7 +13,12 @@ try {
   await start();
   watchStage();
   render(<App />, document.getElementById('app')!);
-  veil?.remove();
+  // the veil stays until the place behind it is there
+  const stop = effect(() => {
+    if (live.value === null) return;
+    veil?.classList.add('gone');
+    setTimeout(() => (veil?.remove(), stop()), 700);
+  });
 } catch (e) {
   console.error(e);
   veil?.insertAdjacentHTML('beforeend', '<p>没打开。这个浏览器可能太旧了，换个新一点的再试。</p>');
@@ -22,7 +28,7 @@ try {
 let lock: WakeLockSentinel | null = null;
 const awake = async () => {
   const on = !!session.peek();
-  window.phone?.awake?.(on);
+  window.guandanApp?.awake?.(on);
   if (!on) return void lock?.release().catch(() => {});
   if (document.visibilityState === 'visible') lock = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
 };
@@ -34,6 +40,6 @@ document.addEventListener('visibilitychange', () => void awake());
 declare global {
   interface Window {
     /** Given by the app. */
-    phone?: { awake?: (on: boolean) => void };
+    guandanApp?: { awake?: (on: boolean) => void; share?: (link: string) => void };
   }
 }

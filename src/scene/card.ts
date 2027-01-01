@@ -17,9 +17,9 @@ const MOST = 220;
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
 function build(): THREE.BufferGeometry {
   const xs: number[] = [];
-  for (let i = 0; i <= 5; i++) xs.push(-W / 2 + ROUND * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  for (let i = 0; i <= 9; i++) xs.push(-W / 2 + ROUND * (1 - Math.cos((i / 9) * (Math.PI / 2))));
   for (let i = 1; i < 9; i++) xs.push(-W / 2 + ROUND + ((W - 2 * ROUND) * i) / 9);
-  for (let i = 5; i >= 0; i--) xs.push(W / 2 - ROUND * (1 - Math.cos((i / 5) * (Math.PI / 2))));
+  for (let i = 9; i >= 0; i--) xs.push(W / 2 - ROUND * (1 - Math.cos((i / 9) * (Math.PI / 2))));
   const high = (x: number) => {
     const d = Math.max(0, Math.abs(x) - (W / 2 - ROUND));
     return H / 2 - ROUND + Math.sqrt(Math.max(0, ROUND * ROUND - d * d));
@@ -157,7 +157,7 @@ export class Deck {
         .replace('#include <common>', '#include <common>\nvarying vec4 vLook; varying vec2 vCell; varying vec2 vOn; varying float vSide;')
         .replace('#include <map_fragment>', /* glsl */ `
           float cell_ = vSide < .5 ? vCell.x : ${CELL.back}.;
-          vec2 on_ = vSide < .5 ? vOn : vec2(1. - vOn.x, vOn.y);
+          vec2 on_ = clamp(vSide < .5 ? vOn : vec2(1. - vOn.x, vOn.y), .005, .995);
           vec2 uv_ = (vec2(mod(cell_ + .5, ${COLS}.) - .5, floor((cell_ + .5) / ${COLS}.)) + vec2(on_.x, 1. - on_.y)) / vec2(${COLS}., ${ROWS}.);
           vec3 face_ = vSide > 1.5 ? vec3(.8, .76, .68) : textureGrad(map, vec2(uv_.x, 1. - uv_.y), dFdx(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.), dFdy(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.)).rgb;
           vec2 cm_ = min(vOn, 1. - vOn) * vec2(${W}, ${H});

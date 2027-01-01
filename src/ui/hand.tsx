@@ -119,7 +119,7 @@ export function touch(id: Id, one: boolean) {
   if (one) {
     next.clear();
     if (!sel.has(id)) next.add(id);
-  } else if (twice && !column.whole) column.ids.forEach((i) => next.add(i));
+  } else if (twice && !column.whole && column.ids.length > 1) column.ids.forEach((i) => next.add(i));
   else if (column.whole && !column.ids.some((i) => sel.has(i))) column.ids.forEach((i) => next.add(i));
   else if (next.has(id)) next.delete(id);
   else next.add(id);

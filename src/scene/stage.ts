@@ -12,15 +12,15 @@ import { leaves } from './light';
 import { loadEggs, World } from './world';
 
 export type View = 'home' | 'room' | 'table';
-interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number }
+interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number; shift?: number }
 /** `side` is what must be seen left and right, as a share of the distance. */
 const SHOTS: Record<View, Shot> = {
-  home: { at: [3, 15, 43], to: [3.5, 5.2, -6], fov: 30, side: 0.4 },
-  room: { at: [0, 30, 46], to: [0, 1, -5], fov: 34, side: 0.58 },
+  home: { at: [0, 15, 44], to: [0, 6.2, -6], fov: 30, side: 0.38 },
+  room: { at: [0, 46, 60], to: [0, 1, -6], fov: 32, side: 0.66, shift: 0.175 },
   table: { at: [0, 33, 43], to: [0, 0.5, -4], fov: 34, side: 0.56 },
 };
 /** Right, opposite, left: as the turn goes round. */
-const SEATS: Record<number, [number, number]> = { 1: [25, -6.5], 2: [0, -22], 3: [-25, -6.5] };
+const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
 const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.2, -4.4, -0.1], 2: [0, -11.2, 0.02], 3: [-13.2, -4.4, 0.1] };
 const SIZE = 1.62;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -79,6 +79,8 @@ export class Stage {
   private sway = new THREE.Vector2();
   private swayTo = new THREE.Vector2();
   private shake = 0;
+  /** How far the place is moved to the left, as a share of the width. */
+  private shift = 0;
   private last = 0;
   private clock = 0;
   private hand = new Map<number, Card>();
@@ -110,6 +112,7 @@ export class Stage {
   static async open(host: HTMLElement, place: string): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
+    Object.assign(s.canvas, { stage: s });
     const [picture, eggs] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, innerHeight < 500 && devicePixelRatio < 3 ? 2560 : 3840)), loadEggs(), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
@@ -156,9 +159,19 @@ export class Stage {
     if (view !== 'table') this.sweepTable();
   }
   private target() {
-    const s = SHOTS[this.view];
+    const s = { ...SHOTS[this.view] };
+    // on a small screen the hand takes more of it, and the table moves up
+    if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
+    // where there is room beside the title, the menu is held there
+    if (this.view === 'home') {
+      s.shift = this.beside ? 0.17 : 0;
+      if (!this.beside) Object.assign(s, { to: [0, 3.6, -6], side: 0.44 });
+    }
     const aspect = this.size.w / this.size.h;
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
+  }
+  private get beside() {
+    return this.size.w / this.size.h > 1.6;
   }
   private look(now: boolean, dt = 0) {
     const t = this.target();
@@ -166,11 +179,14 @@ export class Stage {
     this.shot.at.lerp(new THREE.Vector3(...t.at), k);
     this.shot.to.lerp(new THREE.Vector3(...t.to), k);
     this.shot.fov += (t.fov - this.shot.fov) * k;
+    this.shift += ((t.shift ?? 0) - this.shift) * k;
     for (const c of [this.base, this.camera]) {
       c.fov = this.shot.fov;
       c.aspect = this.size.w / this.size.h;
       c.position.copy(this.shot.at);
       c.lookAt(this.shot.to);
+      if (Math.abs(this.shift) > 0.001) c.setViewOffset(this.size.w, this.size.h, this.shift * this.size.w, 0, this.size.w, this.size.h);
+      else c.clearViewOffset();
       c.updateProjectionMatrix();
     }
     this.base.updateMatrixWorld();
@@ -224,16 +240,18 @@ export class Stage {
   private layHand() {
     const far = this.big ? 24 : 27.5;
     const { high, wide, px } = this.frame_(far);
-    const left = -wide + this.margins.left / px + 0.7;
-    const right = wide - this.margins.right / px - 0.7;
+    const left = -wide + this.margins.left / px + 1.25;
+    const right = wide - this.margins.right / px - 1;
     if (this.view === 'home' && this.menu.length) {
       const n = this.menu.length;
-      const step = Math.min(5.1, (right - left - W) / Math.max(1, n - 1));
+      const beside = this.beside;
+      const step = Math.min(beside ? 3.1 : 3.9, (right - left - W) / Math.max(1, n - 1));
+      const mid = beside ? (this.shift + 0.235) * 2 * wide : 0;
       this.menu.forEach(({ cell, card }, i) => {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
         const up = this.over === -cell ? 1.5 : 0;
-        card.to(this.held(x + Math.sin(-a) * up, -high + 2.05 - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
+        card.to(this.held(mid + x + Math.sin(-a) * up, -high + (beside ? 3.5 : 0.9) - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
       });
       return;
     }
@@ -246,7 +264,7 @@ export class Stage {
     const fit = (ids: number, groups: number) => Math.min(whole ? 1.5 : 2.3, (room - gap * (groups - 1)) / Math.max(1, ids - 1));
     // two rows where one would leave too little of each card for a finger
     let rows = [cols];
-    if (fit(n, cols.length) * px < 22.5) {
+    if (fit(n, cols.length) * px < 20) {
       let [at, sum] = [0, 0];
       while (at < cols.length - 1 && sum + cols[at].ids.length / 2 < n / 2) sum += cols[at++].ids.length;
       rows = [cols.slice(0, at), cols.slice(at)];
@@ -258,7 +276,7 @@ export class Stage {
       const step = fit(count, row.length);
       const span = step * (count - 1) + gap * (row.length - 1);
       const back = rows.length > 1 && r === 0;
-      const seen = rows.length === 1 ? 5.3 : back ? 7.1 : 3.9;
+      const seen = rows.length === 1 ? 5.3 : back ? 6.5 : 3.6;
       let x = (left + right) / 2 - span / 2;
       for (const c of row) {
         const raised = c.ids.every((id) => this.chosen.has(id));
@@ -280,19 +298,19 @@ export class Stage {
         x += gap;
       }
     });
-    this.top = low + (rows.length > 1 ? 7.1 : 5.3);
+    this.top = low + (rows.length > 1 ? 6.5 : 5.3);
   }
   /** The upper edge of the hand, in the space of the camera. */
   private top = 0;
 
   private layDiscs(dt: number) {
     const far = 25;
-    const { wide, px } = this.frame_(far);
+    const { high, wide, px } = this.frame_(far);
     const r = Math.max(23 / px, 1.22);
     const edgeL = -wide + this.margins.left / px;
     const edgeR = wide - this.margins.right / px;
     // above the ends of the fan, where it hangs lower
-    const line = (this.top * far) / (this.big ? 24 : 27.5) + r * 0.72;
+    const line = (this.top * far) / (this.big ? 24 : 27.5) + r * 1.15;
     const { play, pass, hint, sort, group, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
       const press = d.step(dt, size);
@@ -301,6 +319,14 @@ export class Stage {
       const p = d.mesh.position.clone().project(this.camera);
       Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
     };
+    if (this.view === 'room') {
+      // here the big one begins the game
+      const size = Math.max(2.3, 40 / px);
+      const x = this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
+      put(play, x + this.shift * 2 * wide, -high + this.margins.bottom / px + size * 1.25, size);
+      for (const d of [pass, hint, sort, group, talk]) d.shown = false, d.step(dt, 1);
+      return;
+    }
     const g = r * 2.16;
     put(play, edgeR - r * 1.55, line + r * 0.2, r * 1.32);
     put(pass, edgeR - r * 1.55 - g * 1.2, line + r * 0.02, r);
@@ -312,19 +338,19 @@ export class Stage {
 
   private seat() {
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-15.5, 3.5], [14.5, -9], [-3, -14], [-21, -8]] : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
+    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
     this.eggs.forEach((e, i) => {
-      e.sit(...at[i], home ? 1.75 : SIZE);
+      e.sit(...at[i], home ? 1.5 : SIZE);
       e.root.visible = home ? i < 4 : this.view === 'room' ? true : i > 0;
       if (home) e.mood = 'calm';
     });
-    if (this.view === 'room') this.eggs[0].sit(0, 9.5, SIZE);
+    if (this.view === 'room') this.eggs[0].sit(0, 14, SIZE);
     for (const c of this.titles) c.fade = 0.3;
     this.titles = [];
     if (home) {
       for (const [i, cell] of CELL.title.entries()) {
         const c = this.deck.add(cell, pose(i * 12 - 9, 30, -5));
-        c.fly(pose([-6.6, 4.9][i], H * 0.98 - 0.25, [-4.6, -6.6][i], turn(Y, [0.2, -0.13][i]).multiply(turn(X, -0.2)).multiply(turn(Z, [0.05, -0.045][i])), 2), { seconds: 0.6, wait: 0.15 + i * 0.16, arc: 3, hard: true, landed: () => this.thump(0.45, 0) });
+        c.fly(pose([-5.9, 5.6][i], H * 0.98 - 0.25, [-4.6, -6.6][i], turn(Y, [0.2, -0.13][i]).multiply(turn(X, -0.2)).multiply(turn(Z, [0.05, -0.045][i])), 2), { seconds: 0.6, wait: 0.15 + i * 0.16, arc: 3, hard: true, landed: () => this.thump(0.45, 0) });
         this.titles.push(c);
       }
     }
@@ -385,7 +411,7 @@ export class Stage {
     const face = new THREE.Quaternion().setFromUnitVectors(Z, way.clone().negate());
     const q = turn(Y, Math.atan2(-way.x, -way.z)).multiply(turn(X, 0.24)).multiply(turn(Z, ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / Math.max(1, n))));
     void face;
-    const size = 0.6;
+    const size = 0.52;
     const p = new THREE.Vector3(0, H * size * 0.78, 0).applyQuaternion(q);
     const foot = new THREE.Vector3(x, 0.35, z).addScaledVector(way, 5.4 + i * 0.07);
     return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
@@ -435,6 +461,7 @@ export class Stage {
       e.wear(s.face % 8);
       e.end(null);
       e.mood = s.here ? 'calm' : 'away';
+      e.eyesOn.set(0, 3, -4);
     });
   }
 
@@ -676,7 +703,7 @@ export class Stage {
     };
     const eggs = this.eggs.map((e) => {
       const p = e.root.position;
-      return { head: see(new THREE.Vector3(p.x, TALL * SIZE * 1.06, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
+      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
     });
     const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, SPOTS[i][1])));
     const { px } = this.frame_(this.big ? 24 : 27.5);
@@ -702,7 +729,7 @@ export class Stage {
 const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
 
 export interface Places {
-  eggs: { head: [number, number]; foot: [number, number] }[];
+  eggs: { head: [number, number]; side: [number, number]; foot: [number, number] }[];
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;

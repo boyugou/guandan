@@ -1,0 +1,58 @@
+// The picture in three dimensions under a finger: every card of the hand, sweeping, throwing, the wooden discs. node tests/browser/touch.mjs [address]
+import { browser, done, errors, open } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5199/';
+const b = await browser();
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900]]) {
+  const page = await open(b, url, { pace: 0.1, viewport: { width, height } });
+  const say = (ok, what) => {
+    if (!ok) errors.push(`${width}x${height}: ${what}`);
+  };
+  await page.evaluate(() => [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('机器人')).click());
+  await page.waitForSelector('.unseen .card');
+  await page.waitForFunction(() => document.querySelectorAll('.unseen .card').length >= 2 && [...document.querySelectorAll('.unseen button')].some((x) => x.textContent === '提示'), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  const ids = await page.$$eval('.unseen .card', (all) => all.map((x) => +x.dataset.id));
+  const on = (id) => page.evaluate((id) => document.querySelector('.world').stage.cardOn(id), id);
+  const empty = [width / 2, height * 0.42];
+  const chosen = async () => (await page.waitForTimeout(40), page.$$eval('.unseen .card.chosen', (all) => all.map((x) => +x.dataset.id)));
+  let missed = 0;
+  let narrow = 1e9;
+  let last = null;
+  for (const id of ids) {
+    const at = await on(id);
+    if (last && Math.abs(at[1] - last[1]) < 30) narrow = Math.min(narrow, at[0] - last[0]);
+    last = at;
+    await page.mouse.click(...at);
+    const now = await chosen();
+    if (now.length !== 1 || now[0] !== id) missed++;
+    await page.mouse.click(...empty);
+    await page.waitForTimeout(150);
+  }
+  say(missed === 0, `${missed} of ${ids.length} cards were not hit`);
+  // over several cards
+  const [p, q] = [await on(ids[1]), await on(ids[5])];
+  await page.mouse.move(...p);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(p[0] + ((q[0] - p[0]) * i) / 12, p[1] + ((q[1] - p[1]) * i) / 12);
+  await page.mouse.up();
+  const many = await chosen();
+  say(many.length === 5, `swept ${many.length} instead of 5`);
+  await page.mouse.click(...empty);
+  say((await chosen()).length === 0, 'a touch of the table does not put the cards down');
+  // the discs
+  const disc = (name) => page.evaluate((name) => { const { x, y } = document.querySelector('.world').stage.discs[name].seen; return [x, y]; }, name);
+  await page.mouse.click(...(await disc('hint')));
+  await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p'), null, { timeout: 8000 });
+  const hinted = (await chosen()).length;
+  if (hinted) {
+    await page.waitForTimeout(500);
+    await page.mouse.click(...(await disc('play')));
+    await page.waitForFunction((n) => document.querySelectorAll('.unseen .card').length === n, ids.length - hinted, { timeout: 5000 }).catch(() => say(false, 'the disc did not play'));
+  }
+  const fps = await page.evaluate(() => new Promise((ok) => { let n = 0; const t = performance.now(); const f = () => (++n, performance.now() - t > 2000 ? ok(n / 2) : requestAnimationFrame(f)); f(); }));
+  console.log(`${width}x${height}: ${ids.length} cards, narrowest strip ${narrow.toFixed(1)} px, hint chose ${hinted}, ${fps.toFixed(0)} frames a second`);
+  await page.context().close();
+}
+done('touch');
+await b.close();

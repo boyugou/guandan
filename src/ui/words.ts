@@ -27,7 +27,8 @@ export function fullName(m: Move, level: number): string {
 }
 export const isBomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
-export const PHRASES = ['你好，打一局', '快点呀，茶都凉了', '这牌打得漂亮', '你先走，我来挡', '这把靠你了', '别拆我的台呀', '手气真好', '哎呀，出错了', '等我一下', '炸得好', '再来一局', '承让承让'];
+/** Spoken as well, word for word: PHRASES in art/voices.py. */
+export const PHRASES = ['来来来，坐下打一局', '快点呀，茶都凉了', '这牌打得漂亮！', '你先走，我来挡着', '这把可就靠你了', '哎，别拆我的台呀', '手气真好呀', '哎呀，出错了！', '等我想想', '炸得好！', '再来一局，不许走', '承让，承让'];
 export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '🥚'];
 
 export const team = (s: number) => (s & 1) as 0 | 1;
