@@ -5,7 +5,7 @@
  * Whether one can put together an egg of one's own. While this is false there are the eight only: nobody sees anything else,
  * and scripts/parts.mjs leaves the files of all other parts out of the game. Looks are understood on the line all the same.
  */
-export const COMPOSE: boolean = false;
+export const COMPOSE: boolean = true;
 
 /** Shell, head, what it stands in, glasses, face, neck, and behind the ear. */
 export const SLOTS = ['s', 'h', 'b', 'g', 'f', 'n', 'e'] as const;
