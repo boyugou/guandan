@@ -25,6 +25,7 @@ export class Robots implements Thinker {
 
   /** Until when a move may wait for the network. */
   private patient = 0;
+  private called = 0;
 
   constructor(private readonly engine: Engine) {}
 
@@ -39,6 +40,7 @@ export class Robots implements Thinker {
   }
   private async fetch() {
     arrived.value = 0;
+    this.called = Date.now();
     const { wasm, net } = await brain((share) => (arrived.value = Math.min(0.99, share)));
     const w = (this.worker = brainWorker());
     w.onmessage = (e: MessageEvent<Done>) => {
@@ -80,10 +82,13 @@ export class Robots implements Thinker {
     if (arrived.value === 1) return true;
     // the first move may wait a little for the network, but not for ever, and the others not again
     this.patient ||= Date.now() + 15_000;
-    const left = this.patient - Date.now();
     const coming = this.call();
-    if (left <= 0) return false;
-    await Promise.race([coming, new Promise((r) => setTimeout(r, left))]);
+    while (Date.now() < this.patient && arrived.peek() !== 1) {
+      await Promise.race([coming, new Promise((r) => setTimeout(r, 500))]);
+      const [share, gone] = [arrived.peek(), Date.now() - this.called];
+      // on a slow line it would be a long silence for nothing
+      if (share < 0 || (gone > 1500 && gone * (1 / Math.max(0.01, share) - 1) > 6000)) break;
+    }
     return arrived.peek() === 1;
   }
 

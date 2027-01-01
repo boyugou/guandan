@@ -32,7 +32,9 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .live::before { content: ''; position: absolute; inset: 0 0 auto; height: 24%; background: linear-gradient(#1a0a0285, transparent); } .front::before { display: none; }
 .ground { position: absolute; inset: 0; padding: var(--top) var(--right) var(--bottom) var(--left); background: #2a1a10; }
 .ground::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 60%, #0d050280 130%); }
-.world { position: absolute; inset: 0; display: block; touch-action: none; }
+.world { position: absolute; inset: 0; display: block; touch-action: none; } .world[hidden] { display: none; }
+/* the graphics chip was taken away, and everything is built again: like the loading screen, whose egg and movement it has */
+.anew { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #f3e3c2; animation: show .3s .25s backwards; } .anew img { transform-origin: 50% 94%; animation: rock 1.7s cubic-bezier(.45, 0, .55, 1) infinite alternate; } .anew p { margin: 18px 0 0; }
 .live { pointer-events: none; } .live > * { pointer-events: auto; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .scores { position: absolute; top: calc(10px * var(--u) + var(--top)); left: calc(14px * var(--u) + var(--left)); display: flex; gap: calc(16px * var(--u)); color: #fff6e4; text-shadow: 0 1px 5px #1a0a02cc, 0 0 1px #1a0a02; pointer-events: none; }
@@ -303,3 +305,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .ear.off { opacity: .6; } .ear.off::before { content: ''; position: absolute; width: 100%; height: calc(1.8px * var(--u)); background: currentColor; rotate: -40deg; }
 .tag:has(.ear), .about:has(.ear) { overflow: visible; } .room .ear { min-width: calc(44px * var(--u)); min-height: calc(26px * var(--u)); border-radius: 20px; background: #1a0c05a6; color: #fff3dd; } .tools:has(.mic) { overflow: visible; }
 .chats .portrait .egg img, .seat.chats .egg img { animation: chat .34s ease-in-out infinite alternate; transform-origin: 50% 90%; } @keyframes chat { from { transform: scale(1.02, .97) rotate(-2deg); } to { transform: scale(.98, 1.04) rotate(2deg); } }
+.comings { position: absolute; z-index: 60; top: calc(10px * var(--u) + var(--top)); left: 50%; translate: -50%; width: max-content; max-width: 60%; margin: 0; padding: calc(8px * var(--u)) calc(16px * var(--u)); border-radius: 40px; background: #24140cf2; color: #fff1d8; box-shadow: 0 0 0 1px #fff1d824, 0 10px 30px #0a030099; font-size: calc(14px * var(--u)); pointer-events: none; animation: fade .3s both; }
+.over-disc span { text-align: right; } .lefty .live.over .over-disc span { text-align: left; } .over-disc span[data-note]::after { content: attr(data-note); display: block; margin-top: .3em; font-size: .72em; opacity: .85; }
+#stage:has(.room) .comings { top: calc(58px * var(--u) + var(--top)); }
+#stage:has(.verdict) .comings { top: auto; bottom: calc(22px * var(--u) + var(--bottom)); left: calc(26px * var(--u) + var(--left)); translate: none; max-width: 34%; } #stage.lefty:has(.verdict) .comings { left: auto; right: calc(26px * var(--u) + var(--right)); }

@@ -7,13 +7,14 @@ import { t } from '../lang';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
-import { canGroup, chosenCards, clear, choose, columns, group, grouped, Hand, layHand, nextWay, sorting, take, undo } from './hand';
+import { canGroup, chosen, chosenCards, clear, choose, columns, face, group, grouped, Hand, layHand, nextWay, sorting, take, undo } from './hand';
 import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
+import { tookPart } from './record';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
@@ -128,6 +129,9 @@ export function resultOf(scene: Scene, look: Look) {
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
   const waiting = scene.seats.filter((s, i) => s.kind === 'person' && s.here && !s.auto && !scene.ready.includes(i as Seat)).map((s) => s.name);
+  /** Who is ready already and sits there because of this one. */
+  const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
+  const mine = tookPart(scene);
   const double = team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
@@ -148,7 +152,8 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  return { us: us as 0 | 1, won, ready, waiting, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('刚打完一场') : t('刚打完一副'), gain: t('你从下一副开始打'), change, levels: !r.over, over: r.over, order: r.order };
+  return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
@@ -166,7 +171,8 @@ export function useTurn(scene: Scene) {
 
   // the hand has to be there before it is drawn
   useMemo(() => {
-    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`);
+    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
+    face(look.current === look.me && look.phase === Phase.Play ? look.last : null);
   }, [scene]);
   useEffect(() => {
     react(before.current, scene);
@@ -276,8 +282,17 @@ export function useTurn(scene: Scene) {
       else if (k === 'z') undo();
       else if (k === 'g') group();
     };
+    // the right button plays, as people with a mouse are used to
+    const press = (e: PointerEvent) => e.button === 2 && e.pointerType === 'mouse' && !document.querySelector('.shade') && chosen.peek().size && act.current.playChosen();
+    const menu = (e: Event) => (e.target as Element).closest('input') || e.preventDefault();
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    addEventListener('pointerdown', press, true);
+    addEventListener('contextmenu', menu);
+    return () => {
+      removeEventListener('keydown', key);
+      removeEventListener('pointerdown', press, true);
+      removeEventListener('contextmenu', menu);
+    };
   }, []);
 
   const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort };
@@ -304,7 +319,7 @@ export function Table({ scene }: { scene: Scene }) {
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
+      onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
       {counting && <Counter look={look} />}
       <nav class="tools">
@@ -350,7 +365,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter buttons={at.acts - 2} hand={at.edge - 6} level={look.level} />}
+      {sorting.value && !over && <Sorter buttons={at.acts - 2} hand={at.edge - 6} free={[at.pile[0] - at.cw * 1.9, at.acts - 2]} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

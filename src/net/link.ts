@@ -43,6 +43,7 @@ function hearer(link: Link) {
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
+    else if (t.why === 'full') link.state.value = 'full';
     else {
       link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host') && t.by) || t.why;
       link.close();
@@ -50,6 +51,8 @@ function hearer(link: Link) {
   };
 }
 
+/** ms after which somebody who waits for a seat asks again. */
+const ASK = 8000;
 /** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
 const BEAT = 5000;
 
@@ -84,6 +87,7 @@ export function far(where: string | WebWay, me: Me): Link {
       over = true;
       clearTimeout(timer);
       clearInterval(pulse);
+      clearInterval(waiting);
       removeEventListener('online', again);
       document.removeEventListener('visibilitychange', again);
       socket?.close();
@@ -117,6 +121,8 @@ export function far(where: string | WebWay, me: Me): Link {
       clearTimeout(late);
       if (s !== socket || over) return;
       if (link.state.value === 'open') link.state.value = 'lost';
+      // nobody knows whether the table is still full, or there at all
+      if (link.state.value === 'full') link.state.value = 'joining';
       timer = setTimeout(dial, Math.min(4000, 300 * 1.6 ** tries++));
     };
   }
@@ -133,6 +139,7 @@ export function far(where: string | WebWay, me: Me): Link {
     old?.close();
   }
   const pulse = setInterval(() => socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT && anew(), BEAT / 2);
+  const waiting = setInterval(() => link.state.value === 'full' && link.ask({ do: 'hello', v: 1, ...me }), ASK);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);
   dial();

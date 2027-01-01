@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, follow, join, layColumns, layRows, meant, move, settle, TALL, WAYS, without, type Column, type Habits, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, join, layColumns, layRows, meant, move, settle, TALL, WAYS, without, type Column, type Habits, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -172,12 +172,52 @@ test('taking one card out of a straight leaves four single ones', () => {
   expect(settle(was, move(was, idsOf('9♠'), 1, false), plays)).toEqual([col('5♠ 6♥ 7♠ 8♠'), col('9♠')]);
 });
 
-test('a finger over several ranks means a straight, a tube or a plate', () => {
+test('a finger over several ranks means a straight or a tube, and never breaks a bomb', () => {
   expect(meant(idsOf('9♠ 9♥ 8♣ 7♦ 6♠ 6♥ 5♦'), plays).map((x) => x >> 3)).toEqual([7, 6, 5, 4, 3]);
   // all of one suit, if they are there
   expect(meant(idsOf('9♥ 9♠ 8♠ 7♦ 7♠ 6♠ 5♠ 5♥'), plays)).toEqual(idsOf('9♠ 8♠ 7♠ 6♠ 5♠'));
   expect(meant(idsOf('9♥ 9♠ 9♦ 8♠ 8♦ 7♠ 7♥ 7♣'), plays)).toEqual(idsOf('9♥ 9♠ 8♠ 8♦ 7♠ 7♥'));
-  expect(meant(idsOf('9♥ 9♠ 9♦ 9♣ 8♠ 8♦ 8♣'), plays)).toEqual(idsOf('9♥ 9♠ 9♦ 8♠ 8♦ 8♣'));
   // anything else is what it is
-  for (const names of ['9♥ 9♠ 4♠ 4♦ J♠ J♥ J♦', 'K♥ K♠ Q♠ Q♦ 7♠ 7♥ 5♣', '9♠ 9♥ 9♣ 8♠ 8♥']) expect(meant(idsOf(names), plays)).toEqual(idsOf(names));
+  for (const names of ['9♥ 9♠ 9♦ 9♣ 8♠ 8♦ 8♣', '9♥ 8♠ 8♥ 8♦ 8♣ 7♠ 6♠ 5♦', '9♥ 9♠ 8♠ 7♠ 7♦ 6♠ 6♦ 5♠ 4♣', '9♥ 9♠ 4♠ 4♦ J♠ J♥ J♦', 'K♥ K♠ Q♠ Q♦ 7♠ 7♥ 5♣', '9♠ 9♥ 9♣ 8♠ 8♥']) expect(meant(idsOf(names), plays)).toEqual(idsOf(names));
+});
+
+test('what goes without saying comes along: cards that are in every answer with the chosen ones', () => {
+  const hand = idsOf("3♣ 4♠ 5♠ 6♦ 8♣ 9♠ 9♥ 9♣ 10♦ J♠ J♥ J♦ J♣ K♠ K♦ A♠ 2♥");
+  const on = (last: string, chosen: string) => {
+    const [m] = engine.read(idsOf(last).map(cardOf), LEVEL, null);
+    return certain(idsOf(chosen), hand, LEVEL, engine.answers(hand.map(cardOf), LEVEL, m), new Set()).map((x) => cardOf(x) >> 2).sort((a, b) => a - b).map((r) => '23456789'[r] ?? ['10', 'J', 'Q', 'K', 'A'][r - 8]).join(' ');
+  };
+  // a pair, a triple, and three with two in two taps
+  expect(on('7♠ 7♦', '9♥')).toBe('9');
+  expect(on('7♠ 7♦', 'K♦')).toBe('K');
+  expect(on('7♠ 7♦ 7♣', '9♠')).toBe('9 9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠')).toBe('9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠ 9♥ K♠')).toMatch(/^(9 K|K)$/);
+  // the two ends of a straight, where the 7 is the wild card
+  expect(on('2♠ 3♦ 4♣ 5♥ 6♠', '4♠ 8♣')).toBe('2 5 6');
+  // the wild card with a card that is alone, and a bomb where nothing else beats it
+  expect(on('7♠ 7♦', 'A♠')).toBe('2');
+  expect(on('A♦ A♣', 'J♠')).toBe('J J J');
+  // nothing that beats it, and what is an answer already
+  expect(on('A♦ A♣', '9♠')).not.toContain('K');
+  expect(on('7♠', '9♠')).toBe('');
+  expect(on('7♠ 7♦', '9♠ 9♥')).toBe('');
+});
+
+test('what comes along is always part of an answer, for many hands', () => {
+  for (let n = 0; n < 400; n++) {
+    const hand = deal(10 + below(18)), other = deal(27), level = n % 13;
+    const all = engine.sort(other.map(cardOf), level);
+    const last = all[below(all.length)];
+    const answers = engine.answers(hand.map(cardOf), level, last);
+    for (const m of answers) expect(engine.read(m.cards, level, last).length).toBeGreaterThan(0);
+    for (const id of hand.slice(0, 6)) {
+      const more = certain([id], hand, level, answers, new Set());
+      const got = [id, ...more];
+      expect(new Set(got).size).toBe(got.length);
+      expect(got.every((x) => hand.includes(x))).toBe(true);
+      if (more.length) expect(answers.some((m) => m.cards.length >= got.length)).toBe(true);
+      if (more.length && answers.every((m) => m.cards.length === got.length)) expect(engine.read(got.map(cardOf), level, last).length).toBeGreaterThan(0);
+    }
+  }
 });

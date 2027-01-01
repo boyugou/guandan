@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { arrive } from '../arrive';
 import { outfit, partsOf } from '../looks';
 import { shaded } from './light';
+import { pack } from './pack';
 
 const models = import.meta.glob<string>('../assets/parts/*.glb', { eager: true, query: '?url', import: 'default' });
 const cloth = import.meta.glob<string>('../assets/parts/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -37,8 +38,10 @@ export class Workshop {
   /** Gets a thing ready for the graphics chip, so that the picture does not stop when it appears. */
   warm: (o: THREE.Object3D) => Promise<unknown> = async () => {};
 
-  static async open(looks: string[]): Promise<Workshop> {
-    const w = new Workshop();
+  private constructor(private renderer: THREE.WebGLRenderer) {}
+
+  static async open(renderer: THREE.WebGLRenderer, looks: string[]): Promise<Workshop> {
+    const w = new Workshop(renderer);
     w.plain = new Map((await w.model('shell')).map((m) => [m.userData.part as string, m]));
     const shell = w.plain.get('shell')!;
     // packed numbers are turned back, for the shade is laid on by place
@@ -101,7 +104,7 @@ export class Workshop {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
       if (colour) t.colorSpace = THREE.SRGBColorSpace;
-      return t;
+      return pack(this.renderer, t, { slopes: mark === '-n', again: true });
     };
     const [map, normal, glow, metal] = await Promise.all([get('', true), get('-n'), get('-e', true), get('-m')]);
     if (map) m.map = map, m.color.set('#fff');
