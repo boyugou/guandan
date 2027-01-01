@@ -1,12 +1,17 @@
 // Plays the game the way a person does: it looks at the page and clicks on it. Shared by the browser tests.
 import playwright from 'playwright-core';
+import { en } from '../../src/lang/en.ts';
+
+/** What a button says in the language of the page: the tests know them by the Chinese. LOCALE=en-US runs them in English. */
+export const locale = process.env.LOCALE ?? 'zh-CN';
+export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entries(en).find(([zh]) => zh.includes(text))[1] : text);
 
 export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
 export async function open(where, url, { pace = 0.02, prefs = {}, ...options } = {}) {
-  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale: 'zh-CN', ...options });
+  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, ...options });
   await context.addInitScript((prefs) => {
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
   }, { tempo: pace, ...prefs });
@@ -24,10 +29,10 @@ export const ready = (page) => page.waitForFunction(() => !document.querySelecto
 
 /** What there is to do on the page right now, and does it. Returns what it did. */
 export async function act(page) {
-  return page.evaluate(async () => {
+  return page.evaluate(async (en) => {
     const $ = (q) => document.querySelector(q);
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === text && !b.disabled);
+    const button = (text) => [...document.querySelectorAll('.playing button, .result button')].find((b) => b.textContent.trim() === (en?.[text] ?? text) && !b.disabled);
     const tap = (el) => {
       // in the picture with three dimensions the cards are on the page for the keyboard only
       if (el.closest('.unseen')) return el.click();
@@ -63,7 +68,7 @@ export async function act(page) {
       return 'hint';
     }
     return null;
-  });
+  }, locale.startsWith('en') ? en : null);
 }
 
 /** Plays until the match is over, or `until` is true. */

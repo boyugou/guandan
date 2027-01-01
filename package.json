@@ -21,6 +21,7 @@
     "icons": "node scripts/icons.mjs",
     "pictures": "npm run build && node scripts/store.mjs",
     "test": "vitest run",
+    "check": "node scripts/check.mjs",
     "test:engine": "cargo test --release --manifest-path engine/Cargo.toml"
   },
   "dependencies": {

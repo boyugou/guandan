@@ -1,5 +1,5 @@
 // Two acrobats: the small one upside down and up to something, the big one at the top of his act.
-import { INK, PAPER as P, RED, clip, egg, fill, line, put, text, both, fracture } from './parts.mjs'
+import { INK, PAPER as P, RED, clip, egg, fill, line, put, text, both, down, WORDS, fracture } from './parts.mjs'
 
 const dot = (x, y, s, c, a = 0) => fill(egg(x, y, s, a), c)
 const rim = (d, m, w = 6) => fill(d, P) + line(d, m, w)
@@ -59,6 +59,6 @@ function smallOne(m, a) {
 
 export function joker(big) {
   const c = big ? RED : INK
-  const s = text('smiley', big ? '大' : '小', 13, 18, 60, 78, c, 36) + text('smiley', '王', 13, 106, 60, 74, c, 36)
+  const s = WORDS ? down(WORDS.joker, 13, 20, 56, 190, c, 26) : text('smiley', big ? '大' : '小', 13, 18, 60, 78, c, 36) + text('smiley', '王', 13, 106, 60, 74, c, 36)
   return (big ? bigOne : smallOne)(c, big ? INK : RED) + s + `<g transform="rotate(180 192 278)">${s}</g>`
 }

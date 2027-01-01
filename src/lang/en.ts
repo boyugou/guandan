@@ -55,7 +55,7 @@ export const en: Words = {
 
   // ---- a round is over ----
   '过 A，我们赢了': 'Past the ace. We win!', '他们过了 A': 'They got past the ace', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
-  '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': 'First and second! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
+  '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
   '我们三次没过 A，退回 {rank}': 'Three misses at the ace: we drop to {rank}', '他们三次没过 A，退回 {rank}': 'Three misses at the ace: they drop to {rank}',
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
@@ -66,7 +66,7 @@ export const en: Words = {
   '没打开。这个浏览器可能太旧了，换个新一点的再试。': 'That didn’t open. This browser may be too old. Please try a newer one.',
 
   // ---- the room ----
-  '房间开着': 'Room is open', '摆桌子': 'Your table', '等开局': 'Waiting to start', '座位': 'Seats', '关掉房间': 'Close room', '开房间': 'Open a room',
+  '房间开着': 'Room is open', '摆桌子': 'Table', '等开局': 'Waiting to start', '座位': 'Seats', '关掉房间': 'Close room', '开房间': 'Open a room',
   '我们一队': 'on our team', '对家一队': 'on their team', '换座位': 'change seats', '坐这里': 'Sit here', '换到哪里？': 'Move where?', '换到这里': 'Move here', '请离座': 'Ask to leave',
   '{name}打得多好': 'How good is {name}?', '本事': 'Skill', '机器人都用{level}': 'Make every robot {level}', '{name}的本事：{level}，点一下换': '{name} plays as {level}. Tap to change',
   '开个房间，朋友用浏览器就能进来，不用装东西。': 'Open a room and friends join in their browser. Nothing to install.',
@@ -77,7 +77,7 @@ export const en: Words = {
   '换': 'Edit',
   '就它了': 'That’s me',
   '茶叶蛋': 'Tea egg',
-  '咸鸭蛋': 'Salted duck egg',
+  '咸鸭蛋': 'Salted egg',
   '鹌鹑蛋': 'Quail egg',
   '红蛋': 'Red egg',
   '白煮蛋': 'Boiled egg',
@@ -106,11 +106,11 @@ export const en: Words = {
 
   // ---- the rules ----
   '规矩': 'House rules', '规矩和时限': 'Rules and timer', '这场已经开打，规矩下一场再改。': 'The match has begun. Rules can change before the next one.',
-  '打 A 不过': 'Stuck at the ace', '三次退回 2': '3 misses, back to 2', '三次退回 K': '3 misses, back to K', '一直打 A': 'Stay on A',
-  '三次怎么算': 'The 3 misses', '累计': 'In total', '连续': 'In a row', '报牌': 'Card count shown', '一直看得到': 'Always',
-  '双下': '1st and 2nd win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Time per turn', '不限': 'None', '{n} 秒': '{n} s',
+  '打 A 不过': '3 misses', '三次退回 2': 'Back to 2', '三次退回 K': 'Back to K', '一直打 A': 'Stay on A',
+  '三次怎么算': 'Misses count', '累计': 'In total', '连续': 'In a row', '报牌': 'Count shown', '剩 {n} 张|规矩': '{n} cards', '一直看得到': 'Always',
+  '双下': '1-2 win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Turn timer', '不限': 'Off', '{n} 秒': '{n} s',
   '三次不过 A 退回 2': 'Three misses at the ace: back to 2', '三次不过 A 退回 K': 'Three misses at the ace: back to K', '（连续算）': ' (in a row)',
-  '剩 {n} 张报牌': 'Count shown from {n} cards', '张数一直看得到': 'Card count always shown', '双下升 4 级': '1st and 2nd: up 4 levels', '级牌可以还贡': 'Level cards may be given back',
+  '剩 {n} 张报牌': 'Count shown from {n} cards', '张数一直看得到': 'Card count always shown', '双下升 4 级': 'Up 4 levels for a 1-2 win', '级牌可以还贡': 'Level cards may be given back',
   '每手 {n} 秒': '{n} seconds a turn', '不限时': 'No timer',
 
   // ---- settings ----
