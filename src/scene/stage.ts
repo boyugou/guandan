@@ -308,8 +308,17 @@ export class Stage {
   };
   big = false;
 
+  /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
+  private get reach() {
+    const near = this.big ? 24 : 27.5;
+    const { wide, px } = this.frame_(near);
+    const step = (2 * wide - (this.margins.left + this.margins.right) / px - 2.25 - W - 12 * 0.28) / 27;
+    return near * THREE.MathUtils.clamp(((this.big ? 0.135 : 0.16) * W) / step, 1, 1.35);
+  }
   private layHand() {
-    const far = this.big ? 24 : 27.5;
+    const far = this.reach;
+    // what is held further away is drawn smaller instead, or the table would be before it
+    const less = Math.min(1, 27.5 / far);
     const { high, wide, px } = this.frame_(far);
     const left = -wide + this.margins.left / px + 1.25;
     const right = wide - this.margins.right / px - 1;
@@ -322,7 +331,8 @@ export class Stage {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
         const up = this.over === -cell ? 1.5 : 0;
-        card.to(this.held(mid + x + Math.sin(-a) * up, -high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up, -far + i * 0.07, turn(Z, a).multiply(turn(Y, 0.05)), 1));
+        // Held at half the distance and half as large, which looks the same: on a tall page the table would be before them.
+        card.to(this.held((mid + x + Math.sin(-a) * up) / 2, (-high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up) / 2, (-far + i * 0.07) / 2, turn(Z, a).multiply(turn(Y, 0.05)), 0.5));
       });
       return;
     }
@@ -361,8 +371,8 @@ export class Stage {
           const on = this.chosen.has(id);
           const up = (on ? (rows.length > 1 ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0) + (this.over === id || this.swept.has(id) ? 0.5 : 0);
           if (card) {
-            const p = this.held(x + Math.sin(-a) * up, low + seen - H / 2 - at * at * 0.0067 + up * Math.cos(a), -far + order * 0.062 - (back ? 0.4 : 0), turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)));
-            if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn);
+            const p = this.held((x + Math.sin(-a) * up) * less, (low + seen - H / 2 - at * at * 0.0067 + up * Math.cos(a)) * less, (-far + order * 0.062 - (back ? 0.4 : 0)) * less, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, -0.04)), less);
+            if (card.flight) card.goal.at.copy(p.at), card.goal.turn.copy(p.turn), (card.goal.size = p.size);
             else card.to(p);
             card.glowTo = on ? 1 : 0;
           }
@@ -397,7 +407,7 @@ export class Stage {
     const edgeL = -wide + this.margins.left / px;
     const edgeR = wide - this.margins.right / px;
     // above the ends of the fan, where it hangs lower
-    const line = (this.top * far) / (this.big ? 24 : 27.5) + r * 1.15;
+    const line = (this.top * far) / this.reach + r * 1.15;
     const { play, pass, hint, sort, group, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
       const press = d.step(dt, size);
@@ -823,7 +833,7 @@ export class Stage {
       return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
     });
     const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
-    const { px } = this.frame_(this.big ? 24 : 27.5);
+    const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const at = { eggs, spots, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
