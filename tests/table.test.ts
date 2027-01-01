@@ -399,6 +399,23 @@ test('the host loads the page anew before the match: everybody has the seat and 
   expect([b2, c2].map((g) => g.scene.me)).toEqual(was);
 });
 
+test('a robot that stays keeps its name, whoever comes and goes', () => {
+  open();
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  const robots = () => a.scene.seats.flatMap((s, i) => (s.kind === 'robot' ? [[i, s.name]] : []));
+  for (let face = 0; face < 8; face++) {
+    const before = robots();
+    const say = table.enter(() => {});
+    say({ do: 'hello', v: 1, key: `guest${face}`.padEnd(16, 'x'), name: '客', face });
+    const with_ = robots();
+    // only one that looks like the person who came may have to change
+    expect(with_.filter(([i, n]) => before.some(([j, m]) => i === j && m !== n)).length).toBeLessThanOrEqual(1);
+    say({ do: 'bye' });
+    expect(robots().filter(([i, n]) => with_.some(([j, m]) => i === j && m !== n))).toEqual([]);
+  }
+});
+
 test('another limit begins with a whole turn, and a device that slept has used nobody\'s time', async () => {
   open({ ...SETTINGS, clock: 15 });
   const a = new Guest(table, '甲', true);
