@@ -8,7 +8,8 @@ import type { Level, Scene, Settings } from '../table/protocol';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { DiscButton, live, places } from './live';
-import { canHost, closeRoom, leave, openRoom, roomFailed, session, sheet } from './state';
+import { canHost, closeRoom, dressing, leave, openRoom, roomFailed, session, sheet } from './state';
+import { t } from '../lang';
 import { ABOUT, around, LEVELS, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
@@ -114,7 +115,9 @@ export function Room({ scene }: { scene: Scene }) {
   const people = scene.seats.filter((s) => s.kind === 'person').length;
 
   const pick = (seat: Seat) => {
-    if (table) {
+    // one's own egg gets another look, unless somebody is about to come to this seat
+    if (seat === scene.me && moving.value === null) dressing.value = true;
+    else if (table) {
       if (moving.value === null) moving.value = seat;
       else {
         if (moving.value !== seat) table.swap(moving.value, seat);
@@ -137,7 +140,7 @@ export function Room({ scene }: { scene: Scene }) {
           const at = around(seat, me);
           return (
             <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `max(${spots.eggs[around(seat, me)].foot[0]}px, calc(var(--left) + 62px * var(--u)))`, top: `${spots.eggs[around(seat, me)].foot[1]}px` } : undefined}>
-              <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person'} aria-label={`${s.name}，${team(seat) === team(me) ? '我们一队' : '对家一队'}，${table ? '换座位' : '坐这里'}`}>
+              <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${s.name}，${team(seat) === team(me) ? '我们一队' : '对家一队'}，${seat === scene.me && moving.value === null ? t('换个样子') : table ? '换座位' : '坐这里'}`}>
                 <Avatar who={s} />
                 <span><b>{seat !== scene.me ? s.name : /^(我|房主|牌友)$/.test(s.name) ? '你' : `${s.name}（你）`}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
               </button>
@@ -164,7 +167,7 @@ export function Room({ scene }: { scene: Scene }) {
             {roomFailed.value && <p class="lost-net">房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。</p>}
           </div>
         ) : table ? (
-          <p class="offer">点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>
+          <p class="offer">点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>
         ) : <p class="offer">等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。</p>}
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}

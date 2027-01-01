@@ -396,17 +396,19 @@ export class Table {
   // ---- what everybody sees ----
 
   sitters(): Scene['seats'] {
-    // no two alike; people choose before robots
-    const taken = new Set<number>();
+    // people look as they like; no robot looks like anybody else
+    const taken = new Set(this.chairs.flatMap(({ person }) => (person ? [person.face] : [])));
     const take = (wish: number) => {
       let face = wish % NAMES.length;
       while (taken.has(face)) face = (face + 1) % NAMES.length;
       taken.add(face);
       return face;
     };
-    const people = this.chairs.map(({ person }) => person && take(person.face));
+    const named = (p: Person) => (p.host && p.name === '我' && this.people.size > 1 ? '房主' : p.name);
+    // two whom one could not tell apart get a number
+    const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && q.face === p.face && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: person.host && person.name === '我' && this.people.size > 1 ? '房主' : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];

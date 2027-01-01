@@ -305,3 +305,16 @@ test('a match put away without its settings goes on by the usual ones', () => {
   table = Table.restore(rest as Saved, engine, quick, FAST)!;
   expect(new Guest(table, '甲', true).scene.settings).toEqual(SETTINGS);
 });
+
+test('people look as they like, and no robot looks like one of them', () => {
+  for (let i = 0; i < 20; i++) {
+    table?.close();
+    open();
+    const [a, b] = [new Guest(table, '小李', true), new Guest(table, '小李', false, 'b'.repeat(16))];
+    for (const [g, face] of [[a, 4], [b, 4]] as const) g.say({ do: 'hello', v: 1, key: g.key, name: '小李', face });
+    const { seats } = a.scene;
+    expect(seats.filter((s) => s.kind === 'person').map((s) => [s.name, s.face])).toEqual([['小李', 4], ['小李 2', 4]]);
+    const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
+    expect(new Set([...robots, 4]).size).toBe(3);
+  }
+});
