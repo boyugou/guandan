@@ -1,0 +1,7 @@
+<resources>
+  <string name="app_name">Guandan</string>
+  <string name="old_webview">Update Android System WebView or Chrome and reopen Guandan.</string>
+  <string name="interrupted">The game window closed unexpectedly. Reopen the table to continue.</string>
+  <string name="again">Reopen</string>
+  <string name="invite">Invite friends</string>
+</resources>
