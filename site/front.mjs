@@ -76,7 +76,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <div class="screen">${picture('room', '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码', [2532, 1170], '(min-width: 1240px) 1160px, 100vw')}</div>
 <div class="say"><h2>人不在一处，<br>也能开一桌</h2>
 <ol><li>一个人在网页上开房间。</li><li>把链接发给朋友，或者让他们用相机扫一下二维码。不用在一个地方，也不用连同一个 Wi-Fi。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
-<p>设备之间靠几家公共的中转找到对方。中转看得见网络地址，看不见牌。</p></div>
+<p>牌局在开房间的设备上进行。连不上对方时，公共服务器会转发加密的牌局消息。</p></div>
 </section>
 
 <section class="wide-picture">
@@ -109,7 +109,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <div><h3>放到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等它把东西取全（大约 ${game}），没有网也能打。从主屏幕头一回打开，也要连着网。</p></div>
 <div><h3>一个文件</h3><p>整个游戏装在一个网页文件里，在电脑上双击就开，不用联网，拷给别人也行。</p><p><a href="./guandan.html" download="掼蛋.html">下载掼蛋.html，${single}</a></p></div>
 <div><h3>应用</h3><p>${links.appstore || links.mac ? '没有外网，也能在同一个 Wi-Fi 下开房间。' : 'Mac、iPhone 和 iPad 的应用没有外网也能开房间，大家连同一个 Wi-Fi 就行。现在还没有放出来，好了以后在这里下载。'}</p>${links.appstore || links.mac ? `<p>${[links.appstore && `<a href="${links.appstore}">App Store</a>`, links.mac && `<a href="${links.mac}">Mac 版</a>`].filter(Boolean).join('　')}</p>` : ''}</div>
-<div><h3>什么都不收集</h3><p>没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a></p></div>
+<div><h3>隐私</h3><p>没有账号，没有广告，没有统计，也没有金币。牌局和设置存在你自己的设备上。<a href="./privacy/">隐私说明</a></p></div>
 </div></section>
 
 <section class="last"><img src="./eggs/gold.webp" width="256" height="256" alt="" loading="lazy">${play('./')}</section>

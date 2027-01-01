@@ -2,9 +2,10 @@
 // quick: types, unit tests, the build and the short browser tests in Chromium. Without it also WebKit, a whole match and all rooms.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { slot } from './slots.mjs';
 
 const quick = process.argv.includes('quick');
 /** Only the browser tests whose names begin so, for a small change. */
@@ -31,28 +32,9 @@ const server = createServer(async (q, a) => {
   const file = join(dist, path.endsWith('/') ? `${path}index.html` : path);
   await readFile(file).then((b) => a.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(b), () => a.writeHead(404).end());
 }).listen(0);
-// one at a time on this machine, from whichever copy of the project: several at once only make each other late and wrong
-const lock = join(tmpdir(), 'guandan-check');
-const mine = async () => {
-  for (let told = false; ; await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000))) {
-    const got = await writeFile(lock, `${process.pid}`, { flag: 'wx' }).then(() => true, () => false);
-    if (got) return;
-    const whose = Number(await readFile(lock, 'utf8').catch(() => 0));
-    try {
-      if (whose) process.kill(whose, 0);
-    } catch {
-      // whoever held it is gone
-      await rm(lock, { force: true });
-      continue;
-    }
-    if (!told) console.log(`waits for the check of process ${whose}`);
-    told = true;
-  }
-};
-const free = () => rm(lock, { force: true });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => void free().then(() => process.exit(1)));
 if (await built) {
-  await mine();
+  // one at a time on this machine, from whichever copy of the project: several at once only make each other late and wrong
+  const free = await slot('check');
   const url = `http://localhost:${server.address().port}/`;
   const job = (label, ...rest) => Object.assign(() => run(label, ...rest), { label });
   const page = (name, browser = 'chromium') => job(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
@@ -62,7 +44,7 @@ if (await built) {
   // more at a time only make each other late
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };
   await Promise.all([next(), next(), next(), next(), next()]);
-  await free();
+  free();
 }
 await Promise.all(plain);
 server.close();
