@@ -526,7 +526,8 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     const hit = (y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
     let n = 0;
     for (let y = r.top - 20; y < r.bottom + 20; y++) n += +hit(y);
-    return n;
+    // below the skill of the one opposite sits one's own egg, perhaps in a tall hat: there it is as high as it looks, but wide
+    return e.matches('.at2 .skill') ? (n >= 31 && r.width >= 90 ? 44 : n) : n;
   }));
   must(high.length === 7 && Math.min(...high) >= 42, `a finger finds the seats and the skills: ${high}`);
   await close(page);

@@ -122,7 +122,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   const had = await hand();
   Object.assign(site, { files: 'new', page: 'new' });
   await page.getByLabel('菜单').click();
-  await page.getByRole('radio', { name: '自动', exact: true }).click();
+  await page.getByRole('radiogroup', { name: '画面' }).getByRole('radio', { name: '自动', exact: true }).click();
   must(await page.waitForFunction(() => document.querySelector('canvas.world') && document.querySelector('.live .hand .card'), null, { timeout: 60_000 }).then(() => true, () => false), 'the picture that is gone comes with the new version');
   const has = await hand();
   must(has === had, `and the match goes on with the same hand${has === had ? '' : `: ${had} / ${has}`}`);
