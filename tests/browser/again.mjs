@@ -458,6 +458,28 @@ for (const [width, height] of [[834, 1194], [1000, 800], [1440, 900]]) {
   must(!out.length, `the whole hand is seen at ${width} x ${height} ${out.join(' ')}`);
   await close(page);
 }
+for (const [width, height] of [[834, 1194], [1194, 834]]) {
+  // one leans in while the strongest bomb is in the air: the table comes nearer, the hand and the discs stay
+  const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await mine(page);
+  await page.waitForTimeout(4500);
+  const moved = await page.evaluate(async () => {
+    const { stage } = document.querySelector('canvas.world');
+    const ids = [...document.querySelectorAll('.hand .card')].map((c) => +c.dataset.id);
+    const see = () => [...[ids[0], ids.at(-1)].map((id) => stage.cardOn(id)), [stage.discs.play.seen.x, stage.discs.play.seen.y]];
+    const before = see();
+    stage.hush = { now: 0, to: 1, until: stage.clock + 1.2 };
+    let [far, leant] = [0, 0];
+    for (const end = performance.now() + 2200; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame);
+      leant = Math.max(leant, stage.hush.now);
+      see().forEach((p, i) => (far = Math.max(far, Math.hypot(p[0] - before[i][0], p[1] - before[i][1]))));
+    }
+    return { far: Math.round(far), leant };
+  });
+  must(moved.leant > 0.9 && moved.far < 14, `the hand stays where it is while a bomb flies at ${width} x ${height}: ${moved.far} px`);
+  await close(page);
+}
 for (const [width, height] of [[568, 320], [320, 568]]) {
   // the longest name with all that may stand beside it
   const page = await table({ viewport: { width, height }, deviceScaleFactor: 1 });
