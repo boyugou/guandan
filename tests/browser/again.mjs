@@ -211,7 +211,9 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
-const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
+/** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
+const single = url.startsWith('file:');
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -227,7 +229,7 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
   must(second.every(([t, g], i) => t <= first[i][0] + 1 && g <= first[i][1] + 1), `nothing of a place stays behind: ${first.join(' ')} / ${second.join(' ')}`);
   await close(page);
 }
-{
+if (!single) {
   // a place that cannot be fetched: one stays where one is, hears of it, and can try again
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
   await page.route(/train[^/]*\.glb/, (r) => r.abort());
@@ -289,11 +291,13 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
   await page.keyboard.press(' ');
   must(await page.waitForSelector('.counter', { timeout: 3000 }).catch(() => null), 'the blank presses the button that has the keys');
   // no connection when another place is wanted
-  await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
-  await press(page, '菜单');
-  await press(page, '湖边');
-  await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
-  must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
+  if (!single) {
+    await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
+    await press(page, '菜单');
+    await press(page, '湖边');
+    await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
+    must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
+  }
   for (let i = errors.length; i--; ) if (/Failed to load|cannot load|due to access control/i.test(errors[i])) errors.splice(i, 1);
   await close(page);
 }
@@ -322,7 +326,7 @@ const PLACES = ['yard', 'lamp', 'feast', 'lake', 'train'];
   must(await other.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.includes('接着上回打')), null, { timeout: 5000 }).catch(() => null), 'the front page in another tab knows of it');
   await close(page);
 }
-{
+if (!single) {
   // a download that stands still
   const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
   await context.route(/\.glb/, () => {});

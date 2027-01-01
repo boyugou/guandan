@@ -34,7 +34,7 @@ const server = createServer(async (q, a) => {
 }).listen(0);
 if (await built) {
   // one at a time on this machine, from whichever copy of the project: several at once only make each other late and wrong
-  const free = await slot('check');
+  const free = await slot('check', 2);
   const url = `http://localhost:${server.address().port}/`;
   const job = (label, ...rest) => Object.assign(() => run(label, ...rest), { label });
   const page = (name, browser = 'chromium') => job(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
