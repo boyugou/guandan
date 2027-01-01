@@ -1,6 +1,10 @@
 // What a seat and the table say to each other. The same words whether the table is in this page or on another device.
 
 import type { Look, Move, Rules, Seat } from '../engine/engine';
+import { t, zh } from '../lang';
+
+/** What those are called who gave no name: for themselves, whoever opened the room, and a guest. Sent like this, shown by `named`. */
+export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 
 /** 1 入门, 2 新手, 3 常客, 4 熟手, 5 老手, 6 高手, 7 大师. */
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -31,6 +35,18 @@ export interface Scene {
   /** Who is ready for the next round. */
   ready: Seat[];
 }
+
+/** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */
+export const named = (scene: Scene): Scene => ({
+  ...scene,
+  seats: scene.seats.map((s) => {
+    const { name } = s;
+    // as a getter, so that it follows when another language is chosen
+    // two of the same name and look are told apart by a number
+    const [, word, number] = /^(.*?)( \d)?$/s.exec(name)!;
+    return s.kind === 'robot' || [ME, HOST, GUEST].includes(word) ? { ...s, get name() { return t(word) + (number ?? ''); } } : s;
+  }) as Scene['seats'],
+});
 
 /** From a seat to the table. */
 export type Ask =

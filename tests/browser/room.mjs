@@ -48,7 +48,7 @@ const fast = await browser('chromium');
 let other = null;
 /** Somebody with a browser. Keeps every frame that comes over their lines. */
 async function person(name, url, { scripts = [], flat = true, where = fast, setup, face = 0 } = {}) {
-  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, locale: 'zh-CN' });
   for (const s of scripts) await context.addInitScript(s);
   await context.addInitScript(([prefs, setup]) => {
     if (location.protocol === 'about:') return;

@@ -1,11 +1,11 @@
 // What the web edition needs beyond the game itself: hints of what to fetch early, and the service worker of
 // src/sw.ts, which has to know every file.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { transformWithOxc } from 'vite';
 
 /** The files of public/ that an open page asks for. The larger icons are only fetched when installing. */
-const SMALL = ['manifest.webmanifest', 'favicon.svg'];
+const SMALL = [...readdirSync(new URL('../public', import.meta.url)).filter((f) => f.endsWith('.webmanifest')), 'favicon.svg'];
 const at = (path) => new URL('../' + path, import.meta.url);
 
 /** What the first match does without. It is fetched when somebody wants it, or when everything else is there. */

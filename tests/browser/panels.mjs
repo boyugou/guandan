@@ -1,5 +1,6 @@
 // Every panel lies within the screen at every size and can be closed: node tests/browser/panels.mjs [address]
-import { act, browser, done, open } from './player.mjs';
+// LOCALE=en-US looks at the English ones.
+import { act, browser, done, locale, open, say } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -7,7 +8,7 @@ const faults = [];
 for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844]]) {
   const page = await open(b, url, { viewport: { width, height } });
   const size = `${width}x${height}`;
-  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), text);
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), say(text));
   /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways. */
   const check = async (name, q) => {
     await page.waitForTimeout(700);
@@ -32,7 +33,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [
       return b.contains(on) || on?.closest('button') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
-    await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}.png` }).catch(() => {});
+    await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});
   };
   await press('设置');
   await check('settings', '.sheet');

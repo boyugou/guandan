@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
+import { lang } from '../lang';
 import type { Scene } from '../table/protocol';
 import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
@@ -12,13 +13,15 @@ import { faces } from './faces';
 import { leaves } from './light';
 import { loadEggs, World } from './world';
 
-export type View = 'home' | 'room' | 'table';
+export type View = 'home' | 'room' | 'table' | 'self';
 interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number; shift?: number }
 /** `side` is what must be seen left and right, as a share of the distance. */
 const SHOTS: Record<View, Shot> = {
   home: { at: [0, 15, 44], to: [0, 6.2, -6], fov: 30, side: 0.38 },
   room: { at: [0, 46, 60], to: [0, 1, -6], fov: 32, side: 0.66, shift: 0.175 },
   table: { at: [0, 33, 43], to: [0, 0.5, -4], fov: 34, side: 0.56 },
+  // one's own egg, face to face, left of the panel in which its looks are chosen
+  self: { at: [0, 12, 47], to: [0, 5.2, 14], fov: 27, side: 0.26, shift: 0.29 },
 };
 /** Right, opposite, left: as the turn goes round. */
 const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
@@ -104,6 +107,7 @@ export class Stage {
   private shown: Scene | null = null;
   private over_ = false;
   private ray = new THREE.Raycaster();
+  private gone = new AbortController();
   still = false;
 
   private constructor() {
@@ -115,21 +119,30 @@ export class Stage {
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
+    // in another language other words are carved
+    let now = lang.peek();
+    const follow = lang.subscribe((next) => {
+      if (next === now) return;
+      now = next;
+      for (const d of Object.values(this.discs)) d.say(d.word);
+      void faces(this.sheet(), next).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+    });
+    this.gone.signal.addEventListener('abort', follow);
   }
 
   static async open(host: HTMLElement, place: string): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840)), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek()), loadEggs(), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
-    for (const i of [0, 1, 2, 3]) {
+    for (const _ of [0, 1, 2, 3]) {
       const egg = new Egg(eggs);
-      egg.wear([0, 2, 4, 6][i]);
       s.eggs.push(egg);
       s.scene.add(egg.root);
     }
+    s.dress(0);
     host.prepend(s.canvas);
     s.listen();
     s.look(true);
@@ -140,6 +153,8 @@ export class Stage {
     s.renderer.setAnimationLoop((t) => s.frame(t));
     return s;
   }
+  /** How wide the picture with the faces may be. */
+  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
   close() {
     this.renderer.setAnimationLoop(null);
     this.renderer.dispose();
@@ -148,7 +163,6 @@ export class Stage {
     this.renderer.forceContextLoss();
     this.canvas.remove();
   }
-  private gone = new AbortController();
 
   async enter(place: string) {
     await this.world.enter(place, this.scene);
@@ -191,6 +205,8 @@ export class Stage {
       if (!this.beside) Object.assign(s, { to: [0, 3.6, -6], side: 0.44 });
     }
     const aspect = this.size.w / this.size.h;
+    // on an upright page the panel is below
+    if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 61], to: [0, -3.8, 14], shift: 0 });
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
   }
   private get beside() {
@@ -434,7 +450,25 @@ export class Stage {
     put(talk, edgeL + r * 1.15, line + g * 0.95, r * 0.72);
   }
 
+  /** One's own egg: on the front page it is the nearest of four who are all different. */
+  dress(face: number) {
+    const own = this.eggs[0];
+    const other = own.face !== face;
+    if (this.view === 'self') {
+      own.wear(face);
+      if (other) own.hop(0.8), this.stir(2);
+    } else if (this.view === 'home') [face, ...[2, 4, 6, 0].filter((f) => f !== face)].slice(0, 4).forEach((f, i) => this.eggs[i].wear(f));
+  }
   private seat() {
+    if (this.view === 'self') {
+      const own = this.eggs[0];
+      own.sit(0, 14, SIZE, 0.16);
+      own.end(null);
+      own.mood = 'calm';
+      own.eyesOn.set(4, 6, 60);
+      own.root.visible = true;
+      return;
+    }
     const home = this.view === 'home';
     const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
     this.eggs.forEach((e, i) => {
