@@ -12,6 +12,7 @@ import { played } from '../table/settings';
 import burst from '../assets/plain/burst.svg?url';
 import { Face } from './card';
 import { blast, bubbles } from './fx';
+import { asPlayed } from './comings';
 import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
 import { prefs } from './state';
@@ -277,9 +278,10 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 }
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, ready, waiting, goOn, title, gain, order, over } = resultOf(scene, look);
+  const { us, won, ready, waiting, eager, goOn, title, gain, order, over } = resultOf(scene, look);
   if (hidden) return <Button class="peek" onClick={onHide}>{t('看结果')}</Button>;
   const { before, after } = look.result!;
+  const { seats } = asPlayed(scene);
   return (
     <div class={`result verdict ${won ? 'won' : 'lost'}`}>
       <i class="flood" aria-hidden="true" />
@@ -288,8 +290,8 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <ol class="order">
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''}`}>
-              <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-              <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : scene.seats[s].name}</span>
+              <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
+              <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : seats[s].name}</span>
             </li>
           ))}
         </ol>
@@ -297,7 +299,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
-          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
+          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>
     </div>

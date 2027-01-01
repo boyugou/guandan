@@ -685,12 +685,22 @@ const T = {
     }
     await press(r.host, '再来一场');
     await sees(r.host, '等 小丁丁');
+    await sees(b, '阿庄在等你');
     if (SHOTS) await pause(2500);
     await shot(r.host, 'rematch-wait');
     await press(r.host, '不等了，开打');
     await begun(1);
     say((await scene(b)).me === seat, 'another match: the guest has the same seat');
     say((await kept(r)).settings.rules.rounds === 4, 'and the same rules hold');
+    // whoever goes after a round is named, and keeps the place they came in at
+    await play(r.people);
+    const order = () => r.host.page.evaluate(() => document.querySelector('.verdict .order').textContent);
+    const was = await order();
+    await press(b, '菜单');
+    await press(b, '离开');
+    await sees(r.host, '小丁丁走了，');
+    const now = await order();
+    say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
   /** A room was open once; a match against robots after that is nobody else's business. */

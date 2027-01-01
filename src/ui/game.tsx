@@ -128,6 +128,8 @@ export function resultOf(scene: Scene, look: Look) {
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
   const waiting = scene.seats.filter((s, i) => s.kind === 'person' && s.here && !s.auto && !scene.ready.includes(i as Seat)).map((s) => s.name);
+  /** Who is ready already and sits there because of this one. */
+  const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const double = team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
@@ -148,7 +150,7 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  return { us: us as 0 | 1, won, ready, waiting, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  return { us: us as 0 | 1, won, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
