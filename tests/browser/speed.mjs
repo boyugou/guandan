@@ -142,6 +142,8 @@ for (const [size, options] of Object.entries(SIZES)) {
   await measure(page, cdp, size, 'bomb', () => page.evaluate(() => document.querySelector('canvas.world').stage.land({ kind: 8, cards: [1, 2, 3, 4, 5, 6] }, 2)));
   if (!only || only.includes('over')) {
     await play(page, { until: () => page.evaluate(() => !!document.querySelector('.finale')), minutes: 5 });
+    // whoever won: two hop and two sulk
+    await page.evaluate(() => document.querySelector('canvas.world').stage.eggs.forEach((e, i) => (e.mood = i % 2 ? 'glad' : 'sad')));
     await measure(page, cdp, size, 'over');
   }
   const info = await page.evaluate(() => {

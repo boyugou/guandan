@@ -385,9 +385,9 @@ export class Stage {
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
     if (this.deck.busy || this.burst.busy || this.shake > 0.02) this.stir(0.4);
-    // eggs that hop for a whole evening do not keep the device awake
+    // the first hops of the winners are seen in full, not those of a whole evening
     const hops = this.eggs.some((e) => e.hops);
-    if (hops) this.awake = Math.max(this.awake, this.clock + 0.1);
+    if (hops && this.clock - this.news < 6) this.awake = Math.max(this.awake, this.clock + 0.1);
     // while nothing happens but a little swaying, a few pictures are enough, and the phone stays cool
     const every = this.every();
     // the screen is never quite on time
