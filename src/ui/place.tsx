@@ -1,11 +1,21 @@
 // Where one plays: a table in a real place, seen from above, with the light that falls on it.
 
+import { signal } from '@preact/signals';
 import { stage } from './stage';
 import { each, t } from '../lang';
 import { outfit, setOf, type Dressed } from '../looks';
 
-export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast';
-export const PLACES_: [PlaceId, string][] = each(() => [['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')]]);
+export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train';
+/** The single file has to stay small enough to be sent around: see scripts/single.mjs. */
+const SOME = import.meta.env.MODE === 'single';
+export const PLACES_: [PlaceId, string][] = each(() => [
+  ['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')],
+  ...(SOME ? [] : [['train', t('车上')]] as [PlaceId, string][]),
+]);
+/** A place is fetched when somebody chooses it. This one is on its way, `share` of it is here. */
+export const onWay = signal<{ id: PlaceId; share: number } | null>(null);
+/** This one could not be had. */
+export const missed = signal<PlaceId | null>(null);
 
 const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true, query: '?url', import: 'default' });
 const eggs = import.meta.glob<string>('../assets/eggs/*.webp', { eager: true, query: '?url', import: 'default' });
