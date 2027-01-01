@@ -22,6 +22,8 @@ export interface Prefs {
   look?: string;
   sound: number;
   music: boolean;
+  /** What is heard of the place. */
+  air: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
   voice: 0 | 1 | 2;
   arrange: 'rank' | 'type';
@@ -59,7 +61,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, air: true, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 {

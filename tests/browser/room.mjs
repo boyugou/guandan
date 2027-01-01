@@ -9,6 +9,8 @@ import { act, browser, done, errors } from './player.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const LONG = 90_000;
+/** The pages of everybody who ever came, for the report when something does not come. */
+const everybody = [];
 const say = (ok, what) => {
   console.log(`${ok ? '  ok  ' : '  BAD '}${what}`);
   if (!ok) errors.push(what);
@@ -135,7 +137,7 @@ async function play(people, stop = () => false) {
   await Promise.all(people.map(async (p) => {
     while (!halt && !(await over(p))) {
       if (Date.now() > end) throw new Error(`${p.name}: the round does not end`);
-      const what = await act(p.page);
+      const what = await act(p.page, { next: false });
       if (await stop()) halt = true;
       await pause(what ? 20 : 60);
     }

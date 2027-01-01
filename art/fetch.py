@@ -19,10 +19,12 @@ TEXTURES = {
     "wood_table_001": ("8k", ALL),
     "concrete_floor_worn_001": ("4k", ALL),
     "rough_linen": ("4k", ALL),
+    "weathered_brown_planks": ("4k", ALL),
+    "natural_walnut_veneer": ("4k", ALL),
 }
 MODELS = {"Lantern_01": "2k"}
 HDRIS = {"shady_patch": "4k", "chinese_garden": "4k", "lythwood_room": "2k",
-         "hansaplatz": "4k"}
+         "hansaplatz": "4k", "sunflowers": "4k", "snowy_park_01": "4k"}
 LEAVES = {"LeafSet007": "2K", "LeafSet008": "2K", "LeafSet006": "2K"}
 
 MAPS = {
