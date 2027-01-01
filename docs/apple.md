@@ -1,4 +1,4 @@
-# Mac, iPad and iPhone
+# Mac, iPad, iPhone and Vision Pro
 
 A small Swift app around the web version. It adds what no web page can do: open a room on the local network, into which friends come with any browser. This page is for people who change it, and for the owner, who alone can publish it. It was modelled on the app of the sister project [diufang](https://github.com/boyugou/diufang).
 
@@ -11,10 +11,11 @@ It takes a Mac, Node 22 or later and Xcode 26 or later. Open Xcode once and inst
 | `npm run mac` | `apple/build/guandan-<version>-unsigned.dmg`, for this Mac only | `guandan-<version>.dmg`, signed, notarized and stapled |
 | `npm run mas` | `apple/build/sandbox/Guandan.app`, in the sandbox of the store, for this Mac only | `guandan-<version>.pkg` for App Store Connect |
 | `npm run ios` | `apple/build/simulator/Guandan.app`: drag it onto a simulator | `guandan-<version>.ipa` besides |
+| `npm run vision` | `apple/build/vision-simulator/Guandan.app` | `guandan-<version>-vision.ipa` for App Store Connect |
 | `npm run relay` | the room without an app, in Node, from `dist/` | |
 | `npm run icons` | all icons and the ground of the disk image, from `art/icon-1024.png` | |
 
-The first three build the web version before. `node scripts/apple.mjs mac --web <dir>` takes another folder instead. The version comes from `package.json`, the build number is the time. To work in Xcode, run one of them first, then open `apple/Guandan.xcodeproj`. Do not choose a team there: Xcode would write it into the project, which is public.
+The first four commands build the web version first. `node scripts/apple.mjs mac --web <dir>` takes another folder instead. The version comes from `package.json` and the build number uses UTC. To work in Xcode, run one of them first, then open `apple/Guandan.xcodeproj`. Do not choose a team there: Xcode would write it into the project, which is public.
 
 ## How it works
 
@@ -45,7 +46,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
-- Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. There is no microphone in the app yet.
+- Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
 `scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
@@ -56,8 +57,8 @@ Without the variables below nothing leaves this Mac. The scripts read them from 
 
 | Variable | What it holds | For |
 |---|---|---|
-| `APPLE_TEAM_ID` | the team | `ios`, `mas` |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | a key for App Store Connect | `ios`, `mas`; `mac` without `NOTARY_PROFILE` |
+| `APPLE_TEAM_ID` | the team | `ios`, `mas`, `vision` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | a key for App Store Connect | `ios`, `mas`, `vision`. Also `mac` without `NOTARY_PROFILE` |
 | `DEVELOPER_ID_IDENTITY` | the full name of the Developer ID Application certificate in the keychain | `mac` |
 | `NOTARY_PROFILE` | the name given to `xcrun notarytool store-credentials` | `mac` |
 
@@ -98,7 +99,7 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 
 **A room on the web from the iPhone app in the simulator**: opened over the public brokers, two guests in Chromium on the same Mac were in after 1.7 s and had a direct connection within 0.3 s more. One of them spoke: the other one heard it through the app, and the app showed who it was.
 
-Never tried:
+Still to check on devices:
 
 - **The Swift side of the Tailscale links with a guest.** It builds; the same rules in `scripts/relay.mjs` were tried over the tailnet address of one Mac, from that Mac.
 - **A room on the web from the Mac app.**
@@ -106,7 +107,12 @@ Never tried:
 - **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
 - **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.
 - Anything older than iOS 26.5 and macOS 26.5, and Intel Macs. The app is built for iOS 16.4 and macOS 13.3.
-- Notarizing the direct download and uploading to App Store Connect.
+
+## Public Mac download
+
+[GitHub release 1.0.0](https://github.com/boyugou/guandan/releases/tag/v1.0.0) includes a signed, notarized disk image for Apple silicon and Intel. Gatekeeper accepted both the downloaded image and the app inside it. The app launched from the read-only image on Apple silicon. See [the download guide](downloads.md) for the checks and the other packages.
+
+The disk image uses Developer ID. TestFlight uses the separate sandboxed Mac App Store package. For the release check, we launched the app from the mounted image in an isolated profile so existing saves stayed intact.
 
 ## First Apple candidate · 2027-01-01
 

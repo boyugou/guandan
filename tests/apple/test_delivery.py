@@ -172,6 +172,16 @@ class TestFlight(unittest.TestCase):
             beta.internal('a', 'owner', configure=True)
         self.save.assert_not_called()
 
+    def test_localized_room_checks_match_the_platform(self):
+        for platform in ('IOS', 'MAC_OS', 'VISION_OS'):
+            for locale, controls, classic in [('zh-Hans', ('下一副', '打字', '麦克风', '录音权限'), '经典牌桌'),
+                                              ('en-US', ('Next round', 'typed chat', 'microphone', 'recording permission'), 'Classic table')]:
+                with self.subTest(platform=platform, locale=locale):
+                    text = beta.instructions(platform, locale)
+                    self.assertEqual(classic in text, platform == 'VISION_OS')
+                    for expected in controls:
+                        self.assertIn(expected, text)
+
     def test_notes_write_only_to_the_validated_build_and_read_back(self):
         self.save.side_effect = lambda _, attrs, row: row['attributes'].update(attrs)
         beta.verify('a', 'VISION_OS', '1', 'owner', set_notes=True)
