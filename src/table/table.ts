@@ -362,7 +362,7 @@ export class Table {
     const fresh = look.last === null && look.log.length > 0;
     const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
     // the cards have to be dealt first, and a bomb gets its moment
-    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? 1.8 : bomb ? 0.9 : 0);
+    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? 1.8 : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
     if (!person || person.auto) return void this.robotMove(epoch, person ? 3 : robot, wait);
     if (!person.port) {
       if (person.missed) return void this.robotMove(epoch, 3, wait);
