@@ -110,7 +110,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
       .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
   }
   if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
-  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|能开房间，请朋友|Mac 版|源代码|有问题/.test(k));
+  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在|Mac 版|源代码|有问题/.test(k));
   if (idle.length) throw new Error(`site/${id}.mjs has what no page says:\n${idle.join('\n')}`);
 }
 for (const p of PAGES) files.set(`${p}index.html`, zhPages[p].replace(LANG_LINKS, () => languages('../'.repeat(p.split('/').length - 1) || './', p, '')));

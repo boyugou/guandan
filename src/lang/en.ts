@@ -91,7 +91,7 @@ export const en: Words = {
   '网上': 'Online', '同一个 Wi-Fi': 'Same Wi-Fi', '朋友在别处？开个网上的链接': 'Friends elsewhere? Get a link for the web',
   '扫一扫，或者把链接发给朋友，点开就能进来。这一页要开着。': 'Scan this, or send the link: one tap and they’re in. Keep this page open.',
   '正在开门，稍等一下。': 'Opening the door, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
-  '发给朋友': 'Send to a friend', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'Come and play Guandan, we’re one short.',
+  '发给朋友': 'Send to a friend', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the table’s page, and just wait here.',
   '先自己玩': 'Play alone for now',
