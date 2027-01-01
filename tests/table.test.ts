@@ -5,6 +5,7 @@ import type { Recall, Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
 import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
+import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const SETTINGS: Settings = { ...USUAL, rules: RULES, clock: 0 };
@@ -434,4 +435,68 @@ test('people look as they like, and no robot looks like one of them', () => {
     const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
     expect(new Set([...robots, 4]).size).toBe(3);
   }
+});
+
+test('one device is heard in each room, and another takes over when it goes', () => {
+  open();
+  const [a, b, c] = ['甲', '乙', '丙'].map((n, i) => new Guest(table, n, i === 0));
+  const at = (g: Guest) => {
+    const s = a.scene.seats[g.scene.me!];
+    return s.kind === 'person' ? [s.place, s.loud] : null;
+  };
+  expect([a, b, c].map(at)).toEqual([[0, true], [2, true], [1, true]]);
+  // whoever joins is the one who falls silent
+  b.say({ do: 'place', with: a.scene.me });
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [1, true]]);
+  b.say({ do: 'loud' });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [1, true]]);
+  // changing seats does not take anybody into another room
+  c.say({ do: 'sit', seat: 3 });
+  expect(at(c)).toEqual([3, true]);
+  // a seat with a robot, or one's own, is no room
+  c.say({ do: 'place', with: 1 });
+  c.say({ do: 'place', with: 3 });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: null });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: 0 });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [0, false]]);
+  table.begin();
+  b.say(null);
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [0, false]]);
+  a.say({ do: 'place', with: null });
+  expect([a, c].map(at)).toEqual([[0, true], [2, true]]);
+  const back = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
+  expect(back.sitters().map((s) => s.kind === 'person' && s.place)).toEqual([0, false, 2, 2]);
+  back.close();
+  expect(parseAsk('{"do":"place","with":4}')).toBeNull();
+  expect(parseAsk('{"do":"place"}')).toBeNull();
+  expect(parseAsk('{"do":"place","with":null,"who":1}')).toEqual({ do: 'place', with: null });
+  expect(parseAsk('{"do":"loud"}')).toEqual({ do: 'loud' });
+});
+
+test('a short match ends after its rounds, and the next one begins', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  plays(a);
+  await until(() => a.scene.look?.phase === Phase.MatchOver, 30_000);
+  const { round, result, winner, levels, tribute } = a.scene.look!;
+  expect(result!.passed).toBe(false);
+  expect([4, 5]).toContain(round);
+  if (round === 4) expect(levels[winner as 0 | 1]).toBeGreaterThan(levels[1 - (winner as number)]);
+  else expect(winner).toBe(result!.team);
+  expect(tribute).toEqual([]);
+}, 40_000);
+
+test('a bomb is taken apart by less than all of it', () => {
+  // four fives, three of them kept: 5 is rank 3
+  const hand = [12, 13, 14, 15, 0, 1];
+  expect(breaks([12], hand, 8)).toBe(true);
+  expect(breaks([12, 13, 14, 15], hand, 8)).toBe(false);
+  expect(breaks([0, 1], hand, 8)).toBe(false);
+  // five of them: one may go
+  expect(breaks([12], [...hand, 12], 8)).toBe(false);
+  // the wild card is no card of its rank
+  expect(breaks([12], hand, 3)).toBe(false);
 });

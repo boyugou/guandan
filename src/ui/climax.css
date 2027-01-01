@@ -1,0 +1,25 @@
+/* The word over a bomb. Before it a stroke of dark lacquer, so that it is read over anything. */
+.climax { position: absolute; z-index: 10; translate: -50% -50%; rotate: -4deg; pointer-events: none; animation: climax-out .3s var(--end) cubic-bezier(.5, 0, .9, .4) forwards; }
+.climax b { position: relative; display: block; white-space: nowrap; font: 400 calc(60px * var(--u))/1.1 var(--display); letter-spacing: .03em; filter: drop-shadow(0 calc(2px * var(--u)) 0 #5d1206) drop-shadow(0 calc(5px * var(--u)) calc(7px * var(--u)) #120701b3); }
+.climax.large b { font-size: calc(72px * var(--u)); } .climax.flush b { font-size: calc(70px * var(--u)); } .climax.kings b { font-size: calc(92px * var(--u)); }
+.climax span { display: inline-block; padding: 0 .02em; background: linear-gradient(#fff8e6 18%, #ffdf9a 46%, #f08a3a 78%); background-clip: text; -webkit-background-clip: text; color: transparent; animation: climax-in .26s cubic-bezier(.3, 0, .6, 1) backwards; }
+.climax.flush span { background-image: linear-gradient(#fff 20%, #ffd3cc 52%, #f2685c 84%); } .climax.kings span { background-image: linear-gradient(#fffbe8 12%, #ffe28a 42%, #f0a11c 62%, #ffe9a6 88%); }
+.climax > i { position: absolute; inset: 4% -24%; background: linear-gradient(90deg, transparent, #7d1508d9 24%, #4a0c04e6 50%, #7d1508d9 76%, transparent); clip-path: polygon(0 62%, 18% 16%, 46% 6%, 100% 30%, 86% 78%, 52% 96%, 14% 90%); animation: climax-stroke .3s calc(var(--last) - .05s) cubic-bezier(.1, .9, .2, 1) backwards; }
+.climax.kings > i { background: linear-gradient(90deg, transparent, #3a1c03d9 20%, #1f0d02eb 50%, #3a1c03d9 80%, transparent); }
+@keyframes climax-in { from { opacity: 0; scale: 2.5; } 45% { opacity: 1; } 70% { scale: .9; } to { scale: 1; } }
+@keyframes climax-stroke { from { opacity: 0; transform: scaleX(0); } }
+@keyframes climax-out { to { opacity: 0; scale: 1.06; } }
+@media (prefers-reduced-motion: reduce) { .climax span, .climax > i { animation-name: climax-there; } }
+@keyframes climax-there { from { opacity: 0; } }
+
+.gone-out { position: absolute; z-index: 9; left: 50%; top: 45%; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; color: #fff3dd; text-shadow: 0 2px 12px #1a0a02, 0 0 2px #1a0a02; animation: gone-out 2.1s .45s both; }
+.gone-out.late { animation-delay: 1.9s; }
+.gone-out small { font: 400 calc(19px * var(--u))/1.2 var(--display); } .gone-out b { font: 400 calc(40px * var(--u))/1.1 var(--display); }
+.gone-out.first b { font-size: calc(58px * var(--u)); color: #ffd76e; } .gone-out.first.mine b { font-size: calc(84px * var(--u)); }
+@keyframes gone-out { 0% { opacity: 0; scale: 1.9; } 9% { opacity: 1; scale: .95; } 14%, 86% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.03; } }
+
+.opening { position: absolute; z-index: 4; left: 50%; top: 40%; translate: -50% -50%; display: flex; align-items: center; gap: calc(14px * var(--u)); padding: calc(9px * var(--u)) calc(44px * var(--u)) calc(9px * var(--u)) calc(34px * var(--u)); color: #fff3dd; white-space: nowrap; pointer-events: none; --cw: calc(40px * var(--u)); background: linear-gradient(90deg, transparent, #1a0c05d9 16%, #1a0c05d9 84%, transparent); animation: opening 2.3s .9s both; }
+.opening p { display: grid; } .opening p b { font: 400 calc(34px * var(--u))/1.15 var(--display); color: #ffd76e; } .opening small { font-size: 1.05em; opacity: .9; } .opening .card { rotate: -5deg; animation: opening-card .6s 1s var(--spring) both; }
+@keyframes opening { from { opacity: 0; } 8%, 88% { opacity: 1; } to { opacity: 0; } }
+@keyframes opening-card { from { transform: translateY(-60%) rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .gone-out, .opening { animation: none; } }
