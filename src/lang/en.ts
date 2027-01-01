@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
+  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '挑|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -46,7 +46,7 @@ export const en: Words = {
   '建议不出，再点一次看能出什么': 'Better to pass. Tap again to see what you could play',
   '你出完了，看他们打': 'You’re out! Watch them finish',
   '换一种理牌': 'Sort another way', '挑理法': 'Ways to sort', '退一步': 'Undo',
-  '按点数': 'By rank', '按牌型': 'By combination', '按花色': 'By suit', '。按住“理”，还能挑': '. Hold SORT for more',
+  '按点数': 'By rank', '按牌型': 'By combination', '按花色': 'By suit',
   '均衡': 'Balanced', '手数少': 'Fewest plays', '单张少': 'Fewest singles', '炸弹不拆': 'Keep bombs', '一样': 'The same',
   '{n} 手': { one: '{n} play', other: '{n} plays' }, '{n} 单': { one: '{n} single', other: '{n} singles' }, '{n} 炸': { one: '{n} bomb', other: '{n} bombs' },
   '理牌': 'Sorting', '排序': 'Order', '组牌': 'Combinations', '摆法': 'Layout', '自动': 'Auto', '一排': 'One row', '两排': 'Two rows', '竖排': 'Columns',

@@ -155,7 +155,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
-    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
+    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '挑', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.lamp.mesh);
     // in another language other words are carved
@@ -653,7 +653,7 @@ export class Stage {
     const edgeR = wide - (this.lefty ? this.margins.left : this.margins.right) / px;
     // above the ends of the fan, where it hangs lower
     const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
-    const { play, pass, hint, sort, group, talk } = this.discs;
+    const { play, pass, hint, sort, group, ways, talk } = this.discs;
     const put = (d: Disc, x: number, y: number, size: number) => {
       const press = d.step(dt, size * this.leant);
       d.mesh.position.set(x * this.leant, y * this.leant, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
@@ -666,7 +666,7 @@ export class Stage {
       const size = Math.max(2.3, 40 / px);
       const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
       put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size);
-      for (const d of [pass, hint, sort, group, talk]) d.shown = false, d.step(dt, 1);
+      for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
       return;
     }
     const g = r * 2.16;
@@ -675,6 +675,7 @@ export class Stage {
     put(hint, s * (edgeR - r * 1.55 - g * 2.2), line + r * 0.16, r);
     put(sort, s * (edgeL + r * 1.15), lineL, r * 0.9);
     put(group, s * (edgeL + r * 1.15 + g * 0.95), lineL, r * 0.9);
+    put(ways, s * (edgeL + r * 1.15 + g * 0.88), lineL - r * 0.14, r * 0.74);
     put(talk, s * (edgeL + r * 1.15), lineL + g * 0.95, r * 0.72);
   }
 
