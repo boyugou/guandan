@@ -48,6 +48,7 @@ export class WebRoom implements Lan {
   /** Whether friends can find the room right now. */
   readonly up = signal(false);
   private hub: Hub | null = null;
+  private closed = false;
   private room!: Room;
   private keys!: Keys;
   private readonly guests = new Map<string, Guest>();
@@ -64,12 +65,16 @@ export class WebRoom implements Lan {
 
   async open(): Promise<{ links: string[] }> {
     this.keys = (this.kept && (await restore(this.kept))) || (await newKeys());
-    this.onkept((this.kept = await keep(this.keys)));
+    const kept = await keep(this.keys);
     const mark = await markOf(this.keys.open);
     this.room = await roomOf(mark);
     const { topic, key } = this.room;
     const all = `${topic}/a`;
-    const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body: await seal(key, all, 'gone') }));
+    const body = await seal(key, all, 'gone');
+    // No saved invitation or outgoing connections if the host closed during setup.
+    if (this.closed) return { links: [] };
+    this.onkept((this.kept = kept));
+    const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body }));
     hub.onhear = (_, body, from) => void this.hear(body, from);
     hub.onchange = () => {
       this.up.value = hub.up > 0;
@@ -108,7 +113,7 @@ export class WebRoom implements Lan {
     const keys = await between(this.keys, open, this.room.mark, false).catch(() => null);
     const welcome = frame(WELCOME, tag, await seal(this.room.key, `${id} welcome`, { open: toText(this.keys.open) }));
     this.coming.delete(id);
-    if (!keys || !this.hub || !this.makeRoom()) return;
+    if (this.closed || !keys || !this.hub || !this.makeRoom()) return;
     const pair = new Pair(id, keys, (f, all) => this.hub?.publish(at, frame(SEALED, tag, f), all ? null : g.via), false);
     const g: Guest = { no: 0, pair, who: word.who, frames: 0, via: from, welcome, since: Date.now() };
     this.guests.set(id, g);
@@ -164,6 +169,8 @@ export class WebRoom implements Lan {
     this.onguest(no, 'gone');
   }
   close() {
+    if (this.closed) return;
+    this.closed = true;
     clearInterval(this.clock);
     const { hub } = this;
     if (!hub) return;
