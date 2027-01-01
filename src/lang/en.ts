@@ -96,6 +96,7 @@ export const en: Words = {
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the table’s page, and just wait here.',
   '关话筒': 'Mute microphone', '开话筒，和朋友说话': 'Turn on microphone and talk', '听{name}说话': 'Hear {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'No access to the microphone. Allow it in the browser or system settings, then tap again.',
+  '应用里还开不了话筒，只能听朋友说。': 'The app can’t use the microphone yet, but you can hear your friends.',
   '没找到话筒，或者别的程序占着它。': 'No microphone found, or another app is using it.',
   '还没和朋友直接连上，话传不过去。牌照常打。': 'No direct connection to your friends yet, so voices can’t get through. The game goes on.',
   '先自己玩': 'Play alone for now',

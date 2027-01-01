@@ -4,7 +4,6 @@
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import playwright from 'playwright-core';
 import { act, browser, done, errors, ready } from './player.mjs';
 import { Broker, detour } from './broker.mjs';
 
@@ -69,6 +68,8 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
   await ready(page);
   return { name, page, context };
 }
+/** A microphone that beeps, and nobody who asks whether it may. */
+const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 /** Like a finger: where the button is, and only if nothing lies over it. */
 const press = async (p, text, q = 'button') => {
   const at = await until(() => p.page.evaluate(([q, text]) => {
@@ -355,7 +356,7 @@ const T = {
   },
   /** Talking: Chromium brings a microphone that beeps. With BROWSER=webkit that one deals, and passes the voices on. */
   async voice() {
-    const loud = await playwright.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=user-gesture-required'] });
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
     const r = await room(process.env.BROWSER === 'webkit' ? {} : { at: loud });
     const [b, c] = [await r.join('小丁', { at: loud }), await r.join('老魏', { at: loud })];
     const all = [r.host, b, c];
@@ -430,7 +431,7 @@ const T = {
   },
   /** The real place, for looking at it. */
   async solid() {
-    const loud = await playwright.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    const loud = await browser('chromium', ...BEEP);
     for (const [width, height] of [[568, 320], [844, 390], [1180, 820]]) {
       const r = await room({ flat: false, view: { width, height } });
       const p = await person('小丁', r.link, r.brokers, { at: loud, flat: false, view: { width, height }, face: 3 });

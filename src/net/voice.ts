@@ -10,8 +10,9 @@ import type { WebRoom, WebWay } from './web';
 
 /** What one's own microphone is doing. */
 export type Mic = 'off' | 'asking' | 'on';
-/** Why nobody hears one: not allowed, no microphone, or no direct connection. */
-export type Trouble = 'refused' | 'missing' | 'far';
+/** Why nobody hears one: not allowed, no microphone, no direct connection, or the app, which
+ * hears and passes on but has no microphone of its own yet. */
+export type Trouble = 'refused' | 'missing' | 'far' | 'app';
 /** Where the voices come from and go to, for the two kinds of devices. */
 interface Side {
   /** One's own microphone has opened or closed. */
@@ -22,7 +23,8 @@ interface Side {
 }
 interface Ear { track: MediaStreamTrack; receiver: RTCRtpReceiver; sound: HTMLAudioElement; loud: number }
 
-export const canTalk = () => typeof RTCPeerConnection === 'function' && !!navigator.mediaDevices?.getUserMedia;
+const inApp = () => 'guandanApp' in window;
+export const canTalk = () => typeof RTCPeerConnection === 'function' && (inApp() || !!navigator.mediaDevices?.getUserMedia);
 /** From here on it is a voice and not the room. */
 const LOUD = 0.02;
 /** ms that somebody counts as speaking between two words. */
@@ -75,6 +77,7 @@ export class Voice {
   async toggle() {
     if (this.mic.value === 'asking') return;
     if (this.mic.value === 'on') return this.hush();
+    if (inApp()) return this.fail('app');
     if (!this.side.ready()) return this.fail('far');
     const no = ++this.asked;
     this.trouble.value = null;

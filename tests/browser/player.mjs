@@ -6,7 +6,7 @@ import { en } from '../../src/lang/en.ts';
 export const locale = process.env.LOCALE ?? 'zh-CN';
 export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entries(en).find(([zh]) => zh.includes(text))[1] : text);
 
-export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
+export const browser = (name = process.env.BROWSER ?? 'chromium', ...more) => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {});
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */

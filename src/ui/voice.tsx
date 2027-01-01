@@ -44,6 +44,7 @@ export const speaks = (seat: Seat) => speakers.value.has(seat);
 const NEWS: Record<Trouble, () => string> = {
   refused: () => t('没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。'),
   missing: () => t('没找到话筒，或者别的程序占着它。'),
+  app: () => t('应用里还开不了话筒，只能听朋友说。'),
   far: () => t('还没和朋友直接连上，话传不过去。牌照常打。'),
 };
 /** Talking on and off. Not there while nobody is there to talk to. */

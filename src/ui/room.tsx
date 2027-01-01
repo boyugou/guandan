@@ -117,7 +117,7 @@ export function Room({ scene }: { scene: Scene }) {
                   {LEVELS[s.level]}<i aria-hidden="true">{SKILLS.map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i>
                 </button>
               )}
-              {s.kind === 'robot' && !table && <span class="level">{LEVELS[s.level]}</span>}
+              {s.kind === 'robot' && !table && <span class="skill">{LEVELS[s.level]}<i aria-hidden="true">{SKILLS.map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i></span>}
               {s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>{t('请离座')}</Button>}
             </div>
           );
