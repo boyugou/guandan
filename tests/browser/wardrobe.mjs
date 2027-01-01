@@ -99,7 +99,9 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
     const [x, y] = await page.evaluate(() => {
       const { stage } = document.querySelector('canvas.world');
       const { head, foot } = JSON.parse(stage.told).eggs[0];
-      return [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2];
+      const [x, y] = [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2];
+      // the page lies on its side on a phone that is held upright
+      return document.querySelector('#stage.turned') ? [innerWidth - y, x] : [x, y];
     });
     await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   }
