@@ -132,11 +132,12 @@ test('whoever leaves a match is replaced, and somebody new can take a seat', asy
   plays(a);
   b.say({ do: 'bye' });
   expect(a.scene.seats[2].kind).toBe('robot');
+  // not where 乙 may come back to in this round, as long as there is another seat
   const c = new Guest(table, '丙');
-  expect(c.scene.me).toBe(2);
-  table.dismiss(2);
+  expect(c.scene.me).toBe(1);
+  table.dismiss(1);
   expect(c.no).toEqual(['closed']);
-  expect(a.scene.seats[2].kind).toBe('robot');
+  expect(a.scene.seats[1].kind).toBe('robot');
   table.dismiss(0);
   expect(a.scene.seats[0].kind).toBe('person');
 });
@@ -267,6 +268,46 @@ test('between two matches everybody finds the same seat too, and the host need n
   expect(table.saved().chairs.some((c) => c.person)).toBe(false);
   expect(new Guest(table, '乙').scene.me).toBe(3);
   expect(new Guest(table, '甲', true).scene.me).toBe(0);
+});
+
+test('another page of the same person, or the host who sends them away: each is told why', () => {
+  open();
+  new Guest(table, '甲', true);
+  const told: unknown[] = [];
+  const say = table.enter((t) => t.at === 'no' && told.push(t));
+  const key = 'k'.repeat(20);
+  say({ do: 'hello', v: 1, key, name: '乙', face: 1 });
+  const b = new Guest(table, '乙', false, key);
+  expect(told).toEqual([{ at: 'no', why: 'closed', by: 'elsewhere' }]);
+  const more = table.enter((t) => t.at === 'no' && told.push(t));
+  more({ do: 'hello', v: 1, key, name: '乙', face: 1 });
+  expect(b.no).toEqual(['closed']);
+  table.dismiss(2);
+  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host' });
+});
+
+test('whoever left on purpose finds the same seat after the host has loaded the page anew, and nobody sees two hands', () => {
+  open();
+  let saved: Saved | null = null;
+  new Guest(table, '甲', true);
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.begin();
+  const [b, c] = [new Guest(table, '乙'), new Guest(table, '丙')];
+  const [sb, sc] = [b.scene.me!, c.scene.me!];
+  b.say({ do: 'bye' });
+  c.say({ do: 'bye' });
+  table.close();
+  table = Table.restore(saved!, engine, quick, FAST)!;
+  // somebody new gets the seat where nobody has been
+  const d = new Guest(table, '丁');
+  expect([sb, sc]).not.toContain(d.scene.me);
+  expect(new Guest(table, '丙', false, c.key).scene.me).toBe(sc);
+  // the last seat is taken, and then one becomes free whose hand 乙 has not seen
+  const e = new Guest(table, '戊');
+  expect(e.scene.me).toBe(sb);
+  d.say({ do: 'bye' });
+  const again = new Guest(table, '乙', false, b.key);
+  expect(again.scene?.look ?? null).toBeNull();
 });
 
 test('only what is exactly right gets through the door', () => {

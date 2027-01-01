@@ -58,9 +58,9 @@ export function Gone({ scene }: { scene: Scene }) {
 }
 
 /** What this round is played for, while the cards are dealt. */
-export function Opening({ level }: { level: number }) {
+export function Opening({ level, soon }: { level: number; /** something else comes after the cards are dealt */ soon: boolean }) {
   return (
-    <div class="opening">
+    <div class={`opening ${soon ? 'soon' : ''}`}>
       <Face card={level * 4 + 1} level={level} />
       <p><b>{t('这一副打 {level}', { level: RANKS[level] })}</b><small>{t('红桃 {level} 是配，能当别的牌', { level: RANKS[level] })}</small></p>
     </div>

@@ -79,10 +79,9 @@
         }, 1000);
         window.guandanBoot = {
           renew,
-          /** The program is there. False: without its style, and it must not begin. */
-          came() {
-            // the program has waited for the style; Safari may tell only later that it did not come
-            if (!getComputedStyle(document.documentElement).getPropertyValue('--stock')) void fail();
+          /** The program is there, and so is its style, which Safari does not always wait for. False: the style does not come, and the program must not begin. */
+          async came() {
+            while (!failed && !getComputedStyle(document.documentElement).getPropertyValue('--stock')) await new Promise((r) => setTimeout(r, 15));
             if (failed) return false;
             came = true;
             clearInterval(watch);
