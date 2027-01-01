@@ -158,6 +158,6 @@ export const en: Words = {
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
   '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
   '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
-  '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
+  '这桌不一样：{rules}': 'Different here: {rules}', '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };
