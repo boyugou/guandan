@@ -410,6 +410,39 @@ test('before the match a broken line keeps the seat for a while, leaving does no
   expect(a.scene.seats.every((s) => s.kind === 'person')).toBe(true);
 });
 
+test('the host loads the page anew before the match: everybody has the seat and the partner they had', () => {
+  open();
+  new Guest(table, '甲', true);
+  const [b, c] = [new Guest(table, '乙'), new Guest(table, '丙')];
+  table.swap(b.scene.me!, c.scene.me!);
+  const was = [b, c].map((g) => g.scene.me);
+  const kept = JSON.parse(JSON.stringify(table.saved()));
+  table.close();
+  table = Table.restore(kept, engine, quick, FAST)!;
+  new Guest(table, '甲', true);
+  expect(table.saved().chairs.filter((x) => x.person)).toHaveLength(1);
+  // the other one is first this time
+  const [c2, b2] = [new Guest(table, '丙', false, c.key), new Guest(table, '乙', false, b.key)];
+  expect([b2, c2].map((g) => g.scene.me)).toEqual(was);
+});
+
+test('a robot that stays keeps its name, whoever comes and goes', () => {
+  open();
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  const robots = () => a.scene.seats.flatMap((s, i) => (s.kind === 'robot' ? [[i, s.name]] : []));
+  for (let face = 0; face < 8; face++) {
+    const before = robots();
+    const say = table.enter(() => {});
+    say({ do: 'hello', v: 1, key: `guest${face}`.padEnd(16, 'x'), name: '客', face });
+    const with_ = robots();
+    // only one that looks like the person who came may have to change
+    expect(with_.filter(([i, n]) => before.some(([j, m]) => i === j && m !== n)).length).toBeLessThanOrEqual(1);
+    say({ do: 'bye' });
+    expect(robots().filter(([i, n]) => with_.some(([j, m]) => i === j && m !== n))).toEqual([]);
+  }
+});
+
 test('another limit begins with a whole turn, and a device that slept has used nobody\'s time', async () => {
   open({ ...SETTINGS, clock: 15 });
   const a = new Guest(table, '甲', true);

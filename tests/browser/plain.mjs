@@ -23,7 +23,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
       for (const [i, { q, el, r }] of all.entries()) {
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${q} reaches ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
         for (const o of all.slice(i + 1)) {
-          if (o.el.contains(el) || el.contains(o.el)) continue;
+          // cards of one hand lie over each other
+          if (o.el.contains(el) || el.contains(o.el) || (el.matches('.hand .card') && o.el.matches('.hand .card'))) continue;
           const [x, y] = [Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left), Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top)];
           if (x > 3 && y > 3) out.push(`${q} and ${o.q} by ${Math.round(x)} x ${Math.round(y)}`);
         }
@@ -79,6 +80,9 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(!missed, `${missed} of ${ids.length} cards were not hit`);
   // one plays while the panel to talk is open, and a tap beside it takes no card out of the hand
   await page.mouse.click(...await on(ids[0]));
+  // what goes with the card may have come along
+  const held = (await chosen()).join();
+  say(held.split(',').includes(`${ids[0]}`), 'a tap does not choose the card');
   await page.locator('.talk-button').click();
   await page.waitForTimeout(500);
   await clear('while one talks', '.talk', '.acts button', '.hand .card.chosen');
@@ -86,7 +90,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   await page.mouse.click(...(width > height ? [4, height * 0.45] : [width * 0.55, 4]));
   await page.waitForTimeout(100);
   say(!(await page.locator('.talk').count()), 'a tap beside the panel does not close it');
-  say((await chosen()).join() === `${ids[0]}`, 'a tap beside the panel gives up the chosen card');
+  say((await chosen()).join() === held, 'a tap beside the panel gives up the chosen card');
   await page.locator('.talk-button').click();
   await page.waitForTimeout(400);
   const before = await page.locator('.hand .card').count();

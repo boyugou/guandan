@@ -19,7 +19,7 @@ RANGE = 3.0
 
 # pixels of the square texture of each group
 TEXELS = {"table": 4096, "mug": 2048, "bowl": 2048, "lantern": 2048, "pot": 2048, "glass": 1024, "nuts": 1024, "cup": 1024,
-          "eggs": 2048, "pods": 2048}
+          "eggs": 2048, "pods": 2048, "thermos": 2048}
 PROJECTED = {"seeds", "leaves", "fan", "nuts", "sweets", "melon", "reeds"}
 BUDGET = {"fan": 24000, "seeds": 30000, "leaves": 10000, "mug": 16000, "bowl": 24000, "thermos": 14000, "lantern": 18000,
           "nuts": 32000, "fruit": 20000, "glass": 16000, "pot": 20000, "sweets": 26000, "melon": 30000, "pods": 40000, "eggs": 30000,
@@ -523,7 +523,7 @@ def lens_blur(a, radius):
 
 
 # the weave of a cloth is dear in bytes
-QUALITY = {"feast": 72}
+QUALITY = {"feast": 72, "yard": 75}
 # lossy colours fall into blocks where a background is nearly black
 DARK = {"lamp", "feast"}
 SKY = dict(distance=150, span=(-300, 300, -190, 150), blur=16)

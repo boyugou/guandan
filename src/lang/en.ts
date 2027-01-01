@@ -108,6 +108,7 @@ export const en: Words = {
   '小葱': 'Scallion', '整套': 'Sets', '蛋壳': 'Shell', '头上': 'Hat', '座子': 'Base', '小物': 'Extras', '嗓音': 'Voice', '原配': 'Original',
   '随手搭一个': 'Surprise me',
   '等{name}开局。空位子机器人来坐。': 'Waiting for {name} to start. Robots take the empty seats.', '人齐了，等{name}开局。': 'Everyone is here. Waiting for {name} to start.',
+  '刚打完一场': 'A match has just ended', '刚打完一副': 'A round has just ended', '你从下一副开始打': 'You play from the next round',
   '{name}走了，{robot}来替': '{name} has left, {robot} plays instead', '{names}走了': '{names} left', '{names}来了': '{names} joined', '{names}在等你': '{names} waiting for you',
   '{n} 个人，开打': { one: '{n} player, deal', other: '{n} players, deal' }, '开打': 'Deal',
   '房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。': 'The room didn’t open. Check that you’re on Wi-Fi, and that Guandan may use the local network in the system settings.',

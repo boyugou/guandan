@@ -388,7 +388,7 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 }
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, ready, waiting, eager, goOn, title, gain, order, over } = resultOf(scene, look);
+  const { us, won, mine, ready, waiting, eager, goOn, title, gain, order, over } = resultOf(scene, look);
   // the last cards are still coming down; whoever comes back from looking at the rest does not wait again
   const wait = useRef(look.log.at(-1) && isBomb(look.log.at(-1)!.m) ? 1.3 : 0.6);
   if (hidden) wait.current = 0;
@@ -402,15 +402,15 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2><p class="gain">{gain}</p></header>
-        <ol class="order">
+        {mine && <ol class="order">
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
               <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
               <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : seats[s].name}</span>
             </li>
           ))}
-        </ol>
-        <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />
+        </ol>}
+        {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>

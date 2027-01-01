@@ -14,6 +14,7 @@ import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './p
 import { RoomSheet } from './invite';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
+import { tookPart } from './record';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
@@ -130,6 +131,7 @@ export function resultOf(scene: Scene, look: Look) {
   const waiting = scene.seats.filter((s, i) => s.kind === 'person' && s.here && !s.auto && !scene.ready.includes(i as Seat)).map((s) => s.name);
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
+  const mine = tookPart(scene);
   const double = team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
@@ -150,7 +152,8 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  return { us: us as 0 | 1, won, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('刚打完一场') : t('刚打完一副'), gain: t('你从下一副开始打'), change, levels: !r.over, over: r.over, order: r.order };
+  return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */

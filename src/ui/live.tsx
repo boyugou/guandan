@@ -17,6 +17,7 @@ import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
+import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
 import { useMoments } from './moments';
@@ -68,7 +69,7 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
   if (!at) return null;
   const [x, y, r] = at;
   return (
-    <button type="button" class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+    <button type="button" aria-label={label} class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
       onPointerEnter={() => (disc.over = true)}
       onPointerLeave={() => { disc.over = false; release(); }}
       onPointerDown={(e) => {
@@ -77,7 +78,7 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => (play('tap'), onClick())}><span>{label}{note && <small>{note}</small>}</span></button>
+      onClick={() => (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
   );
 }
 
@@ -93,7 +94,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
       </section>
       {bomb}
       {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
-        : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length ? t('{names}在等你', { names: r.eager.join(t('、')) }) : ''} onClick={ask} /></div>}
+        : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length ? t('{names}在等你', { names: r.eager.join(t('、')) }) : ''} onClick={ask} /></div>}
     </>
   );
 }
@@ -108,6 +109,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const { seats } = asPlayed(scene);
+  const took = over && tookPart(scene);
 
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
@@ -248,7 +250,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
         const i = around(seat, look.me);
         const who = seats[seat];
-        const place = over && look.result ? look.result.order.indexOf(seat) : look.finished.indexOf(seat);
+        const place = over && look.result ? (took ? look.result.order.indexOf(seat) : -1) : look.finished.indexOf(seat);
         const left = look.left[seat];
         const said = bubbles.value[seat];
         const active = look.current === seat && !over;
