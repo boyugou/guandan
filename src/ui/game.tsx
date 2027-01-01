@@ -7,7 +7,7 @@ import { t } from '../lang';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
-import { canGroup, chosenCards, clear, choose, columns, group, grouped, Hand, layHand, nextWay, sorting, take, undo } from './hand';
+import { canGroup, chosen, chosenCards, clear, choose, columns, face, group, grouped, Hand, layHand, nextWay, sorting, take, undo } from './hand';
 import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
@@ -168,7 +168,8 @@ export function useTurn(scene: Scene) {
 
   // the hand has to be there before it is drawn
   useMemo(() => {
-    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`);
+    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
+    face(look.current === look.me && look.phase === Phase.Play ? look.last : null);
   }, [scene]);
   useEffect(() => {
     react(before.current, scene);
@@ -278,8 +279,17 @@ export function useTurn(scene: Scene) {
       else if (k === 'z') undo();
       else if (k === 'g') group();
     };
+    // the right button plays, as people with a mouse are used to
+    const press = (e: PointerEvent) => e.button === 2 && e.pointerType === 'mouse' && !document.querySelector('.shade') && chosen.peek().size && act.current.playChosen();
+    const menu = (e: Event) => (e.target as Element).closest('input') || e.preventDefault();
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    addEventListener('pointerdown', press, true);
+    addEventListener('contextmenu', menu);
+    return () => {
+      removeEventListener('keydown', key);
+      removeEventListener('pointerdown', press, true);
+      removeEventListener('contextmenu', menu);
+    };
   }, []);
 
   const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort };
@@ -306,7 +316,7 @@ export function Table({ scene }: { scene: Scene }) {
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
+      onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
       {counting && <Counter look={look} />}
       <nav class="tools">
@@ -352,7 +362,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter buttons={at.acts - 2} hand={at.edge - 6} level={look.level} />}
+      {sorting.value && !over && <Sorter buttons={at.acts - 2} hand={at.edge - 6} free={[at.pile[0] - at.cw * 1.9, at.acts - 2]} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

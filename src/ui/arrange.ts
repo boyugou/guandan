@@ -111,14 +111,48 @@ export const settle = (before: Column[], after: Column[], plays: (ids: Id[]) => 
     return { ...c, whole, own: was.own && whole };
   });
 
-/** Of cards that a finger went over, rank by rank: the straight, tube or plate that one means by it, where not all together are a play. */
+/** Of cards that a finger went over, rank by rank: the straight or tube that one means by it, where not all together are a play. */
 export function meant(ids: Id[], plays: (ids: Id[]) => boolean): Id[] {
   if (ids.length < 6 || ids.some((id) => id >= 104) || plays(ids)) return ids;
   const by = [...new Set(ids.map((id) => id >> 3))].map((r) => ids.filter((id) => id >> 3 === r));
-  const each = by.length === 5 ? 1 : by.length === 3 ? 2 : by.length === 2 ? 3 : 0;
-  if (!each || by.some((g) => g.length < each)) return ids;
+  const each = by.length === 5 ? 1 : by.length === 3 ? 2 : 0;
+  // a bomb among them is more than a part of something
+  if (!each || by.some((g) => g.length < each || g.length > 3)) return ids;
   const suits = each === 1 ? [0, 1, 2, 3].map((s) => by.map((g) => g.find((id) => (cardOf(id) & 3) === s))).filter((f): f is Id[] => f.every((id) => id !== undefined)) : [];
   return [...suits, by.flatMap((g) => g.slice(0, each))].find(plays) ?? ids;
+}
+
+/**
+ * What goes without saying: cards that are in every answer which contains the chosen ones. On top of a pair one card brings
+ * the other, on top of a straight its two ends bring the middle. Bombs count only where nothing else is left, and wild
+ * cards only where it does not go without.
+ */
+export function certain(chosen: Id[], hand: Id[], level: number, answers: Move[], avoid: ReadonlySet<Id>): Id[] {
+  const wild = level * 4 + 1;
+  const kind = (c: Card) => (c === wild ? 100 : c < 52 ? c >> 2 : c);
+  const count = (cards: Card[]) => cards.reduce((n, c) => n.set(kind(c), (n.get(kind(c)) ?? 0) + 1), new Map<number, number>());
+  const has = count(chosen.map(cardOf));
+  let all = answers.filter((m) => {
+    const n = count(m.cards);
+    return m.kind === Kind.StraightFlush ? chosen.every((id) => m.cards.includes(cardOf(id))) : [...has].every(([k, x]) => (n.get(k) ?? 0) >= x);
+  });
+  const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
+  for (const better of [(m: Move) => !bomb(m), (m: Move) => m.cards.filter((c) => c === wild).length <= (has.get(100) ?? 0)]) if (all.some(better)) all = all.filter(better);
+  if (!all.length || all.some((m) => m.cards.length === chosen.length)) return [];
+  const free = hand.filter((id) => !chosen.includes(id)).sort((a, b) => +avoid.has(a) - +avoid.has(b));
+  const taken: Id[] = [];
+  const take = (fits: (id: Id) => boolean) => {
+    const at = free.findIndex(fits);
+    if (at >= 0) taken.push(...free.splice(at, 1));
+  };
+  if (all.every((m) => m.kind === Kind.StraightFlush)) {
+    // here it is this very card
+    for (const c of all[0].cards) if (!chosen.some((id) => cardOf(id) === c) && all.every((m) => m.cards.includes(c))) take((id) => cardOf(id) === c);
+    return taken;
+  }
+  const counts = all.map((m) => count(m.cards));
+  for (const [k, n] of counts[0]) for (let i = Math.min(n, ...counts.map((x) => x.get(k) ?? 0)) - (has.get(k) ?? 0); i > 0; i--) take((id) => kind(cardOf(id)) === k);
+  return taken;
 }
 
 /** What the player has made of a hand. */
