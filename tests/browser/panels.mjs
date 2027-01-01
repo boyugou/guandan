@@ -33,19 +33,25 @@ async function look(width, height) {
       const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = b.closest(q).getBoundingClientRect();
       if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
       const on = document.elementFromPoint(x, y);
-      return b.contains(on) || on?.closest('button') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+      // what is scrolled away lies under the head of the panel
+      return b.contains(on) || on?.closest('button, .sheet > header') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});
   };
   await press('设置');
   await check('settings', '.sheet');
+  await press('全桌一样');
+  await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await press('挑对手');
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');
+  await press('更多规矩');
+  await page.evaluate(() => document.querySelector('.sheet .body').scrollTo(0, 1e4));
+  await check('more-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await page.locator('.skill').first().click();
@@ -58,6 +64,22 @@ async function look(width, height) {
     if (await act(page)) n++;
     await page.waitForTimeout(40);
   }
+  // whatever the neighbours play, up to ten cards, no disc lies over it
+  const under = await page.evaluate(() => {
+    const s = document.querySelector('canvas.world').stage, out = new Set();
+    for (const at of [1, 3]) for (let n = 1; n <= 10; n++) for (let seed = 0; seed < 130; seed += 13) for (let i = 0; i < n; i++) {
+      const q = s.laid(at, n, i, seed);
+      for (const u of [-2.9, -1.5, 0, 1.5, 2.9]) for (const v of [-4, 0, 4]) {
+        const c = q.at.clone().set(u, v, 0).multiplyScalar(q.size).applyQuaternion(q.turn).add(q.at).project(s.base);
+        const [x, y] = [((c.x + 1) / 2) * s.size.w, ((1 - c.y) / 2) * s.size.h];
+        for (const [name, d] of Object.entries(s.discs)) if (name !== 'talk' && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r) out.add(`${n} cards of seat ${at} lie under “${name}”`);
+      }
+    }
+    return [...out];
+  });
+  for (const w of under) faults.push(`${size} ${w}`);
+  // three moves may all have been passes on a round that has just begun
+  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('看出过的牌'));
   await press('看出过的牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');
@@ -69,6 +91,8 @@ async function look(width, height) {
   await check('counter', '.counter');
   await press('菜单');
   await check('menu', '.sheet');
+  await press('全桌一样');
+  await check('fixed-rules', '.sheet');
   await page.close();
   console.log(size);
 }

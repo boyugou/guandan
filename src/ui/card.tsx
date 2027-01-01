@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'preact';
 import type { Card } from '../engine/engine';
-import { each, t } from '../lang';
+import { each, jokers, say, t, zh } from '../lang';
 import { RANKS } from './words';
 
 const PATHS = [
@@ -34,9 +34,9 @@ export function Face({ card, level, class: more = '', ...rest }: { card: Card; l
   const lead = !joker && card >> 2 === level;
   const wild = lead && (card & 3) === 1;
   return (
-    <div class={`card ${red ? 'red' : 'black'} ${joker ? 'joker' : ''} ${lead ? 'lead' : ''} ${wild ? 'wild' : ''} ${more}`} {...rest}>
+    <div class={`card ${red ? 'red' : 'black'} ${joker ? 'joker' : `s${card & 3}`} ${lead ? 'lead' : ''} ${wild ? 'wild' : ''} ${more}`} {...rest}>
       <span class="index">
-        {joker ? <b class="king">{card === 53 ? t('大王|牌角') : t('小王|牌角')}</b> : <><b>{RANKS[card >> 2]}</b><Suit s={card & 3} /></>}
+        {joker ? <b class="king">{card === 53 ? say(jokers.value, zh('大王|牌角')) : say(jokers.value, zh('小王|牌角'))}</b> : <><b>{RANKS[card >> 2]}</b><Suit s={card & 3} /></>}
       </span>
       <span class="pip">{joker ? <Crown /> : <Suit s={card & 3} />}</span>
       {wild && <span class="seal">{t('配')}</span>}

@@ -3,15 +3,23 @@
 import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
-import { lang } from '../lang';
+import { computed } from '@preact/signals';
+import { jokers, lang } from '../lang';
+import { four } from '../suits';
 import type { Scene } from '../table/protocol';
+import { played } from '../table/settings';
 import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
+import { Lamp } from './lamp';
 import { leaves } from './light';
-import { loadEggs, World } from './world';
+import { HOP, Path } from './path';
+import { isStrong, throwOf } from './throw';
+import { company, lookOf } from '../looks';
+import { Workshop } from './workshop';
+import { World } from './world';
 
 export type View = 'home' | 'room' | 'table' | 'self';
 interface Shot { at: [number, number, number]; to: [number, number, number]; fov: number; side: number; shift?: number }
@@ -37,7 +45,6 @@ const noise = (n: number) => {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 };
-const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Type[] {
@@ -60,6 +67,8 @@ export interface Touches {
   /** Nothing was hit. */
   miss(): void;
   landed(strength: number, pan: number): void;
+  /** A side has come one level further, or as far as it gets. */
+  hopped(last: boolean): void;
 }
 
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
@@ -78,7 +87,13 @@ export class Stage {
   private base = new THREE.PerspectiveCamera(34, 2, 1, 400);
   private world: World;
   private burst = new Burst();
+  private path = new Path();
+  private lamp = new Lamp();
+  /** What happens a little later, by the clock of the picture. */
+  private plans: { at: number; what: () => void }[] = [];
   private deck!: Deck;
+  /** Who talks, as seen from one's own seat: 0 oneself, then to the right. */
+  speaking: ReadonlySet<number> = new Set();
   private eggs: Egg[] = [];
   private size = { w: 1, h: 1 };
   private margins = { left: 0, right: 0, bottom: 0 };
@@ -87,6 +102,9 @@ export class Stage {
   private sway = new THREE.Vector2();
   private swayTo = new THREE.Vector2();
   private shake = 0;
+  /** While a bomb is in the air the light goes down and one leans in; when it lands the light flares up. */
+  private hush = { now: 0, to: 0, until: 0 };
+  private flare = 0;
   /** How far the place is moved to the left, as a share of the width. */
   private shift = 0;
   private last = 0;
@@ -118,31 +136,33 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
-    this.scene.add(this.burst.group);
+    this.scene.add(this.burst.group, this.path.group, this.lamp.mesh);
     // in another language other words are carved
-    let now = lang.peek();
-    const follow = lang.subscribe((next) => {
+    const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
+    let now = words.peek();
+    const follow = words.subscribe((next) => {
       if (next === now) return;
       now = next;
       for (const d of Object.values(this.discs)) d.say(d.word);
-      void faces(this.sheet(), next).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+      void faces(this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
     });
     this.gone.signal.addEventListener('abort', follow);
   }
 
-  static async open(host: HTMLElement, place: string): Promise<Stage> {
+  /** `looks` are those that will be seen first. */
+  static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek()), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(() => s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {
-      const egg = new Egg(eggs);
+      const egg: Egg = new Egg(workshop, () => (workshop.rest(s.eggs.map((e) => e.look)), s.stir(2)));
       s.eggs.push(egg);
       s.scene.add(egg.root);
     }
-    s.dress(0);
+    s.eggs.forEach((e, i) => looks[i] && e.wear(looks[i]));
     host.prepend(s.canvas);
     s.listen();
     s.look(true);
@@ -150,6 +170,13 @@ export class Stage {
     // All shaders at once, before the first picture. The tone mapping is part of them.
     s.renderer.toneMapping = s.world.tone;
     await s.renderer.compileAsync(s.scene, s.camera);
+    workshop.warm = async (o) => {
+      o.traverse((x) => {
+        const m = (x as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        for (const t of [m?.map, m?.normalMap]) if (t) s.renderer.initTexture(t);
+      });
+      await s.renderer.compileAsync(o, s.camera, s.scene);
+    };
     s.renderer.setAnimationLoop((t) => s.frame(t));
     return s;
   }
@@ -164,8 +191,12 @@ export class Stage {
     this.canvas.remove();
   }
 
-  async enter(place: string) {
-    await this.world.enter(place, this.scene);
+  /** `tell` hears how much of it has arrived. Fails where it cannot be had, and then one stays where one was. */
+  async enter(place: string, tell?: (share: number) => void) {
+    await this.world.enter(place, this.scene, tell);
+  }
+  get place() {
+    return this.world.shown;
   }
 
   // ---- size and camera ----
@@ -184,8 +215,9 @@ export class Stage {
     this.stir(3);
     this.view = view;
     this.seat();
+    // the page may have shown a round that is over already
     this.over_ = false;
-    if (view === 'table') return;
+    if (view === 'table') return void (this.shown && this.gather(this.shown));
     this.sweepTable();
     for (const c of this.hand.values()) c.fade = 0.3;
     this.hand.clear();
@@ -198,7 +230,7 @@ export class Stage {
     // on a small screen the hand takes more of it, and the table moves up
     if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
     // when a round is over one leans back and looks at everybody
-    if (this.view === 'table' && this.over_) Object.assign(s, { at: [2, 30, 50], to: [0, 0.2, -2.5], side: 0.53 });
+    if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36, 49], to: [0, 0.2, -1.6], side: 0.56 });
     // where there is room beside the title, the menu is held there
     if (this.view === 'home') {
       s.shift = this.beside ? 0.17 : 0;
@@ -206,11 +238,15 @@ export class Stage {
     }
     const aspect = this.size.w / this.size.h;
     // on an upright page the panel is below
-    if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 61], to: [0, -3.8, 14], shift: 0 });
+    if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 66], to: [0, -5.3, 14], shift: 0 });
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
   }
   private get beside() {
     return this.size.w / this.size.h > 1.6;
+  }
+  /** Here the hand is held so near that it would leave the picture if one looked from further to the side. */
+  private get tall() {
+    return this.size.w / this.size.h < 1.4;
   }
   private look(now: boolean, dt = 0) {
     const t = this.target();
@@ -231,7 +267,7 @@ export class Stage {
     this.base.updateMatrixWorld();
     if (!this.still) {
       this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
-      this.camera.position.x += this.sway.x * 1.7 + Math.sin(this.clock * 0.31) * 0.22;
+      this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * 0.22;
       this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
       this.camera.lookAt(this.shot.to);
       if (this.shake > 0.01) {
@@ -239,6 +275,10 @@ export class Stage {
         this.camera.position.y += Math.sin(this.clock * 97 + 1) * this.shake * 0.7;
         this.camera.rotateZ(Math.sin(this.clock * 71) * this.shake * 0.007);
       }
+    }
+    if (this.hush.now > 0.002) {
+      this.camera.fov *= 1 - this.hush.now * 0.075;
+      this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
   }
@@ -286,7 +326,7 @@ export class Stage {
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
-    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02;
+    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02 || this.path.busy || this.lamp.busy || this.plans.length > 0 || this.hush.now > 0.01 || this.flare > 0.01;
     if (moving) this.stir(0.4);
     // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
     if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
@@ -296,15 +336,25 @@ export class Stage {
     this.clock += dt;
     if (!this.still) leaves.uWind.value.z = this.clock;
     this.shake *= Math.exp(-dt * 9);
+    if (this.clock > this.hush.until) this.hush.to = 0;
+    this.hush.now += (this.hush.to - this.hush.now) * (1 - Math.exp(-dt * (this.hush.to ? 9 : 13)));
+    this.flare *= Math.exp(-dt * 5.5);
     this.look(false, dt);
     this.layHand();
     this.deck.step(dt);
-    for (const e of this.eggs) e.step(dt, this.clock);
-    this.world.step(dt);
+    this.eggs.forEach((e, i) => {
+      e.speaking = this.speaking.has(i);
+      e.step(dt, this.clock);
+    });
+    this.world.step(dt, this.base);
+    this.path.step(dt);
+    this.lamp.step(dt, this.clock, this.still);
+    for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();
     this.burst.step(dt);
     this.layDiscs(dt);
+    this.follow();
     this.renderer.toneMapping = this.world.tone;
-    this.renderer.toneMappingExposure = this.world.exposure;
+    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 + this.flare);
     this.renderer.render(this.scene, this.camera);
     this.tell();
   }
@@ -334,7 +384,7 @@ export class Stage {
   private layHand() {
     const far = this.reach;
     // what is held further away is drawn smaller instead, or the table would be before it
-    const less = Math.min(1, 27.5 / far) * (this.size.w / this.size.h < 1.4 ? 0.4 : 1);
+    const less = Math.min(1, 27.5 / far) * (this.tall ? 0.4 : 1);
     const { high, wide, px } = this.frame_(far);
     const left = -wide + this.margins.left / px + 1.25;
     const right = wide - this.margins.right / px - 1;
@@ -451,13 +501,13 @@ export class Stage {
   }
 
   /** One's own egg: on the front page it is the nearest of four who are all different. */
-  dress(face: number) {
+  dress(look: string) {
     const own = this.eggs[0];
-    const other = own.face !== face;
+    const other = own.look !== look;
     if (this.view === 'self') {
-      own.wear(face);
+      own.wear(look);
       if (other) own.hop(0.8), this.stir(2);
-    } else if (this.view === 'home') [face, ...[2, 4, 6, 0].filter((f) => f !== face)].slice(0, 4).forEach((f, i) => this.eggs[i].wear(f));
+    } else if (this.view === 'home') company(look).forEach((l, i) => this.eggs[i].wear(l));
   }
   private seat() {
     if (this.view === 'self') {
@@ -537,15 +587,52 @@ export class Stage {
   }
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
+  /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
+  private aside(at: number, half: number, size: number): [x: number, z: number] {
+    if (at % 2 === 0 || this.over_ || this.view !== 'table') return [0, 0];
+    const [x, z, a] = SPOTS[at];
+    const out = Math.sign(x);
+    const { play, pass, hint, sort, group } = this.discs;
+    const discs = out > 0 ? [play, pass, hint] : [sort, group];
+    const v = new THREE.Vector3();
+    // the outer end of the near edge of the row, as it is seen
+    const free = (by: number, back: number) => discs.every((d) => [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5].every((k) => {
+      v.set(out * (half + 0.3 - k * W * size), 0.3, (H * size) / 2 + 0.1).applyAxisAngle(Y, a);
+      v.set(v.x + x - out * by, v.y, v.z + z - back).project(this.base);
+      return Math.hypot(((v.x + 1) / 2) * this.size.w - d.seen.x, ((1 - v.y) / 2) * this.size.h - d.seen.y) > d.seen.r + 3;
+    }));
+    const fan = out > 0 ? 0 : Math.max(0, half - x - 18.2);
+    for (const back of [0, 0.4, 0.8]) if (free(fan, back)) return [fan, -back];
+    let by = fan;
+    while (by < 7 && !free(by, 0.8)) by += 0.25;
+    return [by, -0.8];
+  }
+  /** The rows follow when the discs or the window have moved. */
+  private follow() {
+    const now = `${this.size.w} ${this.size.h} ${this.top.toFixed(1)} ${this.view}`;
+    if (now === this.followed || this.over_) return;
+    this.followed = now;
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
+      const p = this.laid(at, cards.length, n, i * 13);
+      if (c.flight) c.goal.at.copy(p.at);
+      else c.to(p);
+    });
+  }
+  private followed = '';
+
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
-    // at the end one's own egg stands before the cards of the left
-    const z = at ? far - (this.over_ && at !== 2 ? 3.2 : 0) : this.over_ ? 1.5 : this.mine;
+    // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
+    const z = at ? far - (this.over_ ? (at === 2 ? 0.6 : 3.2) : 0) : this.over_ ? -11 : this.mine;
     size *= this.size.h < 360 ? 0.88 : 1;
-    const step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    let step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
+    // the row is drawn together before it is moved; more than six are a bomb, all of one number
+    const less = n > 1 ? Math.min(by, Math.max(0, step - (n > 6 ? 1 : 1.6) * size) * (n - 1)) : 0;
+    step -= less / Math.max(1, n - 1);
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
-    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ && !at ? 3.5 : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
-    return pose(x + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? (at === 2 ? 4.5 : at ? 0 : -8.5) : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
+    return pose(x - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x, z] = SEATS[at];
@@ -597,13 +684,18 @@ export class Stage {
     this.spots.clear();
     this.fans.clear();
     this.shown = null;
+    this.plans = [];
+    this.path.clear();
+    this.burst.hush();
+    this.final = false;
+    this.lamp.shown = false;
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
-  setPeople(seats: { face: number; here: boolean }[], me: number) {
+  setPeople(seats: { look: string; here: boolean }[], me: number) {
     seats.forEach((s, i) => {
       const e = this.eggs[(i - me + 4) % 4];
-      e.wear(s.face % 8);
+      e.wear(s.look);
       e.end(null);
       e.mood = s.here ? 'calm' : 'away';
       e.eyesOn.set(0, 3, -4);
@@ -615,23 +707,28 @@ export class Stage {
     const look = scene.look!;
     const before = this.shown?.look ?? null;
     const fresh = !before || before.round !== look.round || before.me !== look.me;
-    if (fresh) this.sweepTable();
+    if (fresh) {
+      this.sweepTable();
+      this.eggs[0].root.visible = false;
+    }
     this.shown = scene;
     const rel = (s: number) => (s - look.me + 4) % 4;
     const over = look.phase >= Phase.RoundOver;
-    if (over !== this.over_) {
-      this.over_ = over;
-      this.eggs[0].root.visible = over;
-      if (over) this.eggs[0].sit(-10, 9.5, SIZE);
-    }
-    const begin = look.leads.at(-1) ?? 0;
+    if (over !== this.over_) this.gather(scene);
+    // plays are counted from the beginning of the round, whether or not all of them are still told
+    const gone = look.gone ?? 0;
+    const begin = gone + (look.leads.at(-1) ?? 0);
+    const now = rel(look.current);
+    if (over) this.lamp.shown = false;
+    else if (now) this.lamp.light(SEATS[now][0] * 0.94, SEATS[now][1] + 2, 9.5, 7.5);
+    else this.lamp.light(0, 6, 27, 10);
 
     // who is who, and in which mood
     for (const s of [0, 1, 2, 3]) {
       const at = rel(s);
       const egg = this.eggs[at];
       const who = scene.seats[s];
-      egg.wear(who.face % 8);
+      egg.wear(lookOf(who));
       const won = look.result && look.result.team === (s & 1);
       let mood: Mood = 'calm';
       if (who.kind === 'person' && !who.here) mood = 'away';
@@ -639,11 +736,11 @@ export class Stage {
       else if (look.current === s) mood = 'think';
       else if (look.finished.includes(s as 0)) mood = 'glad';
       egg.mood = mood;
-      egg.end(look.phase === Phase.MatchOver ? (won ? 'gold' : 'cracked') : null);
+      if (look.phase !== Phase.MatchOver) egg.end(null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
       const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : over ? [0, 0] : [0, 30];
       // at the end they look at the one who sits here
-      if (over) egg.eyesOn.set(0, 12, 50);
+      if (over) this.final ? egg.eyesOn.set(0, 12, 50) : egg.eyesOn.set(0, 4, 24);
       else egg.eyesOn.set(x, 3, z);
       if (!at) continue;
       if (!over) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
@@ -651,11 +748,11 @@ export class Stage {
     }
 
     // what lies there from earlier tricks goes away
-    for (const [at, spot] of this.spots) if (spot.i < begin && (look.last !== null || look.log.length > begin)) this.discard(spot.cards), this.spots.delete(at);
+    for (const [at, spot] of this.spots) if (spot.i < begin && (look.last !== null || played(look) > begin)) this.discard(spot.cards), this.spots.delete(at);
 
     // what has been played since
-    const from = fresh ? begin : (before?.log.length ?? 0);
-    look.log.slice(from).forEach(({ p, m }, k) => {
+    const from = fresh ? begin : Math.max(gone, before ? played(before) : 0);
+    look.log.slice(from - gone).forEach(({ p, m }, k) => {
       const i = from + k;
       const at = rel(p);
       const old = this.spots.get(at);
@@ -664,9 +761,13 @@ export class Stage {
         if (at && !fresh) this.eggs[at].shake(1);
         return;
       }
-      if (i < begin && look.last === null && i < (look.leads.at(-1) ?? 0) && !fresh && k + 1 < look.log.length - from && false) return;
       const order = spread(m, look.level);
-      const strong = bomb(m);
+      const strong = isStrong(m);
+      const way = throwOf(m);
+      // whose cards these beat: the last that were played in this trick
+      const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
+      const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
+      if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
       const cards = order.map((t, n) => {
         const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
         let c: Card | undefined;
@@ -678,14 +779,17 @@ export class Stage {
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
         const last = n === order.length - 1;
-        c.fly(this.laid(at, order.length, n, i * 13), { seconds: strong ? 0.44 : 0.34, wait: n * (strong ? 0.02 : 0.03), arc: strong ? 11 : 4.5, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at) : undefined });
+        c.fly(this.laid(at, order.length, n, i * 13), { seconds: way.seconds, wait: way.waits[n], arc: way.arc, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, n) : undefined });
         return c;
       });
       this.spots.set(at, { i, cards });
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
+    // what is to be beaten lies in the light, what has been beaten in the shade
     const old = look.last === null && !over;
-    for (const s of this.spots.values()) for (const c of s.cards) c.dimTo = old ? 0.5 : 0;
+    for (const [at, s] of this.spots) for (const c of s.cards) c.dimTo = old ? 1 : over || at === rel(look.lastPlayer) ? 0 : 1;
+    if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
+    if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands in the middle of the table
     const gifts = look.log.length || over ? [] : look.tribute;
     if (!gifts.length) {
@@ -702,7 +806,7 @@ export class Stage {
     });
 
     // at the end everybody shows what is left
-    if (over && look.rest && !before?.rest) {
+    if (over && look.rest && !before?.rest && !this.final) {
       for (const s of [0, 1, 2, 3]) {
         const at = rel(s);
         const spot = this.spots.get(at);
@@ -716,16 +820,126 @@ export class Stage {
           c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 });
           return c;
         });
-        this.spots.set(at, { i: look.log.length, cards });
+        this.spots.set(at, { i: played(look), cards });
       }
     }
     for (const c of this.orphans) c.fade = 0.2;
     this.orphans = [];
   }
 
-  private land(m: Move, at: number) {
+  /** One card of those that come down one after the other. */
+  private beat(m: Move, at: number, n: number) {
+    const king = m.kind === Kind.JokerBomb;
+    this.thump(king ? 0.5 + n * 0.06 : 0.12, [0, 0.6, 0, -0.6][at]);
+    if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
+  }
+  private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
+  private final = false;
+  /** Somebody has no cards any more. */
+  private out(at: number, fresh: boolean) {
+    if (fresh || this.still) return;
+    this.later(0.5, () => {
+      const p = this.eggs[at].root.position;
+      this.eggs[at].hop(1.2);
+      this.eggs[at].feel('glad', 2.2);
+      this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
+    });
+  }
+  /** One's own egg, once its cards are gone, sits at the table and looks on. */
+  private watch() {
+    const own = this.eggs[0];
+    if (own.root.visible) return;
+    own.root.visible = true;
+    own.sit(-12.5, 8.5, SIZE, 2.2);
+    if (!this.still) own.drop(18);
+  }
+  private later(seconds: number, what: () => void) {
+    this.plans.push({ at: this.clock + seconds, what });
+  }
+  /** One's own egg comes to the table when the round is over, or leaves it for the next. */
+  private gather(scene: Scene) {
+    const look = scene.look!;
+    const over = look.phase >= Phase.RoundOver;
+    const own = this.eggs[0];
+    const looksOn = own.root.visible && this.view === 'table' && own.root.position.z < 20;
+    this.plans = [];
+    this.over_ = over;
+    own.root.visible = over;
+    if (!over) {
+      for (const at of [1, 2, 3]) this.eggs[at].sit(...SEATS[at], SIZE);
+      return;
+    }
+    const r = look.result!;
+    this.final = r.over;
+    const wait = 0.35;
+    // beside the partner, so that one sees its face
+    if (looksOn && !this.still) own.go(-10.5, -19, 0.2);
+    else {
+      own.sit(-10.5, -19, SIZE, 0.2);
+      if (!this.still) own.drop(16);
+    }
+    this.eggs[2].sit(1.5, -21, SIZE);
+    // whoever was first in the last round of a short match may still have lost it
+    if (this.final) this.later(wait, () => this.crown(look.winner === (look.me & 1)));
+    else this.later(wait + 0.6, () => this.walk(r.before, r.after, look.me & 1));
+  }
+  /** The way from the 2 to the ace, and how far this round has brought them. */
+  private walk(before: readonly number[], after: readonly number[], us: number) {
+    for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % 4)].length) this.discard(spot.cards), this.spots.delete(at);
+    const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
+    const [from, to] = [mine(before), mine(after)];
+    this.path.lay(this.deck, Math.max(...from), this.still);
+    if (this.still) return this.path.stand(to);
+    this.later(0.75, () => this.path.stand(from));
+    for (const side of [0, 1] as const) {
+      const way = to[side] - from[side];
+      if (way < 0) this.later(1.5, () => this.path.hop(side, to[side], 0.9, 9, () => this.touches.hopped?.(true)));
+      for (let k = 1; k <= way; k++) this.later(1.3 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
+    }
+  }
+  private hopped(side: 0 | 1, last: boolean) {
+    this.touches.hopped?.(last);
+    if (!last) return;
+    for (const at of side ? [1, 3] : [0, 2]) this.eggs[at].hop(1.1);
+  }
+  /** The match is over: the winners come forward and turn to gold, the others stay behind and crack. */
+  private crown(won: boolean) {
+    for (const [at, spot] of this.spots) this.discard(spot.cards), this.spots.delete(at);
+    const [front, back] = won ? [[0, 2], [3, 1]] : [[3, 1], [0, 2]];
+    const end = () => {
+      for (const at of front) this.eggs[at].end('gold');
+      for (const at of back) this.eggs[at].end('cracked');
+    };
+    const places: [number, number, number][] = [[-6.5, 2, 0.12], [6.5, 2, -0.12], [-19, -11, 0.5], [19, -11, -0.5]];
+    [...front, ...back].forEach((at, i) => (this.still ? this.eggs[at].sit(places[i][0], places[i][1], SIZE, places[i][2]) : this.eggs[at].go(...places[i])));
+    if (this.still) return end();
+    // with the crack of the shells
+    this.later(0.85, () => {
+      end();
+      this.flare = won ? 0.55 : 0.2;
+      this.thump(won ? 1.2 : 0.3, 0);
+      if (won) this.burst.at(0, 2, 2.4, 'gold');
+    });
+    if (!won) return;
+    for (let k = 0; k < 42; k++) this.later(1.3 + k * 0.16, () => this.burst.rain(k < 20 ? 4 : 2));
+    // with the last chord
+    this.later(2.9, () => {
+      for (const at of front) this.eggs[at].hop(1.15);
+      this.burst.at(0, 2, 1.6, 'gold');
+      this.flare = 0.3;
+    });
+  }
+
+  private land(m: Move, at: number, hit: number | null) {
     const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? 0.95 + (m.cards.length - 4) * 0.25 : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
-    if (strong > 0.7 && !this.still) this.burst.at(SPOTS[at][0], at ? SPOTS[at][1] : this.mine, strong);
+    if (strong > 0.7) {
+      if (!this.still) {
+        this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
+        this.flare = Math.min(0.55, 0.16 + strong * 0.15);
+      }
+      // everybody looks, whoever has been beaten starts back, and the partner is pleased
+      this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : i === (at + 2) % 4 ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));
+    }
     this.thump(strong, [0, 0.6, 0, -0.6][at]);
   }
   /** Something came down on the table, and everything on it feels that. */

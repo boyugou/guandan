@@ -10,3 +10,5 @@ Guandan as a web app, a single HTML file, and apps for Mac, iPhone and iPad that
 - Nothing from third parties without a compatible licence and an entry in `THIRD_PARTY_NOTICES.md`.
 - No credentials, email addresses, machine paths or account identifiers in tracked files. Commit with GitHub's noreply address.
 - What was measured and what was not is in `docs/status.md`.
+- This machine is shared by several lines of work. Browser tests take a place by themselves (`scripts/slots.mjs`); start anything else that is heavy, such as Blender, speech generation or matches of robots, as `node scripts/slots.mjs <command>`: one at a time, stopped when memory runs short (`--cpu` before the command for what needs neither graphics nor much memory). While working, test only what a change touches: `npm run check -- quick only=panels,room`.
+- Others work on this repository from other computers. Fetch and merge `origin/main` before pushing, never force a push.

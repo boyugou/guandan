@@ -199,8 +199,6 @@ export class WebLine {
   onopen: () => void = () => {};
   onmessage: (e: { data: string }) => void = () => {};
   onclose: () => void = () => {};
-  onvoice: (text: string) => void = () => {};
-  ondirect: () => void = () => {};
   pair: Pair | null = null;
   private knocking: ReturnType<typeof setInterval> | undefined;
   constructor(private readonly way: WebWay) {
@@ -226,8 +224,8 @@ export class WebLine {
       via = from;
       const pair = (this.pair = new Pair(id, keys, (f, all) => hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true));
       pair.ontext = (data) => this.onmessage({ data });
-      pair.onvoice = (text) => this.onvoice(text);
-      pair.ondirect = () => this.ondirect();
+      pair.onvoice = (text) => this === way.line && way.onvoice(text);
+      pair.ondirect = () => this === way.line && way.ondirect();
       pair.onover = () => this.finish();
       clearInterval(this.knocking);
       this.readyState = 1;
@@ -292,7 +290,11 @@ export class WebWay {
       return { hub, room };
     })();
   }
-  dial = () => new WebLine(this);
+  /** The line of now, for voices. */
+  line: WebLine | null = null;
+  onvoice: (text: string) => void = () => {};
+  ondirect: () => void = () => {};
+  dial = () => (this.line = new WebLine(this));
   close() {
     this.trouble.value = null;
     // good-bye has to get there first

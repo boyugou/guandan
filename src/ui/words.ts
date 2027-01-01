@@ -1,4 +1,4 @@
-import { Kind, type Move, type Seat } from '../engine/engine';
+import { Kind, type Card, type Move, type Seat } from '../engine/engine';
 import { each, t } from '../lang';
 import type { Level } from '../table/protocol';
 
@@ -44,3 +44,15 @@ export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '�
 export const team = (s: number) => (s & 1) as 0 | 1;
 /** Where a seat is seen from another one: 0 oneself at the bottom, then to the right, as the turn goes. */
 export const around = (seat: number, me: number) => ((seat - me + 4) % 4) as Seat;
+
+/** Whether these cards take a bomb in the hand apart. Cards that stand for others do not count. */
+export function breaks(cards: readonly Card[], hand: readonly Card[], level: number): boolean {
+  const real = (c: Card) => c !== level * 4 + 1;
+  const many = (of: readonly Card[], rank: number) => of.filter((c) => real(c) && c < 52 && c >> 2 === rank).length;
+  return cards.some((c) => {
+    if (c >= 52 || !real(c)) return false;
+    const had = many(hand, c >> 2);
+    const left = had - many(cards, c >> 2);
+    return had >= 4 && left > 0 && left < 4;
+  });
+}

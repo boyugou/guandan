@@ -92,9 +92,12 @@ test('everything arrives once and in order over a line that loses, doubles and m
 
 test('what a strange table or guest says is looked at first', () => {
   const sitter = { kind: 'robot', level: 3, name: '老秦', face: 0 };
-  const scene = { seats: [sitter, sitter, sitter, sitter], settings: { rules: {}, clock: 0 }, me: 1, host: false, look: null, left: null, turn: 1, ready: [] };
+  const scene = { seats: [sitter, sitter, sitter, sitter], settings: { rules: {}, clock: 0, recall: 'all', chat: true }, me: 1, host: false, look: null, left: null, turn: 1, ready: [] };
   expect(parseTell(JSON.stringify({ at: 'scene', scene }))).toBeTruthy();
   for (const bad of ['', '{', 'null', '[]', '{"at":"x"}', '{"at":"scene"}', JSON.stringify({ at: 'scene', scene: { ...scene, seats: [sitter] } }), JSON.stringify({ at: 'scene', scene: { ...scene, look: { hand: [99] } } }), JSON.stringify({ at: 'hint', turn: 1, moves: [{ kind: 1, key: 1, cards: ['x'] }] })]) expect(parseTell(bad)).toBeNull();
+  const wrote = (text: unknown, seat: unknown = 2) => parseTell(JSON.stringify({ at: 'write', seat, text, more: 1 }));
+  expect(wrote(' <b>好</b>\u202e\n牌 ')).toEqual({ at: 'write', seat: 2, text: '<b>好</b> 牌' });
+  for (const bad of [wrote('好', 4), wrote(['好']), wrote('\u200b'), wrote('好'.repeat(501))]) expect(bad).toBeNull();
   expect(parseSignal({ no: 1, sdp: { type: 'offer', sdp: 'v=0' } })).toBeTruthy();
   for (const bad of [null, 1, {}, { no: -1, ice: {} }, { no: 1, sdp: { type: 'rollback', sdp: '' } }, { no: 1, ice: { candidate: 'x'.repeat(600) } }]) expect(parseSignal(bad)).toBeNull();
 });

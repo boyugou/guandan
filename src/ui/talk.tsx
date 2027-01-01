@@ -1,0 +1,140 @@
+// Talking: faces, phrases, and sentences of one's own.
+
+import { useSignal } from '@preact/signals';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { play } from '../audio';
+import { Phase } from '../engine/engine';
+import { t } from '../lang';
+import type { Scene } from '../table/protocol';
+import { cleanWords, LONGEST, maySpeak } from '../table/say';
+import { IconButton } from './kit';
+import { lately, silence, silenced, write, writing } from './said';
+import { session } from './state';
+import { stage } from './stage';
+import { FACES, PHRASES } from './words';
+import './talk.css';
+
+/** The other people at the table. Robots do not read. */
+const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
+
+export function Talk({ scene, onSay, onClose }: { scene: Scene; onSay: (n: number) => void; onClose: () => void }) {
+  const list = useSignal(false);
+  const people = others(scene);
+  useEffect(() => {
+    const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
+    addEventListener('pointerdown', away);
+    return () => removeEventListener('pointerdown', away);
+  }, []);
+  return (
+    <div class={`talk ${people.length ? 'with-people' : ''}`}>
+      {people.length > 0 && (
+        <div class="own-words">
+          {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('写一句…')}</button> : <p>{t('房主关掉了打字')}</p>}
+          <button type="button" class="lately" aria-pressed={list.value} onClick={() => (play('tap'), (list.value = !list.value))}>{list.value ? t('表情和短句') : t('刚才说的')}</button>
+        </div>
+      )}
+      {list.value && people.length > 0 ? <Lately scene={scene} /> : (
+        <>
+          <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
+          <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{p}</button>)}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Lately({ scene }: { scene: Scene }) {
+  const box = useRef<HTMLOListElement>(null);
+  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id));
+  useLayoutEffect(() => void (box.current!.scrollTop = box.current!.scrollHeight), [said.length]);
+  return (
+    <div class="lately-list">
+      <div class="silence">
+        {others(scene).map((p) => {
+          const off = silenced.value.has(p.id);
+          return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
+        })}
+      </div>
+      <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('还没有人说话')}</li>}</ol>
+    </div>
+  );
+}
+
+const sent: number[] = [];
+let draft = '';
+
+/**
+ * The field to type in. It stands at the upper edge of what can be seen: the keyboard of a phone held sideways covers the
+ * lower half, and a field above it is never scrolled into view, so the page stays where it is. On a page that lies on its
+ * side it stands upright, as the keyboard does.
+ */
+export function Writer({ scene }: { scene: Scene }) {
+  const field = useRef<HTMLInputElement>(null);
+  const words = useSignal(draft);
+  const hasty = useSignal(false);
+  const view = useSignal({ top: 0, left: 0, width: innerWidth, height: innerHeight });
+  const { look, settings } = scene;
+  const close = () => {
+    field.current?.blur();
+    writing.value = false;
+  };
+  const allowed = settings.chat && !!look && others(scene).length > 0;
+  useEffect(() => void (allowed || close()), [allowed]);
+  // before the next picture, or an iPhone does not bring its keyboard
+  useLayoutEffect(() => {
+    field.current!.focus({ preventScroll: true });
+    const v = window.visualViewport;
+    const see = () => v && (view.value = { top: v.offsetTop, left: v.offsetLeft, width: v.width, height: v.height });
+    see();
+    v?.addEventListener('resize', see);
+    v?.addEventListener('scroll', see);
+    return () => {
+      v?.removeEventListener('resize', see);
+      v?.removeEventListener('scroll', see);
+      scrollTo(0, 0);
+    };
+  }, []);
+  const put = (text: string) => {
+    hasty.value = false;
+    words.value = draft = text;
+  };
+  const send = () => {
+    const text = cleanWords(words.value);
+    if (!text) return close();
+    if (!maySpeak(sent, Date.now())) return void (hasty.value = true);
+    session.value?.link.ask({ do: 'write', text });
+    put('');
+    close();
+  };
+  const { top, left, width, height } = view.value;
+  const { turned, h } = stage.value;
+  const length = [...words.value].length;
+  const mine = look && look.current === look.me && look.phase <= Phase.Play;
+  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id)).slice(-2);
+  return (
+    <div class={`writer ${turned ? 'upright' : ''}`} style={turned ? { left: `${top}px`, top: `${h - left}px`, width: `${width}px` } : { left: `${left}px`, top: `${top}px`, width: `${width}px` }}>
+      <form onSubmit={(e) => (e.preventDefault(), send())}>
+        <input ref={field} value={words.value} aria-label={t('写给大家')} placeholder={t('写给大家，最多 {n} 个字', { n: LONGEST })} enterkeyhint="send" autocomplete="off" maxLength={LONGEST * 2}
+          onInput={(e) => {
+            const el = e.currentTarget as HTMLInputElement;
+            // what is being composed is still longer than what it will be
+            if (!(e as InputEvent).isComposing && [...el.value].length > LONGEST) el.value = [...el.value].slice(0, LONGEST).join('');
+            put(el.value);
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Escape') close();
+            // the Enter that ends a word of Chinese does not send it; Safari says so only by the code
+            else if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+          }}
+          onBlur={() => words.value.trim() || (writing.value = false)} />
+        {length > LONGEST - 15 && <small class={length > LONGEST ? 'much' : ''}>{LONGEST - length}</small>}
+        {/* a finger on a button would take the keyboard away first */}
+        <button type="submit" class="send" disabled={!words.value.trim()} onPointerDown={(e) => e.preventDefault()}>{t('发送')}</button>
+        <IconButton name="close" label={t('不写了')} onPointerDown={(e) => e.preventDefault()} onClick={close} />
+      </form>
+      <p class="beside" role="status">{hasty.value ? <em>{t('说得太快了，歇一下')}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
+      {height > 130 && said.length > 0 && <ol>{said.map((s) => <li key={s.key}><b>{s.mine ? t('你') : s.name}</b>{s.text}</li>)}</ol>}
+    </div>
+  );
+}

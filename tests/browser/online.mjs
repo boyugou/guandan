@@ -2,6 +2,7 @@
 // again and another round is played: node tests/browser/online.mjs [address]
 // The browser reaches the network only through a small proxy here, which is then shut. Playwright's own "offline"
 // does not hold for what a service worker fetches.
+import { slot } from '../../scripts/slots.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import playwright from 'playwright-core';
@@ -27,6 +28,7 @@ proxy.on('connect', (q, near) => {
 await new Promise((ok) => proxy.listen(0, '127.0.0.1', ok));
 
 const name = process.env.BROWSER ?? 'chromium';
+await slot('browser', 7);
 const b = await playwright[name].launch({
   proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
   ...(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}),

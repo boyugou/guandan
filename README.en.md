@@ -2,11 +2,13 @@
 
 [中文](README.md)
 
-Four players, two decks, from the 2 to the ace. Play three robots on your own, or your friends on the same Wi-Fi.
+Four players, two decks, from the 2 to the ace. Play three robots on your own, or open a room and send the link to friends, wherever they are.
 
-- On the web: <https://boyugou.github.io/guandan/play/?lang=en>. Once it has loaded, it works without a connection
+- On the web: <https://boyugou.github.io/guandan/play/?lang=en>. Once it has loaded, it works without a connection. It can open a room, and friends join by opening the link
 - As a single file: the whole game in one `掼蛋.html`. Double-click it
-- As an app for Mac, iPhone and iPad: it can open a room, and others scan a code and join in their phone’s browser
+- As an app for Mac, iPhone and iPad: they can also open a room on the local Wi-Fi without the internet, and others scan a code and join in their phone’s browser
+
+A room opened in the browser works over any network. The devices find each other through a few public relays, which see network addresses but not the cards: see [docs/online.md](docs/online.md).
 
 No account or ads. Games are saved locally. Online invitations use third-party connection services. See [Privacy](PRIVACY.en.md).
 

@@ -3,7 +3,9 @@
 import { signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
+import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
+import { since } from '../table/settings';
 import { live } from './live';
 import { prefs } from './state';
 import { around, FACES, isBomb, PHRASES, team } from './words';
@@ -15,7 +17,9 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 
 /** The last bomb, shown large for a moment. */
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
-export const bubbles = signal<Record<number, { text: string; face: boolean; key: number }>>({});
+/** Who has just played the last card, and as which of the four. */
+export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
+export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
 
 let count = 0;
 export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
@@ -31,6 +35,19 @@ export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
     const { [seat]: _, ...rest } = bubbles.peek();
     bubbles.value = rest;
   }, 3200);
+}
+
+/** A sentence that somebody typed stays as long as it takes to read. */
+export function speech(seat: number, text: string, pan = 0) {
+  const key = ++count;
+  const stay = Math.min(10_000, 3000 + [...text].length * 140);
+  bubbles.value = { ...bubbles.peek(), [seat]: { text, face: false, key, stay } };
+  play('say', { pan });
+  setTimeout(() => {
+    if (bubbles.peek()[seat]?.key !== key) return;
+    const { [seat]: _, ...rest } = bubbles.peek();
+    bubbles.value = rest;
+  }, stay + 400);
 }
 
 /** Chance, so that nobody says the same after every trick. */
@@ -60,12 +77,13 @@ export function react(before: Scene | null, now: Scene) {
   if (fresh && b.log.length === 0) {
     play('deal');
     bubbles.value = {};
+    gone.value = null;
   }
-  for (const { p, m } of fresh ? [] : b.log.slice(a!.log.length)) {
+  for (const { p, m } of fresh ? [] : since(a!, b)) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
     if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });
-    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: 0.32 });
+    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: throwOf(m).first - 0.02 });
     if (bomb) blast.value = { move: m, at: around(p, b.me), key: ++count };
     const last = b.left[p] === 0;
     if (voice === 2 || (voice && bomb)) say(faces[p], m, { level: b.level, pan: pan(p), urgent: bomb });
@@ -79,7 +97,12 @@ export function react(before: Scene | null, now: Scene) {
       // when somebody comes down to where it is told, and once more for the last two
       if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
-    if (b.finished.length > a!.finished.length) play('out', { delay: 0.35 });
+    if (b.finished.length > a!.finished.length) {
+      const late = !!b.log.length && isBomb(b.log.at(-1)!.m);
+      play('out', { delay: late ? 1.1 : 0.4 });
+      gone.value = { seat: b.finished.at(-1)!, place: b.finished.length - 1, late, key: ++count };
+    }
+    if (b.relay && !a!.relay) gone.value = null;
     if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
     const mine = b.current === b.me && (a!.current !== b.me || a!.phase !== b.phase);
     if (mine) play('turn', { delay: 0.1 });
@@ -87,7 +110,7 @@ export function react(before: Scene | null, now: Scene) {
   if (voice && b.anti && !a?.anti && !b.log.length) tell((b.current + 1) % 4, 'resist');
   if (voice && a && b.tribute.length > a.tribute.length && b.tribute.at(-1)!.back) tell(b.tribute.at(-1)!.from, 'tribute');
   if (b.result && !wasOver) {
-    const won = b.result.team === team(b.me);
+    const won = (b.result.over ? b.winner : b.result.team) === team(b.me);
     play(b.result.over ? (won ? 'match' : 'lose') : won ? 'win' : 'lose', { delay: 0.5 });
     if (b.result.over && live.peek()) play('crack', { delay: 1.2 });
     if (voice) {

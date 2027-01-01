@@ -1,6 +1,5 @@
-"""The eight players: real eggs with tiny hand-made things on. Writes src/assets/world/eggs.glb.
-
-  blender -b -P art/characters.py -- [--only 0,3] [--out file.glb] [--fast 1]
+"""How real eggs and tiny hand-made things are modelled, and everything that the eight players wear.
+wardrobe.py has more to wear, and writes it all into files.
 
 1 unit is 1 cm. In the file y is up and every character looks along +z.
 Shells are baked from the materials of eggs.py; cloth, wool, straw and paper are
@@ -148,14 +147,15 @@ def ball(centre, r, mat, tint="#ffffff", n=16, uv=(1, 1), squash=1.0):
     return lathe(prof, mat, n, uv, tint, cap0=True, cap1=True).move(Matrix.Translation(centre))
 
 
-def strands(roots, tips, width, mat, tint, rng, jitter=0.12):
-    """One thin triangle for each loose fibre."""
+def strands(roots, tips, width, mat, tint, rng, jitter=0.12, normals=None):
+    """One thin triangle for each loose fibre. With `normals` its broad side is turned that way: seen from behind it would be dark."""
     roots, tips = np.asarray(roots, float), np.asarray(tips, float)
     d = tips - roots
-    side = np.cross(d, rng.normal(size=d.shape))
+    side = np.cross(d, rng.normal(size=d.shape) if normals is None else normals)
     side *= width / 2 / np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
     v = np.stack([roots - side, roots + side, tips], 1).reshape(-1, 3)
-    f = [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(roots))]
+    face = np.cross(2 * side, d)
+    f = [[3 * i, 3 * i + 1, 3 * i + 2] if normals is None or face[i] @ normals[i] > 0 else [3 * i + 1, 3 * i, 3 * i + 2] for i in range(len(roots))]
     uv = [(0.2, 0.2), (0.24, 0.2), (0.22, 0.5)] * len(roots)
     p = Piece(v, f, uv, mat, tint)
     p.tint *= np.repeat(rng.uniform(1 - jitter, 1 + jitter, (len(roots), 1)), 3, 0)
@@ -525,6 +525,8 @@ def material(name, colour=None, normal=None, rough=0.8, metal=0.0, scale=1.0, sh
             t.links.new(tex.outputs[0], b.inputs["Emission Color"])
             b.inputs["Emission Strength"].default_value = 1
         m.use_backface_culling = not double
+        # the pictures are not in the files of the parts, so how deep the relief is has to be said
+        m["bump"] = scale
         return m
     return once("mat-" + name, make)
 
@@ -657,7 +659,7 @@ def shell_material(i):
         h, w = px.shape[:2]
         u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
         lon, z = (u - 0.5) * TAU, S * (1 + np.interp(v, E.BELT_S, E.BELT_Z))
-        pale = sum(np.exp(-(((lon - s * EYES[0][0]) * 2.1) ** 2 + (z - EYES[0][1]) ** 2) / 0.62 ** 2) for s in (-1, 1))
+        pale = sum(np.exp(-(((lon - s * EYE[0]) * 2.1) ** 2 + (z - EYE[1]) ** 2) / 0.62 ** 2) for s in (-1, 1))
         c = picture("tea-face", blend(px[..., :3].astype(float), "#efd6a8", 0.62 * np.clip(pale, 0, 1)))
     rough = {0: 0.42, 1: 0.38, 2: 0.45, 3: 0.52, 4: 0.5, 5: 0.48, 7: 0.1}[i]
     return material("shell" + key, c, n, rough=rough, coat=0.0, scale=1.0)
@@ -796,7 +798,7 @@ def tuft_brow(s, eye, tint, length=0.62, lift=0.62, turn=0.25, thick=0.13, seed=
         base = np.stack([np.interp(i, k, p[:, c]) for c in range(3)], 1)
         nn = np.stack([np.interp(i, k, n[:, c]) for c in range(3)], 1)
         d = nn * rng.uniform(0.3, 1, (fluffy, 1)) + np.stack([s * (0.5 + i), 0 * i, rng.uniform(-0.5, 0.9, fluffy)], 1)
-        hairs = strands(base, base + d * rng.uniform(0.12, 0.24, (fluffy, 1)), 0.035, mat, tint, rng)
+        hairs = strands(base, base + d * rng.uniform(0.12, 0.24, (fluffy, 1)), 0.035, mat, tint, rng, normals=nn)
         hairs.n, hairs.ao = np.repeat(nn, 3, 0), np.ones(3 * fluffy)
         out.append(hairs)
     return out
@@ -859,7 +861,7 @@ def sprout():
     return out
 
 
-def scarf(tint, stripe, z0=1.5):
+def scarf(tint, stripe, z0=1.66):
     """A knitted scarf once round, with a knot at the side and two fringed ends."""
     rng = np.random.default_rng(2)
     n = 60
@@ -872,9 +874,9 @@ def scarf(tint, stripe, z0=1.5):
     side = np.array([math.cos(0.62), math.sin(0.62), 0])
     pts = knot + np.outer(k * 0.42, [side[0] * 0.25, side[1] * 0.25, 1]) + np.outer(1 - k * k, kn * 0.1)
     out.append(tube(pts, 0.36 * np.sqrt(np.clip(1.05 - k * k * 0.6, 0.1, 1)), "knit", 10, (0.9, 1.6), tint, up=np.repeat(kn[None], 9, 0), flat=0.55, along=True))
-    for lo, L, lean in ((0.50, 1.25, -0.10), (0.84, 1.0, 0.16)):
+    for lo, L, lean in ((0.50, 0.82, -0.10), (0.84, 0.66, 0.16)):
         k = np.linspace(0, 1, 12)
-        pts, nn = on_egg(lo + lean * k, z0 - 0.2 - L * k * 0.93, 0.14 + 0.12 * np.sin(k * math.pi) + 0.16 * k)
+        pts, nn = on_egg(lo + lean * k, z0 - 0.2 - L * k * 0.93, 0.16 + 0.12 * np.sin(k * math.pi) + 0.34 * k)
         g = tube(pts, 0.31 + 0.05 * k, "knit", 10, (1.6, 1.5), tint, up=nn, flat=0.3, along=True)
         band = (np.repeat((k > 0.62) & (k < 0.86), 10))
         g.tint[:120][band] = E.lin(stripe)[:3]
@@ -893,7 +895,7 @@ def bobble_hat(main, second, stripe):
     """Knitted, ribbed brim turned up, two stripes, a proper pompom."""
     rng = np.random.default_rng(5)
     n = 64
-    lon, rim, t, p, nrm = cap_points(4.02, 0.20, 0.0, 0.1, n, 18, 0.16)
+    lon, rim, t, p, nrm = cap_points(4.10, 0.34, 0.0, 0.1, n, 18, 0.16)
     # it comes to a soft point above the egg
     lift = np.clip((t - 0.55) / 0.45, 0, 1) ** 1.6
     p[..., 2] += 0.62 * lift[:, None]
@@ -907,7 +909,7 @@ def bobble_hat(main, second, stripe):
     ribs = 36
     m = ribs * 4
     lon = np.arange(m) / m * TAU
-    rim = 4.02 + 0.20 * np.cos(lon)
+    rim = 4.10 + 0.34 * np.cos(lon)
     cuff = []
     wave = 0.045 * np.cos(lon * ribs)
     for off, dz in ((0.03, -0.12), (0.16, -0.17), (0.27, -0.08), (0.31, 0.12), (0.31, 0.38), (0.27, 0.55), (0.17, 0.62), (0.08, 0.55)):
@@ -936,7 +938,7 @@ def hair_bun(tint="#17110f"):
     out = []
     lon, rim, t, p, nrm = cap_points(3.55, 0, 0.0, 0.05, 48, 12)
     # the hairline: high over the forehead, low at the back
-    hair = lambda x: 2.75 + 1.95 * np.exp(-(x / 0.62) ** 2) + 0.15 * np.cos(x)
+    hair = lambda x: 2.75 + 1.95 * np.exp(-(x / 0.72) ** 2) + 0.15 * np.cos(x)
     L = (np.arange(48) / 48 * TAU + math.pi) % TAU - math.pi
     a0 = np.arccos(np.clip(1 - hair(L) / S, -1, 1))
     ang = a0[None] + (math.pi - 0.03 - a0[None]) * np.linspace(0, 1, 12)[:, None]
@@ -1017,10 +1019,14 @@ def pencil():
     out = [grid([ring(0.14, -1.0), ring(0.14, 0.75)], "paint", tint="#c8321f", cap0=True, smooth=False, flip=False),
            grid([circle(0.14, 0.75), circle(0.05, 1.12)], "wood", (0.4, 0.3), "#ffe2b8", smooth=False),
            grid([circle(0.05, 1.12), circle(0.008, 1.24)], "matte", tint="#26242a", cap1=True, smooth=False)]
-    p, n = on_egg(1.28, 3.95, 0.2)
-    m = Matrix.Translation(p) @ Matrix.Rotation(math.radians(-58), 4, "Z") @ Matrix.Rotation(math.radians(14), 4, "Y")
-    m = Matrix.Translation(p) @ Matrix.Rotation(1.28 + math.radians(-90), 4, "Z") @ Matrix.Rotation(math.radians(-16), 4, "Y")
-    return [q.move(m) for q in out]
+    return by_ear(out)
+
+
+def by_ear(pieces, lon=1.12, z=3.74, off=0.34, tilt=-24):
+    """Lies along the side of the head, below every hat; x runs towards the face and a little away from it."""
+    p, _ = on_egg(lon, z, off)
+    m = Matrix.Translation(p) @ Matrix.Rotation(lon + math.pi + math.radians(64), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Translation((0.3, 0, 0))
+    return [q.move(m) for q in pieces]
 
 
 def crust():
@@ -1064,17 +1070,21 @@ def jar_lid():
     rng = np.random.default_rng(6)
     prof = [(1.50, 0.02), (1.90, 0.0), (1.99, 0.05), (2.0, 0.16), (1.95, 0.26), (1.80, 0.33), (1.68, 0.42), (1.60, 0.62), (1.46, 0.84), (1.2, 1.04), (0.86, 1.18), (0.5, 1.26), (0.30, 1.30),
             (0.22, 1.36), (0.21, 1.42), (0.30, 1.50), (0.37, 1.60), (0.36, 1.72), (0.27, 1.84), (0.12, 1.93), (0.03, 1.96)]
+    # high enough for the pointed end of the shell
+    high = lambda z: np.where(np.asarray(z) > 0.3, 0.3 + (np.asarray(z) - 0.3) * 1.2, z)
+    prof = [(q, float(high(z))) for q, z in prof]
     g = lathe(prof, "lid", 64, cap1=True)
-    m = Matrix.Translation((0, 0.08, 4.2)) @ Matrix.Rotation(math.radians(-8), 4, "X") @ Matrix.Rotation(math.radians(5), 4, "Y")
+    m = Matrix.Translation((0, 0.08, 4.25)) @ Matrix.Rotation(math.radians(-8), 4, "X") @ Matrix.Rotation(math.radians(5), 4, "Y")
     out = [g]
     # cord round the neck of the knob and over the rim
     a = np.arange(20) / 20 * TAU
     red = "#b3201a"
-    out.append(tube(np.stack([np.sin(a) * 0.26, -np.cos(a) * 0.26, 1.39 + 0 * a], -1), 0.055, "yarn", 6, (5, 1), red, closed=True))
+    out.append(tube(np.stack([np.sin(a) * 0.26, -np.cos(a) * 0.26, float(high(1.39)) + 0 * a], -1), 0.055, "yarn", 6, (5, 1), red, closed=True))
     dirn = np.array([math.sin(0.95), -math.cos(0.95), 0])
     path = [(0.27, 1.40), (0.5, 1.33), (0.9, 1.24), (1.25, 1.09), (1.52, 0.86), (1.68, 0.60), (1.82, 0.42), (2.02, 0.30), (2.1, 0.12), (2.1, -0.18)]
     k = np.linspace(0, len(path) - 1, 24)
     r, z = (np.interp(k, range(len(path)), [q[c] for q in path]) for c in (0, 1))
+    z = high(z)
     pts = np.outer(r, dirn) + np.outer(z, [0, 0, 1])
     out.append(tube(pts, 0.05, "yarn", 6, (9, 1), red))
     end = pts[-1]
@@ -1138,14 +1148,13 @@ def ring_cup(i):
 
 # ---------------------------------------------------------------- who they are
 
-EYES = {  # longitude, height, size; high and large, for they are seen from above and from afar
-    0: (0.41, 2.98, 0.32), 1: (0.40, 3.18, 0.33), 2: (0.42, 3.30, 0.36), 3: (0.40, 3.12, 0.32),
-    4: (0.38, 3.28, 0.32), 5: (0.40, 3.12, 0.335), 6: (0.41, 3.18, 0.365), 7: (0.40, 3.24, 0.315),
-}
+EYE = (0.40, 3.14)  # longitude and height; high, for they are seen from above. The same for all, so that glasses fit everybody
+EYE_SIZE = {0: 0.32, 1: 0.33, 2: 0.36, 3: 0.32, 4: 0.32, 5: 0.335, 6: 0.365, 7: 0.315}
+IVORY = {6}  # black would be lost on these
 
 
 def eye(i, s):
-    lon, z, size = EYES[i]
+    (lon, z), size = EYE, EYE_SIZE.get(i, 0.33)
     c, n = on_egg(s * lon, z, -0.03)
     n = Vector(n)
     up = (Vector((0, 0, 1)) - n * n.z).normalized()
@@ -1158,55 +1167,11 @@ def eye(i, s):
     shape = Matrix.Diagonal((size, size * 0.62, size * 1.1, 1))
     bead = ball((0, 0, 0), 1, "bead", "#0b0706", 18)
     out = [bead]
-    if i == 6:  # black would be lost on the dark jelly: ivory with a black centre
+    if i in IVORY:  # ivory with a black centre
         bead.tint[:] = E.lin("#e6cf98")[:3]
         front = ball((0, 0, 0), 1, "bead", "#0b0706", 18).move(Matrix.Translation((0, -0.26, 0)) @ Matrix.Diagonal((0.84, 0.84, 0.84, 1)))
         out.append(front)
     return [p.move(m @ shape) for p in out], m
-
-
-def character(i):
-    parts = {"shell": [shell_piece(f"shell{i}")], "cup": ring_cup(i)}
-    e = EYES[i][:2]
-    if i == 0:
-        parts["hat"] = scholar_cap()
-        parts["glasses"], parts["lenses"] = glasses(e)
-        for s, k in ((-1, "L"), (1, "R")):
-            parts["brow" + k] = tuft_brow(s, e, "#f4efe4", 0.62, 0.95, 0.12, 0.125, 1)
-    elif i == 1:
-        parts["hat"] = straw_hat()
-    elif i == 2:
-        parts["hat"], parts["scarf"] = sprout(), scarf("#d08a22", "#f2e6c8")
-    elif i == 3:
-        parts["hat"] = hair_bun()
-    elif i == 4:
-        parts["hat"], parts["pencil"] = paper_hat(), pencil()
-    elif i == 5:
-        parts["hat"] = bobble_hat("#b23a26", "#efe3ca", "#2c5f6b")
-    elif i == 6:
-        parts["hat"] = crust()
-        for s, k in ((-1, "L"), (1, "R")):
-            parts["brow" + k] = tuft_brow(s, e, "#b9a06a", 0.5, 0.64, 0.06, 0.075, 5, "felt", 0)
-    elif i == 7:
-        parts["hat"] = jar_lid()
-    root = bpy.data.objects.new(f"egg{i}", None)
-    bpy.context.scene.collection.objects.link(root)
-    out = []
-    for name, pieces in parts.items():
-        pivot = None
-        if name.startswith("brow"):
-            s = -1 if name[-1] == "L" else 1
-            pivot = Matrix.Translation(on_egg(s * e[0], e[1] + 0.6, 0.05)[0])
-        out.append((name, build(f"egg{i}_{name}", pieces, pivot=pivot, sharp=40 if name in ("pencil",) else None)))
-    for s, k in ((-1, "L"), (1, "R")):
-        pieces, m = eye(i, s)
-        out.append(("eye" + k, build(f"egg{i}_eye{k}", pieces, pivot=m)))
-    for name, ob in out:
-        w = ob.matrix_world.copy()
-        ob.parent = root
-        ob.matrix_world = w
-        ob["part"] = name
-    return root, dict(out)
 
 
 def shade(parts):
@@ -1248,51 +1213,3 @@ def setup():
     E.use_gpu(scene)
     scene.world = bpy.data.worlds.new("w")
     return scene
-
-
-def report(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    n = struct.unpack("<I", data[12:16])[0]
-    g = json.loads(data[20:20 + n])
-    tri = lambda m: sum(g["accessors"][p["indices"]]["count"] // 3 for p in g["meshes"][m]["primitives"])
-    for node in g["nodes"]:
-        if "children" in node:
-            kids = [g["nodes"][c] for c in node["children"]]
-            print("GLB", node["name"], sum(tri(k["mesh"]) for k in kids if "mesh" in k), "triangles:", ", ".join(f"{k['name'].split('_')[-1]} {tri(k['mesh'])}" for k in kids if "mesh" in k))
-    print("GLB", round(len(data) / 1e6, 2), "MB; extensions", g.get("extensionsUsed"), "; textures", len(g.get("images", [])),
-          "; attributes", sorted({a for m in g["meshes"] for p in m["primitives"] for a in p["attributes"]}))
-    for im in g.get("images", []):
-        print("GLB   ", im["name"], im["mimeType"], g["bufferViews"][im["bufferView"]]["byteLength"] // 1024, "KB")
-
-
-def main():
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opt = dict(zip(args[::2], args[1::2]))
-    which = [int(k) for k in opt.get("--only", "0,1,2,3,4,5,6,7").split(",")]
-    out = opt.get("--out", os.path.join(E.ROOT, "src", "assets", "world", "eggs.glb"))
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    setup()
-    made = []
-    for i in which:
-        root, parts = character(i)
-        for _, others in made:
-            for ob in others.values():
-                ob.hide_render = True
-        shade(parts)
-        made.append((root, parts))
-    for _, parts in made:
-        for ob in parts.values():
-            ob.hide_render = False
-    decal = build("cracks", [shell_piece("cracks", 0.012)])
-    decal["part"] = "cracks"
-    col = decal.data.color_attributes["Col"]
-    col.data.foreach_set("color", np.ones(len(decal.data.vertices) * 4, np.float32))
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_apply=True, export_extras=True,
-                              export_image_format="WEBP", export_image_quality=84, export_vertex_color="ACTIVE",
-                              export_all_vertex_colors=False, export_animations=False, export_cameras=False, export_lights=False)
-    report(out)
-
-
-if __name__ == "__main__":
-    main()

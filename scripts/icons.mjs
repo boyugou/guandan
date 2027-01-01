@@ -1,6 +1,7 @@
 // Makes all icons and the ground of the Mac's disk image from art/icon-1024.png. Run it after changing that:
 //
 //   node scripts/icons.mjs [another picture]
+import { slot } from './slots.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,8 @@ const save = (path, bytes) => {
   console.log(`${path}  ${(bytes.length / 1024).toFixed(1)} KB`);
 };
 save('apple/App/AppIcon.icon/Assets/icon.png', art);
+
+await slot('browser', 7);
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage();

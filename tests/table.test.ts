@@ -1,11 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
-import { Phase, RULES, type Look } from '../src/engine/engine';
+import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
 import { parseAsk } from '../src/table/parse';
-import type { Settings } from '../src/table/protocol';
+import type { Recall, Settings } from '../src/table/protocol';
+import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
+import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
+import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
 
-const SETTINGS: Settings = { rules: RULES, clock: 0 };
+const SETTINGS: Settings = { ...USUAL, rules: RULES, clock: 0 };
 let table: Table;
 const open = (settings = SETTINGS, pace = FAST) => (table = new Table(engine, quick, settings, [1, 1, 1, 1], pace));
 afterEach(() => table?.close());
@@ -138,6 +141,28 @@ test('whoever leaves a match is replaced, and somebody new can take a seat', asy
   expect(a.scene.seats[0].kind).toBe('person');
 });
 
+test('who is ready stays ready when people change seats between two rounds', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  for (const g of [a, b]) g.say({ do: 'auto', on: true });
+  await until(() => a.scene.look!.phase === Phase.RoundOver);
+  for (const g of [a, b]) g.say({ do: 'auto', on: false });
+  b.say({ do: 'ready' });
+  table.swap(0, 1);
+  table.swap(2, 3);
+  expect([a.scene.me, b.scene.me]).toEqual([1, 3]);
+  expect(a.scene.ready).toEqual([3]);
+  // somebody new on the chair of who was ready has not said anything
+  b.say({ do: 'bye' });
+  const c = new Guest(table, '丙');
+  c.say({ do: 'sit', seat: 3 });
+  expect(a.scene.ready).toEqual([]);
+  c.say({ do: 'ready' });
+  a.say({ do: 'ready' });
+  await until(() => a.scene.look!.round === 2);
+});
+
 test('a fifth person, another version and a stolen key are turned away', () => {
   open();
   const four = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
@@ -151,7 +176,7 @@ test('a fifth person, another version and a stolen key are turned away', () => {
 });
 
 test('moves out of turn, twice, or against the rules change nothing', async () => {
-  open({ rules: RULES, clock: 0 }, { ...FAST, robot: 20 });
+  open(SETTINGS, { ...FAST, robot: 20 });
   const a = new Guest(table, '甲', true);
   table.begin();
   await until(() => a.scene.look!.current === 0);
@@ -170,7 +195,7 @@ test('moves out of turn, twice, or against the rules change nothing', async () =
 });
 
 test('with a clock a robot helps out, and after the second time it stays', async () => {
-  open({ rules: RULES, clock: 0.02 as 15 });
+  open({ ...SETTINGS, clock: 0.02 as 15 });
   const a = new Guest(table, '甲', true);
   table.begin();
   await until(() => a.scene.seats[0].kind === 'person' && a.scene.seats[0].auto);
@@ -307,6 +332,98 @@ test('a match put away without its settings goes on by the usual ones', () => {
   expect(new Guest(table, '甲', true).scene.settings).toEqual(SETTINGS);
 });
 
+for (const may of ['last', 'none'] as Recall[]) {
+  test(`a seat that may look up “${may}” is never sent more`, async () => {
+    open({ ...SETTINGS, recall: may });
+    const a = new Guest(table, '甲', true);
+    const b = new Guest(table, '乙');
+    table.begin();
+    plays(a);
+    plays(b);
+    await until(() => b.scene.look?.round === 4, 30_000);
+    let [looked, over] = [0, 0];
+    let before: Look | null = null;
+    let heard: string[] = [];
+    const words = (log: Look['log']) => log.map((x) => JSON.stringify(x));
+    for (const { look } of b.heard.flatMap((t) => (t.at === 'scene' ? [t.scene] : []))) {
+      if (!look) continue;
+      if (!look.result) {
+        looked++;
+        expect(Object.keys(look)).not.toContain('out');
+        expect(look.leads.length).toBeLessThanOrEqual(may === 'last' ? 2 : 1);
+        if (look.log.length) expect([look.leads[0], look.tribute]).toEqual([0, []]);
+        // from scene to scene nothing is missed that one has to hear and see
+        heard = before?.round === look.round ? [...heard, ...words(since(before, look))] : words(look.log);
+        expect(heard).toHaveLength(played(look));
+      } else {
+        // all hands lie open, and the round may be gone through
+        over++;
+        expect(look.goneTricks).toBeUndefined();
+        expect(words(look.log).slice(0, heard.length)).toEqual(heard);
+      }
+      before = look;
+    }
+    expect(looked).toBeGreaterThan(100);
+    expect(over).toBeGreaterThan(2);
+  }, 40_000);
+}
+
+test('what is told of the tricks', () => {
+  const pass = { kind: Kind.Pass, key: 0, cards: [] };
+  const log = Array.from({ length: 11 }, (_, i) => ({ p: (i % 4) as 0, m: { ...pass, key: i } }));
+  const look = { log, leads: [0, 4, 8], out: [1], tribute: [{}] } as unknown as Look;
+  expect(recalled(look, 'all')).toBe(look);
+  expect(recalled(look, 'last')).toMatchObject({ log: log.slice(4), leads: [0, 4], gone: 4, goneTricks: 1, tribute: [] });
+  expect(recalled(look, 'none')).toMatchObject({ log: log.slice(8), leads: [0], gone: 8, goneTricks: 2 });
+  const first = { ...look, log: [], leads: [] } as Look;
+  expect(recalled(first, 'none')).toMatchObject({ log: [], leads: [], gone: 0, tribute: [{}] });
+});
+
+test('sentences are plain text, short, and not too many', () => {
+  expect(cleanWords('  你好\n\t世界\u202e\u200b\u0000 ')).toBe('你好 世界');
+  expect(cleanWords('<img src=x onerror=alert(1)>')).toBe('<img src=x onerror=alert(1)>');
+  expect(cleanWords('\u2800\u3164 \u200d')).toBe('');
+  expect(cleanWords('e' + '\u0301'.repeat(40))).toHaveLength(3);
+  expect([...cleanWords('🥚'.repeat(200))]).toHaveLength(LONGEST);
+  expect(cleanWords('👍🏽 好')).toBe('👍🏽 好');
+  const times: number[] = [];
+  expect([0, 100, 1000, 2000, 3000, 4000, 5000, 14_000, 16_000].map((t) => maySpeak(times, t))).toEqual([true, false, true, true, true, true, false, false, true]);
+  expect(parseAsk(JSON.stringify({ do: 'write', text: '好', x: 1 }))).toEqual({ do: 'write', text: '好' });
+  for (const text of [1, null, ['a'], 'x'.repeat(501)]) expect(parseAsk(JSON.stringify({ do: 'write', text }))).toBeNull();
+});
+
+test('what somebody types reaches everybody, unless the host has switched it off', () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  const got = (g: Guest) => g.heard.filter((t) => t.at === 'write');
+  table.begin();
+  b.say({ do: 'write', text: ' 好牌\u202e ' });
+  expect(got(a)).toEqual([{ at: 'write', seat: 2, text: '好牌' }]);
+  expect(got(b)).toHaveLength(1);
+  b.say({ do: 'write', text: '再说' });
+  expect(b.no).toEqual(['slow']);
+  table.set({ ...table.settings, chat: false });
+  a.say({ do: 'write', text: '你好' });
+  expect(got(b)).toHaveLength(1);
+  // neither of it is kept, and what may be looked up is fixed for the match
+  expect(JSON.stringify(table.saved())).not.toContain('好牌');
+  table.set({ ...table.settings, recall: 'none' });
+  expect(table.settings.recall).toBe('all');
+});
+
+test('people are told apart without giving their keys away', () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  const ids = a.scene.seats.flatMap((s) => (s.kind === 'person' ? [s.id] : []));
+  expect(ids).toEqual([badge(a.key), badge(b.key)]);
+  expect(JSON.stringify(a.scene)).not.toContain(b.key);
+});
+
+test('settings of an older version are completed', () => {
+  expect(settle(undefined)).toEqual(USUAL);
+  expect(settle({ clock: 30, recall: 'x' as Recall, rules: { ...RULES, double: 4 } })).toEqual({ ...USUAL, clock: 30, rules: { ...RULES, double: 4 } });
+});
+
 test('people look as they like, and no robot looks like one of them', () => {
   for (let i = 0; i < 20; i++) {
     table?.close();
@@ -318,4 +435,68 @@ test('people look as they like, and no robot looks like one of them', () => {
     const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
     expect(new Set([...robots, 4]).size).toBe(3);
   }
+});
+
+test('one device is heard in each room, and another takes over when it goes', () => {
+  open();
+  const [a, b, c] = ['甲', '乙', '丙'].map((n, i) => new Guest(table, n, i === 0));
+  const at = (g: Guest) => {
+    const s = a.scene.seats[g.scene.me!];
+    return s.kind === 'person' ? [s.place, s.loud] : null;
+  };
+  expect([a, b, c].map(at)).toEqual([[0, true], [2, true], [1, true]]);
+  // whoever joins is the one who falls silent
+  b.say({ do: 'place', with: a.scene.me });
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [1, true]]);
+  b.say({ do: 'loud' });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [1, true]]);
+  // changing seats does not take anybody into another room
+  c.say({ do: 'sit', seat: 3 });
+  expect(at(c)).toEqual([3, true]);
+  // a seat with a robot, or one's own, is no room
+  c.say({ do: 'place', with: 1 });
+  c.say({ do: 'place', with: 3 });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: null });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: 0 });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [0, false]]);
+  table.begin();
+  b.say(null);
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [0, false]]);
+  a.say({ do: 'place', with: null });
+  expect([a, c].map(at)).toEqual([[0, true], [2, true]]);
+  const back = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
+  expect(back.sitters().map((s) => s.kind === 'person' && s.place)).toEqual([0, false, 2, 2]);
+  back.close();
+  expect(parseAsk('{"do":"place","with":4}')).toBeNull();
+  expect(parseAsk('{"do":"place"}')).toBeNull();
+  expect(parseAsk('{"do":"place","with":null,"who":1}')).toEqual({ do: 'place', with: null });
+  expect(parseAsk('{"do":"loud"}')).toEqual({ do: 'loud' });
+});
+
+test('a short match ends after its rounds, and the next one begins', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  plays(a);
+  await until(() => a.scene.look?.phase === Phase.MatchOver, 30_000);
+  const { round, result, winner, levels, tribute } = a.scene.look!;
+  expect(result!.passed).toBe(false);
+  expect([4, 5]).toContain(round);
+  if (round === 4) expect(levels[winner as 0 | 1]).toBeGreaterThan(levels[1 - (winner as number)]);
+  else expect(winner).toBe(result!.team);
+  expect(tribute).toEqual([]);
+}, 40_000);
+
+test('a bomb is taken apart by less than all of it', () => {
+  // four fives, three of them kept: 5 is rank 3
+  const hand = [12, 13, 14, 15, 0, 1];
+  expect(breaks([12], hand, 8)).toBe(true);
+  expect(breaks([12, 13, 14, 15], hand, 8)).toBe(false);
+  expect(breaks([0, 1], hand, 8)).toBe(false);
+  // five of them: one may go
+  expect(breaks([12], [...hand, 12], 8)).toBe(false);
+  // the wild card is no card of its rank
+  expect(breaks([12], hand, 3)).toBe(false);
 });

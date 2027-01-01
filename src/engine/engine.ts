@@ -21,14 +21,24 @@ export interface Rules {
   double: 3 | 4;
   /** Level cards may be given back. */
   giveLevel: boolean;
+  /** Without it nobody pays, and whoever was first leads the next round. */
+  tribute: boolean;
+  /** The ace is passed only by taking the first and the second place. */
+  aceDouble: boolean;
+  /** After so many rounds the higher level wins. 0: until somebody passes the ace. */
+  rounds: 0 | 4 | 8;
+  /** Hardly mixed: more bombs. */
+  bunched: boolean;
 }
-export const RULES: Rules = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false };
+export const RULES: Rules = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false };
 
 export interface Result {
   order: Seat[];
   team: 0 | 1;
   gain: number;
   over: boolean;
+  /** Over because the ace was passed, and not because all rounds were played. */
+  passed: boolean;
   reset: boolean;
   before: [number, number];
   after: [number, number];
@@ -62,8 +72,11 @@ export interface Look {
   /** Where in `log` each trick begins. */
   leads: number[];
   tribute: { from: Seat; to: Seat; card: Card; back: boolean }[];
-  /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. */
-  out: number[];
+  /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. Only where everything can be looked up. */
+  out?: number[];
+  /** So many plays, and tricks, came before `log` and are not told any more: src/table/settings.ts. */
+  gone?: number;
+  goneTricks?: number;
   /** Only for the one to move: whether there is anything to play, and which cards may be given back. */
   can?: boolean;
   give?: Card[];
@@ -123,10 +136,10 @@ export class Engine {
   }
 
   open(rules: Rules, seed: [number, number]): Game {
-    this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, 1]);
+    this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, +rules.tribute, +rules.aceDouble, rules.rounds, +rules.bunched]);
     return new Game(this.x.gd_open(seed[0], seed[1]), this.x, this);
   }
-  /** null for what is not a whole game of this version. */
+  /** null for what is not a whole game of this version or the one before. */
   load(saved: Uint8Array): Game | null {
     this.put(saved);
     const id = this.x.gd_load();

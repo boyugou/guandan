@@ -45,6 +45,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
+- Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. There is no microphone in the app yet.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
 `scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
@@ -95,7 +96,12 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 
 `node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 
+**A room on the web from the iPhone app in the simulator**: opened over the public brokers, a guest in Chromium on the same Mac was in after 1.9 s and had a direct connection half a second later.
+
 Never tried:
+
+- **The Swift side of the Tailscale links with a guest.** It builds; the same rules in `scripts/relay.mjs` were tried over the tailnet address of one Mac, from that Mac.
+- **A room on the web from the Mac app.**
 
 - **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
 - **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.

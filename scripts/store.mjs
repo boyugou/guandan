@@ -8,6 +8,7 @@
 //
 // Time does not run by itself here: the page gets a clock that is pushed on picture by picture. So every picture is
 // complete, however long it takes to draw, and a slow machine makes the same film as a fast one.
+import { slot } from './slots.mjs';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -88,7 +89,7 @@ const position = (name) => (positions[name] ??= { bomb: POSITION_BOMB, end: POSI
 /** As the game itself keeps a match: src/table/table.ts. */
 const saved = (game) => ({
   v: 1,
-  settings: { rules: E.RULES, clock: 0 },
+  settings: { rules: E.RULES, clock: 0, recall: 'all', chat: true },
   chairs: [0, 6, 7, 2].map((face, i) => ({ robot: 3, face, ...(!i && { person: { key: KEY, name: PEOPLE[0], face, host: true } }) })),
   game,
 });
@@ -119,7 +120,9 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
       return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
     };
     // What the app gives to its page; here nobody is behind it.
-    if (lan) window.guandanLan = { open: async () => ({ links: ['http://192.168.1.23:8899/'] }), close() {}, send() {}, drop() {}, onguest() {} };
+    // A room on the web needs the internet. In the picture it has a link that leads nowhere, and no second way in.
+    if (lan === 'web') Object.defineProperty(crypto, 'subtle', { value: undefined });
+    if (lan) window.guandanLan = { open: async () => ({ links: [lan === 'web' ? 'https://boyugou.github.io/guandan/play/#r=this-room-is-a-picture' : 'http://192.168.1.23:8899/'] }), close() {}, send() {}, drop() {}, onguest() {} };
   }, { stored: { key: KEY, prefs: { name: PEOPLE[0], face: 0, place, sound: 0, voice: 0, music: false, ...prefs }, ...(game && { table: saved(game) }) }, lan });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('in the page:', e.message));
@@ -227,7 +230,7 @@ const needs = { turn: 'turn', bomb: 'bomb', end: 'end' };
 const WHERE = { bomb: 'yard', home: 'yard', turn: 'lamp', room: 'feast', end: 'lake' };
 
 async function still(browser, name, path, size, { app = false } = {}) {
-  const g = await open(browser, { ...size, place: WHERE[name], lan: app || name === 'room', game: needs[name] ? position(needs[name]).game : null });
+  const g = await open(browser, { ...size, place: WHERE[name], lan: app || (name === 'room' && 'web'), game: needs[name] ? position(needs[name]).game : null });
   await scenes[name](g);
   // nobody blinks in a picture
   for (let t = 0; t < 1000 && (await g.page.evaluate(() => document.querySelector('canvas.world').stage.eggs.some((e) => e.blink < 0.1))); t += 33) await g.run(33);
@@ -273,6 +276,8 @@ const titles = (size) => ({
   fade: 1,
   crf: size.height > size.width ? 27 : 26,
 });
+
+await slot('browser', 7);
 
 const browser = await playwright.chromium.launch({
   ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),

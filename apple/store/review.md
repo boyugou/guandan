@@ -14,9 +14,11 @@ A ROOM ON THE LOCAL NETWORK. No second Apple device is needed, a browser will do
 4. Back in the app, press the red button DEAL. Robots take the seats that are left.
 On an iPhone or iPad keep the app in front: the system pauses it in the background. When it is back, the guests reconnect by themselves.
 
-WHAT THE LOCAL NETWORK IS FOR. While a room is open, and only then, the app is a small web server for the devices on the same network. It gives them the pages of the game, which are inside the app, and carries the moves. The local listener accepts private network peers and supported private VPN peers. No internet connection is needed for a local game. Where supported, the host can separately enable a web link for remote friends. This uses public MQTT and STUN services for connection setup and can relay encrypted moves. The game and AI stay on the host. Players can send each other preset phrases. There is no free-form chat and no matchmaking.
+WHAT THE LOCAL NETWORK IS FOR. While a room is open, and only then, the app is a small web server for the devices on the same network. It gives them the pages of the game, which are inside the app, and carries the moves. The local listener accepts private network peers and supported private VPN peers. No internet connection is needed for a local game. Where supported, the host can separately enable a web link for remote friends. This uses public MQTT and STUN services for connection setup and can relay encrypted moves. The game and AI stay on the host. Players at the same table can send each other preset phrases and, unless the host switches it off, typed messages. Messages stay out of saved games. Players can hide messages from other players and the host can remove a player. There is no matchmaking: only people who were given the link can join.
 
-THE APP IS THE WHOLE GAME. Its rules and the robots are inside the app. It loads nothing from a website. No data is collected.
+OPTIONAL VOICE. In a web room, browser participants can choose to share live audio over direct connections. The app can play and forward that audio. Tapping the microphone in the app explains that it can only listen. The app does not request microphone access. Without a direct connection, the game continues without voice.
+
+OFFLINE PLAY. The rules and robot players are bundled with the app. Solo play works offline.
 
 中文：单人点“开局”（和机器人打）。联机点“开房间”，在连着同一个 Wi-Fi 的电脑或手机上，用浏览器打开显示的链接即可入座，不需要第二台苹果设备。
 ```
