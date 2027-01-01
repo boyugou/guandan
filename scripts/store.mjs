@@ -4,6 +4,7 @@
 //   npm run pictures                    everything: site/pictures, and release/store for the App Store
 //   npm run pictures -- site            only what the website needs; or: store
 //   npm run pictures -- site hero,bomb  only some of them
+//   … --lang en                         the game in English, into site/pictures/en and release/store/en
 //
 // Time does not run by itself here: the page gets a clock that is pushed on picture by picture. So every picture is
 // complete, however long it takes to draw, and a slow machine makes the same film as a fast one.
@@ -11,15 +12,17 @@ import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { runnerImport } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = resolve(process.env.DIST ?? join(root, 'dist'));
-const SITE = join(root, 'site/pictures');
-const STORE = join(root, 'release/store');
+const at = process.argv.indexOf('--lang');
+const LANG = at > 0 ? process.argv.splice(at, 2)[1] : '';
+const SITE = join(root, 'site/pictures', LANG);
+const STORE = join(root, 'release/store', LANG);
 const [only, names] = process.argv.slice(2);
 const wanted = (kind, name) => (!only || only === kind) && (!names || names.split(',').includes(name));
 const temp = mkdtempSync(join(tmpdir(), 'guandan-'));
@@ -28,6 +31,11 @@ const temp = mkdtempSync(join(tmpdir(), 'guandan-'));
 
 const { module: E } = await runnerImport(join(root, 'src/engine/engine.ts'));
 const engine = await E.Engine.start(readFileSync(join(root, 'src/engine/rules.wasm')));
+const words = LANG ? (await runnerImport(join(root, `src/lang/${LANG}.ts`))).module[LANG] : {};
+/** What stands on the page for this Chinese text. */
+const say = (text) => words[text] ?? text;
+/** The people in the pictures. */
+const PEOPLE = LANG ? [say('老秦'), 'Ben', 'Lily'] : ['老秦', '阿明', '小雨'];
 const KEY = 'pictures-of-the-game';
 const bomb = (m) => [E.Kind.Bomb, E.Kind.StraightFlush, E.Kind.JokerBomb].includes(m.kind);
 
@@ -81,7 +89,7 @@ const position = (name) => (positions[name] ??= { bomb: POSITION_BOMB, end: POSI
 const saved = (game) => ({
   v: 1,
   settings: { rules: E.RULES, clock: 0 },
-  chairs: [0, 6, 7, 2].map((face, i) => ({ robot: 3, face, ...(!i && { person: { key: KEY, name: '老秦', face, host: true } }) })),
+  chairs: [0, 6, 7, 2].map((face, i) => ({ robot: 3, face, ...(!i && { person: { key: KEY, name: PEOPLE[0], face, host: true } }) })),
   game,
 });
 
@@ -100,7 +108,7 @@ const sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** A page with the game in it, whose time stands still from when the table is there. */
 async function open(browser, { width, height, scale = 2, game = null, place = 'yard', lan = false, prefs = {} }) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: 'dark', locale: 'zh-CN' });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: 'dark', locale: LANG || 'zh-CN' });
   await context.addInitScript(({ stored, lan }) => {
     for (const [k, v] of Object.entries(stored)) localStorage.setItem(`guandan.${k}`, JSON.stringify(v));
     let a = 20260101;
@@ -112,7 +120,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
     };
     // What the app gives to its page; here nobody is behind it.
     if (lan) window.guandanLan = { open: async () => ({ links: ['http://192.168.1.23:8899/'] }), close() {}, send() {}, drop() {}, onguest() {} };
-  }, { stored: { key: KEY, prefs: { name: '老秦', face: 0, place, sound: 0, voice: 0, music: false, ...prefs }, ...(game && { table: saved(game) }) }, lan });
+  }, { stored: { key: KEY, prefs: { name: PEOPLE[0], face: 0, place, sound: 0, voice: 0, music: false, ...prefs }, ...(game && { table: saved(game) }) }, lan });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('in the page:', e.message));
   await page.goto(address());
@@ -152,7 +160,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
         await each();
       }
     },
-    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).click(), text),
+    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).click(), say(text)),
     /** Takes up the cards of a move. */
     choose: (cards) => page.evaluate((cards) => {
       const all = [...document.querySelectorAll('.unseen .card')];
@@ -162,7 +170,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
       }
     }, cards),
     async put() {
-      await page.evaluate(() => [...document.querySelectorAll('.unseen .playing button')].find((b) => b.textContent === '出牌').click());
+      await page.evaluate((play) => [...document.querySelectorAll('.unseen .playing button')].find((b) => b.textContent === play).click(), say('出牌'));
       await sleep(50);
       await page.evaluate(() => document.querySelector('.readings .main')?.click());
     },
@@ -206,10 +214,10 @@ const scenes = {
     await sleep(200);
     await g.run(700);
     // two friends come in
-    await g.page.evaluate(() => [['阿明', 5], ['小雨', 3]].forEach(([name, face], i) => {
+    await g.page.evaluate((names) => [[names[1], 5], [names[2], 3]].forEach(([name, face], i) => {
       window.guandanLan.onguest(i + 1, 'open');
       window.guandanLan.onguest(i + 1, 'text', JSON.stringify({ do: 'hello', v: 1, key: `guest-of-the-picture-${i}`, name, face }));
-    }));
+    }), PEOPLE);
     await g.run(2200);
   },
 };
@@ -225,7 +233,7 @@ async function still(browser, name, path, size, { app = false } = {}) {
   for (let t = 0; t < 1000 && (await g.page.evaluate(() => document.querySelector('canvas.world').stage.eggs.some((e) => e.blink < 0.1))); t += 33) await g.run(33);
   await g.shot(path);
   await g.close();
-  console.log(path.startsWith(root) ? path.replace(root, '') : `site/pictures/${basename(path, '.png')}.webp`);
+  console.log(path.startsWith(root) ? path.replace(root, '') : `${relative(root, SITE)}/${basename(path, '.png')}.webp`);
 }
 
 /** A film of what `play` does, 30 pictures a second. */
@@ -250,7 +258,7 @@ async function film(browser, name, size, { game, play, fade = 0, rate = 30, crf 
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(SITE, `${name}.mp4`), '-frames:v', '1', join(dir, 'first.png')]);
   webp(join(dir, 'first.png'), join(SITE, `${name}.webp`), 80);
   rmSync(dir, { recursive: true });
-  console.log(`site/pictures/${name}.mp4, .webm and .webp, ${length.toFixed(1)} s`);
+  console.log(`${relative(root, SITE)}/${name}.mp4, .webm and .webp, ${length.toFixed(1)} s`);
 }
 
 const titles = (size) => ({

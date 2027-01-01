@@ -1,0 +1,105 @@
+# Rules
+
+The rules of the game live in one place, `engine/src/`. This document puts them into words; [rules.md](rules.md) is the Chinese original, and the two say the same. `engine/tests/reference.rs` is written a second time from the Chinese text alone, and both are compared over random deals.
+
+**[Option]** marks what differs from table to table and can be chosen before the match; `*` is the standard. **[Our choice]** marks what the sources leave open and we decided.
+
+## 1. Cards and seats
+
+1. Two decks, 108 cards, with two big (red) jokers and two small (black) ones. Four players hold 27 cards each.
+2. The seats are numbered 0, 1, 2, 3 in the order of play, which runs counterclockwise: the next player sits on your right. Seats 0 and 2 are partners, and so are 1 and 3. 〔1〕〔2〕
+3. Each team has a level of its own. Both begin at 2 and climb through 3, … 10, J, Q, K to A.
+4. The team of whoever went out first in the last round is the declarer. Each round is played at the declarer’s level. The first round is played at 2 and has no declarer. 〔4〕
+5. The eight cards of the rank of the level are **level cards**. The two of them in hearts are **wild cards**.
+
+## 2. Ranking
+
+1. Single cards from high to low: big joker, small joker, level cards, A, K, Q, J, 10, … 2 (the level is left out of its usual place). Level cards are equal whatever their suit. 〔1〕
+2. Pairs, triples, full houses and bombs are compared by rank, in the same order.
+3. In straights, tubes, plates and straight flushes a level card keeps its natural rank. 〔1〕〔2〕〔3〕〔4〕
+4. In straights, tubes, plates and straight flushes the ace may be lowest, as a 1, or highest, but never in the middle: `A2345` and `10JQKA` are fine, `JQKA2` is not. 〔1〕〔4〕 These are compared by where they begin, so `A2345` is the lowest.
+
+## 3. Wild cards
+
+1. A wild card stands for any card of any suit, except a joker. 〔1〕〔3〕〔4〕
+2. It can also be itself, a level card in hearts. Played alone it is a level card; two together are a pair of level cards. 〔2〕
+3. Both wild cards may be used in one play.
+4. When the same cards can be read as more than one combination, the player chooses. `7 7 7` with two wild cards may be a bomb of five 7s, or three 7s with a pair. [Our choice]
+5. Made of wild cards alone there are only the single level card and the pair of level cards. Otherwise a bomb, a triple, or the triple in a full house needs at least one real card. The pair in a full house may be two wild cards, standing for any rank other than that of the triple. [Our choice]
+
+## 4. Combinations
+
+| Combination | Cards | What it is |
+|---|---|---|
+| Single | 1 | Any card |
+| Pair | 2 | Two of a rank. Two big jokers or two small ones are a pair, one of each is not |
+| Triple | 3 | Three of a rank, no jokers |
+| Full house | 5 | A triple with a pair of another rank. Only the triple counts. The pair may be jokers |
+| Straight | 5 | Exactly five in a row. If all five, with what the wild cards stand for, are of one suit, it is a straight flush |
+| Tube | 6 | Exactly three pairs in a row |
+| Plate | 6 | Exactly two triples in a row |
+| Bomb | 4 to 10 | Four or more of a rank. Two decks give at most eight, and two wild cards make ten |
+| Straight flush | 5 | Five in a row of one suit |
+| Joker bomb | 4 | All four jokers |
+
+A triple with a single card, longer straights and longer runs of pairs do not exist. 〔1〕〔2〕〔3〕〔4〕
+
+A wild card in a straight may stand for another suit. So `♠3 ♠4 W ♠6 ♠7` can be played as a straight flush or as a straight. Five real cards of one suit can only be a straight flush. [Our choice]
+
+## 5. What beats what
+
+1. Anything but a bomb beats only the same combination of a lower rank.
+2. A bomb, and that includes straight flushes and the joker bomb, beats anything that is not a bomb.
+3. Bombs from high to low: joker bomb, ten cards, nine, eight, seven, six, straight flush, five, four. With equal numbers the rank decides, level cards highest. Straight flushes are compared by where they begin. 〔1〕〔2〕〔3〕〔4〕
+4. Equal does not beat equal.
+
+## 6. Play
+
+1. Whoever leads may play any combination and cannot pass.
+2. The others follow in turn: beat the last play, or pass. After a pass you may still play when your turn comes round again.
+3. When everyone else with cards left has passed, the trick is over, and whoever played last leads the next one.
+4. **Taking the lead** (jiefeng): if that player is already out of cards, their partner leads. 〔1〕〔2〕〔3〕〔4〕
+5. Players finish first, second, third and last. A round ends when three are out. When two partners finish first and second, it ends at once; the two who still hold cards come third and last in the order of the seats from 0 to 3. [Our choice: which of them is third changes neither the levels nor the tribute, as both pay]
+
+## 7. Tribute
+
+There is none in the first round. From the second on, after the deal and before the first play: 〔1〕〔2〕
+
+1. **Single tribute**: if first and second place went to different teams, whoever was last pays one card to whoever was first, even if they are partners. 〔1〕
+2. **Double tribute**: if first and second were partners, third and last pay one card each. The higher goes to the first, the lower to the second. If they are equal, the card of the player after the first goes to the first, the other to the second. 〔1〕〔2〕
+3. One pays the highest card in hand other than a wild card. Among equals it is the first in the order spades, hearts, clubs, diamonds. [Our choice]
+4. **No tribute**: nothing is paid if the payer holds both big jokers. With double tribute it is enough if the two hold them between them. 〔1〕〔3〕〔4〕
+5. **Giving back**: whoever received a card gives one back to the payer, the first before the second. The received card joins the hand before that. The card given back must be a 10 or lower, and not a wild card. 〔1〕〔2〕
+   - **[Option] May level cards be given back**: no* / yes. With “no”, level cards up to 10 are ruled out as well. 〔3〕 says so, 〔1〕 and 〔2〕 do not mention it.
+   - Whoever has no such card gives back the lowest one that is not a wild card, by section 2, and among equals the first by suit. 〔1〕〔2〕 There is no other choice then.
+6. **Who leads**: the one who paid; with double tribute, the one whose card went to the first. Without tribute, the first of the last round leads. 〔1〕〔2〕
+7. Everybody sees the cards paid and given back.
+
+Who leads the first round is drawn at random. In tournaments a card is turned for it, which comes to the same. 〔1〕〔2〕
+
+## 8. Going up
+
+1. The team of the first goes up: 2 levels if the partner is third, 1 if the partner is last.
+2. **[Option] If the partner is second, a 1-2 win**: 3 levels* / 4 levels. 〔1〕〔3〕 have 3, 〔4〕 has 4.
+3. Nobody goes up beyond A, and A has to be played; it cannot be skipped.
+4. The team of the first is the declarer of the next round.
+
+## 9. Past the ace
+
+1. The declarer is at A, so the round is played at their own ace, one of them is first and the partner is not last: they are past the ace and win the match. 〔1〕〔2〕〔4〕
+2. Otherwise they are not past it, even if one of them was first and the partner last, and it counts as a miss. If somebody of the other team is first it is a miss too, and the others go up as usual.
+3. **[Option] Missing the ace**: back to 2 after three misses* / stay on A / back to K after three misses. 〔2〕 goes back to 2; 〔1〕 does not mention it; 〔4〕 knows of places that go back to K. With “stay on A” misses are not counted.
+   - In the round of the third miss the level of that team becomes 2 (or K), its misses are cleared, and it does not go up in that round. [Our choice: it only matters when the third miss is “first, but the partner last”]
+   - After that the declarer is still found by rule 4 of section 8.
+4. **[Option] How three misses count**: in total* / in a row. In total, every round played at one’s own ace without getting past it counts, whatever lies between. 〔4〕 says they need not be in a row. In a row, a single round that is not played at one’s own ace clears them. [Our choice: the sources differ on what “in a row” means]
+
+## 10. Showing the count
+
+**[Option]** From how many cards on the others can see how many you hold: 6 or fewer* / 10 or fewer / always. 〔1〕〔2〕〔3〕 have 10, 〔4〕 knows of places with 6. The game shows and announces it by itself.
+
+## Sources
+
+- 〔1〕 Competition rules for Guandan (trial), approved by the Board and Card Games Administration Center of the General Administration of Sport of China, 2022, in Chinese, [as reprinted by Sohu](https://www.sohu.com/a/621481154_121124679)
+- 〔2〕 Rules for the Guandan exchange among office staff, 2024, in Chinese, [cup.edu.cn](https://www.cup.edu.cn/jiguan/docs/2024-03/a37a68b7f82c405f94a214c2becf7cc3.pdf)
+- 〔3〕 An introduction from the Chinese Guandan website, March 2024, in Chinese, [Sina Sports](https://sports.sina.cn/others/qipai/2024-03-06/detail-inamkpzh8694481.d.html?vt=4); also the leisure rules of the China Guandan Research Institute, 2020, [Xiaomi Game Center](https://game.xiaomi.com/viewpoint/1133127342_1601028050592_14)
+- 〔4〕 Guan Dan, [pagat.com](https://www.pagat.com/climbing/guan_dan.html), with regional variants

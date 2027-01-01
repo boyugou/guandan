@@ -231,7 +231,7 @@ main { position: absolute; inset: 0; }
 .playing .button.quiet { min-width: 0; font-size: 1em; }
 @media (hover: hover) { .button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--lift); } }
 
-.talk { position: absolute; z-index: 40; right: calc(12px * var(--u) + var(--right)); bottom: calc(var(--hand) + 52px * var(--u)); width: calc(330px * var(--u)); padding: calc(8px * var(--u)); box-shadow: var(--lift); animation: rise .3s var(--spring); transform-origin: 100% 100%; }
+.talk { position: absolute; z-index: 40; right: calc(12px * var(--u) + var(--right)); width: calc(330px * var(--u)); padding: calc(8px * var(--u)); box-shadow: var(--lift); animation: rise .3s var(--spring); transform-origin: 100% 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 .faces { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 1.75em; padding-bottom: calc(5px * var(--u)); margin-bottom: calc(5px * var(--u)); border-bottom: 1px solid var(--rule); } .faces button { min-height: calc(36px * var(--u)); transition: transform .3s var(--spring); } .faces button:active { transform: scale(1.35); }
 .phrases { display: grid; grid-template-columns: 1fr 1fr; } .phrases button { min-height: calc(31px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: 4px; text-align: left; white-space: nowrap; } .phrases button:active { background: var(--ink); color: var(--stock); }
@@ -295,7 +295,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 
 /* In the real place the eggs sit there themselves, and the labels lie before them. */
 .room.real { pointer-events: none; } .room.real .shade, .room.real .over-disc, .room.real aside, .room.real header, .room.real .seat > * { pointer-events: auto; }
-.room.real .places { position: static; } .real .seat.seat { position: absolute; grid-area: auto; translate: -50% 0; justify-items: center; gap: calc(3px * var(--u)); } .real .sitter .egg { display: none; }
+.room.real .places { position: static; } .real .seat.seat { position: absolute; z-index: 1; grid-area: auto; translate: -50% 0; justify-items: center; gap: calc(3px * var(--u)); } .real .sitter .egg { display: none; }
 .real .sitter { height: auto; padding: calc(3px * var(--u)) calc(13px * var(--u)); text-align: center; border-radius: 20px; background: #1a0c05a6; color: #fff3dd; box-shadow: none; } .real .sitter > span:last-child { display: flex; align-items: baseline; gap: .5em; } .real .sitter b, .real .ours .sitter > span:last-child b { color: inherit; } .real .ours .sitter { background: #b3260fd9; } .real .sitter small { color: inherit; opacity: .8; } .real .sitter small:empty { display: none; }
 .real .moving .sitter { background: #fff6e4; color: var(--ink); } .real .target .sitter { box-shadow: 0 0 0 2px #fff6e4; }
 .skill { display: flex; align-items: center; gap: .5em; min-height: max(28px, calc(26px * var(--u))); padding: 0 calc(11px * var(--u)); border-radius: 20px; background: #1a0c0566; color: #ffe3b0; } .skill i { display: flex; gap: 3px; } .skill u { width: 5px; height: 7px; border-radius: 50% 50% 48% 48% / 58% 58% 42% 42%; background: #fff3; } .skill u.on { background: #ffd76e; }
@@ -321,18 +321,18 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .calls-small { position: absolute; left: 50%; bottom: 46%; translate: -50%; padding: 8px 16px; border-radius: 20px; background: var(--red); color: #fff6e4; }
 
 /* The address of a room has a row of its own under the code, or it would be cut off on a phone. */
-.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link { grid-column: 1 / -1; }
+.real .invitation { display: grid; grid-template-columns: auto minmax(0, 1fr); } .real .invitation > div { display: contents; } .real .invitation .link { grid-column: 1 / -1; } .real .invitation .link, .real .gist { text-shadow: 0 1px 2px #1a0500, 0 0 8px #1a0500, 0 0 14px #1a0500; }
 
 /* A phone held upright: the page lies on its side, and the finger goes the other way. */
 .turned .sheet .body { touch-action: pan-x; }
 /* The plain picture. */
 .bottom > .my-clock { top: 0; }
 .my-clock.late { background: #ff6a4d; }
-#stage:not(.deep) .talk { bottom: auto; top: calc(52px * var(--u) + var(--top)); max-height: calc(100% - 60px * var(--u) - var(--top)); overflow-y: auto; }
+#stage .talk { top: calc(52px * var(--u) + var(--top)); max-height: calc(100% - 60px * var(--u) - var(--top)); overflow-y: auto; }
 .table:has(.counter) .player.at1, .table:has(.counter) .spot.at1 { margin-top: calc(30px * var(--u)); }
 
 /* Letters take more room than characters. */
-:root:not(:lang(zh)) { --reach: 76px; --display: 'GD Index', 'GD Display', sans-serif; }
+:root:not(:lang(zh)) { --reach: 88px; --display: 'GD Index', 'GD Display', sans-serif; }
 :root:not(:lang(zh)) .skills b { width: 5em; } :root:not(:lang(zh)) .past li { grid-template-columns: 7em 1fr; } :root:not(:lang(zh)) .talk { width: calc(378px * var(--u)); }
 :root:not(:lang(zh)) .own-egg > i { padding: 0 calc(5px * var(--u)); border-radius: 20px; } :root:not(:lang(zh)) .rack span { white-space: normal; line-height: 1.2; text-align: center; }
 
