@@ -204,7 +204,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || /INPUT/.test((e.target as Element).tagName)) return;
       const all = columns.peek();
       let [c, r] = cursor.peek() ?? [-1, 0];
       if (e.key === 'ArrowRight') c = Math.min(all.length - 1, c + 1);

@@ -1,7 +1,7 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
 import { effect, signal } from '@preact/signals';
-import { Engine, Phase, RULES, type Seat } from '../engine/engine';
+import { Engine, Phase, type Seat } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -9,6 +9,7 @@ import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
+import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
 
@@ -68,11 +69,11 @@ effect(() => {
 });
 export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ...p });
 
-const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
+const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
 const kept = get<Setup & { of?: number }>('setup');
-export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
+export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: settle(kept.settings) } : SETUP);
 effect(() => put('setup', { ...setup.value, of: OF }));
 
 const pace = { ...PACE };

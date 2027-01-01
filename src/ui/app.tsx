@@ -11,6 +11,8 @@ import { Room } from './room';
 import { Settings } from './settings';
 import { dressing, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
+import { writing } from './said';
+import { Writer } from './talk';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
@@ -136,6 +138,7 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Place home={!s} />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {s && scene && writing.value && <Writer scene={scene} />}
       {s && <Line />}
       {sheet.value && <Settings />}
     </div>

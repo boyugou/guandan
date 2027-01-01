@@ -122,4 +122,10 @@ export const en: Words = {
   '手牌': 'Card size', '大一些': 'Larger', '画面': 'Table', '实景': 'Real', '简洁': 'Simple', '语言': 'Language',
   '有新版本，换上': 'Update to the new version', '没有账号，没有广告，什么都不收集。': 'No account, no ads, nothing collected.',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
+
+  // ---- looking back, and typing ----
+  '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Only the last trick can be reviewed', '出过的牌不能翻看': 'Played cards cannot be reviewed',
+  '打字聊天': 'Typed chat', '不打字聊天': 'No typed chat', '写一句…': 'Write something…', '房主关掉了打字': 'The host has turned typing off', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
+  '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'Nobody has said anything yet', '写给大家': 'Message to everyone', '写给大家，最多 {n} 个字': 'To everyone, up to {n} characters',
+  '发送': 'Send', '不写了': 'Stop writing', '说得太快了，歇一下': 'Too fast. Take a breath', '轮到你出牌了': 'Your turn to play',
 };
