@@ -42,6 +42,8 @@ export class Weather {
     await pause(this.delay / 2);
   }
 }
+/** Pages put their name behind the address. */
+const nameIn = (req) => decodeURIComponent(req.url.slice(2));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /** One after the other, in order, at the speed of the weather. */
 const stream = (weather, gone, put) => {
@@ -57,6 +59,8 @@ export class Broker {
   on = true;
   /** It takes every connection, and then says nothing: 'mute' from the first word on, 'deaf' only to what is published. */
   silent = '';
+  /** Whose lines are cut: of pages that have put their name behind the address. */
+  away = new Set();
   /** Everything that was published: [topic, body]. */
   log = [];
   clients = new Set();
@@ -79,13 +83,14 @@ export class Broker {
   /** By the name of whoever has one: how their network is. */
   weathers = {};
   weather(req) {
-    return this.weathers[decodeURIComponent(req.url.split('?who=')[1] ?? '')];
+    return this.weathers[nameIn(req)];
   }
   enter(s, req) {
-    if (!this.on) return s.terminate();
+    const who = nameIn(req);
+    if (!this.on || this.away.has(who)) return s.terminate();
     const weather = this.weather(req);
     // `lost`: the network that it was made on is not there any more, and nobody is told
-    const c = { s, weather, topics: new Set(), will: null, lost: false };
+    const c = { s, who, weather, topics: new Set(), will: null, lost: false };
     c.send = stream(weather, () => c.lost || s.readyState !== 1, (x) => s.send(x));
     this.clients.add(c);
     s.on('error', () => {});
@@ -124,6 +129,12 @@ export class Broker {
     const out = wrap(0x30, Buffer.concat([Buffer.from([t.length >> 8, t.length & 255]), t, body]));
     for (const c of this.clients) if (c.topics.has(topic) && c.s.readyState === 1) c.send(out);
   }
+  /** The network of one of them is gone, or there again. */
+  cut(who, gone) {
+    if (!gone) return this.away.delete(who);
+    this.away.add(who);
+    for (const c of this.clients) if (c.who === who) c.s.terminate();
+  }
   die() {
     this.on = false;
     for (const c of this.clients) c.s.terminate();
@@ -135,14 +146,14 @@ export class Broker {
 }
 
 /** For a page before it loads: the addresses of the public brokers lead to these. `direct` false: WebRTC comes to nothing. Without `urls` the public ones are used. */
-export const detour = ({ urls, direct = true, who = '' }) => `(${(urls, direct, who) => {
+export const detour = ({ urls, direct = true }) => `(${(urls, direct) => {
   const Real = window.WebSocket;
   const sent = (window.relayed = { frames: 0 });
   if (urls) window.WebSocket = class extends Real {
     constructor(url, kinds) {
       const i = ['emqx.io:8084', 'cn.emqx', 'hivemq', 'mosquitto'].findLastIndex((n) => String(url).includes(n));
       if (i >= 0 && !urls[i]) throw new Error('no such broker');
-      super(i < 0 ? url : `${urls[i]}?who=${encodeURIComponent(who)}`, i < 0 ? kinds : undefined);
+      super(i < 0 ? url : urls[i], i < 0 ? kinds : undefined);
     }
     send(x) {
       sent.frames++;
@@ -165,4 +176,4 @@ export const detour = ({ urls, direct = true, who = '' }) => `(${(urls, direct, 
       return super.addIceCandidate(here ? { ...c, candidate: c.candidate.replace(/\S+\.local/, '127.0.0.1') } : c);
     }
   };
-}})(${JSON.stringify(urls)}, ${direct}, ${JSON.stringify(who)})`;
+}})(${JSON.stringify(urls)}, ${direct})`;

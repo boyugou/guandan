@@ -132,6 +132,9 @@ test('what a strange table or guest says is looked at first', () => {
   const sitter = { kind: 'robot', level: 3, name: '老秦', face: 0 };
   const scene = { seats: [sitter, sitter, sitter, sitter], settings: { rules: {}, clock: 0, recall: 'all', chat: true }, me: 1, host: false, look: null, left: null, turn: 1, ready: [] };
   expect(parseTell(JSON.stringify({ at: 'scene', scene }))).toBeTruthy();
+  // as tables said it before there were messages to type
+  const before = { ...scene, settings: { rules: scene.settings.rules, clock: 0 } };
+  expect(parseTell(JSON.stringify({ at: 'scene', scene: before }))).toMatchObject({ scene: { settings: { recall: 'all', chat: false } } });
   for (const bad of ['', '{', 'null', '[]', '{"at":"x"}', '{"at":"scene"}', JSON.stringify({ at: 'scene', scene: { ...scene, seats: [sitter] } }), JSON.stringify({ at: 'scene', scene: { ...scene, look: { hand: [99] } } }), JSON.stringify({ at: 'hint', turn: 1, moves: [{ kind: 1, key: 1, cards: ['x'] }] })]) expect(parseTell(bad)).toBeNull();
   const wrote = (text: unknown, seat: unknown = 2) => parseTell(JSON.stringify({ at: 'write', seat, text, more: 1 }));
   expect(wrote(' <b>好</b>\u202e\n牌 ')).toEqual({ at: 'write', seat: 2, text: '<b>好</b> 牌' });

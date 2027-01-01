@@ -3,6 +3,7 @@
 // direct connection there is no voice: the brokers carry the game, and nothing so heavy.
 
 import { computed, effect, signal, untracked } from '@preact/signals';
+import { tabMutes } from '../mutes';
 import { parseVoice } from '../table/parse';
 import type { Direct } from './direct';
 import type { Door } from './link';
@@ -42,6 +43,7 @@ const WAIT = 30_000;
 const STILL = 6000;
 /** ms until somebody is told that a voice has broken off: most of the time it is back by then. */
 const CUT = 2500;
+const shunned = tabMutes('guandan.muted');
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -55,10 +57,11 @@ export class Voice {
   readonly open = signal<ReadonlySet<number>>(new Set());
   /** Who is speaking right now; -1 is oneself. */
   readonly speaking = signal<ReadonlySet<number>>(new Set());
-  /** Whom one does not want to hear, by their badges: seats and lines change when somebody moves, leaves or comes back. */
-  private readonly shunned = signal<ReadonlySet<string>>(new Set());
-  /** The same as seats. */
-  readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3].filter((s) => this.shunned.value.has(this.name(s)))));
+  /** Seats change. If a voice arrives before the seats, wait for the badge before playing it. */
+  readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3].filter((s) => {
+    const id = this.name(s);
+    return !id || shunned.value.has(id);
+  })));
   private readonly ears = new Map<number, Ear>();
 
   private readonly side: Side;
@@ -225,9 +228,11 @@ export class Voice {
     was.getTracks().forEach((t) => t.stop());
   }
   mute(seat: number) {
-    const now = new Set(this.shunned.value);
-    if (!now.delete(this.name(seat))) now.add(this.name(seat));
-    this.shunned.value = now;
+    const id = this.name(seat);
+    if (!id) return;
+    const now = new Set(shunned.value);
+    if (!now.delete(id)) now.add(id);
+    shunned.value = now;
   }
   /** What can be heard: a line for each seat with an open microphone. */
   hear(lines: Map<number, RTCRtpReceiver>) {

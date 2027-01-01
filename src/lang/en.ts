@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
+  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '挑|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -46,7 +46,7 @@ export const en: Words = {
   '建议不出，再点一次看能出什么': 'Better to pass. Tap again to see what you could play',
   '你出完了，看他们打': 'You’re out! Watch them finish',
   '换一种理牌': 'Sort another way', '挑理法': 'Ways to sort', '退一步': 'Undo',
-  '按点数': 'By rank', '按牌型': 'By combination', '按花色': 'By suit', '。按住“理”，还能挑': '. Hold SORT for more',
+  '按点数': 'By rank', '按牌型': 'By combination', '按花色': 'By suit',
   '均衡': 'Balanced', '手数少': 'Fewest plays', '单张少': 'Fewest singles', '炸弹不拆': 'Keep bombs', '一样': 'The same',
   '{n} 手': { one: '{n} play', other: '{n} plays' }, '{n} 单': { one: '{n} single', other: '{n} singles' }, '{n} 炸': { one: '{n} bomb', other: '{n} bombs' },
   '理牌': 'Sorting', '排序': 'Order', '组牌': 'Combinations', '摆法': 'Layout', '自动': 'Auto', '一排': 'One row', '两排': 'Two rows', '竖排': 'Columns',
@@ -81,7 +81,7 @@ export const en: Words = {
   '房间开着': 'Room is open', '摆桌子': 'Table', '等开局': 'Waiting to start', '座位': 'Seats', '关掉房间': 'Close room', '开房间': 'Open a room',
   '我们一队': 'on our team', '对家一队': 'on their team', '换座位': 'change seats', '坐这里': 'Sit here', '换到哪里？': 'Move where?', '换到这里': 'Move here', '请离座': 'Ask to leave',
   '{name}打得多好': 'How good is {name}?', '本事': 'Skill', '机器人都用{level}': 'Make every robot {level}', '{name}的本事：{level}，点一下换': '{name} plays as {level}. Tap to change',
-  '开个房间，朋友用浏览器就能进来，不用装东西。': 'Open a room and friends join in their browser. Nothing to install.',
+  '朋友用浏览器就能进来，不用装东西。': 'Open a room and friends join in their browser. Nothing to install.',
   '点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。': 'Tap your own egg to change its look, or two seats to swap them. With the Guandan app on a Mac or iPhone you can open a room for friends.',
   '怎么称呼你': 'Your name', '你的名字': 'Your name',
   '换个样子': 'Change your look',
@@ -104,12 +104,12 @@ export const en: Words = {
   '长命锁': 'Lucky locket', '铃铛': 'Bell', '珠串': 'Beads', '领结': 'Bow tie', '红围巾': 'Red scarf', '铅笔': 'Pencil', '牡丹': 'Peony', '毛笔': 'Brush',
   '小葱': 'Scallion', '整套': 'Sets', '蛋壳': 'Shell', '头上': 'Hat', '座子': 'Base', '小物': 'Extras', '嗓音': 'Voice', '原配': 'Original',
   '随手搭一个': 'Surprise me',
-  '等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。': 'Your friend starts once everyone is here. Robots take the empty seats.',
+  '等房主开局。空位子机器人来坐。': 'Your friend starts once everyone is here. Robots take the empty seats.',
   '{n} 个人，开打': { one: '{n} player, deal', other: '{n} players, deal' }, '开打': 'Deal',
   '房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。': 'The room didn’t open. Check that you’re on Wi-Fi, and that Guandan may use the local network in the system settings.',
   '房间没开成。过一会儿再试。': 'The room didn’t open. Try again in a moment.',
   '网上': 'Online', '同一个 Wi-Fi': 'Same Wi-Fi', '朋友在别处？开个网上的链接': 'Friends elsewhere? Get a web link',
-  '扫一扫，或者把链接发给朋友，点开就能进来。这一页要开着。': 'Scan this, or send the link: one tap and they’re in. Keep this page open.',
+  '发链接或者扫码，朋友点开就进来。这一页要开着。': 'Scan this, or send the link: one tap and they’re in. Keep this page open.',
   '正在开门，稍等一下。': 'Opening the room, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
   '发给朋友': 'Send to friends', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
@@ -137,7 +137,8 @@ export const en: Words = {
   '连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。': 'On the same Wi-Fi, scan this with the camera and join in the browser.',
   '点一下复制': 'Tap to copy', '复制好了': 'Copied', '扫了进不来？换个地址': 'Can’t get in? Try another address',
   '正在进房间': 'Joining', '第一次会慢一点。': 'The first time takes a little longer.', '线断了': 'Connection lost', '正在重新连。你的牌先由机器人照看。': 'Reconnecting. A robot is minding your cards.',
-  '坐满了': 'The table is full', '四个位子都有人了。': 'All four seats are taken.', '版本对不上': 'Versions don’t match', '刷新一下这个页面再进来。': 'Reload this page and join again.',
+  '坐满了': 'The table is full', '四个位子都有人了。': 'All four seats are taken.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
+  '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
@@ -152,10 +153,10 @@ export const en: Words = {
 
   // ---- settings ----
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '离开，下回接着打': 'Save and leave', '不打了，回去换座位': 'Back to the seats',
-  '地方': 'Place', '车上': 'Train', '围炉': 'Snowy evening',
+  '地方': 'Place', '车上': 'Train', '围炉': 'Snowy evening', '夜市': 'Night market',
   '正在过去': 'Getting there', '“{name}”还没下载过，连上网再去。': '“{name}” isn’t downloaded yet. Try again when you’re online.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
-  '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '说话': 'Voices', '不说': 'Off', '少说点': 'Few', '有说有笑': 'Chatty', '周围的声音': 'Ambience', '背景音乐': 'Music',
+  '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '念牌': 'Calls', '不念': 'Off', '只念张数': 'Cards left', '每手都念': 'Every play', '周围的声音': 'Ambience', '背景音乐': 'Music',
   '机器人出牌': 'Robot speed', '慢': 'Slow', '快': 'Fast', '要不起时': 'Nothing to play', '自己点': 'Ask me', '自动不出': 'Auto-pass',
   '手牌大小': 'Card size', '大一些': 'Larger', '画面': 'Picture', '省电': 'Battery', '高清': 'Sharp', '简洁': 'Simple', '语言': 'Language',
   '有新版本，换上': 'Update to the new version', '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
@@ -175,6 +176,9 @@ export const en: Words = {
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
   '成套的规矩': 'Sets of rules', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
   '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '要': 'Yes', '不要|进贡': 'No', '不进贡': 'No tribute',
+  '战绩': 'Record', '还没有。打完一副就有了。': 'Nothing yet. Play a round.', '场赢了': 'matches won', '副赢了': 'rounds won', '双下对家': '1-2 wins', '被双下': '1-2 losses', '和谁打': 'With whom', '一队，赢': 'Together, won', '对面，赢': 'Against, won',
+  '从 {day} 记起。': 'Since {day}. ', '只记在这台设备上，不发给谁。托管打完的那副不算。': 'Kept on this device only. Rounds finished on autoplay do not count.', '都擦掉': 'Erase all', '从头记': 'Start over', '出牌键': 'Play button', '更多理法': 'More ways', '排在王的后面': 'Right after the jokers', '打几就排在几的位置': 'Where their rank stands', '红桃级牌放在一头，别的按大小': 'Wild cards at one end, the others by strength', '平面的牌桌，旧手机也顺': 'A flat table, smooth on old phones', '没那么细，少耗电': 'Less detail, less power', '最细，多耗电': 'Most detail, more power', '房间开着，请人来': 'Room is open. Invite',
+  '不等了，开打': 'Start without them', '通用规矩': 'Usual rules', '比赛规矩': 'Tournament rules',
   '这桌不一样：{rules}': 'Different here: {rules}', '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };
