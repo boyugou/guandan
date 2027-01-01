@@ -13,8 +13,22 @@ export interface Said { key: number; id: string; name: string; mine: boolean; te
 /** The last ones, the newest at the end. */
 export const lately = signal<Said[]>([]);
 /** People whose words are not shown on this device, by their badges. Nobody else learns of it. */
-export const silenced = signal<ReadonlySet<string>>(new Set(JSON.parse(sessionStorage.getItem('guandan.silenced') ?? '[]') as string[]));
-effect(() => sessionStorage.setItem('guandan.silenced', JSON.stringify([...silenced.value])));
+export const silenced = signal<ReadonlySet<string>>(kept());
+function kept(): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem('guandan.silenced') ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+effect(() => {
+  const all = JSON.stringify([...silenced.value]);
+  try {
+    sessionStorage.setItem('guandan.silenced', all);
+  } catch {
+    // not allowed, or no room: it holds until the page is gone
+  }
+});
 /** The field to type in is open. */
 export const writing = signal(false);
 
