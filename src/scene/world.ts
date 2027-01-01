@@ -156,11 +156,19 @@ export class World {
   /** From behind the one who plays, as from a bright wall: the hand and the faces would be dark against the sun. */
   private fill = new THREE.DirectionalLight(0xffeedb, 1.7);
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
-  private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
+  private seeds: { now: THREE.Object3D; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
+  /** All of them in one draw call. */
+  private strewn: THREE.InstancedMesh | null = null;
+  /** Something flies. */
+  busy = false;
   private place = '';
   /** The place one sees, while the next may still be on its way. */
   shown = '';
   private life: Life | null = null;
+  /** Something moves here all the time. */
+  get lively() {
+    return !!this.life;
+  }
   private around: THREE.WebGLRenderTarget | null = null;
   exposure = 1;
   tone: THREE.ToneMapping = THREE.NeutralToneMapping;
@@ -205,6 +213,8 @@ export class World {
     this.group.clear();
     old.forEach(free);
     this.seeds = [];
+    this.strewn?.dispose();
+    this.strewn = null;
     this.life = model && enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
@@ -258,18 +268,22 @@ export class World {
 
   /** A few seeds that lie loose, so that something jumps when the table shakes. */
   private strew(seed: THREE.Mesh) {
+    const all = (this.strewn = new THREE.InstancedMesh(seed.geometry, seed.material, 16));
+    all.castShadow = true;
+    all.frustumCulled = false;
+    this.group.add(all);
     for (let i = 0; i < 16; i++) {
-      const mesh = new THREE.Mesh(seed.geometry, seed.material);
+      const now = new THREE.Object3D();
       const a = Math.random() * 7;
       const r = 20.5 + Math.random() * 5;
       const at = new THREE.Vector3(Math.cos(a) * r, 0.15, -4 + Math.sin(a) * r * 0.62);
       if (at.z > 8) at.z = -14 - Math.random() * 6;
-      mesh.scale.copy(seed.scale);
-      mesh.position.copy(at);
-      mesh.rotation.y = Math.random() * 7;
-      mesh.castShadow = true;
-      this.seeds.push({ mesh, at, speed: new THREE.Vector3(), spin: 0 });
-      this.group.add(mesh);
+      now.scale.copy(seed.scale);
+      now.position.copy(at);
+      now.rotation.y = Math.random() * 7;
+      this.seeds.push({ now, at, speed: new THREE.Vector3(), spin: 0 });
+      now.updateMatrix();
+      all.setMatrixAt(i, now.matrix);
     }
   }
   jolt(strength: number) {
@@ -280,19 +294,24 @@ export class World {
   }
   step(dt: number, base: THREE.PerspectiveCamera) {
     this.life?.(base);
-    for (const s of this.seeds) {
+    this.busy = false;
+    for (const [i, s] of this.seeds.entries()) {
       if (!s.speed.lengthSq()) continue;
+      this.busy = true;
       s.speed.y -= 130 * dt;
-      s.mesh.position.addScaledVector(s.speed, dt);
-      s.mesh.rotation.x += s.spin * dt;
-      s.mesh.rotation.y += s.spin * 0.6 * dt;
-      if (s.mesh.position.y < s.at.y) {
-        s.mesh.position.y = s.at.y;
+      s.now.position.addScaledVector(s.speed, dt);
+      s.now.rotation.x += s.spin * dt;
+      s.now.rotation.y += s.spin * 0.6 * dt;
+      if (s.now.position.y < s.at.y) {
+        s.now.position.y = s.at.y;
         s.speed.set(s.speed.x * 0.4, -s.speed.y * 0.32, s.speed.z * 0.4);
         s.spin *= 0.4;
-        if (s.speed.y < 3) s.speed.set(0, 0, 0), (s.mesh.rotation.x = 0);
+        if (s.speed.y < 3) s.speed.set(0, 0, 0), (s.now.rotation.x = 0);
       }
+      s.now.updateMatrix();
+      this.strewn!.setMatrixAt(i, s.now.matrix);
     }
+    if (this.busy) this.strewn!.instanceMatrix.needsUpdate = true;
   }
 }
 
