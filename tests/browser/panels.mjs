@@ -58,6 +58,20 @@ async function look(width, height) {
     if (await act(page)) n++;
     await page.waitForTimeout(40);
   }
+  // whatever the neighbours play, up to ten cards, no disc lies over it
+  const under = await page.evaluate(() => {
+    const s = document.querySelector('canvas.world').stage, out = new Set();
+    for (const at of [1, 3]) for (let n = 1; n <= 10; n++) for (let seed = 0; seed < 130; seed += 13) for (let i = 0; i < n; i++) {
+      const q = s.laid(at, n, i, seed);
+      for (const u of [-2.9, -1.5, 0, 1.5, 2.9]) for (const v of [-4, 0, 4]) {
+        const c = q.at.clone().set(u, v, 0).multiplyScalar(q.size).applyQuaternion(q.turn).add(q.at).project(s.base);
+        const [x, y] = [((c.x + 1) / 2) * s.size.w, ((1 - c.y) / 2) * s.size.h];
+        for (const [name, d] of Object.entries(s.discs)) if (name !== 'talk' && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r) out.add(`${n} cards of seat ${at} lie under “${name}”`);
+      }
+    }
+    return [...out];
+  });
+  for (const w of under) faults.push(`${size} ${w}`);
   await press('看出过的牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');

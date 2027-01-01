@@ -347,6 +347,7 @@ export class Stage {
     for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();
     this.burst.step(dt);
     this.layDiscs(dt);
+    this.follow();
     this.renderer.toneMapping = this.world.tone;
     this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 + this.flare);
     this.renderer.render(this.scene, this.camera);
@@ -581,15 +582,52 @@ export class Stage {
   }
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
+  /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
+  private aside(at: number, half: number, size: number): [x: number, z: number] {
+    if (at % 2 === 0 || this.over_ || this.view !== 'table') return [0, 0];
+    const [x, z, a] = SPOTS[at];
+    const out = Math.sign(x);
+    const { play, pass, hint, sort, group } = this.discs;
+    const discs = out > 0 ? [play, pass, hint] : [sort, group];
+    const v = new THREE.Vector3();
+    // the outer end of the near edge of the row, as it is seen
+    const free = (by: number, back: number) => discs.every((d) => [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5].every((k) => {
+      v.set(out * (half + 0.3 - k * W * size), 0.3, (H * size) / 2 + 0.1).applyAxisAngle(Y, a);
+      v.set(v.x + x - out * by, v.y, v.z + z - back).project(this.base);
+      return Math.hypot(((v.x + 1) / 2) * this.size.w - d.seen.x, ((1 - v.y) / 2) * this.size.h - d.seen.y) > d.seen.r + 3;
+    }));
+    const fan = out > 0 ? 0 : Math.max(0, half - x - 18.2);
+    for (const back of [0, 0.4, 0.8]) if (free(fan, back)) return [fan, -back];
+    let by = fan;
+    while (by < 7 && !free(by, 0.8)) by += 0.25;
+    return [by, -0.8];
+  }
+  /** The rows follow when the discs or the window have moved. */
+  private follow() {
+    const now = `${this.size.w} ${this.size.h} ${this.top.toFixed(1)} ${this.view}`;
+    if (now === this.followed || this.over_) return;
+    this.followed = now;
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
+      const p = this.laid(at, cards.length, n, i * 13);
+      if (c.flight) c.goal.at.copy(p.at);
+      else c.to(p);
+    });
+  }
+  private followed = '';
+
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
     const z = at ? far - (this.over_ ? (at === 2 ? 0.6 : 3.2) : 0) : this.over_ ? -11 : this.mine;
     size *= this.size.h < 360 ? 0.88 : 1;
-    const step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    let step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
+    // the row is drawn together before it is moved; more than six are a bomb, all of one number
+    const less = n > 1 ? Math.min(by, Math.max(0, step - (n > 6 ? 1 : 1.6) * size) * (n - 1)) : 0;
+    step -= less / Math.max(1, n - 1);
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
     const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? (at === 2 ? 4.5 : at ? 0 : -8.5) : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
-    return pose(x + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    return pose(x - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x, z] = SEATS[at];
