@@ -16,6 +16,7 @@
     "site": "npm run build && npm run build:single && node site/build.mjs",
     "mac": "npm run build && node scripts/apple.mjs mac",
     "mas": "npm run build && node scripts/apple.mjs mas",
+    "vision": "npm run build && node scripts/apple.mjs vision",
     "ios": "npm run build && node scripts/apple.mjs ios",
     "relay": "node scripts/relay.mjs",
     "icons": "node scripts/icons.mjs",

@@ -1,12 +1,15 @@
 // Plays the game the way a person does: it looks at the page and clicks on it. Shared by the browser tests.
 import playwright from 'playwright-core';
+import { slot } from '../../scripts/slots.mjs';
 import { en } from '../../src/lang/en.ts';
 
 /** What a button says in the language of the page: the tests know them by the Chinese. LOCALE=en-US runs them in English. */
 export const locale = process.env.LOCALE ?? 'zh-CN';
 export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entries(en).find(([zh]) => zh.includes(text))[1] : text);
 
-export const browser = (name = process.env.BROWSER ?? 'chromium') => playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
+let place;
+/** One of the few that may run on this machine at a time; a test that opens several has one place for all. */
+export const browser = async (name = process.env.BROWSER ?? 'chromium') => (await (place ??= slot('browser', 4)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}));
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
