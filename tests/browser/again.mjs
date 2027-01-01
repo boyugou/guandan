@@ -117,8 +117,11 @@ for (const flat of [false, true]) {
   const page = await table();
   await mine(page);
   // two thumbs: one rests on a card, the other presses a disc
-  await page.waitForFunction(() => !document.querySelector('canvas.world').stage.dealing);
+  // the deal may not have begun yet, and while it lasts there are no discs
+  const pressable = () => page.waitForFunction(() => ((s) => !s.dealing && s.discs.hint.shown && !s.discs.hint.wait && s.discs.hint.size > 0.95)(document.querySelector('canvas.world').stage));
+  await pressable();
   await page.waitForTimeout(600);
+  await pressable();
   const got = await stage(page, (s) => {
     const [id] = s.hand.keys();
     const [x, y] = s.cardOn(id);
