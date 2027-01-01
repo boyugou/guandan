@@ -1,13 +1,22 @@
 // The two cards of the title and the seven cards of the menu: a word, and a small picture of it.
-import { INK, PAPER as P, RED, clip, egg, fill, fracture, line, pip, put, text } from './parts.mjs'
+import { INK, PAPER as P, RED, clip, egg, fill, fracture, line, pip, put, text, word, down, WORDS as OTHER } from './parts.mjs'
 
 const dot = (x, y, s, c, a = 0) => fill(egg(x, y, s, a), c)
 
 /** 掼 takes the blow, 蛋 keeps an egg in its belly. */
 export function title(i) {
+  if (OTHER) return latin(i)
   if (!i) return text('smiley', '掼', 34, 74, 316, 408, INK, 24) + fill(fracture(200, 278, 250, 0.55), P)
   const e = egg(188, 341, 49, 0.14, 0.8)
   return text('smiley', '蛋', 34, 74, 316, 408, RED, 24) + fill('M98 310H284L278 372H92Z', RED) + fill(e, P) + clip(e, fill(fracture(188, 341, 49), RED))
+}
+
+/** The same in letters, tall as on an old poster: the blow goes through the first word, and the A sits on the egg. */
+function latin(i) {
+  const g = OTHER.title[i]
+  if (!i) return word(g, 36, 82, 314, 392, INK, 22) + fill(fracture(196, 278, 250, 0.55), P)
+  const e = egg(184, 404, 74, 0.12, 0.8)
+  return word(g, 36, 82, 314, 392, RED, 22) + fill(e, P) + line(e, P, 22) + fill(e, RED) + fill(fracture(184, 404, 74, 1.1), P)
 }
 
 // Pictures stand around 0 0, about 190 wide.
@@ -54,7 +63,7 @@ const PLACE = [[268, 392, 0.98], [272, 404, 1.02], [272, 396, 0.86], [268, 414, 
 export function menu(i) {
   const w = [...WORDS[i]], gap = 13
   const size = w.length > 3 ? 120 : 138
-  const s = w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
+  const s = OTHER ? down(OTHER.menu[i], 24, 28, 92, 500, i ? INK : RED, 16) : w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
   const [x, y, k] = PLACE[i]
   return s + put(PICTURES[i](), x, y, k)
 }

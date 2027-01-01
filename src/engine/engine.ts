@@ -62,8 +62,11 @@ export interface Look {
   /** Where in `log` each trick begins. */
   leads: number[];
   tribute: { from: Seat; to: Seat; card: Card; back: boolean }[];
-  /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. */
-  out: number[];
+  /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. Only where everything can be looked up. */
+  out?: number[];
+  /** So many plays, and tricks, came before `log` and are not told any more: src/table/settings.ts. */
+  gone?: number;
+  goneTricks?: number;
   /** Only for the one to move: whether there is anything to play, and which cards may be given back. */
   can?: boolean;
   give?: Card[];

@@ -1,17 +1,18 @@
 // Practising: what is written down of a round, looking back at it, playing it again, and the endgames.
 import { afterEach, expect, test } from 'vitest';
-import { Kind, Phase, RULES, type Judgement, type Move, type Seat } from '../src/engine/engine';
+import { Kind, Phase, type Judgement, type Move, type Seat } from '../src/engine/engine';
 import { lang } from '../src/lang';
 import { decisions, replay, roundOf, type Round } from '../src/practice/record';
 import PROBLEMS from '../src/practice/problems.json';
 import { Review, weigh } from '../src/practice/review';
 import { facts } from '../src/practice/why';
+import { SETTINGS } from '../src/table/settings';
 import { Table, type Saved } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 let table: Table;
 afterEach(() => table?.close());
-const open = () => (table = new Table(engine, quick, { rules: RULES, clock: 0 }, [1, 1, 1, 1], FAST));
+const open = () => (table = new Table(engine, quick, SETTINGS, [1, 1, 1, 1], FAST));
 
 /** Plays some legal move at each turn, until `stop`. */
 function plays(g: Guest, stop = () => false) {

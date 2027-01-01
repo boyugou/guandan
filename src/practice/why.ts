@@ -31,8 +31,8 @@ export function facts(engine: Engine, look: Look, mine: Move, best: Move): strin
   if (mine.kind === best.kind && mine.key > best.key && mine.cards.length === best.cards.length && !isBomb(mine)) out.push(t('同样是{kind}，它出得更小', { kind: nameOf(mine) }));
   const need = { [Kind.Single]: 1, [Kind.Pair]: 2 }[best.kind as number];
   // a wild card helps a pair up; a joker it cannot be
-  const wilds = look.out[level] ? 1 : 0;
-  if (need && look.out.every((n, rank) => strength(rank, level) <= best.key || n + (need > 1 && rank < 13 && n ? wilds : 0) < need)) out.push(t('外面没有比它更大的{kind}了', { kind: nameOf(best) }));
+  const wilds = look.out?.[level] ? 1 : 0;
+  if (need && look.out?.every((n, rank) => strength(rank, level) <= best.key || n + (need > 1 && rank < 13 && n ? wilds : 0) < need)) out.push(t('外面没有比它更大的{kind}了', { kind: nameOf(best) }));
   for (const [by, name] of [[1, t('下家')], [3, t('上家')]] as const) {
     const n = look.left[(me + by) % 4 as Seat];
     if (n && n <= 6) out.push(t('{name}这时只剩 {n} 张', { name, n }));

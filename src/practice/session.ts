@@ -1,4 +1,4 @@
-// Practising alone: looking back at a round, playing on from any place in it, endgame problems, and counting cards. Each is
+// Practising alone: looking back at a round, playing on from any place in it, and endgames. Each is
 // a session of its own beside the match, which is put away as it stands and taken out again afterwards.
 
 import { computed, signal } from '@preact/signals';
@@ -6,6 +6,7 @@ import { Phase, RULES, type Game, type Move, type Seat } from '../engine/engine'
 import { near, type Link } from '../net/link';
 import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
+import { SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
 import { engine, goOn, hooks, kept, keep, me, pace, prefs, robots, saved, session } from '../ui/state';
 import { t } from '../lang';
@@ -45,7 +46,7 @@ const change = (round: Round) => {
 /** Whether nobody else is at the table and no door is open: only then may one look back or try things. */
 export const alone = computed(() => {
   const s = session.value;
-  return !!s?.table && !s.door && !s.practice && s.link.scene.value?.seats.filter((x) => x.kind === 'person').length === 1;
+  return !!s?.table && !s.door && !s.way && !s.practice && s.link.scene.value?.seats.filter((x) => x.kind === 'person').length === 1;
 });
 
 // ---- coming and going ----
@@ -83,11 +84,11 @@ export function back() {
 // ---- looking back ----
 
 /** A line to nowhere: what is shown comes from what was written down. */
-const silent = (scene: Scene): Link => ({ scene: signal<Scene | null>(scene), state: signal('open'), ask() {}, onhint() {}, onsay() {}, onno() {}, close() {} });
+const silent = (scene: Scene): Link => ({ scene: signal<Scene | null>(scene), state: signal('open'), ask() {}, onhint() {}, onsay() {}, onwrite() {}, onno() {}, meet() {}, close() {} });
 
 export function sitters(round: Round): Scene['seats'] {
   return round.chairs.map((c, i): Sitter => (i === round.seat
-    ? { kind: 'person', name: prefs.peek().name || t(ME), face: c.face, here: true, host: true, auto: false }
+    ? { kind: 'person', id: 'me', name: prefs.peek().name || t(ME), face: c.face, ...(prefs.peek().look && { look: prefs.peek().look }), here: true, host: true, auto: false }
     : { kind: 'robot', level: c.robot, face: c.face, get name() { return t(NAMES[c.face]); } })) as Scene['seats'];
 }
 export const sceneAt = (review: Review, at: number): Scene => ({
@@ -246,7 +247,7 @@ export function solve(of: number, at: number) {
   opened.value = false;
   const faces = NAMES.map((_, i) => (i + at * 3 + of) % NAMES.length).filter((f) => f !== prefs.peek().face % NAMES.length);
   const thinker = perfect();
-  const table = sit([0, 1, 2, 3].map((i) => ({ robot: 7 as Level, face: faces[i] })), seat, { rules: { ...RULES, report: 27 }, clock: 0 }, start, thinker, { start: text(start), moves: [] });
+  const table = sit([0, 1, 2, 3].map((i) => ({ robot: 7 as Level, face: faces[i] })), seat, { ...SETTINGS, rules: { ...RULES, report: 27 } }, start, thinker, { start: text(start), moves: [] });
   perfectAt.set(thinker, table);
   play(table, { kind: 'problem', n: ++count, back: 'home', of, at, table, goal, clean: true });
 }

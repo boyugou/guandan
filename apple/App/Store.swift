@@ -36,6 +36,12 @@ final class Store {
     }
   }
 
+  /// What the page speaks: `lang` in its settings, src/ui/state.ts.
+  var language: String? {
+    guard let kept = all?["guandan.prefs"]?.data(using: .utf8), let prefs = try? JSONSerialization.jsonObject(with: kept) as? [String: Any] else { return nil }
+    return prefs["lang"] as? String
+  }
+
   /// Comes back when everything is written.
   func finish() {
     writer.sync {}

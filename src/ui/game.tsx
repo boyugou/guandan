@@ -5,14 +5,18 @@ import { Kind, PASS, Phase, type Card, type Look, type Move, type Seat } from '.
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
 import { Face } from './card';
-import { blast, bubble, bubbles, react } from './fx';
+import { played } from '../table/settings';
+import { blast, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
+import { RoomSheet } from './invite';
 import { LookBack, PracticeTools } from './practice';
-import { RoomSheet } from './room';
+import { heard } from './said';
+import { Ear, MicButton, speaks } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
-import { around, FACES, fullName, isBomb, nameOf, PHRASES, PLACES, RANKS, team } from './words';
+import { Talk } from './talk';
+import { around, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Card[] {
@@ -68,7 +72,7 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
   const tag = who.kind === 'person' ? tagOf(who) : null;
   const said = bubbles.value[seat];
   return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'}`}>
+    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''}`}>
       <div class="portrait">
         <Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} />
         {place >= 0 && <span class={`place p${place}`}>{PLACES[place]}</span>}
@@ -82,8 +86,9 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
         <b class="name">{who.name}</b>
         {active && <Clock scene={scene} />}
         {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
+        {at !== 0 && <Ear seat={seat} name={who.name} />}
       </div>
-      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''}`}>{said.text}</span>}
+      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
     </div>
   );
 }
@@ -133,12 +138,14 @@ export function Levels({ look }: { look: Look }) {
 }
 
 export function Counter({ look }: { look: Look }) {
+  const { out } = look;
+  if (!out) return null;
   const order = [14, 13, look.level, ...[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((r) => r !== look.level)];
   return (
     <div class="counter" aria-label={t('外面还有的牌')}>
       {order.map((r) => (
-        <span class={`${look.out[r] === 0 ? 'none' : ''} ${r === look.level ? 'lead' : ''}`}>
-          <small>{r === 14 ? t('大|王') : r === 13 ? t('小|王') : RANKS[r]}</small><b>{look.out[r]}</b>
+        <span class={`${out[r] === 0 ? 'none' : ''} ${r === look.level ? 'lead' : ''}`}>
+          <small>{r === 14 ? t('大|王') : r === 13 ? t('小|王') : RANKS[r]}</small><b>{out[r]}</b>
         </span>
       ))}
     </div>
@@ -186,7 +193,7 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
   const n = Math.min(at.value, look.leads.length - 1);
   const trick = look.log.slice(look.leads[n], look.leads[n + 1]);
   return (
-    <Sheet title={t('第 {n} 轮', { n: n + 1 })} onClose={onClose} class="past">
+    <Sheet title={t('第 {n} 轮', { n: n + 1 + (look.goneTricks ?? 0) })} onClose={onClose} class="past">
       <ol>
         {trick.map(({ p, m }) => (
           <li>
@@ -252,20 +259,6 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
           {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}</span> : <Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button>}
         </footer>
       </div>
-    </div>
-  );
-}
-
-export function Talk({ onSay, onClose }: { onSay: (n: number) => void; onClose: () => void }) {
-  useEffect(() => {
-    const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
-    addEventListener('pointerdown', away);
-    return () => removeEventListener('pointerdown', away);
-  }, []);
-  return (
-    <div class="talk" role="menu">
-      <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-      <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{p}</button>)}</div>
     </div>
   );
 }
@@ -360,14 +353,13 @@ export function useTurn(scene: Scene) {
       showHint();
     };
     link.onno = (why) => {
+      if (why === 'slow') return say(t('说得太快了，歇一下'));
       sent.value = -1;
       waiting.current = false;
       if (why === 'move') say(t('这样不能出'));
     };
-    link.onsay = (seat, what) => {
-      const s = link.scene.peek();
-      bubble(seat, what, s?.seats[seat].face, [0, 0.6, 0, -0.6][around(seat, s?.look?.me ?? s?.me ?? 0)]);
-    };
+    link.onsay = (seat, what) => heard(link.scene.peek(), seat, what);
+    link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
   // nothing to play: no need to say so oneself, if one wants it that way
@@ -413,10 +405,11 @@ export function Table({ scene }: { scene: Scene }) {
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''}`} style={{ '--hand': `${m.high}px` }} onPointerDown={(e) => (e.target as Element).closest('.hand, button, .shade, .talk, .acts') || clear()}>
       {practice?.kind !== 'problem' && <Levels look={look} />}
-      {prefs.value.counter && !over && <Counter look={look} />}
+      {prefs.value.counter && look.out && !over && <Counter look={look} />}
       <nav class="tools">
-        <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
-        <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
+        <MicButton />
+        {(over || practice || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         {practice ? <PracticeTools scene={scene} practice={practice} /> : (
           <>
             <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
@@ -428,7 +421,7 @@ export function Table({ scene }: { scene: Scene }) {
       {seats.map((s) => <Spot key={s} look={look} seat={s} />)}
       <Tribute scene={scene} look={look} />
       <Blast />
-      {look.relay && look.last === null && !over && <p class="relay" key={look.log.length}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
+      {look.relay && look.last === null && !over && <p class="relay" key={played(look)}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}
@@ -461,7 +454,7 @@ export function Table({ scene }: { scene: Scene }) {
 
       {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );

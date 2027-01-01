@@ -173,6 +173,13 @@ export class Deck {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
 
+  /** Prints them anew, in another language. */
+  print(faces: THREE.Texture) {
+    const m = this.mesh.material as THREE.MeshPhysicalMaterial;
+    m.map?.dispose();
+    m.map = faces;
+  }
+
   add(cell: number, at?: Pose): Card {
     const c = new Card(cell);
     if (at) c.put(at);
