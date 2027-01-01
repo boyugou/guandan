@@ -15,7 +15,7 @@ import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from 
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
-import { around, fullName, PLACES, RANKS, team } from './words';
+import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
@@ -150,8 +150,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
     return () => removeEventListener('keydown', key);
   }, [stage]);
 
+  // what the chosen cards are together, before they are played
+  const reads = acting && !giving && !turn.asking.value && !turn.note.value && turn.cards.length > 1 && turn.readings.length === 1 ? turn.readings[0] : null;
   // what is said about a move stands beside the discs, so that the cards on the table are seen
-  const beside = acting && !giving && !turn.asking.value && look.last && (turn.note.value || (look.can === false && !chosen.value.size)) ? (can.hint ? 'hint' : 'pass') : null;
+  const beside = acting && !giving && !turn.asking.value && (reads || (look.last && (turn.note.value || (look.can === false && !chosen.value.size)))) ? (can.hint ? 'hint' : 'pass') : null;
   const speaksAt = (at: Places) => {
     if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
     if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
@@ -219,6 +221,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {at && !dealing.value && (
         <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
+            : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>

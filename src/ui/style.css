@@ -57,6 +57,9 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 @keyframes speak { from { opacity: 0; scale: .3; } 9% { opacity: 1; scale: 1.08; } 14%, 90% { opacity: 1; scale: 1; } to { opacity: 0; } }
 .speaks { position: absolute; left: 50%; translate: -50% -100%; width: max-content; display: grid; justify-items: center; } .live .speaks { pointer-events: none; } .speaks button { pointer-events: auto; }
 .speaks p { padding: calc(5px * var(--u)) calc(15px * var(--u)); border-radius: 20px; background: #1a0c05b3; color: #fff3dd; max-width: calc(290px * var(--u)); text-align: center; text-wrap: balance; animation: fade .2s; }
+
+.speaks .reads { font: 400 1.35em/1.25 var(--display); white-space: nowrap; animation: reads .32s var(--spring); } .speaks .reads.strong { background: #a3240fe6; color: #ffe9b0; }
+@keyframes reads { from { opacity: 0; scale: .8; translate: 14px 0; } }
 .calls { position: absolute; left: 50%; top: 42%; translate: -50% -50%; font: 400 calc(38px * var(--u))/1 var(--display); color: #fff3dd; text-shadow: 0 2px 12px #1a0a02, 0 0 2px #1a0a02; animation: say 2.2s both; pointer-events: none; }
 
 /* Panels over the real place: dark lacquer, so that the light stays on the table. */
