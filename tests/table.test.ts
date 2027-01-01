@@ -227,6 +227,21 @@ test('a match that was put away goes on', async () => {
   expect(Table.restore({} as Saved, engine, quick)).toBeNull();
 });
 
+test('whoever came or left since the last card finds the same seat after the host has loaded the page anew', () => {
+  open();
+  let saved: Saved | null = null;
+  new Guest(table, '甲', true);
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.begin();
+  const [b, c] = [new Guest(table, '乙'), new Guest(table, '丙')];
+  const seat = c.scene.me;
+  b.say({ do: 'bye' });
+  table.close();
+  table = Table.restore(saved!, engine, quick, FAST)!;
+  expect(new Guest(table, '丙').scene.me).toBe(seat);
+  expect(table.saved().chairs.filter((x) => x.person)).toHaveLength(2);
+});
+
 test('only what is exactly right gets through the door', () => {
   const key = 'k'.repeat(20);
   expect(parseAsk(JSON.stringify({ do: 'hello', v: 1, key, name: 'x', face: 3, host: true }))).toEqual({ do: 'hello', v: 1, key, name: 'x', face: 3 });
