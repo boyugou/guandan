@@ -1,0 +1,15 @@
+import { statSync } from 'node:fs';
+import { defineConfig } from 'vitest/config';
+import { single } from './scripts/single.mjs';
+import { web } from './scripts/web.mjs';
+
+export default defineConfig(({ mode }) => ({
+  // Relative, so that the game runs in any folder of any server.
+  base: './',
+  define: { __NET_SIZE__: statSync(new URL('src/nets/brain.bin', import.meta.url)).size },
+  plugins: [mode === 'single' ? single() : web()],
+  // scripts/budget.mjs minds the size.
+  build: { target: ['safari16.4', 'chrome90', 'firefox102'], chunkSizeWarningLimit: Infinity },
+  worker: { format: 'iife' },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },
+}));

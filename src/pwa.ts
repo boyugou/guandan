@@ -1,0 +1,33 @@
+// Keeps the web edition for times without a connection, and tells when there is a new version of it. Importing this is
+// enough. The apps and the single file have everything with them, and guests on the local network come over plain http.
+import { signal, type Signal } from '@preact/signals';
+
+/** Changes to the new version, which loads the page again. null while there is none. */
+export const update: Signal<(() => void) | null> = signal(null);
+
+async function keep() {
+  const here = navigator.serviceWorker;
+  const reg = await here.register('./sw.js');
+  const offer = (w: ServiceWorker) => () => {
+    // It may have taken over already, at the wish of another window.
+    if (w.state === 'activated') return location.reload();
+    here.addEventListener('controllerchange', () => location.reload(), { once: true });
+    w.postMessage('take over');
+  };
+  const look = () => {
+    reg.installing?.addEventListener('statechange', look);
+    // Without a controller this is the first visit, and nothing is newer than anything.
+    if (here.controller && reg.waiting) update.value = offer(reg.waiting);
+  };
+  reg.addEventListener('updatefound', look);
+  look();
+  // An installed game can stay open for days.
+  let asked = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - asked < 3600e3) return;
+    asked = Date.now();
+    reg.update().catch(() => {});
+  });
+}
+
+if (import.meta.env.PROD && import.meta.env.MODE !== 'single' && location.protocol === 'https:' && 'serviceWorker' in navigator) keep().catch(() => {});
