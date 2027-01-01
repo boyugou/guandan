@@ -59,3 +59,7 @@ Guandan is released under Apache-2.0. The parts below come from others, each und
 - Source: <https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou>
 - Licence: SIL Open Font License 1.1
 - What is used: the print on Little Zhou’s newspaper hat. Only as a picture, without the font file
+
+## Microsoft Edge WebView2
+
+The Windows download includes the WinForms and Core assemblies and the x64 loader from the [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33). The SDK's license and notices accompany them in the ZIP as `WebView2-LICENSE.txt` and `WebView2-NOTICE.txt`. The WebView2 Runtime is installed separately.
