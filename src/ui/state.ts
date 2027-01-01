@@ -10,6 +10,7 @@ import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { Gap, Habits, Shape, Way } from './arrange';
+import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
@@ -53,6 +54,8 @@ export interface Prefs extends Habits {
   jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
+  /** What the real picture may cost. */
+  drive: Drive;
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
@@ -73,7 +76,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off

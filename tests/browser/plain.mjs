@@ -1,0 +1,83 @@
+// The plain table at every size: nothing lies over what one has to see or touch, every card answers to a finger, nothing
+// moves while one thinks, and nothing of the other table is fetched. node tests/browser/plain.mjs [address of a build]
+import { act, browser, done, errors, open } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5199/';
+const b = await browser();
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [390, 844]]) {
+  const page = await open(b, url, { pace: 0.1, viewport: { width, height }, prefs: { flat: true, sound: 0, air: false, counter: width === 844 || width === 568 } });
+  const say = (ok, what) => void (ok || errors.push(`${width}x${height}: ${what}`));
+  // the first time it was not known yet that it would be the plain one
+  const fetched = [];
+  page.on('request', (r) => fetched.push(r.url().split('/').pop()));
+  await page.reload();
+  await page.waitForSelector('.home .ways');
+  await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 20000 });
+  say(!fetched.some((f) => /^(stage|eggs|faces|yard)[-.]/.test(f)), `fetches ${fetched.filter((f) => /^(stage|eggs|faces|yard)[-.]/.test(f))}`);
+  /** Pairs of things that lie over each other, and things that reach out of the screen. */
+  const clear = async (where, ...names) => {
+    const wrong = await page.evaluate((names) => {
+      const all = names.flatMap((q) => [...document.querySelectorAll(q)].map((el) => ({ q, el, r: el.getBoundingClientRect() }))).filter((x) => x.r.width && getComputedStyle(x.el).opacity > 0.1);
+      const out = [];
+      for (const [i, { q, el, r }] of all.entries()) {
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${q} reaches ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+        for (const o of all.slice(i + 1)) {
+          if (o.el.contains(el) || el.contains(o.el)) continue;
+          const [x, y] = [Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left), Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top)];
+          if (x > 3 && y > 3) out.push(`${q} and ${o.q} by ${Math.round(x)} x ${Math.round(y)}`);
+        }
+      }
+      return out;
+    }, names);
+    say(!wrong.length, `${where}: ${[...new Set(wrong)].join('; ')}`);
+  };
+  await clear('at home', '.poster b', '.ways .button', '.name-field', '.tools button');
+  await page.evaluate(() => [...document.querySelectorAll('.home button')].find((x) => x.textContent.includes('改规矩')).click());
+  await page.waitForTimeout(700);
+  await clear('the seats', '.sitter', '.skill', 'header', 'aside > *');
+  await page.evaluate(() => document.querySelector('.begin').click());
+  const mine = () => page.waitForFunction(() => [...document.querySelectorAll('.playing button')].some((x) => x.textContent === '提示'), null, { timeout: 60000, polling: 50 });
+  let ids = [];
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => document.querySelector('.playing .button'), null, { timeout: 60000 });
+    if (await page.evaluate(() => [...document.querySelectorAll('.playing button')].some((x) => x.textContent === '提示'))) break;
+    await act(page);
+    await page.waitForTimeout(300);
+  }
+  await mine();
+  await page.waitForTimeout(1500);
+  await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  const still = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty));
+  say(!still.length, `moves while one thinks: ${still}`);
+  // every card, where it can be seen
+  ids = await page.$$eval('.hand .card', (all) => all.map((x) => +x.dataset.id));
+  const on = (id) => page.evaluate((id) => {
+    const el = document.querySelector(`.hand [data-id="${id}"]`), r = el.getBoundingClientRect(), turned = document.querySelector('.turned');
+    // the middle of its corner
+    return turned ? [r.right - r.width * 0.12, r.top + r.height * 0.2] : [r.left + r.width * 0.2, r.top + r.height * 0.12];
+  }, id);
+  const chosen = async () => (await page.waitForTimeout(40), page.$$eval('.hand .card.chosen', (all) => all.map((x) => +x.dataset.id)));
+  const empty = width > height ? [width / 2, 4] : [width - 4, height / 2];
+  let missed = 0;
+  for (const id of ids) {
+    await page.mouse.click(...await on(id));
+    const now = await chosen();
+    if (now.length !== 1 || now[0] !== id) missed++;
+    await page.mouse.click(...empty);
+    await page.waitForTimeout(260);
+  }
+  say(!missed, `${missed} of ${ids.length} cards were not hit`);
+  // one's own play flies from the hand into the middle
+  let flew = 0;
+  for (let i = 0; i < 400 && !flew; i++) {
+    const what = await act(page);
+    if (what === 'play') flew = await page.waitForFunction(() => document.querySelector('.throw.mine .card')?.getAnimations().length, null, { timeout: 1500, polling: 'raf' }).then(() => 1, () => -1);
+    await page.waitForTimeout(30);
+  }
+  say(flew === 1, 'the cards do not fly from the hand');
+  const fps = await page.evaluate(() => new Promise((ok) => { let n = 0; const t = performance.now(); const f = () => (++n, performance.now() - t > 2000 ? ok(n / 2) : requestAnimationFrame(f)); f(); }));
+  console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
+  await page.context().close();
+}
+await b.close();
+done('plain');

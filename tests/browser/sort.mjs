@@ -162,6 +162,17 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   await ready();
   must((await order()).fixed?.map((c) => c.ids).join('|') === before, 'the order is lost when the page is loaded anew');
   await hits('loaded anew');
+  // the other picture of the table, and back: nothing is lost
+  for (const other of [!flat, flat]) {
+    await page.evaluate(() => document.querySelector('.tools button:last-child').click());
+    await page.waitForSelector('.sheet .form');
+    await page.evaluate((text) => [...document.querySelectorAll('.sheet button, .sheet label')].filter((x) => x.textContent === text).at(-1).click(), other ? '简洁' : '省电');
+    await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector('.sheet [aria-label="关闭"]').click());
+    await page.waitForFunction((other) => !!document.querySelector('main.table') === other, other, { timeout: 40000 });
+    await ready();
+    must((await order()).fixed?.map((c) => c.ids).join('|') === before, `the order is lost in the ${other ? 'plain' : 'real'} picture`);
+  }
   // putting it in order, and back again
   await tap(await sort());
   await page.waitForTimeout(700);

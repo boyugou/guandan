@@ -36,6 +36,10 @@ export const canGroup = computed(() => chosen.value.size > 1);
 
 /** Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. */
 export const take = (hand: Card[], level: number, which: string) => batch(() => {
+  // another hand, also where a new match begins with the same round; not when only the picture of the table is another one
+  const known = ids.peek().map(cardOf);
+  const others = hand.filter((c) => !known.includes(c)).length;
+  if (which !== round || others > 2 || others === hand.length) forget();
   if (!ids.peek().length && hand.length) {
     const old = get<Kept>('hand');
     const pool = old?.round === which && Array.isArray(old.ids) ? old.ids.map(cardOf) : [];
@@ -75,7 +79,7 @@ export const take = (hand: Card[], level: number, which: string) => batch(() => 
   else own.value = own.peek().map((g) => g.filter((id) => keep.includes(id))).filter((g) => g.length > 1);
   chosen.value = new Set([...chosen.peek()].filter((id) => keep.includes(id)));
 });
-export function forget() {
+function forget() {
   ids.value = [];
   own.value = [];
   fixed.value = null;
@@ -177,9 +181,11 @@ export function drop(moved: Id[], at: number, into: boolean) {
 
 /** What must be seen of a covered card, as a share of its width: the index in its corner. */
 const INDEX = 0.45;
+/** The least: just the rank. */
+const CLOSE = 0.42;
 export interface Plan extends Laid { /** how wide a card is, in px */ cw: number; strip: number; /** the room that the hand takes */ high: number; /** how far the second row is above the first */ lift: number }
 /** Where the cards lie in the plain picture, and how large they are. */
-export function plan(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' | 'shape' | 'gap' | 'arrange'>): Plan {
+export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' | 'shape' | 'gap' | 'arrange'>): Plan {
   const { big, gap } = p;
   const room = h * (big ? 0.55 : h < 350 ? 0.465 : 0.475);
   const most = big ? 116 : 100;
@@ -188,9 +194,11 @@ export function plan(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' 
   const wide = w - 8;
   if (shape === 'columns') {
     const high = tallest(cols);
-    const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * INDEX), most);
-    const laid = layColumns(cols, { room: wide - cw, most: [cw * 0.8, cw + 5, cw + 5][gap], strip: cw * INDEX, gap: [0, 0, Math.min(cw * 0.2, (wide - cw) / 90)][gap] });
-    return { ...laid, cw, strip: cw * INDEX, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * INDEX) + 8 };
+    // one tall stack moves closer together before it makes all the cards smaller
+    const index = high > 4 ? CLOSE : INDEX;
+    const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
+    const laid = layColumns(cols, { room: wide - cw, most: [cw * 0.8, cw + 5, cw + 5][gap], strip: cw * index, gap: [0, 0, Math.min(cw * 0.2, (wide - cw) / 90)][gap] });
+    return { ...laid, cw, strip: cw * index, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * index) + 8 };
   }
   const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
   const rows = shape === 'fan' || cols.length < 2 ? 1 : 2;
@@ -259,7 +267,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
   const held = useRef(signal<{ ids: Id[]; x: number; y: number; at: number; into: boolean } | null>(null)).current;
   const carried = held.value && held.value.ids.every((id) => columns.value.some((c) => c.ids.includes(id))) ? held.value : null;
   const cols = carried ? move(columns.value, carried.ids, carried.at, carried.into) : columns.value;
-  const laid = plan(cols, width, h, prefs.value);
+  const laid = layHand(cols, width, h, prefs.value);
   const { cw, lift: back, high } = laid;
   const half = Math.max(0, ...laid.parts.flatMap((p) => p.cards.map((c) => Math.abs(c.x)))) + cw / 2;
 
@@ -274,7 +282,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
   };
   const carry = (ids: Id[], e: PointerEvent) => {
     const [x, y] = inHand(e);
-    const left = plan(without(columns.peek(), ids), width, h, prefs.peek());
+    const left = layHand(without(columns.peek(), ids), width, h, prefs.peek());
     held.value = { ids, x, y, ...aim(left, x, left.rows > 1 && y > left.cw * 1.4 ? 1 : 0, left.cw) };
   };
   const tap = (id: Id) => touch(id, !!give);
@@ -377,7 +385,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
             level={level}
             data-id={id}
             class={`${on ? 'chosen' : ''} ${cols[p.col].ids.every((id) => sel.has(id)) ? 'raised' : ''} ${give && !give.includes(card) ? 'barred' : ''} ${cursor.value === id ? 'cursor' : ''} ${i < 0 ? '' : 'carried'}`}
-            style={{ transform: `translate(${half + x - cw / 2}px, ${-y}px)`, zIndex: i < 0 ? p.z : 200 + i, animationDelay: `${p.n * 28}ms` }}
+            style={{ transform: `translate(${half + x - cw / 2}px, ${-y}px)`, zIndex: i < 0 ? p.z : 200 + i, animationDelay: `${p.n * 28}ms`, '--from': `${-x}px` }}
             role="checkbox"
             aria-checked={sel.has(id)}
             aria-label={nameOfCard(card)}

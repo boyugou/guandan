@@ -1,7 +1,6 @@
-// Where one plays: a table in a real place, seen from above, with the light that falls on it.
+// Where one plays, and the pictures of those who sit there.
 
 import { signal } from '@preact/signals';
-import { stage } from './stage';
 import { each, t } from '../lang';
 import { lookOf, outfit, setOf, type Dressed } from '../looks';
 
@@ -36,17 +35,3 @@ export function portrait(who: Dressed, mood?: 'gold' | 'cracked'): string[] {
 }
 import back from '../assets/back.webp?url';
 export const BACK = `url(${back})`;
-
-/** The picture whose shape is nearer to that of the stage. */
-const shape = () => (stage.value.w / stage.value.h > 1.75 ? 'wide' : 'full');
-
-/** For the plain picture there is the yard alone. */
-export function Place({ home }: { home?: boolean }) {
-  const shade = { backgroundImage: `url(${place('leaves')})` };
-  return (
-    <div class={`place-picture ${home ? 'home-picture' : 'yard'}`} aria-hidden="true">
-      <img src={place(`yard-${shape()}`)} alt="" draggable={false} />
-      <i class="shade-1" style={shade} /><i class="shade-2" style={shade} />
-    </div>
-  );
-}

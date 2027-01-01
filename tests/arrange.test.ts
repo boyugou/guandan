@@ -108,7 +108,7 @@ test('in every layout every card has its place, in order, and none is out of the
       ...([undefined, 1, 2] as const).map((rows) => layRows(cols, { room, most: 40, least: 20, gap: () => 2, rows })),
     ]) {
       expect(sorted(laid.parts.flatMap((p) => p.cards.map((c) => c.id)))).toEqual(sorted(ids));
-      expect(laid.tall).toBeLessThanOrEqual(TALL);
+      expect(laid.tall).toBeLessThanOrEqual(TALL + 1);
       for (const p of laid.parts) {
         for (const c of p.cards) expect(Math.abs(c.x)).toBeLessThanOrEqual(room / 2 + 1);
         for (const [i, c] of p.cards.slice(1).entries()) expect(c.x > p.cards[i].x || c.y < p.cards[i].y).toBe(true);

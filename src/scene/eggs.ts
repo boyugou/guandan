@@ -92,6 +92,14 @@ export class Egg {
   hop(strength = 1) {
     if (this.up <= 0.01) this.speed = 26 * strength;
   }
+  /** It goes somewhere, or something has happened to it. */
+  get busy() {
+    return !!this.way || !!this.felt || this.jolt > 0.05 || (this.mood !== 'glad' && this.hops);
+  }
+  /** In the air, or just down again. */
+  get hops() {
+    return this.up > 0 || this.squash > 0.03;
+  }
   /** For a moment, over the mood it is in. */
   feel(what: Feeling, seconds: number) {
     if (this.mood !== 'away') this.felt = { what, left: seconds };
@@ -135,8 +143,12 @@ export class Egg {
       if (w.t >= 1) this.way = null;
     }
     // up and down, and it gives a little when it lands
-    this.speed -= 130 * dt;
-    this.up += this.speed * dt;
+    // (standing is not falling: between two pictures that are far apart it would come down hard)
+    if (this.up > 0 || this.speed > 0) {
+      this.speed -= 130 * dt;
+      // as high at every frame rate
+      this.up += (this.speed + 65 * dt) * dt;
+    }
     if (this.up <= 0) {
       if (this.speed < -9) this.squash = Math.min(1, -this.speed / 40);
       this.up = 0;

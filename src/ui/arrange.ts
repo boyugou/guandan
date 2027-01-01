@@ -169,12 +169,12 @@ export function layRows(cols: Column[], o: { room: number; most: number; least: 
   return { parts, step: Math.min(...steps), rows: rows.length, tall: 1 };
 }
 
-/** No more than this many stand one above the other; more take a second place beside it. */
-export const TALL = 5;
+/** No more than this many stand one above the other; more take a second place beside it. Of a combination one more, for that is five cards as a rule. */
+export const TALL = 4;
 const stacks = (c: Column) => {
   const [p, q, r, s] = c.ids.map((id) => id >> 3);
   // three pairs are three places, and two triples two
-  const each = c.ids.length === 6 && p === q && r === s && q !== r ? 2 : Math.ceil(c.ids.length / Math.ceil(c.ids.length / TALL));
+  const each = c.ids.length === 6 && p === q && r === s && q !== r ? 2 : Math.ceil(c.ids.length / Math.ceil(c.ids.length / (TALL + +c.whole)));
   return Array.from({ length: Math.ceil(c.ids.length / each) }, (_, i) => c.ids.slice(i * each, (i + 1) * each));
 };
 export const tallest = (cols: Column[]) => Math.max(1, ...cols.flatMap((c) => stacks(c).map((s) => s.length)));

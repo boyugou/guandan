@@ -57,8 +57,10 @@ function smallOne(m, a) {
     + line('M166 372L172 344', m, 15) + line('M166 372L172 344', P, 6) + fingers(163, 378, m, 20) + fingers(322, 290, m, 10)
 }
 
+/** Without the corners. */
+export const figure = (big) => (big ? bigOne(RED, INK) : smallOne(INK, RED))
 export function joker(big) {
   const c = big ? RED : INK
   const s = WORDS ? down(WORDS.joker, 13, 20, 56, 190, c, 26) : text('smiley', big ? '大' : '小', 13, 18, 60, 78, c, 36) + text('smiley', '王', 13, 106, 60, 74, c, 36)
-  return (big ? bigOne : smallOne)(c, big ? INK : RED) + s + `<g transform="rotate(180 192 278)">${s}</g>`
+  return figure(big) + s + `<g transform="rotate(180 192 278)">${s}</g>`
 }
