@@ -7,6 +7,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
 import { enliven, type Life } from './life';
+import { pack } from './pack';
 import { leaves, painted, shaded, sunFrom } from './light';
 
 const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
@@ -68,7 +69,7 @@ function free(root: THREE.Object3D) {
  */
 function smaller(renderer: THREE.WebGLRenderer, map: THREE.Texture, widest: number): THREE.Texture {
   const { width, height } = map.image as ImageBitmap;
-  if (width <= widest) return map;
+  if (width <= widest || (map as THREE.CompressedTexture).isCompressedTexture) return map;
   const to = new THREE.WebGLRenderTarget(widest, Math.round((height * widest) / width), {
     colorSpace: map.colorSpace as THREE.ColorSpace, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: map.anisotropy, wrapS: map.wrapS, wrapT: map.wrapT,
   });
@@ -193,7 +194,15 @@ export class World {
     if (!compares(renderer)) renderer.shadowMap.type = THREE.BasicShadowMap;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(shadows);
+    // as three.js would make it, but the colours that nobody reads take one byte instead of four
+    const depth = new THREE.DepthTexture(shadows, shadows, THREE.UnsignedIntType);
+    const soft = renderer.shadowMap.type === THREE.PCFShadowMap;
+    depth.compareFunction = soft ? THREE.LessEqualCompare : null;
+    depth.minFilter = depth.magFilter = soft ? THREE.LinearFilter : THREE.NearestFilter;
+    this.sun.shadow.map = new THREE.WebGLRenderTarget(shadows, shadows, { format: THREE.RedFormat, depthTexture: depth });
     Object.assign(this.sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 180 });
+    // three.js does this only for a map of its own making
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.radius = 3.2;
@@ -216,10 +225,12 @@ export class World {
       if (this.place === place) this.place = this.shown;
       throw e;
     });
+    if (model && this.place === place) await this.pack(model.scene);
+    const shade = gobo && this.place === place ? await pack(this.renderer, gobo) : gobo;
     // somebody has chosen yet another one meanwhile
     if (this.place !== place) {
       if (model) free(model.scene);
-      for (const t of [env, gobo]) t?.dispose();
+      for (const t of [env, shade]) t?.dispose();
       return;
     }
     this.shown = place;
@@ -265,10 +276,10 @@ export class World {
     } else if (!scene.environment) scene.environment = plainSky(this.renderer);
     scene.environmentIntensity = n.env ?? 1;
     this.sky.intensity = env ? 0 : 0.5;
-    if (gobo) {
-      gobo.wrapS = gobo.wrapT = THREE.RepeatWrapping;
+    if (shade) {
+      shade.wrapS = shade.wrapT = THREE.RepeatWrapping;
       leaves.uLeaves.value?.dispose();
-      leaves.uLeaves.value = gobo;
+      leaves.uLeaves.value = shade;
     }
     leaves.uWind.value.set(1 / 100, n.leaves ?? 0.62, 0);
     const d = new THREE.Vector3(...n.sun.direction).normalize();
@@ -278,6 +289,21 @@ export class World {
     this.sun.intensity = n.sun.intensity;
     this.exposure = (n.exposure ?? 1) * 1.14;
     this.tone = ({ AgX: THREE.AgXToneMapping, ACESFilmic: THREE.ACESFilmicToneMapping, none: THREE.NoToneMapping } as Record<string, THREE.ToneMapping>)[n.toneMapping ?? ''] ?? THREE.NeutralToneMapping;
+  }
+
+  /** All pictures of a place, before the one that is seen is given up. */
+  private async pack(model: THREE.Object3D) {
+    const wear = new Map<THREE.Texture, { m: THREE.MeshStandardMaterial; at: 'map' | 'emissiveMap'; widest: number }[]>();
+    model.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      // the strips of country that go by behind a window are long and low
+      if (m) for (const at of ['map', 'emissiveMap'] as const) if (m[at]) wear.set(m[at], [...(wear.get(m[at]) ?? []), { m, at, widest: o.name.startsWith('layer-') ? Infinity : this.widest }]);
+    });
+    // one after the other: each needs four times its room while it is packed
+    for (const [map, all] of wear) {
+      const packed = await pack(this.renderer, map, { widest: all[0].widest });
+      for (const { m, at } of all) m[at] = packed;
+    }
   }
 
   /** A few seeds that lie loose, so that something jumps when the table shakes. */

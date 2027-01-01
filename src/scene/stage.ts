@@ -16,6 +16,7 @@ import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Lamp } from './lamp';
 import { leaves } from './light';
+import { press } from './pack';
 import { HOP, Path } from './path';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
@@ -153,6 +154,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    press(this.renderer);
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
@@ -165,7 +167,7 @@ export class Stage {
       if (next === now) return;
       now = next;
       for (const d of Object.values(this.discs)) d.say(d.word);
-      void faces(this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+      void faces(this.renderer, this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
     });
     this.gone.signal.addEventListener('abort', follow);
   }
@@ -175,7 +177,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
+    const [picture, workshop] = await Promise.all([faces(s.renderer, s.sheet(), lang.peek(), jokers.peek()), Workshop.open(s.renderer, looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {
