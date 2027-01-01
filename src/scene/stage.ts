@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
-import { lang } from '../lang';
+import { computed } from '@preact/signals';
+import { jokers, lang } from '../lang';
 import type { Scene } from '../table/protocol';
 import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
@@ -120,12 +121,13 @@ export class Stage {
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
     // in another language other words are carved
-    let now = lang.peek();
-    const follow = lang.subscribe((next) => {
+    const words = computed(() => `${lang.value} ${jokers.value}`);
+    let now = words.peek();
+    const follow = words.subscribe((next) => {
       if (next === now) return;
       now = next;
       for (const d of Object.values(this.discs)) d.say(d.word);
-      void faces(this.sheet(), next).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+      void faces(this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
     });
     this.gone.signal.addEventListener('abort', follow);
   }
@@ -134,7 +136,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek()), loadEggs(), s.world.enter(place, s.scene)]);
+    const [picture, eggs] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), loadEggs(), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {

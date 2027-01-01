@@ -2,7 +2,7 @@
 
 import { effect, signal } from '@preact/signals';
 import { Engine, Phase, RULES, type Seat } from '../engine/engine';
-import { lang, LANGS, t, wanted, type Lang } from '../lang';
+import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
@@ -28,6 +28,8 @@ export interface Prefs {
   /** How long the robots take, 1 is as usual. */
   tempo: number;
   lang: Lang;
+  /** What is printed on the jokers; null: as the language. */
+  jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
 }
@@ -57,6 +59,7 @@ if (!NAMES[prefs.peek().face]) prefs.value = { ...prefs.peek(), face: 0 };
 effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
+  jokers.value = prefs.value.jokers ?? lang.value;
   document.documentElement.lang = LANGS[lang.value].html;
   document.title = t('掼蛋');
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));

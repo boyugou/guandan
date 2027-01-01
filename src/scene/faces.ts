@@ -70,7 +70,7 @@ function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
 const WORDED = [52, 53, ...Array.from({ length: 21 }, (_, i) => 55 + i)];
 
 /** The faces with the words of another language laid over the Chinese ones. Without a picture of its own it keeps those. */
-async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang) {
+async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, which: (cell: number) => boolean) {
   const url = picture(`words-${lang}`);
   if (!url) return image;
   const words = new Image();
@@ -82,11 +82,11 @@ async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang) {
   g.drawImage(image, 0, 0);
   const [w, h] = [words.width / 8, words.height / 3];
   const [W, H] = [c.width / COLS, c.height / ROWS];
-  WORDED.forEach((cell, i) => g.drawImage(words, (i % 8) * w, Math.floor(i / 8) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
+  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 8) * w, Math.floor(i / 8) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
   return c;
 }
 
-export async function faces(size: number, lang: Lang): Promise<THREE.Texture> {
+export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THREE.Texture> {
   arrive('stage');
   const url = picture('faces');
   let image: HTMLCanvasElement | HTMLImageElement;
@@ -100,7 +100,9 @@ export async function faces(size: number, lang: Lang): Promise<THREE.Texture> {
     image = draw();
   }
   // no connection: then the Chinese faces do
-  image = await worded(shrink(image, size), lang).catch(() => shrink(image, size));
+  const plain = shrink(image, size);
+  const joker = (cell: number) => cell === 52 || cell === 53;
+  image = await worded(plain, lang, (c) => !joker(c)).then((i) => worded(i, jokers, joker)).catch(() => plain);
   const t = new THREE.Texture(image);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
