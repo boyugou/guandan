@@ -132,7 +132,7 @@ export const en: Words = {
   '还没有。自己和机器人打完一副，就会记在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
   '残局': 'Endgames', '四家的牌都摊开，只有一手走得通。另外三家不会出错。': 'All hands lie open, and only one play works. The other three make no mistakes.',
   '先试试手': 'Warming up', '要想两步': 'Think ahead', '得算清楚': 'Work it out',
-  '他们升 {n} 级': 'they go up {n}', '你{mine}，对家{partner}': 'You {mine}, partner {partner}', '{mine}，对家{partner}': '{mine}, partner {partner}',
+  '他们升 {n} 级': 'they go up {n}', '你{mine}，对家{partner}': 'You: {mine}, partner: {partner}', '{mine}，对家{partner}': '{mine}, partner: {partner}',
   '{n} 处可以更好': { one: '{n} play could be better', other: '{n} plays could be better' }, '没有明显的失误': 'no clear mistakes',
   '退一手': 'Take back', '回到牌局': 'Back to the match', '回去接着看': 'Back to the look-back',
   '这时各家的牌': 'All hands at this moment', '亮出各家的牌': 'Show all hands', '{n} 张': { one: '{n} card', other: '{n} cards' }, '出完了': 'Out',
