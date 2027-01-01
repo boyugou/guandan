@@ -28,7 +28,7 @@ const rows = [
   [`${places.size} other places, each fetched when chosen: the largest, ${largest[0]}`, sum(largest[1]), 7_000],
   ['all of them, as in the apps', sum(asked), 48_000],
   // Every picture, sound and voice is in it.
-  ...(existsSync(single) ? [['single file', statSync(single).size, 90_000]] : []),
+  ...(existsSync(single) ? [['single file', statSync(single).size, 50_000]] : []),
 ];
 let over = false;
 for (const [name, bytes, limit] of rows) {
