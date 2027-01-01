@@ -166,6 +166,7 @@ export class Table {
     const seat = this.seatOf(p);
     if (seat !== null) {
       this.chairs[seat].person = null;
+      this.ready.delete(seat);
       this.sat.set(p.key, { seat, place: p.place });
       // the oldest is forgotten first
       if (this.sat.size > 24) this.sat.delete(this.sat.keys().next().value!);
@@ -274,7 +275,8 @@ export class Table {
   swap(a: Seat, b: Seat) {
     if (!this.mayMove()) return;
     [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
-    this.ready.clear();
+    // it is people who are ready, not seats
+    this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
     this.onroom();
     this.tell();
   }

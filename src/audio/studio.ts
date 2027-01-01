@@ -59,7 +59,7 @@ export function room(rate: number): AudioBuffer {
 }
 
 const noises = new Map<number, AudioBuffer>();
-function noise(rate: number): AudioBuffer {
+export function noise(rate: number): AudioBuffer {
   let b = noises.get(rate);
   if (!b) {
     const r = dice(11);
