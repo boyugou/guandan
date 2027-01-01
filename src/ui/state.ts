@@ -108,7 +108,7 @@ export const callRobots = () => void robots.call();
 // ---- where we are ----
 
 /** At home, at a table of one's own, or at somebody else's. */
-export interface Session { link: Link; table: Table | null; door: Door | null }
+export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay }
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
@@ -240,7 +240,8 @@ export function join() {
     const who = { ...me(), name: prefs.value.name || GUEST };
     tab.set(mark);
     const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    session.value = { link: far(new WebWay(mark, named), who), table: null, door: null };
+    const way = new WebWay(mark, named);
+    session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }
   const ws = new URL('ws', location.href.split('#')[0]);

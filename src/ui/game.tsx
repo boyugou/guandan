@@ -9,6 +9,7 @@ import { blast, bubble, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { RoomSheet } from './invite';
+import { Ear, MicButton, speaks } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
 import { around, FACES, fullName, isBomb, nameOf, PHRASES, PLACES, RANKS, team } from './words';
@@ -67,7 +68,7 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
   const tag = who.kind === 'person' ? tagOf(who) : null;
   const said = bubbles.value[seat];
   return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'}`}>
+    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''}`}>
       <div class="portrait">
         <Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} />
         {place >= 0 && <span class={`place p${place}`}>{PLACES[place]}</span>}
@@ -81,6 +82,7 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
         <b class="name">{who.name}</b>
         {active && <Clock scene={scene} />}
         {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
+        {at !== 0 && <Ear seat={seat} name={who.name} />}
       </div>
       {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''}`}>{said.text}</span>}
     </div>
@@ -413,6 +415,7 @@ export function Table({ scene }: { scene: Scene }) {
       <Levels look={look} />
       {prefs.value.counter && !over && <Counter look={look} />}
       <nav class="tools">
+        <MicButton />
         <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
         <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />

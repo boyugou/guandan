@@ -101,3 +101,17 @@ export function parseTell(text: string): Tell | null {
       return null;
   }
 }
+
+/** About voices: from a guest whether their microphone is open, from the table whose voice comes on which line. */
+export type VoiceNote = { on: boolean } | { who: [number, boolean][] };
+export function parseVoice(text: string): VoiceNote | null {
+  if (text.length > 500) return null;
+  try {
+    const v: unknown = JSON.parse(text);
+    if (!some(v)) return null;
+    if (typeof v.on === 'boolean') return { on: v.on };
+    return list(v.who, 3, (x) => Array.isArray(x) && x.length === 2 && seat(x[0]) && typeof x[1] === 'boolean') ? { who: v.who as [number, boolean][] } : null;
+  } catch {
+    return null;
+  }
+}

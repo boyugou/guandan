@@ -172,13 +172,14 @@ export class Door {
     if (event === 'open') {
       const table = this.table();
       if (!table) return lan.drop(id);
-      const guest = { say: (_: Ask | null) => {}, seat: null as number | null };
+      const guest = { say: (_: Ask | null) => {}, seat: null as number | null, host: -1 };
       guests.set(id, guest);
       guest.say = table.enter((t) => {
         lan.send(id, JSON.stringify(t));
         const seat = t.at === 'scene' ? t.scene.me : t.at === 'no' && t.why === 'closed' ? null : guest.seat;
-        if (seat === guest.seat) return;
-        guest.seat = seat;
+        const host = t.at === 'scene' ? t.scene.seats.findIndex((s) => s.kind === 'person' && s.host) : guest.host;
+        if (seat === guest.seat && host === guest.host) return;
+        Object.assign(guest, { seat, host });
         this.onseats();
       });
     } else if (event === 'gone') {

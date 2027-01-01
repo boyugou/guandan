@@ -1,6 +1,6 @@
 // The table as a real place: the page only writes beside the things that the stage shows.
 
-import { signal, useSignal } from '@preact/signals';
+import { effect, signal, useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
@@ -9,6 +9,7 @@ import type { Places, Stage } from '../scene/stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { bubbles } from './fx';
+import { Ear, MicButton, talking } from './voice';
 import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
@@ -18,6 +19,10 @@ import { around, fullName, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
+// the egg of whoever speaks moves
+effect(() => {
+  if (live.value) live.value.speaking = talking.value;
+});
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
@@ -163,6 +168,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
       <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
       <nav class="tools">
+        <MicButton />
         <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />
         <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
@@ -186,7 +192,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
               <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
-                {tag && <small>{tag}</small>}
+                {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
               </span>
             )}
