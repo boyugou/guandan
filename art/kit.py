@@ -484,7 +484,11 @@ def lathe(name, profile, mat, steps=6, turns=128, sharp=False, parent=None, wobb
                 faces.append((a[i], a[j], b[0]))
             else:
                 faces.append((a[i], a[j], b[j], b[i]))
-    return outward(mesh(name, verts, faces, mat, uvs, parent=parent))
+    ob = outward(mesh(name, verts, faces, mat, uvs, parent=parent))
+    # an open form with a rolled lip can come out inside out, which only a bake shows
+    if sum(p.area * (p.normal.x * p.center.x + p.normal.y * p.center.y) for p in ob.data.polygons) < 0:
+        ob.data.flip_normals()
+    return ob
 
 
 def tube(name, points, radius, mat, steps=10, sides=16, flat=1.0, parent=None, ends=True):
