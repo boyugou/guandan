@@ -15,7 +15,11 @@ effect(() => {
   const s = session.value;
   const web = s?.door?.web.value;
   if (!s || !canTalk() || !(s.way || web)) return;
-  const name = (seat: number) => s.link.scene.value?.seats[seat].name ?? '';
+  // not by their names: those change with the language, and when somebody of the same name comes
+  const name = (seat: number) => {
+    const who = s.link.scene.value?.seats[seat];
+    return who?.kind === 'person' ? who.id : '';
+  };
   // what it reads while it is made is no reason to make it anew
   const v = untracked(() => (s.way ? asGuest(s.way, name) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name)));
   voice.value = v;
