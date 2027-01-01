@@ -8,10 +8,11 @@
 |---|---|---|
 | 规则，对照另写的一份实现 | `cargo test --release --manifest-path engine/Cargo.toml --test reference -- --nocapture` | 随机打 200,247 副，25,784 场，72 种规则组合都有；能出的牌和结算没有一处不同；2,802 万手不合规的牌全被拒绝 |
 | 引擎其他测试 | `npm run test:engine` | 31 项和上面的 4 项，全过 |
-| 牌桌、联机服务、声音、字体 | `npm test` | 35 项全过 |
+| 牌桌、联机服务、声音、字体 | `npm test` | 42 项全过 |
 | 一个人从 2 打到过 A，中途重新打开页面 | `node tests/browser/match.mjs 地址` | Chromium 12 副，WebKit 8 副，都打完了，页面没有报错 |
 | 手牌点不点得准，划选，木饼 | `node tests/browser/touch.mjs 地址` | 568 × 320、667 × 375、844 × 390、1180 × 820、1440 × 900：27 张每张都点中；每张最少露出 22.9 像素；每秒 60 帧。Chromium 和 WebKit 都过 |
 | 每个面板都在屏幕里 | `node tests/browser/panels.mjs 地址` | 上面五种，加 956 × 440 和竖着的 390 × 844，都过。Chromium 和 WebKit 都过 |
+| 审查里找到过的毛病不再出现 | `node tests/browser/again.mjs 地址` | 离开时不留旧牌、换画面不丢牌、时限看得见、两根手指、显卡被系统收走后重建、手机上颜色不变等。Chromium 和 WebKit 都过 |
 | 一到四个人的房间 | `node tests/browser/room.mjs 构建的目录` | 59 项全过：换座位、断线、机器人代打、重连、乱发消息；客人收到的每条消息都和真牌比对过，没有泄露 |
 | 机器人强弱，同一副牌换边，每组 2000 副 | `cargo run --release --bin arena -- …`，见 [ai.md](ai.md) | 熟手对新手 71.08% ± 1.16，高手对熟手 64.45% ± 1.16，大师对高手 52.83% ± 1.06；大师对规则机器人 93.97% ± 0.72（95% 置信区间） |
 | 大师一步多久 | `node scripts/bench-think.mjs 2 1400 4 webkit` | 在 M5 Max 上，WebKit 中位 4 毫秒，最长 1.47 秒 |

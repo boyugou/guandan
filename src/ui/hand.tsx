@@ -7,6 +7,7 @@ import type { Card } from '../engine/engine';
 import { Face, nameOfCard } from './card';
 import { engine, prefer, prefs } from './state';
 import { stage } from './stage';
+import { RANKS } from './words';
 
 /** A card of the two decks: type × 2, and one more for the second of a kind. */
 type Id = number;
@@ -52,11 +53,11 @@ const order = computed(() => {
 });
 
 export const columns = computed<Column[]>(() => {
-  const mine = own.value.map((g) => ({ ids: g, own: true, whole: true }));
   const held = new Set(own.value.flat());
   const rest = ids.value.filter((id) => !held.has(id));
   const strength = order.value;
   const bySuit = (a: Id, b: Id) => strength[cardOf(b)] - strength[cardOf(a)] || (cardOf(a) & 3) - (cardOf(b) & 3) || a - b;
+  const mine = own.value.map((g) => ({ ids: [...g].sort(bySuit), own: true, whole: true }));
   if (prefs.value.arrange === 'type') {
     const pool = [...rest];
     const groups = engine.sort(rest.map(cardOf), levelNow.value).map((m) => ({
@@ -90,8 +91,8 @@ export function group() {
   clear();
   play('sort');
 }
+/** What the player has put together stays together. */
 export function resort() {
-  own.value = [];
   prefer({ arrange: prefs.peek().arrange === 'rank' ? 'type' : 'rank' });
   play('sort');
 }
@@ -127,11 +128,23 @@ export function touch(id: Id, one: boolean) {
   play(next.has(id) ? 'pick' : 'drop');
 }
 /** A finger went over several. */
-export function sweepOver(ids: Id[], on: boolean) {
+export function sweepOver(over: Id[], on: boolean) {
   const next = new Set(chosen.peek());
-  for (const id of ids) if (on) next.add(id); else next.delete(id);
+  // the clock may have played some of them meanwhile
+  for (const id of over.filter((id) => ids.peek().includes(id))) if (on) next.add(id); else next.delete(id);
   chosen.value = next;
   play(on ? 'pick' : 'drop');
+}
+
+/** A key with a rank on it chooses the next card of this rank, and after the last one none. */
+export function byRank(key: string, one: boolean): boolean {
+  const rank = RANKS.indexOf(key === '0' || key === '1' ? '10' : key.toUpperCase());
+  if (rank < 0) return false;
+  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank);
+  const next = all.find((id) => !chosen.peek().has(id));
+  if (next !== undefined) one ? touch(next, one) : sweepOver([next], true);
+  else if (all.length) sweepOver(all, false);
+  return true;
 }
 
 export function Hand({ give, level, width, dealt }: { give?: Card[]; level: number; width: number; dealt: boolean }) {
@@ -171,7 +184,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
       sweep.current = null;
       swept.value = new Set();
       if (!s || e.type === 'pointercancel') return;
-      if (s.ids.size === 1) return tapRef.current([...s.ids][0]);
+      if (s.ids.size === 1 || oneRef.current) return tapRef.current([...s.ids][0]);
       sweepOver([...s.ids], s.on);
     };
     addEventListener('pointermove', move);
@@ -185,6 +198,8 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
   }, []);
   const tapRef = useRef(tap);
   tapRef.current = tap;
+  const oneRef = useRef(false);
+  oneRef.current = !!give;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -198,7 +213,10 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
         e.preventDefault();
         const g = all[c].ids;
         return tapRef.current(g[g.length - 1 - Math.min(r, g.length - 1)]);
-      } else return;
+      } else {
+        if (byRank(e.key, oneRef.current)) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       c = Math.max(0, c);
       cursor.value = [c, Math.max(0, Math.min((all[c]?.ids.length ?? 1) - 1, r))];

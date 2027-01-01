@@ -9,7 +9,7 @@ import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measu
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { RoomSheet } from './room';
 import { engine, prefer, prefs, session, sheet } from './state';
-import { stage } from './stage';
+import { insets, stage } from './stage';
 import { around, FACES, fullName, isBomb, nameOf, PHRASES, PLACES, RANKS, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
@@ -27,6 +27,35 @@ const Cards = ({ cards, level, class: more = '' }: { cards: Card[]; level: numbe
   </div>
 );
 
+/** When each scene came: what is left of the time is told from then on. */
+const came = new WeakMap<Scene, number>();
+/** The time for this turn, running out. For one's own there is a tick in each of the last five seconds. */
+export function Clock({ scene, mine, style }: { scene: Scene; mine?: boolean; style?: Record<string, string> }) {
+  const run = useRef<{ scene: Scene; turn: number; end: number; clock: number; delay: number; n: number } | null>(null);
+  const late = useSignal(false);
+  if (!came.has(scene)) came.set(scene, performance.now());
+  const { clock } = scene.settings;
+  if (scene.left !== null && run.current?.scene !== scene) {
+    const end = came.get(scene)! + scene.left;
+    const old = run.current;
+    // the table may be sent again in the middle of a turn: then it runs on
+    if (old && old.turn === scene.turn && old.clock === clock && Math.abs(old.end - end) < 1500) old.scene = scene;
+    else run.current = { scene, turn: scene.turn, end, clock, delay: Math.min(0, (end - performance.now()) / 1000 - clock), n: (old?.n ?? 0) + 1 };
+  }
+  const r = run.current;
+  useEffect(() => {
+    late.value = false;
+    if (!mine || !r) return;
+    const timers = [5, 4, 3, 2, 1].map((s) => {
+      const ms = r.end - performance.now() - s * 1000;
+      return ms > 0 ? setTimeout(() => ((late.value = true), play('tick')), ms) : undefined;
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [r?.n, mine]);
+  if (scene.left === null || !r) return null;
+  return <i key={r.n} class={mine ? `my-clock ${late.value ? 'late' : ''}` : 'clock'} style={{ ...style, animationDuration: `${clock}s`, animationDelay: `${r.delay}s` }} />;
+}
+
 function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat }) {
   const who = scene.seats[seat];
   const at = around(seat, look.me);
@@ -35,7 +64,6 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
   const active = playing && look.current === seat;
   const left = look.left[seat];
   const tag = who.kind === 'person' ? tagOf(who) : null;
-  const { clock } = scene.settings;
   const said = bubbles.value[seat];
   return (
     <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'}`}>
@@ -50,7 +78,7 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
       </div>
       <div class="about">
         <b class="name">{who.name}</b>
-        {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${clock}s`, animationDelay: `${scene.left / 1000 - clock}s` }} />}
+        {active && <Clock scene={scene} />}
         {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
       </div>
       {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''}`}>{said.text}</span>}
@@ -258,7 +286,6 @@ export function useTurn(scene: Scene) {
     if (before.current?.turn !== scene.turn) asking.value = null;
     before.current = scene;
   }, [scene]);
-  useEffect(() => () => forget(), []);
 
   const say = (text: string) => {
     note.value = text;
@@ -275,6 +302,9 @@ export function useTurn(scene: Scene) {
     if (giving) return cards.length === 1 && look.give!.includes(cards[0]) ? [{ kind: Kind.Tribute, key: 0, cards }] : [];
     return engine.read(cards, look.level, look.last);
   }, [cards, scene, acting]);
+
+  // other cards are chosen: what was asked about the old ones is off
+  useEffect(() => chosenCards.subscribe(() => (asking.value = null)), []);
 
   const send = (move: Move) => {
     sent.value = scene.turn;
@@ -345,12 +375,13 @@ export function useTurn(scene: Scene) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
+      const k = e.key.toLowerCase();
       if (e.key === 'Enter') act.current.playChosen();
-      else if (e.key === 'p' || e.key === 'Backspace') act.current.pass();
-      else if (e.key === 'h') act.current.hint();
+      else if (k === 'p' || e.key === 'Backspace') act.current.pass();
+      else if (k === 'h') act.current.hint();
       else if (e.key === 'Escape') clear();
-      else if (e.key === 's') resort();
-      else if (e.key === 'g') group();
+      else if (k === 's') resort();
+      else if (k === 'g') group();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -365,7 +396,9 @@ export function Table({ scene }: { scene: Scene }) {
   const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const seats = [0, 1, 2, 3].map((i) => ((look.me + i) % 4) as Seat);
-  const width = stage.value.w - 24;
+  // the next round has nothing to look back at yet
+  useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
+  const width = stage.value.w - 24 - insets.value / 2;
   const tallest = Math.max(1, ...columns.value.map((c) => c.ids.length));
   const m = measure(width, stage.value.h, prefs.value.big, columns.value.length, tallest);
   const partner = seats[2];
@@ -387,6 +420,7 @@ export function Table({ scene }: { scene: Scene }) {
       {look.relay && look.last === null && !over && <p class="relay" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name} 接风`}</p>}
 
       <div class="bottom">
+        {acting && <Clock scene={scene} mine />}
         <div class="acts">
           <div class="sorting">
             <Button kind="quiet" onClick={resort} aria-label="换一种理牌"><Icon name="sort" />{prefs.value.arrange === 'rank' ? '按牌型理' : '按点数理'}</Button>

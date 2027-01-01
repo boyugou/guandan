@@ -1,0 +1,199 @@
+// What a review found wrong once must not come back: node tests/browser/again.mjs [address]
+import { act, browser, done, errors, open, play, ready } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5199/';
+const shots = process.env.SHOTS;
+const b = await browser();
+const press = (page, text) => page.evaluate((text) => {
+  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text));
+  if (!el) throw new Error(`no button ${text}`);
+  el.click();
+}, text);
+const stage = (page, f, x) => page.evaluate(`(${f})(document.querySelector('canvas.world').stage, ${JSON.stringify(x ?? null)})`);
+const held = (page) => page.locator('.hand .card').count();
+const must = (ok, what) => {
+  if (!ok) throw new Error(what);
+  console.log(`  ok  ${what}`);
+};
+const shoot = (page, name) => shots && page.screenshot({ path: `${shots}/again-${name}.png` });
+const table = async (options = {}, { clock = 0 } = {}) => {
+  const page = await open(b, url, options);
+  await press(page, '挑对手');
+  await page.waitForSelector('.begin');
+  if (clock) await page.evaluate(() => document.querySelector('.gist').click()), await press(page, `${clock} 秒`), await page.evaluate(() => document.querySelector('.shade .icon-button').click());
+  await page.evaluate(() => document.querySelector('.begin').click());
+  await page.waitForSelector('.hand .card');
+  return page;
+};
+const mine = async (page, buttons = ['出牌']) => {
+  for (let i = 0; i < 600; i++) {
+    if (await page.evaluate((words) => words.every((w) => [...document.querySelectorAll('.playing button')].some((x) => x.textContent.trim() === w)), buttons)) return;
+    await page.evaluate(() => [...document.querySelectorAll('.playing button')].find((x) => x.textContent.trim() === '要不起')?.click());
+    await page.waitForTimeout(50);
+  }
+  throw new Error('never at turn');
+};
+const close = (page) => page.context().close();
+
+{
+  const page = await table();
+  await mine(page);
+  await press(page, '菜单');
+  await press(page, '离开，下回接着打');
+  await page.waitForSelector('.front');
+  await page.waitForTimeout(900);
+  must((await stage(page, (s) => s.hand.size + s.columns.length)) === 0, 'no hand is left over on the front page');
+  await shoot(page, 'home');
+  must(await page.evaluate(() => !!localStorage.getItem('guandan.table')), 'the match is put away');
+  await press(page, '挑对手');
+  await page.waitForSelector('.begin');
+  await press(page, '离开');
+  await page.waitForSelector('.front');
+  must(await page.evaluate(() => !!localStorage.getItem('guandan.table')), 'looking at the seats keeps it');
+  await press(page, '接着上回打');
+  await page.waitForSelector('.hand .card');
+  await close(page);
+}
+{
+  // another round for another rank: the wild cards are the right ones
+  const page = await table();
+  const faces = await stage(page, (s) => {
+    const cells = (level) => (s.setHand([{ ids: [2, 34, 33, 9], own: false, whole: false }], new Set(), level), [...s.hand].map(([id, c]) => `${id}:${c.cell}`).sort().join());
+    return [cells(4), cells(0), cells(4)];
+  });
+  must(faces[0] === faces[2] && faces[0] !== faces[1], 'wild cards change with the rank');
+  await close(page);
+}
+{
+  const page = await table();
+  await mine(page);
+  const n = await held(page);
+  await press(page, '菜单');
+  await press(page, '简洁');
+  await page.waitForSelector('main.table');
+  await page.waitForTimeout(300);
+  must((await held(page)) === n, 'the hand is there after a change of the picture');
+  await page.evaluate(() => document.querySelector('.shade .icon-button').click());
+  await page.evaluate(() => document.activeElement?.blur());
+  const rank = await page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => Number(c.dataset.id) >> 3).find((r) => r >= 0 && r < 6));
+  await page.keyboard.press(String(rank + 2));
+  must((await page.locator('.hand .card.chosen').count()) === 1, 'keys with ranks work in the plain picture');
+  await page.keyboard.press('Escape');
+  await page.click('[aria-label="记牌器"]');
+  await shoot(page, 'flat-counter');
+  await page.keyboard.press('H');
+  await page.waitForTimeout(400);
+  must((await page.locator('.hand .card.chosen').count()) > 0 || (await page.locator('.note').count()) > 0, 'keys work after a click on an icon, also in capitals');
+  await page.click('[aria-label="说句话"]');
+  const r = await page.locator('.talk').boundingBox();
+  must(r.y >= 0 && r.y + r.height <= 390, 'the phrases are on the screen in the plain picture');
+  await shoot(page, 'flat-talk');
+  await close(page);
+}
+for (const flat of [false, true]) {
+  const page = await table({ prefs: { flat }, reducedMotion: 'reduce' }, { clock: 60 });
+  await mine(page);
+  await page.waitForTimeout(600);
+  const share = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.my-clock')).transform).a);
+  must(share > 0.5 && share < 1, `the time is seen${flat ? ' in the plain picture' : ''}, also with reduced motion: ${share.toFixed(2)}`);
+  await press(page, '说句话');
+  await page.evaluate(() => document.querySelector('.phrases button').click());
+  await page.waitForTimeout(300);
+  must(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.says, .bubble')).opacity) === 1), 'and what is said');
+  await shoot(page, `reduced-${flat}`);
+  // the table is sent again in the same turn
+  const old = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);
+  await press(page, '菜单');
+  await press(page, '规矩和时限');
+  await press(page, '60 秒');
+  await page.waitForTimeout(200);
+  const now = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);
+  const delay = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].effect.getTiming().delay);
+  must(now - old < 3000 && delay > -1000, 'the clock does not jump');
+  await close(page);
+}
+{
+  const page = await table();
+  await mine(page);
+  // two thumbs: one rests on a card, the other presses a disc
+  await page.waitForFunction(() => !document.querySelector('canvas.world').stage.dealing);
+  await page.waitForTimeout(600);
+  const got = await stage(page, (s) => {
+    const [id] = s.hand.keys();
+    const [x, y] = s.cardOn(id);
+    const d = s.discs.hint.seen;
+    const fire = (t, type, x, y, pointerId) => t.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId, pointerType: 'touch', bubbles: true }));
+    let pressed = null;
+    const was = s.touches.disc;
+    s.touches.disc = (q) => (pressed = q);
+    fire(s.canvas, 'pointerdown', x, y, 11);
+    fire(s.canvas, 'pointerdown', d.x, d.y, 12);
+    fire(window, 'pointerup', d.x, d.y, 12);
+    fire(window, 'pointerup', x, y, 11);
+    s.touches.disc = was;
+    return pressed;
+  });
+  must(got === 'hint', 'a second finger can press a disc');
+  must((await page.locator('.unseen .card.chosen').count()) === 1, 'and the first one still chooses its card');
+
+  // half the frames, as a phone that saves power draws them: all pixels stay
+  const sharp = (gone, n) => stage(page, (s, [gone, n]) => {
+    for (let i = 0; i < n; i++) (s.clock += gone), s.pace(gone);
+    return s.sharp;
+  }, [gone, n]);
+  must((await sharp(0.0333, 400)) === 1, 'the picture stays sharp at 30 frames a second');
+  const slow = await stage(page, (s) => {
+    s.retry.down = 0;
+    // a slow chip: fewer pixels make it faster
+    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.sharp ** 2; (s.clock += gone), s.pace(gone); }
+    return s.sharp;
+  });
+  must(slow < 1, `fewer pixels where that helps: ${slow.toFixed(2)}`);
+  for (let i = 0; i < 3; i++) await sharp(0.0167, 2500);
+  must((await sharp(0.0167, 2500)) === 1, 'and all of them again later');
+
+  // the system takes the graphics chip away
+  await stage(page, (s) => s.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => document.querySelector('canvas.world') && document.querySelector('main.live .hand .card'), null, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  must((await page.locator('canvas.world').count()) === 1 && (await stage(page, (s) => s.hand.size)) > 20, 'a lost picture is built again');
+  await shoot(page, 'restored');
+  for (let i = errors.length; i--; ) if (/context/i.test(errors[i])) errors.splice(i, 1);
+  await play(page, { until: (did) => (did.play ?? 0) + (did.pass ?? 0) > 3 });
+  await close(page);
+}
+{
+  // a phone keeps smaller pictures of the place, and they look like the large ones
+  const looks = [];
+  for (const [width, height] of [[852, 393], [1180, 820]]) {
+    const page = await open(b, url, { viewport: { width, height } });
+    for (const place of ['yard', 'lamp', 'feast', 'lake']) {
+      await stage(page, (s, place) => ((s.still = true), s.enter(place)), place);
+      await page.waitForTimeout(500);
+      // the middle of the lower edge of the table, without what stands on it
+      const png = (await page.screenshot({ clip: { x: width * 0.05, y: height - 12, width: width * 0.2, height: 10 } })).toString('base64');
+      looks.push(await page.evaluate(async (png) => {
+        const i = new Image();
+        i.src = `data:image/png;base64,${png}`;
+        await i.decode();
+        const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(i, 0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      }, png));
+    }
+    await close(page);
+  }
+  const hue = ([r, g, b]) => [r - g, g - b].map((x) => x / Math.max(r, g, b, 1));
+  const far = looks.slice(0, 4).map((c, i) => Math.max(...hue(c).map((x, k) => Math.abs(x - hue(looks[i + 4])[k]))));
+  must(Math.max(...far) < 0.16, `the places have the same colours on a phone: ${looks.map((c) => c.join(' ')).join(', ')}`);
+}
+{
+  const page = await open(b, url, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await press(page, '设置');
+  must((await page.evaluate(() => getComputedStyle(document.querySelector('.sheet .body')).touchAction)) === 'pan-x', 'panels scroll on a phone held upright');
+  await close(page);
+}
+done('what was wrong once');
+await b.close();

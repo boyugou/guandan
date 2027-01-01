@@ -54,16 +54,14 @@ function draw(): HTMLCanvasElement {
   return c;
 }
 
-type Image_ = HTMLCanvasElement | HTMLImageElement | ImageBitmap;
-/** The same picture, no wider than that. */
-export function shrink<T extends Image_>(image: T, widest: number): T | HTMLCanvasElement {
+/** The same picture, no wider than that. Only for pictures without alpha. */
+function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
   if (image.width <= widest) return image;
   const c = document.createElement('canvas');
   [c.width, c.height] = [widest, Math.round((image.height * widest) / image.width)];
   const g = c.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(image, 0, 0, c.width, c.height);
-  if ('close' in image) image.close();
   return c;
 }
 

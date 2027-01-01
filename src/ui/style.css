@@ -320,8 +320,16 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .live .counter { top: calc(56px * var(--u) + var(--top)); }
 .calls-small { position: absolute; left: 50%; bottom: 46%; translate: -50%; padding: 8px 16px; border-radius: 20px; background: var(--red); color: #fff6e4; }
 
+/* A phone held upright: the page lies on its side, and the finger goes the other way. */
+.turned .sheet .body { touch-action: pan-x; }
+/* The plain picture. */
+.bottom > .my-clock { top: 0; }
+.my-clock.late { background: #ff6a4d; }
+#stage:not(.deep) .talk { bottom: auto; top: calc(52px * var(--u) + var(--top)); max-height: calc(100% - 60px * var(--u) - var(--top)); overflow-y: auto; }
+.table:has(.counter) .player.at1, .table:has(.counter) .spot.at1 { margin-top: calc(30px * var(--u)); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  .clock { animation-duration: inherit !important; } .bubble, .relay, .place-picture i { animation: none; } .blast i { display: none; } .blast b { animation: none; }
+  *:not(.clock, .my-clock), *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .says, .says.short, .calls, .bubble, .relay, .place-picture i { animation: none; } .blast i { display: none; } .blast b { animation: none; }
 }
 @media (pointer: coarse) { .keys { display: none; } }

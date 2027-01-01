@@ -22,7 +22,7 @@ const SHOTS: Record<View, Shot> = {
 };
 /** Right, opposite, left: as the turn goes round. */
 const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
-const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -13.2, 0.02], 3: [-13.6, -6.4, 0.08] };
+const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -11.9, 0.02], 3: [-13.6, -6.4, 0.08] };
 const SIZE = 1.62;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -143,10 +143,10 @@ export class Stage {
   close() {
     this.renderer.setAnimationLoop(null);
     this.renderer.dispose();
+    this.gone.abort();
     // else its memory waits for the garbage collector
     this.renderer.forceContextLoss();
     this.canvas.remove();
-    this.gone.abort();
   }
   private gone = new AbortController();
 
@@ -171,7 +171,13 @@ export class Stage {
     this.view = view;
     this.seat();
     this.over_ = false;
-    if (view !== 'table') this.sweepTable();
+    if (view === 'table') return;
+    this.sweepTable();
+    for (const c of this.hand.values()) c.fade = 0.3;
+    this.hand.clear();
+    this.columns = [];
+    this.chosen = new Set();
+    this.over = null;
   }
   private target() {
     const s = { ...SHOTS[this.view] };
@@ -224,6 +230,39 @@ export class Stage {
   /** Part of the full resolution: a slower machine gets fewer pixels rather than fewer frames. */
   private sharp = 1;
   private slow = 0;
+  /** Another resolution is being tried, and the frames since then are counted. */
+  private trial: { from: number; slow: number; n: number; sum: number } | null = null;
+  /** When to try again, and how long to wait after the next try that did not help. */
+  private retry = { down: 0, up: 20, wait: 20 };
+  private pace(gone: number) {
+    this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
+    const t = this.trial;
+    const set = (sharp: number) => {
+      this.sharp = sharp;
+      this.resize(this.size.w, this.size.h, this.margins);
+    };
+    if (t) {
+      t.sum += gone;
+      if (++t.n < 45) return;
+      const now = t.sum / t.n;
+      this.trial = null;
+      this.slow = now;
+      if (this.sharp < t.from) {
+        // A phone that saves power draws half the frames whatever there is to draw: then better all the pixels.
+        if (now > t.slow * 0.85) set(t.from), (this.retry.down = this.clock + 90);
+        this.retry.up = this.clock + this.retry.wait;
+      } else if (now > 0.021) {
+        set(t.from);
+        this.retry.wait *= 2;
+        this.retry.up = this.clock + this.retry.wait;
+      }
+    } else if (this.slow > 0.023 && this.sharp > 0.55 && this.clock > this.retry.down) this.attempt(Math.max(0.55, this.sharp * 0.72), set);
+    else if (this.slow < 0.0185 && this.sharp < 1 && this.clock > this.retry.up) this.attempt(Math.min(1, this.sharp / 0.8), set);
+  }
+  private attempt(sharp: number, set: (sharp: number) => void) {
+    this.trial = { from: this.sharp, slow: this.slow, n: 0, sum: 0 };
+    set(sharp);
+  }
   private awake = 0;
   /** Full speed for a while: something moves or is touched. */
   private stir(seconds = 1.2) {
@@ -235,14 +274,7 @@ export class Stage {
     if (moving) this.stir(0.4);
     // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
     if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
-    if (this.clock < this.awake && gone < 0.2) {
-      this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
-      if (this.slow > 0.023 && this.sharp > 0.55) {
-        this.sharp *= 0.85;
-        this.slow = 0.014;
-        this.resize(this.size.w, this.size.h, this.margins);
-      }
-    }
+    if (this.clock < this.awake && gone < 0.2) this.pace(gone);
     const dt = Math.min(0.05, gone || 0.016);
     this.last = ms;
     this.clock += dt;
@@ -300,10 +332,13 @@ export class Stage {
     const whole = cols.some((c) => c.whole);
     const room = right - left - W;
     const gap = whole ? 0.75 : 0.28;
+    // a 10 is wider than the others, and needs more to be seen of it
+    const wide_ = (id: number) => (id >> 3 === 8 ? 1.22 : 1);
+    const sum_ = (row: Column[]) => row.reduce((a, c) => a + c.ids.reduce((b, id) => b + wide_(id), 0), 0);
     const fit = (ids: number, groups: number) => Math.min(whole ? 1.5 : 2.3, (room - gap * (groups - 1)) / Math.max(1, ids - 1));
     // two rows where one would leave too little of each card for a finger
     let rows = [cols];
-    if (fit(n, cols.length) * px < 20) {
+    if (fit(sum_(cols), cols.length) * px < 20) {
       let [at, sum] = [0, 0];
       while (at < cols.length - 1 && sum + cols[at].ids.length / 2 < n / 2) sum += cols[at++].ids.length;
       rows = [cols.slice(0, at), cols.slice(at)];
@@ -311,7 +346,7 @@ export class Stage {
     const low = -high + this.margins.bottom / px;
     let order = 0;
     rows.forEach((row, r) => {
-      const count = row.reduce((a, c) => a + c.ids.length, 0);
+      const count = sum_(row);
       const step = fit(count, row.length);
       const span = step * (count - 1) + gap * (row.length - 1);
       const back = rows.length > 1 && r === 0;
@@ -332,7 +367,7 @@ export class Stage {
             card.glowTo = on ? 1 : 0;
           }
           order++;
-          x += step;
+          x += step * wide_(id);
         }
         x += gap;
       }
@@ -442,19 +477,25 @@ export class Stage {
     fresh.forEach((id, i) => {
       const t = id >> 1;
       const many = fresh.length > 5;
-      const c = this.deck.add(t === level * 4 + 1 ? CELL.wild + level : t, many ? this.stack(i) : pose(0, 9, -12, turn(X, -0.6)));
-      c.warm = t < 52 && t >> 2 === level && (t & 3) !== 1 ? 1 : 0;
+      const c = this.deck.add(t, many ? this.stack(i) : pose(0, 9, -12, turn(X, -0.6)));
       // the way there is found in the next frame
       c.fly(c.now, { seconds: 0.5, wait: many ? 0.25 + i * 0.034 : 0.1, arc: many ? 7 : 2, spin: many ? 1.4 : 0 });
       this.hand.set(id, c);
     });
+    for (const [id, c] of this.hand) {
+      // another round may be played for another rank
+      const t = id >> 1;
+      c.cell = t === level * 4 + 1 ? CELL.wild + level : t;
+      c.warm = t < 52 && t >> 2 === level && (t & 3) !== 1 ? 1 : 0;
+    }
     for (const [id, c] of this.hand) c.dimTo = give && !give.includes(id >> 1) ? 1 : 0;
   }
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
-    const z = at ? far : this.over_ ? 1.5 : this.mine;
+    // at the end one's own egg stands before the cards of the left
+    const z = at ? far - (this.over_ && at !== 2 ? 3.2 : 0) : this.over_ ? 1.5 : this.mine;
     size *= this.size.h < 360 ? 0.88 : 1;
     const step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
@@ -687,22 +728,29 @@ export class Stage {
     });
     return hits.find((i) => i >= 0) ?? null;
   }
+  /** Called when the system has taken the graphics chip away: everything has to be built again. */
+  onlost: () => void = () => {};
   private listen() {
     const o = { signal: this.gone.signal };
-    let begin: { x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
-    let disc: Disc | null = null;
+    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), o);
+    // Two thumbs are two gestures: one on a disc, one on the cards.
+    let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
+    let disc: { pointer: number; d: Disc } | null = null;
     window.addEventListener('pointerdown', () => this.stir(), o);
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button || begin || disc) return;
+      if (e.button) return;
       const [x, y] = this.local(e);
-      disc = this.discAt(x, y);
-      if (disc) {
-        disc.held = true;
+      const d = this.discAt(x, y);
+      if (d) {
+        if (disc) return;
+        disc = { pointer: e.pointerId, d };
+        d.held = true;
         return;
       }
+      if (begin) return;
       const id = this.cardAt(x, y);
       if (id !== null) {
-        begin = { x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
+        begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
         this.over = id;
         return;
       }
@@ -714,8 +762,8 @@ export class Stage {
       this.stir();
       const [x, y] = this.local(e);
       if (e.pointerType === 'mouse') this.swayTo.set((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2);
-      if (disc) {
-        disc.held = this.discAt(x, y) === disc;
+      if (disc?.pointer === e.pointerId) {
+        disc.d.held = this.discAt(x, y) === disc.d;
         return;
       }
       if (!begin) {
@@ -727,6 +775,7 @@ export class Stage {
         this.canvas.style.cursor = d || this.over !== null ? 'pointer' : '';
         return;
       }
+      if (begin.pointer !== e.pointerId) return;
       const [dx, dy] = [x - begin.x, y - begin.y];
       if (!begin.way && Math.hypot(dx, dy) > 11) begin.way = -dy > Math.abs(dx) * 1.3 ? 'up' : 'along';
       if (begin.way === 'along' && this.view !== 'home') {
@@ -736,14 +785,14 @@ export class Stage {
       }
     }, o);
     const up = (e: PointerEvent) => {
-      if (disc) {
-        const d = disc;
+      if (disc?.pointer === e.pointerId) {
+        const { d } = disc;
         disc = null;
         if (d.held && e.type === 'pointerup') this.touches.disc?.(d.id);
         d.held = false;
         return;
       }
-      if (!begin) return;
+      if (begin?.pointer !== e.pointerId) return;
       const b = begin;
       const [, y] = this.local(e);
       begin = null;

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
-import { picture, shrink } from './faces';
+import { picture } from './faces';
 import { leaves, painted, shaded, sunFrom } from './light';
 
 const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
@@ -47,6 +47,37 @@ function free(root: THREE.Object3D) {
       material.dispose();
     }
   });
+}
+
+/**
+ * The same picture, no wider than that. It is drawn by the graphics chip: alpha says here how much sun there is, and a
+ * canvas would multiply the colours by it, in WebKit without a way back.
+ */
+function smaller(renderer: THREE.WebGLRenderer, map: THREE.Texture, widest: number): THREE.Texture {
+  const { width, height } = map.image as ImageBitmap;
+  if (width <= widest) return map;
+  const to = new THREE.WebGLRenderTarget(widest, Math.round((height * widest) / width), {
+    colorSpace: map.colorSpace as THREE.ColorSpace, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: map.anisotropy, wrapS: map.wrapS, wrapT: map.wrapT,
+  });
+  const copy = new THREE.ShaderMaterial({
+    uniforms: { from: { value: map } },
+    vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'uniform sampler2D from; varying vec2 v; void main() { gl_FragColor = texture2D(from, v); }',
+    blending: THREE.NoBlending,
+    depthTest: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copy);
+  quad.frustumCulled = false;
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(to);
+  renderer.render(quad, new THREE.Camera());
+  renderer.setRenderTarget(was);
+  quad.geometry.dispose();
+  copy.dispose();
+  map.dispose();
+  (map.image as Partial<ImageBitmap>).close?.();
+  to.texture.addEventListener('dispose', () => to.dispose());
+  return to.texture;
 }
 
 /** Stand-in for a table: planks. */
@@ -181,10 +212,10 @@ export class World {
           m.castShadow = true;
           return;
         }
-        const map = old.emissiveMap ?? old.map;
+        let map = old.emissiveMap ?? old.map;
         if (map) {
           map.anisotropy = 8;
-          map.image = shrink(map.image as ImageBitmap, this.widest);
+          map = smaller(this.renderer, map, this.widest);
         }
         m.material = painted(map, old.color.clone().multiplyScalar(n.bakeScale ?? 1));
         m.material.side = old.side;

@@ -8,8 +8,8 @@ import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
 import { bubbles } from './fx';
-import { Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
-import { chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
+import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
+import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
@@ -65,6 +65,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const over = look.phase >= Phase.RoundOver;
   const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
 
+  useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
     stage.show(scene);
@@ -132,19 +133,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || /INPUT/.test((e.target as Element).tagName)) return;
       const ids = columns.peek().flatMap((c) => c.ids);
       const one = now.current.giving;
-      const rank = RANKS.indexOf(e.key === '0' || e.key === '1' ? '10' : e.key.toUpperCase());
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const i = stage.over === null ? -1 : ids.indexOf(stage.over);
         stage.over = ids[i < 0 ? (e.key === 'ArrowLeft' ? ids.length - 1 : 0) : (i + (e.key === 'ArrowLeft' ? ids.length - 1 : 1)) % ids.length] ?? null;
       } else if (e.key === ' ' && stage.over !== null) touch(stage.over, one);
       else if (e.key === 'Escape') clear();
-      else if (rank >= 0) {
-        // the next of this rank, and after the last one none
-        const all = ids.filter((id) => id >> 3 === rank);
-        const next = all.find((id) => !chosen.peek().has(id));
-        if (next !== undefined) one ? touch(next, one) : sweepOver([next], true);
-        else if (all.length) sweepOver(all, false);
-      } else return;
+      else if (!byRank(e.key, one)) return;
       e.preventDefault();
     };
     addEventListener('keydown', key);
@@ -188,7 +182,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
                 <b>{i ? who.name : '你'}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>张</small></em> : null}
                 {tag && <small>{tag}</small>}
-                {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
+                {active && <Clock scene={scene} />}
               </span>
             )}
             {said ? <span key={said.key} class={`says from${i} ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? (said.face ? 62 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
@@ -199,7 +193,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? '你接风' : `${scene.seats[look.current].name}接风`}</p>}
       {look.anti && !look.log.length && !over && <p class="calls">抗贡</p>}
       <Blast />
-      {acting && scene.left !== null && at && <i key={scene.turn} class="my-clock" style={{ top: `${at.top + 4}px`, animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
+      {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && (
         <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
           {t.asking.value ? <div class="readings">{t.asking.value.map((m) => <Button kind="main" onClick={() => t.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (t.asking.value = null)}>算了</Button></div>

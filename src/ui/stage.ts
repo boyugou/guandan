@@ -4,6 +4,9 @@ import { signal } from '@preact/signals';
 
 export const stage = signal({ w: 0, h: 0, turned: false });
 
+/** What the notch and the like take from the left and the right, together, in px. */
+export const insets = signal(0);
+
 export function watchStage() {
   const measure = () => {
     const [w, h] = [document.documentElement.clientWidth, document.documentElement.clientHeight];

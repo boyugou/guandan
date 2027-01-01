@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, music, setVolume, wake } from '../audio';
 import { Table } from './game';
 import { Landing } from './home';
@@ -8,7 +8,7 @@ import { BACK, Place } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
 import { leave, prefs, session, sheet } from './state';
-import { stage } from './stage';
+import { insets, stage } from './stage';
 
 const LOST = {
   joining: ['正在进房间', '第一次会慢一点。'],
@@ -42,12 +42,18 @@ export function App() {
   useEffect(() => music(tune && sound > 0), [tune, sound]);
   useEffect(() => {
     const f = () => wake();
+    // a button that was clicked would keep the keys for itself
+    const click = (e: MouseEvent) => e.detail > 0 && (e.target as Element).closest?.('button')?.blur();
     addEventListener('pointerdown', f);
     addEventListener('keydown', f);
-    return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f));
+    addEventListener('click', click);
+    return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
   const { flat, place, big } = prefs.value;
+  // how often the system took the graphics chip away, and when it did last
+  const [lost, setLost] = useState(0);
+  const lostAt = useRef(0);
   useEffect(() => {
     if (flat) return void (live.value = false);
     let gone = false;
@@ -56,6 +62,21 @@ export function App() {
       (made) => {
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
+        made.onlost = () => {
+          // once more when somebody is looking; twice in a minute is too much for this device
+          const often = Date.now() - lostAt.current < 60_000;
+          lostAt.current = Date.now();
+          const again = () => {
+            if (gone || document.hidden) return;
+            document.removeEventListener('visibilitychange', again);
+            if (often) {
+              made.close();
+              live.value = false;
+            } else setLost((n) => n + 1);
+          };
+          document.addEventListener('visibilitychange', again);
+          setTimeout(again, 300);
+        };
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         live.value = made;
       },
@@ -68,12 +89,13 @@ export function App() {
       gone = true;
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
-  }, [flat]);
+  }, [flat, lost]);
   const on = live.value;
   const view = !s ? 'home' : scene?.look ? 'table' : 'room';
   useEffect(() => {
-    if (!on) return;
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
+    insets.value = px('left') + px('right');
+    if (!on) return;
     on.turned = turned;
     on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
   }, [on, w, h, turned]);
