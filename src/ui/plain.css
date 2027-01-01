@@ -92,7 +92,7 @@
 .plain .playing .button.main:disabled, .plain .playing .button.main.weak { background: #571710; color: #f8f3e68c; box-shadow: inset 0 0 0 1.5px #f8f3e626; }
 .plain .playing > .button, .plain .readings .button { animation: ready .38s backwards var(--spring); } .plain .playing > .button:nth-child(2) { animation-delay: .04s; } .plain .playing > .button:nth-child(3) { animation-delay: .08s; } @keyframes ready { from { opacity: 0; transform: scale(.6); } }
 .plain .playing .button { min-width: calc(92px * var(--u)); font-size: 1.6em; } .plain .playing .button.main { min-width: calc(116px * var(--u)); } .plain .playing .button.quiet { min-width: 0; font-size: 1em; }
-.plain .acts .talk-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
+.plain .acts .icon-button { border-radius: 50%; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .button:active:not(:disabled) { transform: scale(.94); } .plain .button:focus-visible, .plain .icon-button:focus-visible { outline-color: var(--ivory); }
 .plain .note { background: none; box-shadow: none; color: var(--ivory); font: 400 1.45em/1.2 var(--display); padding: calc(6px * var(--u)) 0; }
 .relay { position: absolute; z-index: 7; translate: -50% -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s .75s both; pointer-events: none; white-space: nowrap; }
