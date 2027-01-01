@@ -8,7 +8,7 @@ import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { IconButton } from './kit';
-import { lately, silence, silenced, write, writing } from './said';
+import { lately, silence, silenced, tell, write, writing } from './said';
 import { session } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
@@ -101,8 +101,10 @@ export function Writer({ scene }: { scene: Scene }) {
   const send = () => {
     const text = cleanWords(words.value);
     if (!text) return close();
+    // while the line is broken it stays in the field
+    if (session.value?.link.state.value !== 'open') return;
     if (!maySpeak(sent, Date.now())) return void (hasty.value = true);
-    session.value?.link.ask({ do: 'write', text });
+    tell(text);
     put('');
     close();
   };

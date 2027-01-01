@@ -6,12 +6,12 @@ import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { coming } from '../arrive';
-import { Button } from './kit';
+import { Button, Sheet } from './kit';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { dressing, leave, prefer, prefs, session, sheet } from './state';
+import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
@@ -38,6 +38,25 @@ function Line() {
     <div class="shade line" role="alertdialog" aria-label={title}>
       <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? t('知道了') : t('不等了')}</Button></div>
     </div>
+  );
+}
+
+/** A match has not been played to its end, and another one is to begin. */
+function Instead() {
+  const close = () => (instead.value = null);
+  // friends who have come to the seats are not left behind for a match of before
+  const back = !session.value?.door;
+  const another = () => {
+    const go = instead.value!;
+    close();
+    go();
+  };
+  return (
+    <Sheet title={t('上回那场还没打完')} onClose={close} class="instead">
+      <p>{t('开了新的，上回那场就没了。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('接着上回打')}</Button>}
+      <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开新的')}</Button>
+    </Sheet>
   );
 }
 
@@ -152,6 +171,7 @@ export function App() {
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {sheet.value && <Settings />}
+      {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Line />}
     </div>
