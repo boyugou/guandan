@@ -4,6 +4,7 @@
 //   node site/build.mjs               the same with the game that is in dist/
 //   node site/build.mjs --pages       the pages alone, for a quick look
 //   node site/build.mjs --letters     prints what is set in the display font, for scripts/fonts.py
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { front } from './front.mjs';
@@ -140,7 +141,9 @@ cpSync(path('site/pictures'), out, { recursive: true });
 cpSync(path('src/assets/eggs'), out + 'eggs', { recursive: true, filter: (f) => !f.includes('cracked') });
 if (!quick) {
   cpSync(path('dist'), out + 'play', { recursive: true, filter: (f) => !f.endsWith('掼蛋.html') });
-  // A plain name in the address; it is saved under the Chinese one.
-  cpSync(path('dist/掼蛋.html'), out + 'guandan.html');
+  // This copy follows the website. The release has its own checksum even for the same source.
+  const single = readFileSync(path('dist/掼蛋.html'));
+  writeFileSync(out + 'guandan.html', single);
+  writeFileSync(out + 'guandan.html.sha256', createHash('sha256').update(single).digest('hex') + '  guandan.html\n');
 }
 console.log(`site/dist: ${files.size} pages${quick ? '' : ', the game and the single file'}`);

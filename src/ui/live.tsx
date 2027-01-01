@@ -34,7 +34,14 @@ export const places = signal<Places | null>(null);
 export function DiscButton({ word = '开', label, onClick, class: c = '' }: { word?: string; label: string; onClick: () => void; class?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
-  const at = places.value?.discs.play;
+  // Between the last play and the result, the disc moves. A stationary pointer must
+  // still release on the same button, while dragging away must cancel the click.
+  const pressed = useSignal<Places['discs']['play'] | null>(null);
+  const at = pressed.value ?? places.value?.discs.play;
+  const release = () => {
+    disc.held = false;
+    pressed.value = null;
+  };
   useEffect(() => {
     disc.say(word);
     disc.shown = disc.ready = true;
@@ -58,7 +65,14 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
   const [x, y, r] = at;
   return (
     <button type="button" class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = true)} onPointerLeave={() => (disc.over = disc.held = false)} onPointerDown={() => (disc.held = true)} onPointerUp={() => (disc.held = false)} onPointerCancel={() => (disc.held = false)}
+      onPointerEnter={() => (disc.over = true)}
+      onPointerLeave={() => { disc.over = false; release(); }}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        pressed.value = at;
+        disc.held = true;
+      }}
+      onPointerUp={release} onPointerCancel={release}
       onClick={() => (play('tap'), onClick())}><span>{label}</span></button>
   );
 }
