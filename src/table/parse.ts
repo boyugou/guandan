@@ -32,6 +32,8 @@ export function parseAsk(text: string): Ask | null {
       return typeof a.on === 'boolean' ? { do: 'auto', on: a.on } : null;
     case 'say':
       return whole(a.what, 64) ? { do: 'say', what: a.what } : null;
+    case 'write':
+      return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
     case 'hint':
     case 'ready':
     case 'bye':

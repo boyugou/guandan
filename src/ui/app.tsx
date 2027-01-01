@@ -9,6 +9,8 @@ import { Room } from './room';
 import { Settings } from './settings';
 import { leave, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
+import { writing } from './said';
+import { Writer } from './talk';
 
 const LOST = {
   joining: ['正在进房间', '第一次会慢一点。'],
@@ -108,6 +110,7 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Place home={!s} />}
       {!s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {s && scene && writing.value && <Writer scene={scene} />}
       {s && <Line />}
       {sheet.value && <Settings />}
     </div>

@@ -7,7 +7,7 @@ import type { Recall, Settings } from './protocol';
  * Played cards can all be looked up unless the host says otherwise: everybody saw them, all four seats get the same,
  * and whoever was called away from a phone, or has a worse memory, is not left behind. Tournaments allow nothing.
  */
-export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all' };
+export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', chat: true };
 
 const RECALLS: Recall[] = ['all', 'last', 'none'];
 
@@ -17,6 +17,7 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     rules: { ...RULES, ...kept?.rules },
     clock: kept?.clock ?? SETTINGS.clock,
     recall: RECALLS.includes(kept?.recall as Recall) ? kept!.recall! : SETTINGS.recall,
+    chat: kept?.chat ?? SETTINGS.chat,
   };
 }
 

@@ -146,8 +146,8 @@ const roundOf = async (r) => {
 // ---- nobody is told what they must not know ----
 
 const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn'];
-const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
-const SITTER = ['auto', 'face', 'here', 'host', 'kind', 'level', 'name'];
+const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
+const SITTER = ['auto', 'face', 'here', 'host', 'id', 'kind', 'level', 'name'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
 async function secrets(r) {
   const out = await r.out();
@@ -166,7 +166,7 @@ async function secrets(r) {
     if (t.at === 'hint') hints++;
     if (t.at === 'here') continue;
     if (t.at !== 'scene') {
-      only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], no: ['at', 'why'] }[t.at] ?? [], t.at);
+      only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], write: ['at', 'seat', 'text'], no: ['at', 'why'] }[t.at] ?? [], t.at);
       continue;
     }
     only(t, ['at', 'scene'], 'message');
@@ -191,7 +191,9 @@ async function secrets(r) {
     const rank = (c) => (c < 52 ? c >> 2 : c - 39);
     const held = Array(15).fill(0);
     for (const s of others) for (const c of all[s].hand) held[rank(c)]++;
-    if (look.phase < 2 && look.out.join() !== held.join()) wrong.add('counts of something else');
+    const { recall } = t.scene.settings;
+    if (look.phase < 2 && (recall === 'all' ? look.out?.join() !== held.join() : 'out' in look)) wrong.add('counts of something else');
+    if (look.phase < 2 && recall !== 'all' && look.leads.length > (recall === 'last' ? 2 : 1)) wrong.add('tricks that may not be looked up');
   }
   // what came over each line is what was meant for that guest, and nothing besides
   const meant = [...sent.values()].map((l) => l.join('\n'));

@@ -9,11 +9,12 @@ import type { Places, Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { bubbles } from './fx';
-import { Clock, Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
+import { Clock, Blast, Counter, Past, resultOf, useTurn } from './game';
 import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
+import { Talk } from './talk';
 import { around, fullName, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
@@ -186,8 +187,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
                 {active && <Clock scene={scene} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says from${i} ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? (said.face ? 62 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={look.log.length} class={`says short from${i}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>不要</span> : null}
+            {said ? <span key={said.key} class={`says from${i} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, left: `${x}px`, top: `max(${said.stay && i === 2 ? 0 : y}px, calc(${i === 2 ? (said.face ? 62 : said.stay ? 52 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${i}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>不要</span> : null}
           </div>
         );
       })}
@@ -220,7 +221,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       </div>
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>
   );
 }

@@ -63,12 +63,13 @@ export function RulesForm({ settings, onChange, fixed }: { settings: Settings; o
       <Choice label="级牌还贡" disabled={disabled} value={rules.giveLevel} options={[[false, '不可以'], [true, '可以']]} onChange={(giveLevel) => set({ giveLevel })} />
       <Choice label="每手时限" disabled={!onChange} value={settings.clock} options={[[0, '不限'], [60, '60 秒'], [30, '30 秒'], [15, '15 秒']]} onChange={(clock) => onChange?.({ ...settings, clock })} />
       <Choice label={t('出过的牌')} disabled={disabled} value={settings.recall} options={[['all', t('随时能翻看')], ['last', t('只看上一轮')], ['none', t('不能看')]]} onChange={(recall) => onChange?.({ ...settings, recall })} />
+      <Choice label={t('打字聊天')} disabled={!onChange} value={settings.chat} options={[[true, t('可以')], [false, t('不可以')]]} onChange={(chat) => onChange?.({ ...settings, chat })} />
     </div>
   );
 }
 
 /** What differs from the usual rules, in a few words. */
-export function gist({ rules, clock, recall }: Settings): string {
+export function gist({ rules, clock, recall, chat }: Settings): string {
   return [
     ['三次不过 A 退回 2', '一直打 A', '三次不过 A 退回 K'][rules.ace] + (rules.ace !== 1 && rules.streak !== RULES.streak ? '（连续算）' : ''),
     rules.report === 27 ? '张数一直看得到' : `剩 ${rules.report} 张报牌`,
@@ -76,6 +77,7 @@ export function gist({ rules, clock, recall }: Settings): string {
     rules.giveLevel && '级牌可以还贡',
     clock ? `每手 ${clock} 秒` : '不限时',
     recall !== 'all' && (recall === 'last' ? t('出过的牌只能看上一轮') : t('出过的牌不能翻看')),
+    !chat && t('不打字聊天'),
   ].filter(Boolean).join(' · ');
 }
 

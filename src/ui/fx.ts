@@ -16,7 +16,7 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 
 /** The last bomb, shown large for a moment. */
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
-export const bubbles = signal<Record<number, { text: string; face: boolean; key: number }>>({});
+export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
 
 let count = 0;
 export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
@@ -32,6 +32,19 @@ export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
     const { [seat]: _, ...rest } = bubbles.peek();
     bubbles.value = rest;
   }, 3200);
+}
+
+/** A sentence that somebody typed stays as long as it takes to read. */
+export function speech(seat: number, text: string, pan = 0) {
+  const key = ++count;
+  const stay = Math.min(10_000, 3000 + [...text].length * 140);
+  bubbles.value = { ...bubbles.peek(), [seat]: { text, face: false, key, stay } };
+  play('say', { pan });
+  setTimeout(() => {
+    if (bubbles.peek()[seat]?.key !== key) return;
+    const { [seat]: _, ...rest } = bubbles.peek();
+    bubbles.value = rest;
+  }, stay + 400);
 }
 
 /** Chance, so that nobody says the same after every trick. */

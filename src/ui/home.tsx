@@ -11,7 +11,7 @@ export function NameField({ onEnter }: { onEnter?: () => void }) {
   const { name, face } = prefs.value;
   return (
     <div class="name-field">
-      <button type="button" aria-label="换一枚蛋" onClick={() => prefer({ face: (face + 1) % 8 })}><Avatar who={{ kind: 'person', name: name || '我', face, here: true, host: false, auto: false }} /></button>
+      <button type="button" aria-label="换一枚蛋" onClick={() => prefer({ face: (face + 1) % 8 })}><Avatar who={{ kind: 'person', id: '', name: name || '我', face, here: true, host: false, auto: false }} /></button>
       <input value={name} maxLength={16} placeholder="怎么称呼你" aria-label="你的名字" enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={() => prefer({ name: cleanName(prefs.value.name) })}

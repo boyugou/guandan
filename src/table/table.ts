@@ -3,6 +3,7 @@
 
 import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from '../engine/engine';
 import type { Ask, Level, Scene, Settings, Sitter, Tell } from './protocol';
+import { badge, cleanWords, maySpeak } from './say';
 import { recalled, settle } from './settings';
 
 export interface Thinker {
@@ -24,7 +25,8 @@ interface Person {
   slept: number;
   /** The others have waited for them since their line broke; from then on a robot plays without delay. */
   missed: boolean;
-  said: number;
+  /** When they spoke lately. */
+  said: number[];
 }
 type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null };
 
@@ -122,7 +124,7 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, said: 0 };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, said: [] };
       this.sat.delete(key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
@@ -199,10 +201,14 @@ export class Table {
         this.tell();
         return this.stir(seat);
       case 'say': {
-        const now = Date.now();
-        if (now - p.said < 900) return;
-        p.said = now;
-        for (const q of this.people.values()) q.port?.({ at: 'say', seat, what: ask.what });
+        if (maySpeak(p.said, Date.now())) for (const q of this.people.values()) q.port?.({ at: 'say', seat, what: ask.what });
+        return;
+      }
+      case 'write': {
+        const text = cleanWords(ask.text);
+        if (!this.settings.chat || !text) return;
+        if (!maySpeak(p.said, Date.now())) return p.port?.({ at: 'no', why: 'slow' });
+        for (const q of this.people.values()) q.port?.({ at: 'write', seat, text });
         return;
       }
       case 'bye':
@@ -407,7 +413,7 @@ export class Table {
     };
     const people = this.chairs.map(({ person }) => person && take(person.face));
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: person.host && person.name === '我' && this.people.size > 1 ? '房主' : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', id: badge(person.key), name: person.host && person.name === '我' && this.people.size > 1 ? '房主' : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
@@ -461,7 +467,7 @@ export class Table {
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
         if (!c.person) return;
-        const p: Person = { ...c.person, port: null, auto: false, slept: 0, missed: false, said: 0 };
+        const p: Person = { ...c.person, port: null, auto: false, slept: 0, missed: false, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

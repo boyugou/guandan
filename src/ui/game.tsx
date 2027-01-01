@@ -4,14 +4,17 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { Face } from './card';
+import { t } from '../lang';
 import { played } from '../table/settings';
-import { blast, bubble, bubbles, react } from './fx';
+import { blast, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { RoomSheet } from './room';
+import { heard } from './said';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
-import { around, FACES, fullName, isBomb, nameOf, PHRASES, PLACES, RANKS, team } from './words';
+import { Talk } from './talk';
+import { around, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 function spread(m: Move, level: number): Card[] {
@@ -82,7 +85,7 @@ function Player({ scene, look, seat }: { scene: Scene; look: Look; seat: Seat })
         {active && <Clock scene={scene} />}
         {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
       </div>
-      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''}`}>{said.text}</span>}
+      {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
     </div>
   );
 }
@@ -252,20 +255,6 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
   );
 }
 
-export function Talk({ onSay, onClose }: { onSay: (n: number) => void; onClose: () => void }) {
-  useEffect(() => {
-    const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
-    addEventListener('pointerdown', away);
-    return () => removeEventListener('pointerdown', away);
-  }, []);
-  return (
-    <div class="talk" role="menu">
-      <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-      <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{p}</button>)}</div>
-    </div>
-  );
-}
-
 /** What one can do now, and doing it: the same for both pictures of the table. */
 export function useTurn(scene: Scene) {
   const look = scene.look!;
@@ -356,14 +345,13 @@ export function useTurn(scene: Scene) {
       showHint();
     };
     link.onno = (why) => {
+      if (why === 'slow') return say(t('说得太快了，歇一下'));
       sent.value = -1;
       waiting.current = false;
       if (why === 'move') say('这样不能出');
     };
-    link.onsay = (seat, what) => {
-      const s = link.scene.peek();
-      bubble(seat, what, s?.seats[seat].face, [0, 0.6, 0, -0.6][around(seat, s?.look?.me ?? s?.me ?? 0)]);
-    };
+    link.onsay = (seat, what) => heard(link.scene.peek(), seat, what);
+    link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
   // nothing to play: no need to say so oneself, if one wants it that way
@@ -453,7 +441,7 @@ export function Table({ scene }: { scene: Scene }) {
 
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );
