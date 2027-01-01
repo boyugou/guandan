@@ -1,4 +1,4 @@
-# Mac, iPad and iPhone
+# Mac, iPad, iPhone and Vision Pro
 
 A small Swift app around the web version. It adds what no web page can do: open a room on the local network, into which friends come with any browser. This page is for people who change it, and for the owner, who alone can publish it. It was modelled on the app of the sister project [diufang](https://github.com/boyugou/diufang).
 
@@ -11,10 +11,11 @@ It takes a Mac, Node 22 or later and Xcode 26 or later. Open Xcode once and inst
 | `npm run mac` | `apple/build/guandan-<version>-unsigned.dmg`, for this Mac only | `guandan-<version>.dmg`, signed, notarized and stapled |
 | `npm run mas` | `apple/build/sandbox/Guandan.app`, in the sandbox of the store, for this Mac only | `guandan-<version>.pkg` for App Store Connect |
 | `npm run ios` | `apple/build/simulator/Guandan.app`: drag it onto a simulator | `guandan-<version>.ipa` besides |
+| `npm run vision` | `apple/build/vision-simulator/Guandan.app` | `guandan-<version>-vision.ipa` for App Store Connect |
 | `npm run relay` | the room without an app, in Node, from `dist/` | |
 | `npm run icons` | all icons and the ground of the disk image, from `art/icon-1024.png` | |
 
-The first three build the web version before. `node scripts/apple.mjs mac --web <dir>` takes another folder instead. The version comes from `package.json`, the build number is the time. To work in Xcode, run one of them first, then open `apple/Guandan.xcodeproj`. Do not choose a team there: Xcode would write it into the project, which is public.
+The first four commands build the web version first. `node scripts/apple.mjs mac --web <dir>` takes another folder instead. The version comes from `package.json` and the build number uses UTC. To work in Xcode, run one of them first, then open `apple/Guandan.xcodeproj`. Do not choose a team there: Xcode would write it into the project, which is public.
 
 ## How it works
 
@@ -45,6 +46,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
+- Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
 `scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
@@ -55,8 +57,8 @@ Without the variables below nothing leaves this Mac. The scripts read them from 
 
 | Variable | What it holds | For |
 |---|---|---|
-| `APPLE_TEAM_ID` | the team | `ios`, `mas` |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | a key for App Store Connect | `ios`, `mas`; `mac` without `NOTARY_PROFILE` |
+| `APPLE_TEAM_ID` | the team | `ios`, `mas`, `vision` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | a key for App Store Connect | `ios`, `mas`, `vision`. Also `mac` without `NOTARY_PROFILE` |
 | `DEVELOPER_ID_IDENTITY` | the full name of the Developer ID Application certificate in the keychain | `mac` |
 | `NOTARY_PROFILE` | the name given to `xcrun notarytool store-credentials` | `mac` |
 
@@ -95,12 +97,22 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 
 `node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 
-Never tried:
+**A room on the web from the iPhone app in the simulator**: opened over the public brokers, two guests in Chromium on the same Mac were in after 1.7 s and had a direct connection within 0.3 s more. One of them spoke: the other one heard it through the app, and the app showed who it was.
+
+Still to check on devices:
+
+- **The Swift side of the Tailscale links with a guest.** It builds; the same rules in `scripts/relay.mjs` were tried over the tailnet address of one Mac, from that Mac.
+- **A room on the web from the Mac app.**
 
 - **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
 - **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.
 - Anything older than iOS 26.5 and macOS 26.5, and Intel Macs. The app is built for iOS 16.4 and macOS 13.3.
-- Notarizing the direct download and uploading to App Store Connect.
+
+## Public Mac download
+
+[GitHub release 1.0.0](https://github.com/boyugou/guandan/releases/tag/v1.0.0) includes a signed, notarized disk image for Apple silicon and Intel. Gatekeeper accepted both the downloaded image and the app inside it. The app launched from the read-only image on Apple silicon. See [the download guide](downloads.md) for the checks and the other packages.
+
+The disk image uses Developer ID. TestFlight uses the separate sandboxed Mac App Store package. For the release check, we launched the app from the mounted image in an isolated profile so existing saves stayed intact.
 
 ## First Apple candidate · 2027-01-01
 
@@ -133,13 +145,21 @@ All Python commands below use `uv run --with 'pyjwt[crypto]' python`.
 - Capture both galleries with `npm run pictures -- store` and `npm run pictures -- store --lang en`.
   Inspect the five views for each language and device. Run `scripts/store_media.py` to verify all
   dimensions. With `--apply` it uploads, checks the order and verifies processed checksums.
-  It stops if another set is already present.
+  An interrupted part gets up to four attempts per [Apple's upload protocol](https://developer.apple.com/documentation/appstoreconnectapi/uploading-assets-to-app-store-connect).
+  A rerun keeps processed images. If the service no longer supplies upload operations, inspect the
+  draft first and stop any other upload. To recreate only an uncommitted trailing reservation,
+  use e.g. `scripts/store_media.py --apply --replace-pending release/store/vision/3-home.png vision`.
+  This requires the matching local receipt in the ignored gallery. It never stores upload URLs.
+  A changed file, any checksum, a different set or an attempted commit prevents replacement.
 - Run `scripts/testflight.py --setup` after creating the record. It prepares the bilingual beta listing
   and an automatic internal group for the owner. Check the app's compatibility settings in the store
   separately. Keep iOS compatibility off for Mac and Vision Pro.
-- Validate both packages with altool before uploading. After processing, run
-  `scripts/testflight.py --verify IOS <number>` and `scripts/testflight.py --verify MAC_OS <number>`
-  to verify delivery and write and read back testing notes.
+- Validate packages with altool before uploading. Review the bilingual testing instructions for the
+  candidate. Once processing succeeds, use `scripts/testflight.py --set-notes IOS <number>`
+  or the corresponding `MAC_OS` or `VISION_OS` command to write and read back those notes.
+  Use `scripts/testflight.py --verify IOS <number>` for a read-only check of delivery and the
+  presence of both notes. Only `--setup` can create groups, invite a tester or change compatibility.
+- Run `python3 -m unittest discover -s tests/apple` to exercise the store tools offline.
 - Before review, verify pricing, storefronts, age rating, content rights, the privacy declaration and
   export compliance against the final binary. Try local network permission, joining from a second device,
   reconnecting, resuming a saved round and declining network access on physical devices. External
@@ -153,7 +173,10 @@ Run `npm run vision` on a Mac with the visionOS SDK. The simulator app is at
 
 Start an untimed game. The volume places a tilted green felt table behind two rows of individually
 selectable cards. A star marks the wild card. Pick a card to raise it, then use Play or Return.
-Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Classic table
+While you owe a return, the table shows the gift and who sent it. Both sorting modes keep all 28 cards.
+Only cards the engine allows are enabled on your turn. You can also wait for your partner to return first.
+Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Cancel closes the
+list and keeps your selection. Classic table
 restores the complete interface, including settings and the play history. Switching views keeps
 the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
 
@@ -163,7 +186,10 @@ before routing input through the original selection and move handlers. The engin
 Only the visionOS shell enables this bridge.
 
 With the local site running, use `node --experimental-strip-types tests/browser/spatial.mjs <url>`.
-Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale selection, clearing, hints and a legal play.
+Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale input, hints, a choice between two
+full houses, single and double tribute, both sort orders and a legal return. On macOS the test also
+compiles the app’s `TableState` with Swift and decodes the snapshots from those games. It checks that
+only a pending tribute allows a 28th card and rejects invalid seats, duplicates and unavailable faces.
 Set `CHROMIUM` to a local Chromium executable if the Playwright browser is unavailable.
 
 Simulator review on 2027-01-01 used an isolated copy with an automatic solo start. The first pass

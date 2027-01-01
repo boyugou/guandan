@@ -32,8 +32,12 @@ let revision = 0;
 export function useSpatialTable(scene: Scene, turn: Controls) {
   const publish = window.guandanTable;
   const look = scene.look!;
+  // In double tribute this seat can hold an extra card while the other recipient returns first.
+  const tribute = look.phase === Phase.Return && !look.tribute.some(g => g.back && g.from === look.me)
+    ? look.tribute.find(g => !g.back && g.to === look.me) : undefined;
+  const give = turn.giving ? look.give : undefined;
   const active = publish && !scene.settings.clock && !turn.auto && !sheet.value &&
-    session.value?.link.state.value === 'open' && look.phase <= Phase.Play;
+    session.value?.link.state.value === 'open' && (!session.value.practice || session.value.practice.kind === 'again') && look.phase <= Phase.Play;
   const state = active && JSON.stringify({
     english: lang.value === 'en', level: look.level, levels: look.levels,
     me: look.me, current: look.current, names: scene.seats.map(s => s.name), faces: scene.seats.map(s => s.face),
@@ -42,7 +46,7 @@ export function useSpatialTable(scene: Scene, turn: Controls) {
     hand: columns.value.flatMap(c => c.ids), selected: [...chosen.value],
     canPass: turn.acting && !turn.giving && !!look.last,
     canHint: turn.acting && !turn.giving && look.can !== false,
-    canPlay: turn.acting && !!turn.readings.length, giving: turn.giving,
+    canPlay: turn.acting && !!turn.readings.length, giving: turn.giving, give, tribute,
     choices: turn.asking.value?.map(m => fullName(m, look.level)) ?? [],
     note: turn.note.value, byRank: prefs.value.arrange === 'rank',
   });
@@ -58,7 +62,10 @@ export function useSpatialTable(scene: Scene, turn: Controls) {
       if (rev !== id || !link || link !== session.peek()?.link || link.state.peek() !== 'open' ||
           link.scene.peek()?.turn !== scene.turn || sheet.peek()) return;
       switch (action) {
-        case 'card': return touch(card, turn.giving);
+        case 'card':
+          if (!tribute || give?.includes(card >> 1)) touch(card, turn.giving);
+          break;
+        case 'cancel': turn.asking.value = null; break;
         case 'clear': return clear();
         case 'sort': return resort();
         case 'hint': if (!turn.giving) turn.hint(); break;

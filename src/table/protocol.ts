@@ -10,7 +10,7 @@ export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
-  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean }
+  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number };
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
@@ -66,6 +66,10 @@ export type Ask =
   | { do: 'auto'; on: boolean }
   | { do: 'say'; what: number }
   | { do: 'write'; text: string }
+  /** Sits in the same room as the person on that seat, or in none with anybody. It is only ever said of oneself. */
+  | { do: 'place'; with: Seat | null }
+  /** From now on the sound of that room comes from this device. */
+  | { do: 'loud' }
   | { do: 'bye' };
 
 /** From the table to a seat. */

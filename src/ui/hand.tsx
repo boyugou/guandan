@@ -1,82 +1,113 @@
 // One's own cards: how they are sorted, which are chosen, and how fingers, mouse and keys choose them.
 
-import { computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import type { Card } from '../engine/engine';
+import { Kind, Taste, type Card } from '../engine/engine';
 import { t } from '../lang';
+import { aim, arrange, cardOf, join, type Laid, layColumns, layRows, move, tallest, WAYS, without, type Column, type Habits, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
-import { engine, prefer, prefs } from './state';
+import { engine, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
 import { RANKS } from './words';
 
-/** A card of the two decks: type × 2, and one more for the second of a kind. */
-type Id = number;
-const cardOf = (id: Id): Card => id >> 1;
-
-export interface Column { ids: Id[]; /** put together by the player */ own: boolean; /** a combination, chosen as a whole */ whole: boolean }
-
 const ids = signal<Id[]>([]);
+/** What the player has put together. */
 const own = signal<Id[][]>([]);
+/** The cards stay as they are: the player has moved them by hand, or wants it that way. Else they are arranged. */
+const fixed = signal<Column[] | null>(null);
 const levelNow = signal(0);
+/** Which hand this is, so that it is found again when the page is loaded anew. */
+let round = '';
 export const chosen = signal<ReadonlySet<Id>>(new Set());
 export const chosenCards = computed(() => [...chosen.value].map(cardOf).sort((a, b) => a - b));
+/** The panel with the ways to arrange a hand is open. */
+export const sorting = signal(false);
 
-/** Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. */
-export function take(hand: Card[], level: number) {
+interface Kept { round: string; ids: Id[]; own: Id[][]; fixed: Column[] | null }
+const fix = (cols: Column[] | null) => {
+  fixed.value = cols;
+  if (cols) own.value = cols.filter((c) => c.own).map((c) => c.ids);
+};
+
+/** The chosen cards are what the player has put together, or could be put together. */
+export const grouped = computed(() => own.value.some((g) => g.length === chosen.value.size && g.every((id) => chosen.value.has(id))));
+export const canGroup = computed(() => chosen.value.size > 1);
+
+/**
+ * Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. One that is only
+ * practised with has a name with ~ before it: it is not written down, and that of the match is found again afterwards.
+ */
+export const take = (hand: Card[], level: number, which: string) => batch(() => {
+  // another hand, also where a new match begins with the same round; not when only the picture of the table is another one
+  const known = ids.peek().map(cardOf);
+  const others = hand.filter((c) => !known.includes(c)).length;
+  if (which !== round || others > 2 || others === hand.length) forget();
+  if (!ids.peek().length && hand.length && which[0] !== '~') {
+    const old = get<Kept>('hand');
+    const pool = old?.round === which && Array.isArray(old.ids) ? old.ids.map(cardOf) : [];
+    // a card or two may have been given away and received since
+    const strange = hand.filter((c) => {
+      const at = pool.indexOf(c);
+      if (at >= 0) pool.splice(at, 1);
+      return at < 0;
+    }).length;
+    if (old && strange <= 2 && strange < hand.length && old.ids.length <= 29) {
+      ids.value = old.ids;
+      own.value = old.own;
+      fixed.value = old.fixed;
+    } else if (hand.length > 20 && prefs.peek().begin) prefer({ arrange: prefs.peek().begin! });
+  }
+  round = which;
+  const before = ids.peek();
   const left = [...hand];
   const keep: Id[] = [];
-  for (const id of [...ids.peek()].sort((a, b) => +chosen.peek().has(a) - +chosen.peek().has(b))) {
+  for (const id of [...before].sort((a, b) => +chosen.peek().has(a) - +chosen.peek().has(b))) {
     const at = left.indexOf(cardOf(id));
     if (at < 0) continue;
     left.splice(at, 1);
     keep.push(id);
   }
-  for (const c of left) keep.push(keep.includes(c * 2) ? c * 2 + 1 : c * 2);
-  const same = keep.length === ids.peek().length && keep.every((id) => ids.peek().includes(id));
+  const fresh = left.map((c) => {
+    const id = keep.includes(c * 2) ? c * 2 + 1 : c * 2;
+    keep.push(id);
+    return id;
+  });
+  const gone = before.filter((id) => !keep.includes(id));
   if (levelNow.peek() !== level) levelNow.value = level;
-  if (same) return;
+  if (!fresh.length && !gone.length) return;
+  const stays = fixed.peek() ?? (prefs.peek().stay && before.length ? columns.peek() : null);
   ids.value = keep;
-  own.value = own.peek().map((g) => g.filter((id) => keep.includes(id))).filter((g) => g.length);
+  if (stays) fix(join(without(stays, gone), fresh, (c) => order.peek()[c]));
+  else own.value = own.peek().map((g) => g.filter((id) => keep.includes(id))).filter((g) => g.length > 1);
   chosen.value = new Set([...chosen.peek()].filter((id) => keep.includes(id)));
-}
-export function forget() {
+});
+function forget() {
   ids.value = [];
   own.value = [];
+  fixed.value = null;
   chosen.value = new Set();
+  past.value = [];
 }
+effect(() => {
+  const now: Kept = { round, ids: ids.value, own: own.value, fixed: fixed.value };
+  if (now.ids.length && round[0] !== '~') put('hand', now);
+});
 
 /** How strong each rank is at this level, asked from the engine. */
 const order = computed(() => {
   const level = levelNow.value;
-  const at = (c: Card) => engine.read([c], level, null)[0].key;
-  return Array.from({ length: 54 }, (_, c) => at(c));
+  return Array.from({ length: 54 }, (_, c) => engine.read([c], level, null)[0].key);
 });
 
-export const columns = computed<Column[]>(() => {
-  const held = new Set(own.value.flat());
-  const rest = ids.value.filter((id) => !held.has(id));
-  const strength = order.value;
-  const bySuit = (a: Id, b: Id) => strength[cardOf(b)] - strength[cardOf(a)] || (cardOf(a) & 3) - (cardOf(b) & 3) || a - b;
-  const mine = own.value.map((g) => ({ ids: [...g].sort(bySuit), own: true, whole: true }));
-  if (prefs.value.arrange === 'type') {
-    const pool = [...rest];
-    const groups = engine.sort(rest.map(cardOf), levelNow.value).map((m) => ({
-      ids: m.cards.map((c) => pool.splice(pool.findIndex((id) => cardOf(id) === c), 1)[0]).sort(bySuit),
-      own: false,
-      whole: true,
-    }));
-    // single cards of one kind would each take a column: they share as many as there is no room for
-    return [...mine, ...groups];
-  }
-  const by = new Map<number, Id[]>();
-  for (const id of [...rest].sort(bySuit)) {
-    const k = strength[cardOf(id)];
-    by.set(k, [...(by.get(k) ?? []), id]);
-  }
-  const ranks = [...by.values()].map((g) => ({ ids: g, own: false, whole: false }));
-  return [...mine, ...(prefs.value.rising ? ranks.reverse() : ranks)];
+/** Everything about the order of the cards, and nothing else of the preferences. */
+const habits = computed<Habits>(() => {
+  const { arrange, taste, rising, levels, front } = prefs.value;
+  return { arrange, taste, rising, levels, front };
 });
+export const columns = computed<Column[]>(() => fixed.value ?? arrange(ids.value, own.value, levelNow.value, habits.value, engine));
+/** The same hand arranged in another way. */
+export const otherwise = (h: Partial<Habits>) => arrange(ids.value, own.value, levelNow.value, { ...habits.value, ...h }, engine);
 
 export function choose(cards: Card[]) {
   const pool = [...ids.peek()];
@@ -84,29 +115,107 @@ export function choose(cards: Card[]) {
 }
 export const clear = () => chosen.peek().size && (chosen.value = new Set());
 
+// ---- changing the order ----
+
+interface Was { own: Id[][]; fixed: Column[] | null; habits: Habits }
+const past = signal<Was[]>([]);
+export const canUndo = computed(() => past.value.length > 0);
+const remember = () => (past.value = [...past.peek().slice(-30), { own: own.peek(), fixed: fixed.peek(), habits: habits.peek() }]);
+/** Takes the last change back. What has been played meanwhile stays played. */
+export function undo() {
+  const was = past.peek().at(-1);
+  if (!was) return;
+  past.value = past.peek().slice(0, -1);
+  const here = ids.peek();
+  prefer(was.habits);
+  own.value = was.own.map((g) => g.filter((id) => here.includes(id))).filter((g) => g.length > 1);
+  if (was.fixed) {
+    const held = was.fixed.flatMap((c) => c.ids);
+    fix(join(without(was.fixed, held.filter((id) => !here.includes(id))), here.filter((id) => !held.includes(id)), (c) => order.peek()[c]));
+  } else fixed.value = null;
+  play('sort');
+}
+
 /** Puts the chosen cards together, or takes them apart if that is what they are. */
 export function group() {
   const now = [...chosen.peek()];
   if (!now.length) return;
-  const is = own.peek().some((g) => g.length === now.length && now.every((id) => g.includes(id)));
-  own.value = [...own.peek().map((g) => g.filter((id) => !now.includes(id))).filter((g) => g.length), ...(is ? [] : [now])];
+  remember();
+  const is = (g: Id[]) => g.length === now.length && now.every((id) => g.includes(id));
+  const apart = own.peek().some(is);
+  const cols = fixed.peek();
+  if (cols) fix(apart ? cols.map((c) => (is(c.ids) ? { ...c, own: false, whole: false } : c)) : move(cols, now, prefs.peek().front === 'left' ? 0 : Infinity, false));
+  else own.value = [...own.peek().map((g) => g.filter((id) => !now.includes(id))).filter((g) => g.length > 1), ...(apart ? [] : [now])];
   clear();
   play('sort');
 }
-/** What the player has put together stays together. */
-export function resort() {
-  prefer({ arrange: prefs.peek().arrange === 'rank' ? 'type' : 'rank' });
+/** Other habits: the cards are arranged by them at once. What the player has put together stays together. */
+export function habit(h: Partial<Habits>) {
+  remember();
+  fixed.value = null;
+  prefer(h);
   play('sort');
+}
+/** Between ranks and combinations: for a table that has no more than these two. */
+export const resort = () => habit({ arrange: prefs.peek().arrange === 'rank' ? 'type' : 'rank' });
+/** The next way. Cards that were moved by hand are put in order first. */
+export const nextWay = () => habit(fixed.peek() ? {} : { arrange: WAYS[(WAYS.indexOf(prefs.peek().arrange) + 1) % WAYS.length] });
+/** What a finger that rests on a card takes up: all that are chosen, a combination as a whole, or this one. */
+export function lift(id: Id): Id[] {
+  const sel = chosen.peek();
+  const cols = columns.peek();
+  if (sel.has(id) && sel.size > 1) return cols.flatMap((c) => c.ids).filter((x) => sel.has(x));
+  const c = cols.find((c) => c.ids.includes(id));
+  return !c ? [] : c.whole ? c.ids : [id];
+}
+/** The cards were put down elsewhere: see `move` in arrange.ts. */
+export function drop(moved: Id[], at: number, into: boolean) {
+  const here = moved.filter((id) => ids.peek().includes(id));
+  if (!here.length) return;
+  const before = columns.peek();
+  const next = move(before, here, at, into);
+  const shape = (cols: Column[]) => cols.map((c) => c.ids).join('|');
+  if (shape(next) === shape(before)) return play('drop');
+  remember();
+  fix(next);
+  clear();
+  play('drop');
 }
 
 /** What must be seen of a covered card, as a share of its width: the index in its corner. */
 const INDEX = 0.45;
-/** Room for the hand, and the size of its cards. */
-export function measure(w: number, h: number, big: boolean, cols: number, tallest: number) {
+/** The least: just the rank. */
+const CLOSE = 0.42;
+/** To look at only: one row, as large for the last card as for the 27 of the deal. */
+export const layFlat = (cols: Column[], w: number, h: number): Plan => {
+  const cw = Math.min(100, h * 0.3, (w - 8) / 12.8);
+  const laid = layRows(cols, { rows: 1, room: w - 8 - cw, most: cw * 0.62, least: 0, gap: () => cw * 0.05 });
+  return { ...laid, cw, strip: 0, lift: 0, high: cw * 1.4 + 10 };
+};
+
+export interface Plan extends Laid { /** how wide a card is, in px */ cw: number; strip: number; /** the room that the hand takes */ high: number; /** how far the second row is above the first */ lift: number }
+/** Where the cards lie in the plain picture, and how large they are. */
+export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' | 'shape' | 'gap' | 'arrange'>): Plan {
+  const { big, gap } = p;
   const room = h * (big ? 0.55 : h < 350 ? 0.465 : 0.475);
-  const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(tallest, 4) - 1) * INDEX), big ? 116 : 100);
-  const step = cols > 1 ? Math.min(cw + 5, (w - 8 - cw) / (cols - 1)) : 0;
-  return { cw, step, ch: cw * 1.4, strip: cw * INDEX, high: cw * (1.4 + (Math.max(tallest, 3) - 1) * INDEX) + 8 };
+  const most = big ? 116 : 100;
+  // a suit is a row: as columns it would fall apart
+  const shape = p.shape === 'auto' ? (p.arrange === 'suit' ? 'rows' : 'columns') : p.shape;
+  const wide = w - 8;
+  if (shape === 'columns') {
+    const high = tallest(cols);
+    // one tall stack moves closer together before it makes all the cards smaller
+    const index = high > 4 ? CLOSE : INDEX;
+    const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
+    const laid = layColumns(cols, { room: wide - cw, most: [cw * 0.8, cw + 5, cw + 5][gap], strip: cw * index, gap: [0, 0, Math.min(cw * 0.2, (wide - cw) / 90)][gap] });
+    return { ...laid, cw, strip: cw * index, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * index) + 8 };
+  }
+  const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
+  const rows = shape === 'fan' || cols.length < 2 ? 1 : 2;
+  // as large as it may be while the rank of each card is still seen
+  let cw = Math.min(most, room / (rows === 2 ? 2.02 : 1.5), w / 8);
+  while (cw > 30 && lay(rows, cw).step < cw * 0.42) cw -= 1;
+  return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * (rows === 2 ? 2.02 : 1.4) + 10 };
 }
 
 const lastTap = { id: -1, at: 0 };
@@ -122,6 +231,10 @@ export function touch(id: Id, one: boolean) {
   if (one) {
     next.clear();
     if (!sel.has(id)) next.add(id);
+  } else if (twice && prefs.peek().arrange === 'suit' && !column.whole) {
+    // among the cards of a suit one looks for straight flushes
+    const flush = otherwise({ arrange: 'type', taste: Taste.Flushes }).find((c) => !c.own && c.ids.includes(id) && engine.read(c.ids.map(cardOf), levelNow.peek(), null).some((m) => m.kind === Kind.StraightFlush));
+    flush ? flush.ids.forEach((i) => next.add(i)) : next.has(id) ? next.delete(id) : next.add(id);
   } else if (twice && !column.whole && column.ids.length > 1) column.ids.forEach((i) => next.add(i));
   else if (column.whole && !column.ids.some((i) => sel.has(i))) column.ids.forEach((i) => next.add(i));
   else if (next.has(id)) next.delete(id);
@@ -149,112 +262,145 @@ export function byRank(key: string, one: boolean): boolean {
   return true;
 }
 
-export function Hand({ give, level, width, dealt }: { give?: Card[]; level: number; width: number; dealt: boolean }) {
-  const cols = columns.value;
-  const sel = chosen.value;
-  const tallest = Math.max(1, ...cols.map((c) => c.ids.length));
+/** How long a finger rests on a card before it takes it up, in ms, and how far it may stray meanwhile, in px. */
+export const REST = 260;
+export const STRAY = 9;
+
+export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; level: number; width: number; dealt: boolean; /** nobody touches it */ looked?: boolean }) {
   const { h } = stage.value;
-  const { cw, step, ch, strip } = measure(width, h, prefs.value.big, cols.length, tallest);
-  const sweep = useRef<{ ids: Set<Id>; on: boolean } | null>(null);
+  const sel = chosen.value;
+  const box = useRef<HTMLDivElement>(null);
+  const sweep = useRef<{ ids: Set<Id>; on: boolean; pointer: number; x: number; y: number; rest: number } | null>(null);
   const swept = useRef(signal<ReadonlySet<Id>>(new Set())).current;
-  const cursor = useRef(signal<[number, number] | null>(null)).current;
+  const cursor = useRef(signal<Id | null>(null)).current;
+  /** Cards that were taken up, where the finger is in the hand, and where they would go. */
+  const held = useRef(signal<{ ids: Id[]; x: number; y: number; at: number; into: boolean } | null>(null)).current;
+  const carried = held.value && held.value.ids.every((id) => columns.value.some((c) => c.ids.includes(id))) ? held.value : null;
+  const cols = carried ? move(columns.value, carried.ids, carried.at, carried.into) : columns.value;
+  const laid = looked ? layFlat(cols, width, h) : layHand(cols, width, h, prefs.value);
+  const { cw, lift: back, high } = laid;
+  const half = Math.max(0, ...laid.parts.flatMap((p) => p.cards.map((c) => Math.abs(c.x)))) + cw / 2;
 
   const idAt = (x: number, y: number) => {
     const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]');
-    return el ? Number(el.dataset.id) : null;
+    return el && box.current?.contains(el) ? Number(el.dataset.id) : null;
+  };
+  /** From the middle of the hand and its lower edge, also where the page lies on its side. */
+  const inHand = (e: PointerEvent): [number, number] => {
+    const r = box.current!.getBoundingClientRect();
+    return stage.peek().turned ? [e.clientY - (r.top + r.bottom) / 2, e.clientX - r.left] : [e.clientX - (r.left + r.right) / 2, r.bottom - e.clientY];
+  };
+  const carry = (ids: Id[], e: PointerEvent) => {
+    const [x, y] = inHand(e);
+    const left = layHand(without(columns.peek(), ids), width, h, prefs.peek());
+    held.value = { ids, x, y, ...aim(left, x, left.rows > 1 && y > left.cw * 1.4 ? 1 : 0, left.cw) };
   };
   const tap = (id: Id) => touch(id, !!give);
   const down = (e: PointerEvent) => {
-    if (e.button) return;
+    if (e.button || sweep.current || looked) return;
     const id = idAt(e.clientX, e.clientY);
     if (id === null) return;
     (e.target as Element).releasePointerCapture?.(e.pointerId);
-    sweep.current = { ids: new Set([id]), on: !sel.has(id) };
+    const rest = window.setTimeout(() => {
+      if (!sweep.current) return;
+      const ids = lift(id);
+      if (!ids.length) return;
+      play('pick');
+      now.current.carry(ids, e);
+    }, REST);
+    sweep.current = { ids: new Set([id]), on: !sel.has(id), pointer: e.pointerId, x: e.clientX, y: e.clientY, rest };
   };
+  const now = useRef({ tap, carry, one: !!give });
+  now.current = { tap, carry, one: !!give };
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const s = sweep.current;
-      if (!s) return;
+      if (!s || s.pointer !== e.pointerId) return;
+      if (held.peek()) return now.current.carry(held.peek()!.ids, e);
+      if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > STRAY) clearTimeout(s.rest);
       const id = idAt(e.clientX, e.clientY);
       if (id !== null && !s.ids.has(id)) {
+        clearTimeout(s.rest);
         s.ids.add(id);
         swept.value = new Set(s.ids);
       }
     };
     const up = (e: PointerEvent) => {
       const s = sweep.current;
+      if (!s || s.pointer !== e.pointerId) return;
+      clearTimeout(s.rest);
       sweep.current = null;
       swept.value = new Set();
-      if (!s || e.type === 'pointercancel') return;
-      if (s.ids.size === 1 || oneRef.current) return tapRef.current([...s.ids][0]);
+      const h = held.peek();
+      held.value = null;
+      if (e.type === 'pointercancel') return;
+      // taken up and not moved: a slow tap
+      if (h && Math.hypot(e.clientX - s.x, e.clientY - s.y) > STRAY) return drop(h.ids, h.at, h.into);
+      if (s.ids.size === 1 || now.current.one) return now.current.tap([...s.ids][0]);
       sweepOver([...s.ids], s.on);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
     return () => {
+      clearTimeout(sweep.current?.rest);
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
     };
   }, []);
-  const tapRef = useRef(tap);
-  tapRef.current = tap;
-  const oneRef = useRef(false);
-  oneRef.current = !!give;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || /INPUT/.test((e.target as Element).tagName)) return;
       const all = columns.peek();
-      let [c, r] = cursor.peek() ?? [-1, 0];
+      const at = cursor.peek();
+      let c = all.findIndex((x) => x.ids.includes(at!));
+      let r = c < 0 ? 0 : all[c].ids.length - 1 - all[c].ids.indexOf(at!);
       if (e.key === 'ArrowRight') c = Math.min(all.length - 1, c + 1);
       else if (e.key === 'ArrowLeft') c = c < 0 ? all.length - 1 : Math.max(0, c - 1);
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') r += e.key === 'ArrowUp' ? 1 : -1;
-      else if (e.key === ' ' && c >= 0 && all[c] && !(e.target as Element).closest?.('button')) {
+      else if (e.key === ' ' && c >= 0 && !(e.target as Element).closest?.('button')) {
         e.preventDefault();
-        const g = all[c].ids;
-        return tapRef.current(g[g.length - 1 - Math.min(r, g.length - 1)]);
+        return now.current.tap(at!);
       } else {
-        if (byRank(e.key, oneRef.current)) e.preventDefault();
+        if (byRank(e.key, now.current.one)) e.preventDefault();
         return;
       }
       e.preventDefault();
-      c = Math.max(0, c);
-      cursor.value = [c, Math.max(0, Math.min((all[c]?.ids.length ?? 1) - 1, r))];
+      const g = all[Math.max(0, c)]?.ids ?? [];
+      cursor.value = g[g.length - 1 - Math.max(0, Math.min(g.length - 1, r))] ?? null;
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const span = cols.length ? step * (cols.length - 1) + cw : 0;
+  let z = 0;
+  const at = new Map(laid.parts.flatMap((p, n) => p.cards.map((c) => [c.id, { x: c.x, y: c.y + p.row * back, z: z++, n, col: p.col }] as const)));
   return (
-    <div class={`hand ${dealt ? 'dealing' : ''}`} style={{ '--cw': `${cw}px`, height: `${ch + strip * (tallest - 1) + 6}px`, width: `${span}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')}>
-      {cols.map((c, x) => {
-        const raised = c.ids.every((id) => sel.has(id));
+    <div ref={box} class={`hand ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
+      {laid.parts.map((p, n) => cols[p.col].own && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards.at(-1)!.x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
+      {/* always in the same order on the page, so that each card glides to its new place */}
+      {[...at.keys()].sort((a, b) => b - a).map((id) => {
+        const card = cardOf(id);
+        const p = at.get(id)!;
+        const i = carried ? carried.ids.indexOf(id) : -1;
+        const on = swept.value.has(id) ? sweep.current?.on : sel.has(id);
+        const [x, y] = i < 0 ? [p.x, p.y] : [carried!.x + (i - (carried!.ids.length - 1) / 2) * cw * 0.34, carried!.y - cw * 0.4];
         return (
-          <div key={`${c.own}${c.ids[0]}`} class={`column ${raised ? 'raised' : ''} ${c.own ? 'own' : ''}`} style={{ transform: `translateX(${x * step}px)`, zIndex: x }}>
-            {c.ids.map((id, i) => {
-              const card = cardOf(id);
-              const at = c.ids.length - 1 - i;
-              const on = swept.value.has(id) ? sweep.current?.on : sel.has(id);
-              const here = cursor.value?.[0] === x && Math.min(cursor.value[1], c.ids.length - 1) === at;
-              return (
-                <Face
-                  key={id}
-                  card={card}
-                  level={level}
-                  data-id={id}
-                  class={`${on ? 'chosen' : ''} ${give && !give.includes(card) ? 'barred' : ''} ${here ? 'cursor' : ''}`}
-                  style={{ bottom: `${at * strip}px`, zIndex: i, animationDelay: `${x * 28}ms` }}
-                  role="checkbox"
-                  aria-checked={sel.has(id)}
-                  aria-label={nameOfCard(card)}
-                  onClick={(e: MouseEvent) => e.detail === 0 && tap(id) /* by a screen reader */}
-                />
-              );
-            })}
-          </div>
+          <Face
+            key={id}
+            id={`card-${id}`}
+            card={card}
+            level={level}
+            data-id={id}
+            class={`${on ? 'chosen' : ''} ${cols[p.col].ids.every((id) => sel.has(id)) ? 'raised' : ''} ${give && !give.includes(card) ? 'barred' : ''} ${cursor.value === id ? 'cursor' : ''} ${i < 0 ? '' : 'carried'}`}
+            style={{ transform: `translate(${half + x - cw / 2}px, ${-y}px)`, zIndex: i < 0 ? p.z : 200 + i, animationDelay: `${p.n * 28}ms`, '--from': `${-x}px` }}
+            role="checkbox"
+            aria-checked={sel.has(id)}
+            aria-label={nameOfCard(card)}
+            onClick={(e: MouseEvent) => e.detail === 0 && tap(id) /* by a screen reader */}
+          />
         );
       })}
     </div>

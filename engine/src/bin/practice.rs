@@ -184,13 +184,19 @@ fn check(net: &FastNet, deals: u64, level: usize, budget: f64, seed: u64) {
     });
     let (all, asked, glance) = found.into_inner().unwrap();
     println!("level {level}, {deals} deals: {asked} moves with a choice, {glance} looked at twice, {} called mistakes", all.len());
-    for (from, to) in [(0.25, 0.5), (0.5, 1.0), (1.0, 9.0), (0.25, 9.0)] {
-        let v: Vec<_> = all.iter().filter(|x| x.0 >= from && x.0 < to).collect();
+    let row = |name: String, v: Vec<&(f64, f64, f64)>| {
         let n = v.len() as f64;
         let mean = |f: &dyn Fn(&(f64, f64, f64)) -> f64| v.iter().map(|x| f(x)).sum::<f64>() / n;
         let real = mean(&|x| x.2);
         let error = (mean(&|x| (x.2 - real).powi(2)) / n).sqrt() * 1.96;
-        println!("  promised {from} to {to}: {n:5}  on average {:+.3} (its error {:.3}), really {real:+.3} ± {error:.3}; better {:.0}%, worse {:.0}%", mean(&|x| x.0), mean(&|x| x.1), mean(&|x| (x.2 > 0.0) as u8 as f64) * 100.0, mean(&|x| (x.2 < 0.0) as u8 as f64) * 100.0);
+        println!("  {name}: {n:5}  on average {:+.3} (its error {:.3}), really {real:+.3} ± {error:.3}; better {:.0}%, worse {:.0}%", mean(&|x| x.0), mean(&|x| x.1), mean(&|x| (x.2 > 0.0) as u8 as f64) * 100.0, mean(&|x| (x.2 < 0.0) as u8 as f64) * 100.0);
+    };
+    for (from, to) in [(0.25, 0.5), (0.5, 1.0), (1.0, 9.0), (0.25, 9.0)] {
+        row(format!("promised {from} to {to}"), all.iter().filter(|x| x.0 >= from && x.0 < to).collect());
+    }
+    // what the game tells: WORTH and SURE in src/practice/review.ts
+    for (from, to) in [(0.5, 1.0), (1.0, 9.0), (0.5, 9.0)] {
+        row(format!("as told, {from} to {to}"), all.iter().filter(|x| x.0 >= from && x.0 < to && x.0 > 3.0 * x.1).collect());
     }
 }
 

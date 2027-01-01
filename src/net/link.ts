@@ -141,6 +141,7 @@ export class Door {
   /** The room on the web, if there is one. */
   readonly web = signal<WebRoom | null>(null);
   private readonly lans: { lan: Lan; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null }> }[] = [];
+  private readonly opening = new Set<Lan>();
   /** A guest sits, moves or goes. */
   onseats: () => void = () => {};
   private readonly beat = setInterval(() => {
@@ -167,9 +168,16 @@ export class Door {
     };
     lan.onguest = (guest, event, text) => this.guest(way, guest, event, text);
     lan.onlinks = tell;
-    const { links } = await lan.open();
-    this.lans.push(way);
-    tell(links);
+    // The host can close the Wi-Fi room while its online invitation is still being made.
+    this.opening.add(lan);
+    try {
+      const { links } = await lan.open();
+      if (!this.opening.has(lan)) return;
+      this.lans.push(way);
+      tell(links);
+    } finally {
+      this.opening.delete(lan);
+    }
   }
 
   private guest({ lan, guests }: Door['lans'][number], id: number, event: 'open' | 'text' | 'gone', text?: string) {
@@ -201,7 +209,9 @@ export class Door {
   }
   close() {
     clearInterval(this.beat);
-    for (const { lan, guests } of this.lans) {
+    for (const lan of this.opening) lan.close();
+    this.opening.clear();
+    for (const { lan, guests } of this.lans.splice(0)) {
       for (const g of guests.values()) g.say(null);
       guests.clear();
       lan.close();

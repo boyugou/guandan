@@ -6,6 +6,8 @@ export type Seat = 0 | 1 | 2 | 3;
 
 export enum Kind { Pass, Single, Pair, Triple, FullHouse, Straight, Tube, Plate, Bomb, StraightFlush, JokerBomb, Tribute }
 export interface Move { kind: Kind; key: number; cards: Card[] }
+/** What somebody likes best in a hand put together: see engine/src/arrange.rs. */
+export enum Taste { Even, Short, Paired, Bombs, Flushes }
 export const PASS: Move = { kind: Kind.Pass, key: 0, cards: [] };
 
 export enum Phase { Return, Play, RoundOver, MatchOver }
@@ -108,7 +110,7 @@ interface Exports {
   gd_legal(id: number): number;
   gd_play(id: number, seat: number, kind: number, key: number): number;
   gd_read(level: number, kind: number, key: number, count: number): number;
-  gd_sort(level: number): number;
+  gd_sort(level: number, taste: number): number;
   gd_learn(): number;
   gd_think(id: number, level: number, budget: number, seed: number): number;
   gd_hint(id: number, seed: number): number;
@@ -142,10 +144,10 @@ export class Engine {
     this.put(cards);
     return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
   }
-  /** A hand in combinations, bombs first. */
-  sort(hand: Card[], level: number): Move[] {
+  /** A hand in combinations, bombs first, put together by taste. */
+  sort(hand: Card[], level: number, taste: Taste = Taste.Even): Move[] {
     this.put(hand);
-    return this.json(this.x.gd_sort(level));
+    return this.json(this.x.gd_sort(level, taste));
   }
 
   open(rules: Rules, seed: [number, number]): Game {

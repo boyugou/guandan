@@ -4,6 +4,9 @@ import { signal } from '@preact/signals';
 
 export const stage = signal({ w: 0, h: 0, turned: false });
 
+/** One unit of the layout in px, `--u` in the styles: 1 on a phone of 844 × 390. */
+export const unit = ({ w, h } = stage.value) => Math.max(0.82, Math.min(1.8, w / 844, h / 390));
+
 /** What the notch and the like take from the left and the right, together, in px. */
 export const insets = signal(0);
 

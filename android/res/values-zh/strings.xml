@@ -1,0 +1,7 @@
+<resources>
+  <string name="app_name">掼蛋</string>
+  <string name="old_webview">请更新 Android 系统 WebView 或 Chrome，再打开掼蛋。</string>
+  <string name="interrupted">游戏画面意外关闭了，重新打开牌桌就能继续。</string>
+  <string name="again">重新打开</string>
+  <string name="invite">邀请朋友</string>
+</resources>

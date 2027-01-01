@@ -3,13 +3,13 @@ import playwright from 'playwright-core';
 import { slot } from '../../scripts/slots.mjs';
 import { en } from '../../src/lang/en.ts';
 
-/** What a button says in the language of the page: the tests know them by the Chinese. LOCALE=en-US runs them in English. */
+/** What a button says in the language of the page: the tests know them by the Chinese. LOCALE=en-US runs them in English, PLAIN=1 at the plain table. */
 export const locale = process.env.LOCALE ?? 'zh-CN';
 export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entries(en).find(([zh]) => zh.includes(text))[1] : text);
 
 let place;
 /** One of the few that may run on this machine at a time; a test that opens several has one place for all. */
-export const browser = async (name = process.env.BROWSER ?? 'chromium') => (await (place ??= slot('browser', 7)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}));
+export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 7)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
@@ -17,7 +17,7 @@ export async function open(where, url, { pace = 0.02, prefs = {}, ...options } =
   const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, ...options });
   await context.addInitScript((prefs) => {
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
-  }, { tempo: pace, ...prefs });
+  }, { tempo: pace, ...(process.env.PLAIN && { flat: true }), ...prefs });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

@@ -1,5 +1,5 @@
-// Looking back at a round: what the strongest network would have played, and what the difference came to. A move is only
-// called a mistake where playing on over many likely deals says so clearly.
+// Looking back at a round: what the strongest network would have played, and what the difference came to. It is an
+// opinion, and only given where playing on over many likely deals says so clearly.
 
 import { signal } from '@preact/signals';
 import type { Engine, Judgement, Look, Move, Seat } from '../engine/engine';

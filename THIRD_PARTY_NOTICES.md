@@ -6,7 +6,7 @@
 
 - 来源：<https://github.com/wlx7/guandan-rl>，提交 `f2fe08e22f3b8a9a7f5a3697b2b2ac74dfc03b37`
 - 许可：MIT，Copyright (c) 2026 wlx7，全文在 [licenses/guandan-rl.txt](licenses/guandan-rl.txt)
-- 用了什么：`engine/src/` 里的 `bot.rs`、`cards.rs`、`endgame.rs`、`fastnet.rs`、`features.rs`、`game.rs`、`moves.rs`、`search.rs` 由它改成；`src/nets/brain.bin` 是它的模型 `guandan-medium.pt`（v1.16.2），只换了文件格式
+- 用了什么：`engine/src/` 里的 `bot.rs`、`cards.rs`、`endgame.rs`、`fastnet.rs`、`features.rs`、`game.rs`、`moves.rs`、`search.rs` 由它改成；`src/nets/brain.bin` 是它的模型 `guandan-medium.pt`（v1.16.2），权重压成 8 位整数，换了文件格式
 
 ## Preact 和 @preact/signals
 
@@ -59,3 +59,7 @@
 - 来源：<https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou>
 - 许可：SIL Open Font License 1.1
 - 用了什么：小周的报纸帽上印的字。只有画面，没有字体文件
+
+## Microsoft Edge WebView2
+
+Windows 版附带 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33) 的 WinForms、Core 组件和 x64 加载器。压缩包里有原始许可和声明，文件名为 `WebView2-LICENSE.txt` 和 `WebView2-NOTICE.txt`。WebView2 运行时单独安装。

@@ -12,7 +12,7 @@ async function look(width, height) {
   const page = await open(b, url, { viewport: { width, height } });
   const size = `${width}x${height}`;
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), say(text));
-  /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways. */
+  /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways; only the row of places slides. */
   const check = async (name, q) => {
     await page.waitForTimeout(700);
     const wrong = await page.evaluate(([q, w, h]) => {
@@ -23,7 +23,7 @@ async function look(width, height) {
       if (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1) out.push(`reaches ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
       for (const x of box.querySelectorAll('button, input, .options, h2')) {
         const s = x.getBoundingClientRect();
-        if (s.width && (s.left < r.left - 6 || s.right > r.right + 6) && innerWidth > innerHeight) out.push(`“${(x.textContent || x.ariaLabel || x.tagName).slice(0, 12)}” sticks out`);
+        if (s.width && !x.closest('.where') && (s.left < r.left - 6 || s.right > r.right + 6) && innerWidth > innerHeight) out.push(`“${(x.textContent || x.ariaLabel || x.tagName).slice(0, 12)}” sticks out`);
       }
       return out;
     }, [q, width, height]);
@@ -41,6 +41,14 @@ async function look(width, height) {
   };
   await press('设置');
   await check('settings', '.sheet');
+  const row = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.where button')].map((x) => x.getBoundingClientRect());
+    const where = document.querySelector('.where'), last = where.lastElementChild;
+    where.scrollLeft = 1e4;
+    const a = last.getBoundingClientRect(), r = where.getBoundingClientRect();
+    return { one: all.every((x) => Math.abs(x.top - all[0].top) < 1), low: Math.min(...all.map((x) => Math.min(x.width, x.height))), last: a.right <= r.right + 1 && a.bottom <= r.bottom + 1 };
+  });
+  if (!row.last || row.low < 43.5 || (width > height && !row.one)) faults.push(`${size} places: ${JSON.stringify(row)}`);
   await press('全桌一样');
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
@@ -64,6 +72,20 @@ async function look(width, height) {
     if (await act(page)) n++;
     await page.waitForTimeout(40);
   }
+  // whatever the neighbours play, up to ten cards, no disc lies over it
+  const under = await page.evaluate(() => {
+    const s = document.querySelector('canvas.world').stage, out = new Set();
+    for (const at of [1, 3]) for (let n = 1; n <= 10; n++) for (let seed = 0; seed < 130; seed += 13) for (let i = 0; i < n; i++) {
+      const q = s.laid(at, n, i, seed);
+      for (const u of [-2.9, -1.5, 0, 1.5, 2.9]) for (const v of [-4, 0, 4]) {
+        const c = q.at.clone().set(u, v, 0).multiplyScalar(q.size).applyQuaternion(q.turn).add(q.at).project(s.base);
+        const [x, y] = [((c.x + 1) / 2) * s.size.w, ((1 - c.y) / 2) * s.size.h];
+        for (const [name, d] of Object.entries(s.discs)) if (name !== 'talk' && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r) out.add(`${n} cards of seat ${at} lie under “${name}”`);
+      }
+    }
+    return [...out];
+  });
+  for (const w of under) faults.push(`${size} ${w}`);
   // three moves may all have been passes on a round that has just begun
   await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('看出过的牌'));
   await press('看出过的牌');

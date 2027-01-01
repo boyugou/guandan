@@ -120,22 +120,34 @@ struct SpatialTable: View {
     return images
   }()
 
-  @ViewBuilder private var trick: some View {
+  private var waiting: String { turn.words("等", "Waiting for ") + turn.names[turn.current] }
+
+  private var trick: some View {
     VStack(spacing: 8) {
-      if turn.last.isEmpty && turn.current == turn.me && !turn.giving {
-        Text(turn.words("你先出", "Lead this trick")).font(.title2.bold())
-      } else if !turn.last.isEmpty {
-        Text(turn.names[turn.lead] + " · " + turn.trick).font(.headline)
-        HStack(spacing: turn.last.count > 7 ? -11 : 3) {
-          ForEach(turn.last.indices, id: \.self) { i in
-            face(turn.last[i], selected: false).scaleEffect(0.86)
+      if let gift = turn.tribute {
+        HStack(spacing: 16) {
+          face(gift.card, selected: false)
+          VStack(alignment: .leading, spacing: 5) {
+            Text(turn.words("来自", "From ") + turn.names[gift.from])
+              .font(.title2.bold()).lineLimit(1)
+            Text(turn.note ?? (turn.giving ? turn.words("选一张亮着的牌还贡", "Return a highlighted card") : waiting))
+              .font(.headline).foregroundStyle(.yellow).lineLimit(1)
+          }.frame(maxWidth: 310, alignment: .leading)
+        }
+      } else {
+        if turn.last.isEmpty && turn.current == turn.me {
+          Text(turn.words("你先出", "Lead this trick")).font(.title2.bold())
+        } else if !turn.last.isEmpty {
+          Text(turn.names[turn.lead] + " · " + turn.trick).font(.headline)
+          HStack(spacing: turn.last.count > 7 ? -11 : 3) {
+            ForEach(turn.last.indices, id: \.self) { i in
+              face(turn.last[i], selected: false).scaleEffect(0.86)
+            }
           }
         }
+        Text(turn.note ?? (turn.current == turn.me ? turn.words("轮到你了", "Your turn") : waiting))
+          .font(.headline).foregroundStyle(.yellow)
       }
-      Text(turn.note ?? (turn.current == turn.me ?
-        (turn.giving ? turn.words("选一张还贡", "Return a card") : turn.words("轮到你了", "Your turn")) :
-        turn.words("等", "Waiting for ") + turn.names[turn.current]))
-        .font(.headline).foregroundStyle(.yellow)
     }
     .padding(.horizontal, 16).padding(.vertical, 9)
     .background(.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 22))
@@ -156,13 +168,25 @@ struct SpatialTable: View {
     HStack(spacing: 7) {
       ForEach(cards, id: \.self) { id in
         let selected = turn.selected.contains(id)
+        let enabled = turn.canSelect(id)
         Button { send("card", id) } label: { face(id/2, selected: selected) }
           .buttonStyle(.plain).buttonBorderShape(.roundedRectangle(radius: 9))
+          .disabled(!enabled)
+          .opacity(turn.giving && !enabled ? 0.48 : 1)
           .offset(y: selected ? -9 : 0).offset(z: selected ? 20 : 0)
           .animation(still ? nil : .snappy(duration: 0.18), value: selected)
           .accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
+  }
+
+  private func cardName(_ card: Int) -> String {
+    if card == 53 { return turn.words("大王", "Big Joker") }
+    if card == 52 { return turn.words("小王", "Small Joker") }
+    let rank = ranks[card/4]
+    let name = turn.words(["黑桃", "红桃", "梅花", "方块"][card%4] + rank,
+                          rank + " of " + ["spades", "hearts", "clubs", "diamonds"][card%4])
+    return card == turn.level * 4 + 1 ? name + turn.words("，逢人配", ", wild") : name
   }
 
   private func face(_ card: Int, selected: Bool) -> some View {
@@ -182,6 +206,16 @@ struct SpatialTable: View {
       if wild { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.orange).padding(3) }
     }
     .shadow(color: .black.opacity(0.3), radius: 4, y: 4)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(cardName(card))
+  }
+
+  private var readings: some View {
+    HStack(spacing: 10) {
+      ForEach(turn.choices.indices, id: \.self) { i in
+        Button(turn.choices[i]) { send("choice", i) }
+      }
+    }
   }
 
   private var actions: some View {
@@ -190,19 +224,19 @@ struct SpatialTable: View {
         Button(turn.byRank ? turn.words("按牌型理", "By combo") : turn.words("按点数理", "By rank")) { send("sort", 0) }
         Button(turn.words("清空", "Clear")) { send("clear", 0) }.disabled(turn.selected.isEmpty)
         Divider().frame(height: 26)
-        Button(turn.words("提示", "Hint")) { send("hint", 0) }.disabled(!turn.canHint)
-        Button(turn.words("不出", "Pass")) { send("pass", 0) }.disabled(!turn.canPass)
+        if !turn.giving {
+          Button(turn.words("提示", "Hint")) { send("hint", 0) }.disabled(!turn.canHint)
+          Button(turn.words("不出", "Pass")) { send("pass", 0) }.disabled(!turn.canPass)
+        }
         Button(turn.giving ? turn.words("还贡", "Return") : turn.words("出牌", "Play")) { send("play", 0) }
           .tint(.orange).disabled(!turn.canPlay)
       } else {
-        ScrollView(.horizontal) {
-          HStack {
-            ForEach(turn.choices.indices, id: \.self) { i in
-              Button(turn.choices[i]) { send("choice", i) }
-            }
-          }
-        }.frame(width: 440, height: 62)
-        Button(turn.words("算了", "Cancel")) { send("clear", 0) }
+        if turn.choices.count == 2 {
+          readings
+        } else {
+          ScrollView(.horizontal) { readings }.frame(width: 440, height: 62)
+        }
+        Button(turn.words("算了", "Cancel")) { send("cancel", 0) }
       }
     }.buttonStyle(.bordered).padding(12).glassBackgroundEffect(in: Capsule())
   }

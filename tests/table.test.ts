@@ -227,6 +227,21 @@ test('a match that was put away goes on', async () => {
   expect(Table.restore({} as Saved, engine, quick)).toBeNull();
 });
 
+test('whoever came or left since the last card finds the same seat after the host has loaded the page anew', () => {
+  open();
+  let saved: Saved | null = null;
+  new Guest(table, '甲', true);
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.begin();
+  const [b, c] = [new Guest(table, '乙'), new Guest(table, '丙')];
+  const seat = c.scene.me;
+  b.say({ do: 'bye' });
+  table.close();
+  table = Table.restore(saved!, engine, quick, FAST)!;
+  expect(new Guest(table, '丙').scene.me).toBe(seat);
+  expect(table.saved().chairs.filter((x) => x.person)).toHaveLength(2);
+});
+
 test('only what is exactly right gets through the door', () => {
   const key = 'k'.repeat(20);
   expect(parseAsk(JSON.stringify({ do: 'hello', v: 1, key, name: 'x', face: 3, host: true }))).toEqual({ do: 'hello', v: 1, key, name: 'x', face: 3 });
@@ -435,6 +450,44 @@ test('people look as they like, and no robot looks like one of them', () => {
     const robots = seats.filter((s) => s.kind === 'robot').map((s) => s.face);
     expect(new Set([...robots, 4]).size).toBe(3);
   }
+});
+
+test('one device is heard in each room, and another takes over when it goes', () => {
+  open();
+  const [a, b, c] = ['甲', '乙', '丙'].map((n, i) => new Guest(table, n, i === 0));
+  const at = (g: Guest) => {
+    const s = a.scene.seats[g.scene.me!];
+    return s.kind === 'person' ? [s.place, s.loud] : null;
+  };
+  expect([a, b, c].map(at)).toEqual([[0, true], [2, true], [1, true]]);
+  // whoever joins is the one who falls silent
+  b.say({ do: 'place', with: a.scene.me });
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [1, true]]);
+  b.say({ do: 'loud' });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [1, true]]);
+  // changing seats does not take anybody into another room
+  c.say({ do: 'sit', seat: 3 });
+  expect(at(c)).toEqual([3, true]);
+  // a seat with a robot, or one's own, is no room
+  c.say({ do: 'place', with: 1 });
+  c.say({ do: 'place', with: 3 });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: null });
+  expect(at(c)).toEqual([3, true]);
+  c.say({ do: 'place', with: 0 });
+  expect([a, b, c].map(at)).toEqual([[0, false], [0, true], [0, false]]);
+  table.begin();
+  b.say(null);
+  expect([a, b, c].map(at)).toEqual([[0, true], [0, false], [0, false]]);
+  a.say({ do: 'place', with: null });
+  expect([a, c].map(at)).toEqual([[0, true], [2, true]]);
+  const back = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
+  expect(back.sitters().map((s) => s.kind === 'person' && s.place)).toEqual([0, false, 2, 2]);
+  back.close();
+  expect(parseAsk('{"do":"place","with":4}')).toBeNull();
+  expect(parseAsk('{"do":"place"}')).toBeNull();
+  expect(parseAsk('{"do":"place","with":null,"who":1}')).toEqual({ do: 'place', with: null });
+  expect(parseAsk('{"do":"loud"}')).toEqual({ do: 'loud' });
 });
 
 test('a short match ends after its rounds, and the next one begins', async () => {

@@ -6,14 +6,16 @@ import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
 import { coming } from '../arrive';
-import { Button } from './kit';
+import { renewed } from '../fresh';
+import { Button, Sheet } from './kit';
 import { opened } from '../practice/session';
 import { PracticeLayer, PracticeSheet } from './practice';
-import { BACK, missed, onWay, Place, type PlaceId } from './place';
+import { Field } from './plain';
+import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import { Settings } from './settings';
-import { dressing, leave, prefer, prefs, session, sheet } from './state';
-import { insets, stage } from './stage';
+import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from './state';
+import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
 import { Wardrobe } from './wardrobe';
@@ -42,9 +44,28 @@ function Line() {
   );
 }
 
+/** A match has not been played to its end, and another one is to begin. */
+function Instead() {
+  const close = () => (instead.value = null);
+  // friends who have come to the seats are not left behind for a match of before
+  const back = !session.value?.door;
+  const another = () => {
+    const go = instead.value!;
+    close();
+    go();
+  };
+  return (
+    <Sheet title={t('上回那场还没打完')} onClose={close} class="instead">
+      <p>{t('开了新的，上回那场就没了。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('接着上回打')}</Button>}
+      <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开新的')}</Button>
+    </Sheet>
+  );
+}
+
 export function App() {
   const { w, h, turned } = stage.value;
-  const u = Math.max(0.82, Math.min(1.8, w / 844, h / 390));
+  const u = unit({ w, h, turned });
   const s = session.value;
   const scene = s?.link.scene.value;
   const { sound, voice, music } = prefs.value;
@@ -60,7 +81,7 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, place, big } = prefs.value;
+  const { flat, drive, place, big } = prefs.value;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -103,9 +124,10 @@ export function App() {
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         live.value = made;
       },
-      (e) => {
+      async (e) => {
         clearInterval(watch);
         console.warn(e);
+        if (await renewed()) return;
         if (!gone) live.value = false;
       },
     );
@@ -124,7 +146,7 @@ export function App() {
     insets.value = px('left') + px('right');
     if (!on) return;
     on.turned = turned;
-    on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') * 0.4 });
+    on.resize(w, h, { left: px('left'), right: px('right'), bottom: px('bottom') });
   }, [on, w, h, turned]);
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
@@ -135,8 +157,8 @@ export function App() {
     if (on.place !== place) onWay.value = { id: place, share: 0 };
     on.enter(place, (share) => mine() && (onWay.value = { id: place, share })).then(
       () => void (mine() && ((onWay.value = null), (missed.value = null))),
-      () => {
-        if (!mine()) return;
+      async () => {
+        if (!mine() || (await renewed()) || !mine()) return;
         onWay.value = null;
         missed.value = place;
         prefer({ place: on.place as PlaceId });
@@ -144,17 +166,20 @@ export function App() {
     );
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
+  useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
-      {on === false && <Place home={!s} />}
+      {on === false && <Field />}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && writing.value && <Writer scene={scene} />}
-      {s && <Line />}
       {opened.value && !s && <PracticeSheet />}
       {sheet.value && <Settings />}
+      {instead.value && <Instead />}
+      {/* over whatever is open: it has to be read and pressed */}
+      {s && <Line />}
     </div>
   );
 }

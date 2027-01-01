@@ -6,19 +6,22 @@ import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
+import { Climax, Gone, Opening } from './climax';
+import { stage as size } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
-import { Clock, Blast, Counter, Nth, Past, resultOf, useTurn } from './game';
-import { byRank, chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
+import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
+import { byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { LookBack, PracticeTools } from './practice';
 import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
+import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
-import { around, fullName, PLACES, RANKS, team } from './words';
+import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
@@ -32,7 +35,14 @@ export const places = signal<Places | null>(null);
 export function DiscButton({ word = '开', label, onClick, class: c = '' }: { word?: string; label: string; onClick: () => void; class?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
-  const at = places.value?.discs.play;
+  // Between the last play and the result, the disc moves. A stationary pointer must
+  // still release on the same button, while dragging away must cancel the click.
+  const pressed = useSignal<Places['discs']['play'] | null>(null);
+  const at = pressed.value ?? places.value?.discs.play;
+  const release = () => {
+    disc.held = false;
+    pressed.value = null;
+  };
   useEffect(() => {
     disc.say(word);
     disc.shown = disc.ready = true;
@@ -41,11 +51,29 @@ export function DiscButton({ word = '开', label, onClick, class: c = '' }: { wo
       disc.say('出');
     };
   }, [disc, word]);
+  const go = useRef(onClick);
+  go.current = onClick;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
+      play('tap');
+      go.current();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   if (!at) return null;
   const [x, y, r] = at;
   return (
     <button type="button" class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = true)} onPointerLeave={() => (disc.over = disc.held = false)} onPointerDown={() => (disc.held = true)} onPointerUp={() => (disc.held = false)} onPointerCancel={() => (disc.held = false)}
+      onPointerEnter={() => (disc.over = true)}
+      onPointerLeave={() => { disc.over = false; release(); }}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        pressed.value = at;
+        disc.held = true;
+      }}
+      onPointerUp={release} onPointerCancel={release}
       onClick={() => (play('tap'), onClick())}><span>{label}</span></button>
   );
 }
@@ -70,14 +98,15 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { look, link, acting, giving, auto } = turn;
   const stage = live.value as Stage;
   const at = places.value;
+  const { w, h } = size.value;
+  const tight = w / Math.max(0.82, Math.min(1.8, w / 844, h / 390)) < 810;
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const { practice } = session.value!;
-  const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
 
-  stage.aside = !!scene.watch;
+  stage.lookedAt = !!scene.watch;
   stage.open = practice?.kind === 'problem';
-  useEffect(() => () => void (stage.aside = stage.open = false), [stage]);
+  useEffect(() => () => void (stage.lookedAt = stage.open = false), [stage]);
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
@@ -87,6 +116,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
   }, [columns.value, chosen.value, giving, auto]);
 
+  const { shape, gap } = prefs.value;
+  useEffect(() => stage.setShape(shape, gap), [stage, shape, gap]);
+
   const { discs } = stage;
   const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
   useEffect(() => {
@@ -94,8 +126,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     discs.pass.shown = can.pass;
     discs.hint.shown = can.hint;
     discs.sort.shown = !over && !scene.watch && look.hand.length > 2;
-    discs.group.shown = !over && !scene.watch && chosen.value.size > 1;
-    const word = own ? '拆' : '组';
+    discs.group.shown = !over && !scene.watch && canGroup.value;
+    const word = grouped.value ? '拆' : '组';
     if (discs.group.word !== word) discs.group.say(word);
   });
   const act = (id: DiscId) => {
@@ -103,15 +135,16 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (id === 'play') turn.playChosen();
     else if (id === 'pass') turn.pass();
     else if (id === 'hint') turn.hint();
-    else if (id === 'sort') resort();
+    else if (id === 'sort') turn.sort();
     else if (id === 'group') group();
   };
   const dealing = useSignal(false);
+  const opening = useSignal(false);
   useEffect(() => {
-    if (look.log.length || look.hand.length < 20 || over) return void (dealing.value = false);
-    dealing.value = true;
-    const timer = setTimeout(() => (dealing.value = false), 1700);
-    return () => clearTimeout(timer);
+    if (look.log.length || look.hand.length < 20 || over) return void (dealing.value = opening.value = false);
+    dealing.value = opening.value = true;
+    const timers = [setTimeout(() => (dealing.value = false), 1700), setTimeout(() => (opening.value = false), 3200)];
+    return () => timers.forEach(clearTimeout);
   }, [look.round, look.me]);
   const now = useRef({ act, giving, playChosen: turn.playChosen });
   now.current = { act, giving, playChosen: turn.playChosen };
@@ -125,11 +158,20 @@ export function LiveTable({ scene }: { scene: Scene }) {
         setTimeout(() => now.current.playChosen());
       },
       disc: (id) => now.current.act(id),
-      miss: () => clear(),
+      hold: (id) => id === 'sort' && (openSorter(), true),
+      lift: (id) => {
+        const ids = lift(id);
+        if (ids.length) play('pick');
+        return ids;
+      },
+      drop,
+      miss: () => (sorting.peek() ? void (sorting.value = false) : clear()),
       egg: () => play('hop'),
+      hopped: (last) => play(last ? 'levelup' : 'hop'),
       landed: (strength, pan) => {
-        if (strength < 0.7) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
+        if (strength < 0.5) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
         play('slam', { pan });
+        if (strength < 0.9) return;
         play('bomb', { pan });
         play('seeds', { delay: 0.12 });
         play('cups', { delay: 0.05 });
@@ -158,6 +200,17 @@ export function LiveTable({ scene }: { scene: Scene }) {
     return () => removeEventListener('keydown', key);
   }, [stage]);
 
+  // what the chosen cards are together, before they are played
+  const reads = acting && !giving && !turn.asking.value && !turn.note.value && turn.cards.length > 1 && turn.readings.length === 1 ? turn.readings[0] : null;
+  // what is said about a move stands beside the discs, so that the cards on the table are seen
+  const beside = acting && !giving && !turn.asking.value && (reads || (look.last && (turn.note.value || (look.can === false && !chosen.value.size)))) ? (can.hint ? 'hint' : 'pass') : null;
+  const speaksAt = (at: Places) => {
+    if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
+    if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
+    if (!beside) return { top: `${at.top - 12}px` };
+    const [x, y, r] = at.discs[beside];
+    return { left: `${x - r}px`, top: `${y}px` };
+  };
   const gift = ({ from, card, back }: (typeof look.tribute)[number]) => {
     const put = { name: scene.seats[from].name, card: nameOfCard(card) };
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
@@ -167,7 +220,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
   const score = (s: 0 | 1, name: string) => (
-    <span class={`score ${look.banker === s ? 'banker' : ''}`}>
+    <span class={`score ${s === us ? 'ours' : 'theirs'} ${look.banker === s ? 'banker' : ''}`}>
       <small>{name}</small><b key={look.levels[s]}>{RANKS[look.levels[s]]}</b>{look.fails[s] > 0 && <i>{'×'.repeat(look.fails[s])}</i>}
     </span>
   );
@@ -196,11 +249,16 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
-        const [fx, fy] = i === 2 ? at.eggs[i].side : at.eggs[i].head;
+        // the partner has no room over the head, but where the winners stand in front
+        const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
+        // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
+        const before = beside && tight;
+        const egg = at.eggs[i];
+        const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
-              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
@@ -213,12 +271,15 @@ export function LiveTable({ scene }: { scene: Scene }) {
         );
       })}
       {look.relay && look.last === null && !over && <p class="calls" key={played(look)}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
-      {look.anti && !look.log.length && !over && <p class="calls">{t('抗贡')}</p>}
-      <Blast />
+      {look.anti && !look.log.length && !over && <p class="calls later">{t('抗贡')}</p>}
+      {at && <Climax at={at} />}
+      {!over && <Gone scene={scene} />}
+      {opening.value && !played(look) && <Opening level={look.level} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && !scene.watch && (
-        <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
+        <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样就拆了炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
+            : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
@@ -239,6 +300,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
+      {sorting.value && at && !over && !scene.watch && <Sorter bottom={`calc(100% - ${at.top - 4}px)`} level={look.level} />}
       {over && look.result && !practice && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

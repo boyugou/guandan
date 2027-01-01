@@ -3,7 +3,8 @@
 .wardrobe > .sheet { --stock: #24140cf2; --ink: #fff1d8; --soft: #fff1d8a6; --rule: #fff1d81f; --red: #d6452b; grid-column: 2; width: 100%; max-width: none; max-height: none; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; color: var(--ink); background: #24140cf2; border-radius: calc(14px * var(--u)); pointer-events: auto; outline: none; animation: wardrobe .35s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes wardrobe { from { opacity: 0; translate: calc(24px * var(--u)) 0; } }
 .wardrobe .sheet > header { flex: none; margin: 0; padding: calc(4px * var(--u)) calc(4px * var(--u)) 0 calc(10px * var(--u)); display: flex; align-items: center; border-bottom: 1px solid var(--rule); }
-.wardrobe .sheet > .body { flex: 1; min-height: 0; overflow: hidden auto; padding: calc(10px * var(--u)) calc(14px * var(--u)); scrollbar-width: thin; scrollbar-color: #fff1d833 transparent; touch-action: pan-y; }
+/* not `overflow: hidden auto`: on a page turned by a quarter Chromium then lets no finger scroll it */
+.wardrobe .sheet > .body { flex: 1; min-height: 0; overflow-y: auto; padding: calc(10px * var(--u)) calc(14px * var(--u)); scrollbar-width: thin; scrollbar-color: #fff1d833 transparent; }
 .wardrobe .sheet > footer { flex: none; display: flex; gap: calc(8px * var(--u)); padding: calc(8px * var(--u)) calc(14px * var(--u)) calc(10px * var(--u)); border-top: 1px solid var(--rule); }
 .wardrobe footer .button { flex: 1; min-height: calc(38px * var(--u)); border-radius: calc(9px * var(--u)); background: #fff1d814; color: var(--ink); box-shadow: 0 0 0 1px #fff1d824; } .wardrobe footer .button.main { background: var(--red); color: #fff6e4; }
 
@@ -13,6 +14,10 @@
 .rack .on { background: radial-gradient(circle at 50% 38%, #ffd76e4d, #ffd76e12 75%); box-shadow: 0 0 0 2.5px #ffd76e; } .rack .on span:last-child { color: #ffd76e; } .rack .on .doll { transform: translateY(-3%) scale(1.06); }
 .rack button:focus-visible { outline: 2px solid #fff6e4; outline-offset: 3px; } @media (hover: hover) { .rack button:hover:not(.on) { background: radial-gradient(circle at 50% 38%, #fff1d83d, #fff1d814 72%); } }
 
+/* Small things are seen from near by. */
+.rack.near .doll { width: 100%; aspect-ratio: 1.16; margin-bottom: calc(4px * var(--u)); overflow: hidden; border-radius: calc(7px * var(--u)); filter: none; } .rack.near .doll img { inset: auto; left: 50%; top: 50%; width: 168%; height: auto; aspect-ratio: 1; translate: -50% -57%; } .rack.near [data-part^=n] img { translate: -50% -66%; } .rack.near [data-part^=e] img { translate: -58% -50%; } .rack.near .on .doll { transform: none; }
+
+.wardrobe .sheet > header h2 { flex: 1; margin: 0; padding-left: calc(6px * var(--u)); }
 .wardrobe .tabs { flex: 1; min-width: 0; display: flex; align-self: stretch; }
 .wardrobe .tabs button { position: relative; flex: 1 1 auto; min-width: 0; min-height: calc(40px * var(--u)); padding: 0 calc(3px * var(--u)); color: var(--soft); white-space: nowrap; transition: color .2s; } .wardrobe .tabs button::after { content: ''; position: absolute; inset: auto 18% 0; height: calc(3px * var(--u)); border-radius: 3px 3px 0 0; background: #ffd76e; transform: scaleX(0); transition: transform .3s var(--spring); }
 .wardrobe .tabs [aria-selected=true] { color: #ffd76e; font-weight: 600; } .wardrobe .tabs [aria-selected=true]::after { transform: none; } .wardrobe .tabs button:focus-visible { outline: 2px solid #fff6e4; outline-offset: -4px; }
@@ -26,7 +31,7 @@
 @keyframes mirror { from { transform: translateY(6%) scale(.94, 1.04); } }
 
 @media (orientation: portrait) {
-  #stage:not(.turned) .wardrobe { grid-template: 40% 1fr / 1fr; padding-left: calc(8px * var(--u) + var(--left)); } #stage:not(.turned) .wardrobe > .sheet { grid-area: 2 / 1; } #stage:not(.turned) .mirror { width: auto; height: 92%; aspect-ratio: 1; }
+  #stage:not(.turned) .wardrobe { grid-template: 40% 1fr / 1fr; padding-left: calc(8px * var(--u) + var(--left)); } #stage:not(.turned) .wardrobe > .sheet { grid-area: 2 / 1; } #stage:not(.turned) .rack:not(:has(> :nth-child(9))) .doll { width: 88%; } #stage:not(.turned) .mirror { width: auto; height: 92%; aspect-ratio: 1; }
 }
 
 /* The egg that opens it says so. */

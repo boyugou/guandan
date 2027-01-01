@@ -5,11 +5,13 @@ import os
 from listing import BUNDLE, HOME, LANGS, call, metadata, relation, save
 
 
-def internal(app, owner):
+def internal(app, owner, *, configure=False):
     group_name = 'Owner'
     path = 'apps/' + app + '/betaGroups'
     groups = [g for g in call(path, {'limit': 200}) if g['attributes']['name'] == group_name]
     if not groups:
+        if not configure:
+            raise ValueError('Missing owner group. Run --setup first')
         group = save('betaGroups', dict(name=group_name, isInternalGroup=True, hasAccessToAllBuilds=True),
                      app=relation('apps', app))
     else:
@@ -19,21 +21,26 @@ def internal(app, owner):
         raise ValueError('Expected automatic internal distribution')
     url = 'betaGroups/' + group['id']
     flags = dict(iosBuildsAvailableForAppleSiliconMac=False, iosBuildsAvailableForAppleVision=False)
-    save('betaGroups', flags, group)
-    if not flags.items() <= call(url)['attributes'].items():
-        raise ValueError('Unexpected platform availability')
+
     def testers():
         return [t['attributes']['email'].lower() for t in call(url+'/betaTesters', {'limit': 200})]
-    if not testers():
+
+    members = testers()
+    if configure and not members:
         save('betaTesters', dict(email=owner), betaGroups=dict(data=[dict(type='betaGroups', id=group['id'])]))
-    if testers() != [owner.lower()]:
+        members = testers()
+    if members != [owner.lower()]:
         raise ValueError('Check the members of the group')
+    if configure:
+        save('betaGroups', flags, group)
+    if not flags.items() <= call(url)['attributes'].items():
+        raise ValueError('Unexpected platform availability')
     print('Verified automatic internal distribution to owner')
     return url
 
 
 def setup(app, owner):
-    internal(app, owner)
+    internal(app, owner, configure=True)
     for locale, lang, _, _, _, body, _ in metadata()[0]:
         page = HOME + ('en/' if lang == 'en' else '')
         rows = call('apps/'+app+'/betaAppLocalizations')
@@ -46,7 +53,7 @@ def setup(app, owner):
         print(locale, 'beta description saved')
 
 
-def verify(app, platform, number, owner):
+def verify(app, platform, number, owner, *, set_notes=False):
     group = internal(app, owner)
     builds = call('builds', {'filter[app]': app, 'filter[preReleaseVersion.platform]': platform,
                              'filter[version]': number})
@@ -58,35 +65,58 @@ def verify(app, platform, number, owner):
         raise ValueError('Not yet testing')
     if not any(b['id'] == build['id'] for b in call(group+'/builds', {'limit': 200})):
         raise ValueError('Not in the owner group')
+    path = url+'/betaBuildLocalizations'
+    rows = {r['attributes']['locale']: r for r in call(path)}
+    if set_notes:
+        for locale in LANGS:
+            text = instructions(platform, locale)
+            if locale in rows:
+                save('betaBuildLocalizations', dict(whatsNew=text), rows[locale])
+            else:
+                save('betaBuildLocalizations', dict(locale=locale, whatsNew=text), build=relation('builds', build['id']))
+        rows = {r['attributes']['locale']: r for r in call(path)}
     for locale in LANGS:
-        text = ('请试试单机出牌、提示和中途退出后续局。也可以在同一 Wi-Fi 下开房间，让朋友扫码加入，测试断线重连。'
-                if locale == 'zh-Hans' else
-                'Try a solo round, request a hint and resume after quitting. Host a Wi-Fi room, join from a second browser and test reconnecting.')
-        if platform == 'VISION_OS':
-            text = ('用不限时规则开局，试试捏合选牌、提示、出牌和切换经典牌桌。请留意手牌是否清晰，按钮能否准确选中。'
-                    if locale == 'zh-Hans' else
-                    'Start an untimed game. Pinch to select, try Hint and Play, then switch to Classic table and back. Check readability and target accuracy.')
-        rows = call(url+'/betaBuildLocalizations')
-        row = next((r for r in rows if r['attributes']['locale'] == locale), None)
-        if row:
-            save('betaBuildLocalizations', dict(whatsNew=text), row)
-        else:
-            save('betaBuildLocalizations', dict(locale=locale, whatsNew=text), build=relation('builds', build['id']))
-        if not any(r['attributes']['locale'] == locale and r['attributes']['whatsNew'] == text
-                   for r in call(url+'/betaBuildLocalizations')):
-            raise ValueError('Test note was not saved')
+        note = (rows.get(locale, {}).get('attributes', {}).get('whatsNew') or '')
+        if not note.strip() or (set_notes and note != instructions(platform, locale)):
+            raise ValueError('Check testing notes for '+locale)
     print('Verified group membership, testing state and both notes')
+
+
+def instructions(platform, locale):
+    spatial = platform == 'VISION_OS'
+    if locale == 'zh-Hans':
+        opening = '切到经典牌桌，' if spatial else '和机器人打，'
+        turn = ('切回空间牌桌。试试捏合选牌，有多种打法时点「算了」，确认选好的牌还在。'
+                if spatial else '试试提示和退出续局。')
+        room = '回到经典牌桌，' if spatial else ''
+        return (f'{opening}观察左右两家低头、摇摆和发牌时，手牌会不会遮住眼睛或眼镜。'
+                f'按住「下一副」再松开，确认只发一次牌。{turn}'
+                '收到贡牌后切换两种理牌方式，确认 28 张都在，还贡后剩 27 张。\n\n'
+                f'{room}请朋友在同一 Wi-Fi 下扫码入座。试试断线重连、屏蔽消息和关闭打字聊天。'
+                '打字时确认键盘不挡输入框，也不会误出牌。网上开房时，应用可以收听浏览器玩家的语音，'
+                '点麦克风应显示说明，不应请求录音权限。')
+    opening = 'Switch to Classic table. ' if spatial else 'Play a solo round. '
+    turn = ('Switch back to Spatial table. Try pinch selection. When a hand has multiple readings, '
+            'check that Cancel keeps the cards selected. ' if spatial else 'Try hints and resuming after quitting. ')
+    room = 'Return to Classic table. ' if spatial else ''
+    return (f'{opening}Check that the side players’ cards stay clear of their eyes and glasses as they lean in or receive cards. '
+            f'Hold Next round, then release. Check that the game deals exactly once. {turn}'
+            'After receiving tribute, switch between rank and combo order. Check for 28 cards before returning one and 27 afterward.\n\n'
+            f'{room}Invite a friend to scan the code on the same Wi-Fi. Try reconnecting, silencing a player and turning off typed chat. '
+            'Check that typing keeps the input visible and never plays a card. In a web room, listen to a browser guest. '
+            'Tapping the microphone in the app should explain listen-only mode without asking for recording permission.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--setup', action='store_true')
-    action.add_argument('--verify', nargs=2, metavar=('PLATFORM', 'NUMBER'))
+    action.add_argument('--verify', nargs=2, metavar=('PLATFORM', 'NUMBER'), help='Read-only delivery check')
+    action.add_argument('--set-notes', nargs=2, metavar=('PLATFORM', 'NUMBER'), help='Write both notes, then verify')
     args = parser.parse_args()
     owner = os.environ['REVIEW_EMAIL']
     app, = call('apps', {'filter[bundleId]': BUNDLE})
     if args.setup:
         setup(app['id'], owner)
     else:
-        verify(app['id'], *args.verify, owner)
+        verify(app['id'], *(args.verify or args.set_notes), owner, set_notes=bool(args.set_notes))

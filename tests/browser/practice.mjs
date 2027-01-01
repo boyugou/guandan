@@ -35,6 +35,34 @@ await press('和机器人打');
 // in the middle of a round, and back to it
 await page.waitForSelector('.hand .card');
 for (let i = 0, mine = 0; i < 2000 && mine < 3; i++) ((await act(page)) === 'play' && mine++, await page.waitForTimeout(20));
+// what one has put together stays so, whatever is looked at or tried in between
+const turn = async () => {
+  for (let i = 0; i < 3000 && !(await page.$('.playing button')); i++) await page.waitForTimeout(20);
+  await page.waitForTimeout(400);
+};
+const order = () => page.$$eval('.hand .card', (x) => x.map((c) => c.dataset.id + (c.style.transform || '')).join());
+await turn();
+await page.evaluate(() => [...document.querySelectorAll('.hand .card')].slice(0, 2).forEach((c) => c.click()));
+await page.keyboard.press('g');
+await page.waitForTimeout(500);
+const own = await order();
+const kept = () => page.evaluate(() => localStorage.getItem('guandan.hand'));
+const before = await kept();
+check(JSON.parse(before).own.length === 1, 'two cards are put together');
+await press('菜单');
+await press('停一下，回看这一副');
+await page.waitForSelector('.look-back');
+check(!(await has('[aria-label="亮出各家的牌"]')), 'in the middle of a round no hand is shown');
+await shot('in-between');
+await press('从这里打');
+await turn();
+await act(page);
+await press('回去接着看');
+await page.waitForSelector('.look-back');
+await press('回到牌局');
+await turn();
+check((await kept()) === before, 'the arranged hand is written down as it was');
+check((await order()) === own, 'the hand lies as it was arranged');
 await until('.look-back-now');
 await shot('over', 2500);
 await press('回看这一副');

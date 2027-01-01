@@ -8,7 +8,7 @@ import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
 import { SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
-import { engine, goOn, hooks, kept, keep, me, pace, prefs, robots, saved, session } from '../ui/state';
+import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, saved, session } from '../ui/state';
 import { t } from '../lang';
 import PROBLEMS from './problems.json';
 import { KEEP, outcome, replay, roundOf, type Outcome, type Round } from './record';
@@ -88,7 +88,7 @@ const silent = (scene: Scene): Link => ({ scene: signal<Scene | null>(scene), st
 
 export function sitters(round: Round): Scene['seats'] {
   return round.chairs.map((c, i): Sitter => (i === round.seat
-    ? { kind: 'person', id: 'me', name: prefs.peek().name || t(ME), face: c.face, ...(prefs.peek().look && { look: prefs.peek().look }), here: true, host: true, auto: false }
+    ? { kind: 'person', id: 'me', name: prefs.peek().name || t(ME), face: c.face, ...(prefs.peek().look && { look: prefs.peek().look }), here: true, host: true, auto: false, place: i, loud: false }
     : { kind: 'robot', level: c.robot, face: c.face, get name() { return t(NAMES[c.face]); } })) as Scene['seats'];
 }
 export const sceneAt = (review: Review, at: number): Scene => ({

@@ -1,8 +1,9 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
 import { effect, signal } from '@preact/signals';
-import { Engine, Phase, type Seat } from '../engine/engine';
+import { Engine, Phase, Taste, type Seat } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
+import { before } from '../fresh';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -10,13 +11,15 @@ import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { Practice } from '../practice/session';
+import type { Gap, Habits, Shape, Way } from './arrange';
+import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
-export interface Prefs {
+export interface Prefs extends Habits {
   name: string;
   face: number;
   /** What one's own egg wears, where it is not one of the eight; `face` is its voice then. */
@@ -28,9 +31,15 @@ export interface Prefs {
   air: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
   voice: 0 | 1 | 2;
-  arrange: 'rank' | 'type';
-  /** By rank: the lowest first. */
-  rising: boolean;
+  /** How one's own cards lie, and how much room there is between what belongs together. */
+  shape: Shape;
+  gap: Gap;
+  /** Cards stay where they are after a play, instead of being arranged anew. */
+  stay: boolean;
+  /** How each round begins; null: as the last one ended. */
+  begin: Way | null;
+  /** The panel for all this has been found. */
+  found: boolean;
   /** Asks before a bomb is taken apart. */
   careful: boolean;
   /** Each suit has a colour of its own. */
@@ -47,17 +56,19 @@ export interface Prefs {
   jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
+  /** What the real picture may cost. */
+  drive: Drive;
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
-export const kept = <T,>(key: string): T | null => {
+export const get = <T,>(key: string): T | null => {
   try {
     return JSON.parse(localStorage.getItem(`guandan.${key}`) ?? 'null');
   } catch {
     return null;
   }
 };
-export const keep = (key: string, value: unknown) => {
+export const put = (key: string, value: unknown) => {
   try {
     if (value === null) localStorage.removeItem(`guandan.${key}`);
     else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
@@ -67,8 +78,8 @@ export const keep = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
-  ...kept<Partial<Prefs>>('prefs'),
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, found: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
 if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), music: prefs.peek().music ? 0.8 : 0 };
@@ -76,7 +87,7 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   const { face, look } = prefs.peek();
   prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
-effect(() => keep('prefs', prefs.value));
+effect(() => put('prefs', prefs.value));
 effect(() => {
   lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
   jokers.value = prefs.value.jokers ?? lang.value;
@@ -93,9 +104,9 @@ export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ..
 const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
-const setups = kept<Setup & { of?: number }>('setup');
+const setups = get<Setup & { of?: number }>('setup');
 export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: settle(setups.settings) } : SETUP);
-effect(() => keep('setup', { ...setup.value, of: OF }));
+effect(() => put('setup', { ...setup.value, of: OF }));
 
 export const pace = { ...PACE };
 effect(() => {
@@ -105,10 +116,10 @@ effect(() => {
 
 /** Who this device is, for every table: with it a player finds their seat again. */
 const key = (() => {
-  const old = kept<string>('key');
+  const old = get<string>('key');
   if (typeof old === 'string' && /^[\w-]{16,64}$/.test(old)) return old;
   const made = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  keep('key', made);
+  put('key', made);
   return made;
 })();
 export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
@@ -139,12 +150,12 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
-export const saved = signal<Saved | null>(kept<Saved>('table'));
-effect(() => keep('table', saved.value));
+export const sheet = signal<'settings' | 'rules' | 'together' | 'about' | null>(null);
+export const saved = signal<Saved | null>(get<Saved>('table'));
+effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
 window.addEventListener('storage', (e) => {
-  if ((e.key === 'guandan.table' || e.key === null) && !session.peek()?.table?.game) saved.value = kept<Saved>('table');
+  if ((e.key === 'guandan.table' || e.key === null) && !session.peek()?.table?.game) saved.value = get<Saved>('table');
 });
 
 /** The last try to open a room came to nothing. */
@@ -156,7 +167,7 @@ export const failed = () => (window.guandanLan ? t('房间没开成。看看有�
 
 /** Where the game is on the web, for links out of an app or a file. */
 const HOME = 'https://boyugou.github.io/guandan/play/';
-const page = () => (/^https?:$/.test(location.protocol) && !window.guandanLan ? location.origin + location.pathname : HOME);
+const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp && !window.guandanLan ? location.origin + location.pathname : HOME);
 /** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
 const tab = {
   get: () => {
@@ -179,8 +190,8 @@ export const decline = () => {
 };
 /** `again`: the room that was open before, for which friends have the link. */
 function newWeb(again: boolean) {
-  const web = new WebRoom(page(), again ? kept<Kept>('room') : null, (k) => keep('room', k));
-  tab.set('deals');
+  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k));
+  tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
   return web;
 }
 export const canOpenWeb = canSeal;
@@ -190,13 +201,28 @@ export async function openWeb() {
   if (!door || door.web.value) return;
   await door.also((door.web.value = newWeb(false)));
 }
+// the page is about to be loaded anew for a new version: resume() goes on from here
+before.leaving = () => {
+  const s = session.peek();
+  if (!s || tab.get()) return () => {};
+  // what could not be kept would be lost
+  if (s.table?.game && get<Saved>('table')?.game !== saved.peek()?.game) return null;
+  tab.set(s.table ? 'alone' : 'lan');
+  return tab.get() ? () => tab.set(null) : null;
+};
 /** This page has been loaded anew, in the middle of something. */
 function resume() {
   const was = tab.get();
   if (!was) return;
+  if (was === 'alone' || was === 'lan') {
+    tab.set(null);
+    if (was === 'lan') return invited() ? join() : undefined;
+    return saved.value ? goOn() : sitAlone(false);
+  }
   if (was === webRoom()) return join();
-  if (was !== 'deals' || window.guandanLan || !kept('room') || webRoom()) return tab.set(null);
-  if (saved.value) goOn();
+  if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
+  // who sat in the room without a match gets no older one on the table
+  if (was === 'deals' && saved.value) goOn();
   else sitAlone(false);
   void roomOpens(true);
 }
@@ -211,11 +237,36 @@ function sitDown(table: Table, door: Door | null = null) {
     setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
-    // a match that is over, or not begun, is nothing to come back to
+    if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
+    // back at the seats the match is kept until another one begins
+    if (!table.game) return;
     hooks.write?.(table, s);
-    saved.value = s.game && table.game && table.game.look(0).phase !== Phase.MatchOver ? s : null;
+    // one that is over is nothing to come back to
+    saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
   };
   session.value = { link: near(table, me()), table, door };
+}
+
+/** Another match would take the place of the one that was put away: what to do if that is wanted. */
+export const instead = signal<(() => void) | null>(null);
+/** The match at whose table one still sits, but does not want to play on. */
+let given: Table | null = null;
+/** Ends the match and goes back to the seats. */
+export function giveUp(table: Table) {
+  given = table;
+  table.end();
+}
+/** Whether there is a match put away in which something has happened. */
+function unfinished(): boolean {
+  const table = saved.value && Table.restore(saved.value, engine, robots, pace);
+  const look = table && table.game?.look(0);
+  table?.close();
+  return !!look && (look.round > 1 || look.log.length > 0);
+}
+/** Begins a match, but asks first if another one would be lost by it. */
+export function beginning(go: () => void) {
+  if (session.value?.table && session.value.table === given || !unfinished()) return go();
+  instead.value = go;
 }
 
 export function sitAlone(begin: boolean) {
@@ -226,6 +277,8 @@ export function sitAlone(begin: boolean) {
 }
 export function goOn() {
   callRobots();
+  // the room that is kept may be one from before, and nobody asked for it in a match against robots
+  const friends = saved.value?.chairs.some((c) => c.person && !c.person.host);
   const table = saved.value && Table.restore(saved.value, engine, robots, pace);
   if (!table) {
     saved.value = null;
@@ -233,7 +286,7 @@ export function goOn() {
   }
   // whoever held the table then holds it now, and friends come back by the link that they have
   sitDown(table);
-  if (!window.guandanLan && kept('room')) void roomOpens(true);
+  if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
 
 export const openRoom = () => roomOpens(false);
@@ -261,7 +314,7 @@ export function closeRoom() {
   for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat);
   s.door.close();
   // nobody comes back by the old link
-  keep('room', null);
+  put('room', null);
   tab.set(null);
   session.value = { ...s, door: null };
 }
@@ -294,5 +347,8 @@ export function leave() {
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   tab.set(null);
+  // what was open may be about the people who were here
+  sheet.value = null;
+  instead.value = null;
   session.value = null;
 }

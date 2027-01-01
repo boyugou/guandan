@@ -1,6 +1,10 @@
 {
   "appstore": "",
-  "mac": "",
+  "mac": "https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg",
   "source": "https://github.com/boyugou/guandan",
-  "contact": "https://github.com/boyugou/guandan/issues"
+  "contact": "https://github.com/boyugou/guandan/issues",
+  "android": "https://github.com/boyugou/guandan/releases/latest/download/guandan.apk",
+  "windows": "https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip",
+  "releases": "https://github.com/boyugou/guandan/releases/latest",
+  "html": "https://github.com/boyugou/guandan/releases/latest/download/guandan.html"
 }
