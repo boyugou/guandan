@@ -189,7 +189,7 @@
 .plain .seat.at2 .dismiss { position: absolute; left: calc(50% + 50px * var(--u)); top: 22%; margin: 0; } .plain .offer, .plain .gist, .plain .invitation { background: none; box-shadow: none; color: inherit; } .plain .offer, .plain .gist { padding-left: 0; padding-right: 0; line-height: 1.5; } .plain .gist { border: solid #f8f3e62e; border-width: 1.5px 0; border-radius: 0; } .plain .link { color: var(--yolk); } .plain .link small { color: var(--quiet); } .plain .room .ways-in button { color: var(--quiet); } .plain .room .ways-in .on { color: #47140a; background: var(--yolk); }
 .plain .room .begin { min-height: calc(58px * var(--u)); font-size: 2.1em; } .plain .room .button.main.send, .plain .room .invitation .button.main { color: #47140a; background: var(--yolk); }
 
-@media (prefers-reduced-motion: reduce) { .smash u, .smash s, .spill, .night, .rain { display: none; } .smash b, .smash em, .bubble, .relay, .shout, .begins { animation: none; } .shout { translate: 0 -50%; } .begins { display: none; } .flush b { color: #c8321f; -webkit-text-stroke: calc(9px * var(--u)) var(--ivory); } }
+@media (prefers-reduced-motion: reduce) { .smash u, .smash s, .spill, .night, .rain { display: none; } .smash b, .smash em, .bubble, .relay { animation: none; } .shout, .begins { display: none; } .flush b { color: #c8321f; -webkit-text-stroke: calc(9px * var(--u)) var(--ivory); } }
 
 /* The panel to talk stands above the buttons: one plays while it is open. */
 #stage.plain .talk { top: auto; bottom: calc(var(--acts) + 4px * var(--u)); max-height: calc(100% - var(--acts) - 8px * var(--u)); scrollbar-width: none; }
