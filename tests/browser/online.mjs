@@ -28,7 +28,7 @@ proxy.on('connect', (q, near) => {
 await new Promise((ok) => proxy.listen(0, '127.0.0.1', ok));
 
 const name = process.env.BROWSER ?? 'chromium';
-await slot('browser', 4);
+await slot('browser', 7);
 const b = await playwright[name].launch({
   proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
   ...(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}),

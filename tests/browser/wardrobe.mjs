@@ -1,5 +1,6 @@
 // One's own egg is chosen in a panel, from every place where it can be seen: node tests/browser/wardrobe.mjs [address]
 import { browser, done, open, say } from './player.mjs';
+import { lookOf } from '../../src/looks.ts';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -11,7 +12,7 @@ const must = (ok, what) => {
 const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).click(), say(text));
 const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.prefs')));
 /** What the egg on the table looks like, after a moment. */
-const wears = (page, face, what) => page.waitForFunction((face) => document.querySelector('canvas.world').stage.eggs[0].face === face, face, { timeout: 5000 }).then(() => must(true, what), () => must(false, what));
+const wears = (page, face, what) => page.waitForFunction((look) => document.querySelector('canvas.world').stage.eggs[0].look === look, lookOf({ face }), { timeout: 5000 }).then(() => must(true, what), () => must(false, what));
 const shoot = async (page, name) => shots && (await page.waitForTimeout(1600), page.screenshot({ path: `${shots}/wardrobe-${name}.png` }));
 
 for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180, 820, false], [820, 1180, false], [844, 390, true], [390, 844, true]]) {

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { arrive } from '../arrive';
 import type { Lang } from '../lang';
 import { CELL, COLS, ROWS } from './card';
+import { four } from '../suits';
 
 const files = import.meta.glob<string>('../assets/world/*.webp', { eager: true, query: '?url', import: 'default' });
 export const picture = (name: string) => files[`../assets/world/${name}.webp`];
@@ -86,6 +87,43 @@ async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, w
   return c;
 }
 
+/** Clubs in green and diamonds in blue, for whoever mixes up two suits of one colour. */
+function fourColours(image: HTMLCanvasElement | HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [image.width, image.height];
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(image, 0, 0);
+  const [W, H] = [c.width / COLS, c.height / ROWS];
+  const paint = (x: number, y: number, w: number, h: number, blue: boolean) => {
+    const part = g.getImageData(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    const d = part.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, b] = [d[i], d[i + 2]];
+      if (blue) {
+        const much = Math.min(1, Math.max(0, (r - b - 30) / 60));
+        d[i] = r + (b - r) * much;
+        d[i + 1] += (70 - d[i + 1]) * much * 0.5;
+        d[i + 2] = b + (r - b) * much;
+      } else {
+        const ink = 1 - Math.max(r, d[i + 1], b) / 255;
+        d[i + 1] += 92 * ink * ink;
+        d[i + 2] += 30 * ink * ink;
+      }
+    }
+    g.putImageData(part, Math.round(x), Math.round(y));
+  };
+  for (let t = 0; t < 52; t++) {
+    if ((t & 3) < 2) continue;
+    const [x, y, blue] = [(t % COLS) * W, Math.floor(t / COLS) * H, (t & 3) === 3];
+    // the people on the cards keep their clothes, only the corners change
+    if (t >> 2 >= 9 && t >> 2 < 12) {
+      paint(x, y, W * 0.25, H * 0.36, blue);
+      paint(x + W * 0.75, y + H * 0.64, W * 0.25, H * 0.36, blue);
+    } else paint(x, y, W, H, blue);
+  }
+  return c;
+}
+
 export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THREE.Texture> {
   arrive('stage');
   const url = picture('faces');
@@ -103,6 +141,7 @@ export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THR
   const plain = shrink(image, size);
   const joker = (cell: number) => cell === 52 || cell === 53;
   image = await worded(plain, lang, (c) => !joker(c)).then((i) => worded(i, jokers, joker)).catch(() => plain);
+  if (four.peek()) image = fourColours(image);
   const t = new THREE.Texture(image);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

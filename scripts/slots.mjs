@@ -1,8 +1,9 @@
 // What is heavy takes turns on this machine, whichever copy of the project it comes from. On 2027-01-01 eleven lines of
 // work at once filled 128 GB and all of the swap, and the machine went down.
-//   browser tests: `await slot('browser', 4)`, done by tests/browser/player.mjs
+//   browser tests: `await slot('browser', 7)`, done by tests/browser/player.mjs
 //   anything else: node scripts/slots.mjs blender -b -P art/places.py …
 //     one at a time, with the lowest priority, and stopped when the machine runs short of memory
+//   node scripts/slots.mjs --cpu ./arena …: what needs neither graphics nor much memory has a queue of its own
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { freemem, platform, tmpdir, totalmem } from 'node:os';
@@ -54,8 +55,9 @@ export async function slot(name, count = 1) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  const [command, ...args] = process.argv.slice(2);
-  await slot('heavy');
+  const light = process.argv[2] === '--cpu';
+  const [command, ...args] = process.argv.slice(light ? 3 : 2);
+  await slot(light ? 'cpu' : 'graphics');
   const began = (await room()).swapped;
   const child = spawn('nice', ['-n', '15', command, ...args], { stdio: 'inherit', detached: true });
   const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has ended */ } };

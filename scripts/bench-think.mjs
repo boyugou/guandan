@@ -54,7 +54,7 @@ let out;
 if (where === 'node') {
   out = await run(wasmBytes, netBytes, +rounds, +budget, +level);
 } else {
-  await slot('browser', 4);
+  await slot('browser', 7);
   const browser = await (await import('playwright-core'))[where].launch({ executablePath: process.env.BROWSER_PATH });
   const server = createServer((q, a) => {
     a.setHeader('content-type', q.url === '/' ? 'text/html' : 'application/octet-stream');
