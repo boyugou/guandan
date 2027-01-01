@@ -21,8 +21,13 @@ const others = new Set(engine === 'webkit' ? mine().map(([pid]) => pid) : []);
 
 const b = await browser();
 const root = engine === 'chromium' ? await b.newBrowserCDPSession() : null;
+let ours = null;
 const processor = async () => {
-  if (!root) return { all: mine().filter(([pid]) => !others.has(pid)).reduce((n, [, t]) => n + t, 0) };
+  if (!root) {
+    // those that were there as soon as the page was: what another test starts later is not counted
+    ours ??= new Set(mine().map(([pid]) => pid).filter((pid) => !others.has(pid)));
+    return { all: mine().filter(([pid]) => ours.has(pid)).reduce((n, [, t]) => n + t, 0) };
+  }
   const { processInfo } = await root.send('SystemInfo.getProcessInfo');
   return { all: processInfo.reduce((n, p) => n + p.cpuTime, 0) };
 };
@@ -120,6 +125,8 @@ for (const [size, options] of Object.entries(SIZES)) {
   const begun = Date.now();
   const page = await open(b, url, { ...options, pace: 1, prefs: { sound: 0, ...prefs } });
   const start = Date.now() - begun;
+  ours = null;
+  await processor();
   const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : null;
   await cdp?.send('Performance.enable');
   if (slower > 1) await cdp?.send('Emulation.setCPUThrottlingRate', { rate: slower });
