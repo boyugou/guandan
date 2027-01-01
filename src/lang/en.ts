@@ -127,7 +127,7 @@ export const en: Words = {
 
   // ---- settings ----
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '离开，下回接着打': 'Save and leave', '不打了，回去换座位': 'Back to the seats',
-  '地方': 'Place', '车上': 'Train',
+  '地方': 'Place', '车上': 'Train', '围炉': 'Snowy evening',
   '正在过去': 'Getting there', '“{name}”还没下载过，连上网再去。': '“{name}” isn’t downloaded yet. Try again when you’re online.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '说话': 'Voices', '不说': 'Off', '少说点': 'Few', '有说有笑': 'Chatty', '周围的声音': 'Ambience', '背景音乐': 'Music',
