@@ -25,7 +25,7 @@ export const en = {
   '老秦': 'Old Qin', '三姐': 'Sister San', '豆豆': 'Doudou', '小满': 'Manman', '小周': 'Little Zhou', '大刘': 'Big Liu', '九爷': 'Grandpa Jiu', '梅姨': 'Auntie Mei',
   '茶叶蛋': 'Tea egg', '咸鸭蛋': 'Salted egg', '鹌鹑蛋': 'Quail egg', '红鸡蛋': 'Red egg', '白煮蛋': 'Boiled egg', '土鸡蛋': 'Farm egg', '松花蛋': 'Century egg', '青花瓷蛋': 'Porcelain egg',
   '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码': 'A room: you and two friends at the table, and the QR code that lets others in',
-  '人不在一处，<br>也能开一桌': 'Friends far away?<br>Open a room',
+  '人不在一处，<br>也能开一桌': 'Miles apart?<br>Open a room',
   '一个人在网页上开房间。': 'One of you opens a room in the browser.',
   '把链接发给朋友，或者让他们用相机扫一下二维码。不用在一个地方，也不用连同一个 Wi-Fi。': 'Send the link to your friends, or let them scan the QR code. They can be anywhere, on any network.',
   '牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。': 'The table opens in their browser, with nothing to install. Robots fill the seats that are left.',
