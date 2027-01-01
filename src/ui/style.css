@@ -349,6 +349,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .real .ways-in button, .real .invitation .ways-in { color: #fff1d8a6; } .real .ways-in .on { background: #fff1d8; color: #24140c; }
 
 /* ---- talking ---- */
+.room > header:has(.mic) { overflow: visible; z-index: 5; }
 .room:not(.real):has(.mic) .seat.at2 { translate: 0 calc(20px * var(--u)); }
 .together > p { line-height: 1.5; }
 .mic { position: relative; display: flex; } .mic .icon-button { position: relative; } .mic.on .icon-button, .live .tools .mic.on .icon-button, .room .mic.on .icon-button { background: #d6452b; color: #fff6e4; border-radius: 50%; }

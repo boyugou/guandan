@@ -97,6 +97,16 @@ const press = async (p, text, q = 'button') => {
   if (at !== 'done') await p.page.touchscreen.tap(...at);
 };
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
+/** What `sees` finds in the page may still be cut off or lie under something. */
+const readable = async (p, text) => say(await p.page.evaluate((text) => {
+  const e = [...document.querySelectorAll('.news')].find((n) => n.textContent.includes(text));
+  if (!e) return false;
+  e.style.pointerEvents = 'auto';
+  const r = e.getBoundingClientRect();
+  const all = [[0.05, 0.2], [0.5, 0.5], [0.95, 0.8]].every(([x, y]) => e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+  e.style.pointerEvents = '';
+  return all;
+}, text), `${p.name} can read: ${text}`);
 const scene = (p) => p.page.evaluate(() => window.scenes.at(-1));
 const over = (p) => p.page.evaluate(() => !!document.querySelector('.result'));
 const kept = (r) => r.host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table')));
@@ -449,6 +459,8 @@ const T = {
     await press(b, '在一起', '[data-it]');
     await until(() => hushed(b), 'silent');
     await sees(b, '现在声音从阿庄那台出来');
+    await pause(300);
+    await readable(r.host, '你和小丁坐在一起');
     await shot(b, 'together-sheet');
     await b.page.locator('.together header button').click();
     await pause(300);
@@ -493,6 +505,8 @@ const T = {
     for (const p of [r.host, b]) {
       await press(p, '开话筒');
       await sees(p, '还没和朋友直接连上');
+      await pause(300);
+      await readable(p, '还没和朋友直接连上');
     }
     await shot(b, 'voice-far');
     await r.close();
