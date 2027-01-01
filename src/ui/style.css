@@ -87,6 +87,7 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 /* ---- for the left hand: what one plays with changes sides ---- */
 .lefty .speaks.aside { translate: -38% -50%; } .lefty .speaks.beside { translate: calc(8px * var(--u)) -50%; }
 .lefty .sorting { order: 3; justify-self: end; flex-direction: row-reverse; } .lefty .playing { order: 2; flex-direction: row-reverse; } .lefty .talking { order: 1; justify-self: start; }
+.lefty .sorter { left: auto; right: calc(12px * var(--u) + var(--right)); transform-origin: 100% 100%; }
 .lefty .finale { left: calc(190px * var(--u) + var(--left)); right: calc(30px * var(--u) + var(--right)); flex-direction: row-reverse; } .lefty .finale.match { flex-direction: column-reverse; align-items: flex-end; text-align: right; } .lefty .finale-wait { text-align: left; right: auto; left: calc(26px * var(--u) + var(--left)); }
 .lefty .live.over .over-disc span { right: auto; left: calc(100% + 9px * var(--u)); } #stage.lefty .verdict footer { flex-direction: row-reverse; }
 .lefty .live.over::after { background: radial-gradient(ellipse 78% 74% at 82% 100%, #120701e0 30%, transparent 100%); }
@@ -106,7 +107,7 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .hand { position: relative; margin: 0 auto; touch-action: none; cursor: pointer; }
 .hand .card { position: absolute; left: 0; bottom: 4px; transition: transform .34s cubic-bezier(.2, .9, .3, 1), translate .36s var(--spring), box-shadow .15s, filter .15s; }
 .hand .card.chosen { background: linear-gradient(140deg, #ffe3cf, #ffd3b8); box-shadow: 0 0 0 calc(var(--cw) * .032) var(--red), 3px 6px 10px #1f0f0580; translate: 0 calc(var(--cw) * -.1); }
-.hand .card.raised { translate: 0 calc(var(--cw) * -.24); }
+.hand .card.raised { translate: 0 max(calc(var(--cw) * -.24), calc(var(--rise) * -1)); }
 .hand .card.barred { filter: brightness(.68) saturate(.7); }
 .hand .card.cursor { outline: 3px solid var(--ink); outline-offset: -3px; }
 .hand .card.carried { transition: none; scale: 1.06; pointer-events: none; box-shadow: 0 0 0 calc(var(--cw) * .032) var(--red), 6px 14px 22px #1f0f0599; } .hand.moving { cursor: grabbing; }
@@ -148,9 +149,9 @@ main { position: absolute; inset: 0; }
 .live .blast i { display: none; }
 @keyframes slam { from { opacity: 0; scale: 1.9; filter: blur(7px); } 60% { opacity: 1; } 80% { scale: .94; } to { scale: 1; } }
 
-.bottom { position: absolute; left: calc(12px + var(--left) / 2); right: calc(12px + var(--right) / 2); bottom: max(3px, calc(var(--bottom) * .45)); z-index: 5; pointer-events: none; }
+.bottom { position: absolute; left: calc(12px + var(--left) / 2); right: calc(12px + var(--right) / 2); bottom: max(3px, calc(var(--bottom) * .45)); z-index: 5; pointer-events: none; /* above the hand, where what is chosen rises */ --rise: calc(5px * var(--u) + var(--x) * .05); }
 .bottom > * { pointer-events: auto; }
-.acts { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: calc(10px * var(--u)); min-height: calc(38px * var(--u)); margin-bottom: calc(5px * var(--u) + var(--x) * .03); pointer-events: none; }
+.acts { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: calc(10px * var(--u)); min-height: calc(38px * var(--u)); margin-bottom: var(--rise); pointer-events: none; }
 .acts button { pointer-events: auto; }
 .sorting, .playing, .readings { display: flex; gap: calc(9px * var(--u)); align-items: center; }
 .talking { justify-self: end; }

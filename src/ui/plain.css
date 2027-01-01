@@ -62,7 +62,7 @@
 
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
-.laid { position: absolute; translate: -50% -50%; transition: transform .42s var(--land), opacity .3s; }
+.laid { position: absolute; translate: -50% -50%; transition: transform .42s var(--land), opacity .3s, translate .3s var(--land); }
 .deep1 { transform: translate(calc(var(--sx) * var(--back-to)), calc(var(--sy) * var(--off))) scale(.56) rotate(var(--tilt)); opacity: .8; } .deep2 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15)) scale(.54) rotate(var(--tilt)); opacity: .45; } .deep3 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15)) scale(.46); opacity: 0; }
 .laid .kind { z-index: 20; } .swept .laid { transform: translate(var(--wx), var(--wy)) scale(.24) rotate(var(--tilt)); opacity: 0; transition: transform .45s .5s cubic-bezier(.6, 0, .9, .5), opacity .2s .78s; } .pile.over .laid { opacity: 0; transition-delay: .6s; }
 .throw:not(.mine) { animation: thrown .32s backwards; } .throw .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 3px #2a070359, 0 5px 14px #2a070359; }
@@ -191,7 +191,6 @@
 
 @media (prefers-reduced-motion: reduce) { .smash u, .smash s, .spill, .night, .rain { display: none; } .smash b, .smash em, .bubble, .relay { animation: none; } .shout, .begins { display: none; } .flush b { color: #c8321f; -webkit-text-stroke: calc(9px * var(--u)) var(--ivory); } }
 
-/* The panel to talk stands above the buttons: one plays while it is open. */
-#stage.plain .talk { top: auto; bottom: calc(var(--acts) + 4px * var(--u)); max-height: calc(100% - var(--acts) - 8px * var(--u)); scrollbar-width: none; }
-#stage.plain .talk.low { width: calc(620px * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
-.talk.low .phrases { grid-template-columns: repeat(4, auto); } .talk.low .phrases button { min-height: calc(30px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
+/* The panel to talk stands above its button: one plays while it is open, and sees what was played where there is room beside it. */
+.plain.lefty .talk { right: auto; left: calc(12px * var(--u) + var(--left)); transform-origin: 0 100%; }
+#stage.plain .talk { top: auto; bottom: calc(var(--panels) + 2px); max-height: calc(100% - var(--panels) - 8px * var(--u)); scrollbar-width: none; }

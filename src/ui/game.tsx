@@ -15,7 +15,7 @@ import { RoomSheet } from './invite';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { engine, prefer, prefs, session, sheet } from './state';
-import { insets, stage } from './stage';
+import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
 import { breaks, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
@@ -312,9 +312,21 @@ export function Table({ scene }: { scene: Scene }) {
   const of = `${look.round} ${look.me} ${width} ${stage.value.h} ${prefs.value.big} ${prefs.value.shape} ${prefs.value.arrange}`;
   steady.current = { of, high: Math.max(high, steady.current.of === of ? steady.current.high : 0) };
   const counting = prefs.value.counter && !!look.out && !over;
-  const at = plan(steady.current.high, counting);
+  const { lefty } = prefs.value;
+  const u = unit(), edge = insets.value / 2 + 12 * u;
+  const bare = plan(steady.current.high, counting);
+  const low = bare.acts < 290 * u;
+  // no larger than it must be, so that what was played is seen beside it
+  const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
+  // the arranging panel is that narrow where it stands beside the plays (`Sorter`)
+  const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
+  const arranging = sorting.value && !over;
+  const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
+  const at = panel ? plan(steady.current.high, counting, panel) : bare;
+  // upright the cards of the tribute reach higher than a play
+  const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.5 : 0);
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
       onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
@@ -362,10 +374,10 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter buttons={at.acts - 2} hand={at.edge - 6} free={[at.pile[0] - at.cw * 1.9, at.acts - 2]} level={look.level} />}
+      {sorting.value && !over && <Sorter buttons={panels} hand={at.edge - 6} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );

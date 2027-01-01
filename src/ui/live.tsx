@@ -8,7 +8,7 @@ import type { DiscId } from '../scene/discs';
 import { asPlayed } from './comings';
 import type { Places, Stage } from '../scene/stage';
 import { Climax, Gone, Opening } from './climax';
-import { stage as size } from './stage';
+import { stage as size, unit } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
@@ -234,7 +234,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     </span>
   );
   return (
-    <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
+    <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
       <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></div>
       <nav class="tools">
         <MicButton />
@@ -308,7 +308,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {sorting.value && at && !over && <Sorter buttons={discsAt} hand={at.top - 4} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>
   );
 }

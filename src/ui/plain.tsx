@@ -48,26 +48,33 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the top row ends */ free: number }
-export function plan(hand: number, counter: boolean): Plan {
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the seats above the middle end */ free: number; /** the lower edge of a panel, so that it covers neither the buttons nor, where it is as high as that, what is played */ panels: number; /** the three others sit above what is played */ tall: boolean; /** between what what is played lies while a panel is open beside it */ from: number; to: number }
+export function plan(hand: number, counter: boolean, panel?: { width: number; right: boolean } | null): Plan {
   const { w, h } = stage.value;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
-  const acts = h - hand - Math.max(38, 38 * u) - 14 * u;
-  const egg = Math.min(58 * u + more * 0.42, 240, w * 0.19);
-  const top = 3 * u + egg * 0.42;
+  const acts = h - hand - Math.max(38, 38 * u) - 14 * u - more * 0.05;
+  // held upright there is more height than width: the three others sit in an arc above, and what is played has the whole width below them
+  const tall = acts > w * 0.82;
+  const egg = Math.min(58 * u + more * 0.42, 240, w * (tall ? 0.24 : 0.19));
+  const top = 3 * u + egg * 0.42 + (tall ? acts * 0.045 : 0);
   // the name of the partner stands under the egg, lower than the buttons and the score on both sides
   const free = top + egg * 0.42 + 18 * u;
-  const cw = Math.max(40, Math.min((acts - free - 10 * u) / 1.5, 62 * u + more * 0.2, w / 7.5));
-  const middle = free + (acts - free) / 2 - 3 * u;
-  const y = Math.max(54 * u + egg / 2, middle - 10 * u);
+  const sides = top + egg * 1.02;
+  const under = tall ? sides + egg * 0.42 + 24 * u : free;
+  const cw = Math.max(40, Math.min((acts - under - 10 * u) / 1.5, 62 * u + more * 0.2, w / (tall ? 5.2 : 7.5)));
+  const middle = under + (acts - under) / 2 - 3 * u;
+  const y = tall ? sides : Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
-  const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - free) / 2 - cw * 0.45));
+  const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - under) / 2 - cw * 0.45));
   // the counter lies over the one on the right, who makes room for it
   const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u)) : egg;
   const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
   // 15 ranks, and only where the cards are as high up as it is
   const wall = counter && middle - cw * 0.72 < 96 * u ? w - insets.value / 2 - 271 * u : w;
-  return { u, egg, small, cw, off, acts, wall, free, inner: x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
+  // a panel at one side: what is played goes as far to the other as it must
+  const beside = panel && !tall ? panel.width : 0;
+  const from = panel?.right ? 0 : beside, to = panel?.right ? w - beside : w;
+  return { from, to, u, egg, small, cw, off, acts, wall, free: under, tall, panels: tall ? middle - cw * 0.72 - 14 * u : acts - 2, inner: tall ? side + 14 * u : x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
 }
 
 /** How wide so many cards lie, in cards, where there is room for `width`. */
@@ -110,7 +117,7 @@ function Laid({ from, m, level, cw, width }: { from: Map<Card, [number, number, 
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, from, to } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -137,20 +144,21 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner } 
   }
   const over = look.phase >= Phase.RoundOver;
   // between the two at the sides
-  const width = ((stage.value.w / 2 - inner) * 2 - 24 * u) / cw;
+  const width = (Math.min(to, stage.value.w - inner - 12 * u) - Math.max(from, inner + 12 * u)) / cw;
   const won = top ? TO[around(top.p, look.me)] : TO[0];
   return (
     <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
       {trick.slice(-4).map(({ p, m, n }) => {
         const i = around(p, look.me);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
-        // many cards make room for the counter
-        const aside = Math.min(0, wall - pile[0] - (cw * wide(m.cards.length, width)) / 2);
+        // many cards make room for the counter, and all of them for a panel
+        const half = (cw * wide(m.cards.length, width)) / 2;
+        const aside = Math.min(Math.max(0, from - pile[0] + half), Math.min(wall, to) - pile[0] - half);
         // what was beaten lies before whoever played it
         const back = Math.max(cw * 0.9, stage.value.w / 2 - inner - 8 * u - cw * wide(m.cards.length, width) * 0.28);
         const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ left: `${aside}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
+          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={cw} width={width} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
           </div>
@@ -288,7 +296,7 @@ function Opening({ look, plan: { pile } }: { look: Look; plan: Plan }) {
  * that is played they go into the hands.
  */
 export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; plan: Plan }) {
-  const { pile, cw, at, u, free, acts, inner } = all;
+  const { pile, cw, at, u, free, acts, inner, from: left, to: right } = all;
   const kept = useRef<{ round: number; gifts: Look['tribute']; since: number } | null>(null);
   const begun = look.log.length > 0 || look.phase > Phase.Play;
   if (!begun && look.tribute.length) kept.current = { round: look.round, gifts: look.tribute, since: kept.current?.round === look.round ? kept.current.since : performance.now() };
@@ -303,9 +311,10 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   // around the middle like the seats, or in a row where it is low
   const low = acts - free < wide * 2.8 + 88 * u;
   const order = [3, 2, 0, 1].filter((i) => [...gifts, ...back].some((g) => around(g.to, look.me) === i));
-  const step = Math.min((stage.value.w - 2 * inner) / (low ? order.length : 3), wide + 70 * u);
+  const [start, end] = [Math.max(left, inner), Math.min(right, stage.value.w - inner)];
+  const step = Math.min((end - start) / (low ? order.length : 3), wide + 70 * u);
   const spot = (i: number): [number, number] => (low
-    ? [pile[0] + (order.indexOf(i as Seat) - (order.length - 1) / 2) * step, pile[1] - 5 * u]
+    ? [(start + end) / 2 + (order.indexOf(i as Seat) - (order.length - 1) / 2) * step, pile[1] - 5 * u]
     : [pile[0] + [0, 1, 0, -1][i] * step, pile[1] - 8 * u + [1, 0, -1, 0][i] * (wide * 0.7 + 22 * u)]);
   // with the cards that are dealt there is no eye for this yet
   const early = performance.now() - now.since < 100;
@@ -316,7 +325,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
         const [x, y] = spot(to);
         return (
           <figure key={`${g.from}${g.back}${g.card === undefined}`} class={g.card === undefined ? 'open' : ''}
-            style={{ left: `${x}px`, top: `${y}px`, width: `${step - 4 * u}px`, '--cw': `${wide}px`, '--fx': `${at[from][0] - x}px`, '--fy': `${at[from][1] - y}px`, '--tx': `${at[to][0] - x}px`, '--ty': `${at[to][1] + (to ? 0 : 90 * u) - y}px`, '--after': `${early ? (g.back ? 1.25 : 0.65) + (n % gifts.length) * 0.16 : 0}s` }}>
+            style={{ left: `${x}px`, top: `${y}px`, width: `${step - 4 * u}px`, '--cw': `${Math.min(wide, step - 7 * u)}px`, '--fx': `${at[from][0] - x}px`, '--fy': `${at[from][1] - y}px`, '--tx': `${at[to][0] - x}px`, '--ty': `${at[to][1] + (to ? 0 : 90 * u) - y}px`, '--after': `${early ? (g.back ? 1.25 : 0.65) + (n % gifts.length) * 0.16 : 0}s` }}>
             <div>{g.card === undefined ? <span class="empty" /> : <Face card={g.card} level={look.level} />}<b class={g.back ? 'back' : ''}>{g.back ? t('还贡') : t('进贡')}</b></div>
             <figcaption><span>{name(g.from)}</span><i>→</i><span>{name(g.to)}</span></figcaption>
           </figure>
