@@ -59,5 +59,7 @@
     const view = document.querySelector('meta[name=viewport]');
     if (view) view.content += ', maximum-scale=1, user-scalable=no';
     requestAnimationFrame(() => requestAnimationFrame(() => tell('painted')));
+    // Behind other windows nothing is painted, and still the page must be there when it is looked at.
+    setTimeout(tell, 2000, 'painted');
   });
 }

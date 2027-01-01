@@ -80,11 +80,13 @@ Once a version is out: the id `com.boyugou.guandan`, the file `kept.json`, and t
 
 ## What has been tried, and what has not
 
-On one Mac (Apple silicon, macOS 26.5), with a small page for trying instead of the game:
+On one Mac (Apple silicon, macOS 26.5), with a small page for trying instead of the game, but for the last point:
 
 - The Mac app in the store's sandbox, and an iPhone 17 Pro in the simulator (iOS 26.5): curl, Chrome, WebKit and a Node client as guests. About 60 attacks: paths out of the folder, foreign origins, DNS rebinding, every kind of broken frame, floods, messages that are too long, twelve guests and a thirteenth, 100 quick reconnects, 200 requests at once, connections that hang or trickle or never answer a ping.
 - The iPhone app for a minute in the background: the room went on at first, then was silent, and a second after the return the guest was back on the same port.
 - Two apps at once take two ports. Quitting with a guest connected and opening again gives the same port.
+
+- The game itself: a room opened in the Mac app, into which Chrome and WebKit came as guests and took seats; the first page on the iPhone.
 
 Never tried:
 
