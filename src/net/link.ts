@@ -20,6 +20,8 @@ export interface Link {
   onno: (why: 'turn' | 'move' | 'slow') => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
+  /** What was said last has no answer yet. */
+  slow?: Signal<boolean>;
   close(): void;
 }
 
@@ -87,7 +89,7 @@ export function far(where: string | WebWay, me: Me): Link {
       socket?.close();
       if (!local) where.close();
     },
-    ...(!local && { trouble: where.trouble }),
+    ...(!local && { trouble: where.trouble, slow: where.slow }),
   };
   const hear = hearer(link);
   function dial() {

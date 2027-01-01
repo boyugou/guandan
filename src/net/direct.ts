@@ -17,6 +17,8 @@ export class Direct {
   onchange: () => void = () => {};
   open = false;
   over = false;
+  /** Since when the browser hears nothing from over there; 0 while it does. */
+  broken = 0;
   /** Lines for voices. At the guest the first one goes both ways and the others only come; at the table they only go. */
   voices: RTCRtpTransceiver[] = [];
   private readonly pc: RTCPeerConnection;
@@ -30,7 +32,8 @@ export class Direct {
     private readonly calls: boolean,
   ) {
     this.pc = new RTCPeerConnection({ iceServers: [{ urls: STUN }], bundlePolicy: 'max-bundle' });
-    this.channel = this.pc.createDataChannel('', { negotiated: true, id: 0 });
+    // pair.ts puts things in order: here one lost packet would hold up everything behind it for seconds
+    this.channel = this.pc.createDataChannel('', { negotiated: true, id: 0, ordered: false });
     this.channel.binaryType = 'arraybuffer';
     this.channel.onopen = () => {
       this.open = true;
@@ -39,7 +42,12 @@ export class Direct {
     this.channel.onmessage = (e) => e.data instanceof ArrayBuffer && this.onframe(new Uint8Array(e.data));
     this.channel.onclose = () => this.close();
     this.pc.onicecandidate = ({ candidate: c }) => c?.candidate && tell({ no, ice: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });
-    this.pc.onconnectionstatechange = () => this.pc.connectionState === 'failed' && this.close();
+    this.pc.onconnectionstatechange = () => {
+      const s = this.pc.connectionState;
+      if (s === 'failed') return this.close();
+      if (s !== 'disconnected') this.broken = 0;
+      else this.broken ||= Date.now();
+    };
     if (calls) {
       for (let i = 0; i < VOICES; i++) this.voices.push(this.pc.addTransceiver('audio', { direction: i ? 'recvonly' : 'sendrecv' }));
       this.do(async () => {

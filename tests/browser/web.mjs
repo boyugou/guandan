@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
-import { Broker, detour } from './broker.mjs';
+import { Broker, detour, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const SHOTS = process.env.SHOTS;
@@ -47,9 +47,9 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05 } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
-  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct }));
+  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct, who: name }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
@@ -68,17 +68,39 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
     const parse = JSON.parse;
     JSON.parse = (t, r) => {
       const o = parse(t, r);
-      if (o?.at === 'scene') window.scenes.push(o.scene);
+      if (o?.at === 'scene') window.scenes.push(o.scene), note('came', o.scene.turn);
+      if (o?.do === 'play') note('asked', o.turn);
       return o;
     };
-  }, { name, face, flat, tempo: 0.05, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+    // when a move set out, and when it was there: all pages have the same clock
+    window.post = [];
+    const note = (what, turn) => window.post.some((p) => p[0] === what && p[1] === turn) || window.post.push([what, turn, Date.now()]);
+    const { stringify } = JSON;
+    JSON.stringify = (x, ...a) => {
+      if (x?.at === 'scene') note('told', x.scene.turn);
+      if (x?.do === 'play') note('asks', x.turn);
+      return stringify(x, ...a);
+    };
+  }, { name, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   const page = await context.newPage();
+  const p = { name, page, context };
+  if (weather) await under(p, brokers, weather);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   await page.goto(url);
   await ready(page);
-  return { name, page, context };
+  return p;
+}
+/** Puts somebody under a weather, and keeps the direct way under the same one. Chromium only. */
+async function under(p, brokers, weather) {
+  p.weather = weather;
+  for (const b of brokers) b.weathers[p.name] = weather;
+  const line = await p.context.newCDPSession(p.page);
+  await line.send('Network.enable');
+  // it is felt only by connections that were made while there was some
+  p.feel = (loss = weather.out ? 100 : weather.loss) => line.send('Network.emulateNetworkConditions', { offline: false, latency: Math.max(1, weather.delay / 2), downloadThroughput: -1, uploadThroughput: -1, packetLoss: loss });
+  await p.feel();
 }
 /** A microphone that beeps, and nobody who asks whether it may. */
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
@@ -768,6 +790,96 @@ const T = {
       await r.close();
     }
   },
+  /** Bad networks, measured: how long until somebody is in, and until a move has arrived. */
+  async weather() {
+    const some = process.env.CASES?.split(',');
+    const sum = (x) => {
+      const a = [...x].sort((p, q) => p - q);
+      return a.length ? `${a[a.length >> 1]} / ${a[Math.floor(a.length * 0.9)]} / ${a.at(-1)}` : '-';
+    };
+    /** From one page to the other: middle, nine of ten, worst. */
+    const post = async (r, b) => {
+      const [h, g] = [await r.host.page.evaluate(() => window.post), await b.page.evaluate(() => window.post)];
+      const way = (from, a, to, z) => from.filter((p) => p[0] === a).flatMap(([, turn, t]) => to.filter((q) => q[0] === z && q[1] === turn).map((q) => q[2] - t));
+      return { down: way(h, 'told', g, 'came'), up: way(g, 'asks', h, 'asked') };
+    };
+    const reads = (p) => p.page.evaluate(() => document.querySelector('.line, .slow')?.innerText.replaceAll('\n', ' ') ?? '');
+    const moves = (r, n) => play(r.people, async () => (await scene(r.people[1])).look.log.length >= n);
+    const go = async (name, { guest = [0, 0], host, direct = true, before = () => {}, then } = {}) => {
+      if (some && !some.includes(name.split(' ')[0])) return;
+      const r = await room({ tempo: 0.6, direct, ...(host && { weather: new Weather(...host) }) });
+      await before(r);
+      const began = Date.now();
+      const b = await r.join('小丁', { weather: new Weather(...guest) });
+      const met = direct ? await until(() => open(b), 'directly', 40_000).then(() => Date.now() - began, () => null) : null;
+      await r.begin();
+      await until(async () => (await scene(b))?.look, 'the table');
+      await moves(r, 30);
+      await pause(3000);
+      const { down, up } = await post(r, b);
+      say(true, `${name}: in ${b.took} ms, direct ${met ?? '-'} ms, to the guest ${sum(down)} (${down.length}), to the table ${sum(up)} (${up.length})`);
+      await then?.(r, b);
+      await r.close();
+    };
+    /** After something has happened: until the guest gets a scene again, until it is direct again, what they read. */
+    const back = async (r, b, what, direct = true) => {
+      const t = Date.now();
+      await b.page.evaluate(() => (window.heard = window.scenes.length));
+      const calls = await b.page.evaluate(() => window.calls.length);
+      let [came, met, read] = [null, null, []];
+      const playing = play(r.people, () => came !== null && (met !== null || !direct) || Date.now() - t > 90_000).catch(() => {});
+      while (Date.now() - t < 90_000 && (came === null || (direct && met === null))) {
+        came ??= (await b.page.evaluate(() => window.scenes.length > window.heard)) ? Date.now() - t : null;
+        met ??= (await b.page.evaluate((n) => window.calls.slice(n).some((c) => c.connectionState === 'connected'), calls)) ? Date.now() - t : null;
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+        await pause(50);
+      }
+      await playing;
+      say(came !== null, `${what}: news after ${came} ms, direct after ${met} ms; the guest reads ${JSON.stringify(read)}`);
+    };
+    await go('calm');
+    await go('a 300 ms, 5 %', { guest: [300, 5] });
+    await go('b 800 ms, 5 %', { guest: [800, 5] });
+    await go('c 800 ms, 20 %', { guest: [800, 20] });
+    await go('d 800 ms, 20 %, relayed', { guest: [800, 20], direct: false });
+    for (const direct of [true, false]) await go(`e no network for 30 s${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      b.weather.out = true;
+      await b.feel();
+      const playing = play([r.host], () => !b.weather.out).catch(() => {});
+      const read = [];
+      for (const t = Date.now(); Date.now() - t < 30_000; await pause(100)) {
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+      }
+      say(true, `  meanwhile the guest reads ${JSON.stringify(read)}`);
+      b.weather.out = false;
+      await b.feel();
+      await playing;
+      await back(r, b, '  the network is back', false);
+    } });
+    for (const direct of [true, false]) await go(`f another network${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      for (const x of r.brokers) for (const c of x.clients) if (c.weather === b.weather) c.lost = true;
+      if (direct) {
+        // the old way is dead until somebody looks for a new one
+        await b.page.exposeFunction('calling', () => b.feel());
+        await b.feel(100);
+      }
+      await back(r, b, '  nobody said that the old one is gone', direct);
+    } });
+    await go('g three brokers refuse', { before: (r) => r.brokers.slice(0, 3).forEach((x) => x.die()) });
+    await go('h three brokers say nothing', { before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'mute')) });
+    await go('i three brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'deaf')) });
+    await go('j the broker in use falls silent', { direct: false, async then(r, b) {
+      const n = r.brokers.map((x) => x.log.length);
+      r.brokers[n.indexOf(Math.max(...n))].silent = 'mute';
+      const was = (await post(r, b)).down.length;
+      await play(r.people, async () => (await scene(b)).look.log.length >= 60);
+      await pause(3000);
+      const { down } = await post(r, b);
+      say(true, `  to the guest after that ${sum(down.slice(was))} (${down.length - was})`);
+    } });
+  },
   /** The real place, for looking at it. */
   async solid() {
     const loud = await browser('chromium', ...BEEP);
@@ -799,7 +911,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'weather'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

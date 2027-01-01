@@ -84,9 +84,41 @@ export async function between(own: Keys, other: Bytes, mark: Bytes, guest: boole
 const STEP = 512;
 const IV = 12;
 
-/** `where` is not hidden, but the message opens only in the place for which it was sealed. */
-export async function seal(key: CryptoKey, where: string, what: unknown): Promise<Bytes> {
-  const text = utf8.encode(JSON.stringify(what));
+/** In front of what was pressed, with its length; no JSON begins like that. */
+const PRESSED = 1;
+/** No message is longer than that, whatever it was pressed from. */
+const LARGEST = 2 ** 18;
+/** Whether this browser can make messages smaller. A whole table then fits into one packet, which on a bad line is often the difference. */
+export const canPress = (() => {
+  try {
+    return !!new CompressionStream('deflate-raw') && !!new DecompressionStream('deflate-raw');
+  } catch {
+    return false;
+  }
+})();
+async function through(bytes: Bytes, by: CompressionStream | DecompressionStream): Promise<Bytes> {
+  const reader = new Blob([bytes]).stream().pipeThrough(by as ReadableWritablePair<Bytes, Bytes>).getReader();
+  const parts: Bytes[] = [];
+  for (let size = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) return join(...parts);
+    parts.push(value);
+    if ((size += value.length) > LARGEST) {
+      void reader.cancel().catch(() => {});
+      throw new Error('too long');
+    }
+  }
+}
+async function press(text: Bytes): Promise<Bytes> {
+  const body = await through(text, new CompressionStream('deflate-raw'));
+  return body.length < 2 ** 16 ? join(new Uint8Array([PRESSED, body.length >> 8, body.length & 255]), body) : text;
+}
+const unpress = (b: Bytes) => through(b.slice(3, 3 + ((b[1] << 8) | b[2])), new DecompressionStream('deflate-raw'));
+
+/** `where` is not hidden, but the message opens only in the place for which it was sealed. `small`: the other side can read what was pressed. */
+export async function seal(key: CryptoKey, where: string, what: unknown, small = false): Promise<Bytes> {
+  let text = utf8.encode(JSON.stringify(what));
+  if (small && text.length > STEP) text = await press(text);
   // JSON does not mind blanks at its end
   const padded = new Uint8Array(Math.ceil(text.length / STEP) * STEP).fill(32);
   padded.set(text);
@@ -97,7 +129,8 @@ export async function seal(key: CryptoKey, where: string, what: unknown): Promis
 export async function unseal(key: CryptoKey, where: string, body: Bytes): Promise<unknown> {
   try {
     const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: body.subarray(0, IV), additionalData: utf8.encode(where) }, key, body.subarray(IV));
-    return JSON.parse(plain.decode(text));
+    const bytes = new Uint8Array(text);
+    return JSON.parse(plain.decode(bytes[0] === PRESSED ? await unpress(bytes) : bytes));
   } catch {
     return null;
   }

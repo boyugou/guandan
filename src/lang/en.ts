@@ -113,6 +113,7 @@ export const en: Words = {
   '正在开门，稍等一下。': 'Opening the room, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
   '发给朋友': 'Send to friends', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
+  '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the page with the table. You can wait here.',
   '关话筒': 'Turn off your mic', '开话筒，和朋友说话': 'Turn on your mic to talk', '听{name}说话': 'Unmute {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'The microphone is blocked. Allow it in your browser or system settings, then tap again.',

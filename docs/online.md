@@ -17,8 +17,40 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
 2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
-3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when nothing is confirmed for 1.3 seconds.
+3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when something is not confirmed in time: what an answer usually takes, and a little more.
 4. Meanwhile the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+
+### Bad networks
+
+What was lost must not hold up the rest for long:
+
+- The direct channel does not keep order; `pair.ts` does. With order kept by the browser, one lost packet stopped everything behind it for seconds.
+- Whoever gets a message with a gap before it says so at once, and what is missing is sent again at once.
+- For 12 seconds after a loss everything goes both ways: directly, twice a moment apart, and over all brokers.
+- Messages are made smaller (deflate) for whoever can read that. Late in a round the table is 3.2 KB without and 0.8 KB with it, so one packet and not three. Lengths still grow in steps of 512 bytes.
+- The guest looks for a new direct connection when the old one is silent for 7.5 s or the browser calls it broken. The old one serves until the new one is open.
+- When something stays without an answer, the lines to the brokers are tried too: after a change of network they may be dead without having said so.
+- The guest's page connects to the brokers as soon as the invitation is shown, not only after “进房间”. Without that it leaves them after three minutes.
+
+Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
+
+| The guest's network | Before | Now |
+|---|---|---|
+| 300 ms, 5 % lost | 153 / 467 / 801 | 154 / 167 / 444 |
+| 800 ms, 5 % | 405 / 2021 / 2143 | 404 / 413 / 1498 |
+| 800 ms, 20 % | 2066 / 3072 / 3696 | 409 / 1993 / 2725; in another run 405 / 591 / 1803 |
+| 800 ms, 20 %, brokers only | 1407 / 2114 / 3108 | 405 / 413 / 416; in another run 405 / 1404 / 1422 |
+| in the room at 300 ms, 5 % | 3078 | 1521 |
+| in the room at 800 ms, 20 % | 7549 | 5015 |
+| no network for 30 s, then back: news after | 15145 | 565 |
+| another network, and nobody says so: news after | 38652 | 5963 |
+| the same over brokers only | 35881 | 10832 |
+| three of four brokers refuse, or say nothing, or pass nothing on | in after 0.8 s | the same |
+| the broker in use falls silent: worst | 1676 | 16 |
+
+A whole joining contains 0.7 s in which the test finds and presses the button. Each number comes from one run with some 33 moves, and losses are dice: a worst case may be worse another time. Loss on the lines to the brokers is imitated as what TCP makes of it, waits that double.
+
+What the guest reads meanwhile: after 3 s without an answer a small “网有点慢，正在等” over the table, which stays in sight. After about 20 s “线断了”, with “还没连上网” or “房主还没应声”, whichever it is. The host reads “这台没连上网，朋友的牌先由机器人照看” when the page that deals has lost everybody.
 
 ### What comes back after what
 
