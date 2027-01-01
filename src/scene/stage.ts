@@ -81,6 +81,8 @@ export class Stage {
   private world: World;
   private burst = new Burst();
   private deck!: Deck;
+  /** Who talks, as seen from one's own seat: 0 oneself, then to the right. */
+  speaking: ReadonlySet<number> = new Set();
   private eggs: Egg[] = [];
   private size = { w: 1, h: 1 };
   private margins = { left: 0, right: 0, bottom: 0 };
@@ -302,7 +304,10 @@ export class Stage {
     this.look(false, dt);
     this.layHand();
     this.deck.step(dt);
-    for (const e of this.eggs) e.step(dt, this.clock);
+    this.eggs.forEach((e, i) => {
+      e.speaking = this.speaking.has(i);
+      e.step(dt, this.clock);
+    });
     this.world.step(dt);
     this.burst.step(dt);
     this.layDiscs(dt);

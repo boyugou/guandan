@@ -40,6 +40,9 @@ export class Egg {
   /** With hat and cup. */
   tall = TALL;
   mood: Mood = 'calm';
+  /** Somebody speaks with its voice. */
+  speaking = false;
+  private chat = 0;
   /** Where it looks, in the world. */
   readonly eyesOn = new THREE.Vector3(0, 0, 0);
   private yaw = 0;
@@ -144,9 +147,10 @@ export class Egg {
       this.speed = 0;
     }
     this.squash = ease(this.squash, 0, dt, 11);
-    const q = 1 - this.squash * 0.11;
+    this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
+    const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
-    this.body.rotation.set(this.lean, this.yaw, this.roll + Math.sin(t * 41) * 0.07 * this.jolt, 'YXZ');
+    this.body.rotation.set(this.lean, this.yaw, this.roll + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;

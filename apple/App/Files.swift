@@ -35,7 +35,8 @@ enum Web {
 
   static func file(_ path: String) -> File? { files[path.isEmpty ? "/" : path] }
 
-  /// Whatever a page may be told to load, it comes from here or not at all. `line` is where else it may connect to.
+  /// Whatever a page may be told to load, it comes from here or not at all. `line` is where else it may connect to: a guest to the
+  /// room, the page of the app to the brokers of a room on the web.
   static func policy(line: String = "") -> String {
     "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' data: blob:\(line); frame-ancestors 'none'"
   }
@@ -51,7 +52,7 @@ final class Files: NSObject, WKURLSchemeHandler {
     let url = task.request.url!
     let file = Web.file(url.path)
     let bytes = file?.bytes
-    let head = ["Content-Type": file?.type ?? "text/plain", "Content-Length": String(bytes?.count ?? 0), "Content-Security-Policy": Web.policy()]
+    let head = ["Content-Type": file?.type ?? "text/plain", "Content-Length": String(bytes?.count ?? 0), "Content-Security-Policy": Web.policy(line: " wss:")]
     task.didReceive(HTTPURLResponse(url: url, statusCode: bytes == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: head)!)
     task.didReceive(bytes ?? Data())
     task.didFinish()
