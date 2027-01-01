@@ -24,6 +24,8 @@ import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
+/** Somebody on a slow line would rather begin at the plain table than wait. The real one comes with the next hand. */
+export const early = signal(false);
 // the egg of whoever speaks moves
 effect(() => {
   if (live.value) live.value.speaking = talking.value;

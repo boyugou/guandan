@@ -392,6 +392,16 @@ export class Stage {
     this.awake = Math.max(this.awake, this.clock + seconds);
     if (this.sleep) this.next();
   }
+  private away = false;
+  /** Nobody sees it yet: nothing is drawn. */
+  hold(on: boolean) {
+    this.away = on;
+    this.canvas.hidden = on;
+    cancelAnimationFrame(this.asked);
+    clearTimeout(this.sleep);
+    this.last = performance.now();
+    if (!on) this.next();
+  }
   private asked = 0;
   private sleep: ReturnType<typeof setTimeout> | undefined;
   /**
@@ -399,6 +409,7 @@ export class Stage {
    * the screen at its highest rate: so one sleeps until shortly before.
    */
   private next(wait = 0) {
+    if (this.away) return;
     clearTimeout(this.sleep);
     cancelAnimationFrame(this.asked);
     this.sleep = undefined;

@@ -1,10 +1,13 @@
+import { effect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
+import { Phase } from '../engine/engine';
 import { company, lookOf } from '../looks';
+import type { Stage } from '../scene/stage';
 import { Table } from './game';
 import { Landing } from './home';
-import { live, LiveTable, places } from './live';
+import { early, live, LiveTable, places } from './live';
 import { coming } from '../arrive';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
@@ -87,7 +90,10 @@ export function App() {
   useEffect(() => {
     if (flat) return void (live.value = false);
     let gone = false;
-    live.value = null;
+    /** Ready, while somebody is still in the middle of a hand at the plain table. */
+    let waiting: Stage | null = null;
+    const stops = [effect(() => void (early.value && live.peek() === null && (live.value = false)))];
+    live.value = early.peek() ? false : null;
     // where the download stands still for half a minute, one plays in the plain picture rather than not at all
     let [came, quiet] = [coming(), 0];
     const watch = setInterval(() => {
@@ -120,7 +126,20 @@ export function App() {
           setTimeout(again, 300);
         };
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        live.value = made;
+        if (live.peek() === null) return void (live.value = made);
+        waiting = made;
+        made.hold(true);
+        let over = false;
+        stops.push(effect(() => {
+          const look = session.value?.link.scene.value?.look;
+          const was = over;
+          over = !!look && look.phase >= Phase.RoundOver;
+          if (!waiting || (look && !(was && !over))) return;
+          waiting = null;
+          early.value = false;
+          made.hold(false);
+          live.value = made;
+        }));
       },
       async (e) => {
         clearInterval(watch);
@@ -132,6 +151,8 @@ export function App() {
     return () => {
       clearInterval(watch);
       gone = true;
+      stops.forEach((stop) => stop());
+      waiting?.close();
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
   }, [flat, lost]);
