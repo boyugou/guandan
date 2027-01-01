@@ -198,44 +198,51 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
   await shoot(page, `hand-${width}`);
-  // Sweep both side seats before discarding this page. A card once cut into a player's
-  // eye when they leaned forward, most visibly at the rim of the glasses.
-  const gap = await stage(page, (s) => {
-    let gap = Infinity;
+  // The near edge of the side fans used to cut through the eyes when a player leaned in.
+  const gap = await stage(page, async (s) => {
     const p = s.camera.position.clone();
     const card = s.deck.mesh.geometry.attributes.position;
+    const scene = s.shown;
+    let gap = Infinity;
     for (const [seat, side] of [[1, 1], [3, -1]]) {
-      const egg = s.eggs[seat];
-      egg.mood = 'think';
-      egg.seed = 0;
-      egg.eyesOn.set(side * 13.6, 3, -6.4);
-      for (const sway of [-1, 0, 1]) {
+      const views = [-1, 0, 1].map((sway) => {
         s.sway.set(sway, 0);
         s.look(true);
+        const camera = s.camera.clone();
         let edge = -Infinity;
         for (let n = 1; n <= 10; n++) for (let i = 0; i < n; i++) {
           const { at, turn, size } = s.fan(seat, n, i);
           for (let j = 0; j < card.count; j++) {
             p.fromBufferAttribute(card, j);
-            p.z += 0.006 * p.x * p.x;
-            edge = Math.max(edge, side * p.multiplyScalar(size).applyQuaternion(turn).add(at).project(s.camera).x);
+            p.z += 0.006 * p.x * p.x; // the resting bend in the vertex shader
+            edge = Math.max(edge, side * p.multiplyScalar(size).applyQuaternion(turn).add(at).project(camera).x);
           }
         }
-        for (let face = 0; face < 8; face++) {
-          egg.wear(face);
-          const parts = [];
-          egg.root.traverse((m) => { if (m.isMesh && /eye[LR]|glasses|lenses/.test(m.name)) parts.push(m); });
-          if (parts.length < 2) throw new Error('Missing eyes');
-          for (let frame = 0; frame < 50; frame++) {
-            egg.blink = 1;
-            egg.step(0.05, frame * 0.05);
-            egg.root.updateMatrixWorld(true);
-            for (const m of parts) {
-              const v = m.geometry.attributes.position;
-              for (let k = 0; k < v.count; k++) {
-                const x = p.fromBufferAttribute(v, k).applyMatrix4(m.matrixWorld).project(s.camera).x;
-                gap = Math.min(gap, side * x - edge);
-              }
+        return { camera, edge };
+      });
+      const egg = s.eggs[seat];
+      const who = (seat + scene.look.me) % 4;
+      for (let i = 1; i <= 8; i++) {
+        // Use the same seat update as the game. A new appearance can load asynchronously.
+        const face = (scene.seats[who].face + i) % 8;
+        const eyes = egg.eyes;
+        s.show({ ...scene, seats: scene.seats.map((v, k) => k === who ? { ...v, face } : v) });
+        for (let tick = 0; tick < 120 && egg.eyes === eyes; tick++) await new Promise(requestAnimationFrame);
+        if (egg.eyes === eyes || egg.eyes.length !== 2) throw new Error(`Missing eyes for face ${face}`);
+        const parts = egg.eyes.map((e) => e.mesh);
+        egg.root.traverse((m) => { if (m.isMesh && /glasses|lenses/.test(m.name)) parts.push(m); });
+        egg.mood = 'think';
+        egg.seed = 0;
+        egg.eyesOn.set(side * 13.6, 3, -6.4);
+        for (let frame = 0; frame < 50; frame++) {
+          egg.blink = 1;
+          egg.step(0.05, frame * 0.05);
+          egg.root.updateMatrixWorld(true);
+          for (const m of parts) {
+            const v = m.geometry.attributes.position;
+            for (let k = 0; k < v.count; k++) for (const { camera, edge } of views) {
+              const x = p.fromBufferAttribute(v, k).applyMatrix4(m.matrixWorld).project(camera).x;
+              gap = Math.min(gap, side * x - edge);
             }
           }
         }
