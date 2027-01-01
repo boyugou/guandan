@@ -98,7 +98,7 @@ export function react(before: Scene | null, now: Scene) {
       if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
     if (b.finished.length > a!.finished.length) {
-      const late = isBomb(b.log.at(-1)!.m);
+      const late = !!b.log.length && isBomb(b.log.at(-1)!.m);
       play('out', { delay: late ? 1.1 : 0.4 });
       gone.value = { seat: b.finished.at(-1)!, place: b.finished.length - 1, late, key: ++count };
     }
