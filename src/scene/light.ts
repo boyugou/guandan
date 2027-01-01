@@ -12,6 +12,8 @@ export const leaves = {
   uDown: { value: new THREE.Vector3(0, 0, 1) },
   /** How often the picture repeats per cm, how strong it is, time. */
   uWind: { value: new THREE.Vector3(1 / 62, 1, 0) },
+  /** How fast all of the shade goes by, in cm a second: on a train. */
+  uDrift: { value: new THREE.Vector3() },
 };
 export function sunFrom(direction: THREE.Vector3) {
   const d = direction.clone().normalize();
@@ -21,15 +23,18 @@ export function sunFrom(direction: THREE.Vector3) {
 
 export const LEAVES = /* glsl */ `
 uniform sampler2D uLeaves;
-uniform vec3 uAcross, uDown, uWind;
+uniform vec3 uAcross, uDown, uWind, uDrift;
 varying vec3 vAt;
 float throughLeaves() {
-  vec2 p = vec2(dot(vAt, uAcross), dot(vAt, uDown)) * uWind.x;
   float t = uWind.z;
+  vec3 at = vAt - uDrift * t;
+  vec2 p = vec2(dot(at, uAcross), dot(at, uDown)) * uWind.x;
   vec2 a = p + .012 * vec2(sin(t * .41) + .5 * sin(t * 1.13 + p.y * 9.), cos(t * .33));
   vec2 b = p * 1.37 + vec2(.37, .11) + .017 * vec2(cos(t * .29 + 1.), sin(t * .47 + p.x * 7.));
   float l = texture2D(uLeaves, a).r * mix(1., texture2D(uLeaves, b).r, .55);
-  return mix(1., l, uWind.y);
+  // on a train there are trees only here and there
+  float here = uDrift.x == 0. ? 1. : smoothstep(.15, .9, sin(at.x * .011) + .6 * sin(at.x * .0047 + 1.));
+  return mix(1., l, uWind.y * here);
 }
 `;
 

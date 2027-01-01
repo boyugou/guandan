@@ -8,6 +8,8 @@ import { gzipSync } from 'node:zlib';
 import { transformWithOxc } from 'vite';
 
 const LARGE = /\.(wasm|bin|glb|hdr|m4a)$/;
+/** Places that came later. With all of them it would be too large to be sent to a friend: src/ui/place.tsx does not offer them here. */
+const LEFT_OUT = /^(train|stove|market)(-env)?\./;
 const at = (path) => new URL('../' + path, import.meta.url);
 /** The name of a file without the mark of its content. Two files of one name are told apart by their folder. */
 const nameOf = (file) => file.replace(/^.*\//, '').replace(/-[\w-]{8}(?=\.\w+$)/, '');
@@ -56,6 +58,7 @@ export const single = () => ({
         else if (x.type === 'chunk') script += x.code;
         else if (id.endsWith('.css')) style += x.source;
         else if (!LARGE.test(id)) throw new Error(`${id} would be missing in the single file`);
+        else if (LEFT_OUT.test(nameOf(id))) { /* not in this edition */ }
         else if (data.has(nameOf(id))) throw new Error(`two files with the name ${nameOf(id)}`);
         else data.set(nameOf(id), Buffer.from(x.source));
         delete bundle[id];

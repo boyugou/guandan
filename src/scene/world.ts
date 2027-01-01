@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
+import { enliven, type Life } from './life';
 import { leaves, painted, shaded, sunFrom } from './light';
 
 // eggs.glb is from before they were put together from parts, and need not travel
@@ -26,10 +27,10 @@ interface Notes {
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
-const load = async (name: string) => {
+const load = async (name: string, tell?: (share: number) => void) => {
   const l = new GLTFLoader();
   l.setMeshoptDecoder(MeshoptDecoder);
-  const model = await l.loadAsync(file(name), arriving('place'));
+  const model = await l.loadAsync(file(name), (e) => (arriving('place')(e), e.total > 0 && tell?.(e.loaded / e.total)));
   arrive('place');
   return model;
 };
@@ -158,6 +159,9 @@ export class World {
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
   private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
   private place = '';
+  /** The place one sees, while the next may still be on its way. */
+  shown = '';
+  private life: Life | null = null;
   private around: THREE.WebGLRenderTarget | null = null;
   exposure = 1;
   tone: THREE.ToneMapping = THREE.NeutralToneMapping;
@@ -179,16 +183,16 @@ export class World {
     scene.add(this.fill, this.group, this.sun, this.sun.target, this.sky, this.catcher);
   }
 
-  async enter(place: string, scene: THREE.Scene) {
+  async enter(place: string, scene: THREE.Scene, tell?: (share: number) => void) {
     if (place === this.place) return;
     this.place = place;
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
     const [model, env, gobo] = await Promise.all([
-      has(place) ? load(`${place}.glb`) : null,
+      has(place) ? load(`${place}.glb`, tell) : null,
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
     ]).catch((e) => {
-      if (this.place === place) this.place = '';
+      if (this.place === place) this.place = this.shown;
       throw e;
     });
     // somebody has chosen yet another one meanwhile
@@ -197,14 +201,16 @@ export class World {
       for (const t of [env, gobo]) t?.dispose();
       return;
     }
+    this.shown = place;
     const old = [...this.group.children];
     this.group.clear();
     old.forEach(free);
     this.seeds = [];
+    this.life = model && enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
+        if (!m.isMesh || m.material instanceof THREE.ShaderMaterial) return;
         const old = m.material as THREE.MeshStandardMaterial;
         if (/^(seed|leaf)/.test(m.name)) {
           m.material = shaded(old);
@@ -273,7 +279,8 @@ export class World {
       s.spin = (Math.random() - 0.5) * 24;
     }
   }
-  step(dt: number) {
+  step(dt: number, base: THREE.PerspectiveCamera) {
+    this.life?.(base);
     for (const s of this.seeds) {
       if (!s.speed.lengthSq()) continue;
       s.speed.y -= 130 * dt;
