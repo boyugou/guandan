@@ -7,7 +7,7 @@ import { arrived } from '../table/thinker';
 import { Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
+import { beginning, callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
@@ -31,7 +31,7 @@ export function Home() {
   }, []);
   const s = saved.value;
   const stage = live.value;
-  const cells = [CELL.start, ...(s ? [CELL.goOn] : []), ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
+  const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
   const key = cells.join();
   const going = useRef(false);
   const pick = (cell: number) => {
@@ -39,6 +39,11 @@ export function Home() {
     if (going.current) return;
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (cell === CELL.start) return beginning(() => take(cell));
+    take(cell);
+  };
+  const take = (cell: number) => {
+    if (going.current) return;
     going.current = true;
     if (stage) stage.throwMenu(cell);
     const go = { [CELL.start]: () => sitAlone(true), [CELL.goOn]: goOn, [CELL.room]: openRoom, [CELL.rules]: () => sitAlone(false) }[cell];
@@ -72,7 +77,7 @@ export function Home() {
       <div class="ways">
         <NameField />
         {s && <Button kind="main" onClick={goOn}>{t('接着上回打')}</Button>}
-        <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(true)}>{t('和机器人打')}</Button>
+        <Button kind={s ? 'plain' : 'main'} onClick={() => beginning(() => sitAlone(true))}>{t('和机器人打')}</Button>
         {canHost() && <Button onClick={openRoom}>{t('开房间，和朋友打')}</Button>}
         <Button kind="quiet" onClick={() => sitAlone(false)}>{t('挑对手，改规矩')}</Button>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人的本事没取到，先由简单的机器人陪你打') : arrived.value < 1 && arrived.value > 0 ? t('机器人在路上 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>

@@ -61,6 +61,7 @@ export const en: Words = {
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
   // ---- at home ----
+  '上回那场还没打完': 'Your last match isn’t finished', '开了新的，上回那场就没了。': 'A new match takes its place.', '开新的': 'Start a new one',
   '接着上回打': 'Continue', '和机器人打': 'Play the robots', '开房间，和朋友打': 'Play with friends', '挑对手，改规矩': 'Opponents and rules',
   '机器人的本事没取到，先由简单的机器人陪你打': 'The clever robots couldn’t be loaded. Simple ones will play for now', '机器人在路上 {n}%': 'Robots on their way, {n}%',
   '朋友开好了房间，就等你': 'Your friend’s table is ready and waiting', '进房间': 'Join',
