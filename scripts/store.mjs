@@ -277,7 +277,7 @@ const titles = (size) => ({
   crf: size.height > size.width ? 27 : 26,
 });
 
-await slot('browser', 4);
+await slot('browser', 7);
 
 const browser = await playwright.chromium.launch({
   ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
