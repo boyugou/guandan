@@ -104,7 +104,7 @@ for (const flat of [false, true]) {
   // the table is sent again in the same turn
   const old = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);
   await press(page, '菜单');
-  await press(page, '规矩和时限');
+  await press(page, '全桌一样');
   await press(page, '60 秒');
   await page.waitForTimeout(200);
   const now = await page.evaluate(() => document.querySelector('.my-clock').getAnimations()[0].currentTime);

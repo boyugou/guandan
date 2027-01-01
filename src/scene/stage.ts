@@ -5,6 +5,7 @@ import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
+import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
@@ -124,7 +125,7 @@ export class Stage {
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
     // in another language other words are carved
-    const words = computed(() => `${lang.value} ${jokers.value}`);
+    const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
     let now = words.peek();
     const follow = words.subscribe((next) => {
       if (next === now) return;

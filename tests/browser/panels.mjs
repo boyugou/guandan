@@ -33,19 +33,25 @@ async function look(width, height) {
       const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = b.closest(q).getBoundingClientRect();
       if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
       const on = document.elementFromPoint(x, y);
-      return b.contains(on) || on?.closest('button') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+      // what is scrolled away lies under the head of the panel
+      return b.contains(on) || on?.closest('button, .sheet > header') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});
   };
   await press('设置');
   await check('settings', '.sheet');
+  await press('全桌一样');
+  await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await press('挑对手');
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');
+  await press('更多规矩');
+  await page.evaluate(() => document.querySelector('.sheet .body').scrollTo(0, 1e4));
+  await check('more-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await page.locator('.skill').first().click();
@@ -69,6 +75,8 @@ async function look(width, height) {
   await check('counter', '.counter');
   await press('菜单');
   await check('menu', '.sheet');
+  await press('全桌一样');
+  await check('fixed-rules', '.sheet');
   await page.close();
   console.log(size);
 }

@@ -33,7 +33,7 @@ if (await built) {
   const url = `http://localhost:${server.address().port}/`;
   const page = (name, browser = 'chromium') => () => run(`${name} ${browser}`, 'node', [`tests/browser/${name}.mjs`, url], { BROWSER: browser });
   const room = (...only) => () => run(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
-  const jobs = [page('again'), page('panels'), page('wardrobe'), () => run('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), () => run('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('wardrobe', 'webkit'), page('touch'), page('match', 'webkit'), () => run('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
+  const jobs = [page('again'), page('panels'), page('wardrobe'), page('options'), () => run('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }), room('alone', 'two'), () => run('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}), ...(quick ? [] : [page('again', 'webkit'), page('panels', 'webkit'), page('wardrobe', 'webkit'), page('options', 'webkit'), page('touch'), page('match', 'webkit'), () => run('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }), room()])];
   // more at a time only make each other late
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };
   await Promise.all([next(), next(), next(), next(), next()]);
