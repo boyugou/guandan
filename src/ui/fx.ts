@@ -1,9 +1,10 @@
 // What is heard when something happens, found by comparing one scene with the next.
 
 import { signal } from '@preact/signals';
-import { callOf, play, speak, type Sound } from '../audio';
+import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
 import type { Scene } from '../table/protocol';
+import { live } from './live';
 import { prefs } from './state';
 import { around, FACES, isBomb, PHRASES, team } from './words';
 
@@ -11,20 +12,20 @@ const PAN = [0, 0.6, 0, -0.6];
 const SOUNDS: Partial<Record<Kind, Sound>> = {
   [Kind.Pass]: 'pass', [Kind.Straight]: 'straight', [Kind.Tube]: 'play-many', [Kind.FullHouse]: 'play-many', [Kind.Plate]: 'plate', [Kind.Bomb]: 'bomb', [Kind.StraightFlush]: 'flush', [Kind.JokerBomb]: 'kings',
 };
-const NUMBERS = ['零', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十'];
 
 /** The last bomb, shown large for a moment. */
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
 export const bubbles = signal<Record<number, { text: string; face: boolean; key: number }>>({});
 
 let count = 0;
-export function bubble(seat: number, what: number) {
+export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
   const face = what < FACES.length;
   const text = face ? FACES[what] : PHRASES[what - FACES.length];
   if (!text) return;
   const key = ++count;
   bubbles.value = { ...bubbles.peek(), [seat]: { text, face, key } };
-  play('say');
+  if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FACES.length}`, { pan });
+  else play('say');
   setTimeout(() => {
     if (bubbles.peek()[seat]?.key !== key) return;
     const { [seat]: _, ...rest } = bubbles.peek();
@@ -32,40 +33,67 @@ export function bubble(seat: number, what: number) {
   }, 3200);
 }
 
+/** Chance, so that nobody says the same after every trick. */
+const maybe = (p: number) => Math.random() < p;
+let chatted = 0;
+
 export function react(before: Scene | null, now: Scene) {
   const [a, b] = [before?.look, now.look];
+  const voice = prefs.peek().voice;
+  const faces = now.seats.map((s) => s.face);
+  if (voice && (!before || before.seats.some((s, i) => s.face !== faces[i]))) prepare(faces);
   if (!b) {
     const here = (s: Scene | null) => s?.seats.filter((x) => x.kind === 'person' && x.here).length ?? 0;
     if (before && !before.look && here(now) !== here(before)) play(here(now) > here(before) ? 'join' : 'leave');
     return;
   }
+  const pan = (seat: number) => PAN[around(seat, b.me)];
+  const tell = (seat: number, line: Line, urgent = false) => say(faces[seat], line, { pan: pan(seat), urgent });
+  /** Something that need not be said: only from robots, and not all the time. */
+  const chat = (seat: number, line: Line, p: number) => {
+    if (voice !== 2 || now.seats[seat].kind !== 'robot' || Date.now() - chatted < 9000 || !maybe(p)) return;
+    chatted = Date.now();
+    tell(seat, line);
+  };
   const fresh = !a || a.round !== b.round || a.me !== b.me;
   const wasOver = a && a.phase >= Phase.RoundOver;
   if (fresh && b.log.length === 0) {
     play('deal');
     bubbles.value = {};
   }
-  const voice = prefs.peek().voice;
   for (const { p, m } of fresh ? [] : b.log.slice(a!.log.length)) {
-    const at = around(p, b.me);
-    play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: PAN[at] });
-    if (voice === 2) speak(callOf(m, b.level));
-    else if (voice === 1 && isBomb(m)) speak(callOf(m, b.level));
-    if (isBomb(m)) blast.value = { move: m, at, key: ++count };
+    const bomb = isBomb(m);
+    // on the stage the cards are heard when they come down
+    if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });
+    else if (m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb || m.kind === Kind.Straight || m.kind === Kind.Plate) play(SOUNDS[m.kind]!, { pan: pan(p), delay: 0.32 });
+    if (bomb) blast.value = { move: m, at: around(p, b.me), key: ++count };
+    const last = b.left[p] === 0;
+    if (voice === 2 || (voice && bomb)) say(faces[p], m, { level: b.level, pan: pan(p), urgent: bomb });
+    if (bomb && a!.lastPlayer !== null && team(a!.lastPlayer) !== team(p)) chat(a!.lastPlayer, 'cross', 0.5);
+    else if (!last && m.kind !== Kind.Pass && m.cards.length >= 5) chat((p + 2) % 4, 'ally', bomb ? 0.5 : 0.12);
   }
   if (!fresh && b.phase <= Phase.Play) {
     for (const s of [0, 1, 2, 3]) {
       const [x, y] = [a!.left[s], b.left[s]];
-      if (s === b.me || y === null || y === 0 || x === y) continue;
+      if (y === null || y === 0 || x === y) continue;
       // when somebody comes down to where it is told, and once more for the last two
-      if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) speak(`${now.seats[s].name}，还剩${NUMBERS[y] ?? y}张`, { urgent: true });
+      if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
-    if (b.finished.length > a!.finished.length) play('out', { delay: 0.15 });
+    if (b.finished.length > a!.finished.length) play('out', { delay: 0.35 });
+    if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
     const mine = b.current === b.me && (a!.current !== b.me || a!.phase !== b.phase);
     if (mine) play('turn', { delay: 0.1 });
   } else if (fresh && b.current === b.me) play('turn', { delay: 1.1 });
+  if (voice && b.anti && !a?.anti && !b.log.length) tell((b.current + 1) % 4, 'resist');
+  if (voice && a && b.tribute.length > a.tribute.length && b.tribute.at(-1)!.back) tell(b.tribute.at(-1)!.from, 'tribute');
   if (b.result && !wasOver) {
     const won = b.result.team === team(b.me);
     play(b.result.over ? (won ? 'match' : 'lose') : won ? 'win' : 'lose', { delay: 0.5 });
+    if (b.result.over && live.peek()) play('crack', { delay: 1.2 });
+    if (voice) {
+      const [first, , , last] = b.result.order;
+      setTimeout(() => tell(first === b.me ? (b.me + 2) % 4 : first, 'won'), 900);
+      if (voice === 2 && last !== b.me) setTimeout(() => tell(last, 'lost'), 1000);
+    }
   }
 }

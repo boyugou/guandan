@@ -183,12 +183,16 @@ export class Deck {
     this.cards.delete(c);
   }
 
+  /** Whether a card is on its way. */
+  busy = false;
   step(dt: number) {
+    this.busy = false;
     const M = new THREE.Matrix4();
     const S = new THREE.Vector3();
     let i = 0;
     for (const c of this.cards) {
       c.step(dt);
+      if (c.flight || c.now.at.distanceToSquared(c.goal.at) > 0.0004) this.busy = true;
       c.fade -= dt;
       if (c.fade <= 0) {
         this.cards.delete(c);

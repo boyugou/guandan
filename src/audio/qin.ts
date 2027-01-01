@@ -78,7 +78,7 @@ export class Qin {
     notes.forEach((n, k) => {
       const at = now + n.at;
       const { buffer, rate } = strings[k];
-      const src = desk.start(buffer, at, { rate, gain: n.gain, pan: (n.pitch - 14) / 60, bus: desk.music });
+      const { src } = desk.start(buffer, at, { rate, gain: n.gain, pan: (n.pitch - 14) / 60, bus: desk.music });
       const p = src.playbackRate;
       if (n.from) {
         p.setValueAtTime(rate * 2 ** (n.from / 12), at + 0.09);

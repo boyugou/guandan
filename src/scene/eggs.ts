@@ -114,7 +114,7 @@ export class Egg {
     for (const s of this.shells) {
       s.userData.own ??= s.material;
       if (how === 'gold') {
-        this.gold ??= shaded(new THREE.MeshStandardMaterial({ color: '#f0b348', metalness: 1, roughness: 0.22 }));
+        this.gold ??= shaded(new THREE.MeshStandardMaterial({ color: '#ffda95', metalness: 1, roughness: 0.22 }));
         s.material = this.gold;
       } else s.material = s.userData.own;
     }

@@ -46,7 +46,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 1, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 effect(() => put('prefs', prefs.value));

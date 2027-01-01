@@ -8,6 +8,16 @@ import { transformWithOxc } from 'vite';
 const SMALL = ['manifest.webmanifest', 'favicon.svg'];
 const at = (path) => new URL('../' + path, import.meta.url);
 
+/** What the first match does without. It is fetched when somebody wants it, or when everything else is there. */
+const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|(places|world)\/(?!yard|eggs|faces|leaves)/.test(f));
+
+/** The egg of the loading screen is in the page itself, so that it is there at once. @returns {import('vite').Plugin} */
+export const veil = () => ({
+  name: 'veil',
+  apply: 'build',
+  transformIndexHtml: { order: 'pre', handler: (html) => html.replace(/src="\/(src\/assets\/eggs\/\w+\.webp)"/g, (_, f) => `src="data:image/webp;base64,${readFileSync(at(f), 'base64')}"`) },
+});
+
 /** @returns {import('vite').Plugin} */
 export const web = () => ({
   name: 'web',
@@ -22,18 +32,23 @@ export const web = () => ({
       const late = [];
       html = html.replace(/\s*<(script type="module"|link rel="stylesheet")[^>]*>(<\/script>)?/g, (tag) => (tag.includes('<script') ? late.push(tag) : late.unshift(tag), ''));
       html = html.replace(/\s*<\/body>/, () => `${late.join('')}\n  </body>`);
+      // The program asks for the three dimensions only once it runs.
+      const stage = Object.values(bundle).find((x) => x.type === 'chunk' && x.facadeModuleId?.endsWith('/scene/stage.ts'));
+      const scene = [stage?.fileName, ...(stage?.imports ?? [])].filter((id) => id && !html.includes(id)).map((id) => `<link rel="modulepreload" crossorigin href="./${id}">\n    `).join('');
       const early = late.map((tag) => `<link ${tag.includes('<script') ? 'rel="modulepreload"' : 'rel="preload" as="style"'} crossorigin href="${/(?:src|href)="([^"]+)"/.exec(tag)[1]}">\n    `).join('');
-      return html.replace('<style>', () => early + hint(/\.woff2$/, 'font') + '<style>');
+      return html.replace('<style>', () => early + scene + hint(/\.woff2$/, 'font') + '<style>');
     },
   },
   async generateBundle(_, bundle) {
     const small = SMALL.filter((f) => existsSync(at('public/' + f)));
     // The page comes last: if the files it needs have gone from the server, it is not kept without them.
-    const files = [...small, ...Object.keys(bundle).filter((id) => id.startsWith('assets/')).sort(), './'];
+    const built = Object.keys(bundle).filter((id) => id.startsWith('assets/')).sort();
+    const files = [...small, ...built.filter((id) => !later(bundle[id])), './'];
+    const rest = built.filter((id) => later(bundle[id]));
     const { code } = await transformWithOxc(readFileSync(at('src/sw.ts'), 'utf8'), 'sw.ts', { target: 'es2020' });
-    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(code);
+    const hash = createHash('sha256').update(bundle['index.html'].source).update(files.join()).update(rest.join()).update(code);
     for (const f of small) hash.update(readFileSync(at('public/' + f)));
     const version = hash.digest('hex').slice(0, 10);
-    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(files)},LATER=${JSON.stringify(rest)};\n${code.replace(/export\s*\{\s*\};?/, '')}` });
   },
 });

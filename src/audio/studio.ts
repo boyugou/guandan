@@ -34,7 +34,7 @@ function buffer(data: Float32Array<ArrayBuffer>[], rate: number): AudioBuffer {
 
 const rooms = new Map<number, AudioBuffer>();
 /** A small room with curtains and wood: a few near walls, then a short wash that loses its highs first. */
-function room(rate: number): AudioBuffer {
+export function room(rate: number): AudioBuffer {
   let b = rooms.get(rate);
   if (b) return b;
   const r = dice(7);

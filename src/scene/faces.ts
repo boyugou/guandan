@@ -1,6 +1,7 @@
 // The picture with all faces. Until the printed one is there, a plain one is drawn here.
 
 import * as THREE from 'three';
+import { arrive } from '../arrive';
 import { CELL, COLS, ROWS } from './card';
 
 const files = import.meta.glob<string>('../assets/world/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -54,12 +55,14 @@ function draw(): HTMLCanvasElement {
 }
 
 export async function faces(size: number): Promise<THREE.Texture> {
+  arrive('stage');
   const url = picture('faces');
   let image: HTMLCanvasElement | HTMLImageElement;
   if (url) {
     image = new Image();
     image.src = url;
     await image.decode();
+    arrive('faces');
   } else {
     await Promise.all([document.fonts.load('78px "GD Index"', 'Q'), document.fonts.load('62px "GD Display"', '掼')]);
     image = draw();

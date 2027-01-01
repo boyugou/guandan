@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
 import { leaves, painted, shaded, sunFrom } from './light';
 
@@ -24,10 +25,13 @@ interface Notes {
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
-const load = (name: string) => {
+const load = async (name: string) => {
+  const part = name === 'eggs.glb' ? 'eggs' : 'place';
   const l = new GLTFLoader();
   l.setMeshoptDecoder(MeshoptDecoder);
-  return l.loadAsync(file(name));
+  const model = await l.loadAsync(file(name), arriving(part));
+  arrive(part);
+  return model;
 };
 export const loadEggs = async () => (file('eggs.glb') ? (await load('eggs.glb')).scene : null);
 
@@ -66,6 +70,7 @@ export class World {
   private fill = new THREE.DirectionalLight(0xffeedb, 1.7);
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62 }));
   private seeds: { mesh: THREE.Mesh; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
+  private place = '';
   exposure = 1;
   tone: THREE.ToneMapping = THREE.NeutralToneMapping;
 
@@ -84,6 +89,8 @@ export class World {
   }
 
   async enter(place: string, scene: THREE.Scene) {
+    if (place === this.place) return;
+    this.place = place;
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
     const [model, env, gobo] = await Promise.all([
       has(place) ? load(`${place}.glb`) : null,

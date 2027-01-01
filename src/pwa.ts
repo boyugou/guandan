@@ -21,6 +21,8 @@ async function keep() {
   };
   reg.addEventListener('updatefound', look);
   look();
+  // What the first match did without comes when it is quiet.
+  void here.ready.then(({ active }) => setTimeout(() => active?.postMessage('rest'), 20_000));
   // An installed game can stay open for days.
   let asked = Date.now();
   document.addEventListener('visibilitychange', () => {

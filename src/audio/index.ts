@@ -1,32 +1,45 @@
-// All sound of the game, computed on the device. Nothing in here may ever disturb the game: whatever fails stays silent.
+// All sound of the game. Nothing in here may ever disturb the game: whatever fails stays silent.
 
+import courtyardUrl from '../assets/courtyard.m4a?url';
+import soundsUrl from '../assets/sounds.m4a?url';
+import type { Move } from '../engine/engine';
+import { lineFor, lineOf, type Line } from './calls';
 import { Desk } from './desk';
 import { Qin } from './qin';
-import { make, SOUNDS, type Sound } from './sounds';
-import { setVoice, speak as say, wakeVoice } from './voice';
+import { COURTYARD, make, RECORDED, SOUNDS, type Sound } from './sounds';
+import { unwrap, type Cut, type Sprite } from './sprite';
+import { Voices, type Say } from './voice';
 
-export { callOf } from './calls';
-export type { Sound };
+export { callOf, lineOf } from './calls';
+export type { Line, Sound };
 
 const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => {
   try { f(...a); } catch { /* silence */ }
 };
 
-const volume = { effects: 0.8, music: 0.5 };
+const volume = { effects: 0.8, music: 0.5, voice: 0.8 };
 let ctx: AudioContext | null = null;
 let desk: Desk | null = null;
 /** When a resume was asked for that has not come about. */
 let asked = 0;
 let tuneOn = false;
 const qin = new Qin(() => desk);
+const voices = new Voices(() => desk);
 
 const shelf = new Map<Sound, AudioBuffer[]>();
 const last = new Map<Sound, AudioBuffer>();
 /** What is being made, and who waits for it. */
 const making = new Map<Sound, Promise<void>>();
 
+/** The recordings, all in one. */
+let reel: Sprite | null = null;
+let fetching: Promise<void> | null = null;
+const record = () => (fetching ??= unwrap(soundsUrl, 2, 44100).then((r) => void (reel = r)).catch(() => {
+  setTimeout(() => (fetching = null), 5000);
+}));
+
 /** The first of each in the order in which a game needs them, then the other kinds. */
-const ORDER: Sound[] = ['tap', 'deal', 'pick', 'drop', 'play', 'pass', 'turn', 'play-many', 'sort', 'straight', 'bomb', 'plate', 'tick', 'out', 'flush', 'say', 'kings', 'levelup', 'win', 'lose', 'join', 'leave', 'match'];
+const ORDER: Sound[] = ['turn', 'straight', 'out', 'flush', 'say', 'kings', 'levelup', 'win', 'lose', 'join', 'leave', 'match'];
 
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -43,26 +56,29 @@ let stocking = false;
 async function stock() {
   if (stocking) return;
   stocking = true;
+  await record();
   for (let round = 0; round < 6; round++)
     for (const s of ORDER)
-      if (SOUNDS[s].kinds > round && (shelf.get(s)?.length ?? 0) <= round) {
+      if (SOUNDS[s]!.kinds > round && (shelf.get(s)?.length ?? 0) <= round) {
         await provide(s);
         await nap(round ? 60 : 8);
       }
 }
 
-const quiet = () => !volume.effects && !(tuneOn && volume.music);
+const quiet = () => !volume.effects && !volume.voice && !(tuneOn && volume.music);
 
 function open() {
   ctx = new AudioContext({ latencyHint: 'interactive' });
   desk = new Desk(ctx);
   desk.effects.gain.value = volume.effects ** 2;
   desk.music.gain.value = tuneOn ? volume.music ** 2 : 0;
+  desk.voice.gain.value = volume.voice ** 2;
+  yard = null;
+  outside();
 }
 
 let ready = false;
 export const wake = quietly(() => {
-  wakeVoice();
   if (typeof AudioContext === 'undefined' || quiet()) return;
   if (!ready) {
     ready = true;
@@ -90,25 +106,47 @@ function resume() {
   c.resume().then(() => { if (c === ctx && c.state === 'running') asked = 0; }).catch(() => {});
 }
 
-export const play = quietly((sound: Sound, o: { pan?: number; gain?: number; delay?: number } = {}) => {
-  if (!ctx || !volume.effects || !SOUNDS[sound]) return;
+interface How { /** -1 left … 1 right */ pan?: number; gain?: number; /** seconds */ delay?: number }
+
+export const play = quietly((sound: Sound, o: How = {}) => {
+  if (!ctx || !volume.effects) return;
   // While the page sleeps sounds would pile up and burst out together. Just woken, it is about to run.
   if (ctx.state !== 'running' && !(asked && performance.now() - asked < 500)) return;
   const at = ctx.currentTime + Math.max(0, o.delay ?? 0);
-  if (shelf.has(sound)) start(sound, at, o);
-  else void provide(sound).then(quietly(() => {
-    // late is better than never for a fanfare, not for a card
-    if (ctx && ctx.currentTime - at < (SOUNDS[sound].long > 0.7 ? 1 : 0.25)) start(sound, at, o);
-  }));
+  // late is better than never for a fanfare, not for a card
+  const soon = (then: Promise<void>, long: number, start: () => void) => void then.then(quietly(() => { if (ctx && ctx.currentTime - at < (long > 0.7 ? 1 : 0.25)) start(); }));
+  const cuts = RECORDED[sound], recipe = SOUNDS[sound];
+  if (cuts) {
+    const go = () => void (reel && strike(sound, reel, cuts, at, o));
+    if (reel) go();
+    else soon(record(), cuts[0][1], go);
+  }
+  if (recipe) {
+    const go = () => ring(sound, at, o);
+    if (shelf.has(sound)) go();
+    else soon(provide(sound), recipe.long, go);
+  }
 });
 
-function start(sound: Sound, at: number, o: { pan?: number; gain?: number }) {
+const struck = new Map<Sound, number>();
+/** One of the recordings of it, never the same twice running, and never quite the same. */
+function strike(sound: Sound, { buffer, zero }: Sprite, cuts: readonly Cut[], at: number, o: How) {
+  if (!desk) return;
+  let k = Math.floor(Math.random() * cuts.length);
+  if (k === struck.get(sound)) k = (k + 1) % cuts.length;
+  struck.set(sound, k);
+  const [from, length] = cuts[k];
+  desk.start(buffer, Math.max(at, desk.ctx.currentTime), { pan: o.pan, gain: (o.gain ?? 1) * (1 - 0.15 * Math.random()), rate: 1 + 0.045 * (Math.random() * 2 - 1), from: zero + from, length });
+}
+
+/** One that was computed. */
+function ring(sound: Sound, at: number, o: How) {
   const all = shelf.get(sound);
   if (!desk || !all) return;
   const others = all.length > 1 ? all.filter((b) => b !== last.get(sound)) : all;
   const buffer = others[Math.floor(Math.random() * others.length)];
   last.set(sound, buffer);
-  const loose = SOUNDS[sound].tuned ? 0.002 : 0.045;
+  const loose = SOUNDS[sound]!.tuned ? 0.002 : 0.045;
   desk.start(buffer, Math.max(at, desk.ctx.currentTime), { pan: o.pan, gain: (o.gain ?? 1) * (1 - 0.12 * Math.random()), rate: 1 + loose * (Math.random() * 2 - 1) });
 }
 
@@ -118,13 +156,16 @@ function mix() {
   const now = ctx.currentTime;
   desk.effects.gain.setTargetAtTime(volume.effects ** 2, now, 0.03);
   desk.music.gain.setTargetAtTime(tuneOn ? volume.music ** 2 : 0, now, 0.35);
+  desk.voice.gain.setTargetAtTime(volume.voice ** 2, now, 0.03);
+  outside();
 }
 
 const unit = (x: number) => Math.min(1, Math.max(0, x || 0));
 export const setVolume = quietly((effects: number, voice: number, music: number) => {
   volume.effects = unit(effects);
   volume.music = unit(music);
-  setVoice(unit(voice));
+  volume.voice = unit(voice);
+  if (!volume.voice) voices.hush();
   settle();
 });
 
@@ -140,9 +181,43 @@ function settle() {
   }
 }
 
-export const speak = quietly((text: string, o?: { urgent?: boolean }) => say(text, o));
+/** One of the eggs says something: a line by its name, as in src/assets/voices/index.json, or the call for a move. */
+export const say = quietly((face: number, line: Line | Move, o: Say & { /** the level, for a move */ level?: number } = {}) => {
+  if (volume.voice) voices.say(face, typeof line === 'string' ? line : lineOf(line, o.level ?? 0), o);
+});
+/** Who sits at the table, so that the first word does not come late. */
+export const prepare = quietly((faces: readonly number[]) => voices.prepare(faces));
+
+/** In words, by the first of the eggs: until all callers use `say`. */
+export const speak = quietly((text: string, o?: Say) => {
+  const line = lineFor(text);
+  if (line) say(0, line, o);
+});
 
 export const music = quietly((on: boolean) => {
   tuneOn = on;
   settle();
 });
+
+let yardOn = false;
+/** The courtyard: leaves, birds, people far away. It goes with the volume of the effects. */
+export const ambience = quietly((on: boolean) => {
+  yardOn = on;
+  outside();
+});
+let yard: AudioBufferSourceNode | 'coming' | null = null;
+function outside() {
+  if (!ctx || !desk) return;
+  const on = yardOn && volume.effects > 0;
+  desk.ambience.gain.setTargetAtTime(on ? volume.effects ** 2 : 0, ctx.currentTime, 0.8);
+  if (!on || yard) return;
+  const mine = desk;
+  yard = 'coming';
+  unwrap(courtyardUrl, 2, 44100).then(({ buffer, zero }) => {
+    if (desk !== mine) return;
+    const loopStart = zero + COURTYARD[0];
+    yard = new AudioBufferSourceNode(mine.ctx, { buffer, loop: true, loopStart, loopEnd: loopStart + COURTYARD[1] });
+    yard.connect(mine.ambience);
+    yard.start(0, loopStart + Math.random() * COURTYARD[1]);
+  }).catch(() => { if (desk === mine) yard = null; });
+}

@@ -1,25 +1,26 @@
 // Fails when players would have to download more than is reasonable: npm run budget, after npm run build and, if
 // wanted, npm run build:single.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const dist = new URL('../dist/', import.meta.url);
 /** What travels: servers pack text and wasm, everything else is packed already. */
-const sent = (f) => (/\.(html|js|css|wasm|svg|webmanifest)$/.test(f) ? gzipSync(readFileSync(new URL(f, dist))).length : statSync(new URL(f, dist)).size);
+const sent = (f) => (/\.(html|js|css|wasm|webmanifest)$/.test(f) ? gzipSync(readFileSync(new URL(f, dist))).length : statSync(new URL(f, dist)).size);
 const sum = (files) => files.reduce((n, f) => n + sent(f), 0);
-const all = readdirSync(dist, { recursive: true }).map(String).filter((f) => statSync(new URL(f, dist)).isFile() && f !== '掼蛋.html');
-const net = all.filter((f) => f.endsWith('.bin'));
-const icons = all.filter((f) => f.endsWith('.png'));
-const pictures = all.filter((f) => f.endsWith('.webp'));
-const rest = all.filter((f) => ![net, icons, pictures].some((x) => x.includes(f)));
+const listed = (name) => JSON.parse(new RegExp(`${name}=(\\[.*?\\])`).exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1]).map((f) => (f === './' ? 'index.html' : f));
+const [kept, later] = [listed('FILES'), listed('LATER')];
+// What has to be there before the table can be seen, in the place that one sees first.
+const first = kept.filter((f) => /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f));
+const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
-  ['program, style, fonts and engine', sum(rest), 600],
-  ['pictures', sum(pictures), 3500],
-  ['icons', sum(icons), 600],
-  ['network of the robots', sum(net), 13_300],
-  ...(existsSync(single) ? [['single file', statSync(single).size, 23_000]] : []),
+  ['program, style and font', sum(code), 700],
+  ['until the table can be seen', sum(first), 15_000],
+  ['everything for a match without a connection', sum(kept), 32_000],
+  ['other places and the voices, fetched later', sum(later), 32_000],
+  // Every picture, sound and voice is in it.
+  ...(existsSync(single) ? [['single file', statSync(single).size, 90_000]] : []),
 ];
 let over = false;
 for (const [name, bytes, limit] of rows) {

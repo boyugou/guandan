@@ -7,7 +7,7 @@ import { qr } from '../net/qr';
 import type { Level, Scene, Settings } from '../table/protocol';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
-import { live, places } from './live';
+import { DiscButton, live, places } from './live';
 import { canHost, closeRoom, leave, openRoom, session, sheet } from './state';
 import { around, LEVELS, team } from './words';
 
@@ -89,16 +89,6 @@ export function Room({ scene }: { scene: Scene }) {
     stage.touches = { egg: (i) => act.current(i), miss: () => (moving.value = null) };
     return () => void (stage.touches = {});
   }, [stage]);
-  useEffect(() => {
-    if (!stage || !table) return;
-    const { play } = stage.discs;
-    play.say('开');
-    play.shown = play.ready = true;
-    return () => {
-      play.shown = false;
-      play.say('出');
-    };
-  }, [stage, table]);
   const people = scene.seats.filter((s) => s.kind === 'person').length;
 
   const pick = (seat: Seat) => {
@@ -165,9 +155,7 @@ export function Room({ scene }: { scene: Scene }) {
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
         {table && !spots && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
         {table && spots && (
-          <button type="button" class="begin over-disc" aria-label="开打" style={{ left: `${spots.discs.play[0]}px`, top: `${spots.discs.play[1]}px`, width: `${spots.discs.play[2] * 2}px`, height: `${spots.discs.play[2] * 2}px` }}
-            onPointerEnter={() => (stage.discs.play.over = true)} onPointerLeave={() => (stage.discs.play.over = stage.discs.play.held = false)}
-            onPointerDown={() => (stage.discs.play.held = true)} onPointerUp={() => (stage.discs.play.held = false)} onClick={() => (play('tap'), table.begin())} />
+          <DiscButton class="begin" label={people > 1 ? `${people} 个人，开打` : '开打'} onClick={() => table.begin()} />
         )}
         {door && <Button kind="quiet" onClick={closeRoom}>关掉房间</Button>}
       </aside>

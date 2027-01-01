@@ -1,8 +1,10 @@
 // Keeps the whole game on the device, so that it opens without a connection. A new version is fetched while the old
 // one is being played, and waits until no window uses that any more or until the player asks for it.
-// scripts/web.mjs puts the two constants in front.
+// scripts/web.mjs puts the three constants in front.
 declare const VERSION: string;
 declare const FILES: string[];
+/** Other places and the voices: they come after the first match can begin without a connection. */
+declare const LATER: string[];
 declare const self: ServiceWorkerGlobalScope;
 export {};
 
@@ -17,6 +19,7 @@ self.addEventListener('install', (e) => e.waitUntil(fetchAll()));
 self.addEventListener('activate', (e) => e.waitUntil(takeOver()));
 self.addEventListener('message', (e) => {
   if (e.data === 'take over') void self.skipWaiting();
+  if (e.data === 'rest') e.waitUntil((resting ??= rest()));
 });
 self.addEventListener('fetch', (e) => {
   const { method, url } = e.request;
@@ -27,10 +30,16 @@ self.addEventListener('fetch', (e) => {
     find(what).then((kept) => {
       // Something has emptied the store since. While there is a connection, it is filled again.
       if (!kept && FILES.includes(name)) e.waitUntil((filling ??= refill()));
-      return kept ?? fetch(what);
+      if (kept || !LATER.includes(name)) return kept ?? fetch(what);
+      return fetch(what).then((came) => {
+        const copy = came.ok && came.clone();
+        if (copy) e.waitUntil(caches.open(NAME).then((cache) => cache.put(name, copy)));
+        return came;
+      });
     }),
   );
 });
+let resting: Promise<void> | null = null;
 let filling: Promise<void> | null = null;
 
 async function fetchAll() {
@@ -43,11 +52,27 @@ async function fetchAll() {
     if (copy) await cache.put(file, copy);
     else await cache.add(new Request(file, { cache: built ? 'force-cache' : 'reload' }));
   }
+  // What is there of the rest would go with the version before.
+  for (const file of LATER) {
+    const copy = await caches.match(file, ANY);
+    if (copy) await cache.put(file, copy);
+  }
   // A server may hand out the page of the version before for a while. With that one kept, the game would never start again.
   const page = await (await cache.match('./', ANY))!.text();
   if (page.match(/assets\/[\w.-]+/g)?.every((file) => FILES.includes(file))) return;
   await cache.delete('./');
   throw new Error('This page belongs to another version');
+}
+
+/** One after the other, and again the next time if the connection breaks. */
+async function rest() {
+  const cache = await caches.open(NAME);
+  try {
+    for (const file of LATER) if (!(await find(file))) await cache.add(file);
+  } catch {
+    // no connection, or no room
+  }
+  resting = null;
 }
 
 async function refill() {

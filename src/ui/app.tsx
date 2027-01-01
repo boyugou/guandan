@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { music, setVolume, wake } from '../audio';
+import { ambience, music, setVolume, wake } from '../audio';
 import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
@@ -37,7 +37,8 @@ export function App() {
   const s = session.value;
   const scene = s?.link.scene.value;
   const { sound, voice, music: tune } = prefs.value;
-  useEffect(() => setVolume(sound, sound && 1, sound * 0.5), [sound]);
+  useEffect(() => setVolume(sound, sound && voice && 1, sound * 0.5), [sound, voice]);
+  useEffect(() => ambience(prefs.value.place === 'yard'), [prefs.value.place]);
   useEffect(() => music(tune && sound > 0), [tune, sound]);
   useEffect(() => {
     const f = () => wake();
@@ -45,7 +46,6 @@ export function App() {
     addEventListener('keydown', f);
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f));
   }, []);
-  void voice;
   const host = useRef<HTMLDivElement>(null);
   const { flat, place, big } = prefs.value;
   useEffect(() => {

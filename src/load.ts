@@ -4,6 +4,7 @@ import brainUrl from './engine/brain.wasm?url';
 import netUrl from './nets/brain.bin?url';
 // Inline, because a page opened from a disk may not start a worker from a file.
 import BrainWorker from './table/brain?worker&inline';
+import { arrive } from './arrive';
 import { unpack } from './packed';
 
 /** Bytes of the network: a server that compresses tells another length, or none. */
@@ -36,7 +37,11 @@ async function get(name: string, url: string, size = 0, onProgress?: Progress): 
   return out.buffer;
 }
 
-export const rules = () => get('rules.wasm', rulesUrl);
+export const rules = async () => {
+  const wasm = await get('rules.wasm', rulesUrl);
+  arrive('start');
+  return wasm;
+};
 
 /** The engine for the thread in which the robots think, and the 13 MB of what they have learnt. */
 export async function brain(onProgress?: Progress): Promise<{ wasm: ArrayBuffer; net: ArrayBuffer }> {

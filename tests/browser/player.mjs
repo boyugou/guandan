@@ -32,7 +32,7 @@ export async function act(page) {
       el.dispatchEvent(new PointerEvent('pointerdown', at));
       el.dispatchEvent(new PointerEvent('pointerup', at));
     };
-    if ($('.sheet.over')) return 'match over';
+    if ($('.sheet.over, .finale.match')) return 'match over';
     const next = button('下一副');
     if (next) return next.click(), 'next';
     const reading = $('.readings .main');

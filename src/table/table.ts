@@ -23,12 +23,12 @@ interface Person {
   slept: number;
   said: number;
 }
-type Chair = { robot: Level; person: Person | null };
+type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null };
 
 export interface Saved {
   v: 1;
   settings: Settings;
-  chairs: { robot: Level; person?: { key: string; name: string; face: number; host: boolean } }[];
+  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; host: boolean } }[];
   game: string | null;
 }
 
@@ -47,7 +47,8 @@ export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000 };
 const SEATS: Seat[] = [0, 1, 2, 3];
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
 const ORDER: Seat[] = [0, 2, 1, 3];
-const ROBOTS = [['阿满', '小周', '石头'], ['老顾', '三姐', '大刘'], ['陈工', '梅姨', '老秦'], ['韩先生', '淮老', '九爷']];
+/** The eggs by their faces: tea egg, salted duck egg, quail egg, red egg, white egg, farm egg, century egg, porcelain. */
+export const NAMES = ['老秦', '三姐', '豆豆', '小满', '小周', '大刘', '九爷', '梅姨'];
 
 const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -79,7 +80,8 @@ export class Table {
     private readonly random: () => number = Math.random,
   ) {
     this.settings = settings;
-    this.chairs = levels.map((robot) => ({ robot, person: null }));
+    const faces = NAMES.map((_, i) => ({ i, by: random() })).sort((a, b) => a.by - b.by);
+    this.chairs = levels.map((robot, i) => ({ robot, face: faces[i].i, person: null }));
   }
 
   // ---- coming and going ----
@@ -206,7 +208,7 @@ export class Table {
   }
   swap(a: Seat, b: Seat) {
     if (!this.mayMove()) return;
-    [this.chairs[a].person, this.chairs[b].person] = [this.chairs[b].person, this.chairs[a].person];
+    [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
     this.ready.clear();
     this.onroom();
     this.tell();
@@ -344,13 +346,19 @@ export class Table {
   // ---- what everybody sees ----
 
   sitters(): Scene['seats'] {
-    const taken = new Set<string>();
-    return this.chairs.map(({ robot, person }): Sitter => {
-      if (person) return { kind: 'person', name: person.name, face: person.face, here: !!person.port, host: person.host, auto: person.auto };
-      const names = ROBOTS[robot - 1];
-      const name = names.find((n) => !taken.has(n)) ?? names[0];
-      taken.add(name);
-      return { kind: 'robot', level: robot, name, face: (robot - 1) * 3 + names.indexOf(name) };
+    // no two alike; people choose before robots
+    const taken = new Set<number>();
+    const take = (wish: number) => {
+      let face = wish % NAMES.length;
+      while (taken.has(face)) face = (face + 1) % NAMES.length;
+      taken.add(face);
+      return face;
+    };
+    const people = this.chairs.map(({ person }) => person && take(person.face));
+    return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
+      if (person) return { kind: 'person', name: person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      const face = take(own);
+      return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
   }
 
@@ -384,7 +392,7 @@ export class Table {
     return {
       v: 1,
       settings: this.settings,
-      chairs: this.chairs.map(({ robot, person: p }) => ({ robot, ...(p && { person: { key: p.key, name: p.name, face: p.face, host: p.host } }) })),
+      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, host: p.host } }) })),
       game: this.game && text(this.game.save()),
     };
   }
@@ -399,6 +407,7 @@ export class Table {
         if (!t.game) return null;
       }
       saved.chairs.forEach((c, s) => {
+        if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
         if (!c.person) return;
         const p: Person = { ...c.person, port: null, auto: false, slept: 0, said: 0 };
         t.people.set(p.key, p);

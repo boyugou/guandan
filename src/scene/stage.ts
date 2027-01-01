@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import type { Scene } from '../table/protocol';
+import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
@@ -21,7 +22,7 @@ const SHOTS: Record<View, Shot> = {
 };
 /** Right, opposite, left: as the turn goes round. */
 const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
-const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.2, -4.4, -0.1], 2: [0, -11.2, 0.02], 3: [-13.2, -4.4, 0.1] };
+const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -13.2, 0.02], 3: [-13.6, -6.4, 0.08] };
 const SIZE = 1.62;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -70,6 +71,7 @@ export class Stage {
   /** Where the camera stands but for its swaying: the hand is held before this one. */
   private base = new THREE.PerspectiveCamera(34, 2, 1, 400);
   private world: World;
+  private burst = new Burst();
   private deck!: Deck;
   private eggs: Egg[] = [];
   private size = { w: 1, h: 1 };
@@ -96,6 +98,7 @@ export class Stage {
   private pile: Card[] = [];
   private gifts: Card[] = [];
   private shown: Scene | null = null;
+  private over_ = false;
   private ray = new THREE.Raycaster();
   still = false;
 
@@ -107,6 +110,7 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
+    this.scene.add(this.burst.group);
   }
 
   static async open(host: HTMLElement, place: string): Promise<Stage> {
@@ -147,21 +151,25 @@ export class Stage {
     this.size = { w, h };
     this.margins = margins;
     const most = Math.min(devicePixelRatio, w * h > 700_000 ? 2 : 2.5);
-    this.renderer.setPixelRatio(Math.min(most, Math.sqrt(6.5e6 / (w * h))));
+    this.renderer.setPixelRatio(Math.max(1, Math.min(most, Math.sqrt(6.5e6 / (w * h))) * this.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
     this.look(true);
   }
   setView(view: View) {
     if (view === this.view) return;
+    this.stir(3);
     this.view = view;
     this.seat();
+    this.over_ = false;
     if (view !== 'table') this.sweepTable();
   }
   private target() {
     const s = { ...SHOTS[this.view] };
     // on a small screen the hand takes more of it, and the table moves up
     if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
+    // when a round is over one leans back and looks at everybody
+    if (this.view === 'table' && this.over_) Object.assign(s, { at: [2, 30, 50], to: [0, 0.2, -2.5], side: 0.53 });
     // where there is room beside the title, the menu is held there
     if (this.view === 'home') {
       s.shift = this.beside ? 0.17 : 0;
@@ -204,8 +212,29 @@ export class Stage {
     this.camera.updateMatrixWorld();
   }
 
+  /** Part of the full resolution: a slower machine gets fewer pixels rather than fewer frames. */
+  private sharp = 1;
+  private slow = 0;
+  private awake = 0;
+  /** Full speed for a while: something moves or is touched. */
+  private stir(seconds = 1.2) {
+    this.awake = Math.max(this.awake, this.clock + seconds);
+  }
   private frame(ms: number) {
-    const dt = Math.min(0.05, (ms - this.last) / 1000 || 0.016);
+    const gone = (ms - this.last) / 1000;
+    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02;
+    if (moving) this.stir(0.4);
+    // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
+    if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
+    if (this.clock < this.awake && gone < 0.2) {
+      this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
+      if (this.slow > 0.023 && this.sharp > 0.55) {
+        this.sharp *= 0.85;
+        this.slow = 0.014;
+        this.resize(this.size.w, this.size.h, this.margins);
+      }
+    }
+    const dt = Math.min(0.05, gone || 0.016);
     this.last = ms;
     this.clock += dt;
     if (!this.still) leaves.uWind.value.z = this.clock;
@@ -215,6 +244,7 @@ export class Stage {
     this.deck.step(dt);
     for (const e of this.eggs) e.step(dt, this.clock);
     this.world.step(dt);
+    this.burst.step(dt);
     this.layDiscs(dt);
     this.renderer.toneMapping = this.world.tone;
     this.renderer.toneMappingExposure = this.world.exposure;
@@ -298,10 +328,16 @@ export class Stage {
         x += gap;
       }
     });
-    this.top = low + (rows.length > 1 ? 6.5 : 5.3);
+    const seenTop = low + (rows.length > 1 ? 6.5 : 5.3);
+    this.top = seenTop;
+    const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * (this.size.h < 360 ? 0.88 : 1), -4.5, 3);
   }
   /** The upper edge of the hand, in the space of the camera. */
   private top = 0;
+  /** How near one's own played cards come: just before the hand would cover them. */
+  private mine = 2;
 
   private layDiscs(dt: number) {
     const far = 25;
@@ -319,10 +355,10 @@ export class Stage {
       const p = d.mesh.position.clone().project(this.camera);
       Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
     };
-    if (this.view === 'room') {
-      // here the big one begins the game
+    if (this.view === 'room' || this.over_) {
+      // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
-      const x = this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
+      const x = this.over_ ? edgeR - size * 1.5 : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
       put(play, x + this.shift * 2 * wide, -high + this.margins.bottom / px + size * 1.25, size);
       for (const d of [pass, hint, sort, group, talk]) d.shown = false, d.step(dt, 1);
       return;
@@ -375,6 +411,7 @@ export class Stage {
   }
 
   setHand(columns: Column[], chosen: ReadonlySet<number>, level: number, give?: Type[]) {
+    this.stir();
     this.columns = columns;
     this.chosen = chosen;
     const now = new Set(columns.flatMap((c) => c.ids));
@@ -399,10 +436,12 @@ export class Stage {
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
-    const [x, z, a] = SPOTS[at];
+    const [x, far, a] = SPOTS[at];
+    const z = at ? far : this.over_ ? 1.5 : this.mine;
+    size *= this.size.h < 360 ? 0.88 : 1;
     const step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
-    const d = new THREE.Vector3((i - (n - 1) / 2) * step, 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
+    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ && !at ? 3.5 : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
     return pose(x + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
@@ -466,6 +505,7 @@ export class Stage {
   }
 
   show(scene: Scene) {
+    this.stir(2);
     const look = scene.look!;
     const before = this.shown?.look ?? null;
     const fresh = !before || before.round !== look.round || before.me !== look.me;
@@ -473,12 +513,16 @@ export class Stage {
     this.shown = scene;
     const rel = (s: number) => (s - look.me + 4) % 4;
     const over = look.phase >= Phase.RoundOver;
+    if (over !== this.over_) {
+      this.over_ = over;
+      this.eggs[0].root.visible = over;
+      if (over) this.eggs[0].sit(-10.5, 12.5, SIZE);
+    }
     const begin = look.leads.at(-1) ?? 0;
 
     // who is who, and in which mood
     for (const s of [0, 1, 2, 3]) {
       const at = rel(s);
-      if (!at) continue;
       const egg = this.eggs[at];
       const who = scene.seats[s];
       egg.wear(who.face % 8);
@@ -491,8 +535,11 @@ export class Stage {
       egg.mood = mood;
       egg.end(look.phase === Phase.MatchOver ? (won ? 'gold' : 'cracked') : null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
-      const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : [0, 30];
-      egg.eyesOn.set(x, 3, z);
+      const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : over ? [0, 0] : [0, 30];
+      // at the end they look at the one who sits here
+      if (over) egg.eyesOn.set(0, 12, 50);
+      else egg.eyesOn.set(x, 3, z);
+      if (!at) continue;
       if (!over) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
       else this.setFan(at, 0);
     }
@@ -571,6 +618,7 @@ export class Stage {
 
   private land(m: Move, at: number) {
     const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? 0.95 + (m.cards.length - 4) * 0.25 : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
+    if (strong > 0.7 && !this.still) this.burst.at(SPOTS[at][0], at ? SPOTS[at][1] : this.mine, strong);
     this.thump(strong, [0, 0.6, 0, -0.6][at]);
   }
   /** Something came down on the table, and everything on it feels that. */
@@ -625,6 +673,7 @@ export class Stage {
     const o = { signal: this.gone.signal };
     let begin: { x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: Disc | null = null;
+    window.addEventListener('pointerdown', () => this.stir(), o);
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button || begin || disc) return;
       const [x, y] = this.local(e);
@@ -644,6 +693,7 @@ export class Stage {
       else this.touches.miss?.();
     }, o);
     window.addEventListener('pointermove', (e) => {
+      this.stir();
       const [x, y] = this.local(e);
       if (e.pointerType === 'mouse') this.swayTo.set((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2);
       if (disc) {
@@ -705,7 +755,7 @@ export class Stage {
       const p = e.root.position;
       return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
     });
-    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, SPOTS[i][1])));
+    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
     const { px } = this.frame_(this.big ? 24 : 27.5);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const at = { eggs, spots, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };

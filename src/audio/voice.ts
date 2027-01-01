@@ -1,94 +1,113 @@
-// The voices of the device read the calls. Where there is none for Chinese, nobody speaks.
+// The eight eggs speak. Each has a file of acted clips, fetched when that egg first sits at the table.
 
-/** What a voice promises by its name. Exported for the tests. */
-export function merit(v: { name: string; lang: string; localService: boolean }): number {
-  const lang = v.lang.replace('_', '-').toLowerCase();
-  if (!/^(zh|cmn)/.test(lang) || /-(hk|tw)|hant|yue/.test(lang) || /粤|cantonese/i.test(v.name)) return -1;
-  let m = 10;
-  if (/natural|premium|高音质|优质/i.test(v.name)) m += 8;
-  else if (/enhanced|增强/i.test(v.name)) m += 6;
-  if (/siri|xiaoxiao|yunxi|tingting|ting-ting|婷婷|lili|yue|月/i.test(v.name)) m += 2;
-  // the robots that Apple ships in every language
-  if (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley/i.test(v.name)) m -= 6;
-  // Nothing that is said at the table leaves the device.
-  if (!v.localService) return -1;
-  return m;
-}
+import index from '../assets/voices/index.json';
+import type { Line } from './calls';
+import type { Desk } from './desk';
+import { unwrap, type Cut, type Sprite } from './sprite';
 
-let voice: SpeechSynthesisVoice | undefined;
-let none = false;
-let volume = 0.8;
-let speaking: SpeechSynthesisUtterance | null = null;
-let guard: ReturnType<typeof setTimeout> | undefined;
-let waiting: { text: string; since: number }[] = [];
-let unlocked = false;
+const FILES = import.meta.glob<string>('../assets/voices/*.m4a', { query: '?url', import: 'default', eager: true });
+const INDEX = index as unknown as Record<Line, Cut>[];
+const RATE = 32000;
+/** Whoever had to wait longer would be talking about another trick. */
+const STALE = 4000;
+/** One takes 15 MB once it is unpacked. */
+const KEPT = 4;
+/** Seconds between two who speak one after the other. */
+const BREATH = 0.05;
 
-const synth = () => (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? null : speechSynthesis);
+export interface Say { /** -1 left … 1 right */ pan?: number; /** before all others, and whoever is speaking stops */ urgent?: boolean }
+interface Word extends Say { face: number; line: Line; since: number }
 
-function choose() {
-  const all = synth()?.getVoices() ?? [];
-  const best = all.map((v) => [merit(v), v] as const).sort((a, b) => b[0] - a[0])[0];
-  voice = best && best[0] > 0 ? best[1] : undefined;
-  // An empty list may only mean that it has not been read yet, or an Android that does not tell.
-  none = all.length > 0 && !voice;
-}
+/** All clips of a face for a line. */
+const variants = (face: number, line: Line) => {
+  const mine = INDEX[face] ?? {};
+  const all = [line];
+  while (`${line}.${all.length}` in mine) all.push(`${line}.${all.length}`);
+  return all.filter((id) => id in mine);
+};
 
-function next() {
-  clearTimeout(guard);
-  speaking = null;
-  const s = synth();
-  // Whoever had to wait too long would be talking about another trick.
-  waiting = waiting.filter((w) => Date.now() - w.since < 4000);
-  const w = waiting.shift();
-  if (!s || !w) return;
-  try {
-    const u = new SpeechSynthesisUtterance(w.text);
-    u.lang = 'zh-CN';
-    if (voice) u.voice = voice;
-    u.volume = volume;
-    u.rate = 1.12;
-    speaking = u;
-    const done = () => { if (speaking === u) next(); };
-    u.onend = u.onerror = done;
-    // Some browsers forget to say when they are done.
-    guard = setTimeout(() => { if (speaking === u) { s.cancel(); done(); } }, 2500 + w.text.length * 350);
-    s.speak(u);
-  } catch { speaking = null; }
-}
+export class Voices {
+  private readonly files = new Map<number, Promise<Sprite | null>>();
+  private readonly last = new Map<string, string>();
+  private waiting: Word[] = [];
+  private busy: { stop(): void } | null = null;
 
-export function setVoice(v: number) {
-  volume = v;
-  if (!v) { waiting = []; if (speaking) { synth()?.cancel(); next(); } }
-}
+  constructor(private readonly desk: () => Desk | null, private readonly fetch = (face: number) => unwrap(FILES[`../assets/voices/${face}.m4a`], 1, RATE)) {}
 
-/** In a gesture: iPhones speak only after something was spoken in one. */
-export function wakeVoice() {
-  const s = synth();
-  if (!s || unlocked) return;
-  unlocked = true;
-  choose();
-  s.addEventListener?.('voiceschanged', choose);
-  const u = new SpeechSynthesisUtterance(' ');
-  u.volume = 0;
-  u.lang = 'zh-CN';
-  s.speak(u);
-}
-
-export function speak(text: string, o: { urgent?: boolean } = {}) {
-  const s = synth();
-  if (!s || !volume || !text) return;
-  if (!voice) choose();
-  if (none) return;
-  const w = { text, since: Date.now() };
-  if (o.urgent && speaking) {
-    waiting = [w];
-    speaking = null;
-    clearTimeout(guard);
-    s.cancel();
-    // right after a cancel, some browsers swallow the next word
-    guard = setTimeout(next, 60);
-    return;
+  /** Has the voices of these faces at hand before they are needed. */
+  prepare(faces: readonly number[]) {
+    for (const f of faces) void this.file(f);
   }
-  waiting = o.urgent ? [w] : [...waiting, w].slice(-2);
-  if (!speaking && waiting.length === 1) { clearTimeout(guard); guard = setTimeout(next, 0); }
+
+  say(face: number, line: Line, o: Say = {}) {
+    if (this.desk()?.ctx.state !== 'running' || !variants(face, line).length) return;
+    const word = { ...o, face, line, since: Date.now() };
+    this.waiting = o.urgent ? [word] : [...this.waiting, word].slice(-2);
+    if (o.urgent && this.busy) this.busy.stop();
+    else if (!this.busy) this.next();
+  }
+
+  hush() {
+    this.waiting = [];
+    this.busy?.stop();
+  }
+
+  private file(face: number): Promise<Sprite | null> {
+    let f = this.files.get(face);
+    // The one not heard for longest is the first to go.
+    this.files.delete(face);
+    f ??= this.fetch(face).catch(() => {
+      // perhaps only the connection: the next time may do
+      setTimeout(() => this.files.delete(face), 5000);
+      return null;
+    });
+    this.files.set(face, f);
+    for (const old of [...this.files.keys()].slice(0, -KEPT)) this.files.delete(old);
+    return f;
+  }
+
+  private next() {
+    this.busy = null;
+    this.waiting = this.waiting.filter((w) => Date.now() - w.since < STALE);
+    const word = this.waiting.shift();
+    if (!word) return;
+    let gone = false;
+    const mine = (this.busy = { stop: () => { gone = true; this.next(); } });
+    void this.file(word.face).then((sprite) => {
+      if (gone || this.busy !== mine) return;
+      const desk = this.desk();
+      if (!sprite || !desk || Date.now() - word.since > STALE) return this.next();
+      this.play(desk, sprite, word);
+    }).catch(() => { if (this.busy === mine) this.next(); });
+  }
+
+  private play(desk: Desk, sprite: Sprite, { face, line, pan }: Word) {
+    const all = variants(face, line), who = `${face} ${line}`;
+    const others = all.length > 1 ? all.filter((id) => id !== this.last.get(who)) : all;
+    const id = others[Math.floor(Math.random() * others.length)];
+    this.last.set(who, id);
+    const [start, length] = INDEX[face][id];
+    const { ctx } = desk;
+    const at = ctx.currentTime + BREATH;
+    // A hair higher or lower, so that the same clip is not quite the same again.
+    const rate = 1 + 0.012 * (Math.random() * 2 - 1);
+    const { src, gain } = desk.start(sprite.buffer, at, { pan, rate, bus: desk.voice, from: sprite.zero + start, length });
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(guard);
+      if (this.busy === mine) this.next();
+    };
+    const mine = (this.busy = {
+      stop: () => {
+        gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+        src.stop(ctx.currentTime + 0.08);
+        done();
+      },
+    });
+    src.addEventListener('ended', done);
+    // A page that falls asleep never hears the end.
+    const guard = setTimeout(done, (length / rate + BREATH) * 1000 + 600);
+  }
 }

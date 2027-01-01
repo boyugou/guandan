@@ -44,7 +44,7 @@ export function Home() {
   useEffect(() => {
     if (!stage) return;
     stage.setMenu(cells);
-    stage.touches = { menu: (cell) => act.current(cell), egg: () => play('tap') };
+    stage.touches = { menu: (cell) => act.current(cell), egg: () => play('hop'), landed: (strength) => play(strength > 0.4 ? 'slam' : 'play') };
   }, [stage, key]);
   useEffect(() => () => void (stage && stage.setMenu([])), [stage]);
   const room = async () => {

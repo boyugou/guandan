@@ -1,9 +1,9 @@
 """Cuts the fonts down to the characters the game and the website use: npm run fonts.
 
-The original comes from the Google Fonts repository into .cache/fonts. Run again after adding Chinese text;
+Oswald comes from the Google Fonts repository and Smiley Sans from its releases, into .cache/fonts. Run again after adding Chinese text;
 tests/fonts.test.ts and site/build.mjs say when something is missing.
 """
-import pathlib, string, subprocess, urllib.request
+import pathlib, string, subprocess, urllib.request, zipfile
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
@@ -13,8 +13,9 @@ CACHE = ROOT / ".cache/fonts"
 OUT = ROOT / "src/assets/fonts"
 SITE = ROOT / "site/fonts"
 BASE = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
-DISPLAY = ("HuangYou.ttf", "zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf")
-INDEX = ("Oswald.ttf", "oswald/Oswald%5Bwght%5D.ttf")
+SMILEY = "https://github.com/atelier-anchor/smiley-sans/releases/download/v2.0.1/smiley-sans-v2.0.1.zip"
+DISPLAY = ("SmileySans-Oblique.ttf", SMILEY)
+INDEX = ("Oswald.ttf", BASE + "oswald/Oswald%5Bwght%5D.ttf")
 LETTERS = string.ascii_letters + string.digits + string.punctuation + " ·—…、。，！？：；“”‘’（）《》×"
 
 
@@ -24,12 +25,16 @@ def fetch(name, url):
         CACHE.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
         urllib.request.urlretrieve(url, part)
+        if url.endswith(".zip"):
+            with zipfile.ZipFile(part) as z:
+                data = z.read(name)
+            part.write_bytes(data)
         part.rename(path)
     return path
 
 
 def cut(source, weight, text, family, out, even=""):
-    font = TTFont(fetch(source[0], BASE + source[1]), recalcTimestamp=False)
+    font = TTFont(fetch(*source), recalcTimestamp=False)
     have = font.getBestCmap()
     text = "".join(sorted({c for c in text if ord(c) in have}))
     options = subset.Options(layout_features=["kern"], name_IDs=[0, 1, 2, 4, 6, 13, 14], notdef_outline=True, hinting=False)
@@ -79,5 +84,5 @@ if (ROOT / "site/build.mjs").exists():
     headings = subprocess.run(["node", ROOT / "site/build.mjs", "--letters"], capture_output=True, text=True, check=True).stdout
     text = cut(DISPLAY, None, set(headings) | set(LETTERS), "GD Display", SITE / "display.woff2")
     (SITE / "letters.txt").write_text(text + "\n", "utf-8")
-for name, folder in {"zcool-huangyou": "zcoolqingkehuangyou", "oswald": "oswald"}.items():
-    (ROOT / f"licenses/{name}.txt").write_bytes(fetch(f"{name}-OFL.txt", BASE + folder + "/OFL.txt").read_bytes())
+for name, url in {"smiley-sans": "https://raw.githubusercontent.com/atelier-anchor/smiley-sans/v2.0.1/LICENSE", "oswald": BASE + "oswald/OFL.txt"}.items():
+    (ROOT / f"licenses/{name}.txt").write_bytes(fetch(f"{name}-OFL.txt", url).read_bytes())

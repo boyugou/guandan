@@ -173,7 +173,8 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
   );
 }
 
-export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
+/** What is said when a round is over. */
+export function resultOf(scene: Scene, look: Look) {
   const r = look.result!;
   const us = team(look.me);
   const won = r.team === us;
@@ -189,17 +190,20 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       {r.before[t] !== r.after[t] && <><i>→</i><b class="to">{RANKS[r.after[t]]}</b></>}
     </div>
   );
+  const gain = `${r.over ? `一共打了 ${look.round} 副` : `${double ? '双下，' : ''}${r.before[r.team] >= r.after[r.team] ? '级数不变' : `升 ${r.after[r.team] - r.before[r.team]} 级`}`}${back === undefined ? '' : `。${back === us ? '我们' : '他们'}三次没过 A，退回 ${RANKS[r.after[back]]}`}`;
+  return { us: us as 0 | 1, won, ready, waiting, title, gain, change, over: r.over, order: r.order };
+}
+
+export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
+  const { us, won, ready, waiting, title, gain, change, order, over } = resultOf(scene, look);
   if (hidden) return <Button class="peek" onClick={onHide}>看结果</Button>;
   return (
     <div class="shade result">
-      <div class={`sheet ${won ? 'won' : 'lost'} ${r.over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
+      <div class={`sheet ${won ? 'won' : 'lost'} ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <h2>{title}</h2>
-        <p class="gain">
-          {r.over ? `一共打了 ${look.round} 副` : `${double ? '双下，' : ''}${r.before[r.team] >= r.after[r.team] ? '级数不变' : `升 ${r.after[r.team] - r.before[r.team]} 级`}`}
-          {back !== undefined && `。${back === us ? '我们' : '他们'}三次没过 A，退回 ${RANKS[r.after[back]]}`}
-        </p>
+        <p class="gain">{gain}</p>
         <ol class="order">
-          {r.order.map((s, i) => (
+          {order.map((s, i) => (
             <li class={team(s) === us ? 'ours' : ''}>
               <small>{PLACES[i]}</small>
               <Avatar who={scene.seats[s]} />
@@ -207,10 +211,10 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
             </li>
           ))}
         </ol>
-        {!r.over && <div class="changes">{change(us)}{change((1 - us) as 0 | 1)}</div>}
+        {!over && <div class="changes">{change(us)}{change((1 - us) as 0 | 1)}</div>}
         <footer>
           <Button kind="quiet" onClick={onHide}>看剩下的牌</Button>
-          {ready ? <span class="waiting">{waiting.length ? `等 ${waiting.join('、')}` : '发牌了'}</span> : <Button kind="main" onClick={ask}>{r.over ? '再来一场' : '下一副'}</Button>}
+          {ready ? <span class="waiting">{waiting.length ? `等 ${waiting.join('、')}` : '发牌了'}</span> : <Button kind="main" onClick={ask}>{over ? '再来一场' : '下一副'}</Button>}
         </footer>
       </div>
     </div>
@@ -322,7 +326,10 @@ export function useTurn(scene: Scene) {
       sent.value = -1;
       if (why === 'move') say('这样不能出');
     };
-    link.onsay = (seat, what) => bubble(seat, what);
+    link.onsay = (seat, what) => {
+      const s = link.scene.peek();
+      bubble(seat, what, s?.seats[seat].face, [0, 0.6, 0, -0.6][around(seat, s?.look?.me ?? s?.me ?? 0)]);
+    };
   }, [scene]);
 
   // nothing to play: no need to say so oneself, if one wants it that way

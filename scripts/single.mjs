@@ -1,11 +1,13 @@
 // The whole game as one HTML file that runs by double click: dist/掼蛋.html.
 //
 // A page opened from a disk may not fetch files or load modules from files, so everything travels inside the page:
-// the program and the style as they are, the engine and the network as text that src/packed.ts reads.
+// the program, the style and small pictures as they are, and all that is large as text that src/packed.ts reads.
 import { existsSync, readFileSync } from 'node:fs';
 
-const APART = ['src/engine/rules.wasm', 'src/engine/brain.wasm', 'src/nets/brain.bin'];
+const LARGE = /\.(wasm|bin|glb|hdr|m4a)$/;
 const at = (path) => new URL('../' + path, import.meta.url);
+/** The name of a file without the mark of its content. Two files of one name are told apart by their folder. */
+const nameOf = (file) => file.replace(/^.*\//, '').replace(/-[\w-]{8}(?=\.\w+$)/, '');
 
 /** Thirteen bits in two characters, where base64 has twelve. Leaves out &, < and >, which mean something in HTML. */
 export function toText(bytes) {
@@ -40,35 +42,36 @@ export const single = () => ({
       modulePreload: false,
       cssCodeSplit: false,
       reportCompressedSize: false,
-      assetsInlineLimit: (file) => !/\.(wasm|bin)$/.test(file),
+      assetsInlineLimit: (file) => !LARGE.test(file),
       rolldownOptions: { output: { codeSplitting: false } },
     },
+    experimental: { renderBuiltUrl: (file, { hostType }) => (hostType === 'js' ? { runtime: JSON.stringify('packed:' + nameOf(file)) } : undefined) },
   }),
   // Last of all: until then Vite has not finished what it writes around `import()`.
   generateBundle: {
     order: 'post',
     handler(_, bundle) {
       let [page, script, style] = ['', '', ''];
+      const data = new Map();
       for (const [id, x] of Object.entries(bundle)) {
         if (id.endsWith('.html')) page = String(x.source);
         else if (x.type === 'chunk') script += x.code;
         else if (id.endsWith('.css')) style += x.source;
-        else if (!/\.(wasm|bin)$/.test(id)) throw new Error(`${id} would be missing in the single file`);
+        else if (!LARGE.test(id)) throw new Error(`${id} would be missing in the single file`);
+        else if (data.has(nameOf(id))) throw new Error(`two files with the name ${nameOf(id)}`);
+        else data.set(nameOf(id), Buffer.from(x.source));
         delete bundle[id];
       }
       // Inside a string, "<\/" is "</".
       script = script.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
-      const data = APART.map((path) => {
-        const bytes = readFileSync(at(path));
-        return `<script type="text/plain" data-file="${path.replace(/.*\//, '')}" data-size="${bytes.length}">${toText(bytes)}</script>\n`;
-      });
+      const packed = [...data].map(([name, bytes]) => `<script type="text/plain" data-file="${name}" data-size="${bytes.length}">${toText(bytes)}</script>\n`);
       const icon = at('public/favicon.svg');
       const link = existsSync(icon) ? `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(readFileSync(icon, 'utf8').trim())}" />\n    ` : '';
       page = page
         .replace(/\s*<(script type="module"|link )[^>]*>(<\/script>)?/g, '')
         .replace('<style>', () => `${link}<style>`)
         .replace('</head>', () => `  <style>${style}</style>\n  </head>`)
-        .replace('</body>', () => `<script type="module">${script}</script>\n${data.join('')}</body>`);
+        .replace('</body>', () => `<script type="module">${script}</script>\n${packed.join('')}</body>`);
       this.emitFile({ type: 'asset', fileName: '掼蛋.html', source: page });
     },
   },

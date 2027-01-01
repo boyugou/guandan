@@ -8,7 +8,7 @@ import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
 import { bubbles } from './fx';
-import { Blast, Counter, Past, RoundOver, Talk, useTurn } from './game';
+import { Blast, Counter, Past, resultOf, Talk, useTurn } from './game';
 import { chosen, clear, columns, group, resort, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { prefer, prefs, sheet } from './state';
@@ -18,6 +18,43 @@ import { around, fullName, PLACES, RANKS, team } from './words';
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
 export const places = signal<Places | null>(null);
+
+/** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
+export function DiscButton({ word = '开', label, onClick, class: c = '' }: { word?: string; label: string; onClick: () => void; class?: string }) {
+  const stage = live.value as Stage;
+  const disc = stage.discs.play;
+  const at = places.value?.discs.play;
+  useEffect(() => {
+    disc.say(word);
+    disc.shown = disc.ready = true;
+    return () => {
+      disc.shown = disc.ready = disc.held = disc.over = false;
+      disc.say('出');
+    };
+  }, [disc, word]);
+  if (!at) return null;
+  const [x, y, r] = at;
+  return (
+    <button type="button" class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+      onPointerEnter={() => (disc.over = true)} onPointerLeave={() => (disc.over = disc.held = false)} onPointerDown={() => (disc.held = true)} onPointerUp={() => (disc.held = false)} onPointerCancel={() => (disc.held = false)}
+      onClick={() => (play('tap'), onClick())}><span>{label}</span></button>
+  );
+}
+
+function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
+  const look = scene.look!;
+  const r = resultOf(scene, look);
+  return (
+    <>
+      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
+        <div><h2>{r.title}</h2><p class="gain">{r.gain}</p></div>
+        {!r.over && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
+      </section>
+      {r.ready ? <p class="finale-wait">{r.waiting.length ? `等 ${r.waiting.join('、')}` : '发牌了'}</p>
+        : <div class="result"><DiscButton word={r.over ? '再' : '续'} label={r.over ? '再来一场' : '下一副'} onClick={ask} /></div>}
+    </>
+  );
+}
 
 export function LiveTable({ scene }: { scene: Scene }) {
   const t = useTurn(scene);
@@ -37,15 +74,16 @@ export function LiveTable({ scene }: { scene: Scene }) {
   }, [columns.value, chosen.value, giving, auto]);
 
   const { discs } = stage;
-  discs.play.shown = acting && (look.can !== false || giving);
-  discs.play.ready = t.readings.length > 0;
-  discs.pass.shown = acting && !giving && !!look.last;
-  discs.hint.shown = acting && !giving && look.can !== false;
-  discs.sort.shown = !over && look.hand.length > 2;
-  discs.group.shown = !over && chosen.value.size > 1;
-  discs.talk.shown = false;
-  const word = own ? '拆' : '组';
-  if (discs.group.word !== word) discs.group.say(word);
+  const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
+  useEffect(() => {
+    if (!over) Object.assign(discs.play, { shown: can.play, ready: t.readings.length > 0 });
+    discs.pass.shown = can.pass;
+    discs.hint.shown = can.hint;
+    discs.sort.shown = !over && look.hand.length > 2;
+    discs.group.shown = !over && chosen.value.size > 1;
+    const word = own ? '拆' : '组';
+    if (discs.group.word !== word) discs.group.say(word);
+  });
   const act = (id: DiscId) => {
     play('tap');
     if (id === 'play') t.playChosen();
@@ -67,7 +105,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
       },
       disc: (id) => now.current.act(id),
       miss: () => clear(),
-      egg: () => play('tap'),
+      egg: () => play('hop'),
+      landed: (strength, pan) => {
+        if (strength < 0.7) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
+        play('slam', { pan });
+        play('bomb', { pan });
+        play('seeds', { delay: 0.12 });
+        play('cups', { delay: 0.05 });
+      },
     };
     return () => {
       stage.touches = {};
@@ -97,7 +142,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
         const i = around(seat, look.me);
         const who = scene.seats[seat];
-        const place = look.finished.indexOf(seat);
+        const place = over && look.result ? look.result.order.indexOf(seat) : look.finished.indexOf(seat);
         const left = look.left[seat];
         const said = bubbles.value[seat];
         const active = look.current === seat && !over;
@@ -106,16 +151,16 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const [fx, fy] = i === 2 ? at.eggs[i].side : at.eggs[i].head;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
-            {i > 0 && (
-              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(80px * var(--u) + var(--top)))` }}>
+            {(i > 0 || over) && (
+              <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{who.name}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>张</small></em> : null}
                 {tag && <small>{tag}</small>}
                 {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `${y}px` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={look.log.length} class="says short" style={{ left: `${x}px`, top: `${y}px` }}>不要</span> : null}
+            {said ? <span key={said.key} class={`says ${said.face ? 'face' : ''}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${said.face ? 62 : 46}px * var(--u) + var(--top)))` }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={look.log.length} class="says short" style={{ left: `${x}px`, top: `max(${y}px, calc(46px * var(--u) + var(--top)))` }}>不要</span> : null}
           </div>
         );
       })}
@@ -128,9 +173,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : t.note.value ? <p>{t.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>自己来</Button>
             : giving ? <p>还一张给{scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name}</p>
-            : acting && look.can === false ? <p>没有牌压得过</p>
+            : acting && look.can === false && !chosen.value.size ? <p>没有牌压得过</p>
             : !over && look.finished.includes(look.me) ? <p>你出完了，看他们打</p>
-            : acting && !look.last && look.log.length < 2 ? <p>你先出</p> : null}
+            : acting && !look.last && look.log.length < 2 && !chosen.value.size ? <p>你先出</p> : null}
         </div>
       )}
       {/* the same for those who do not see the picture, and for the keyboard */}
@@ -139,12 +184,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {columns.value.flatMap((c) => c.ids).map((id) => <button type="button" role="checkbox" data-id={id} aria-checked={chosen.value.has(id)} class={`card ${chosen.value.has(id) ? 'chosen' : ''} ${giving && !look.give!.includes(id >> 1) ? 'barred' : ''}`} onClick={() => touch(id, giving)}>{nameOfCard(id >> 1)}</button>)}
         </div>
         <div class="playing">
-          {discs.pass.shown && <button type="button" onClick={t.pass}>{look.can === false ? '要不起' : '不出'}</button>}
-          {discs.hint.shown && <button type="button" onClick={t.hint}>提示</button>}
-          {discs.play.shown && <button type="button" class={t.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={t.playChosen}>{giving ? '还贡' : '出牌'}</button>}
+          {can.pass && <button type="button" onClick={t.pass}>{look.can === false ? '要不起' : '不出'}</button>}
+          {can.hint && <button type="button" onClick={t.hint}>提示</button>}
+          {can.play && <button type="button" class={t.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={t.playChosen}>{giving ? '还贡' : '出牌'}</button>}
         </div>
       </div>
-      {over && look.result && <RoundOver scene={scene} look={look} hidden={t.hidden.value} onHide={() => (t.hidden.value = !t.hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
+      {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>

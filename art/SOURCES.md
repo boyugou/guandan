@@ -1,0 +1,30 @@
+# Material for the places
+
+Everything that lies on the tables is modelled in `things.py`, but for what is listed here. All of it is CC0
+(public domain). `fetch.py` downloads it into `$GUANDAN_ASSETS`; none of it is in the repository, only pictures
+and baked light made with it.
+
+| What | Used for | From |
+| --- | --- | --- |
+| Wood Planks | table of the yard | https://polyhaven.com/a/wood_planks |
+| Wood Table 001 | table under the lamp | https://polyhaven.com/a/wood_table_001 |
+| Rough Linen | red cloth of the feast | https://polyhaven.com/a/rough_linen |
+| Lantern 01 | storm lantern under the lamp | https://polyhaven.com/a/Lantern_01 |
+| Chinese Garden | sky light and background of the yard | https://polyhaven.com/a/chinese_garden |
+| Shady Patch | sky light of the yard from above (2D) | https://polyhaven.com/a/shady_patch |
+| Hansaplatz | lights behind the lamp | https://polyhaven.com/a/hansaplatz |
+| Lythwood Room | room light of the feast | https://polyhaven.com/a/lythwood_room |
+| Leaf Set 006, 007, 008 | fallen leaves | https://ambientcg.com/view?id=LeafSet006, LeafSet007, LeafSet008 |
+
+Licences: https://polyhaven.com/license and https://docs.ambientcg.com/license/
+
+To make the files again:
+
+```sh
+export GUANDAN_ASSETS=~/guandan-assets
+python3 art/fetch.py
+blender -b -P art/world.py -- yard bake --samples 128     # also lamp, feast
+blender -b -P art/shadows.py -- leaves --samples 1024
+blender -b -P art/places.py -- yard wide                  # also full
+art/export.sh                                             # pictures to WebP
+```
