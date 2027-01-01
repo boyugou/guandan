@@ -300,5 +300,20 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   must(await page.waitForSelector('main.home .ways', { timeout: 60000 }).catch(() => null), 'the plain picture where the other does not come');
   await close(page);
 }
+for (const [what, script] of [
+  ['forbids to keep anything', () => ['localStorage', 'sessionStorage'].forEach((k) => Object.defineProperty(window, k, { get() { throw new DOMException('no', 'SecurityError'); } }))],
+  ['has no room', () => (Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); })],
+]) {
+  const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
+  await context.addInitScript(script);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(url);
+  must(await page.waitForSelector('.front', { timeout: 30000 }).catch(() => null), `the game opens in a browser that ${what}`);
+  await ready(page);
+  await press(page, '和机器人打');
+  await page.waitForSelector('.hand .card');
+  await close(page);
+}
 done('what was wrong once');
 await b.close();
