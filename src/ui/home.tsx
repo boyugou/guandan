@@ -5,7 +5,8 @@ import { CELL } from '../scene/card';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
-import { callRobots, canHost, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone } from './state';
+import { t } from '../lang';
+import { callRobots, canHost, decline, webRoom, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone } from './state';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
   const { name, face } = prefs.value;
@@ -84,7 +85,7 @@ export function Guest() {
   return (
     <main class="home guest">
       <h1 class="sr">掼蛋</h1>
-      <div class="ways"><p class="slip">朋友开好了房间，就等你</p><NameField onEnter={go} /><Button kind="main" onClick={go}>进房间</Button></div>
+      <div class="ways"><p class="slip">朋友开好了房间，就等你</p><NameField onEnter={go} /><Button kind="main" onClick={go}>进房间</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
   );
 }

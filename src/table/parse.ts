@@ -1,7 +1,7 @@
 // What comes over the line may be anything. Only what is exactly right gets through.
 
 import { Kind, type Seat } from '../engine/engine';
-import type { Ask } from './protocol';
+import type { Ask, Tell } from './protocol';
 
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
@@ -36,6 +36,67 @@ export function parseAsk(text: string): Ask | null {
     case 'ready':
     case 'bye':
       return { do: a.do };
+    default:
+      return null;
+  }
+}
+
+/** What two browsers tell each other to find a direct connection, the n-th try for it. */
+export type Signal = { no: number; sdp: { type: 'offer' | 'answer'; sdp: string } } | { no: number; ice: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } };
+
+const some = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+export function parseSignal(s: unknown): Signal | null {
+  if (!some(s) || !whole(s.no, 1000)) return null;
+  const { no, sdp, ice } = s;
+  if (some(sdp) && (sdp.type === 'offer' || sdp.type === 'answer') && typeof sdp.sdp === 'string' && sdp.sdp.length < 20_000) return { no, sdp: { type: sdp.type, sdp: sdp.sdp } };
+  if (!some(ice) || typeof ice.candidate !== 'string' || ice.candidate.length > 500) return null;
+  const mid = typeof ice.sdpMid === 'string' && ice.sdpMid.length < 20 ? ice.sdpMid : null;
+  return { no, ice: { candidate: ice.candidate, sdpMid: mid, sdpMLineIndex: whole(ice.sdpMLineIndex, 20) ? ice.sdpMLineIndex : null } };
+}
+
+const list = (x: unknown, most: number, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length <= most && x.every(ok);
+const card = (x: unknown) => whole(x, 54);
+const seat = (x: unknown) => whole(x, 4);
+const move = (m: unknown) => some(m) && whole(m.kind, Kind.Tribute + 1) && whole(m.key, 16) && list(m.cards, 10, card);
+const maybe = (ok: (x: unknown) => boolean) => (x: unknown) => x === null || x === undefined || ok(x);
+
+function isLook(l: unknown): boolean {
+  return (
+    some(l) && seat(l.me) && seat(l.current) && whole(l.phase, 8) && whole(l.level, 13) && whole(l.round, 1e6) && list(l.hand, 54, card) &&
+    list(l.left, 4, maybe((n) => whole(n, 55))) && (l.left as unknown[]).length === 4 && list(l.levels, 2, (n) => whole(n, 13)) && (l.levels as unknown[]).length === 2 &&
+    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, 4, seat) && list(l.out, 15, (n) => whole(n, 9)) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
+    list(l.log, 2000, (x) => some(x) && seat(x.p) && move(x.m)) && list(l.tribute, 8, (g) => some(g) && seat(g.from) && seat(g.to) && card(g.card)) &&
+    Array.isArray(l.rules) && maybe(move)(l.last) && maybe((g) => list(g, 54, card))(l.give) && maybe((r) => list(r, 4, (h) => list(h, 54, card)))(l.rest) && maybe((r) => some(r) && list(r.order, 4, seat) && Array.isArray(r.before) && Array.isArray(r.after))(l.result)
+  );
+}
+
+/** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
+export function parseTell(text: string): Tell | null {
+  if (text.length > 100_000) return null;
+  let t: unknown;
+  try {
+    t = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!some(t)) return null;
+  switch (t.at) {
+    case 'scene': {
+      const s = t.scene;
+      const fine =
+        some(s) && list(s.seats, 4, (x) => some(x) && (x.kind === 'person' || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
+        (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe(isLook)(s.look);
+      return fine ? (t as Tell) : null;
+    }
+    case 'hint':
+      return list(t.moves, 500, move) && whole(t.turn, 2 ** 31) ? (t as Tell) : null;
+    case 'say':
+      return seat(t.seat) ? (t as Tell) : null;
+    case 'here':
+    case 'no':
+      return t as Tell;
     default:
       return null;
   }
