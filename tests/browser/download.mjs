@@ -41,10 +41,21 @@ try {
   const actions = await play(page, { until: (did) => did.next && did.play });
   console.log('Offline plays', actions.play);
   assert(actions.play && actions.next, 'play a hand without a network');
+  // The click marks the seat ready. The next deal runs on a later tick. Wait for a real
+  // decision, including returning tribute, before closing the page and comparing the cards.
+  const hand = async () => {
+    await page.waitForSelector('.playing button', { state: 'attached' });
+    return page.locator('.hand .card').evaluateAll((cards) => cards.map((c) => c.dataset.id).sort());
+  };
+  const dealt = await hand();
+  assert(dealt.length >= 26 && dealt.length <= 28);
+  assert.equal(new Set(dealt).size, dealt.length);
+  assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();
   await ready(page);
   await press('接着上回打');
-  await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0);
+  assert.deepEqual(await hand(), dealt);
+  console.log('Restored all', dealt.length, 'cards of the next hand');
   assert.deepEqual(outside, []);
   done('one file, an offline hand and a saved match');
 } finally {
