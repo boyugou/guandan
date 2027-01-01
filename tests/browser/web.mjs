@@ -51,7 +51,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
@@ -77,9 +77,10 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
     };
   }, { name, face, flat, tempo: 0.05, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
+  if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
+  page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection|RTCDataChannel/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   await page.goto(url);
   await ready(page);
   return { name, page, context };
@@ -612,6 +613,32 @@ const T = {
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
   },
+  /** Four sit, and a fifth waits. */
+  async full() {
+    const r = await room();
+    const [b, c] = [await r.join('小丁'), await r.join('老魏')];
+    await r.join('大伟');
+    const e = await person('老五', r.link, r.brokers);
+    await press(e, '进房间');
+    await sees(e, '坐满了', 20_000);
+    const seat = (await scene(b)).me;
+    await b.page.reload();
+    await until(() => scene(b), 'back at the seats');
+    await pause(10_000);
+    say((await scene(b)).me === seat && (await e.page.evaluate(() => document.body.innerText.includes('坐满了'))), 'who loads anew at the seats does not lose the seat to the one who waits');
+    await r.begin();
+    const lines = r.brokers.map((x) => x.clients.size).join();
+    await press(c, '菜单');
+    await press(c, '离开');
+    await until(async () => (await scene(e))?.look, 'a seat for the fifth', 20_000);
+    await agrees(r, e);
+    say(true, `a seat is free, and the fifth sits down by itself; lines on the brokers before: ${lines}`);
+    r.people.splice(r.people.indexOf(c), 1, e);
+    await play(r.people);
+    await secrets(r);
+    await c.context.close();
+    await r.close();
+  },
   /** A new version is published while two play, and each of them needs something that is gone since. */
   async renew() {
     const r = await room();
@@ -734,7 +761,8 @@ const T = {
    * nobody stuck. Only when asked for.
    */
   async evening() {
-    const r = await room({ flat: process.env.REAL !== '1' });
+    // matches of four rounds, so that several come to their end
+    const r = await room({ flat: process.env.REAL !== '1', rounds: 4 });
     const began = Date.now();
     const minute = () => ((Date.now() - began) / 60e3).toFixed(1);
     const log = (what) => console.log(`  ${minute()} ${what}`);
@@ -744,6 +772,8 @@ const T = {
     let [match, last, moved, rounds, stop] = [0, null, Date.now(), 0, false];
     /** Seats whose hands each of them has seen, by match and round. */
     const seen = {};
+    /** Results of matches, as each of them was told. */
+    const ends = {};
     const asleep = new Set();
     const quiet = (e) => /closed|navigat|context|crash|detached|Timeout/i.test(e.message) || Promise.reject(e);
     const bad = new Set();
@@ -751,6 +781,8 @@ const T = {
     const watch = (async () => {
       while (!stop) {
         await pause(400);
+        // after the last round nothing is kept, and the others may still be asleep
+        if (asleep.size) moved = Math.max(moved, Date.now() - 45_000);
         if (!asleep.has(r.host)) await r.host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table'))?.game ?? null).then((game) => {
           const l = game && looks({ game })[0];
           const now = l && { round: l.round, n: l.log.length, phase: l.phase };
@@ -763,11 +795,12 @@ const T = {
           [last, moved] = [now, Date.now()];
         }).catch(quiet);
         for (const p of r.people) if (!asleep.has(p)) await p.page.evaluate(() => {
-          const all = window.scenes.filter((s) => s.look && s.me !== null).map((s) => [s.look.round, s.me, s.look.me, s.look.phase, s.look.hand.length]);
+          const all = window.scenes.filter((s) => s.look && s.me !== null).map((s) => [s.look.round, s.me, s.look.me, s.look.phase, s.look.hand.length, s.look.result?.over ? `${s.look.winner} ${s.look.round} ${s.look.result.after}` : '']);
           window.scenes.splice(0, window.scenes.length - 1);
           return all;
         }).then((all) => {
-          for (const [round, me, of, phase, cards] of all) {
+          for (const [round, me, of, phase, cards, end] of all) {
+            if (end && ends[p.name]?.at(-1)?.[0] !== match) (ends[p.name] ??= []).push([match, end]);
             if (me !== of) wrong(`${p.name} sits at ${me} and sees the hand of ${of}`);
             if (phase > 1 || !cards) continue;
             const key = `${p.name} ${match}.${round}`;
@@ -785,7 +818,7 @@ const T = {
     })();
     const hands = r.people.map((p) => (async () => {
       while (!stop) {
-        if (!asleep.has(p)) await act(p.page).catch(quiet);
+        if (!asleep.has(p)) await act(p.page, { next: 'again' }).catch(quiet);
         await pause(150);
       }
     })());
@@ -896,7 +929,9 @@ const T = {
     await until(() => moved !== before, 'it goes on to the end', 60_000).catch((e) => wrong(e.message));
     stop = true;
     await Promise.all([watch, ...hands]);
-    say(rounds > 3 && match >= 1, `${match} matches and ${rounds} rounds in ${minute()} minutes`);
+    for (const [who, all] of Object.entries(ends)) log(`${who} saw these matches end (match, winner, rounds, levels): ${all.map((x) => x.join(' ')).join(' | ')}`);
+    const whole = Math.max(0, ...Object.values(ends).map((x) => x.length));
+    say(rounds > 3 && whole > 0, `${rounds} rounds in ${minute()} minutes, ${whole} matches to their end`);
     await secrets(r);
     await r.close();
   },

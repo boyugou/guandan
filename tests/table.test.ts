@@ -382,6 +382,34 @@ test('whoever comes back to the room finds the seat they had', () => {
   expect(new Guest(table, '乙', false, b.key).scene.me).toBe(1);
 });
 
+test('before the match a broken line keeps the seat for a while, leaving does not', () => {
+  open();
+  const a = new Guest(table, '甲', true);
+  const [b, c, d] = ['乙', '丙', '丁'].map((n) => new Guest(table, n));
+  const seat = b.scene.me!;
+  b.say(null);
+  const e = new Guest(table, '戊');
+  expect(e.no).toEqual(['full']);
+  // the chair is carried to another place meanwhile
+  table.swap(seat, c.scene.me!);
+  const again = new Guest(table, '乙', false, b.key);
+  expect(again.no).toEqual([]);
+  expect(c.scene.me).toBe(seat);
+  again.say(null);
+  const real = Date.now;
+  try {
+    Date.now = () => real() + 21_000;
+    // on the same line as before
+    e.say({ do: 'hello', v: 1, key: e.key, name: '戊', face: 1 });
+    expect(e.scene.seats.filter((s) => s.kind === 'person')).toHaveLength(4);
+  } finally {
+    Date.now = real;
+  }
+  d.say({ do: 'bye' });
+  expect(new Guest(table, '己').no).toEqual([]);
+  expect(a.scene.seats.every((s) => s.kind === 'person')).toBe(true);
+});
+
 test('another limit begins with a whole turn, and a device that slept has used nobody\'s time', async () => {
   open({ ...SETTINGS, clock: 15 });
   const a = new Guest(table, '甲', true);
