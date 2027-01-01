@@ -16,6 +16,8 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 
 /** The last bomb, shown large for a moment. */
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
+/** Who has just played the last card, and as which of the four. */
+export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
 export const bubbles = signal<Record<number, { text: string; face: boolean; key: number }>>({});
 
 let count = 0;
@@ -61,6 +63,7 @@ export function react(before: Scene | null, now: Scene) {
   if (fresh && b.log.length === 0) {
     play('deal');
     bubbles.value = {};
+    gone.value = null;
   }
   for (const { p, m } of fresh ? [] : b.log.slice(a!.log.length)) {
     const bomb = isBomb(m);
@@ -80,7 +83,12 @@ export function react(before: Scene | null, now: Scene) {
       // when somebody comes down to where it is told, and once more for the last two
       if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
-    if (b.finished.length > a!.finished.length) play('out', { delay: 0.35 });
+    if (b.finished.length > a!.finished.length) {
+      const late = isBomb(b.log.at(-1)!.m);
+      play('out', { delay: late ? 1.1 : 0.4 });
+      gone.value = { seat: b.finished.at(-1)!, place: b.finished.length - 1, late, key: ++count };
+    }
+    if (b.relay && !a!.relay) gone.value = null;
     if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
     const mine = b.current === b.me && (a!.current !== b.me || a!.phase !== b.phase);
     if (mine) play('turn', { delay: 0.1 });

@@ -6,7 +6,7 @@ import { play } from '../audio';
 import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
-import { Climax } from './climax';
+import { Climax, Gone, Opening } from './climax';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { bubbles } from './fx';
@@ -96,11 +96,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
     else if (id === 'group') group();
   };
   const dealing = useSignal(false);
+  const opening = useSignal(false);
   useEffect(() => {
-    if (look.log.length || look.hand.length < 20 || over) return void (dealing.value = false);
-    dealing.value = true;
-    const timer = setTimeout(() => (dealing.value = false), 1700);
-    return () => clearTimeout(timer);
+    if (look.log.length || look.hand.length < 20 || over) return void (dealing.value = opening.value = false);
+    dealing.value = opening.value = true;
+    const timers = [setTimeout(() => (dealing.value = false), 1700), setTimeout(() => (opening.value = false), 3200)];
+    return () => timers.forEach(clearTimeout);
   }, [look.round, look.me]);
   const now = useRef({ act, giving, playChosen: turn.playChosen });
   now.current = { act, giving, playChosen: turn.playChosen };
@@ -149,6 +150,15 @@ export function LiveTable({ scene }: { scene: Scene }) {
     return () => removeEventListener('keydown', key);
   }, [stage]);
 
+  // what is said about a move stands beside the discs, so that the cards on the table are seen
+  const beside = acting && !giving && !turn.asking.value && look.last && (turn.note.value || (look.can === false && !chosen.value.size)) ? (can.hint ? 'hint' : 'pass') : null;
+  const speaksAt = (at: Places) => {
+    if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
+    if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
+    if (!beside) return { top: `${at.top - 12}px` };
+    const [x, y, r] = at.discs[beside];
+    return { left: `${x - r}px`, top: `${y}px` };
+  };
   const gift = ({ from, card, back }: (typeof look.tribute)[number]) => {
     const put = { name: scene.seats[from].name, card: nameOfCard(card) };
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
@@ -201,11 +211,13 @@ export function LiveTable({ scene }: { scene: Scene }) {
         );
       })}
       {look.relay && look.last === null && !over && <p class="calls" key={look.log.length}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
-      {look.anti && !look.log.length && !over && <p class="calls">{t('抗贡')}</p>}
+      {look.anti && !look.log.length && !over && <p class="calls later">{t('抗贡')}</p>}
       {at && <Climax at={at} />}
+      {!over && <Gone scene={scene} />}
+      {opening.value && <Opening level={look.level} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && (
-        <div class="speaks" style={{ top: `${at.top - 12}px` }} aria-live="polite">
+        <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>

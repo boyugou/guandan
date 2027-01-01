@@ -2,11 +2,14 @@
 
 import { useEffect } from 'preact/hooks';
 import { Kind } from '../engine/engine';
+import { t } from '../lang';
 import type { Places } from '../scene/stage';
 import { throwOf } from '../scene/throw';
 import './climax.css';
-import { blast } from './fx';
-import { nameOf } from './words';
+import type { Scene } from '../table/protocol';
+import { Face } from './card';
+import { blast, gone } from './fx';
+import { nameOf, PLACES, RANKS } from './words';
 
 const KIND: Partial<Record<Kind, string>> = { [Kind.JokerBomb]: 'kings', [Kind.StraightFlush]: 'flush' };
 /** How long it stands, after the last card has come down. */
@@ -37,6 +40,29 @@ export function Climax({ at }: { at: Places }) {
     <div key={b.key} class={`climax ${kind} ${b.move.cards.length > 5 ? 'large' : ''}`} style={{ left: `${x}px`, top: place, '--last': `${way.last}s`, '--end': `${end - 0.3}s` }} aria-hidden="true">
       <i />
       <b>{letters.map((c, i) => <span style={{ animationDelay: `${when(i) - 0.07}s` }}>{c === ' ' ? '\u00a0' : c}</span>)}</b>
+    </div>
+  );
+}
+
+/** Somebody is out: the first of a round is worth a word. */
+export function Gone({ scene }: { scene: Scene }) {
+  const g = gone.value;
+  useEffect(() => {
+    if (!g) return;
+    const timer = setTimeout(() => gone.peek() === g && (gone.value = null), g.late ? 4000 : 2600);
+    return () => clearTimeout(timer);
+  }, [g]);
+  if (!g) return null;
+  const mine = g.seat === scene.look!.me;
+  return <p key={g.key} class={`gone-out ${g.place ? '' : 'first'} ${mine ? 'mine' : ''} ${g.late ? 'late' : ''}`}>{!mine && <small>{scene.seats[g.seat].name}</small>}<b>{PLACES[g.place]}</b></p>;
+}
+
+/** What this round is played for, while the cards are dealt. */
+export function Opening({ level }: { level: number }) {
+  return (
+    <div class="opening">
+      <Face card={level * 4 + 1} level={level} />
+      <p><b>{t('这一副打 {level}', { level: RANKS[level] })}</b><small>{t('红桃 {level} 是配，能当别的牌', { level: RANKS[level] })}</small></p>
     </div>
   );
 }

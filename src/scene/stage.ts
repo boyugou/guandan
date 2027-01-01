@@ -10,6 +10,7 @@ import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
+import { Lamp } from './lamp';
 import { leaves } from './light';
 import { HOP, Path } from './path';
 import { isStrong, throwOf } from './throw';
@@ -82,6 +83,7 @@ export class Stage {
   private world: World;
   private burst = new Burst();
   private path = new Path();
+  private lamp = new Lamp();
   /** What happens a little later, by the clock of the picture. */
   private plans: { at: number; what: () => void }[] = [];
   private deck!: Deck;
@@ -127,7 +129,7 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
-    this.scene.add(this.burst.group, this.path.group);
+    this.scene.add(this.burst.group, this.path.group, this.lamp.mesh);
     // in another language other words are carved
     let now = lang.peek();
     const follow = lang.subscribe((next) => {
@@ -300,7 +302,7 @@ export class Stage {
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
-    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02 || this.path.busy || this.plans.length > 0 || this.hush.now > 0.01 || this.flare > 0.01;
+    const moving = this.deck.busy || this.burst.busy || this.shake > 0.02 || this.path.busy || this.lamp.busy || this.plans.length > 0 || this.hush.now > 0.01 || this.flare > 0.01;
     if (moving) this.stir(0.4);
     // while nothing happens but a little swaying, every other frame is enough, and the phone stays cool
     if (this.clock > this.awake && gone < 0.027 && gone > 0) return;
@@ -319,6 +321,7 @@ export class Stage {
     for (const e of this.eggs) e.step(dt, this.clock);
     this.world.step(dt);
     this.path.step(dt);
+    this.lamp.step(dt, this.clock, this.still);
     for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();
     this.burst.step(dt);
     this.layDiscs(dt);
@@ -617,6 +620,7 @@ export class Stage {
     this.path.clear();
     this.burst.hush();
     this.final = false;
+    this.lamp.shown = false;
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
@@ -635,12 +639,19 @@ export class Stage {
     const look = scene.look!;
     const before = this.shown?.look ?? null;
     const fresh = !before || before.round !== look.round || before.me !== look.me;
-    if (fresh) this.sweepTable();
+    if (fresh) {
+      this.sweepTable();
+      this.eggs[0].root.visible = false;
+    }
     this.shown = scene;
     const rel = (s: number) => (s - look.me + 4) % 4;
     const over = look.phase >= Phase.RoundOver;
     if (over !== this.over_) this.gather(scene);
     const begin = look.leads.at(-1) ?? 0;
+    const now = rel(look.current);
+    if (over) this.lamp.shown = false;
+    else if (now) this.lamp.light(SEATS[now][0] * 0.94, SEATS[now][1] + 2, 9.5, 7.5);
+    else this.lamp.light(0, 6, 27, 10);
 
     // who is who, and in which mood
     for (const s of [0, 1, 2, 3]) {
@@ -705,8 +716,11 @@ export class Stage {
       this.spots.set(at, { i, cards });
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
+    // what is to be beaten lies in the light, what has been beaten in the shade
     const old = look.last === null && !over;
-    for (const s of this.spots.values()) for (const c of s.cards) c.dimTo = old ? 0.5 : 0;
+    for (const [at, s] of this.spots) for (const c of s.cards) c.dimTo = old ? 1 : over || at === rel(look.lastPlayer) ? 0 : 1;
+    if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
+    if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands in the middle of the table
     const gifts = look.log.length || over ? [] : look.tribute;
     if (!gifts.length) {
@@ -752,6 +766,24 @@ export class Stage {
   }
   private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
   private final = false;
+  /** Somebody has no cards any more. */
+  private out(at: number, fresh: boolean) {
+    if (fresh || this.still) return;
+    this.later(0.5, () => {
+      const p = this.eggs[at].root.position;
+      this.eggs[at].hop(1.2);
+      this.eggs[at].feel('glad', 2.2);
+      this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
+    });
+  }
+  /** One's own egg, once its cards are gone, sits at the table and looks on. */
+  private watch() {
+    const own = this.eggs[0];
+    if (own.root.visible) return;
+    own.root.visible = true;
+    own.sit(-12.5, 8.5, SIZE, 2.2);
+    if (!this.still) own.drop(18);
+  }
   private later(seconds: number, what: () => void) {
     this.plans.push({ at: this.clock + seconds, what });
   }
@@ -760,6 +792,7 @@ export class Stage {
     const look = scene.look!;
     const over = look.phase >= Phase.RoundOver;
     const own = this.eggs[0];
+    const looksOn = own.root.visible && this.view === 'table' && own.root.position.z < 20;
     this.over_ = over;
     own.root.visible = over;
     if (!over) {
@@ -770,8 +803,11 @@ export class Stage {
     this.final = r.over;
     const wait = 0.35;
     // beside the partner, so that one sees its face
-    own.sit(-10.5, -19, SIZE, 0.2);
-    if (!this.still) own.drop(16);
+    if (looksOn && !this.still) own.go(-10.5, -19, 0.2);
+    else {
+      own.sit(-10.5, -19, SIZE, 0.2);
+      if (!this.still) own.drop(16);
+    }
     this.eggs[2].sit(1.5, -21, SIZE);
     if (this.final) this.later(wait, () => this.crown(r.team === (look.me & 1)));
     else this.later(wait + 0.6, () => this.walk(r.before, r.after, look.me & 1));

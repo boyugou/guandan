@@ -10,3 +10,15 @@
 @keyframes climax-stroke { from { opacity: 0; transform: scaleX(0); } }
 @keyframes climax-out { to { opacity: 0; scale: 1.06; } }
 @media (prefers-reduced-motion: reduce) { .climax span, .climax > i { animation: none; } }
+
+.gone-out { position: absolute; z-index: 9; left: 50%; top: 45%; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; color: #fff3dd; text-shadow: 0 2px 12px #1a0a02, 0 0 2px #1a0a02; animation: gone-out 2.1s .45s both; }
+.gone-out.late { animation-delay: 1.9s; }
+.gone-out small { font: 400 calc(19px * var(--u))/1.2 var(--display); } .gone-out b { font: 400 calc(40px * var(--u))/1.1 var(--display); }
+.gone-out.first b { font-size: calc(58px * var(--u)); color: #ffd76e; } .gone-out.first.mine b { font-size: calc(84px * var(--u)); }
+@keyframes gone-out { 0% { opacity: 0; scale: 1.9; } 9% { opacity: 1; scale: .95; } 14%, 86% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.03; } }
+
+.opening { position: absolute; z-index: 4; left: 50%; top: 40%; translate: -50% -50%; display: flex; align-items: center; gap: calc(14px * var(--u)); padding: calc(9px * var(--u)) calc(44px * var(--u)) calc(9px * var(--u)) calc(34px * var(--u)); color: #fff3dd; white-space: nowrap; pointer-events: none; --cw: calc(40px * var(--u)); background: linear-gradient(90deg, transparent, #1a0c05d9 16%, #1a0c05d9 84%, transparent); animation: opening 2.3s .9s both; }
+.opening p { display: grid; } .opening b { font: 400 calc(34px * var(--u))/1.15 var(--display); color: #ffd76e; } .opening small { font-size: 1.05em; opacity: .9; } .opening .card { rotate: -5deg; animation: opening-card .6s 1s var(--spring) both; }
+@keyframes opening { from { opacity: 0; } 8%, 88% { opacity: 1; } to { opacity: 0; } }
+@keyframes opening-card { from { transform: translateY(-60%) rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .gone-out, .opening { animation: none; } }
