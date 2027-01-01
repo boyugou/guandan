@@ -51,7 +51,7 @@ const login = given.NOTARY_PROFILE ? ['--keychain-profile', given.NOTARY_PROFILE
 
 // ---- what has to be there ----
 
-if (!['mac', 'ios', 'mas'].includes(system)) stop('Which one? `npm run mac`, `npm run ios` or `npm run mas`.');
+if (!['mac', 'ios', 'mas', 'vision'].includes(system)) stop('Which one? `npm run mac`, `npm run ios` `npm run vision` or `npm run mas`.');
 if (process.platform !== 'darwin') stop('Apps for Apple’s systems can only be built on a Mac.');
 if (!existsSync(join(web, 'index.html'))) stop(`There is no web app in ${web}.`, `Run \`npm run build\` first, or \`npm run ${system}\`, which does both.`);
 let xcode = 0;
@@ -90,7 +90,8 @@ const products = join(build, 'xcode/Build/Products');
 const make = (action, destination, ...more) =>
   run('xcodebuild', action, '-quiet', '-jobs', '4', '-project', join(here, 'Guandan.xcodeproj'), '-scheme', 'Guandan', '-configuration', 'Release', '-destination', `generic/platform=${destination}`, '-derivedDataPath', join(build, 'xcode'), ...more);
 
-await { mac, ios, mas }[system]();
+const spatial = system === 'vision';
+await { mac, ios, mas, vision: ios }[system]();
 
 // ---- Mac ----
 
@@ -163,11 +164,11 @@ function mas() {
 // ---- iPhone and iPad ----
 
 function ios() {
-  make('build', 'iOS Simulator', 'CODE_SIGN_IDENTITY=-');
-  const app = join(build, 'simulator/Guandan.app');
+  make('build', spatial ? 'visionOS Simulator' : 'iOS Simulator', 'CODE_SIGN_IDENTITY=-');
+  const app = join(build, spatial ? 'vision-simulator/Guandan.app' : 'simulator/Guandan.app');
   rmSync(app, { recursive: true, force: true });
   mkdirSync(dirname(app), { recursive: true });
-  run('ditto', join(products, 'Release-iphonesimulator/Guandan.app'), app);
+  run('ditto', join(products, spatial ? 'Release-xrsimulator/Guandan.app' : 'Release-iphonesimulator/Guandan.app'), app);
   console.log(`${relative(root, app)}\n${bundle(app, 'Info.plist')}: drag it onto the window of a simulator.`);
   if (!team) return console.log('For a device build it takes a developer account: docs/apple.md.');
 
@@ -176,13 +177,13 @@ function ios() {
 
 function exportStore(desktop) {
   const account = ['-allowProvisioningUpdates', ...(key ? ['-authenticationKeyPath', given.ASC_KEY_PATH, '-authenticationKeyID', given.ASC_KEY_ID, '-authenticationKeyIssuerID', given.ASC_ISSUER_ID] : [])];
-  const archive = join(build, desktop ? 'Guandan-Mac.xcarchive' : 'Guandan.xcarchive');
+  const archive = join(build, desktop ? 'Guandan-Mac.xcarchive' : spatial ? 'Guandan-Vision.xcarchive' : 'Guandan.xcarchive');
   const ext = desktop ? 'pkg' : 'ipa';
-  const output = join(build, `guandan-${version}.${ext}`);
+  const output = join(build, `guandan-${version}${spatial ? '-vision' : ''}.${ext}`);
   const wishes = join(work, 'export.plist');
   for (const old of [archive, output]) rmSync(old, { recursive: true, force: true });
   const options = desktop ? ['CODE_SIGN_ENTITLEMENTS=About/Store.entitlements', 'ENABLE_APP_SANDBOX=YES'] : [];
-  make('archive', desktop ? 'macOS' : 'iOS', '-archivePath', archive, ...options, ...account);
+  make('archive', desktop ? 'macOS' : spatial ? 'visionOS' : 'iOS', '-archivePath', archive, ...options, ...account);
   writeFileSync(wishes, `<?xml version="1.0"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>teamID</key><string>${team}</string><key>signingStyle</key><string>automatic</string><key>manageAppVersionAndBuildNumber</key><false/></dict></plist>`);
   run('xcodebuild', '-exportArchive', '-archivePath', archive, '-exportPath', work, '-exportOptionsPlist', wishes, ...account);
   renameSync(join(work, `Guandan.${ext}`), output);

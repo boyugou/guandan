@@ -144,3 +144,31 @@ All Python commands below use `uv run --with 'pyjwt[crypto]' python`.
   export compliance against the final binary. Try local network permission, joining from a second device,
   reconnecting, resuming a saved round and declining network access on physical devices. External
   TestFlight and App Review are separate release decisions.
+
+## Vision Pro preview
+
+Run `npm run vision` on a Mac with the visionOS SDK. The simulator app is at
+`apple/build/vision-simulator/Guandan.app`. With the account configuration the export is
+`apple/build/guandan-<version>-vision.ipa`. Keep it separate from the iOS package.
+
+Start an untimed game. The volume places a tilted green felt table behind two rows of individually
+selectable cards. A star marks the wild card. Pick a card to raise it, then use Play or Return.
+Tap Hint to select a suggested play. Ambiguous combinations open a list of readings. Classic table
+restores the complete interface, including settings and the play history. Switching views keeps
+the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
+
+The bridge in `src/ui/spatial.ts` projects only the current seat's hand and public table information.
+Distinct IDs preserve both copies of a card. The revision, current connection and turn are checked
+before routing input through the original selection and move handlers. The engine alone judges plays.
+Only the visionOS shell enables this bridge.
+
+With the local site running, use `node --experimental-strip-types tests/browser/spatial.mjs <url>`.
+Repeat with `LOCALE=en-US`. Both runs exercise a full hand, stale selection, clearing, hints and a legal play.
+Set `CHROMIUM` to a local Chromium executable if the Playwright browser is unavailable.
+
+Simulator review on 2027-01-01 used an isolated copy with an automatic solo start. The first pass
+revealed clipping of the near half of the volume. Centering the board on the scene's depth origin
+restored the rack and controls. The second pass added a dark backing for the cards, a brass outline
+on the felt and larger controls. Test direct pinch accuracy, sustained play, comfort, accessibility,
+room hosting and the full tribute cycle on hardware before a public release. This preview has no
+physical surface anchoring or SharePlay.

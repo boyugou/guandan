@@ -7,6 +7,7 @@ import { t } from '../lang';
 import { Face } from './card';
 import { blast, bubble, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
+import { useSpatialTable } from './spatial';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { RoomSheet } from './invite';
 import { engine, prefer, prefs, session, sheet } from './state';
@@ -392,7 +393,9 @@ export function useTurn(scene: Scene) {
     return () => removeEventListener('keydown', key);
   }, []);
 
-  return { look, link, cards, readings, asking, hidden, note, auto, giving, acting, send, playChosen, pass, hint };
+  const controls = { look, link, cards, readings, asking, hidden, note, auto, giving, acting, send, playChosen, pass, hint };
+  useSpatialTable(scene, controls);
+  return controls;
 }
 
 export function Table({ scene }: { scene: Scene }) {
