@@ -288,7 +288,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <ol class="order">
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''}`}>
-              <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.result!.team ? 'gold' : 'cracked') : undefined} />
+              <Avatar who={scene.seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
               <small>{PLACES[i]}</small><span>{s === look.me ? t('你') : scene.seats[s].name}</span>
             </li>
           ))}

@@ -5,8 +5,8 @@ import { shaded } from './light';
 import type { Workshop } from './workshop';
 
 export type Mood = 'calm' | 'think' | 'glad' | 'sad' | 'away';
-/** What passes: a start, wide eyes. */
-export type Feeling = 'startled' | 'wide' | 'glad';
+/** What passes: a start, wide eyes, a bow. */
+export type Feeling = 'startled' | 'wide' | 'glad' | 'bow';
 export const TALL = 5.7;
 
 const ease = (now: number, to: number, dt: number, speed: number) => now + (to - now) * (1 - Math.exp(-dt * speed));
@@ -28,6 +28,11 @@ export class Egg {
   private chat = 0;
   /** Where it looks, in the world. */
   readonly eyesOn = new THREE.Vector3(0, 0, 0);
+  /** Something in the air that it looks at instead, as long as that lasts. */
+  follow: THREE.Vector3 | null = null;
+  /** How much hangs on its cards: it sits up, and trembles now and then. */
+  nerve = 0;
+  private tight = 0;
   private yaw = 0;
   private glance = 0;
   private lean = 0;
@@ -125,11 +130,12 @@ export class Egg {
     const felt = this.felt?.what;
     const mood = felt === 'glad' ? 'glad' : felt ? 'calm' : this.mood;
     const at = this.root.position;
-    const to = Math.atan2(this.eyesOn.x - at.x, this.eyesOn.z - at.z);
+    const on = this.follow ?? this.eyesOn;
+    const to = Math.atan2(on.x - at.x, on.z - at.z);
     const off = Math.atan2(Math.sin(to - this.home), Math.cos(to - this.home));
     this.yaw = ease(this.yaw, this.home + THREE.MathUtils.clamp(off, -1, 1) * 0.72 + Math.sin(s * 0.37) * 0.05, dt, 4.5);
     this.glance = ease(this.glance, THREE.MathUtils.clamp(off, -0.9, 0.9), dt, 9);
-    const lean = felt === 'startled' ? -0.3 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
+    const lean = felt === 'startled' ? -0.3 : felt === 'bow' ? 0.46 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
     const roll = mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
     this.lean = ease(this.lean, lean, dt, 6);
     this.roll = ease(this.roll, roll, dt, mood === 'glad' ? 18 : 6);
@@ -155,14 +161,16 @@ export class Egg {
       this.speed = 0;
     }
     this.squash = ease(this.squash, 0, dt, 11);
+    this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
+    const shiver = this.tight * Math.max(0, Math.sin(s * 1.27) - 0.45) * Math.sin(s * 31) * 0.045;
     this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
     const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
-    this.body.rotation.set(this.lean, this.yaw, this.roll + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.body.rotation.set(this.lean + this.tight * 0.09, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;
-    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1;
+    const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : felt === 'bow' ? 0.3 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1 + this.tight * 0.16;
     for (const e of this.eyes) {
       e.mesh.position.set(e.at.x + this.glance * 0.2, e.at.y + (mood === 'think' ? -0.1 : 0), e.at.z - Math.abs(this.glance) * 0.05);
       e.mesh.scale.set(e.size.x, e.size.y * open, e.size.z);
