@@ -2,11 +2,14 @@
 @font-face {
   font-family: 'GD Display';
   src: url('./assets/fonts/display.woff2') format('woff2');
+  /* One weight for all, or browsers would draw headings bolder still. */
+  font-weight: 100 900;
   font-display: block;
 }
 /* Only 0 to 9, J, Q, K and A, for the corners of the cards. The digits are equally wide. */
 @font-face {
   font-family: 'GD Index';
   src: url('./assets/fonts/index.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: block;
 }
