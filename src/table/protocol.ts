@@ -2,6 +2,7 @@
 
 import type { Look, Move, Rules, Seat } from '../engine/engine';
 import { t, zh } from '../lang';
+import type { Story } from './story';
 
 /** What those are called who gave no name: for themselves, whoever opened the room, and a guest. Sent like this, shown by `named`. */
 export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
@@ -40,6 +41,8 @@ export interface Scene {
   turn: number;
   /** Who is ready for the next round. */
   ready: Seat[];
+  /** Only once the match is over, and where the table has seen all of it. */
+  story?: Story;
 }
 
 /** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */

@@ -5,8 +5,10 @@ import { Kind, PASS, Phase, type Engine, type Game, type Move, type Seat } from 
 import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
+import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
 import { recalled, settle } from './settings';
+import { begun, moved, tell, type Story } from './story';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -41,6 +43,8 @@ export interface Saved {
   settings: Settings;
   chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
   game: string | null;
+  /** Missing in what an older version kept. */
+  story?: Story | null;
 }
 
 export interface Pace {
@@ -73,6 +77,8 @@ export const cleanName = (name: string) => {
 export class Table {
   settings: Settings;
   game: Game | null = null;
+  /** null where the beginning of the match is not known. */
+  private story: Story | null = null;
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
@@ -283,6 +289,7 @@ export class Table {
     [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
     // it is people who are ready, not seats
     this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
+    this.story &&= moved(this.story, a, b);
     this.room();
     this.tell();
   }
@@ -314,6 +321,7 @@ export class Table {
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
+    this.story = begun();
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
       p.auto = false;
@@ -346,6 +354,7 @@ export class Table {
 
   private play(seat: Seat, move: Move): boolean {
     if (!this.game?.play(seat, move)) return false;
+    this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     this.changed();
     return true;
   }
@@ -383,6 +392,8 @@ export class Table {
       // whoever lets a robot play for them does not keep the others waiting
       const waiting = SEATS.filter((s) => this.chairs[s].person?.port && !this.chairs[s].person!.auto && !this.ready.has(s));
       const next = () => {
+        // after the last round of a match comes the first of another
+        if (look.phase === Phase.MatchOver) this.story = begun();
         game.next();
         this.changed();
       };
@@ -481,6 +492,7 @@ export class Table {
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
+          ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });
     }
@@ -497,6 +509,7 @@ export class Table {
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
+      story: this.game && this.story,
     };
   }
 
@@ -509,6 +522,9 @@ export class Table {
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game) return null;
+        // one round is told when it is over, so that there is one less than are played
+        const { story } = saved, look = t.game.look(0);
+        if (isStory(story) && story.rounds.length === look.round - (look.phase < Phase.RoundOver ? 1 : 0)) t.story = story;
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;

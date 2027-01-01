@@ -96,6 +96,9 @@ const LEFT = { after: 45, every: 1 / 10 };
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
+/** How low the biggest bomb lies in the picture, how high it may be there, and how much it leans towards whoever looks. */
+const PRIZE = { y: 0.875, high: 0.21, lean: 0.85 };
+
 export class Stage {
   readonly canvas = document.createElement('canvas');
   readonly discs: Record<DiscId, Disc>;
@@ -460,6 +463,7 @@ export class Stage {
     this.look(false, dt);
     this.layHand();
     this.rites.step(dt);
+    this.layPrize();
     this.deck.step(dt);
     this.minds.step(dt, this.rites.gaze, this.still);
     this.eggs.forEach((e, i) => {
@@ -864,6 +868,7 @@ export class Stage {
     for (const c of [...this.pile, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
     this.pile = [];
     this.rites.clear();
+    this.boast(null);
     this.orphans = [];
     this.spots.clear();
     this.fans.clear();
@@ -1075,6 +1080,49 @@ export class Stage {
   }
   private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
   private final = false;
+  /** The biggest bomb of the match, where there is room for it between the title and the disc. */
+  private prize: Card[] = [];
+  /** Its left and right end, as parts of the width. */
+  room: [number, number] = [0.46, 0.72];
+  /** Whoever played it throws it once more; null takes it away. */
+  boast(m: Move | null, level = 0, at = 0) {
+    for (const c of this.prize) c.fade = 0.25;
+    this.prize = [];
+    if (!m || !this.final) return;
+    this.stir(2);
+    const from = this.eggs[at].root.position;
+    this.prize = spread(m, level).map((t, n) => {
+      const c = this.deck.add(t === level * 4 + 1 ? CELL.wild + level : t, pose(from.x, 4, from.z + 2, turn(X, -0.4), 0.5));
+      if (!this.still) c.fly(c.now, { seconds: 0.46, wait: 0.12 + n * 0.035, arc: 6, hard: true, landed: n === m.cards.length - 1 ? () => this.boasted() : undefined });
+      return c;
+    });
+    this.layPrize();
+    if (this.still) for (const c of this.prize) Object.assign(c.now, copyPose(c.goal));
+    else this.eggs[at].hop(1.1);
+  }
+  private boasted() {
+    const { x, z } = this.prize[this.prize.length >> 1].goal.at;
+    this.burst.at(x, z, 1, 'gold');
+    this.flare = 0.2;
+    this.thump(0.8, 0);
+  }
+  /** It stays at the same place of the picture, whatever shape that has. */
+  private layPrize() {
+    const n = this.prize.length;
+    if (!n) return;
+    const ray = new THREE.Vector3(this.room[0] + this.room[1] - 1, 1 - PRIZE.y * 2, 0.5).unproject(this.base).sub(this.base.position).normalize();
+    const mid = this.base.position.clone().addScaledVector(ray, (0.1 - this.base.position.y) / ray.y);
+    const far = this.frame_(mid.distanceTo(this.base.position));
+    const wide = far.wide * 2 * (this.room[1] - this.room[0]);
+    const size = Math.min((far.high * 2 * PRIZE.high) / H, wide / (W * (1 + (n - 1) * 0.5)));
+    const step = W * size * 0.5;
+    this.prize.forEach((c, i) => {
+      const d = i - (n - 1) / 2;
+      c.goal.at.set(mid.x + d * step, 0.25 + (H / 2) * size * Math.sin(PRIZE.lean) + i * 0.03, mid.z + d * d * 0.03);
+      c.goal.turn.copy(turn(Y, -d * 0.03)).multiply(turn(X, PRIZE.lean - Math.PI / 2));
+      c.goal.size = size;
+    });
+  }
   /** Somebody has no cards any more. */
   private out(at: number, fresh: boolean) {
     if (fresh || this.still) return;
