@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Column } from '../ui/hand';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
+import { lang } from '../lang';
 import type { Scene } from '../table/protocol';
 import { Burst } from './burst';
 import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
@@ -104,6 +105,7 @@ export class Stage {
   private shown: Scene | null = null;
   private over_ = false;
   private ray = new THREE.Raycaster();
+  private gone = new AbortController();
   still = false;
 
   private constructor() {
@@ -115,6 +117,8 @@ export class Stage {
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
+    // in another language other words are carved
+    this.gone.signal.addEventListener('abort', lang.subscribe(() => Object.values(this.discs).forEach((d) => d.say(d.word))));
   }
 
   static async open(host: HTMLElement, place: string): Promise<Stage> {
@@ -148,7 +152,6 @@ export class Stage {
     this.renderer.forceContextLoss();
     this.canvas.remove();
   }
-  private gone = new AbortController();
 
   async enter(place: string) {
     await this.world.enter(place, this.scene);

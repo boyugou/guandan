@@ -213,6 +213,7 @@ test('only what is exactly right gets through the door', () => {
   ]) expect(parseAsk(bad), bad).toBeNull();
   expect(cleanName('  小\u200b明<b>\n ')).toBe('小 明 b');
   expect(cleanName('一二三四五六七八九十')).toBe('一二三四五六七八');
+  expect(cleanName('Christopher Montgomery')).toBe('Christopher Mont');
 });
 
 test('a line is one person, who asks one thing at a time', async () => {

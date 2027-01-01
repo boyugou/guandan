@@ -2,9 +2,10 @@
 
 import { effect, signal } from '@preact/signals';
 import { Engine, Phase, RULES, type Seat } from '../engine/engine';
+import { lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { Door, far, near, type Link, type Me } from '../net/link';
-import type { Level, Settings } from '../table/protocol';
+import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
 import { PACE, Table, type Saved } from '../table/table';
 import { Robots } from '../table/thinker';
@@ -24,6 +25,7 @@ export interface Prefs {
   place: PlaceId;
   /** How long the robots take, 1 is as usual. */
   tempo: number;
+  lang: Lang;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
 }
@@ -46,10 +48,18 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted(navigator.languages ?? [navigator.language]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 effect(() => put('prefs', prefs.value));
+effect(() => {
+  lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
+  document.documentElement.lang = LANGS[lang.value].html;
+  document.title = t('掼蛋');
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));
+  // what is installed has the name and the words of the language it was installed in
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', lang.value === 'zh' ? './manifest.webmanifest' : `./manifest.${lang.value}.webmanifest`);
+});
 export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ...p });
 
 const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
@@ -73,7 +83,7 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || '我', face: prefs.value.face });
+export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face });
 
 // ---- the engine ----
 
@@ -156,7 +166,7 @@ export function closeRoom() {
 export function join() {
   const ws = new URL('ws', location.href.split('#')[0]);
   ws.protocol = 'ws:';
-  session.value = { link: far(ws.href, me()), table: null, door: null };
+  session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
 }
 
 export function leave() {
