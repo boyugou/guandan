@@ -40,8 +40,8 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 ### The room
 
 - It takes port 8899, or the next that is free up to 8919, or any. Opened again, or after the background, it keeps the port it had.
-- Links: Wi-Fi (`en0`), then cables, then the personal hotspot (`bridge…`). Tunnels and cellular are left out. They are looked at every five seconds; `onlinks` tells of changes.
-- Only private IPv4 addresses are answered. Only files that were in the bundle when the app began can be asked for, by exact name.
+- Links: Wi-Fi (`en0`), then cables, then the personal hotspot (`bridge…`). Supported private VPN addresses are also listed. Cellular addresses alone do not qualify. They are looked at every five seconds; `onlinks` tells of changes.
+- Private IPv4 peers and validated peers on the same supported VPN are answered. Only files that were in the bundle when the app began can be asked for, by exact name.
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
@@ -105,7 +105,21 @@ Never tried:
 ## First Apple candidate · 2027-01-01
 
 Source `f193113`, 1.0.0. The signed iOS package is build `2027.101.1827` and the Mac package is
-`2027.101.1829`. Both exports succeeded. Apple validation requires the new App Store Connect record.
+`2027.101.1829`. Both packages passed validation, were uploaded and reached the owner's automatic internal
+TestFlight group. Processing was VALID and the internal state was IN_BETA_TESTING. Both builds have
+testing notes in English and Simplified Chinese. No external group was created.
+
+Both store drafts have the corresponding build selected, manual release, review notes, localized
+metadata and all 30 screenshots processed. The game is free in 173 storefronts, excluding mainland China
+and Vietnam. The age questionnaire treats preset table phrases as player communication. The content
+rights entry discloses third-party materials listed in the notices. Neither version was submitted.
+
+**Privacy review remains open.** The bundled page can offer internet invitations in addition to local
+invites. A simulator test in the iOS shell and a separate Mac WebKit probe of the same URL scheme
+both exposed Web Crypto. Before publishing a privacy label, establish retention for the public brokers
+and STUN services in [the networking notes](online.md). In particular, the absence of a developer
+backend does not establish what third parties log. Review the suitability of test brokers for production.
+
 Recheck the latest commit before submitting a build. The review notes cover both direct local play and
 the optional web invitation. Keep the two paths distinct when testing privacy and updating the listing.
 
