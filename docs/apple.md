@@ -86,7 +86,13 @@ On one Mac (Apple silicon, macOS 26.5), with a small page for trying instead of 
 - The iPhone app for a minute in the background: the room went on at first, then was silent, and a second after the return the guest was back on the same port.
 - Two apps at once take two ports. Quitting with a guest connected and opening again gives the same port.
 
-- The game itself: a room opened in the Mac app, into which Chrome and WebKit came as guests and took seats; the first page on the iPhone.
+With the game itself, the 3D table on the host and one guest in Chrome with the plain picture, the host's side played by a script:
+
+- **A whole round in the Mac app**: 60 frames a second (5% of the seconds below 58; the longest gap 0.4 s), a window of 1180 × 740 at twice the pixels. The table was there after 1.3 s. Resident memory: 0.42 GB in WebKit's GPU process, 0.19 GB in the page's, 0.09 GB in the app's.
+- **A whole round in the iPhone app in the simulator**, 20 seconds of it in the background: 59 frames a second, and the picture was there again at once. The first start took 4.3 s to the table, later ones 1 s. It was still right after 100 s in the background, and after a WebGL context taken away and given back by hand: three.js restores it. The simulator draws with the Mac's GPU, so its speed says nothing about a phone.
+- In the simulator the whole table lies in a shadow with a straight edge, which the Mac does not show. Look for it on a real phone.
+
+`node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 
 Never tried:
 
