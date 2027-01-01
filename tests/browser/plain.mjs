@@ -140,5 +140,44 @@ for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 3
   await page.context().close();
 }
 console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, beside the counter`);
+// the result, with the longest texts there are, at every size: what one has to press is on the screen
+{
+  const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat: true, sound: 0, air: false, tempo: 0.02 } });
+  await page.getByText('和机器人打').click();
+  for (let i = 0; i < 6000 && !(await page.$('.verdict')); i++) if (!(await act(page, { next: false }))) await page.waitForTimeout(30);
+  await page.waitForTimeout(2500);
+  const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['打满了，他们赢了', '加赛的头游定胜负，一共打了 12 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
+  for (const [width, height] of [[568, 320], [844, 390], [932, 430], [390, 844], [320, 568], [820, 1180], [768, 1024], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const [title, gain, over] of LONG) {
+      await page.evaluate(([title, gain, over]) => {
+        const at = (q) => document.querySelector(`.verdict ${q}`);
+        at('h2').textContent = title;
+        at('.gain').textContent = gain;
+        at('.sheet').classList.toggle('over', over);
+        for (const e of document.querySelectorAll('.verdict .order li > span:last-child')) e.textContent = '隔壁的王大爷来了';
+      }, [title, gain, over]);
+      await page.waitForTimeout(150);
+      const wrong = await page.evaluate(() => {
+        const out = [];
+        const box = (e) => { const r = document.createRange(); r.selectNodeContents(e); return e.matches('button, .egg') ? e.getBoundingClientRect() : r.getBoundingClientRect(); };
+        const all = ['h2', '.gain', '.order .egg', '.order li > span:last-child', '.steps li', '.mark em', 'footer .button'].flatMap((q) => [...document.querySelectorAll(`.verdict ${q}`)].map((e) => [q, box(e)]));
+        all.push(...[...document.querySelectorAll('.tools button')].map((e) => ['.tools', e.getBoundingClientRect()]).filter(([, r]) => r.width));
+        for (const [i, [q, r]] of all.entries()) {
+          if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${q} reaches ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+          for (const [p, o] of all.slice(i + 1)) if (q !== '.steps li' && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 2 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 2) out.push(`${q} and ${p}`);
+        }
+        for (const e of document.querySelectorAll('.verdict footer .button, .tools [aria-label="菜单"]')) {
+          const r = e.getBoundingClientRect();
+          if (!e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(`${e.textContent || e.ariaLabel} cannot be pressed`);
+        }
+        return [...new Set(out)];
+      });
+      if (wrong.length) errors.push(`result ${width}x${height} ${title}: ${wrong.join('; ')}`);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plain-result-${width}x${height}-${LONG.findIndex((x) => x[0] === title)}.png` });
+    }
+  }
+  await page.context().close();
+}
 await b.close();
 done('plain');

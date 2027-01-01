@@ -139,6 +139,10 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     const [r, cards] = [await page.locator('.sorter').boundingBox(), await hand()];
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);
+    if (width > 1000) {
+      const buttons = flat ? (await page.locator('.acts').boundingBox()).y : await page.evaluate(() => { const { y, r } = document.querySelector('canvas.world').stage.discs.play.seen; return y - r; });
+      must(r.y + r.height <= buttons + 1, `the panel reaches ${Math.round(r.y + r.height - buttons)} px over the buttons in ${shape}`);
+    }
   }
   await press('自动');
   await press('按牌型');
