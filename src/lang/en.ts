@@ -75,7 +75,7 @@ export const en: Words = {
   '机器人的本事没取到，先由简单的机器人陪你打': 'The clever robots couldn’t be loaded. Simple ones will play for now', '机器人在路上 {n}%': 'Robots on their way, {n}%',
   '朋友开好了房间，就等你': 'Your friend’s table is ready and waiting', '进房间': 'Join',
   '没下载完。看看有没有连上网，再试一次。': 'The download didn’t finish. Check your connection and try again.', '再试一次': 'Try again',
-  '网有点慢，画面还在路上。': 'Your connection is a bit slow. The scene is still on its way.', '先打着': 'Start playing',
+  '网有点慢，画面还在路上。': 'Your connection is a bit slow. The scene is still on its way.', '先打着': 'Start playing', '画面马上回来': 'The table will be right back',
   '没打开。这个浏览器可能太旧了，换个新一点的再试。': 'That didn’t open. This browser may be too old. Please try a newer one.',
 
   // ---- the room ----

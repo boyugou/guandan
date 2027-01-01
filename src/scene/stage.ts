@@ -93,6 +93,11 @@ const LEFT = { after: 45, every: 1 / 10 };
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
+/** The system has taken the graphics chip away. */
+export class Lost extends Error {
+  override name = 'Lost';
+}
+
 export class Stage {
   readonly canvas = document.createElement('canvas');
   readonly discs: Record<DiscId, Disc>;
@@ -154,6 +159,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // from the beginning: a phone may take the chip away while everything is still on its way
+    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
     press(this.renderer);
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
@@ -172,10 +179,25 @@ export class Stage {
     this.gone.signal.addEventListener('abort', follow);
   }
 
-  /** `looks` are those that will be seen first. */
+  /** The event that tells it comes later than what fails because of it. */
+  private get lost() {
+    return this.renderer.getContext().isContextLost();
+  }
+  /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
   static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
+    try {
+      await s.fill(host, place, looks);
+      if (!s.lost) return s;
+    } catch (e) {
+      if (!s.lost) throw (s.close(), e);
+    }
+    s.close();
+    throw new Lost();
+  }
+  private async fill(host: HTMLElement, place: string, looks: string[]) {
+    const s = this;
     Object.assign(s.canvas, { stage: s });
     const [picture, workshop] = await Promise.all([faces(s.renderer, s.sheet(), lang.peek(), jokers.peek()), Workshop.open(s.renderer, looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
@@ -202,7 +224,6 @@ export class Stage {
       await s.renderer.compileAsync(o, s.camera, s.scene);
     };
     s.next();
-    return s;
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
@@ -229,7 +250,13 @@ export class Stage {
 
   /** `tell` hears how much of it has arrived. Fails where it cannot be had, and then one stays where one was. */
   async enter(place: string, tell?: (share: number) => void) {
-    await this.world.enter(place, this.scene, tell);
+    try {
+      await this.world.enter(place, this.scene, tell);
+    } catch (e) {
+      // the stage that takes the place of this one goes there
+      if (this.lost) return new Promise<never>(() => {});
+      throw e;
+    }
     this.cast = -1;
     this.stir();
   }
@@ -1179,7 +1206,6 @@ export class Stage {
   onlost: () => void = () => {};
   private listen() {
     const o = { signal: this.gone.signal };
-    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), o);
     // Two thumbs are two gestures: one on a disc, one on the cards.
     let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: { pointer: number; d: Disc } | null = null;

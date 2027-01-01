@@ -9,6 +9,7 @@ import { Table } from './game';
 import { Landing } from './home';
 import { early, live, LiveTable, places } from './live';
 import { coming } from '../arrive';
+import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
 import { Field } from './plain';
@@ -87,6 +88,12 @@ export function App() {
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
   const lostAt = useRef(0);
+  const seenSince = useRef(-Infinity);
+  useEffect(() => {
+    const f = () => void (document.hidden || (seenSince.current = Date.now()));
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
   useEffect(() => {
     if (flat) return void (live.value = false);
     let gone = false;
@@ -105,26 +112,29 @@ export function App() {
       gone = true;
       live.value = false;
     }, 1000);
+    /** Builds everything again, when somebody is looking. */
+    const anew = () => {
+      // Twice in a minute is too much for this device. But phones also take the chip away from a page that nobody sees,
+      // and say so when it is seen again: that says nothing, however often it happens.
+      const own = !document.hidden && Date.now() - seenSince.current > 3000;
+      const often = own && Date.now() - lostAt.current < 60_000;
+      if (own) lostAt.current = Date.now();
+      const again = () => {
+        if (gone || document.hidden) return;
+        document.removeEventListener('visibilitychange', again);
+        if (!often) return setLost((n) => n + 1);
+        if (live.peek()) (live.peek() as Stage).close();
+        live.value = false;
+      };
+      document.addEventListener('visibilitychange', again);
+      setTimeout(again, 300);
+    };
     import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
       (made) => {
         clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
-        made.onlost = () => {
-          // once more when somebody is looking; twice in a minute is too much for this device
-          const often = Date.now() - lostAt.current < 60_000;
-          lostAt.current = Date.now();
-          const again = () => {
-            if (gone || document.hidden) return;
-            document.removeEventListener('visibilitychange', again);
-            if (often) {
-              made.close();
-              live.value = false;
-            } else setLost((n) => n + 1);
-          };
-          document.addEventListener('visibilitychange', again);
-          setTimeout(again, 300);
-        };
+        made.onlost = anew;
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (live.peek() === null) return void (live.value = made);
         waiting = made;
@@ -144,6 +154,8 @@ export function App() {
       async (e) => {
         clearInterval(watch);
         console.warn(e);
+        // it was closed by itself, and nobody has been told
+        if (e?.name === 'Lost') return anew();
         if (await renewed()) return;
         if (!gone) live.value = false;
       },
@@ -191,6 +203,7 @@ export function App() {
     <div id="stage" class={`${turned ? 'turned' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
+      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {sheet.value && <Settings />}

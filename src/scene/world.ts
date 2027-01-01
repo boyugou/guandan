@@ -8,7 +8,7 @@ import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
 import { enliven, type Life } from './life';
 import { pack } from './pack';
-import { leaves, painted, shaded, sunFrom } from './light';
+import { leaves, painted, shaded, sunFrom, white } from './light';
 
 const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
 const notes = import.meta.glob<Notes>('../assets/world/*.json', { eager: true, import: 'default' });
@@ -190,6 +190,8 @@ export class World {
 
   /** `widest`: no picture of a place is kept larger than this. */
   constructor(private renderer: THREE.WebGLRenderer, scene: THREE.Scene, shadows: number, private widest: number) {
+    // that of a stage before this one went with it
+    leaves.uLeaves.value = white;
     // the plain kind compares in the shader, and only its edges are harder
     if (!compares(renderer)) renderer.shadowMap.type = THREE.BasicShadowMap;
     this.sun.castShadow = true;
