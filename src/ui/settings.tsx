@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
@@ -12,6 +12,28 @@ import { RulesForm } from './rules';
 import type { Settings as TableSettings } from '../table/protocol';
 import { canHost, failed, leave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 
+/** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
+function Places() {
+  const row = useRef<HTMLDivElement>(null);
+  const { place } = prefs.value;
+  useLayoutEffect(() => {
+    const on = row.current!.querySelector<HTMLElement>('.on');
+    if (on) row.current!.scrollLeft = on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2;
+  }, []);
+  return (
+    <>
+      <div class="choice where" role="radiogroup" aria-label={t('地方')} ref={row}>
+        {PLACES_.map(([id, name]) => (
+          <button type="button" role="radio" aria-checked={place === id} class={place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
+            <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
+            {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在过去')} />}
+          </button>
+        ))}
+      </div>
+      {missed.value && <p class="not-there" role="status">{t('“{name}”还没下载过，连上网再去。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
+    </>
+  );
+}
 
 export function Settings() {
   const p = prefs.value;
@@ -54,17 +76,7 @@ export function Settings() {
       ) : (
         <>
           {!s && <NameField />}
-          {!p.flat && (
-            <div class="choice where" role="radiogroup" aria-label={t('地方')}>
-              {PLACES_.map(([id, name]) => (
-                <button type="button" role="radio" aria-checked={p.place === id} class={p.place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
-                  <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
-                  {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在过去')} />}
-                </button>
-              ))}
-              {missed.value && <p role="status">{t('“{name}”还没下载过，连上网再去。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
-            </div>
-          )}
+          {!p.flat && <Places />}
           <div class="form own">
             <section class="section" style={{ '--at': 1 }}>
               <h3>{t('打牌')}</h3>
