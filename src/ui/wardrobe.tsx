@@ -129,7 +129,7 @@ export function Wardrobe() {
           {(tab === 's' || tab === 'h' || tab === 'b') && <Rack key={tab} label={TITLES[tab]} all={all(tab)} />}
           {tab === 'small' && (
             // everything in one row after another; what one wears is taken off by another tap
-            <div class="rack" role="group" aria-label={TITLES.small}>
+            <div class="rack near" role="group" aria-label={TITLES.small}>
               {SMALL.flatMap((slot) => all(slot, 1)).map((c) => {
                 const off = change(me, c.key[0] as Slot, 0);
                 return (

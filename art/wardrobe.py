@@ -1521,9 +1521,9 @@ def pictures(keys, opt):
     table.data.materials.append(m.m)
     table.visible_camera = False
     stay = {table, sun, cam}
-    tilt, mid = math.radians(12), Vector((0, 0, 3.86))
+    tilt, mid = math.radians(12), Vector((0, 0, 3.72))
     cam.data.angle = math.radians(14)
-    cam.location = mid + Vector((0, -math.cos(tilt), math.sin(tilt))) * 4.5 / math.tan(math.radians(7))
+    cam.location = mid + Vector((0, -math.cos(tilt), math.sin(tilt))) * 4.65 / math.tan(math.radians(7))
     E.aim(cam, mid)
     grey = E.Mat("grey")
     grey.shell(Base_Color=(0.6, 0.6, 0.6, 1), Roughness=1.0)

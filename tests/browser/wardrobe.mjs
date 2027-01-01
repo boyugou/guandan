@@ -97,11 +97,11 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
     const all = [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6');
     for (const look of all) {
       egg.wear(look);
-      for (let i = 0; i < 200 && !egg.workshop.has(look); i++) await new Promise((ok) => setTimeout(ok, 50));
-      await new Promise((ok) => setTimeout(ok, 30));
+      const shell = look.match(/s\d+/)[0].replace('s', 'shell');
+      for (let i = 0; i < 200 && !(egg.workshop.has(look) && egg.shell.material.name === shell); i++) await new Promise((ok) => setTimeout(ok, 50));
       const parts = look.match(/[a-z]\d+/g).length - 1;
       const { parts: got } = egg.workshop.made.get(look) ?? { parts: [] };
-      if (got.length !== parts || egg.shell.material.name !== look.match(/s\d+/)[0].replace('s', 'shell')) out.push(look);
+      if (got.length !== parts || egg.shell.material.name !== shell) out.push(look);
       for (const how of ['gold', 'cracked', null]) egg.end(how);
     }
     return out;
