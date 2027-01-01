@@ -26,14 +26,12 @@ const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string) => {
-  const part = name === 'eggs.glb' ? 'eggs' : 'place';
   const l = new GLTFLoader();
   l.setMeshoptDecoder(MeshoptDecoder);
-  const model = await l.loadAsync(file(name), arriving(part));
-  arrive(part);
+  const model = await l.loadAsync(file(name), arriving('place'));
+  arrive('place');
   return model;
 };
-export const loadEggs = async () => (file('eggs.glb') ? (await load('eggs.glb')).scene : null);
 
 /** Gives back what a place held on the graphics chip: some 200 MB, which a phone does not have four times. */
 function free(root: THREE.Object3D) {

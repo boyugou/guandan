@@ -1,0 +1,159 @@
+// Two people who type to each other, and a table where played cards may not all be looked up, in both pictures of the
+// table: node tests/browser/talk.mjs [the folder of a build]
+import { hostScript, start } from '../../scripts/relay.mjs';
+import { act, browser, done, errors, ready } from './player.mjs';
+
+const root = process.argv[2] ?? 'dist';
+const b = await browser();
+const must = (ok, what) => {
+  console.log(`${ok ? '  ok  ' : '  BAD '}${what}`);
+  if (!ok) errors.push(what);
+};
+/** A page whose keyboard takes `keys` px of the height while somebody types, as on an iPhone. */
+const keyboard = () => {
+  const real = window.visualViewport;
+  const v = new EventTarget();
+  let keys = 0;
+  Object.defineProperties(v, { offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, width: { get: () => real.width }, height: { get: () => real.height - keys } });
+  Object.defineProperty(window, 'visualViewport', { value: v });
+  window.keys = (n) => ((keys = n), v.dispatchEvent(new Event('resize')));
+};
+const press = (page, text) => page.evaluate((text) => {
+  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text));
+  if (!el) throw new Error(`no button ${text}`);
+  el.click();
+}, text);
+const SHOTS = process.env.SHOTS;
+
+for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 390, false], [390, 844, false], [1180, 820, true], [1440, 900, false]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) {
+  const size = `${width}x${height}${flat ? ' plain' : ''}`;
+  console.log(size);
+  const relay = await start({ port: 0, root });
+  const at = `http://127.0.0.1:${relay.port}/`;
+  const person = async (name, scripts, path) => {
+    const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'zh-CN' });
+    for (const s of scripts) await context.addInitScript(s);
+    await context.addInitScript((prefs) => localStorage.getItem('guandan.prefs') ?? localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face: name.length, flat, tempo: 0.05, sound: 0, voice: 0, counter: true });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
+    await page.goto(path);
+    await page.waitForSelector('.home, .front');
+    await ready(page);
+    return page;
+  };
+  const shoot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/talk-${name}-${width}x${height}.png` });
+  const host = await person('阿庄', [hostScript(relay.port), keyboard], at);
+  await press(host, '开房间');
+  await host.waitForSelector('.invitation');
+  await host.locator('.gist').click();
+  await press(host, '只看上一轮');
+  await host.waitForTimeout(600);
+  await shoot(host, 'rules');
+  await host.keyboard.press('Escape');
+  const guest = await person('小丁丁', [keyboard], `${at}#join`);
+  await press(guest, '进房间');
+  await guest.waitForSelector('.gist');
+  must((await guest.locator('.gist').textContent()).includes('只能看上一轮'), 'the guest reads that only the last trick can be looked up');
+  await host.evaluate(() => document.querySelector('.begin').click());
+  for (const p of [host, guest]) await p.waitForSelector('.hand .card');
+  await host.waitForTimeout(2200);
+  must((await guest.locator('.counter').count()) === 0 && (await guest.getByLabel('记牌器').count()) === 0, 'no counter of cards');
+
+  const size0 = await guest.evaluate(() => document.querySelector('#stage').style.cssText);
+  await guest.locator('.talk-button').click();
+  await guest.waitForTimeout(400);
+  await shoot(guest, 'panel');
+  await guest.locator('.write').click();
+  must(await guest.evaluate(() => document.activeElement?.matches('.writer input')), 'the field is ready to type in at once');
+  // the keyboard of a phone: half of the screen
+  const keys = Math.round(height * (width > height ? 0.55 : 0.4));
+  await guest.evaluate((n) => window.keys(n), keys);
+  const chosen = () => guest.locator('.hand .card.chosen').count();
+  const before = await chosen();
+  await guest.keyboard.type('10 JQK <b>P</b> h ');
+  must((await chosen()) === before, 'what is typed chooses no cards and plays nothing');
+  const box = await guest.evaluate(() => {
+    const r = document.querySelector('.writer form').getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom];
+  });
+  must(box[0] >= 0 && box[1] >= 0 && box[2] <= width && box[3] <= height - keys, `the field is above the keyboard: ${box.map(Math.round)}`);
+  // some browsers make the page itself lower
+  await guest.setViewportSize({ width, height: height - keys });
+  await guest.waitForTimeout(200);
+  must((await guest.evaluate(() => document.querySelector('#stage').style.cssText)) === size0, 'the table stays as it is');
+  await shoot(guest, 'typing');
+  await guest.setViewportSize({ width, height });
+  await guest.locator('.writer input').fill('🥚'.repeat(70));
+  must((await guest.evaluate(() => [...document.querySelector('.writer input').value].length)) === 60, 'not more than sixty characters');
+  const long = '这一手你别急着出，我手里还有两个炸弹，等他们把大王打掉以后，你再把那副顺子和对子全都跑出去，<b>稳稳</b>的';
+  await guest.locator('.writer input').fill(long);
+  await guest.keyboard.press('Enter');
+  await guest.evaluate(() => window.keys(0));
+  const words = '.says.typed, .bubble.typed';
+  for (const p of [host, guest]) await p.waitForSelector(words);
+  must((await host.locator(words).textContent()) === long && (await host.locator(`${words.split(',').map((w) => `${w} b`)}`).count()) === 0, 'it is read by the others as it was typed, as plain text');
+  await host.waitForTimeout(500);
+  const out = await Promise.all([host, guest].map((p) => p.evaluate((q) => {
+    const r = document.querySelector(q).getBoundingClientRect();
+    return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? [r.left, r.top, r.right, r.bottom].map(Math.round).join() : '';
+  }, words)));
+  must(!out.join(''), `the bubbles lie within the screen ${out.filter(Boolean).join(' / ')}`);
+  await Promise.all([shoot(host, 'heard'), shoot(guest, 'said')]);
+  await host.waitForTimeout(3200);
+  must((await host.locator(words).count()) === 1, 'it stays longer than a phrase');
+  must((await guest.locator('.writer').count()) === 0, 'the field has gone');
+
+  await host.locator('.talk-button').click();
+  await press(host, '刚才说的');
+  must((await host.locator('.lately-list li').last().textContent()).includes(long), 'it can be read again');
+  await host.waitForTimeout(300);
+  await shoot(host, 'lately');
+  await host.locator('.silence button').click();
+  must((await host.locator('.lately-list .none').count()) === 1, 'whoever is silenced is not read any more');
+  await guest.locator('.talk-button').click();
+  await guest.locator('.write').click();
+  await guest.keyboard.type('听得见吗');
+  await guest.keyboard.press('Enter');
+  await guest.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.textContent === '听得见吗'), words);
+  await host.waitForTimeout(300);
+  must(!(await host.evaluate(() => document.body.innerText.includes('听得见吗'))), 'nor shown');
+  await host.evaluate(() => document.querySelector('.silence .off').click());
+
+  // the host ends it for all
+  await press(host, '菜单');
+  await press(host, '规矩和时限');
+  await host.evaluate(() => [...document.querySelectorAll('[aria-label="打字聊天"] button')].at(-1).click());
+  must(await host.evaluate(() => document.querySelector('[aria-label="出过的牌"] button').disabled), 'what may be looked up is fixed for the match');
+  await host.keyboard.press('Escape');
+  await guest.locator('.talk-button').click();
+  await guest.waitForSelector('.own-words p');
+  must((await guest.locator('.write').count()) === 0, 'the host has switched typing off');
+  await guest.waitForTimeout(200);
+  await guest.mouse.click(3, height * 0.45);
+  await guest.waitForTimeout(150);
+  must((await guest.locator('.talk').count()) === 0, 'a tap beside the panel closes it');
+
+  // some tricks later only the last one is there
+  for (let i = 0; i < 900; i++) {
+    const n = await guest.evaluate(() => {
+      document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();
+      return new Promise((ok) => setTimeout(() => {
+        const title = document.querySelector('.past h2')?.textContent;
+        if (!/第 ([5-9]|\d\d)/.test(title ?? '')) document.querySelector('.past .icon-button')?.click();
+        ok(title);
+      }, 30));
+    });
+    if (/第 ([5-9]|\d\d)/.test(n ?? '')) break;
+    await Promise.all([act(host), act(guest)]);
+    await guest.waitForTimeout(40);
+  }
+  must((await guest.locator('.past li').count()) > 1, 'the last trick can be looked up');
+  const back = guest.locator('.past footer button').first();
+  if (await back.isEnabled()) await back.click();
+  must(!(await back.isEnabled()), 'and nothing before it');
+  await shoot(guest, 'past');
+  for (const p of [host, guest]) await p.context().close();
+  await relay.close();
+}
+await b.close();
+done('talk');

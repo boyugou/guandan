@@ -17,6 +17,8 @@ const quietly = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void =
 };
 
 const volume = { effects: 0.8, music: 0.5, voice: 0.8 };
+/** What is left of the voices of robots, the music and the rest while people talk. */
+let low = { voice: 1, rest: 1 };
 let ctx: AudioContext | null = null;
 let desk: Desk | null = null;
 /** When a resume was asked for that has not come about. */
@@ -153,11 +155,18 @@ function ring(sound: Sound, at: number, o: How) {
 function mix() {
   if (!ctx || !desk) return;
   const now = ctx.currentTime;
-  desk.effects.gain.setTargetAtTime(volume.effects ** 2, now, 0.03);
-  desk.music.gain.setTargetAtTime(tuneOn ? volume.music ** 2 : 0, now, 0.35);
-  desk.voice.gain.setTargetAtTime(volume.voice ** 2, now, 0.03);
+  desk.effects.gain.setTargetAtTime(volume.effects ** 2 * low.rest, now, 0.03);
+  desk.music.gain.setTargetAtTime(tuneOn ? volume.music ** 2 * low.rest : 0, now, 0.35);
+  desk.voice.gain.setTargetAtTime(volume.voice ** 2 * low.voice, now, 0.06);
   outside();
 }
+
+/** People are talking, and the robots lower their voices. */
+export const duck = quietly((on: boolean) => {
+  if (on === low.voice < 1) return;
+  low = on ? { voice: 0.15, rest: 0.45 } : { voice: 1, rest: 1 };
+  mix();
+});
 
 const unit = (x: number) => Math.min(1, Math.max(0, x || 0));
 export const setVolume = quietly((effects: number, voice: number, music: number) => {

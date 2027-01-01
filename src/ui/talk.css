@@ -1,0 +1,29 @@
+/* Sentences of one's own: where they are typed, shown, and read again. */
+.own-words { display: flex; gap: calc(8px * var(--u)); align-items: center; padding-bottom: calc(7px * var(--u)); } .own-words p { flex: 1; color: var(--soft); padding: 0 calc(9px * var(--u)); }
+.own-words .write { flex: 1; min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(13px * var(--u)); text-align: left; color: var(--soft); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; background: #8881; }
+.own-words .lately { min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(10px * var(--u)); white-space: nowrap; font-weight: 600; }
+.lately-list { display: grid; gap: calc(6px * var(--u)); }
+.silence { display: flex; gap: calc(6px * var(--u)); } .silence button { flex: 1; min-width: 0; min-height: max(34px, calc(32px * var(--u))); padding: 0 calc(6px * var(--u)); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; color: var(--soft); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .silence b { color: var(--ink); margin-right: .5em; } .silence .off { background: var(--red); color: #fff6e4; } .silence .off b { color: inherit; }
+.lately-list ol { height: calc(150px * var(--u)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; line-height: 1.5; } .turned .lately-list ol { touch-action: pan-x; }
+.lately-list li { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: calc(8px * var(--u)); padding: calc(3px * var(--u)) calc(4px * var(--u)); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .lately-list li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lately-list .mine { color: #ffd76e; } #stage:not(.deep) .lately-list .mine { color: var(--red); } .lately-list .none { display: block; color: var(--soft); text-align: center; padding-top: 2em; }
+
+.writer { position: absolute; z-index: 60; display: grid; justify-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + var(--right)) 0 calc(10px + var(--left)); pointer-events: none; animation: fade .15s; color: #fff1d8; }
+.writer.upright { transform-origin: 0 0; rotate: -90deg; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 0; }
+.writer form { pointer-events: auto; display: flex; align-items: center; width: min(560px, 100%); height: 46px; border-radius: 23px; background: #24140cf5; box-shadow: 0 0 0 1px #fff1d830, 0 12px 34px #0a0300b3; padding: 0 3px 0 16px; }
+.writer input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font-size: 16px; user-select: text; -webkit-user-select: text; } .writer input::placeholder { color: #fff1d880; }
+.writer small { padding: 0 6px; font: 600 15px/1 var(--index); color: #ffd76e; } .writer .much { color: #ff8a70; }
+.writer .send { height: 38px; padding: 0 15px; border-radius: 19px; background: #d6452b; color: #fff6e4; font: 400 17px/1 var(--display); white-space: nowrap; } .writer .send:disabled { opacity: .45; }
+.writer .icon-button { width: 42px; height: 42px; color: inherit; }
+.writer .beside { min-height: 0; } .writer .beside em { display: block; font: 400 17px/1 var(--display); padding: 6px 14px; border-radius: 20px; background: #d6452b; color: #fff6e4; }
+.writer ol { width: min(528px, 100%); padding: 5px 14px; border-radius: 12px; background: #1a0c05b3; font-size: 14px; line-height: 1.5; } .writer li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .writer li b { color: #ffe3b0; margin-right: .6em; }
+
+/* In the bubble a sentence has more than one line, and stays as long as it takes to read. */
+.says.typed, .bubble.typed { white-space: normal; overflow-wrap: anywhere; width: max-content; max-width: min(15em, 34vw); text-align: left; line-height: 1.35; animation: typed-in .35s var(--spring), typed-out .4s var(--stay) forwards; } .turned .says.typed, .turned .bubble.typed { max-width: 13em; }
+@keyframes typed-in { from { opacity: 0; scale: .5; } } @keyframes typed-out { to { opacity: 0; } }
+.says.typed.from2 { translate: calc(-100% - 46px * var(--u)) 0; } .says.typed.from2::after { bottom: auto; top: 14px; left: auto; right: -5px; }
+.says.typed.from0 { max-width: min(26em, 60vw); }
+.at0 .bubble.typed { max-width: min(26em, 60vw); margin-left: calc(84px * var(--u)); }
+@media (prefers-reduced-motion: reduce) { .says.typed, .bubble.typed, .writer { animation: none; } }
+/* Under the buttons, one of which closes it again. */
+.live .talk { top: calc(50px * var(--u) + var(--top)); bottom: auto; transform-origin: 80% 0; } .live .with-people .phrases button { min-height: calc(27px * var(--u)); }
+.writer input:focus-visible { outline: none; }
