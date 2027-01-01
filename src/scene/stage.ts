@@ -122,7 +122,14 @@ export class Stage {
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group);
     // in another language other words are carved
-    this.gone.signal.addEventListener('abort', lang.subscribe(() => Object.values(this.discs).forEach((d) => d.say(d.word))));
+    let now = lang.peek();
+    const follow = lang.subscribe((next) => {
+      if (next === now) return;
+      now = next;
+      for (const d of Object.values(this.discs)) d.say(d.word);
+      void faces(this.sheet(), next).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+    });
+    this.gone.signal.addEventListener('abort', follow);
   }
 
   /** `looks` are those that will be seen first. */
@@ -130,7 +137,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, workshop] = await Promise.all([faces(Math.min(s.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840)), Workshop.open(looks), s.world.enter(place, s.scene)]);
+    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek()), Workshop.open(looks), s.world.enter(place, s.scene)]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {
@@ -156,6 +163,8 @@ export class Stage {
     s.renderer.setAnimationLoop((t) => s.frame(t));
     return s;
   }
+  /** How wide the picture with the faces may be. */
+  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
   close() {
     this.renderer.setAnimationLoop(null);
     this.renderer.dispose();

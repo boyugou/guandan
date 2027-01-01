@@ -7,7 +7,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { front } from './front.mjs';
+import { en } from './en.mjs';
 import { markdown } from './markdown.mjs';
+import { move, translate } from './translate.mjs';
 
 const root = new URL('../', import.meta.url);
 const path = (p) => fileURLToPath(new URL(p, root));
@@ -24,6 +26,11 @@ const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
 /** What a match without a connection needs, as the service worker lists it. */
 const offline = () => (existsSync(path('dist/sw.js')) ? JSON.parse(/FILES=(\[.*?\])/.exec(read('dist/sw.js'))[1]).reduce((n, f) => n + bytes('dist/' + (f === './' ? 'index.html' : f)), 0) : 28e6);
 
+/** The other languages of the site: their words, and the documents that are written in them. */
+const LANGS = { en: { name: 'English', html: 'en', words: en } };
+/** The pages that every language has. */
+const PAGES = ['', 'rules/', 'privacy/', 'notices/'];
+
 /** `up` leads from the page to the front page, `here` is its address on the site. */
 function page({ title, description, body, up, here, kind }) {
   const item = (to, text) => `<a href="${up}${to}"${to === here ? ' aria-current="page"' : ''}>${text}</a>`;
@@ -36,6 +43,7 @@ function page({ title, description, body, up, here, kind }) {
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${site}${here}">
+${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) => [l.html, `${id}/`]), ['x-default', '']].map(([html, to]) => `<link rel="alternate" hreflang="${html}" href="${site}${to}${here}">`).join('\n') : ''}
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${site}${here}">
@@ -46,13 +54,17 @@ function page({ title, description, body, up, here, kind }) {
 <link rel="stylesheet" href="${up}site.css">
 </head>
 <body class="${kind}">
-<header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}</nav></header>
+<header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}${PAGES.includes(here) ? LANG_LINKS : ''}</nav></header>
 ${body}
 <footer><p>掼蛋以 Apache-2.0 许可发布。用到的别人的作品，在<a href="${up}notices/">这里</a>列明。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">有问题，在这里问</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
 </html>
 `;
 }
+
+/** Where the links to the same page in other languages go. */
+const LANG_LINKS = '<!--languages-->';
+const languages = (up, here, now) => [['', '中文', 'zh-CN'], ...Object.entries(LANGS).map(([id, l]) => [`${id}/`, l.name, l.html])].filter(([id]) => id !== now).map(([id, name, html]) => `<a href="${up}${id}${here}" lang="${html}" hreflang="${html}">${name}</a>`).join('');
 
 /** Beside the title sits one of the eggs. */
 const text = (title, source, here, egg, lead = '') => {
@@ -65,15 +77,43 @@ const text = (title, source, here, egg, lead = '') => {
 // The first paragraph of the rules is for those who work on the engine.
 const rules = read('docs/rules.md').replace(/^# 规则\n\n.*\n\n.*\n/, '# 规则\n\n游戏就照这一份判牌。各处打法不同的地方，标着 **【选项】**，开局前可以挑，带星号的是默认。查到的规则没有写清楚的地方，标着 **【补充】**。\n');
 // The licences are files of the repository; here they stand beside the page.
-const notices = read('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品').replace(/\]\(licenses\//g, '](./').replace(/<(https:[^>]+)>/g, '[$1]($1)');
+const plain = (file) => read(file).replace(/\]\(licenses\//g, '](./').replace(/\[([^\]]+)\]\((?:art\/[^)]*|LICENSE)\)/g, '`$1`').replace(/<(https:[^>]+)>/g, '[$1]($1)');
+const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋：和机器人打，和身边的朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者在同一个 Wi-Fi 下和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋：和机器人打，和朋友打', description: '掼蛋，打开网页就能玩。一个人和三个机器人打，或者发个链接和朋友打。没有账号，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋不收集任何东西。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
   ['404.html', page({ title: '没有这一页 · 掼蛋', description: '没有这一页', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>没有这一页</h1><p>牌桌还在老地方。</p></main>` })],
 ]);
+
+// The same pages in the other languages. What is written in documents has one in each language, the rest is looked up.
+const zhPages = Object.fromEntries(PAGES.map((p) => [p, files.get(`${p}index.html`)]));
+for (const [id, { html, words }] of Object.entries(LANGS)) {
+  const docs = {
+    'rules/': text('规则', read(`docs/rules.${id}.md`).replace(/^(# .*\n\n).*\n\n.*\n/, `$1${words.rules}\n`), 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。'),
+    'privacy/': text('隐私', read(`PRIVACY.${id}.md`), 'privacy/', 7, '掼蛋不收集任何东西。'),
+    'notices/': text('别人的作品', plain(`THIRD_PARTY_NOTICES.${id}.md`).replace(/ The \[Chinese list\].*/, ''), 'notices/', 4),
+  };
+  const [missing, used] = [new Set(), new Set(['rules'])];
+  for (const p of PAGES) {
+    const made = translate(docs[p] ?? zhPages[p], words);
+    made.missing.forEach((m) => missing.add(m));
+    made.used.forEach((m) => used.add(m));
+    const moved = move(made.html, p, id, PAGES, (f) => existsSync(path(`site/pictures/${id}/${f}`)));
+    const up = '../'.repeat(`${id}/${p}`.split('/').length - 1);
+    files.set(`${id}/${p}index.html`, moved
+      .replace('<html lang="zh-CN">', `<html lang="${html}">`)
+      .replace(/(rel="canonical" href="|og:url" content=")[^"]*/g, `$1${site}${id}/${p}`)
+      .replace(`${site}end-small.webp`, existsSync(path(`site/pictures/${id}/end-small.webp`)) ? `${site}${id}/end-small.webp` : `${site}end-small.webp`)
+      .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
+  }
+  if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
+  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|能开房间，请朋友|Mac 版|源代码|有问题/.test(k));
+  if (idle.length) throw new Error(`site/${id}.mjs has what no page says:\n${idle.join('\n')}`);
+}
+for (const p of PAGES) files.set(`${p}index.html`, zhPages[p].replace(LANG_LINKS, () => languages('../'.repeat(p.split('/').length - 1) || './', p, '')));
 
 const set = [...files.values()].flatMap((html) => [...html.matchAll(/<(h[1-3])\b[^>]*>(.*?)<\/\1>|<(\w+)[^>]*class="(?:[^"]* )?d"[^>]*>(.*?)<\/\3>/gs)].map((m) => (m[2] ?? m[4]).replace(/<[^>]*>/g, ''))).join('');
 if (letters) {

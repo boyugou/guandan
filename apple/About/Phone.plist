@@ -15,11 +15,11 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh-Hans</string>
+	<string>en</string>
 	<key>CFBundleName</key>
-	<string>掼蛋</string>
+	<string>Guandan</string>
 	<key>CFBundleDisplayName</key>
-	<string>掼蛋</string>
+	<string>Guandan</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>
@@ -63,7 +63,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>开房间时，让连着同一个 Wi-Fi 的朋友进到这张桌子来。牌局只在你们几台设备之间传。</string>
+	<string>When you open a room, friends on the same Wi-Fi can sit down at this table. The game travels only between your devices.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

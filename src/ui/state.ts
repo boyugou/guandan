@@ -6,6 +6,8 @@ import { lang, LANGS, t, wanted, type Lang } from '../lang';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
+import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
+import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
 import type { PlaceId } from './place';
 import { NAMES, PACE, Table, type Saved } from '../table/table';
@@ -51,7 +53,7 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted(navigator.languages ?? [navigator.language]), flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 2, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 {
@@ -104,6 +106,7 @@ let robots: Robots;
 export async function start() {
   engine = await Engine.start(await rules());
   robots = new Robots(engine);
+  resume();
 }
 /** Lets the robots come while the player still looks around. */
 export const callRobots = () => void robots.call();
@@ -121,10 +124,60 @@ effect(() => put('table', saved.value));
 
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
-export const canHost = () => !!window.guandanLan;
+export const canHost = () => !!window.guandanLan || canSeal();
+export const failed = () => (window.guandanLan ? t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。') : t('房间没开成。过一会儿再试。'));
+
+// ---- rooms on the web: any page can open one ----
+
+/** Where the game is on the web, for links out of an app or a file. */
+const HOME = 'https://boyugou.github.io/guandan/play/';
+const page = () => (/^https?:$/.test(location.protocol) && !window.guandanLan ? location.origin + location.pathname : HOME);
+/** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
+const tab = {
+  get: () => {
+    try { return sessionStorage.getItem('guandan.tab'); } catch { return null; }
+  },
+  set: (what: string | null) => {
+    try {
+      if (what === null) sessionStorage.removeItem('guandan.tab');
+      else sessionStorage.setItem('guandan.tab', what);
+    } catch { /* then one has to press once more */ }
+  },
+};
+const hash = signal(location.hash);
+addEventListener('hashchange', () => (hash.value = location.hash));
+/** The room that the link leads to with which this page was opened. */
+export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
+export const decline = () => {
+  history.replaceState(null, '', location.pathname + location.search);
+  hash.value = '';
+};
+/** `again`: the room that was open before, for which friends have the link. */
+function newWeb(again: boolean) {
+  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k));
+  tab.set('deals');
+  return web;
+}
+export const canOpenWeb = canSeal;
+/** One more way in, for a room on the local network. */
+export async function openWeb() {
+  const door = session.value?.door;
+  if (!door || door.web.value) return;
+  await door.also((door.web.value = newWeb(false)));
+}
+/** This page has been loaded anew, in the middle of something. */
+function resume() {
+  const was = tab.get();
+  if (!was) return;
+  if (was === webRoom()) return join();
+  if (was !== 'deals' || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
+  if (saved.value) goOn();
+  else sitAlone(false);
+  void roomOpens(true);
+}
 
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
-export const invited = () => !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
+export const invited = () => !!webRoom() || !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
 
 function sitDown(table: Table, door: Door | null = null) {
   // A robot seat keeps its level, rules are kept for the next time.
@@ -152,32 +205,50 @@ export function goOn() {
     saved.value = null;
     return sitAlone(false);
   }
-  // whoever held the table then holds it now
+  // whoever held the table then holds it now, and friends come back by the link that they have
   sitDown(table);
+  if (!window.guandanLan && get('room')) void roomOpens(true);
 }
 
-export async function openRoom() {
+export const openRoom = () => roomOpens(false);
+async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
     sitAlone(false);
     s = session.value!;
   }
-  if (!s.table || s.door || !window.guandanLan) return;
+  if (!s.table || s.door || !canHost() || opening) return;
+  opening = true;
   roomFailed.value = false;
-  const door = await Door.open(window.guandanLan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
+  const lan = window.guandanLan ?? newWeb(again);
+  const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
+  opening = false;
   if (!door) return;
+  if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table === s.table) session.value = { ...s, door };
   else door.close();
 }
+let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
   for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat);
   s.door.close();
+  // nobody comes back by the old link
+  put('room', null);
+  tab.set(null);
   session.value = { ...s, door: null };
 }
 
 export function join() {
+  const mark = webRoom();
+  if (mark) {
+    const who = { ...me(), name: prefs.value.name || GUEST };
+    tab.set(mark);
+    const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
+    session.value = { link: far(new WebWay(mark, named), who), table: null, door: null };
+    return;
+  }
   const ws = new URL('ws', location.href.split('#')[0]);
   ws.protocol = 'ws:';
   session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
@@ -194,5 +265,6 @@ export function leave() {
     s.door?.close();
   } else s.link.ask({ do: 'bye' });
   s.link.close();
+  tab.set(null);
   session.value = null;
 }

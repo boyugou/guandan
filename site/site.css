@@ -167,3 +167,9 @@ a.from:hover { background: var(--gold); color: var(--night); border-radius: 3px;
 }
 @media (max-aspect-ratio: 4/5) { .hero { background-image: url('hero-tall.webp'); background-position: 50% 0; } .hero video { object-position: 50% 0; } }
 @media (max-height: 520px) and (orientation: landscape) { .front .name { visibility: hidden; } .hero { min-height: 330px; } .words { bottom: 24px; } h1 { font-size: 34px; } .disc { width: 72px; height: 72px; font-size: 36px; } .disc::before { inset: 8px; } .play b { font-size: 26px; } }
+
+/* Words where the Chinese pages have a single character. */
+:root:not(:lang(zh)) .disc { font-size: 34px; } :root:not(:lang(zh)) .disc::before { inset: 9px; mask: linear-gradient(#000 30%, #0000 0 70%, #000 0); }
+:root:not(:lang(zh)) .joker .corner b { width: 1px; display: grid; justify-items: center; word-break: break-all; font-size: calc(var(--w) * .21); line-height: .95; text-align: center; }
+@media (max-width: 760px) { :root:not(:lang(zh)) .disc { font-size: 29px; } :root:not(:lang(zh)) .eggs li b { font-size: 21px; } }
+@media (max-height: 520px) and (orientation: landscape) { :root:not(:lang(zh)) .disc { font-size: 24px; } }

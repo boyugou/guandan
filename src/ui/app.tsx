@@ -25,7 +25,10 @@ function Line() {
   const s = session.value!;
   const state = s.link.state.value;
   if (state === 'open') return null;
-  const [title, text] = LOST[state];
+  const why = s.link.trouble?.value;
+  const [title, plain] = LOST[state];
+  // in a room on the web it can be said what one is waiting for
+  const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
   const out = state !== 'joining' && state !== 'lost';
   return (
     <div class="shade line" role="alertdialog" aria-label={title}>

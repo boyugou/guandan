@@ -35,7 +35,9 @@ final class Line {
   func start() {
     peer.stateUpdateHandler = { [weak self] state in
       switch state {
-      case .ready: self?.read()
+      case .ready:
+        guard let self, self.room.welcomes(self.peer) else { return self?.end(force: true) ?? () }
+        self.read()
       case .failed, .waiting, .cancelled: self?.end()
       default: break
       }

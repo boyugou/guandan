@@ -20,15 +20,20 @@ const TYPES = {
 const MOST = 12, LONGEST = 2 ** 16, BEAT = 5000, BUSY = 300;
 
 const near = (ip) => /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(ip);
+/** The addresses that Tailscale gives out, 100.64.0.0/10. Mobile networks use them as well. */
+const tail = (ip) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
 /** A name in the public DNS could belong to a strange page that leads it here. */
 const known = (host) => {
   const name = /^([a-z0-9.-]+)(:\d{1,5})?$/.exec(host ?? '')?.[1];
-  return !!name && (isIPv4(name) ? near(name) : name.endsWith('.local') || !name.includes('.'));
+  return !!name && (isIPv4(name) ? near(name) || tail(name) : name.endsWith('.local') || !name.includes('.'));
 };
 const addresses = (port) =>
   Object.entries(networkInterfaces())
-    .filter(([name]) => /^(en|eth|wl|bridge)/.test(name))
-    .flatMap(([name, all]) => all.filter((a) => a.family === 'IPv4' && near(a.address) && !/^(127|169)\./.test(a.address)).map((a) => [name === 'en0' ? 0 : name.startsWith('bridge') ? 2 : 1, a.address]))
+    .filter(([name]) => /^(en|eth|wl|bridge|utun|tailscale)/.test(name))
+    .flatMap(([name, all]) => {
+      const tunnel = /^(utun|tailscale)/.test(name);
+      return all.filter((a) => a.family === 'IPv4' && (tunnel ? tail : near)(a.address) && !/^(127|169)\./.test(a.address)).map((a) => [name === 'en0' ? 0 : tunnel ? 3 : name.startsWith('bridge') ? 2 : 1, a.address]);
+    })
     .sort(([a], [b]) => a - b)
     .map(([, address]) => `http://${address}:${port}/`);
 
@@ -74,7 +79,7 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
       return desk.handleUpgrade(q, socket, rest, lead);
     }
     if (path !== '/ws') return no(404);
-    if (!near(ip(q)) && !local(q)) return no(403);
+    if (!near(ip(q)) && !local(q) && !(tail(ip(q)) && tail(q.socket.localAddress?.replace('::ffff:', '') ?? ''))) return no(403);
     if (!known(at) || (origin && origin !== `http://${at}`)) return no(403);
     if (!open || guests.size >= MOST) return no(503);
     sockets.handleUpgrade(q, socket, rest, enter);
