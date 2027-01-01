@@ -9,7 +9,7 @@ export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entri
 
 let place;
 /** One of the few that may run on this machine at a time; a test that opens several has one place for all. */
-export const browser = async (name = process.env.BROWSER ?? 'chromium') => (await (place ??= slot('browser', 7)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}));
+export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 7)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */

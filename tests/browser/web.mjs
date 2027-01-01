@@ -4,7 +4,6 @@
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import playwright from 'playwright-core';
 import { act, browser, done, errors, ready } from './player.mjs';
 import { Broker, detour } from './broker.mjs';
 
@@ -47,7 +46,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 } } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => b.url), direct }));
   await context.addInitScript((prefs) => {
@@ -55,13 +54,23 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
     // what each scene says that this page is told
     window.scenes = [];
+    // everything that becomes sound: voices of people, and what the game plays, by the length of the cut or the buffer
+    window.voices = [];
+    const { Audio, AudioBufferSourceNode: Source, OfflineAudioContext: Offline } = window;
+    window.Audio = function () { const a = new Audio(); window.voices.push(a); return a; };
+    window.noise = [];
+    const begin = Source.prototype.start;
+    Source.prototype.start = function (at, from, length) {
+      if (!(this.context instanceof Offline)) window.noise.push([length ? 'cut' : 'made', Math.round((length ?? this.buffer.duration) * 1000)]);
+      return begin.apply(this, [at, from, length].filter((x) => x !== undefined));
+    };
     const parse = JSON.parse;
     JSON.parse = (t, r) => {
       const o = parse(t, r);
       if (o?.at === 'scene') window.scenes.push(o.scene);
       return o;
     };
-  }, { name, face, flat, tempo: 0.05, sound: 0, voice: 0, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  }, { name, face, flat, tempo: 0.05, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
@@ -70,9 +79,18 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
   await ready(page);
   return { name, page, context };
 }
+/** A microphone that beeps, and nobody who asks whether it may. */
+const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 /** Like a finger: where the button is, and only if nothing lies over it. */
 const press = async (p, text, q = 'button') => {
-  const at = await until(() => p.page.evaluate(([q, text]) => {
+  let before = '';
+  // a panel that slides in is not where it will be
+  const still = (at) => {
+    const same = at && (at === 'done' || before === `${at}`);
+    before = `${at}`;
+    return same ? at : null;
+  };
+  const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
     for (const b of document.querySelectorAll(q)) {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
@@ -83,10 +101,20 @@ const press = async (p, text, q = 'button') => {
       if (r.width && hit && (b.contains(hit) || hit.contains(b))) return b.contains(hit) ? [x, y] : null;
     }
     return null;
-  }, [q, text]), `${p.name} presses ${text}`);
+  }, [q, text])), `${p.name} presses ${text}`);
   if (at !== 'done') await p.page.touchscreen.tap(...at);
 };
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
+/** What `sees` finds in the page may still be cut off or lie under something. */
+const readable = async (p, text) => say(await p.page.evaluate((text) => {
+  const e = [...document.querySelectorAll('.news')].find((n) => n.textContent.includes(text));
+  if (!e) return false;
+  e.style.pointerEvents = 'auto';
+  const r = e.getBoundingClientRect();
+  const all = [[0.05, 0.2], [0.5, 0.5], [0.95, 0.8]].every(([x, y]) => e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+  e.style.pointerEvents = '';
+  return all;
+}, text), `${p.name} can read: ${text}`);
 const scene = (p) => p.page.evaluate(() => window.scenes.at(-1));
 const over = (p) => p.page.evaluate(() => !!document.querySelector('.result'));
 const kept = (r) => r.host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table')));
@@ -368,7 +396,7 @@ const T = {
   },
   /** Talking: Chromium brings a microphone that beeps. With BROWSER=webkit that one deals, and passes the voices on. */
   async voice() {
-    const loud = await playwright.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=user-gesture-required'] });
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
     const r = await room(process.env.BROWSER === 'webkit' ? {} : { at: loud });
     const [b, c] = [await r.join('小丁', { at: loud }), await r.join('老魏', { at: loud })];
     const all = [r.host, b, c];
@@ -423,6 +451,73 @@ const T = {
     for (const p of [b, c]) await p.context.close();
     await loud.close();
   },
+  /**
+   * Two in one room and one far away. What each page plays is counted at the place where it would become sound: voices
+   * in <audio>, everything else in the nodes of Web Audio that lead to the loudspeaker.
+   */
+  async together() {
+    const loud = await browser('chromium', ...BEEP);
+    const o = { at: loud, sound: 0.8, voice: 2 };
+    const r = await room(o);
+    const [b, c] = [await r.join('小丁', o), await r.join('老魏', o)];
+    const all = [r.host, b, c];
+    await until(async () => (await open(b)) && (await open(c)), 'direct connections');
+    const voices = (p) => p.page.evaluate(() => window.voices.filter((a) => !a.paused && !a.muted && a.srcObject?.getTracks().some((t) => t.readyState === 'live')).length);
+    const sends = (p) => p.page.evaluate(() => window.calls.flatMap((x) => (x.connectionState === 'connected' ? x.getSenders() : [])).filter((s) => s.track?.readyState === 'live').length);
+    const noise = (p) => p.page.evaluate(() => window.noise);
+    const on = (p) => p.page.evaluate(() => !!document.querySelector('.mic.on'));
+    const hushed = (p) => p.page.evaluate(() => !!document.querySelector('.mic.quiet'));
+    const state = async () => JSON.stringify(await Promise.all(all.map(async (p) => [await voices(p), await sends(p), await on(p)])));
+    const becomes = async (want, what) => {
+      await until(async () => (await state()) === want, `${what}: wanted ${want}`).catch(async (e) => { throw new Error(`${e.message}, is ${await state()}`); });
+      say(true, `${what} ${want}`);
+    };
+    // the guest says that they sit with the host: it is their own device that falls silent
+    await press(b, '坐在一起');
+    await b.page.waitForSelector('.together');
+    await b.page.evaluate(() => [...document.querySelectorAll('.together .choice')].find((x) => x.textContent.includes('阿庄')).querySelector('button:last-child').setAttribute('data-it', ''));
+    await press(b, '在一起', '[data-it]');
+    await until(() => hushed(b), 'silent');
+    await sees(b, '现在声音从阿庄那台出来');
+    await pause(300);
+    await readable(r.host, '你和小丁坐在一起');
+    await shot(b, 'together-sheet');
+    await b.page.locator('.together header button').click();
+    await pause(300);
+    await shot(r.host, 'together-host');
+    await shot(b, 'together-guest');
+    say(!(await hushed(r.host)) && !(await hushed(c)), 'one of them is silent and says so, the others are as before');
+    await press(r.host, '开话筒');
+    // as [voices that play, tracks that are sent, microphone], for the host, the one beside them, and the one far away
+    await becomes('[[0,1,true],[0,0,false],[1,0,false]]', 'the host speaks: only the one far away hears it');
+    await press(c, '开话筒');
+    await becomes('[[1,1,true],[0,0,false],[1,1,true]]', 'the far one answers: heard once in the room');
+    await until(() => c.page.evaluate(() => ['阿庄', '小丁'].every((n) => [...document.querySelectorAll('.chats')].some((e) => e.textContent.includes(n)))), 'both are seen to speak');
+    say(true, 'from afar the whole room is seen to speak');
+    await press(b, '点一下换成这台');
+    // what the host sends now is only the voice from afar, passed on to the device beside it
+    await becomes('[[0,1,false],[1,0,false],[0,1,true]]', 'the other device takes over: the microphone of the first is closed');
+    await press(b, '开话筒');
+    await becomes('[[0,2,false],[1,1,true],[1,1,true]]', 'and opens its own');
+    await r.begin();
+    for (const p of all) await p.page.evaluate(() => (window.noise = []));
+    await play(all);
+    const heard = await Promise.all(all.map(noise));
+    // the sounds that one person needs, as they were cut out of the recordings; “turn” is computed, in two takes of different length
+    const cuts = JSON.parse(readFileSync(new URL('../../src/assets/sounds.json', import.meta.url))).sounds;
+    const own = new Set(['tap', 'pick', 'sort', 'tick', 'hop'].flatMap((n) => cuts[n] ?? []).map(([, l]) => Math.round(l * 1000)));
+    const shared = heard.map((n) => n.filter(([how, ms]) => how === 'cut' && !own.has(ms)).length);
+    const made = heard.map((n) => new Set(n.filter(([how]) => how === 'made').map(([, ms]) => ms)).size);
+    say(shared[0] === 0 && made[0] <= 2 && made[1] > 2 && shared[1] > 20 && shared[2] > 20, `a whole round: the silent device plays nothing of what all hear; recordings ${shared}, kinds of computed sounds ${made}`);
+    await b.page.close();
+    await until(async () => !(await hushed(r.host)), 'the host is heard again', 30000);
+    say((await voices(r.host)) === 1, 'the device that was heard is gone: the other one in the room takes over, with the voice from afar');
+    r.people.splice(1);
+    await secrets(r);
+    await r.close();
+    for (const p of [b, c]) await p.context.close();
+    await loud.close();
+  },
   /** No voice where there can be none, and then it is said why. */
   async mute() {
     const r = await room({ direct: false });
@@ -430,6 +525,8 @@ const T = {
     for (const p of [r.host, b]) {
       await press(p, '开话筒');
       await sees(p, '还没和朋友直接连上');
+      await pause(300);
+      await readable(p, '还没和朋友直接连上');
     }
     await shot(b, 'voice-far');
     await r.close();
@@ -440,6 +537,59 @@ const T = {
     await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
+  },
+  /** The smallest screen with every button there is, both tables, both languages: nothing lies over anything else. */
+  async small() {
+    const loud = await browser('chromium', ...BEEP);
+    const view = { width: 568, height: 320 };
+    for (const flat of [true, false]) {
+      const r = await room({ at: loud, flat, view });
+      const b = await r.join('一二三四五六七八', { at: loud });
+      await until(() => open(b), 'directly');
+      await press(b, '坐在一起');
+      await press(b, '在一起', '.together .options button:last-child');
+      await until(() => b.page.evaluate(() => !!document.querySelector('.mic.quiet')), 'silent');
+      await pause(400);
+      await shot(b, `small-${flat ? 'plain' : 'real'}-sheet`);
+      await b.page.touchscreen.tap(4, 316);
+      await pause(900);
+      await shot(b, `small-${flat ? 'plain' : 'real'}-room-guest`);
+      await shot(r.host, `small-${flat ? 'plain' : 'real'}-room-host`);
+      await b.page.evaluate(() => document.querySelector('.close-room, .same-room').click());
+      await press(b, '不在一处', '.together .options button');
+      await until(() => b.page.evaluate(() => !document.querySelector('.mic.quiet')), 'apart');
+      await b.page.reload();
+      await ready(b.page);
+      await until(() => open(b), 'directly');
+      await r.begin();
+      for (const lang of ['zh', 'en']) {
+        for (const p of r.people) {
+          await p.page.evaluate((lang) => localStorage.setItem('guandan.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('guandan.prefs')), lang, counter: true })), lang);
+          await p.page.reload();
+          await ready(p.page);
+          await p.page.waitForSelector('.tools .mic', { timeout: 30000 });
+        }
+        await until(async () => (await open(b)) && (await open(r.host)), 'directly again');
+        for (const p of r.people) await p.page.evaluate(() => document.querySelector('.mic button').click());
+        await until(async () => (await Promise.all(r.people.map((p) => p.page.evaluate(() => !!document.querySelector('.ear.loud'))))).every(Boolean), 'both are heard');
+        for (const p of r.people) {
+          const bad = await p.page.evaluate(() => {
+            const all = ['.tools', '.scores, .levels', '.counter', '.tag, .about', '.sorting'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => [q, e.getBoundingClientRect(), e]));
+            const out = all.filter(([, r]) => r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)).map(([q]) => `${q} out of the page`);
+            all.forEach(([q, a, e], i) => all.slice(i + 1).forEach(([p, b, f]) => {
+              const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)];
+              if (w > 2 && h > 2 && !e.contains(f) && !f.contains(e)) out.push(`${q} and ${p} ${Math.round(w)}x${Math.round(h)}`);
+            }));
+            return out;
+          });
+          const name = `${flat ? 'plain' : 'real'} ${lang} ${p === b ? 'guest' : 'host'}`;
+          await shot(p, `small-${name.replaceAll(' ', '-')}`);
+          say(!bad.length, `568 x 320, ${name} ${bad.join('; ')}`);
+        }
+      }
+      await r.close();
+    }
+    await loud.close();
   },
   /** Somebody in an egg of their own, where nothing may be looked up: they type, load anew, and are away for a while. */
   async guest() {
@@ -509,7 +659,7 @@ const T = {
   },
   /** The real place, for looking at it. */
   async solid() {
-    const loud = await playwright.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    const loud = await browser('chromium', ...BEEP);
     for (const [width, height] of [[568, 320], [844, 390], [1180, 820]]) {
       const r = await room({ flat: false, view: { width, height } });
       const p = await person('小丁', r.link, r.brokers, { at: loud, flat: false, view: { width, height }, face: 3 });

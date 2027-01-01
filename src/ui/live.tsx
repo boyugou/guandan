@@ -7,6 +7,7 @@ import { Kind, Phase, type Seat } from '../engine/engine';
 import type { DiscId } from '../scene/discs';
 import type { Places, Stage } from '../scene/stage';
 import { Climax, Gone, Opening } from './climax';
+import { stage as size } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
@@ -70,6 +71,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { look, link, acting, giving, auto } = turn;
   const stage = live.value as Stage;
   const at = places.value;
+  const { w, h } = size.value;
+  const tight = w / Math.max(0.82, Math.min(1.8, w / 844, h / 390)) < 810;
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const own = chosen.value.size > 0 && columns.value.some((c) => c.own && c.ids.length === chosen.value.size && c.ids.every((id) => chosen.value.has(id)));
@@ -204,11 +207,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
         // the partner has no room over the head, but where the winners stand in front
         const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
-        const [fx, fy] = beside ? at.eggs[i].side : at.eggs[i].head;
+        // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
+        const before = beside && tight;
+        const egg = at.eggs[i];
+        const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
-              <span class={`tag ${beside ? 'beside' : ''}`} style={{ left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}

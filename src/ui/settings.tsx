@@ -9,6 +9,7 @@ import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Invitation } from './invite';
 import { RulesForm } from './rules';
+import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { canHost, failed, leave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 
@@ -23,6 +24,7 @@ export function Settings() {
   useLayoutEffect(() => {
     for (const x of document.querySelectorAll('.settings, .settings .body')) x.scrollTop = 0;
   }, [sheet.value]);
+  if (sheet.value === 'together') return <Together />;
   const common = sheet.value === 'rules';
   // the one who deals chooses for the table; at home, for the next one
   const settings = scene?.settings ?? setup.value.settings;
@@ -31,6 +33,7 @@ export function Settings() {
     <Sheet title={playing ? t('菜单') : t('设置')} onClose={close} class="settings">
       {playing && !common && (
         <div class="menu">
+          {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
           {s!.table && canHost() && !s!.door && <Button onClick={openRoom}>{t('请朋友进来')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
           {s!.table && <Button onClick={() => (s!.table!.end(), close())}>{t('不打了，回去换座位')}</Button>}
