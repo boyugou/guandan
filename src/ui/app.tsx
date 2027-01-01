@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, music, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
+import { company, lookOf } from '../looks';
 import { Table } from './game';
 import { Landing } from './home';
 import { live, LiveTable, places } from './live';
@@ -58,7 +59,8 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, place, big, face } = prefs.value;
+  const { flat, place, big } = prefs.value;
+  const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
   const lostAt = useRef(0);
@@ -77,7 +79,7 @@ export function App() {
       gone = true;
       live.value = false;
     }, 1000);
-    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place)).then(
+    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
       (made) => {
         clearInterval(watch);
         if (gone) return made.close();
@@ -125,14 +127,14 @@ export function App() {
   }, [on, w, h, turned]);
   useEffect(() => void (scene?.look && (dressing.value = false)), [!scene?.look]);
   useEffect(() => void (on && on.setView(view)), [on, view]);
-  useEffect(() => void (on && on.dress(face)), [on, view, face]);
+  useEffect(() => void (on && on.dress(look)), [on, view, look]);
   const placed = useRef(place);
   useEffect(() => {
     // without a connection one stays where one is
     if (on) on.enter(place).then(() => (placed.current = place), () => prefs.peek().place === place && prefer({ place: placed.current }));
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
-  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ face: x.face, here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
+  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
   return (
     <div id="stage" class={`${turned ? 'turned' : ''} ${on === false ? '' : 'deep'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px` }}>
       <div class="ground" ref={host} />

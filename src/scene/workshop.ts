@@ -1,0 +1,215 @@
+// Where the eggs are dressed. Every part is a small file of its own that is fetched when somebody wears it; the cloth,
+// wood and wool are pictures that the parts share.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { arrive } from '../arrive';
+import { outfit, partsOf } from '../looks';
+import { shaded } from './light';
+
+const models = import.meta.glob<string>('../assets/parts/*.glb', { eager: true, query: '?url', import: 'default' });
+const cloth = import.meta.glob<string>('../assets/parts/*.webp', { eager: true, query: '?url', import: 'default' });
+
+/** The shade that parts throw on the shell: round it in so many steps, and so many from its top down. As in art/wardrobe.py. */
+const ROUND = 48, DOWN = 25;
+const MIDDLE = 2.85;
+
+export interface Dress {
+  /** What moves with the egg, and what stays on the table when it hops. */
+  body: THREE.Object3D[];
+  base: THREE.Object3D[];
+  shell: THREE.Mesh;
+  cracks: THREE.Object3D;
+  eyes: THREE.Object3D[];
+}
+type Part = { things: THREE.Mesh[]; shade: Uint8Array | null };
+
+export class Workshop {
+  private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  private pictures = new THREE.TextureLoader();
+  private materials = new Map<string, Promise<THREE.Material>>();
+  private parts = new Map<string, Promise<Part>>();
+  /** Dresses that are complete, by what they are made of. */
+  private made = new Map<string, { parts: Part[]; whole: boolean }>();
+  private plain!: Map<string, THREE.Mesh>;
+  private spots!: Float32Array;
+  /** Gets a thing ready for the graphics chip, so that the picture does not stop when it appears. */
+  warm: (o: THREE.Object3D) => Promise<unknown> = async () => {};
+
+  static async open(looks: string[]): Promise<Workshop> {
+    const w = new Workshop();
+    w.plain = new Map((await w.model('shell')).map((m) => [m.userData.part as string, m]));
+    const shell = w.plain.get('shell')!;
+    // packed numbers are turned back, for the shade is laid on by place
+    shell.updateMatrix();
+    const g = shell.geometry, at = g.getAttribute('position'), v = new THREE.Vector3(), plain = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).applyMatrix4(shell.matrix).toArray(plain, i * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(plain, 3));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    shell.position.set(0, 0, 0);
+    shell.scale.set(1, 1, 1);
+    shell.rotation.set(0, 0, 0);
+    w.spots = plain;
+    let there = 0;
+    await Promise.all(looks.map((look) => w.fetch(look).then(() => arrive('eggs', ++there / looks.length))));
+    arrive('eggs');
+    return w;
+  }
+
+  private async model(name: string): Promise<THREE.Mesh[]> {
+    const url = models[`../assets/parts/${name}.glb`];
+    if (!url) throw new Error(`no part ${name}`);
+    const out: THREE.Mesh[] = [];
+    (await this.loader.loadAsync(url)).scene.traverse((o) => {
+      const m = o as THREE.Mesh, group = o.parent!;
+      if (!m.isMesh) return;
+      // what is made of several materials comes as a group: its meshes lie as it does, and are what it is
+      if ((group as THREE.Group).isGroup && group.userData.part) {
+        m.position.copy(group.position);
+        m.quaternion.copy(group.quaternion);
+        m.scale.copy(group.scale);
+        m.userData = { ...group.userData };
+      }
+      out.push(m);
+    });
+    return out;
+  }
+
+  /** The material of this name with its pictures, the same for all who wear it. */
+  private material(from: THREE.Material): Promise<THREE.Material> {
+    const { name } = from;
+    let m = this.materials.get(name);
+    if (!m) {
+      m = this.sew(from as THREE.MeshPhysicalMaterial);
+      m.catch(() => this.materials.delete(name));
+      this.materials.set(name, m);
+    }
+    return m;
+  }
+  private async sew(m: THREE.MeshPhysicalMaterial) {
+    const get = async (mark: string, colour = false) => {
+      const url = cloth[`../assets/parts/${m.name}${mark}.webp`];
+      if (!url) return null;
+      const t = await this.pictures.loadAsync(url);
+      t.flipY = false;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const [map, normal, glow, metal] = await Promise.all([get('', true), get('-n'), get('-e', true), get('-m')]);
+    if (map) m.map = map, m.color.set('#fff');
+    if (normal) m.normalMap = normal, m.normalScale.setScalar(m.userData.bump ?? 1);
+    if (glow) m.emissiveMap = glow, m.emissive.set('#fff');
+    if (metal) m.metalnessMap = metal, m.metalness = 1;
+    m.vertexColors = true;
+    if (m.transparent) m.depthWrite = false;
+    return shaded(m);
+  }
+
+  private part(name: string): Promise<Part> {
+    let p = this.parts.get(name);
+    if (!p) {
+      p = (async () => {
+        const things = await this.model(name);
+        await Promise.all(things.map(async (t) => void (t.material = await this.material(t.material as THREE.Material))));
+        const shade = things.map((t) => t.userData.shade as string | undefined).find(Boolean);
+        return { things, shade: shade ? Uint8Array.from(atob(shade), (c) => c.charCodeAt(0)) : null };
+      })();
+      // perhaps the line is back the next time
+      p.catch(() => this.parts.delete(name));
+      this.parts.set(name, p);
+    }
+    return p;
+  }
+
+  /** Brings everything for a look. What does not come is left off: an egg without a hat can play too. */
+  async fetch(look: string): Promise<void> {
+    if (this.has(look)) return;
+    const o = outfit({ face: 0, look });
+    let whole = true;
+    const got = await Promise.all(
+      partsOf(o).map((name) => this.part(name).catch((e) => (console.warn(e), (whole = false), null))),
+    );
+    await this.material(this.crumb(o.s)).catch((e) => (console.warn(e), (whole = false)));
+    const parts = got.filter((p) => p !== null);
+    const all = new THREE.Group();
+    for (const t of parts.flatMap((p) => p.things)) all.add(t.clone());
+    const shell = this.plain.get('shell')!.clone();
+    shell.material = await this.skin(o.s);
+    all.add(shell);
+    await this.warm(all);
+    this.made.set(look, { parts, whole });
+  }
+  private crumb = (s: number) => this.plain.get(`crumb${s}`)!.material as THREE.Material;
+  private skins = new Map<number, THREE.Material>();
+  private async skin(s: number) {
+    const m = await this.material(this.crumb(s)).catch(() => shaded(this.crumb(s)));
+    this.skins.set(s, m);
+    return m;
+  }
+  has = (look: string) => !!this.made.get(look)?.whole;
+
+  /** A new set of things to put on, after `fetch`. */
+  dress(look: string): Dress {
+    const o = outfit({ face: 0, look });
+    const parts = this.made.get(look)?.parts ?? [];
+    const { eye, ivory } = this.plain.get(`crumb${o.s}`)!.userData as { eye: number; ivory: boolean };
+    const copy = (name: string) => {
+      const m = this.plain.get(name)!.clone();
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    };
+    const shell = copy('shell');
+    shell.material = this.skins.get(o.s)!;
+    shell.geometry = this.plain.get('shell')!.geometry.clone();
+    shell.geometry.setAttribute('color', this.shade(parts));
+    const eyes = ['L', 'R'].map((side) => {
+      const e = copy((ivory ? 'ivory' : 'eye') + side);
+      // all are made in one size
+      e.scale.multiplyScalar(eye / 0.33);
+      return e;
+    });
+    const cracks = copy('cracks');
+    cracks.castShadow = false;
+    const things = parts.flatMap((p) => p.things).map((t) => {
+      const c = t.clone();
+      const m = c.material as THREE.Material;
+      c.castShadow = !m.transparent;
+      c.receiveShadow = true;
+      return c;
+    });
+    const below = (t: THREE.Object3D) => t.userData.part === 'base';
+    return { shell, cracks, eyes, body: things.filter((t) => !below(t)), base: things.filter(below) };
+  }
+
+  /** Near a hat or a scarf the shell sees less of the sky. */
+  private shade(parts: Part[]): THREE.BufferAttribute {
+    const at = this.spots, n = at.length / 3, out = new Uint8Array(n * 4).fill(255);
+    const maps = parts.flatMap((p) => p.shade ?? []);
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]];
+      const u = (Math.atan2(x, z) / (2 * Math.PI) + 0.5) * ROUND;
+      const v = (Math.acos(THREE.MathUtils.clamp(y / MIDDLE - 1, -1, 1)) / Math.PI) * (DOWN - 1);
+      const [a, b] = [Math.floor(u), Math.min(DOWN - 2, Math.floor(v))];
+      const [p, q] = [u - a, v - b];
+      let light = 1;
+      for (const m of maps) {
+        const m_ = (i: number, j: number) => m[j * ROUND + (i % ROUND)];
+        light *= ((m_(a, b) * (1 - p) + m_(a + 1, b) * p) * (1 - q) + (m_(a, b + 1) * (1 - p) + m_(a + 1, b + 1) * p) * q) / 255;
+      }
+      out[i * 4] = 255 * light ** 0.88;
+      out[i * 4 + 1] = 255 * light;
+      out[i * 4 + 2] = 255 * light ** 1.1;
+    }
+    return new THREE.BufferAttribute(out, 4, true);
+  }
+
+  /** The skins that nobody wears need not stay on the graphics chip; they go there again when they are wanted. */
+  rest(worn: string[]) {
+    const keep = new Set(worn.map((look) => outfit({ face: 0, look }).s));
+    for (const [s, m] of this.skins) if (!keep.has(s)) for (const k of ['map', 'normalMap', 'emissiveMap', 'metalnessMap'] as const) (m as THREE.MeshPhysicalMaterial)[k]?.dispose();
+  }
+}
