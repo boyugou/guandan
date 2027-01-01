@@ -318,7 +318,7 @@ export class Stage {
   private layHand() {
     const far = this.reach;
     // what is held further away is drawn smaller instead, or the table would be before it
-    const less = Math.min(1, 27.5 / far);
+    const less = Math.min(1, 27.5 / far) * (this.size.w / this.size.h < 1.4 ? 0.4 : 1);
     const { high, wide, px } = this.frame_(far);
     const left = -wide + this.margins.left / px + 1.25;
     const right = wide - this.margins.right / px - 1;
@@ -331,8 +331,9 @@ export class Stage {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
         const up = this.over === -cell ? 1.5 : 0;
-        // Held at half the distance and half as large, which looks the same: on a tall page the table would be before them.
-        card.to(this.held((mid + x + Math.sin(-a) * up) / 2, (-high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up) / 2, (-far + i * 0.07) / 2, turn(Z, a).multiply(turn(Y, 0.05)), 0.5));
+        // Held much nearer and as much smaller, which looks the same: on a tall page the table would be before them.
+        const k = 0.3;
+        card.to(this.held((mid + x + Math.sin(-a) * up) * k, (-high + (beside ? 5.2 : 2.6) - x * x * 0.0105 + up) * k, (-far + i * 0.07) * k, turn(Z, a).multiply(turn(Y, 0.05)), k));
       });
       return;
     }

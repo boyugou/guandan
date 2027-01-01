@@ -166,6 +166,20 @@ for (const flat of [false, true]) {
 for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 1000], [1194, 834], [844, 390], [568, 320]]) {
   const page = await open(b, url, { viewport: { width, height } });
   await page.waitForTimeout(900);
+  // what of a hand is on the page is before the table, down to the lower edge
+  const whole = () => stage(page, (s) => {
+    const V = s.camera.position.constructor;
+    const cards = s.menu.length ? s.menu.map((m) => m.card) : [...s.hand.values()];
+    return cards.length > 2 && cards.every(({ now }) => {
+      for (let y = 4; y >= -4.2; y -= 0.1) for (const x of [-2.8, 2.8]) {
+        const p = new V(x, y, 0).applyQuaternion(now.turn).multiplyScalar(now.size).add(now.at);
+        const q = p.clone().project(s.camera);
+        if (q.y > -1.02 && p.y < 0.1) return false;
+      }
+      return true;
+    });
+  });
+  must(await whole(), `no table before the menu at ${width} x ${height}`);
   // whether the index of each card of the menu is before the table, and on the page
   const seen = await stage(page, (s, [w, h]) => {
     const V = s.camera.position.constructor;
@@ -177,6 +191,11 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   }, [width, height]);
   must(seen.length >= 3 && seen.every(Boolean), `the menu is seen at ${width} x ${height}`);
   await shoot(page, `menu-${width}`);
+  await press(page, '和机器人打');
+  await page.waitForSelector('main.live .hand .card');
+  await page.waitForTimeout(3500);
+  must(await whole(), 'nor before the hand');
+  await shoot(page, `hand-${width}`);
   await close(page);
 }
 {
