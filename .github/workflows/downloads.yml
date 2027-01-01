@@ -1,0 +1,30 @@
+name: Release downloads
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  downloads:
+    name: Verify the public downloads and checksums
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.event.release.id || 'latest' }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE" > release.json
+      - name: Download without credentials
+        run: |
+          set -euo pipefail
+          files=(guandan.html guandan.dmg guandan.apk guandan-windows-x64.zip)
+          for name in "${files[@]}" SHA256SUMS; do
+            asset=$(jq -ce --arg n "$name" '.assets[] | select(.name == $n and .state == "uploaded" and .size > 0)' release.json)
+            url=$(jq -er .browser_download_url <<< "$asset")
+            hash=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$asset")
+            curl -fLsS --proto '=https' --retry 4 --retry-all-errors "$url" -o "$name"
+            echo "${hash#sha256:}  $name" | sha256sum --check
+          done
+          sha256sum "${files[@]}" | diff -u SHA256SUMS -

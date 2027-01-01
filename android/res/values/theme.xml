@@ -1,0 +1,11 @@
+<resources>
+  <style name="Table" parent="android:Theme.Material.NoActionBar">
+    <item name="android:colorBackground">#1c120b</item>
+    <item name="android:windowBackground">#1c120b</item>
+    <item name="android:colorAccent">#edb861</item>
+    <item name="android:windowSplashScreenBackground">#1c120b</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@mipmap/icon</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+</resources>

@@ -7,10 +7,12 @@ import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
+import { Licenses } from './licenses';
 import { Invitation } from './invite';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
+import { HandChoices } from './sorter';
 import { canHost, failed, giveUp, leave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 
 /** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
@@ -83,7 +85,6 @@ export function Settings() {
           <div class="form own">
             <section class="section" style={{ '--at': 1 }}>
               <h3>{t('打牌')}</h3>
-              <Choice label={t('理牌')} value={p.arrange === 'type' ? 'type' : p.rising ? 'up' : 'down'} options={[['down', t('从大到小')], ['up', t('从小到大')], ['type', t('按牌型')]]} onChange={(how) => prefer(how === 'type' ? { arrange: 'type' } : { arrange: 'rank', rising: how === 'up' })} />
               <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
               <Choice label={t('拆炸弹')} value={p.careful} options={[[false, t('直接出')], [true, t('先问一声')]]} onChange={(careful) => prefer({ careful })} />
             </section>
@@ -94,9 +95,12 @@ export function Settings() {
               <Choice label={t('周围的声音')} value={p.air} options={[[false, t('关')], [true, t('开')]]} onChange={(air) => prefer({ air })} />
               <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
             </section>
+            <section class="section" style={{ '--at': 2, gridRow: 'span 2' }}>
+              <h3>{t('理牌')}</h3>
+              <HandChoices />
+            </section>
             <section class="section" style={{ '--at': 2 }}>
               <h3>{t('牌面')}</h3>
-              <Choice label={t('手牌')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
               <Choice label={t('花色')} value={p.four} options={[[false, t('两种颜色')], [true, t('四种颜色')]]} onChange={(four) => prefer({ four })} />
               <Choice label={t('大小王')} value={p.jokers ?? p.lang} options={[['zh' as Lang, zh('大王')], ['en' as Lang, 'JOKER']]} onChange={(jokers) => prefer({ jokers })} />
             </section>
@@ -110,7 +114,8 @@ export function Settings() {
         </>
       )}
       {!common && update.value && <Button kind="main" onClick={() => update.value!()}>{t('有新版本，换上')}</Button>}
-      {!common && <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告，什么都不收集。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>}
+      {!common && <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>}
+      {!common && <Licenses />}
     </Sheet>
   );
 }

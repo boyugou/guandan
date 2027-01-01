@@ -1,5 +1,6 @@
 // node --experimental-strip-types tests/browser/download.mjs [path to the standalone HTML file]
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { browser, done, errors, play, ready, say, locale } from './player.mjs';
 
@@ -20,20 +21,41 @@ try {
     }
   });
   const press = (text) => page.evaluate((label) =>
-    [...document.querySelectorAll('.home button, .unseen button')].find((b) => b.textContent.includes(label)).click(), say(text));
+    [...document.querySelectorAll('.home button, .unseen button')].find((b) => b.textContent.includes(label) || b.ariaLabel === label).click(), say(text));
   await page.goto(file);
   await ready(page);
+  await press('设置');
+  await page.locator('.licenses > summary').click();
+  await page.locator('.licenses details > summary').first().click();
+  assert(await page.locator('.licenses').getByText('guandan-rl', { exact: true }).first().isVisible());
+  const texts = await page.locator('.licenses pre').allTextContents();
+  const files = ['NOTICE', 'LICENSE', ...readdirSync('licenses').filter((x) => x.endsWith('.txt')).map((x) => 'licenses/' + x)];
+  for (const path of files) assert(texts.includes(readFileSync(path, 'utf8').trim()), path + ' is available offline');
+  assert(await page.locator('.settings .body').evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.settings', { state: 'detached' });
   await press('挑对手');
   await page.waitForSelector('.begin', { state: 'attached' });
   await page.evaluate(() => document.querySelector('.begin').click());
   await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0);
   const actions = await play(page, { until: (did) => did.next && did.play });
-  console.log(actions);
+  console.log('Offline plays', actions.play);
   assert(actions.play && actions.next, 'play a hand without a network');
+  // The click marks the seat ready. The next deal runs on a later tick. Wait for a real
+  // decision, including returning tribute, before closing the page and comparing the cards.
+  const hand = async () => {
+    await page.waitForSelector('.playing button', { state: 'attached' });
+    return page.locator('.hand .card').evaluateAll((cards) => cards.map((c) => c.dataset.id).sort());
+  };
+  const dealt = await hand();
+  assert(dealt.length >= 26 && dealt.length <= 28);
+  assert.equal(new Set(dealt).size, dealt.length);
+  assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();
   await ready(page);
   await press('接着上回打');
-  await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 0);
+  assert.deepEqual(await hand(), dealt);
+  console.log('Restored all', dealt.length, 'cards of the next hand');
   assert.deepEqual(outside, []);
   done('one file, an offline hand and a saved match');
 } finally {
