@@ -64,6 +64,8 @@ export interface Lan {
   send(guest: number, text: string): void;
   /** Ends the connection of one guest. */
   drop(guest: number): void;
+  /** The addresses have changed while the room is open. */
+  onlinks?: (links: string[]) => void;
   onguest: (guest: number, event: 'open' | 'text' | 'gone', text?: string) => void;
 }
 

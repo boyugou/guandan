@@ -1,0 +1,94 @@
+# Mac, iPad and iPhone
+
+A small Swift app around the web version. It adds what no web page can do: open a room on the local network, into which friends come with any browser. This page is for people who change it, and for the owner, who alone can publish it. It was modelled on the app of the sister project [diufang](https://github.com/boyugou/diufang).
+
+## Build it
+
+It takes a Mac, Node 22 or later and Xcode 26 or later. Open Xcode once and install the iOS runtime. No account is needed.
+
+| Command | What comes out without an account | With one |
+|---|---|---|
+| `npm run mac` | `apple/build/guandan-<version>-unsigned.dmg`, for this Mac only | `guandan-<version>.dmg`, signed, notarized and stapled |
+| `npm run mas` | `apple/build/sandbox/Guandan.app`, in the sandbox of the store, for this Mac only | `guandan-<version>.pkg` for App Store Connect |
+| `npm run ios` | `apple/build/simulator/Guandan.app`: drag it onto a simulator | `guandan-<version>.ipa` besides |
+| `npm run relay` | the room without an app, in Node, from `dist/` | |
+| `npm run icons` | all icons and the ground of the disk image, from `art/icon-1024.png` | |
+
+The first three build the web version before. `node scripts/apple.mjs mac --web <dir>` takes another folder instead. The version comes from `package.json`, the build number is the time. To work in Xcode, run one of them first, then open `apple/Guandan.xcodeproj`. Do not choose a team there: Xcode would write it into the project, which is public.
+
+## How it works
+
+| File | What is in it |
+|---|---|
+| `apple/App/Game.swift`, `bridge.js` | the page, what it can ask for, and its end of the line |
+| `apple/App/Lan.swift` | the room: the listener, its addresses, the guests |
+| `apple/App/Line.swift` | one connection: HTTP/1.1, and WebSocket (RFC 6455) after the upgrade |
+| `apple/App/Files.swift` | the web files, for the page at `guandan://localhost/` and for guests |
+| `apple/App/Store.swift` | keeps what the page writes under `guandan.…` in `localStorage`, in `kept.json` |
+| `apple/App/Mac.swift`, `Phone.swift` | window and menus; the screen of a phone or an iPad |
+| `apple/About/`, `apple/Guandan.xcconfig` | what the systems are told, the sandbox of the store, the id and the oldest systems |
+
+### What the page gets
+
+- `window.guandanLan`, as `Lan` in `src/table/protocol.ts` says. It is also how the page knows that it runs in the app. For each guest there is one `open` and one `gone`, also after `drop`. After `close()` nothing more is said. When the page loads anew, the room is closed.
+- `window.guandanApp.awake(on)`: while a game or a room runs. The screen stays on, and a Mac window that others cover goes on at full speed. Without it WebKit runs its timers once a second.
+- `window.guandanApp.share(text)`: the system's sheet for sending a link.
+- `--app-top`, a CSS variable on `<html>`: how far the title bar of the Mac window reaches into the page. On iPhone and iPad it is `0px`, and `env(safe-area-inset-…)` says the rest.
+
+Guests get the same files over plain HTTP. For a browser that is **not a secure context**: no `navigator.clipboard`, `crypto.subtle`, `crypto.randomUUID`, wake lock or service worker. `crypto.getRandomValues` and WebAssembly work.
+
+### The room
+
+- It takes port 8899, or the next that is free up to 8919, or any. Opened again, or after the background, it keeps the port it had.
+- Links: Wi-Fi (`en0`), then cables, then the personal hotspot (`bridge…`). Tunnels and cellular are left out. They are looked at every five seconds; `onlinks` tells of changes.
+- Only private IPv4 addresses are answered. Only files that were in the bundle when the app began can be asked for, by exact name.
+- A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
+- Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
+- The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
+- There is no Bonjour, so `NSBonjourServices` is not needed.
+
+`scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
+
+## What only the owner can do
+
+Without the variables below nothing leaves this Mac. The scripts read them from the environment, never print what they hold, and upload nothing but what Apple's notary checks.
+
+| Variable | What it holds | For |
+|---|---|---|
+| `APPLE_TEAM_ID` | the team | `ios`, `mas` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | a key for App Store Connect | `ios`, `mas`; `mac` without `NOTARY_PROFILE` |
+| `DEVELOPER_ID_IDENTITY` | the full name of the Developer ID Application certificate in the keychain | `mac` |
+| `NOTARY_PROFILE` | the name given to `xcrun notarytool store-credentials` | `mac` |
+
+Keep them in a file outside the repository and load it for one command:
+
+```bash
+(set -a; . <file>; npm run mac)
+```
+
+For the store: validate the `.ipa` and `.pkg` with `xcrun altool --validate-app`, upload them with `--upload-package`, and fill in the texts from `apple/store/zh.md` and `apple/store/review.md`.
+
+**Countries: all except mainland China and Vietnam**, where a game needs a licence from the authorities first. Whoever lives there can play the web version.
+
+### Screenshots
+
+Still to be written: `scripts/store.mjs`, for iPhone 6.9", iPad 13" and Mac. The app in a simulator can be given a scene through `kept.json`, as diufang does it.
+
+## What can never change
+
+Once a version is out: the id `com.boyugou.guandan`, the file `kept.json`, and the prefix `guandan.` of its entries.
+
+## What has been tried, and what has not
+
+On one Mac (Apple silicon, macOS 26.5), with a small page for trying instead of the game:
+
+- The Mac app in the store's sandbox, and an iPhone 17 Pro in the simulator (iOS 26.5): curl, Chrome, WebKit and a Node client as guests. About 60 attacks: paths out of the folder, foreign origins, DNS rebinding, every kind of broken frame, floods, messages that are too long, twelve guests and a thirteenth, 100 quick reconnects, 200 requests at once, connections that hang or trickle or never answer a ping.
+- The iPhone app for a minute in the background: the room went on at first, then was silent, and a second after the return the guest was back on the same port.
+- Two apps at once take two ports. Quitting with a guest connected and opening again gives the same port.
+
+Never tried:
+
+- **A real iPhone or iPad**, and so whether iOS asks about the local network when a room opens, a personal hotspot, and a lock of the screen during a game.
+- **A guest on another device.** All guests ran on the same Mac. The macOS firewall asks once about an app that is not signed.
+- Anything older than iOS 26.5 and macOS 26.5, and Intel Macs. The app is built for iOS 16.4 and macOS 13.3.
+- Signing, notarizing and uploading.

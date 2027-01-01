@@ -12,7 +12,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache/fonts"
 OUT = ROOT / "src/assets/fonts"
 SITE = ROOT / "site/fonts"
-BASE = "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserifsc/"
+BASE = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
+DISPLAY = ("HuangYou.ttf", "zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf")
+INDEX = ("Oswald.ttf", "oswald/Oswald%5Bwght%5D.ttf")
 LETTERS = string.ascii_letters + string.digits + string.punctuation + " ·—…、。，！？：；“”‘’（）《》×"
 
 
@@ -26,15 +28,16 @@ def fetch(name, url):
     return path
 
 
-def cut(weight, text, family, out, even=""):
-    font = TTFont(fetch("NotoSerifSC.ttf", BASE + "NotoSerifSC%5Bwght%5D.ttf"), recalcTimestamp=False)
+def cut(source, weight, text, family, out, even=""):
+    font = TTFont(fetch(source[0], BASE + source[1]), recalcTimestamp=False)
     have = font.getBestCmap()
     text = "".join(sorted({c for c in text if ord(c) in have}))
     options = subset.Options(layout_features=["kern"], name_IDs=[0, 1, 2, 4, 6, 13, 14], notdef_outline=True, hinting=False)
     s = subset.Subsetter(options)
     s.populate(text=text)
     s.subset(font)
-    font = instancer.instantiateVariableFont(font, {"wght": weight})
+    if weight:
+        font = instancer.instantiateVariableFont(font, {"wght": weight})
     for id, name in {1: family, 2: "Regular", 4: family, 6: family.replace(" ", "")}.items():
         font["name"].setName(name, id, 3, 1, 0x409)
     # Characters of one width each, drawn in the middle of it.
@@ -49,6 +52,14 @@ def cut(weight, text, family, out, even=""):
                 glyf[n].coordinates.translate((by, 0))
                 glyf[n].recalcBounds(glyf)
             hmtx[n] = (width, left + by)
+    # Of a covered card only the upper part is seen: with its tail below the line, a Q would look like a zero.
+    if even:
+        q, top = glyf[cmap[ord("Q")]], glyf[cmap[ord("J")]].yMax
+        s = top / (top - q.yMin)
+        q.coordinates.scale((1, s))
+        q.coordinates.translate((0, top * (1 - s)))
+        q.coordinates.toInt()
+        q.recalcBounds(glyf)
     font.flavor = "woff2"
     out.parent.mkdir(parents=True, exist_ok=True)
     font.save(out)
@@ -61,12 +72,12 @@ def used():
     return {c for f in files for c in f.read_text("utf-8") if ord(c) > 0xA0}
 
 
-text = cut(800, used() | set(LETTERS), "GD Display", OUT / "display.woff2")
+text = cut(DISPLAY, None, used() | set(LETTERS), "GD Display", OUT / "display.woff2")
 (OUT / "letters.txt").write_text(text + "\n", "utf-8")
-cut(900, "0123456789JQKA", "GD Index", OUT / "index.woff2", even="0123456789")
+cut(INDEX, 600, "0123456789JQKA", "GD Index", OUT / "index.woff2", even="0123456789")
 if (ROOT / "site/build.mjs").exists():
     headings = subprocess.run(["node", ROOT / "site/build.mjs", "--letters"], capture_output=True, text=True, check=True).stdout
-    text = cut(800, set(headings) | set(LETTERS), "GD Display", SITE / "display.woff2")
+    text = cut(DISPLAY, None, set(headings) | set(LETTERS), "GD Display", SITE / "display.woff2")
     (SITE / "letters.txt").write_text(text + "\n", "utf-8")
-fetch("NotoSerifSC-OFL.txt", BASE + "OFL.txt")
-(ROOT / "licenses/noto-serif-sc.txt").write_bytes((CACHE / "NotoSerifSC-OFL.txt").read_bytes())
+for name, folder in {"zcool-huangyou": "zcoolqingkehuangyou", "oswald": "oswald"}.items():
+    (ROOT / f"licenses/{name}.txt").write_bytes(fetch(f"{name}-OFL.txt", BASE + folder + "/OFL.txt").read_bytes())

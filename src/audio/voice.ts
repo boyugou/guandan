@@ -10,8 +10,8 @@ export function merit(v: { name: string; lang: string; localService: boolean }):
   if (/siri|xiaoxiao|yunxi|tingting|ting-ting|婷婷|lili|yue|月/i.test(v.name)) m += 2;
   // the robots that Apple ships in every language
   if (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley/i.test(v.name)) m -= 6;
-  // A voice from the net answers late, and not at all without a connection.
-  if (v.localService) m += 4;
+  // Nothing that is said at the table leaves the device.
+  if (!v.localService) return -1;
   return m;
 }
 

@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => ({
   base: './',
   define: { __NET_SIZE__: statSync(new URL('src/nets/brain.bin', import.meta.url)).size },
   plugins: [mode === 'single' ? single() : web()],
+  // The disk image in apple/build links to /Applications, which a watcher would follow.
+  server: { watch: { ignored: ['**/apple/**', '**/engine/**', '**/art/**', '**/site/**', '**/dist/**', '**/.cache/**'] } },
   // scripts/budget.mjs minds the size.
   build: { target: ['safari16.4', 'chrome90', 'firefox102'], chunkSizeWarningLimit: Infinity },
   worker: { format: 'iife' },

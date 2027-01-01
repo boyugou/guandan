@@ -735,6 +735,7 @@ impl Game {
     /// How many cards player `p` has left, as far as the others are told.
     pub fn reported(&self, p: u8) -> Option<u8> {
         let n = hand_count(&self.hands[p as usize]) as u8;
-        (n <= self.rules.report).then_some(n)
+        // Before giving a card back one holds 28.
+        (n <= self.rules.report || self.rules.report >= 27).then_some(n)
     }
 }

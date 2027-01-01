@@ -64,6 +64,9 @@ export interface Look {
   tribute: { from: Seat; to: Seat; card: Card; back: boolean }[];
   /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. */
   out: number[];
+  /** Only for the one to move: whether there is anything to play, and which cards may be given back. */
+  can?: boolean;
+  give?: Card[];
   /** Only once the round is over. */
   result?: Result;
   rest?: Card[][];

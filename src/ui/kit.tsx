@@ -1,0 +1,88 @@
+import type { ComponentChildren, ComponentProps } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+import { play } from '../audio';
+import type { Sitter } from '../table/protocol';
+import { CRACKS, EGGS, GOLD } from './place';
+import { LEVELS } from './words';
+
+export function Button({ kind = 'plain', class: more = '', onClick, children, ...rest }: { kind?: 'main' | 'plain' | 'quiet' | 'danger' } & ComponentProps<'button'>) {
+  return (
+    <button type="button" class={`button ${kind} ${more}`} onClick={(e) => (play('tap'), (onClick as ((e: unknown) => void) | undefined)?.(e))} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+export function Choice<T extends string | number | boolean>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div class="choice" role="radiogroup" aria-label={label}>
+      <span class="label">{label}</span>
+      <div class="options">
+        {options.map(([v, name]) => (
+          <button type="button" role="radio" aria-checked={v === value} disabled={disabled} class={v === value ? 'on' : ''} onClick={() => (play('tap'), onChange(v))}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const ICONS = {
+  gear: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.1v-2.6l-2.5-.5-.8-1.9 1.4-2.1-1.8-1.9-2.2 1.5-1.8-.8L12.7 2.4h-2.6L9.6 5l-1.9.8-2.1-1.5-1.9 1.9 1.5 2.1-.8 1.9-2.5.5v2.6l2.5.5.8 1.9-1.5 2.1 1.9 1.9 2.1-1.5 1.9.8.5 2.6h2.6l.6-2.6 1.8-.8 2.2 1.5 1.8-1.9-1.4-2.1.8-1.9Z',
+  talk: 'M4 4h16v12H11l-5 4v-4H4Z',
+  back: 'M15 4 7 12l8 8',
+  close: 'M5 5l14 14M19 5 5 19',
+  robot: 'M12 3v3M6 7h12v11H6ZM9.5 11v2M14.5 11v2M3 11v4M21 11v4',
+  count: 'M5 20V9M12 20V4M19 20v-7',
+  past: 'M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4.4l3 2',
+  sort: 'M5 5v14M5 19l-2.5-3M5 19l2.5-3M11 6h10M11 12h7M11 18h4',
+  group: 'M4 7h9v12H4ZM8 4h9v12',
+  swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11',
+};
+export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill={name === 'gear' ? 'currentColor' : 'none'} fill-rule="evenodd" stroke={name === 'gear' ? 'none' : 'currentColor'} stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d={ICONS[name]} />
+  </svg>
+);
+export const IconButton = ({ name, label, on, ...rest }: { name: keyof typeof ICONS; label: string; on?: boolean } & ComponentProps<'button'>) => (
+  <button type="button" class={`icon-button ${on ? 'on' : ''}`} aria-label={label} title={label} aria-pressed={on} {...rest}>
+    <Icon name={name} />
+  </button>
+);
+
+export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }) => (
+  <span class={`egg ${who.kind} ${who.kind === 'person' && !who.here ? 'away' : ''}`} aria-hidden="true">
+    <img src={mood === 'gold' ? GOLD : EGGS[who.face % 8]} alt="" draggable={false} />
+    {mood === 'cracked' && <img src={CRACKS} alt="" draggable={false} />}
+  </span>
+);
+export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? '掉线了' : s.auto ? '托管' : null);
+
+/** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
+export function Sheet({ title, onClose, children, class: more = '' }: { title: string; onClose: () => void; children: ComponentChildren; class?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      onClose();
+    };
+    addEventListener('keydown', key, true);
+    return () => {
+      removeEventListener('keydown', key, true);
+      before?.focus?.();
+    };
+  }, []);
+  return (
+    <div class="shade" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div class={`sheet ${more}`} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
+        <header><h2>{title}</h2><IconButton name="close" label="关闭" onClick={onClose} /></header>
+        <div class="body">{children}</div>
+      </div>
+    </div>
+  );
+}

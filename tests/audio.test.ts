@@ -42,12 +42,12 @@ describe('callOf', () => {
 
 it('prefers a good Mandarin voice on the device', () => {
   const v = (name: string, lang = 'zh-CN', localService = true) => ({ name, lang, localService });
-  const order = [v('Lili (Premium)'), v('Tingting (Enhanced)'), v('Tingting'), v('Google 普通话', 'zh-CN', false), v('Eddy', 'zh-CN')].map(merit);
+  const order = [v('Lili (Premium)'), v('Tingting (Enhanced)'), v('Tingting'), v('Eddy', 'zh-CN')].map(merit);
   expect(order.every((m) => m > 0)).toBe(true);
   expect(order[0]).toBeGreaterThan(order[1]);
   expect(order[1]).toBeGreaterThan(order[2]);
-  expect(order[2]).toBeGreaterThan(Math.max(order[3], order[4]));
-  for (const no of [v('Samantha', 'en-US'), v('Sinji', 'zh-HK'), v('Meijia', 'zh_TW'), v('Google 粤語', 'zh-HK', false)]) expect(merit(no)).toBe(-1);
+  expect(order[2]).toBeGreaterThan(order[3]);
+  for (const no of [v('Samantha', 'en-US'), v('Sinji', 'zh-HK'), v('Meijia', 'zh_TW'), v('Google 粤語', 'zh-HK', false), v('Google 普通话', 'zh-CN', false)]) expect(merit(no)).toBe(-1);
 });
 
 it('plays phrases that fit the strings and come to rest', () => {

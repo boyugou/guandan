@@ -1,0 +1,158 @@
+// What the player has chosen, the match that goes on, and where on the screen we are.
+
+import { effect, signal } from '@preact/signals';
+import { Engine, Phase, RULES, type Seat } from '../engine/engine';
+import { rules } from '../load';
+import { Door, far, near, type Link, type Me } from '../net/link';
+import type { Level, Settings } from '../table/protocol';
+import type { PlaceId } from './place';
+import { Table, type Saved } from '../table/table';
+import { Robots } from '../table/thinker';
+
+export interface Prefs {
+  name: string;
+  face: number;
+  sound: number;
+  music: boolean;
+  /** What is said aloud: nothing, how many cards are left, every move as well. */
+  voice: 0 | 1 | 2;
+  arrange: 'rank' | 'type';
+  counter: boolean;
+  /** Passes by itself where nothing can be played. */
+  skip: boolean;
+  big: boolean;
+  place: PlaceId;
+}
+export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
+
+const get = <T,>(key: string): T | null => {
+  try {
+    return JSON.parse(localStorage.getItem(`guandan.${key}`) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+const put = (key: string, value: unknown) => {
+  try {
+    if (value === null) localStorage.removeItem(`guandan.${key}`);
+    else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
+  } catch {
+    // no room, or not allowed: the game goes on without being kept
+  }
+};
+
+export const prefs = signal<Prefs>({
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, voice: 1, arrange: 'rank', counter: false, skip: false, big: false, place: 'yard' },
+  ...get<Partial<Prefs>>('prefs'),
+} as Prefs);
+effect(() => put('prefs', prefs.value));
+export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ...p });
+
+const SETUP: Setup = { settings: { rules: RULES, clock: 0 }, levels: [3, 3, 3, 3] };
+const kept = get<Setup>('setup');
+export const setup = signal<Setup>(kept ? { levels: kept.levels ?? SETUP.levels, settings: { clock: kept.settings?.clock ?? 0, rules: { ...RULES, ...kept.settings?.rules } } } : SETUP);
+effect(() => put('setup', setup.value));
+
+/** Who this device is, for every table: with it a player finds their seat again. */
+const key = (() => {
+  const old = get<string>('key');
+  if (typeof old === 'string' && /^[\w-]{16,64}$/.test(old)) return old;
+  const made = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  put('key', made);
+  return made;
+})();
+export const me = (): Me => ({ key, name: prefs.value.name || '我', face: prefs.value.face });
+
+// ---- the engine ----
+
+export let engine: Engine;
+let robots: Robots;
+export async function start() {
+  engine = await Engine.start(await rules());
+  robots = new Robots(engine);
+}
+/** Lets the robots come while the player still looks around. */
+export const callRobots = () => void robots.call();
+
+// ---- where we are ----
+
+/** At home, at a table of one's own, or at somebody else's. */
+export interface Session { link: Link; table: Table | null; door: Door | null }
+export const session = signal<Session | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'about' | null>(null);
+export const saved = signal<Saved | null>(get<Saved>('table'));
+effect(() => put('table', saved.value));
+
+export const canHost = () => !!window.guandanLan;
+
+/** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
+export const invited = () => !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
+
+function sitDown(table: Table, door: Door | null = null) {
+  // A robot seat keeps its level, rules are kept for the next time.
+  table.onroom = () => {
+    const s = table.saved();
+    setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
+  };
+  table.onsave = (s) => {
+    // a match that is over, or not begun, is nothing to come back to
+    saved.value = s.game && table.game && table.game.look(0).phase !== Phase.MatchOver ? s : null;
+  };
+  session.value = { link: near(table, me()), table, door };
+}
+
+export function sitAlone(begin: boolean) {
+  callRobots();
+  const table = new Table(engine, robots, setup.value.settings, setup.value.levels);
+  sitDown(table);
+  if (begin) table.begin();
+}
+export function goOn() {
+  callRobots();
+  const table = saved.value && Table.restore(saved.value, engine, robots);
+  if (!table) {
+    saved.value = null;
+    return sitAlone(false);
+  }
+  // whoever held the table then holds it now
+  sitDown(table);
+}
+
+export async function openRoom() {
+  let s = session.value;
+  if (!s) {
+    sitAlone(false);
+    s = session.value!;
+  }
+  if (!s.table || s.door || !window.guandanLan) return;
+  const door = await Door.open(window.guandanLan, () => session.value?.table ?? null);
+  if (session.value?.table === s.table) session.value = { ...s, door };
+  else door.close();
+}
+export function closeRoom() {
+  const s = session.value;
+  if (!s?.door) return;
+  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat);
+  s.door.close();
+  session.value = { ...s, door: null };
+}
+
+export function join() {
+  const ws = new URL('ws', location.href.split('#')[0]);
+  ws.protocol = 'ws:';
+  session.value = { link: far(ws.href, me()), table: null, door: null };
+}
+
+export function leave() {
+  const s = session.value;
+  if (!s) return;
+  if (s.table) {
+    const gone = s.table.saved();
+    const there = s.table.game && s.table.game.look(0).phase !== Phase.MatchOver;
+    s.table.close();
+    s.door?.close();
+    saved.value = there ? gone : null;
+  } else s.link.ask({ do: 'bye' });
+  s.link.close();
+  session.value = null;
+}

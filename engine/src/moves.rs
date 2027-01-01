@@ -463,7 +463,12 @@ fn gen_sequences(info: &Info, kind: Kind, width: u8, mult: u8, out: &mut Vec<Mov
             pk.take(r, nat, &mut cards);
         }
         if kind == Kind::Straight && need == 0 && !mix_suits(&info.sc, &info.sfm, &mut cards) {
-            continue;
+            // Only a wild card in the place of a natural one keeps it from being a straight flush.
+            if info.w == 0 {
+                continue;
+            }
+            cards.remove(0);
+            need = 1;
         }
         wilds(info.level, need, &mut cards);
         out.push(Move::new(kind, p, cards));

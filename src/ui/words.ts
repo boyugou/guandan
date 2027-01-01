@@ -1,0 +1,35 @@
+import { Kind, type Move, type Seat } from '../engine/engine';
+import type { Level } from '../table/protocol';
+
+export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+export const LEVELS: Record<Level, string> = { 1: '新手', 2: '熟手', 3: '高手', 4: '大师' };
+export const PLACES = ['头游', '二游', '三游', '末游'];
+
+const NAMES: Record<Kind, string> = {
+  [Kind.Pass]: '不出', [Kind.Single]: '单张', [Kind.Pair]: '对子', [Kind.Triple]: '三张', [Kind.FullHouse]: '三带二', [Kind.Straight]: '顺子',
+  [Kind.Tube]: '三连对', [Kind.Plate]: '钢板', [Kind.Bomb]: '炸弹', [Kind.StraightFlush]: '同花顺', [Kind.JokerBomb]: '四大天王', [Kind.Tribute]: '还贡',
+};
+const DIGITS = ['', '', '', '', '四', '五', '六', '七', '八', '九', '十'];
+
+export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? `${DIGITS[m.cards.length]}张炸` : NAMES[m.kind]);
+
+/** With its rank, to choose between two readings of the same cards. */
+export function fullName(m: Move, level: number): string {
+  const at = (p: number) => RANKS[(p + 12) % 13];
+  const width = m.kind === Kind.Tube ? 3 : m.kind === Kind.Plate ? 2 : 5;
+  switch (m.kind) {
+    case Kind.Straight: case Kind.Tube: case Kind.Plate: case Kind.StraightFlush:
+      return `${NAMES[m.kind]} ${at(m.key)} 到 ${at(m.key + width - 1)}`;
+    case Kind.FullHouse: case Kind.Bomb: case Kind.Triple: case Kind.Pair: case Kind.Single:
+      return `${nameOf(m)} ${m.key === 13 ? RANKS[level] : m.key > 13 ? ['小王', '大王'][m.key - 14] : RANKS[m.key]}`;
+    default: return nameOf(m);
+  }
+}
+export const isBomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
+
+export const PHRASES = ['你好，打一局', '快点呀，茶都凉了', '这牌打得漂亮', '你先走，我来挡', '这把靠你了', '别拆我的台呀', '手气真好', '哎呀，出错了', '等我一下', '炸得好', '再来一局', '承让承让'];
+export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '🥚'];
+
+export const team = (s: number) => (s & 1) as 0 | 1;
+/** Where a seat is seen from another one: 0 oneself at the bottom, then to the right, as the turn goes. */
+export const around = (seat: number, me: number) => ((seat - me + 4) % 4) as Seat;

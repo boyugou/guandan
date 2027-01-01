@@ -99,6 +99,13 @@ pub fn view(g: &Game, me: u8) -> String {
     // what is still out, for whoever wants to be helped with counting: everybody can work it out
     let out = crate::features::unseen(g, me);
     let _ = write!(s, r#","out":{}"#, list(0..15usize, |r| if r < 13 { (0..4).map(|k| out[r * 4 + k]).sum::<u8>() } else { out[39 + r] }.to_string()));
+    if g.current == me && !over {
+        let all = g.legal_moves();
+        let _ = write!(s, r#","can":{}"#, all.iter().any(|m| !m.is_pass()));
+        if g.phase == Phase::Return {
+            let _ = write!(s, r#","give":{}"#, list(&all, |m| m.cards[0].to_string()));
+        }
+    }
     if let Some(r) = g.last_result.as_ref().filter(|_| over) {
         let _ = write!(
             s,
@@ -242,7 +249,7 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
         return 0;
     }
     let level = LEVELS[level.clamp(1, 4) - 1];
-    let i = choose(d.net.as_ref(), g, level, Effort { threads: 1, budget }, seed as u64);
+    let i = choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64);
     let b = mv(&all[i]).into_bytes();
     d.say(b)
 }

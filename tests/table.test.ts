@@ -1,0 +1,212 @@
+import { afterEach, expect, test } from 'vitest';
+import { Phase, RULES, type Look } from '../src/engine/engine';
+import { parseAsk } from '../src/table/parse';
+import type { Settings } from '../src/table/protocol';
+import { cleanName, Table, type Saved } from '../src/table/table';
+import { engine, FAST, Guest, quick, until } from './kit';
+
+const SETTINGS: Settings = { rules: RULES, clock: 0 };
+let table: Table;
+const open = (settings = SETTINGS, pace = FAST) => (table = new Table(engine, quick, settings, [1, 1, 1, 1], pace));
+afterEach(() => table?.close());
+
+/** Plays the first legal move at each turn, and says ready after each round. */
+function plays(g: Guest) {
+  let done = -1;
+  g.on = () => {
+    const { look, me, turn, ready } = g.scene;
+    if (!look || me === null) return;
+    if (look.phase === Phase.RoundOver && !ready.includes(me)) return g.say({ do: 'ready' });
+    if (look.phase > Phase.Play || look.current !== me || done === turn) return;
+    done = turn;
+    const m = table.game?.legal();
+    if (!m) return;
+    g.say({ do: 'play', turn, move: m[Math.min(1, m.length - 1)] });
+  };
+  g.on(g);
+}
+
+for (const people of [1, 2, 3, 4]) {
+  test(`${people} people and ${4 - people} robots play a whole match`, async () => {
+    open();
+    const guests = Array.from({ length: people }, (_, i) => new Guest(table, `人${i}`, i === 0));
+    expect(guests.map((g) => g.scene.me)).toEqual([0, 2, 1, 3].slice(0, people));
+    table.begin();
+    guests.forEach(plays);
+    await until(() => guests[0].scene.look?.phase === Phase.MatchOver, 60_000);
+    for (const g of guests) {
+      expect(g.no).toEqual([]);
+      expect(g.scene.look!.winner).toBe(guests[0].scene.look!.winner);
+      expect(g.scene.look!.result!.over).toBe(true);
+    }
+    expect(guests[0].scene.look!.round).toBeGreaterThan(3);
+  }, 90_000);
+}
+
+test('no scene ever holds what its seat may not know', async () => {
+  open();
+  const guests = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  table.begin();
+  guests.forEach(plays);
+  let looked = 0;
+  for (const g of guests) {
+    const on = g.on;
+    g.on = () => {
+      const { look, me } = g.scene;
+      if (look && look.phase <= Phase.Play && look.current === me && table.game!.look(me).current === me) {
+        // The hands of the others dealt anew: if the scene is the same, it says nothing about them.
+        const other = engine.load(table.game!.blind(looked))!;
+        const mine = table.game!.look(me);
+        expect(other.look(me)).toEqual(mine);
+        for (const s of [0, 1, 2, 3]) {
+          const n = look.left[s];
+          expect(s === me || n === null || n <= 6).toBe(true);
+        }
+        expect(look.rest).toBeUndefined();
+        other.close();
+        looked++;
+      }
+      on(g);
+    };
+  }
+  await until(() => looked > 400, 30_000);
+  expect(guests[0].scene.look!.hand).not.toEqual(guests[1].scene.look!.hand);
+}, 40_000);
+
+test('seats can be changed before the match and between two rounds only', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  b.say({ do: 'sit', seat: 1 });
+  expect([a.scene.me, b.scene.me]).toEqual([0, 1]);
+  b.say({ do: 'sit', seat: 0 });
+  expect(b.scene.me).toBe(1);
+  table.swap(0, 3);
+  expect([a.scene.me, b.scene.me]).toEqual([3, 1]);
+  table.begin();
+  b.say({ do: 'sit', seat: 2 });
+  table.swap(0, 3);
+  expect([a.scene.me, b.scene.me]).toEqual([3, 1]);
+  plays(a);
+  plays(b);
+  a.on = ((on) => (g: Guest) => void (g.scene.look?.phase === Phase.RoundOver || on(g)))(a.on);
+  await until(() => a.scene.look!.phase >= Phase.RoundOver);
+  b.say({ do: 'sit', seat: 0 });
+  expect(b.scene.me).toBe(0);
+});
+
+test('a robot plays for whoever is cut off, until they are back in the same seat', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  plays(a);
+  plays(b);
+  await until(() => a.scene.turn > 10);
+  b.on = () => {};
+  b.say(null);
+  const { turn } = a.scene;
+  expect(a.scene.seats[2]).toMatchObject({ kind: 'person', name: '乙', here: false });
+  await until(() => a.scene.turn > turn + 12);
+  const again = new Guest(table, '乙', false, b.key);
+  expect(again.scene.me).toBe(2);
+  expect(again.scene.look!.me).toBe(2);
+  expect(a.scene.seats[2]).toMatchObject({ here: true });
+  // the old line says nothing any more
+  const before = a.scene.turn;
+  b.say({ do: 'bye' });
+  expect(a.scene.seats[2].kind).toBe('person');
+  plays(again);
+  await until(() => a.scene.turn > before + 20);
+});
+
+test('whoever leaves a match is replaced, and somebody new can take a seat', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  plays(a);
+  b.say({ do: 'bye' });
+  expect(a.scene.seats[2].kind).toBe('robot');
+  const c = new Guest(table, '丙');
+  expect(c.scene.me).toBe(2);
+  table.dismiss(2);
+  expect(c.no).toEqual(['closed']);
+  expect(a.scene.seats[2].kind).toBe('robot');
+  table.dismiss(0);
+  expect(a.scene.seats[0].kind).toBe('person');
+});
+
+test('a fifth person, another version and a stolen key are turned away', () => {
+  open();
+  const four = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  expect(new Guest(table, '戊').no).toEqual(['full']);
+  const heard: unknown[] = [];
+  table.enter((t) => heard.push(t))({ do: 'hello', v: 2 as 1, key: 'x'.repeat(16), name: '', face: 0 });
+  expect(heard).toEqual([{ at: 'no', why: 'version' }]);
+  const thief = new Guest(table, '贼', false, four[0].key);
+  expect(thief.scene).toBeUndefined();
+  expect(four[0].no).toEqual([]);
+});
+
+test('moves out of turn, twice, or against the rules change nothing', async () => {
+  open({ rules: RULES, clock: 0 }, { ...FAST, robot: 20 });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  await until(() => a.scene.look!.current === 0);
+  const { turn } = a.scene;
+  const hand = a.scene.look!.hand;
+  a.say({ do: 'play', turn: turn - 1, move: table.game!.legal()[0] });
+  a.say({ do: 'play', turn, move: { kind: 1, key: 15, cards: [hand[0], hand[1]] } });
+  a.say({ do: 'play', turn, move: { kind: 8, key: 3, cards: [1, 1, 1, 1] } });
+  expect(a.no).toEqual(['turn', 'move', 'move']);
+  expect(a.scene.turn).toBe(turn);
+  const m = table.game!.legal();
+  a.say({ do: 'play', turn, move: m.at(-1)! });
+  a.say({ do: 'play', turn, move: m.at(-1)! });
+  expect(a.no).toHaveLength(4);
+  expect(a.scene.turn).toBe(turn + 1);
+});
+
+test('with a clock a robot helps out, and after the second time it stays', async () => {
+  open({ rules: RULES, clock: 0.02 as 15 });
+  const a = new Guest(table, '甲', true);
+  table.begin();
+  await until(() => a.scene.seats[0].kind === 'person' && a.scene.seats[0].auto);
+  await until(() => a.scene.look!.phase >= Phase.RoundOver);
+  a.say({ do: 'auto', on: false });
+  a.say({ do: 'ready' });
+  await until(() => a.scene.look!.round === 2);
+});
+
+test('a match that was put away goes on', async () => {
+  open();
+  let saved: Saved | null = null;
+  const a = new Guest(table, '甲', true);
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.begin();
+  plays(a);
+  await until(() => a.scene.turn > 30);
+  a.on = () => {};
+  const look: Look = a.scene.look!;
+  const last = saved!;
+  table.close();
+  table = Table.restore(last, engine, quick, FAST)!;
+  const b = new Guest(table, '甲', true);
+  expect(b.scene.look!.log.length).toBeGreaterThanOrEqual(look.log.length);
+  expect(b.scene.look!.level).toBe(look.level);
+  plays(b);
+  await until(() => b.scene.look!.round > look.round);
+  expect(Table.restore({ ...last, game: 'AAAA' }, engine, quick)).toBeNull();
+  expect(Table.restore({} as Saved, engine, quick)).toBeNull();
+});
+
+test('only what is exactly right gets through the door', () => {
+  const key = 'k'.repeat(20);
+  expect(parseAsk(JSON.stringify({ do: 'hello', v: 1, key, name: 'x', face: 3, host: true }))).toEqual({ do: 'hello', v: 1, key, name: 'x', face: 3 });
+  expect(parseAsk('{"do":"play","turn":3,"move":{"kind":1,"key":2,"cards":[4],"x":1}}')).toEqual({ do: 'play', turn: 3, move: { kind: 1, key: 2, cards: [4] } });
+  for (const bad of [
+    '', 'null', '[]', '1', '{"do":"begin"}', '{"do":"sit","seat":4}', '{"do":"sit","seat":"0"}', '{"do":"say","what":-1}', '{"do":"play","turn":1}',
+    '{"do":"play","turn":1,"move":{"kind":1,"key":2,"cards":[54]}}', '{"do":"play","turn":1,"move":{"kind":99,"key":2,"cards":[]}}',
+    '{"do":"play","turn":1,"move":{"kind":1,"key":2,"cards":{"length":1,"0":1}}}', '{"do":"hello","v":1,"key":"short","name":"","face":0}', `{"do":"say","what":1,"x":"${'y'.repeat(3000)}"}`,
+  ]) expect(parseAsk(bad), bad).toBeNull();
+  expect(cleanName('  小\u200b明<b>\n ')).toBe('小 明 b');
+  expect(cleanName('一二三四五六七八九十')).toBe('一二三四五六七八');
+});
