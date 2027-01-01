@@ -47,7 +47,7 @@ static class Play
             await Wait("document.querySelector('.begin')");
             await page.ExecuteScriptAsync("document.querySelector('.begin').click()");
             await Wait(Count + " === 27");
-            await Task.Delay(2000);
+            await Wait(Dealt);
             await Picture("hand");
             await Wait(@"(() => {
               const n = document.querySelectorAll('.hand .card').length;
@@ -63,6 +63,7 @@ static class Play
             await Reload();
             await Click("接着上回打");
             await Wait(Count + " === " + count);
+            await Wait(Dealt);
             await Picture("restored");
             Console.WriteLine("Dealt 27, played, restored {0} cards offline.", count);
             passed = true;
@@ -76,6 +77,12 @@ static class Play
     }
 
     const string Ready = "document.querySelector('.front,.home') && !document.querySelector('#veil:not(.gone)')";
+    const string Dealt = @"(() => {
+      const canvas = document.querySelector('canvas.world');
+      if (!canvas) return !!document.querySelector('.table');
+      const s = canvas.stage;
+      return s && !s.dealing && !s.busy && s.hand.size === document.querySelectorAll('.hand .card').length;
+    })()";
     const string Count = "document.querySelectorAll('.hand .card').length";
 
     static async Task Reload()

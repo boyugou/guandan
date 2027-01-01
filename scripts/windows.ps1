@@ -82,6 +82,7 @@ if ($TestZip) {
     $test = Join-Path ([IO.Path]::GetTempPath()) "Guandan 下载 $([guid]::NewGuid())"
     Expand-Archive $zip $test
     $app = Join-Path $test 'Guandan'
+    $original = $env:WEBVIEW2_USER_DATA_FOLDER
     $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $test 'Profile'
     try {
         $launch = Start-Process "$app/Guandan.exe" -PassThru
@@ -105,7 +106,7 @@ if ($TestZip) {
         & "$app/Play.exe" $build
         if ($LASTEXITCODE -ne 0) { throw 'Offline play check failed.' }
     } finally {
-        Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER -ErrorAction SilentlyContinue
+        $env:WEBVIEW2_USER_DATA_FOLDER = $original
         Remove-Item $test -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
