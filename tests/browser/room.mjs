@@ -132,7 +132,7 @@ async function play(people, stop = () => false) {
   await Promise.all(people.map(async (p) => {
     while (!halt && !(await over(p))) {
       if (Date.now() > end) throw new Error(`${p.name}: the round does not end`);
-      const what = await act(p.page);
+      const what = await act(p.page, { next: false });
       if (await stop()) halt = true;
       await pause(what ? 20 : 60);
     }
