@@ -1,0 +1,4 @@
+CFBundleName = "Guandan";
+CFBundleDisplayName = "Guandan";
+NSHumanReadableCopyright = "Open source, Apache License 2.0";
+NSLocalNetworkUsageDescription = "When you open a room, friends on the same Wi-Fi can sit down at this table. The game travels only between your devices.";

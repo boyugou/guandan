@@ -16,7 +16,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, Shell {
   func applicationDidFinishLaunching(_ note: Notification) {
     game.shell = self
     // The table reaches up to the edge of the window, and the three buttons lie on it.
-    window.title = "掼蛋"
+    window.title = say("掼蛋")
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
     window.appearance = NSAppearance(named: .darkAqua)
@@ -71,6 +71,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, Shell {
 
   // ---- the menu bar ----
 
+  /// The menu bar speaks the language that the game is set to, and until that is known the one of the system.
+  func speak() {
+    window.title = say("掼蛋")
+    menus()
+  }
+  private func say(_ text: String) -> String {
+    let chosen = game.store.language.flatMap { Bundle.main.path(forResource: $0 == "zh" ? "zh-Hans" : $0, ofType: "lproj") }.flatMap(Bundle.init(path:))
+    return (chosen ?? .main).localizedString(forKey: text, value: text, table: nil)
+  }
+
   /// What a Mac app cannot do without. The game has everything else on its pages.
   private func menus() {
     let item = { (title: String, action: String, key: String, mask: NSEvent.ModifierFlags) -> NSMenuItem in
@@ -85,26 +95,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, Shell {
       i.submenu!.items = items
       main.addItem(i)
     }
-    add("掼蛋", [
-      item("关于掼蛋", "orderFrontStandardAboutPanel:", "", []), .separator(),
-      item("隐藏掼蛋", "hide:", "h", .command),
-      item("隐藏其他", "hideOtherApplications:", "h", [.command, .option]),
-      item("全部显示", "unhideAllApplications:", "", []), .separator(),
-      item("退出掼蛋", "terminate:", "q", .command),
+    add(say("掼蛋"), [
+      item(say("关于掼蛋"), "orderFrontStandardAboutPanel:", "", []), .separator(),
+      item(say("隐藏掼蛋"), "hide:", "h", .command),
+      item(say("隐藏其他"), "hideOtherApplications:", "h", [.command, .option]),
+      item(say("全部显示"), "unhideAllApplications:", "", []), .separator(),
+      item(say("退出掼蛋"), "terminate:", "q", .command),
     ])
-    add("编辑", [
-      item("撤销", "undo:", "z", .command),
-      item("重做", "redo:", "z", [.command, .shift]), .separator(),
-      item("剪切", "cut:", "x", .command),
-      item("拷贝", "copy:", "c", .command),
-      item("粘贴", "paste:", "v", .command),
-      item("全选", "selectAll:", "a", .command),
+    add(say("编辑"), [
+      item(say("撤销"), "undo:", "z", .command),
+      item(say("重做"), "redo:", "z", [.command, .shift]), .separator(),
+      item(say("剪切"), "cut:", "x", .command),
+      item(say("拷贝"), "copy:", "c", .command),
+      item(say("粘贴"), "paste:", "v", .command),
+      item(say("全选"), "selectAll:", "a", .command),
     ])
-    add("窗口", [
-      item("最小化", "performMiniaturize:", "m", .command),
-      item("缩放", "performZoom:", "", []),
-      item("全屏幕", "toggleFullScreen:", "f", [.command, .control]), .separator(),
-      item("关闭", "performClose:", "w", .command),
+    add(say("窗口"), [
+      item(say("最小化"), "performMiniaturize:", "m", .command),
+      item(say("缩放"), "performZoom:", "", []),
+      item(say("全屏幕"), "toggleFullScreen:", "f", [.command, .control]), .separator(),
+      item(say("关闭"), "performClose:", "w", .command),
     ])
     NSApp.mainMenu = main
   }

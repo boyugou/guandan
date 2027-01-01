@@ -9,6 +9,11 @@ protocol Shell: AnyObject {
   func awake(_ on: Bool)
   func share(_ text: String, at: CGPoint)
   func open(_ url: URL)
+  /// The game speaks another language now.
+  func speak()
+}
+extension Shell {
+  func speak() {}
 }
 
 /// The page with the game in it, and all about it that is the same on a Mac, an iPad and an iPhone.
@@ -58,7 +63,10 @@ final class Game: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     let number = { (i: Int) in i < words.count ? (words[i] as? NSNumber)?.doubleValue ?? 0 : 0 }
     switch name {
     case "all": store.keep(words[1] as? [String: String] ?? [:])
-    case "set": store.set(text(1), to: words[2] as? String)
+    case "set":
+      let before = store.language
+      store.set(text(1), to: words[2] as? String)
+      if store.language != before { shell.speak() }
     case "painted": shell.cover(false)
     case "awake": shell.awake(number(1) != 0)
     case "share": shell.share(text(1), at: CGPoint(x: number(2), y: number(3)))
