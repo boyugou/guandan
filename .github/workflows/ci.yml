@@ -1,0 +1,39 @@
+# Checks every change. Publishes nothing.
+name: Checks
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  game:
+    name: Types, tests and both builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Checks the types first.
+      - run: npm run site
+      - run: npm run budget
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/dist
+          if-no-files-found: error
+
+  engine:
+    name: Rules engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm run test:engine
