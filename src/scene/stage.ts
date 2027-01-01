@@ -69,6 +69,8 @@ export interface Touches {
   flick(id: number): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
+  /** Of the cards that the finger goes over: those that it chooses. */
+  means(ids: number[]): number[];
   hold(id: DiscId): boolean;
   /** A finger rests on a card: which ones it takes up. */
   lift(id: number): number[];
@@ -139,6 +141,7 @@ export class Stage {
   private columns: Column[] = [];
   private chosen: ReadonlySet<number> = new Set();
   private swept = new Set<number>();
+  private meant = new Set<number>();
   /** The card under the finger, the pointer or the keys. */
   over: number | null = null;
   private menu: { cell: number; card: Card }[] = [];
@@ -161,7 +164,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
-    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '挑', false), talk: new Disc('talk', '聊', false) };
+    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
@@ -600,7 +603,7 @@ export class Stage {
         const a = -x * (stacked ? 0.004 : two ? 0.008 : 0.0135);
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
-        const up = y + (stacked ? (raised && on ? 0.85 : on ? 0.4 : 0) : (on ? (two ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0)) + (this.over === id || this.swept.has(id) ? (stacked ? 0.18 : 0.5) : 0);
+        const up = y + (stacked ? (raised && on ? 0.85 : on ? 0.4 : 0) : (on ? (two ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0)) + (this.over === id || this.meant.has(id) ? (stacked ? 0.18 : 0.5) : 0);
         if (card && i >= 0) {
           // under the finger, before all the others
           const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
@@ -1310,6 +1313,7 @@ export class Stage {
         const id = this.cardAt(x, y) ?? this.cardAt(x, Math.max(y, begin.y));
         this.swept.add(begin.id);
         if (id !== null) this.swept.add(id);
+        this.meant = new Set(begin.on ? this.touches.means?.([...this.swept]) ?? this.swept : this.swept);
       }
     }, o);
     const up = (e: PointerEvent) => {
@@ -1326,6 +1330,7 @@ export class Stage {
       begin = null;
       const swept = [...this.swept];
       this.swept.clear();
+      this.meant.clear();
       clearTimeout(rest);
       const c = this.carried;
       this.carried = null;
@@ -1358,7 +1363,9 @@ export class Stage {
     const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
-    const at = { eggs, spots, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    // left of what the partner plays, and beyond what the one at the left plays
+    const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
+    const at = { eggs, spots, free, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1379,6 +1386,8 @@ export class Stage {
 const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
 
 export interface Places {
+  /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
+  free: [number, number];
   eggs: { head: [number, number]; side: [number, number]; foot: [number, number] }[];
   spots: [number, number][];
   /** The upper edge of the hand. */

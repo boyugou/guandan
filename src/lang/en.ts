@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '挑|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
+  '出|木饼': 'PLAY', '过|木饼': 'PASS', '帮|木饼': 'HINT', '理|木饼': 'SORT', '组|木饼': 'GROUP', '拆|木饼': 'SPLIT', '聊|木饼': 'CHAT', '摆|木饼': 'WAYS', '开|木饼': 'DEAL', '续|木饼': 'NEXT', '再|木饼': 'AGAIN',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
