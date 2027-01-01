@@ -38,7 +38,7 @@ export function Invitation() {
             copied.value = true;
             setTimeout(() => (copied.value = false), 1500);
           } catch { /* it can still be read aloud */ }
-        }}>{link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}<small>{copied.value ? '复制好了' : '点一下复制'}</small></button>
+        }}><b>{link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}</b><small>{copied.value ? '复制好了' : '点一下复制'}</small></button>
         {links.length > 1 && <Button kind="quiet" onClick={() => at.value++}>扫了进不来？换个地址</Button>}
       </div>
     </div>
@@ -116,7 +116,7 @@ export function Room({ scene }: { scene: Scene }) {
             <div class={`seat at${at} ${team(seat) === team(me) ? 'ours' : 'theirs'} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `${spots.eggs[around(seat, me)].foot[0]}px`, top: `${spots.eggs[around(seat, me)].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person'} aria-label={`${s.name}，${team(seat) === team(me) ? '我们一队' : '对家一队'}，${table ? '换座位' : '坐这里'}`}>
                 <Avatar who={s} />
-                <span><b>{s.name}{seat === scene.me && '（你）'}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '机器人，点一下坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
+                <span><b>{seat !== scene.me ? s.name : /^(我|房主|牌友)$/.test(s.name) ? '你' : `${s.name}（你）`}</b><small>{moving.value !== null ? (moving.value === seat ? '换到哪里？' : '换到这里') : s.kind === 'robot' ? (table ? '机器人' : '坐这里') : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? '你的队友' : '对手')}</small></span>
               </button>
               {spots && s.kind === 'robot' && table && (
                 <button type="button" class="skill" aria-label={`${s.name}的本事：${LEVELS[s.level]}，点一下换`} onClick={() => (play('tap'), table.robot(seat, ((s.level % 4) + 1) as Level))}>
@@ -129,7 +129,7 @@ export function Room({ scene }: { scene: Scene }) {
                 </div>
               )}
               {s.kind === 'robot' && !table && <span class="level">{LEVELS[s.level]}</span>}
-              {s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>请他离开</Button>}
+              {s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>请离座</Button>}
             </div>
           );
         })}
@@ -151,7 +151,7 @@ export function Room({ scene }: { scene: Scene }) {
           </div>
         ) : table ? (
           <p class="offer">点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。</p>
-        ) : <p class="offer">人到齐了，由开房间的人开始。空着的位子由机器人打。</p>}
+        ) : <p class="offer">等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。</p>}
         <button type="button" class="gist" onClick={() => (rules.value = true)}><Icon name="book" /><span>{gist(scene.settings)}</span></button>
         {table && !spots && <Button kind="main" class="begin" onClick={() => table.begin()}>{people > 1 ? `${people} 个人，开打` : '开打'}</Button>}
         {table && spots && (

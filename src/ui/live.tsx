@@ -184,7 +184,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
             {(i > 0 || over) && (
               <span class="tag" style={{ left: `${fx}px`, top: i === 2 ? `${fy}px` : `max(${fy}px, calc(${i === 1 && prefs.value.counter && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
-                <b>{who.name}</b>
+                <b>{i ? who.name : '你'}</b>
                 {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>张</small></em> : null}
                 {tag && <small>{tag}</small>}
                 {active && scene.left !== null && <i key={scene.turn} class="clock" style={{ animationDuration: `${scene.settings.clock}s`, animationDelay: `${scene.left / 1000 - scene.settings.clock}s` }} />}

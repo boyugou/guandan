@@ -318,7 +318,9 @@ export class Table {
     const seat = look.current;
     const { person, robot } = this.chairs[seat];
     const fresh = look.last === null && look.log.length > 0;
-    const wait = fresh ? this.pace.trick : 0;
+    const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
+    // the cards have to be dealt first, and a bomb gets its moment
+    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? 1.8 : bomb ? 0.9 : 0);
     if (!person || person.auto) return void this.robotMove(epoch, person ? 3 : robot, wait);
     if (!person.port) return after(this.pace.gone, () => this.robotMove(epoch, 3, 0));
     if (this.settings.clock) {
@@ -341,8 +343,13 @@ export class Table {
     } catch {
       move = game.legal()[0];
     }
+    // the game may have been closed while the robot was thinking
+    if (epoch !== this.epoch) return;
     const pass = move.kind === Kind.Pass;
-    const pause = wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5) - (Date.now() - began);
+    // when no person has cards any more, robots bring it to an end quickly
+    const { finished } = game.look(0);
+    const brisk = SEATS.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
+    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - (Date.now() - began);
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
@@ -362,7 +369,7 @@ export class Table {
     };
     const people = this.chairs.map(({ person }) => person && take(person.face));
     return this.chairs.map(({ robot, face: own, person }, i): Sitter => {
-      if (person) return { kind: 'person', name: person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
+      if (person) return { kind: 'person', name: person.host && person.name === '我' && this.people.size > 1 ? '房主' : person.name, face: people[i]!, here: !!person.port, host: person.host, auto: person.auto };
       const face = take(own);
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
