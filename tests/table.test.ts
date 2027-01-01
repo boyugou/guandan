@@ -141,6 +141,28 @@ test('whoever leaves a match is replaced, and somebody new can take a seat', asy
   expect(a.scene.seats[0].kind).toBe('person');
 });
 
+test('who is ready stays ready when people change seats between two rounds', async () => {
+  open();
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  for (const g of [a, b]) g.say({ do: 'auto', on: true });
+  await until(() => a.scene.look!.phase === Phase.RoundOver);
+  for (const g of [a, b]) g.say({ do: 'auto', on: false });
+  b.say({ do: 'ready' });
+  table.swap(0, 1);
+  table.swap(2, 3);
+  expect([a.scene.me, b.scene.me]).toEqual([1, 3]);
+  expect(a.scene.ready).toEqual([3]);
+  // somebody new on the chair of who was ready has not said anything
+  b.say({ do: 'bye' });
+  const c = new Guest(table, '丙');
+  c.say({ do: 'sit', seat: 3 });
+  expect(a.scene.ready).toEqual([]);
+  c.say({ do: 'ready' });
+  a.say({ do: 'ready' });
+  await until(() => a.scene.look!.round === 2);
+});
+
 test('a fifth person, another version and a stolen key are turned away', () => {
   open();
   const four = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));

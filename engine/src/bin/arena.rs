@@ -88,10 +88,10 @@ fn round(seed: u64, rules: &Rules, who: [(Player, &FastNet); 2], times: &mut Vec
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let net = guandan_engine::net::load(&std::fs::read(&a[0]).unwrap()).unwrap();
+    let net = guandan_engine::net::load(std::fs::read(&a[0]).unwrap()).unwrap();
     let deals: usize = a.get(3).map_or(2000, |s| s.parse().unwrap());
     let budget: f64 = a.get(4).map_or(f64::INFINITY, |s| s.parse().unwrap());
-    let other = std::env::var("OTHER").ok().map(|f| guandan_engine::net::load(&std::fs::read(f).unwrap()).unwrap());
+    let other = std::env::var("OTHER").ok().map(|f| guandan_engine::net::load(std::fs::read(f).unwrap()).unwrap());
     let (x, y) = ((player(&a[1], budget), &net), (player(&a[2], budget), other.as_ref().unwrap_or(&net)));
     let seed: u64 = a.get(5).map_or(1, |s| s.parse().unwrap());
     let rules = std::env::var("RULES").map_or(Rules::default(), |s| Rules::from_bytes(&s.split(',').map(|x| x.parse().unwrap()).collect::<Vec<u8>>()).expect("rules"));

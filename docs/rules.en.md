@@ -101,14 +101,14 @@ Who leads the first round is drawn at random. In tournaments a card is turned fo
 
 **[Option]** From how many cards on the others can see how many you hold: 6 or fewer* / 10 or fewer / always. 〔1〕〔2〕〔3〕 have 10, 〔4〕 knows of places with 6. The game shows and announces it by itself.
 
-## 11. Looking up played cards
+## 11. Looking back at played cards
 
-**[Option]** While a round is played, which cards of earlier plays can be looked up: all* / the last trick / none. Once the round is over all hands lie open and it can be gone through from beginning to end, whatever was chosen.
+**[Option]** Whether cards played by others can still be looked at during a round: all of them, at any time* / only the last trick / none. Once a round is over all four hands lie open and the whole round can be looked through, whatever was chosen here.
 
-- In tournaments played cards are turned over and nobody may look at them again without the referee. 〔1〕〔2〕〔5〕
-- We allow it by default: on a phone one is easily called away or misses a quick play, and that should not decide a game among friends. Everything that can be looked up was seen by all; none of it is in anybody’s hand.
-- “The last trick” shows the trick being played and the one before. “None” shows the trick being played. Neither has the card counter, and the cards paid as tribute are gone once the first card is played.
-- The device that deals does not send what may not be looked up. Robots are not affected: how much they remember depends on their level alone.
+- In tournaments cards are turned over once played, and nobody may look at them again; for that one calls the referee. 〔1〕〔2〕〔5〕
+- Our standard for everyday play lets you look. On a phone it is easy to miss something, a call comes in or somebody plays fast, and missing it should not count as playing badly. At a real table somebody would also answer when you ask what was just played. All you can see is what everyone has seen; no card in anybody’s hand is among them.
+- With “only the last trick” you see the trick being played and the one before it, with “none” only the trick being played. In both cases there is no card counter, and the cards of the tribute can no longer be seen once the first play is made.
+- The device that deals sees to it: what may not be seen is never sent. Robots are not affected; how much they remember depends only on their level.
 
 ## 12. Length of a match
 

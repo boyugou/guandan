@@ -232,7 +232,7 @@ pub extern "C" fn gd_sort(level: u8) -> usize {
 pub extern "C" fn gd_learn() -> u32 {
     let mut d = desk();
     let b = std::mem::take(&mut d.buffer);
-    d.net = crate::net::load(&b).ok();
+    d.net = crate::net::load(b).ok();
     d.net.is_some() as u32
 }
 /// The move a player of `level` (1 to 7) makes, as JSON.

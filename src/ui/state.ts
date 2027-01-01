@@ -21,7 +21,8 @@ export interface Prefs {
   /** What one's own egg wears, where it is not one of the eight; `face` is its voice then. */
   look?: string;
   sound: number;
-  music: boolean;
+  /** How loud the background music is, 0 for none. */
+  music: number;
   /** What is heard of the place. */
   air: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
@@ -65,9 +66,11 @@ const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: false, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', rising: false, careful: false, four: false, counter: false, skip: false, big: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
+// once it could only be on or off
+if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), music: prefs.peek().music ? 0.8 : 0 };
 {
   const { face, look } = prefs.peek();
   prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
