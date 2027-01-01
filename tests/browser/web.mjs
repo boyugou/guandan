@@ -370,9 +370,14 @@ const T = {
     await until(async () => (await scene(r.host)) === undefined || (await r.host.page.evaluate(() => !document.body.innerText.includes('小丁'))), 'gone', 15_000);
     say(true, 'who closes the page is gone within seconds');
     const c = await r.join('老魏');
+    await press(c, '坐在一起');
+    await c.page.waitForSelector('.together');
     await press(r.host, '关掉房间');
     await sees(c, '房间关了', 10_000);
     say(true, 'when the room closes the guests are told');
+    await press(c, '知道了');
+    await until(() => c.page.evaluate(() => !!document.querySelector('.home, .front') && !document.querySelector('.shade')), 'the front page after that');
+    say(true, 'and get back to the front page, whatever was open');
     r.people.splice(1, 1);
     await b.context.close();
     return r;

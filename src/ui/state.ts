@@ -291,5 +291,7 @@ export function leave() {
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   tab.set(null);
+  // what was open may be about the people who were here
+  sheet.value = null;
   session.value = null;
 }
