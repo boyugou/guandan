@@ -9,7 +9,7 @@ import { played } from '../table/settings';
 import { blast, bubbles, react } from './fx';
 import { chosen, chosenCards, clear, choose, columns, forget, group, Hand, measure, resort, take } from './hand';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
-import { RoomSheet } from './room';
+import { RoomSheet } from './invite';
 import { heard } from './said';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';

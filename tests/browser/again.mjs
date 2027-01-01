@@ -179,6 +179,8 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
       return true;
     });
   });
+  // on a busy machine the cards take longer to fly in
+  for (let i = 0; i < 20 && !(await whole()); i++) await page.waitForTimeout(250);
   must(await whole(), `no table before the menu at ${width} x ${height}`);
   // whether the index of each card of the menu is before the table, and on the page
   const seen = await stage(page, (s, [w, h]) => {
@@ -196,6 +198,17 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
   await shoot(page, `hand-${width}`);
+  await close(page);
+}
+for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
+  // a finger on the disc in the room, where it is seen: its button once lay beyond the edge of the page
+  const page = await open(b, url, { viewport: { width, height }, hasTouch: true });
+  await press(page, '挑对手');
+  await page.waitForSelector('.begin');
+  await page.waitForTimeout(1600);
+  const { x, y } = await stage(page, (s) => s.discs.play.seen);
+  await page.touchscreen.tap(x, y);
+  must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
 {

@@ -1,0 +1,19 @@
+/* The menu bar of the Mac app. The Chinese in Mac.swift is the key. */
+"掼蛋" = "Guandan";
+"关于掼蛋" = "About Guandan";
+"隐藏掼蛋" = "Hide Guandan";
+"隐藏其他" = "Hide Others";
+"全部显示" = "Show All";
+"退出掼蛋" = "Quit Guandan";
+"编辑" = "Edit";
+"撤销" = "Undo";
+"重做" = "Redo";
+"剪切" = "Cut";
+"拷贝" = "Copy";
+"粘贴" = "Paste";
+"全选" = "Select All";
+"窗口" = "Window";
+"最小化" = "Minimize";
+"缩放" = "Zoom";
+"全屏幕" = "Enter Full Screen";
+"关闭" = "Close";

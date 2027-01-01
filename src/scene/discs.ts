@@ -45,13 +45,30 @@ function grain(text: string, ink: string, wood: [string, string]): [THREE.Textur
     q.strokeStyle = q.fillStyle = style;
     q.lineWidth = line;
     q.beginPath();
-    q.arc(n / 2, n / 2, n * 0.365, 0, 7);
-    q.stroke();
+    if (text.length > 1) {
+      // a word goes right across, and the ring makes way for it
+      q.font = '100px "GD Display"';
+      const size = Math.min(0.47, 79 / q.measureText(text).width) * n;
+      const gap = Math.asin((size * 0.34 + n * 0.055) / (n * 0.365));
+      q.arc(n / 2, n / 2, n * 0.365, Math.PI + gap, -gap);
+      q.stroke();
+      q.beginPath();
+      q.arc(n / 2, n / 2, n * 0.365, gap, Math.PI - gap);
+      q.stroke();
+      q.font = `${size}px "GD Display"`;
+      q.lineWidth = line * 0.7;
+      q.lineJoin = 'round';
+    } else {
+      q.arc(n / 2, n / 2, n * 0.365, 0, 7);
+      q.stroke();
+      q.font = `${n * 0.5}px "GD Display"`;
+    }
     q.textAlign = 'center';
     q.textBaseline = 'alphabetic';
-    q.font = `${n * 0.5}px "GD Display"`;
     const m = q.measureText(text);
-    q.fillText(text, n / 2, n / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    const y = n / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    q.fillText(text, n / 2, y);
+    if (text.length > 1) q.strokeText(text, n / 2, y);
   }
   const map = new THREE.CanvasTexture(color);
   map.colorSpace = THREE.SRGBColorSpace;

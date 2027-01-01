@@ -15,7 +15,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh-Hans</string>
+	<string>en</string>
 	<key>CFBundleName</key>
 	<string>Guandan</string>
 	<key>CFBundleDisplayName</key>
@@ -29,11 +29,11 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>开源软件，Apache 许可证 2.0</string>
+	<string>Open source, Apache License 2.0</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>开房间时，让连着同一个 Wi-Fi 的朋友进到这张桌子来。牌局只在你们几台设备之间传。</string>
+	<string>When you open a room, friends on the same Wi-Fi can sit down at this table. The game travels only between your devices.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

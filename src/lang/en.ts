@@ -55,7 +55,7 @@ export const en: Words = {
 
   // ---- a round is over ----
   '过 A，我们赢了': 'Past the ace. We win!', '他们过了 A': 'They got past the ace', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
-  '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': 'First and second! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
+  '一共打了 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
   '我们三次没过 A，退回 {rank}': 'Three misses at the ace: we drop to {rank}', '他们三次没过 A，退回 {rank}': 'Three misses at the ace: they drop to {rank}',
   '等 {names}': 'Waiting for {names}', '发牌了': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
@@ -66,10 +66,10 @@ export const en: Words = {
   '没打开。这个浏览器可能太旧了，换个新一点的再试。': 'That didn’t open. This browser may be too old. Please try a newer one.',
 
   // ---- the room ----
-  '房间开着': 'Room is open', '摆桌子': 'Your table', '等开局': 'Waiting to start', '座位': 'Seats', '关掉房间': 'Close room', '开房间': 'Open a room',
+  '房间开着': 'Room is open', '摆桌子': 'Table', '等开局': 'Waiting to start', '座位': 'Seats', '关掉房间': 'Close room', '开房间': 'Open a room',
   '我们一队': 'on our team', '对家一队': 'on their team', '换座位': 'change seats', '坐这里': 'Sit here', '换到哪里？': 'Move where?', '换到这里': 'Move here', '请离座': 'Ask to leave',
   '{name}打得多好': 'How good is {name}?', '本事': 'Skill', '机器人都用{level}': 'Make every robot {level}', '{name}的本事：{level}，点一下换': '{name} plays as {level}. Tap to change',
-  '朋友就在旁边？开个房间，他们用手机浏览器就能进来，不用装东西。': 'Friends around? Open a room and they join in their phone’s browser. Nothing to install.',
+  '开个房间，朋友用浏览器就能进来，不用装东西。': 'Open a room and friends join in their browser. Nothing to install.',
   '点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。': 'Tap your own egg to change its look, or two seats to swap them. With the Guandan app on a Mac or iPhone you can open a room for friends.',
   '怎么称呼你': 'Your name', '你的名字': 'Your name',
   '换个样子': 'Change your look',
@@ -77,7 +77,7 @@ export const en: Words = {
   '换': 'Edit',
   '就它了': 'That’s me',
   '茶叶蛋': 'Tea egg',
-  '咸鸭蛋': 'Salted duck egg',
+  '咸鸭蛋': 'Salted egg',
   '鹌鹑蛋': 'Quail egg',
   '红蛋': 'Red egg',
   '白煮蛋': 'Boiled egg',
@@ -87,6 +87,14 @@ export const en: Words = {
   '等人到齐，开房间的朋友就开局。空着的位子由机器人来坐。': 'Your friend starts once everyone is here. Robots take the empty seats.',
   '{n} 个人，开打': { one: '{n} player, deal', other: '{n} players, deal' }, '开打': 'Deal',
   '房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。': 'The room didn’t open. Check that you’re on Wi-Fi, and that Guandan may use the local network in the system settings.',
+  '房间没开成。过一会儿再试。': 'The room didn’t open. Try again in a moment.',
+  '网上': 'Online', '同一个 Wi-Fi': 'Same Wi-Fi', '朋友在别处？开个网上的链接': 'Friends elsewhere? Get a link for the web',
+  '扫一扫，或者把链接发给朋友，点开就能进来。这一页要开着。': 'Scan this, or send the link: one tap and they’re in. Keep this page open.',
+  '正在开门，稍等一下。': 'Opening the door, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
+  '发给朋友': 'Send to a friend', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'Come and play Guandan, we’re one short.',
+  '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
+  '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the table’s page, and just wait here.',
+  '先自己玩': 'Play alone for now',
   '请朋友进来': 'Invite friends', '进房间的二维码': 'QR code to join the room',
   '没有连上网络。先连 Wi-Fi，或者打开个人热点。': 'No network. Connect to Wi-Fi, or turn on a personal hotspot.',
   '连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。': 'On the same Wi-Fi, scan this with the camera and join in the browser.',
@@ -98,11 +106,11 @@ export const en: Words = {
 
   // ---- the rules ----
   '规矩': 'House rules', '规矩和时限': 'Rules and timer', '这场已经开打，规矩下一场再改。': 'The match has begun. Rules can change before the next one.',
-  '打 A 不过': 'Stuck at the ace', '三次退回 2': '3 misses, back to 2', '三次退回 K': '3 misses, back to K', '一直打 A': 'Stay on A',
-  '三次怎么算': 'The 3 misses', '累计': 'In total', '连续': 'In a row', '报牌': 'Card count shown', '一直看得到': 'Always',
-  '双下': '1st and 2nd win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Time per turn', '不限': 'None', '{n} 秒': '{n} s',
+  '打 A 不过': '3 misses', '三次退回 2': 'Back to 2', '三次退回 K': 'Back to K', '一直打 A': 'Stay on A',
+  '三次怎么算': 'Misses count', '累计': 'In total', '连续': 'In a row', '报牌': 'Count shown', '剩 {n} 张|规矩': '{n} cards', '一直看得到': 'Always',
+  '双下': '1-2 win', '级牌还贡': 'Give back level cards', '可以': 'Yes', '不可以': 'No', '每手时限': 'Turn timer', '不限': 'Off', '{n} 秒': '{n} s',
   '三次不过 A 退回 2': 'Three misses at the ace: back to 2', '三次不过 A 退回 K': 'Three misses at the ace: back to K', '（连续算）': ' (in a row)',
-  '剩 {n} 张报牌': 'Count shown from {n} cards', '张数一直看得到': 'Card count always shown', '双下升 4 级': '1st and 2nd: up 4 levels', '级牌可以还贡': 'Level cards may be given back',
+  '剩 {n} 张报牌': 'Count shown from {n} cards', '张数一直看得到': 'Card count always shown', '双下升 4 级': 'Up 4 levels for a 1-2 win', '级牌可以还贡': 'Level cards may be given back',
   '每手 {n} 秒': '{n} seconds a turn', '不限时': 'No timer',
 
   // ---- settings ----
