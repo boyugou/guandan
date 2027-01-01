@@ -28,6 +28,8 @@ try {
 
 // While cards are on the table the screen stays on, where the system lets us ask.
 let lock: WakeLockSentinel | null = null;
+/** The film for guests, see below. */
+let still: HTMLVideoElement | null = null;
 const awake = async () => {
   const on = !!session.peek();
   window.guandanApp?.awake?.(on);
@@ -51,7 +53,6 @@ document.addEventListener('visibilitychange', () => void awake());
  * A guest opens the page over plain http, where browsers do not offer the lock. A film that plays keeps the screen on as
  * well: this one shows nothing and says nothing. It has to begin with a touch, and not to loop, or Safari does not count it.
  */
-let still: HTMLVideoElement | null = null;
 if (!navigator.wakeLock && !window.guandanApp) {
   addEventListener('pointerup', async () => {
     if (!session.peek()) return;

@@ -1,7 +1,9 @@
 // What comes over the line may be anything. Only what is exactly right gets through.
 
 import { Kind, type Seat } from '../engine/engine';
-import type { Ask } from './protocol';
+import { cleanLook } from '../looks';
+import type { Ask, Tell } from './protocol';
+import { cleanWords } from './say';
 
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
@@ -16,8 +18,9 @@ export function parseAsk(text: string): Ask | null {
   if (typeof a !== 'object' || a === null) return null;
   switch (a.do) {
     case 'hello':
-      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 8)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face }
+      // a face or a look that is new to this table must not keep anybody out
+      return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }) }
         : null;
     case 'sit':
       return whole(a.seat, 4) ? { do: 'sit', seat: a.seat as Seat } : null;
@@ -32,11 +35,96 @@ export function parseAsk(text: string): Ask | null {
       return typeof a.on === 'boolean' ? { do: 'auto', on: a.on } : null;
     case 'say':
       return whole(a.what, 64) ? { do: 'say', what: a.what } : null;
+    case 'write':
+      return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
     case 'hint':
     case 'ready':
     case 'bye':
       return { do: a.do };
     default:
       return null;
+  }
+}
+
+/** What two browsers tell each other to find a direct connection, the n-th try for it. */
+export type Signal = { no: number; sdp: { type: 'offer' | 'answer'; sdp: string } } | { no: number; ice: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } };
+
+const some = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+export function parseSignal(s: unknown): Signal | null {
+  if (!some(s) || !whole(s.no, 1000)) return null;
+  const { no, sdp, ice } = s;
+  if (some(sdp) && (sdp.type === 'offer' || sdp.type === 'answer') && typeof sdp.sdp === 'string' && sdp.sdp.length < 20_000) return { no, sdp: { type: sdp.type, sdp: sdp.sdp } };
+  if (!some(ice) || typeof ice.candidate !== 'string' || ice.candidate.length > 500) return null;
+  const mid = typeof ice.sdpMid === 'string' && ice.sdpMid.length < 20 ? ice.sdpMid : null;
+  return { no, ice: { candidate: ice.candidate, sdpMid: mid, sdpMLineIndex: whole(ice.sdpMLineIndex, 20) ? ice.sdpMLineIndex : null } };
+}
+
+const list = (x: unknown, most: number, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length <= most && x.every(ok);
+const card = (x: unknown) => whole(x, 54);
+const seat = (x: unknown) => whole(x, 4);
+const move = (m: unknown) => some(m) && whole(m.kind, Kind.Tribute + 1) && whole(m.key, 16) && list(m.cards, 10, card);
+const maybe = (ok: (x: unknown) => boolean) => (x: unknown) => x === null || x === undefined || ok(x);
+
+function isLook(l: unknown): boolean {
+  return (
+    some(l) && seat(l.me) && seat(l.current) && whole(l.phase, 8) && whole(l.level, 13) && whole(l.round, 1e6) && list(l.hand, 54, card) &&
+    list(l.left, 4, maybe((n) => whole(n, 55))) && (l.left as unknown[]).length === 4 && list(l.levels, 2, (n) => whole(n, 13)) && (l.levels as unknown[]).length === 2 &&
+    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, 4, seat) && maybe((o) => list(o, 15, (n) => whole(n, 9)))(l.out) && maybe((n) => whole(n, 2000))(l.gone) && maybe((n) => whole(n, 1000))(l.goneTricks) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
+    list(l.log, 2000, (x) => some(x) && seat(x.p) && move(x.m)) && list(l.tribute, 8, (g) => some(g) && seat(g.from) && seat(g.to) && card(g.card)) &&
+    Array.isArray(l.rules) && maybe(move)(l.last) && maybe((g) => list(g, 54, card))(l.give) && maybe((r) => list(r, 4, (h) => list(h, 54, card)))(l.rest) && maybe((r) => some(r) && list(r.order, 4, seat) && Array.isArray(r.before) && Array.isArray(r.after))(l.result)
+  );
+}
+
+/** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
+export function parseTell(text: string): Tell | null {
+  if (text.length > 100_000) return null;
+  let t: unknown;
+  try {
+    t = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!some(t)) return null;
+  switch (t.at) {
+    case 'scene': {
+      const s = t.scene;
+      const fine =
+        some(s) && list(s.seats, 4, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64)) &&
+        (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe(isLook)(s.look);
+      if (!fine) return null;
+      // a look that makes no sense is left off, and the seat is still shown
+      for (const x of s.seats as { face: number; look?: unknown }[]) if (x.look !== undefined && !cleanLook(x.look)) delete x.look;
+      return t as Tell;
+    }
+    case 'hint':
+      return list(t.moves, 500, move) && whole(t.turn, 2 ** 31) ? (t as Tell) : null;
+    case 'say':
+      return seat(t.seat) ? (t as Tell) : null;
+    case 'write': {
+      // a table that is not ours may not have cleaned it
+      const words = seat(t.seat) && typeof t.text === 'string' && t.text.length <= 500 ? cleanWords(t.text) : '';
+      return words ? { at: 'write', seat: t.seat as Seat, text: words } : null;
+    }
+    case 'here':
+    case 'no':
+      return t as Tell;
+    default:
+      return null;
+  }
+}
+
+/** About voices: from a guest whether their microphone is open, from the table whose voice comes on which line. */
+export type VoiceNote = { on: boolean } | { who: [number, boolean][] };
+export function parseVoice(text: string): VoiceNote | null {
+  if (text.length > 500) return null;
+  try {
+    const v: unknown = JSON.parse(text);
+    if (!some(v)) return null;
+    if (typeof v.on === 'boolean') return { on: v.on };
+    return list(v.who, 3, (x) => Array.isArray(x) && x.length === 2 && seat(x[0]) && typeof x[1] === 'boolean') ? { who: v.who as [number, boolean][] } : null;
+  } catch {
+    return null;
   }
 }

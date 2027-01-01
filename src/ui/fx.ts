@@ -5,6 +5,7 @@ import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
 import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
+import { since } from '../table/settings';
 import { live } from './live';
 import { prefs } from './state';
 import { around, FACES, isBomb, PHRASES, team } from './words';
@@ -18,7 +19,7 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
 /** Who has just played the last card, and as which of the four. */
 export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
-export const bubbles = signal<Record<number, { text: string; face: boolean; key: number }>>({});
+export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
 
 let count = 0;
 export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
@@ -34,6 +35,19 @@ export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
     const { [seat]: _, ...rest } = bubbles.peek();
     bubbles.value = rest;
   }, 3200);
+}
+
+/** A sentence that somebody typed stays as long as it takes to read. */
+export function speech(seat: number, text: string, pan = 0) {
+  const key = ++count;
+  const stay = Math.min(10_000, 3000 + [...text].length * 140);
+  bubbles.value = { ...bubbles.peek(), [seat]: { text, face: false, key, stay } };
+  play('say', { pan });
+  setTimeout(() => {
+    if (bubbles.peek()[seat]?.key !== key) return;
+    const { [seat]: _, ...rest } = bubbles.peek();
+    bubbles.value = rest;
+  }, stay + 400);
 }
 
 /** Chance, so that nobody says the same after every trick. */
@@ -65,7 +79,7 @@ export function react(before: Scene | null, now: Scene) {
     bubbles.value = {};
     gone.value = null;
   }
-  for (const { p, m } of fresh ? [] : b.log.slice(a!.log.length)) {
+  for (const { p, m } of fresh ? [] : since(a!, b)) {
     const bomb = isBomb(m);
     // on the stage the cards are heard when they come down
     if (!live.peek() || m.kind === Kind.Pass) play(SOUNDS[m.kind] ?? (m.cards.length > 1 ? 'play-many' : 'play'), { pan: pan(p) });

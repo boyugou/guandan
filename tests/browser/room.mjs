@@ -19,6 +19,8 @@ async function until(what, name, ms = LONG) {
     const got = await what();
     if (got) return got;
   }
+  // what was on the pages when it did not come
+  for (const p of everybody) console.log(p.name, await p.page.evaluate(() => JSON.stringify({ text: document.body.innerText.slice(0, 400), saved: window.out?.findLast((o) => o.saved)?.saved.slice(0, 600) })).catch((e) => e.message));
   throw new Error(`never: ${name}`);
 }
 
@@ -57,6 +59,7 @@ async function person(name, url, { scripts = [], flat = true, where = fast, setu
   }, [{ name, face, flat, tempo: 0.05, sound: 0, voice: 0 }, setup]);
   const page = await context.newPage();
   const p = { name, page, context, lines: [], url };
+  everybody.push(p);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   page.on('websocket', (ws) => {
@@ -146,8 +149,8 @@ const roundOf = async (r) => {
 // ---- nobody is told what they must not know ----
 
 const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn'];
-const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
-const SITTER = ['auto', 'face', 'here', 'host', 'kind', 'level', 'name'];
+const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
+const SITTER = ['auto', 'face', 'here', 'host', 'id', 'kind', 'level', 'name'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
 async function secrets(r) {
   const out = await r.out();
@@ -166,7 +169,7 @@ async function secrets(r) {
     if (t.at === 'hint') hints++;
     if (t.at === 'here') continue;
     if (t.at !== 'scene') {
-      only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], no: ['at', 'why'] }[t.at] ?? [], t.at);
+      only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], write: ['at', 'seat', 'text'], no: ['at', 'why'] }[t.at] ?? [], t.at);
       continue;
     }
     only(t, ['at', 'scene'], 'message');
@@ -191,7 +194,9 @@ async function secrets(r) {
     const rank = (c) => (c < 52 ? c >> 2 : c - 39);
     const held = Array(15).fill(0);
     for (const s of others) for (const c of all[s].hand) held[rank(c)]++;
-    if (look.phase < 2 && look.out.join() !== held.join()) wrong.add('counts of something else');
+    const { recall } = t.scene.settings;
+    if (look.phase < 2 && (recall === 'all' ? look.out?.join() !== held.join() : 'out' in look)) wrong.add('counts of something else');
+    if (look.phase < 2 && recall !== 'all' && look.leads.length > (recall === 'last' ? 2 : 1)) wrong.add('tricks that may not be looked up');
   }
   // what came over each line is what was meant for that guest, and nothing besides
   const meant = [...sent.values()].map((l) => l.join('\n'));
@@ -286,7 +291,7 @@ const T = {
     const w = await raw('b'.repeat(32), { name: '<b>生人</b>\u202e\n很长很长很长很长的名字' });
     await until(() => w.got.length, 'the stranger sits');
     const name = w.got[0].scene.seats[w.got[0].scene.me].name;
-    say([...name].length <= 8 && !/[<>\n\u202e]/.test(name), `a name is made harmless: ${name}`);
+    say([...name].reduce((n, c) => n + (c < '\u0300' ? 1 : 2), 0) <= 16 && !/[<>\n\u202e]/.test(name), `a name is made harmless: ${name}`);
     for (const c of 'cdef') w.say({ do: 'hello', v: 1, key: c.repeat(32), name: '分身', face: 1 });
     await pause(700);
     say(w.got.at(-1).scene?.seats.filter((s) => s.kind === 'person').length === 3, 'one line, one seat');

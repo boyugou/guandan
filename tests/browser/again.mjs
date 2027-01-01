@@ -179,6 +179,8 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
       return true;
     });
   });
+  // on a busy machine the cards take longer to fly in
+  for (let i = 0; i < 20 && !(await whole()); i++) await page.waitForTimeout(250);
   must(await whole(), `no table before the menu at ${width} x ${height}`);
   // whether the index of each card of the menu is before the table, and on the page
   const seen = await stage(page, (s, [w, h]) => {
@@ -196,6 +198,17 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
   await shoot(page, `hand-${width}`);
+  await close(page);
+}
+for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
+  // a finger on the disc in the room, where it is seen: its button once lay beyond the edge of the page
+  const page = await open(b, url, { viewport: { width, height }, hasTouch: true });
+  await press(page, '挑对手');
+  await page.waitForSelector('.begin');
+  await page.waitForTimeout(1600);
+  const { x, y } = await stage(page, (s) => s.discs.play.seen);
+  await page.touchscreen.tap(x, y);
+  must(await page.waitForSelector('main.room', { state: 'detached', timeout: 5000 }).then(() => true, () => false), `a finger begins the match at ${width} x ${height}`);
   await close(page);
 }
 {
@@ -228,6 +241,78 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   const page = await open(b, url, { viewport: { width: 390, height: 844 }, hasTouch: true });
   await press(page, '设置');
   must((await page.evaluate(() => getComputedStyle(document.querySelector('.sheet .body')).touchAction)) === 'pan-x', 'panels scroll on a phone held upright');
+  await close(page);
+}
+{
+  // the phrases open under their button, so that it closes them again
+  const page = await table();
+  await mine(page);
+  const talk = page.locator('.talk-button');
+  await talk.click();
+  await page.waitForSelector('.talk');
+  await talk.click({ timeout: 3000 });
+  must((await page.locator('.talk').count()) === 0, 'the button that opened the phrases closes them');
+  // a card lies under the pointer, and the keys are on a button: the blank belongs to the button
+  await page.keyboard.press('ArrowRight');
+  await page.locator('[aria-label="记牌器"]').focus();
+  await page.keyboard.press(' ');
+  must(await page.waitForSelector('.counter', { timeout: 3000 }).catch(() => null), 'the blank presses the button that has the keys');
+  // no connection when another place is wanted
+  await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
+  await press(page, '菜单');
+  await press(page, '湖边');
+  await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
+  must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
+  for (let i = errors.length; i--; ) if (/Failed to load|cannot load|due to access control/i.test(errors[i])) errors.splice(i, 1);
+  await close(page);
+}
+{
+  // Enter twice, and two tabs
+  const page = await open(b, url);
+  await page.evaluate(() => {
+    window.begun = 0;
+    const { getRandomValues } = crypto;
+    crypto.getRandomValues = function (a) {
+      if (a instanceof Uint32Array) window.begun++;
+      return getRandomValues.call(this, a);
+    };
+    [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('和机器人打')).focus();
+  });
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await other.waitForSelector('.front');
+  await ready(other);
+  await page.bringToFront();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hand .card');
+  await page.waitForTimeout(600);
+  must((await page.evaluate(() => window.begun)) === 1, 'Enter twice begins one match');
+  must(await other.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.includes('接着上回打')), null, { timeout: 5000 }).catch(() => null), 'the front page in another tab knows of it');
+  await close(page);
+}
+{
+  // a download that stands still
+  const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
+  await context.route(/\.glb/, () => {});
+  const page = await context.newPage();
+  await page.goto(url);
+  must(await page.waitForSelector('main.home .ways', { timeout: 60000 }).catch(() => null), 'the plain picture where the other does not come');
+  await close(page);
+}
+for (const [what, script] of [
+  ['forbids to keep anything', () => ['localStorage', 'sessionStorage'].forEach((k) => Object.defineProperty(window, k, { get() { throw new DOMException('no', 'SecurityError'); } }))],
+  ['has no room', () => (Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); })],
+]) {
+  const context = await b.newContext({ viewport: { width: 844, height: 390 }, locale: 'zh-CN' });
+  await context.addInitScript(script);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(url);
+  must(await page.waitForSelector('.front', { timeout: 30000 }).catch(() => null), `the game opens in a browser that ${what}`);
+  await ready(page);
+  await press(page, '和机器人打');
+  await page.waitForSelector('.hand .card');
   await close(page);
 }
 done('what was wrong once');

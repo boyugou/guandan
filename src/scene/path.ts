@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { Card, Deck } from './card';
 import { pose } from './card';
-import { plainEgg } from './eggs';
+import { TALL } from './eggs';
 import { shaded } from './light';
 
 const SIZE = 0.66;
@@ -35,15 +35,8 @@ class Pawn {
   landed: (() => void) | null = null;
 
   constructor(private side: 0 | 1) {
-    this.mesh = plainEgg(SIDES[side]);
+    this.mesh = pawn(SIDES[side]);
     this.mesh.visible = false;
-    this.mesh.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.castShadow = true;
-      if (m.name === 'shell') m.material = new THREE.MeshPhysicalMaterial({ color: SIDES[side], roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2 });
-      shaded(m.material as THREE.Material);
-    });
   }
   /** Side by side on the lower half of a card, so that its rank is seen. */
   spot(rank: number) {
@@ -81,6 +74,24 @@ class Pawn {
     const q = 1 - 0.26 * this.squash;
     this.mesh.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)).multiplyScalar(0.4 * this.size);
   }
+}
+
+/** An egg as simple as a pawn. */
+function pawn(color: string): THREE.Group {
+  const points = Array.from({ length: 25 }, (_, i) => {
+    const y = -Math.cos((i / 24) * Math.PI);
+    return new THREE.Vector2(Math.max(0.0001, Math.sin((i / 24) * Math.PI) * 2.2 * (1 - 0.14 * y)), ((y + 1) * TALL) / 2);
+  });
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(points, 32), shaded(new THREE.MeshPhysicalMaterial({ color, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2 })));
+  shell.castShadow = true;
+  const black = shaded(new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 0.12 }));
+  const eyes = [-0.72, 0.72].map((x) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10), black);
+    eye.position.set(x, 3.5, 1.92);
+    eye.scale.set(0.85, 1.15, 0.5);
+    return eye;
+  });
+  return new THREE.Group().add(shell, ...eyes);
 }
 
 /** Seconds from one card to the next. */

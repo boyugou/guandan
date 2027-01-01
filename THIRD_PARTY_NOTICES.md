@@ -28,7 +28,7 @@
 
 - 来源：<https://github.com/atelier-anchor/smiley-sans>，v2.0.1
 - 许可：SIL Open Font License 1.1，版权声明和全文在 [licenses/smiley-sans.txt](licenses/smiley-sans.txt)
-- 用了什么：`src/assets/fonts/display.woff2` 和 `site/fonts/` 里的字体是它的子集，只留用到的字，改名为 GD Display；牌面上的汉字用了它的字形（`art/faces/glyphs.json`）
+- 用了什么：`src/assets/fonts/display.woff2` 和 `site/fonts/` 里的字体是它的子集，只留用到的字，改名为 GD Display；牌面上的汉字和英文用了它的字形（`art/faces/glyphs.json`、`art/faces/words.json`）
 
 ## Oswald
 
