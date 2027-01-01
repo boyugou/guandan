@@ -172,3 +172,14 @@ restored the rack and controls. The second pass added a dark backing for the car
 on the felt and larger controls. Test direct pinch accuracy, sustained play, comfort, accessibility,
 room hosting and the full tribute cycle on hardware before a public release. This preview has no
 physical surface anchoring or SharePlay.
+
+For the spatial listing, run `scripts/listing.py --vision --apply` and prepare separate English
+and Simplified Chinese screenshots from the 4K simulator. Capture an untimed turn with all 27 cards,
+a selection with raised cards, and the opening menu in the same environment. Export opaque RGB PNGs
+as `1-table.png`, `2-select.png`, `3-home.png` in `release/store/vision/` and `release/store/en/vision/`.
+Verify with `scripts/store_media.py vision` before using `scripts/store_media.py --apply vision`.
+TestFlight verification takes `--verify VISION_OS <number>`.
+
+The first visionOS candidate is 1.0.0 (2027.101.1845) from `0047a86`. The signed package was
+verified as arm64, device family 7. It passed Apple's validation and upload. The gallery was
+captured in the visionOS 27 simulator using the real untimed table and scripted selection.

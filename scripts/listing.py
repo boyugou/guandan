@@ -55,11 +55,13 @@ def save(kind, attrs, existing=None, **links):
     return call(kind, method='POST', data=data)
 
 
-def drafts():
+def drafts(spatial=False):
     app, = call('apps', {'filter[bundleId]': BUNDLE})
     path = 'apps/'+app['id']
     versions = {v['attributes']['platform']: v for v in call(path+'/appStoreVersions', {'limit': 200})
                 if v['attributes']['appStoreState'] == 'PREPARE_FOR_SUBMISSION'}
+    if spatial:
+        return path, {'VISION_OS': versions['VISION_OS']}
     versions.pop('VISION_OS', None)
     if set(versions) != {'IOS', 'MAC_OS'}:
         raise ValueError('Expected editable iOS and macOS versions')
@@ -124,10 +126,34 @@ def listing():
         reviewer(version, notes)
 
 
+def vision(apply):
+    source = (ROOT / 'apple/store/vision.md').read_text()
+    zh, body, keys, en, description, keywords, notes = re.findall(r'```text\n(.*?)\n```', source, re.S)
+    if len(notes.encode()) > 4000:
+        raise ValueError('Review notes too long')
+    rows = [('zh-Hans', zh, body, keys), ('en-US', en, description, keywords)]
+    for locale, promo, text, tags in rows:
+        if len(promo) > 170 or len(text) > 4000 or len(tags.encode()) > 100:
+            raise ValueError('Over the store limit for '+locale)
+    if not apply:
+        return
+    _, versions = drafts(spatial=True)
+    version = versions['VISION_OS']
+    if version['attributes']['versionString'] != VERSION:
+        raise ValueError('Unexpected visionOS version')
+    for locale, promo, text, tags in rows:
+        localize(version, 'appStoreVersion', locale, dict(description=text, keywords=tags,
+                 promotionalText=promo, marketingUrl=HOME+('en/' if locale == 'en-US' else ''), supportUrl=SOURCE+'/issues'))
+    reviewer(version, notes)
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['--apply']:
         listing()
+    elif sys.argv[1:] == ['--vision', '--apply']:
+        vision(True)
     elif not sys.argv[1:]:
-        print('Validated', len(metadata()[0]), 'listings and reviewer notes')
+        vision(False)
+        print('Validated', len(metadata()[0]), 'languages and reviewer notes')
     else:
-        raise SystemExit('Use --apply to update draft listings')
+        raise SystemExit('Use [--vision] --apply to update draft listings')

@@ -62,6 +62,10 @@ def verify(app, platform, number, owner):
         text = ('请试试单机出牌、提示和中途退出后续局。也可以在同一 Wi-Fi 下开房间，让朋友扫码加入，测试断线重连。'
                 if locale == 'zh-Hans' else
                 'Try a solo round, request a hint and resume after quitting. Host a Wi-Fi room, join from a second browser and test reconnecting.')
+        if platform == 'VISION_OS':
+            text = ('用不限时规则开局，试试捏合选牌、提示、出牌和切换经典牌桌。请留意手牌是否清晰，按钮能否准确选中。'
+                    if locale == 'zh-Hans' else
+                    'Start an untimed game. Pinch to select, try Hint and Play, then switch to Classic table and back. Check readability and target accuracy.')
         rows = call(url+'/betaBuildLocalizations')
         row = next((r for r in rows if r['attributes']['locale'] == locale), None)
         if row:

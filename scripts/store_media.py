@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 from listing import LANGS, ROOT, VERSION, call, drafts, relation, save
 
-DISPLAYS = {'iphone': 'APP_IPHONE_67', 'ipad': 'APP_IPAD_PRO_3GEN_129', 'mac': 'APP_DESKTOP'}
+DISPLAYS = {'iphone': 'APP_IPHONE_67', 'ipad': 'APP_IPAD_PRO_3GEN_129', 'mac': 'APP_DESKTOP', 'vision': 'APP_APPLE_VISION_PRO'}
 
 
 def state(asset):
@@ -46,9 +46,11 @@ def transfer(file, parent, asset):
 def gallery(locale, device):
     folder = ROOT / 'release/store' / ('en' if locale == 'en-US' else '') / device
     files = sorted(folder.glob('*.png'))
-    if [f.name for f in files] != ['1-bomb.png', '2-home.png', '3-turn.png', '4-room.png', '5-end.png']:
+    names = (['1-table.png', '2-select.png', '3-home.png'] if device == 'vision' else
+             ['1-bomb.png', '2-home.png', '3-turn.png', '4-room.png', '5-end.png'])
+    if [f.name for f in files] != names:
         raise ValueError('Incomplete gallery in '+str(folder))
-    expected = {'iphone': (2868, 1320), 'ipad': (2752, 2064), 'mac': (2880, 1800)}[device]
+    expected = {'iphone': (2868, 1320), 'ipad': (2752, 2064), 'mac': (2880, 1800), 'vision': (3840, 2160)}[device]
     for file in files:
         with file.open('rb') as image:
             header = image.read(26)
@@ -90,7 +92,7 @@ def upload(locale, device, localization):
 
 if __name__ == '__main__':
     apply = sys.argv[1:2] == ['--apply']
-    devices = sys.argv[2 if apply else 1:] or list(DISPLAYS)
+    devices = sys.argv[2 if apply else 1:] or ['iphone', 'ipad', 'mac']
     if not set(devices) <= DISPLAYS.keys():
         raise ValueError('Unknown device')
     for device in devices:
@@ -98,9 +100,11 @@ if __name__ == '__main__':
             print(locale, device, len(gallery(locale, device)), 'images verified')
     if not apply:
         sys.exit(0)
-    _, versions = drafts()
+    if 'vision' in devices and devices != ['vision']:
+        raise ValueError('Run the visionOS gallery separately')
+    _, versions = drafts(spatial=devices == ['vision'])
     for device in devices:
-        v = versions[{'mac': 'MAC_OS'}.get(device, 'IOS')]
+        v = versions[{'mac': 'MAC_OS', 'vision': 'VISION_OS'}.get(device, 'IOS')]
         if v['attributes']['versionString'] != VERSION:
             raise ValueError('The version does not match package.json')
         for loc in call('appStoreVersions/'+v['id']+'/appStoreVersionLocalizations', {'limit': 50}):
