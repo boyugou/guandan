@@ -513,6 +513,7 @@ const T = {
     await r.begin();
     for (const p of all) await p.page.evaluate(() => (window.noise = []));
     await play(all);
+    say(!(await Promise.all(all.map((p) => p.page.evaluate(() => !!document.querySelector('.news'))))).some(Boolean), 'who sits together is said once, and not again with every move');
     const heard = await Promise.all(all.map(noise));
     // the sounds that one person needs, as they were cut out of the recordings; “turn” is computed, in two takes of different length
     const cuts = JSON.parse(readFileSync(new URL('../../src/assets/sounds.json', import.meta.url))).sounds;
@@ -531,16 +532,43 @@ const T = {
   },
   /** No voice where there can be none, and then it is said why. */
   async mute() {
-    const r = await room({ direct: false });
+    const loud = await browser('chromium', ...BEEP);
+    const r = await room({ direct: false, at: loud });
     const b = await r.join('小丁');
+    const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
     for (const p of [r.host, b]) {
       await press(p, '开话筒');
-      await sees(p, '还没和朋友直接连上');
+      await sees(p, '正在和朋友直接连线');
       await pause(300);
-      await readable(p, '还没和朋友直接连上');
+      await readable(p, '正在和朋友直接连线');
     }
-    await shot(b, 'voice-far');
+    await shot(b, 'voice-soon');
+    await press(r.host, '再点一下就不开了');
+    say(/off/.test(await mic(r.host)), 'who presses again does not wait any longer');
+    await sees(b, '没能和朋友直接连上', 40_000);
+    await pause(300);
+    await readable(b, '没能和朋友直接连上');
+    say(/off/.test(await mic(b)), 'and where no direct connection comes it is said, and the microphone is closed');
+    await shot(b, 'voice-never');
     await r.close();
+    // pressed before the direct connection is there, which takes its time
+    const early = await room({ at: loud });
+    await early.host.page.evaluate(() => {
+      const real = RTCPeerConnection.prototype.setRemoteDescription;
+      RTCPeerConnection.prototype.setRemoteDescription = async function (...a) {
+        await new Promise((ok) => setTimeout(ok, 4000));
+        return real.apply(this, a);
+      };
+    });
+    const d = await early.join('小丁');
+    await press(d, '开话筒');
+    await until(async () => /waiting/.test(await mic(d)), 'the microphone waits');
+    say(!(await open(d)) && !(await early.host.page.evaluate(() => document.querySelector('.ear'))), 'while it waits nobody hears anything');
+    await until(async () => /on/.test(await mic(d)) && !/waiting/.test(await mic(d)), 'the microphone turns on by itself');
+    await until(() => early.host.page.evaluate(() => !!document.querySelector('.ear.loud')), 'the host hears it');
+    say(true, 'pressed too early it turns on by itself when the connection is there');
+    await early.close();
+    await loud.close();
     const q = await room();
     const c = await q.join('小丁');
     await until(() => open(c), 'directly');
@@ -560,6 +588,33 @@ const T = {
     await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
+  },
+  /** A new version is published while two play, and each of them needs something that is gone since. */
+  async renew() {
+    const r = await room();
+    const b = await r.join('小丁');
+    await r.begin();
+    let n = 0;
+    await play(r.people, () => ++n > 12);
+    for (const p of [b, r.host]) {
+      const before = await agrees(r, b);
+      const seat = (await scene(b)).me;
+      const hand = () => p.page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => c.dataset.id >> 1).sort().join());
+      const held = await hand();
+      let gone = true;
+      await p.page.route(/assets\/stage-.*\.js/, (q) => (gone ? q.abort() : q.continue()));
+      await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
+      await p.page.evaluate(() => (window.old = true));
+      await press(p, '菜单');
+      await p.page.locator('[aria-label="画面"]').scrollIntoViewIfNeeded();
+      await press(p, '自动', '[aria-label="画面"] button');
+      await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')), `${p.name} is back on the new version`);
+      await agrees(r, b);
+      say(before && (await scene(b)).me === seat && (await hand()) === held, `${p === b ? 'the guest' : 'the host'} finds the same seat and hand on the new version`);
+    }
+    await play(r.people);
+    say(true, 'and the round comes to its end');
+    await r.close();
   },
   /** A room was open once; a match against robots after that is nobody else's business. */
   async once() {

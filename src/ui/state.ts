@@ -3,6 +3,7 @@
 import { effect, signal } from '@preact/signals';
 import { Engine, Phase, Taste, type Seat } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
+import { before } from '../fresh';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -197,10 +198,24 @@ export async function openWeb() {
   if (!door || door.web.value) return;
   await door.also((door.web.value = newWeb(false)));
 }
+// the page is about to be loaded anew for a new version: resume() goes on from here
+before.leaving = () => {
+  const s = session.peek();
+  if (!s || tab.get()) return () => {};
+  // what could not be kept would be lost
+  if (s.table?.game && get<Saved>('table')?.game !== saved.peek()?.game) return null;
+  tab.set(s.table ? 'alone' : 'lan');
+  return tab.get() ? () => tab.set(null) : null;
+};
 /** This page has been loaded anew, in the middle of something. */
 function resume() {
   const was = tab.get();
   if (!was) return;
+  if (was === 'alone' || was === 'lan') {
+    tab.set(null);
+    if (was === 'lan') return invited() ? join() : undefined;
+    return saved.value ? goOn() : sitAlone(false);
+  }
   if (was === webRoom()) return join();
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table

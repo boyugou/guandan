@@ -1,5 +1,6 @@
 // The whole picture: where the camera stands, where the cards lie, who sits where, and what a finger touches.
 
+import { renewed } from '../fresh';
 import * as THREE from 'three';
 import { aim, layColumns, layRows, move, places, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
@@ -174,7 +175,7 @@ export class Stage {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
     Object.assign(s.canvas, { stage: s });
-    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(() => s.world.enter('yard', s.scene))]);
+    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     for (const _ of [0, 1, 2, 3]) {

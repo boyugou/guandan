@@ -33,13 +33,17 @@ export const takeOver = () => session.value?.link.ask({ do: 'loud' });
 /** Said when it changes, for as long as it takes to read. */
 export const news = signal<string | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
-effect(() => {
+const sentence = computed(() => {
   const n = mates.value.length;
   const who = silent.value ? source.value : n === 1 ? person(scene.value, mates.value[0])!.name : '';
-  clearTimeout(later);
-  news.value = !n ? null
+  return !n ? null
     : silent.value ? t('这台不出声，声音从{name}那台出来。点一下，换成这台。', { name: who })
     : who ? t('你和{name}坐在一起，声音都从这台出来。', { name: who }) : t('你们坐在一起，声音都从这台出来。');
+});
+// every move brings another scene, and is no reason to say the same again
+effect(() => {
+  news.value = sentence.value;
+  clearTimeout(later);
   later = setTimeout(() => (news.value = null), 7000);
 });
 export const silence = () => t('声音从{name}那台出来，点一下换成这台', { name: source.value });

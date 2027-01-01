@@ -12,6 +12,8 @@ import { watchStage } from './ui/stage';
 import { session, start } from './ui/state';
 
 const veil = document.getElementById('veil');
+// without its style it does not begin: index.html says so, and offers to try again
+if (window.guandanBoot?.came() === false) await new Promise(() => {});
 /** Asks once more when something did not come, as often as one likes. */
 async function begin() {
   for (;;) {

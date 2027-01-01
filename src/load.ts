@@ -5,6 +5,7 @@ import netUrl from './nets/brain.bin?url';
 // Inline, because a page opened from a disk may not start a worker from a file.
 import BrainWorker from './table/brain?worker&inline';
 import { arrive } from './arrive';
+import { renewed } from './fresh';
 
 /** Bytes of the network: a server that compresses tells another length, or none. */
 declare const __NET_SIZE__: number;
@@ -19,7 +20,9 @@ const single = import.meta.env.MODE === 'single';
 /** It did not come: no connection, or the other side does not answer. Not that the browser could not do with it. */
 export class Missed extends Error {}
 const get = (name: string, url: string, size = 0, onProgress?: Progress) =>
-  fetched(name, url, size, onProgress).catch((e) => {
+  fetched(name, url, size, onProgress).catch(async (e) => {
+    // nothing more to do here while the page goes
+    if (!single && (await renewed())) return new Promise<never>(() => {});
     throw single ? e : new Missed(`${name}: ${e?.message ?? e}`);
   });
 async function fetched(name: string, url: string, size: number, onProgress?: Progress): Promise<ArrayBuffer> {

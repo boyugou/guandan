@@ -60,6 +60,8 @@ const NEWS: Record<Trouble, () => string> = {
   refused: () => t('没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。'),
   missing: () => t('没找到话筒，或者别的程序占着它。'),
   app: () => t('应用里还开不了话筒，只能听朋友说。'),
+  soon: () => t('正在和朋友直接连线，一通话筒就自己打开。'),
+  never: () => t('没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。'),
   far: () => t('还没和朋友直接连上，话传不过去。牌照常打。'),
 };
 /** Talking on and off. Not there while nobody is there to talk to. */
@@ -83,7 +85,7 @@ export function MicButton() {
   const news = why ? NEWS[why]() : rooms.value;
   return (
     <span class={`mic ${mic} ${v.lost.value ? 'lost' : v.speaking.value.has(-1) ? 'loud' : ''}`}>
-      <IconButton name={on ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />
+      <IconButton name={on || mic === 'waiting' ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : mic === 'waiting' ? t('正在连线，再点一下就不开了') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />
       {news && <span class="news" role="alert">{news}</span>}
     </span>
   );
