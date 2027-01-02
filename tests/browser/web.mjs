@@ -2274,6 +2274,55 @@ const T = {
       say(true, 'they play behind the new link');
     } finally { await r.close(); await loud.close(); }
   },
+  /** A guest with an older page (`OLD=dir/,dir/`) when the host takes another link, and when the room is closed and opened again. */
+  async oldlink() {
+    if (!OLD.length) throw new Error('OLD=the folders of older versions');
+    for (const [i, dir] of OLD.entries()) {
+      const what = dir.split('/').at(-2), old = `${AT}old/${i}/`;
+      const r = await room({ view: { width: 568, height: 320 } });
+      const { host } = r;
+      const text = (p) => p.page.evaluate(() => document.querySelector('.line')?.innerText.replace(/\n+/g, ' / ') ?? '');
+      const people = async (p) => (await scene(p))?.seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
+      const open = async (b, link) => { await b.page.goto('about:blank'); await pause(300); await b.page.goto(old + new URL(link).hash); await ready(b.page); await press(b, '进房间').catch((e) => { throw new Error(`${what}: ${e.message}`); }); };
+      const copied = async () => {
+        await host.page.waitForSelector('.invitation .code:not(.off)');
+        await host.page.evaluate(() => { window.copied = ''; navigator.clipboard.writeText = async (t) => void (window.copied = t); });
+        await press(host, '复制', '.copy');
+        return until(() => host.page.evaluate(() => window.copied), 'the link');
+      };
+      try {
+        const b = await r.join('小丁', { page: old });
+        await press(host, '换新链接', '.renew');
+        await press(host, '换新链接', '.sheet button');
+        const told = await until(() => text(b), `${what}: the guest is told something`, 30_000);
+        await pause(800);
+        await shot(b, `oldlink-${what}`);
+        say(/关/.test(told), `${what}: with another link the guest reads: ${told}`);
+        const link = await copied();
+        await until(async () => !(await host.page.evaluate(() => document.querySelector('.room').innerText.includes('小丁'))), 'the seat is free');
+        await b.page.evaluate(() => (window.scenes.length = 0));
+        await press(b, '知道了', '.line button').catch(() => press(b, '', '.line button'));
+        await pause(500);
+        await open(b, r.link);
+        await pause(9000);
+        say(!(await scene(b)), `${what}: by the old link nobody gets in, and reads: ${await text(b)}`);
+        await open(b, link);
+        await until(async () => (await people(b)) === '阿庄,小丁', `${what}: by the new link the guest sits again`, 30_000);
+        say(true, `${what}: by the new link the guest sits again`);
+        await press(host, '关闭房间');
+        say(/关/.test(await until(() => text(b), 'closed', 30_000)), `${what}: closing is told as well`);
+        await press(host, '邀请好友');
+        say((await copied()) === link, `${what}: and the room has the same link afterwards`);
+        await press(b, '', '.line button');
+        await pause(500);
+        await open(b, link);
+        await until(async () => (await people(b)) === '阿庄,小丁', `${what}: and lets the older page in`, 30_000);
+        await r.begin();
+        await agrees(r, b);
+        say(true, `${what}: they play`);
+      } finally { await r.close(); }
+    }
+  },
   async slots() {
     const r = await room();
     const b = await r.join('小丁丁');
