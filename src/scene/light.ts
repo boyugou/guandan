@@ -100,7 +100,7 @@ export function painted(map: THREE.Texture | null, color?: THREE.Color): THREE.M
   return shaded(m, (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#ifdef USE_MAP
       outgoingLight *= bath();
-      if (uRipple > .001) outgoingLight *= 1. + uRipple * ripple() * smoothstep(24., -20., vAt.z) * vec3(1.15, 1.05, .8);
+      if (uRipple > .001) outgoingLight *= 1. + uRipple * ripple() * (1. - smoothstep(-18., 9., vAt.z)) * vec3(1.15, 1.05, .8);
       outgoingLight *= 1. - clamp((1. - sampledDiffuseColor.a) / .75, 0., 1.) * (1. - pools());
       #endif
       #include <opaque_fragment>`);
