@@ -1,7 +1,7 @@
 // Practising alone in a real browser: a finished round is looked back at, played on from the middle and with another hand,
 // a play is taken back, and an endgame is lost, gone back to where it went wrong, and solved.
 // node tests/browser/practice.mjs [URL], with SHOTS=folder to keep pictures, FLAT=1 for the plain table, LEFT=1 for the left hand, SIZE=WxH
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
 const [width, height] = (process.env.SIZE ?? '844x390').split('x').map(Number);
@@ -31,6 +31,7 @@ check((await text()).includes('单独和机器人打完一副'), 'the list is no
 await shot('list');
 await page.keyboard.press('Escape');
 await press('人机对战');
+await start(page);
 
 // in the middle of a round, and back to it
 await page.waitForSelector('.hand .card');

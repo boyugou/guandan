@@ -2,7 +2,7 @@
 // where cards do lie over each other, far enough apart for any depth buffer, or the picture flickers. All of it is worked
 // out from where the cards are, so that it does not depend on the graphics chip that runs the test.
 //   node tests/browser/lie.mjs [address]   TABLE=1: prints each case
-import { browser, done, errors, open, say } from './player.mjs';
+import { browser, done, errors, open, say, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 420], [1180, 820], [1024, 768], [820, 1180], [1440, 900], [1728, 1050], [1920, 1080], [2200, 1240], [1600, 700], [1400, 520], [1000, 900], [900, 900], [760, 700], [700, 560]];
@@ -261,6 +261,7 @@ async function prize(page) {
 for (const counter of [false, true]) {
   const page = await open(b, url, { pace: 50, deviceScaleFactor: 1, prefs: { counter, sound: 0, music: 0, voice: 0 } });
   await page.evaluate((label) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(label)).click(), say('人机对战'));
+  await start(page);
   await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.hand.size === 27);
   await page.evaluate(take);
   if (!counter) console.log(`depth bits ${await page.evaluate(() => lie.bits)}`);

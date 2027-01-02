@@ -39,7 +39,7 @@ const round = (did) => (did.next ?? 0) >= 1;
 const begin = Date.now();
 const page = await open(b, new URL('play/', site).href);
 console.log(`table after ${((Date.now() - begin) / 1000).toFixed(1)} s`);
-await press(page, '牌局设置');
+await press(page, '人机对战');
 await page.waitForSelector('.begin');
 await page.evaluate(() => document.querySelector('.begin').click());
 console.log('online ', JSON.stringify(await play(page, { until: round })));

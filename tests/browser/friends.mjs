@@ -84,7 +84,7 @@ const direct = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectio
 const quiet = (e) => /closed|navigat|context|detached|Timeout/i.test(e.message) || Promise.reject(e);
 
 const host = await person('阿庄', AT);
-await press(host, '开房间');
+await press(host, '好友对战');
 await host.page.waitForSelector('.invitation .code:not(.off)');
 await host.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
 await press(host, '复制链接');
