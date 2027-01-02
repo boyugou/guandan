@@ -23,8 +23,9 @@ const four = needed([7, 2, 4, 6]);
 const parts = needed();
 const part = (f) => /\/([\w-]+)-[\w-]{8}\.(?:webp|glb)$/.exec(f)?.[1];
 const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f)));
-// The privacy policy and the licences are fetched when they are opened, or kept once the game runs.
-const code = first.filter((f) => !/\/(PRIVACY|notices)/.test(f) && /\.(js|css|woff2|html|wasm)$/.test(f));
+// what moves in a place comes with that place, and the privacy policy and the licences when they are opened: who plays on
+// the plain table never waits for any of them
+const code = first.filter((f) => !/\/(life|PRIVACY|notices)-?/.test(f) && /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [

@@ -117,7 +117,7 @@ export function Wardrobe() {
   return (
     <main class={`wardrobe ${stage === false ? 'plain' : ''}`}>
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
-      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('输入名字')}</b><Icon name="pen" /></button>}
+      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('输入昵称')}</b><Icon name="pen" /></button>}
       <section class="sheet" role="dialog" aria-label={t('更换形象')} ref={box}>
         <header>
           {!COMPOSE ? <h2>{t('更换形象')}</h2> : <div class="tabs" role="tablist" aria-label={t('更换形象')} onKeyDown={steer}>

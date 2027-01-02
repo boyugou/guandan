@@ -219,6 +219,9 @@ platforms 36 screenshots were checked against the local files. Release remains m
 
 ### Online play and the first review
 
+Compare each signed app with the [privacy answers and package checks](../apple/store/privacy.md).
+The manifest, privacy label and review submission are three separate steps.
+
 From the home screen open **Settings → Privacy Policy → Clear local game data**.
 Cancel first and check that the unfinished game remains. Confirm on a disposable profile only.
 The page removes the game's local and session storage keys. The Apple bridge waits for the app to write
@@ -250,9 +253,7 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
 - [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
   real-time processing from data retained beyond a request. Check connection logs as well as payloads.
 - [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
-  [HiveMQ](https://www.mqtt-dashboard.com/) says that its broker “must not be used in Production”, and its
-  [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
-  addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
+  [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
 - [nos.lol and nostr.mom](https://nos.lol/terms.txt), used only when no broker answers, are provided without any
   promise. Their page says that they use IP addresses for limits and bans, and that addresses may leak to AI companies.
 - [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The

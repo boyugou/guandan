@@ -58,7 +58,7 @@ export function Lines({ onClose }: { onClose: () => void }) {
   const all = others();
   const kinds = (['near', 'direct', 'relay'] as Route[]).filter((k) => all.some(([seat]) => ways.value.get(seat) === k));
   return (
-    <Sheet title={t('连接方式')} onClose={onClose} class="replace">
+    <Sheet title={t('连接状态')} onClose={onClose} class="replace">
       {all.length > 0 && <Group>
         {all.map(([seat, who]) => {
           const way = ways.value.get(seat);

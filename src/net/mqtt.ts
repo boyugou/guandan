@@ -11,7 +11,7 @@ export { Cutter, packet, type Bytes } from './packet';
  * things out and promise nothing: that is why there are several, why all that they see is noise to them, and why the
  * game leaves them as soon as two devices have found each other.
  */
-export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 
 /** Seconds after which the broker takes a silent client for dead; we say something twice as often. */
 const ALIVE = 20;
@@ -204,8 +204,6 @@ export class Hub {
   }
   /** False while nobody is looked for: then the second way is not taken. */
   wanted: () => boolean = () => true;
-  /** Somebody who agreed to go online before the question named the second way is not led there. src/ui/state.ts */
-  static second = true;
   private readonly wake = () => {
     if (document.visibilityState !== 'visible') return;
     // it may be another network now, and another answer
@@ -215,7 +213,7 @@ export class Hub {
   private doubted = 0;
   /**
    * Web pages come through and no broker does. Theirs are ports that the networks of some firms, schools and hotels do
-   * not let out (8084, 8884, 8081); none of the operators takes us on 443 (docs/online.md).
+   * not let out (8084, 8081); none of the operators takes us on 443 (docs/online.md).
    */
   barred = false;
   onbarred: (barred: boolean) => void = () => {};
@@ -248,7 +246,7 @@ export class Hub {
     const now = Date.now();
     const has = this.served;
     if (has !== this.had) [this.had, this.since] = [has, now];
-    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && Hub.second && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
+    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
     else if (this.relays.length && (has ? now - this.since > AGAIN : !this.wanted())) for (const r of this.relays.splice(0)) r.close();
     if (has) return this.bar(false);
     if (now - this.since < WITHOUT || now - this.asked < ASK) return;

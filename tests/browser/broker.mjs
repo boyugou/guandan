@@ -182,12 +182,12 @@ export class Relay {
 export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, direct, consent) => {
   // The long network scenarios include the same explicit action on each new room.
   // Privacy tests choose for themselves and inspect the network on each side of it.
-  if (consent) new MutationObserver(() => document.querySelector('.accept-online')?.click()).observe(document, { childList: true, subtree: true });
+  if (consent) new MutationObserver(() => document.querySelector(consent === 'relay' ? '.relay-online' : '.accept-online')?.click()).observe(document, { childList: true, subtree: true });
   const Real = window.WebSocket;
   const sent = (window.relayed = { frames: 0 });
   if (urls) window.WebSocket = class extends Real {
     constructor(url, kinds) {
-      const i = ['emqx.io:8084', 'cn.emqx', 'hivemq', 'mosquitto', 'nos.lol', 'nostr.mom'].findLastIndex((n) => String(url).includes(n));
+      const i = ['emqx.io:8084', 'cn.emqx', 'mosquitto', 'hivemq', 'nos.lol', 'nostr.mom'].findLastIndex((n) => String(url).includes(n));
       if (i >= 0 && !urls[i]) throw new Error('no such broker');
       super(i < 0 ? url : urls[i], i < 0 ? kinds : undefined);
     }
@@ -212,4 +212,4 @@ export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, di
       return super.addIceCandidate(here ? { ...c, candidate: c.candidate.replace(/\S+\.local/, '127.0.0.1') } : c);
     }
   };
-}})(${JSON.stringify(urls)}, ${direct}, ${consent})`;
+}})(${JSON.stringify(urls)}, ${direct}, ${JSON.stringify(consent)})`;

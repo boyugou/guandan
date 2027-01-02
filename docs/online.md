@@ -19,7 +19,13 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
 2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
 3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when something is not confirmed in time: what an answer usually takes, and a little more.
-4. Meanwhile the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+4. If both players allow it, the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+
+### Who can see network addresses
+
+Before a device goes online for the first time it asks once: connect (directly where that works), use the encrypted relay alone, or stay offline. The answer is kept in `guandan.online`, for this device and for the services named in the question (`SERVICES` in `src/ui/state.ts`: count it up when they change, and everybody is asked anew). It is changed under 个人设置 → 网上联机, from the next room on. [ICE may expose addresses](https://www.w3.org/TR/webrtc/#dom-rtcicecandidate-address) to the other party before a direct connection works. Relay only keeps both endpoints from gathering candidates or opening a voice path for that pair. The relay still handles connection metadata. A second guest can use a different setting.
+
+A tab can resume its room when it is loaded anew, as long as the answer is there. Both ends must explicitly enable the direct path in the handshake. An older game lacks the choice and can initiate its own handshake, so update all devices. A new device never sends its own candidates to an older version. Run `node tests/browser/web.mjs dist privacy relayChoice` to check both roles and reloads.
 
 ### Bad networks
 
@@ -31,7 +37,7 @@ What was lost must not hold up the rest for long:
 - Messages are made smaller (deflate) for whoever can read that. Late in a round the table is 3.2 KB without and 0.8 KB with it, so one packet and not three. Lengths still grow in steps of 512 bytes.
 - The guest looks for a new direct connection when the old one is silent for 7.5 s or the browser calls it broken. The old one serves until the new one is open.
 - When something stays without an answer, the lines to the brokers are tried too: after a change of network they may be dead without having said so.
-- Opening an invitation may fetch the game from its web host. The policy comes with the game and can be read before any relay or STUN connection. Only an accepted online session may reconnect on reload. An old tab or a saved match alone cannot authorize a connection.
+- Opening an invitation may fetch the game from its web host. The policy comes with the game and can be read before any relay or STUN connection. Only an accepted online session may reconnect on reload. An old tab or a saved match without the answer cannot authorize a connection.
 
 Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
 
@@ -46,7 +52,7 @@ Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on 
 | no network for 30 s, then back: news after | 15145 | 565 |
 | another network, and nobody says so: news after | 38652 | 5963 |
 | the same over brokers only | 35881 | 10832 |
-| three of four brokers refuse, or say nothing, or pass nothing on | in after 0.8 s | the same |
+| two of three brokers refuse, or say nothing, or pass nothing on | in after 0.8 s | the same |
 | the broker in use falls silent: worst | 1676 | 16 |
 
 A whole joining contains 0.7 s in which the test finds and presses the button. Each number comes from one run with some 33 moves, and losses are dice: a worst case may be worse another time. Loss on the lines to the brokers is imitated as what TCP makes of it, waits that double.
@@ -114,11 +120,11 @@ Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subsc
 |---|---|---|---|
 | `broker.emqx.io:8084` | 1.1 s | 0.16 s | “Prototype, learn, and test”; “Do not send sensitive data” |
 | `broker-cn.emqx.io:8084` | 1.1 s | 0.16 s | the same operator |
-| `broker.hivemq.com:8884` | 1.3 s | 0.16 s | “quick, temporary MQTT testing”, “not intended for private or production data” |
+| `broker.hivemq.com:8884`, until the version with the second way | 1.3 s | 0.16 s | “quick, temporary MQTT testing”, “not intended for private or production data” |
 | `test.mosquitto.org:8081` | 13 s | 0.16 s to 0.26 s | “free to use it for any application, but please do not abuse or rely upon it for anything of importance” |
 | `mqtt.eclipseprojects.io:443`, `public.mqtthq.com:8084` | never | | not used |
 
-None of them promises anything, all but Mosquitto say that they are for learning and testing, and HiveMQ rules out more than that (see [below](#who-gets-to-see-what-and-on-what-terms)). **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are three operators, why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
+None of them promises anything, and all but Mosquitto say that they are for learning and testing. HiveMQ rules out what we do, so it is not used any more (see [below](#who-gets-to-see-what-and-on-what-terms)). Versions before and after that meet over the other three. **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are two operators and a [second way](#when-no-broker-answers), why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
 
 The client now uses only [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) on port 3478. The service sees the public address and timing. Its provider does not promise a specific retention period for STUN logs in that FAQ. The old Xiaomi endpoint no longer has a fallback role.
 
@@ -129,22 +135,22 @@ Read on 2 January 2027. “Logs: not said” means that we looked and found noth
 | Service | When a device connects | What it gets | Its terms | Logs |
 |---|---|---|---|---|
 | `broker.emqx.io`, `broker-cn.emqx.io` (EMQ) | host: as long as a room is open on the web. Guest: once they have agreed, as long as they are in the room | IP address, times, sizes, the topic, sealed messages; the page's origin, which a browser sends with a WebSocket | [“Prototype, learn, and test”; “All messages are visible to other users. Do not send sensitive data.”](https://www.emqx.com/en/mqtt/public-mqtt5-broker) The second address is not on that page. The [terms of use](https://www.emqx.com/en/policy/terms-of-use) (6 July 2022) and [privacy policy](https://www.emqx.com/en/policy/privacy-policy) (20 June 2022) are about the website and do not name the broker | not said |
-| `broker.hivemq.com` (HiveMQ) | the same | the same | [“it must not be used in Production, Dev, Staging or UAT environments”](https://www.mqtt-dashboard.com/), and who connects has accepted that. The [terms](https://www.hivemq.com/legal/terms-of-service/) (9 September 2026) name this broker and allow “personal, non-commercial, or lawful business evaluation purposes”; the [acceptable use policy](https://www.hivemq.com/legal/acceptable-use-policy/) (9 September 2026) says that its services are “not intended for users under 18” | “technical and usage data (such as IP address, …)” may be collected; how long is not said |
+| `broker.hivemq.com` (HiveMQ) | only in older versions | the same | [“it must not be used in Production, Dev, Staging or UAT environments”](https://www.mqtt-dashboard.com/), and who connects has accepted that. The [terms](https://www.hivemq.com/legal/terms-of-service/) (9 September 2026) name this broker and allow “personal, non-commercial, or lawful business evaluation purposes”; the [acceptable use policy](https://www.hivemq.com/legal/acceptable-use-policy/) (9 September 2026) says that its services are “not intended for users under 18” | “technical and usage data (such as IP address, …)” may be collected; how long is not said |
 | `test.mosquitto.org` (the Mosquitto project) | the same | the same | [“You are free to use it for any application, but please do not abuse or rely upon it for anything of importance”](https://test.mosquitto.org/) | not said |
 | `stun.cloudflare.com` (Cloudflare) | host and guest, whenever a direct connection is looked for: after joining, and again when it breaks or has not come about | IP address and port, time | [“free and unlimited”](https://developers.cloudflare.com/realtime/turn/faq/); no conditions for STUN. The [privacy policy](https://www.cloudflare.com/privacypolicy/) (4 November 2025, a new one from 15 January 2027) does not name it | not said |
 | `nos.lol`, `nostr.mom` (one operator) | only after 8 s without any broker | IP address, times, sizes, the topic, sealed messages, a key made for the visit | [terms](https://nos.lol/terms.txt): as it is, for “users and bots” | “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”; messages about 5 minutes in memory; how long addresses are kept is not said |
 | GitHub Pages | when the page is loaded, when it looks for a new version, and with one `HEAD` when no broker answers | IP address, the page asked for, without what stands behind `#` | [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | for security, as GitHub says |
 
 - **A game alone, and a room on the local network, connect to none of these** (the web page itself comes from GitHub Pages). In the code only `newWeb` in `src/ui/state.ts` opens a room on the web: by 好友对战 on the web, by 通过互联网邀请好友 in an app, when the host's page is loaded anew in an open room, and by 继续牌局 if friends were in that match, because they come back by the same link.
-- **HiveMQ's words do not allow what we do**, however little it is: the published game is use in production. EMQX's words leave no more than a doubt in our favour. This is for the owner to decide and not for a footnote.
+- **HiveMQ's words do not allow what we do**, however little it is: the published game is use in production. That is why it was taken out. **EMQX's words leave no more than a doubt in our favour**: a game among friends is not learning or testing, and nothing there forbids it either. We use it until there is something of our own ([services/rooms](../services/README.md)), and take it out if they ask.
 - **What the store answers say**: “Data Not Collected” (`apple/store/zh.md`) and an empty list in `PrivacyInfo.xcprivacy`. The developer does get nothing. But Apple counts what partners keep for longer than a request needs, and for none of these services do we know how long an address is kept. So the answer cannot be shown to be right as long as rooms on the web use them.
 
 ### A network that lets only web pages through
 
-The networks of some firms, schools and hotels let out port 443 and not 8084, 8884 or 8081. None of our three operators takes MQTT over WebSocket on 443:
+The networks of some firms, schools and hotels let out port 443 and not 8084 or 8081. None of our operators takes MQTT over WebSocket on 443:
 
-- None of them lists it: [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) has 8084, [HiveMQ](https://www.mqtt-dashboard.com/) 8884, [Mosquitto](https://test.mosquitto.org/) 8081 and 8091.
-- One connection each, on 1 January 2027: all four addresses take TLS on 443, but an ordinary web server is there. Three answered the upgrade to WebSocket with 301, and Mosquitto with its front page.
+- None of them lists it: [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) has 8084, [Mosquitto](https://test.mosquitto.org/) 8081 and 8091.
+- One connection each, on 1 January 2027: the addresses take TLS on 443, but an ordinary web server is there. EMQX answered the upgrade to WebSocket with 301, and Mosquitto with its front page.
 
 So the page says what helps. When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
 
@@ -154,7 +160,7 @@ It cannot be told apart from all brokers being down, so the text says “可能�
 
 After 8 seconds without any broker a page takes a second way: two public relays of Nostr on port 443, `nos.lol` and `nostr.mom` (`src/net/nostr.ts`). As soon as a broker has been there for 30 seconds they are left again. While there is a broker, nobody connects to them, and a guest with a direct connection does not either.
 
-- **Who is helped**: a room in which host and guests have no broker, because all three operators are down, or because everybody sits in the same firm, school or hotel that lets only port 443 through.
+- **Who is helped**: a room in which host and guests have no broker, because both operators are down, or because everybody sits in the same firm, school or hotel that lets only port 443 through.
 - **Not helped**: two people of whom only one is behind such a network. The other one has a broker and does not listen on the relays. The guest reads what helps, and so does the host, whose room is open but not for everybody. To help there without a press, every host would have to be connected to the relays all the time.
 - **Why these**: of the relays tried they are the ones with [terms](https://nos.lol/terms.txt) (read again on 2 January 2027), and those say “Nostr is open to users and bots”. They promise nothing. Both belong to one operator and run on one machine, so they are one way and not two. `relay.damus.io` passed nothing back in the test. `offchain.pub` and `relay.primal.net` did, but we found no terms of theirs.
 - **Their limits** for each address: 100 messages in 10 s, 400 in 5 min, 1,100 in an hour. We keep to 30 and 180. That is enough to meet, after which the game goes directly. If no direct connection comes about either, a match over them is slow and may stall.
@@ -171,7 +177,7 @@ Exchanging two codes by hand, as the sister project does it, was left out: it ta
 
 Two devices on the same Wi-Fi find the direct way inside it by themselves: each browser offers its own address (a host candidate), and that pair is the fastest. The internet is needed to meet, and not to play. When it goes away in the middle, the match and the voices go on, nobody reads anything about it, and only who loads the page anew, or comes new, has to wait for it. Where a router keeps its devices apart, as in some hotels and guest networks, the brokers carry the match and there is no voice.
 
-“连接方式” in the menu and in the settings of the room shows for each friend which of these it is (`Direct.route`, from `getStats`): 同一网络直连 only if both ends of the chosen pair are the devices' own addresses and those are of one network, or one of them was a `.local` name, which is answered nowhere else. Otherwise 直接连接, or 经中转连接 without a direct connection. A guest has one connection, to the host.
+“连接状态” in the menu and in the settings of the room shows for each friend which of these it is (`Direct.route`, from `getStats`): 同一网络直连 only if both ends of the chosen pair are the devices' own addresses and those are of one network, or one of them was a `.local` name, which is answered nowhere else. Otherwise 直接连接, or 经中转连接 without a direct connection. A guest has one connection, to the host.
 
 ## Trying it
 
