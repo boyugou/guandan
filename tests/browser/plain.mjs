@@ -136,6 +136,45 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
   await page.context().close();
 }
+// The first player has 27 cards, including a ten beside a nine. The suit as well as the rank must
+// still belong to its card after lifting a neighbour and after rotating the phone.
+const deal = engine.open(E.RULES, [42, 77]);
+const first = { game: save(deal), me: deal.look(0).current };
+deal.close();
+for (const shape of ['rows', 'fan', 'columns']) {
+  const page = await sit(b, url, { ...first, size: [568, 320], prefs: { flat: true, big: true, shape } });
+  const corners = async (when) => {
+    await settle(page);
+    const hidden = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.hand .card')];
+      const bad = new Set();
+      if (cards.length !== 27) bad.add(`${cards.length} cards`);
+      if (cards.some((c) => !c.querySelector('.index b') || (!c.matches('.joker') && !c.querySelector('.index svg')))) bad.add('missing rank or suit');
+      for (const card of cards) for (const part of card.querySelectorAll('.index b, .index svg')) {
+        const r = part.getBoundingClientRect();
+        for (const x of [0.2, 0.8]) for (const y of [0.2, 0.8]) {
+          const hit = document.elementFromPoint(r.left + x * r.width, r.top + y * r.height);
+          if (!r.width || !r.height || hit?.closest('.card') !== card) bad.add(card.ariaLabel);
+        }
+      }
+      return [...bad];
+    });
+    if (hidden.length) errors.push(`${shape} ${when}: hidden corners ${hidden.join(', ')}`);
+  };
+  await corners('dealt');
+  const at = await page.evaluate(() => {
+    const front = [...document.querySelectorAll('.hand .index b')].map((e) => e.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom);
+    const r = front.find((r) => r.left > innerWidth * 0.4 && r.left < innerWidth * 0.6) ?? front[0];
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
+  await page.touchscreen.tap(...at);
+  await page.waitForSelector('.hand .card.chosen');
+  await corners('chosen');
+  await page.setViewportSize({ width: 402, height: 714 });
+  await page.waitForSelector('.turned');
+  await corners('turned');
+  await page.context().close();
+}
 // A wide play from every side, with a pass label at each of the next two seats.
 const wide = [];
 for (let seed = 1; seed < 400 && !wide.length; seed++) {

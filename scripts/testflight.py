@@ -98,6 +98,7 @@ def instructions(platform, locale):
                 '收到贡牌后切换两种理牌方式，确认 28 张都在，还贡后剩 27 张。\n\n'
                 f'{room}开六人桌，请朋友在同一 Wi-Fi 下扫码入座。选中一位朋友，点「请离座」，确认只空出那一座，没有发牌。'
                 '把「出过的牌」设为「只看上一轮」。翻看上一轮时，下一轮有人领出，牌谱应留在原处。\n\n'
+                '桌上有牌时，请两人接连发长消息。点上方的预览看两句原文，再确认选中的牌还在。'
                 '试试断线重连、屏蔽消息和关闭打字聊天。'
                 '打字时确认键盘不挡输入框，也不会误出牌。网上开房时，应用可以收听浏览器玩家的语音，'
                 '点麦克风应显示说明，不应请求录音权限。')
@@ -115,6 +116,7 @@ def instructions(platform, locale):
             f'{room}Choose 6 players. Have friends scan the code on the same Wi-Fi. Select a guest and tap Ask to leave. '
             'Only that seat should empty and no cards should be dealt. '
             'Set Played cards to Last trick. Keep it open as the next player leads. The trick you are reading should stay in view.\n\n'
+            'With cards on the table, have two people send long messages. Tap the preview to read both and check that your selection stays put. '
             'Try reconnecting, silencing a player and turning off typed chat. '
             'Check that typing keeps the input visible and never plays a card. In a web room, listen to a browser guest. '
             'Tapping the microphone in the app should explain listen-only mode without asking for recording permission.')
