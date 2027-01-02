@@ -1288,8 +1288,9 @@ const T = {
         await play([host], () => host.page.evaluate(() => !!document.querySelector('.waits')));
         await shot(host, 'again-no-room');
         await press(host, '菜单');
+        await sees(host, '不打了');
         say(!(await host.page.evaluate(() => /回看|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
-        await host.page.keyboard.press('Escape');
+        await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
         say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('请朋友进来')), `${of}: without a room it is said how friends get in`);
         await press(host, '请朋友进来', '.waits button');
