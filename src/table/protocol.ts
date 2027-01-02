@@ -1,6 +1,6 @@
 // What a seat and the table say to each other. The same words whether the table is in this page or on another device.
 
-import type { Look, Move, Rules, Seat } from '../engine/engine';
+import type { Look, Move, Rules, Seat, Start } from '../engine/engine';
 import { t, zh } from '../lang';
 import type { Given } from './handover';
 import type { Round, Story } from './story';
@@ -38,7 +38,11 @@ export interface Settings extends Lookup {
   /** A misclick may be taken back if all opponents agree. Missing where nobody chose: see `mayUndo`. */
   undo?: boolean;
   /** Chosen while a round is played, and so that it is fair to all: from the next one on. */
-  next?: Lookup;
+  next?: Lookup & { rules?: Rules };
+  /** The host has said that the match ends after round `rules.rounds`. This is the length that was chosen before, for when it is taken back. */
+  early?: number;
+  /** Where the next match begins, if not at the 2. It holds for one match, and is gone once that has begun. */
+  start?: Start;
 }
 
 /** Everything a page shows, for one seat. */

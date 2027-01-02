@@ -153,3 +153,65 @@ test('of what comes over the line only what is right is taken', async () => {
   expect(parseTell('{"at":"handover","step":"what"}')).toEqual({ at: 'handover', step: 'off' });
   table.close();
 });
+
+test('what the host has decided goes along: the early end, which can still be taken back, other rules, and the next match', async () => {
+  const { table, all } = at(4);
+  table.begin();
+  const undone = all[0].scene.settings;
+  // during the round, and so for the next one
+  table.set({ ...undone, undo: false, next: { recall: 'last', counter: false, hint: true, rules: { ...undone.rules, tribute: false, double: 4 } } });
+  // a play that somebody asks to have back is decided within the round: nothing of it is left to be sent
+  expect(all[0].scene.settings.next?.rules).toMatchObject({ tribute: false, double: 4 });
+  table.hold(true);
+  for (const g of all) (g.on = plays), plays(g);
+  await until(() => all[0].scene.look!.phase >= Phase.RoundOver, 60_000);
+  expect(all.some((g) => g.scene.plea || g.scene.undo)).toBe(false);
+  expect(table.settings.next?.rules?.tribute).toBe(false);
+  // the match ends after the next round
+  table.finish(true);
+  expect(table.settings).toMatchObject({ early: 0, rules: { rounds: 2 } });
+  const sent = line(JSON.parse(JSON.stringify(send(table))))!;
+  expect(sent.saved.settings).toEqual(table.settings);
+  // what is chosen from now on would be lost, so nothing is
+  const { settings } = table;
+  table.finish(false);
+  table.set({ ...settings, clock: 30 });
+  expect(table.settings).toEqual(settings);
+
+  const takes = () => {
+    const t = Table.restore(rekeyed(sent.saved, (k) => (k === all[1].key ? 'raw-key-of-the-heir' : k), 'raw-key-of-the-heir'), engine, quick, FAST)!;
+    t.taken(all[1].key);
+    const now = [new Guest(t, 'host', false, ROOMKEY), new Guest(t, 'p0', true, 'raw-key-of-the-heir'), ...all.slice(2).map((g) => new Guest(t, g.name))];
+    return { t, now };
+  };
+  // one friend lets it end: the new rules hold in the round, and it is the last one unless the levels are equal
+  const a = takes();
+  expect(a.now[0].scene.settings).toMatchObject({ early: 0, undo: false });
+  for (const g of a.now) g.say({ do: 'ready' });
+  await until(() => a.now[0].scene.look!.round === 2);
+  expect(a.now[0].scene.settings).toMatchObject({ early: 0, recall: 'last', counter: false, rules: { rounds: 2, tribute: false, double: 4 } });
+  expect(a.now[0].scene.settings.next).toBeUndefined();
+  expect(a.now[0].scene.look!.tribute).toEqual([]);
+  a.t.hold(true);
+  for (const g of a.now) (g.on = plays), plays(g);
+  await until(() => a.now[0].scene.look!.phase >= Phase.RoundOver, 60_000);
+  const { phase, levels } = a.now[0].scene.look!;
+  expect(phase === Phase.MatchOver).toBe(levels[0] !== levels[1]);
+  a.t.close();
+  // the other one takes it back, and the match has its old length
+  const b = takes();
+  b.t.finish(false);
+  expect(b.t.settings.rules.rounds).toBe(0);
+  expect(b.t.settings.early).toBeUndefined();
+  b.t.close();
+  // it came to nothing: the host decides again
+  table.hold(false);
+  table.finish(false);
+  expect(table.settings.early).toBeUndefined();
+  table.close();
+  // where the next match begins; and rules that are none are not believed
+  const odd = (x: object) => line({ ...sent, saved: { ...sent.saved, settings: { ...sent.saved.settings, ...x } } });
+  expect(odd({ start: { levels: [3, 8], banker: 1 } })!.saved.settings.start).toEqual({ levels: [3, 8], banker: 1 });
+  expect(odd({ next: { recall: 'all', counter: true, hint: true, rules: { people: 6 } } })).toBeNull();
+  expect(odd({ next: { rules: 'x' } })).toBeNull();
+});

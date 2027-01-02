@@ -157,6 +157,24 @@ pub extern "C" fn gd_open(low: u32, high: u32) -> usize {
     let seed = (high as u64) << 32 | low as u64;
     d.keep(if rules.people == 6 { Match::Six(Table::new(seed, rules)) } else { Match::Four(Table::new(seed, rules)) })
 }
+/// The same from given levels, 0 for the 2 to 12 for the ace, with one of the teams as the banker.
+#[no_mangle]
+pub extern "C" fn gd_open_at(low: u32, high: u32, level_0: u8, level_1: u8, banker: u8) -> usize {
+    let mut d = desk();
+    let Some(rules) = Rules::from_bytes(&d.buffer).filter(|_| level_0 < 13 && level_1 < 13 && banker < 2) else { return NONE };
+    let (seed, levels) = ((high as u64) << 32 | low as u64, [level_0, level_1]);
+    d.keep(if rules.people == 6 { Match::Six(Table::starting_at(seed, rules, levels, banker)) } else { Match::Four(Table::starting_at(seed, rules, levels, banker)) })
+}
+/// The bytes of other rules in the buffer. 1 if they hold from now on: see `Table::change`.
+#[no_mangle]
+pub extern "C" fn gd_change(id: usize) -> u32 {
+    let mut d = desk();
+    let rules = Rules::from_bytes(&d.buffer);
+    match (rules, d.game(id)) {
+        (Some(rules), Some(m)) => both!(m, g => g.change(rules)) as u32,
+        _ => 0,
+    }
+}
 #[no_mangle]
 pub extern "C" fn gd_load() -> usize {
     let mut d = desk();

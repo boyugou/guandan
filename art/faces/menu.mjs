@@ -63,7 +63,7 @@ const PLACE = [[268, 392, 0.98], [272, 404, 1.02], [272, 396, 0.86], [268, 414, 
 export function menu(i) {
   const w = [...WORDS[i]], gap = 13
   const size = w.length > 3 ? 120 : 138
-  const s = w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
+  const s = OTHER ? '' : w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
   const [x, y, k] = PLACE[i]
   return s + put(PICTURES[i](), x, y, k)
 }

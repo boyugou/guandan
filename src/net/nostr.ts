@@ -2,6 +2,7 @@
 // some of which they need not keep, and let anybody in who signs. What goes through them is sealed like everything else.
 // https://github.com/nostr-protocol/nips/blob/master/01.md
 
+import { once, stop } from '../beat';
 import type { Bytes, Hub, Way } from './mqtt';
 import { signer, type Signer } from './schnorr';
 import { hex } from './seal';
@@ -26,8 +27,8 @@ export class Relay implements Way {
   private socket: WebSocket | null = null;
   private over = false;
   private tries = 0;
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private late: ReturnType<typeof setTimeout> | undefined;
+  private timer: number | undefined;
+  private late: number | undefined;
   private heard = 0;
   private said: number[] = [];
   /** A name for this visit only. */
@@ -47,7 +48,7 @@ export class Relay implements Way {
     } catch {
       return this.again();
     }
-    this.late = setTimeout(() => this.again(), PATIENCE);
+    this.late = once(() => this.again(), PATIENCE);
     s.onopen = () => this.subscribe();
     s.onmessage = (e) => {
       if (s !== this.socket || typeof e.data !== 'string' || e.data.length > 2 ** 17) return;
@@ -64,7 +65,7 @@ export class Relay implements Way {
   }
   private take([what, , event]: unknown[]) {
     if (what === 'EOSE' && !this.up) {
-      clearTimeout(this.late);
+      stop(this.late);
       this.up = true;
       this.tries = 0;
       this.hub.change(this);
@@ -107,11 +108,11 @@ export class Relay implements Way {
     if (!this.up) return woken ? this.again(0) : undefined;
     const [s, asked] = [this.socket, Date.now()];
     this.subscribe();
-    setTimeout(() => s === this.socket && this.heard < asked && this.again(0), DOUBT);
+    once(() => s === this.socket && this.heard < asked && this.again(0), DOUBT);
   }
   private again(wait = Math.min(20_000, 1500 * 2 ** this.tries++)) {
-    clearTimeout(this.late);
-    clearTimeout(this.timer);
+    stop(this.late);
+    stop(this.timer);
     const [old, was] = [this.socket, this.up];
     this.socket = null;
     this.up = false;
@@ -120,7 +121,7 @@ export class Relay implements Way {
       old.close();
     }
     if (was) this.hub.change(this);
-    if (!this.over) this.timer = setTimeout(() => this.dial(), wait);
+    if (!this.over) this.timer = once(() => this.dial(), wait);
   }
   drain() {
     this.over = true;

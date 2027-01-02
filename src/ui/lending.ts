@@ -3,6 +3,7 @@
 // back before. The other friends see a line that breaks and is there again. What is seen of it: handover.tsx.
 
 import { effect, signal } from '@preact/signals';
+import { every, once, stop } from '../beat';
 import type { Seat } from '../engine/engine';
 import { markIn, type Kept, nameAt, fromText, sealOf } from '../net/seal';
 import { t } from '../lang';
@@ -22,7 +23,7 @@ const ANSWERS = 40_000, READS = 15_000;
 interface Giving { /** by what the friend's page will know that the room is taken back */ word: string; key: string; seat: Seat; name: string; table: Table; step: 'asks' | 'sends' | Failed }
 type Failed = 'no' | 'busy' | 'late' | 'gone';
 export const giving = signal<Giving | null>(null);
-let patience: ReturnType<typeof setTimeout> | undefined;
+let patience: number | undefined;
 
 /** Only a room on the web has a key that can go to another device. */
 export const canGive = () => {
@@ -38,13 +39,13 @@ export function give(table: Table, { key, seat }: { key: string; seat: Seat }, n
   wait(ANSWERS);
 }
 const wait = (ms: number) => {
-  clearTimeout(patience);
-  patience = setTimeout(() => fail('late'), ms);
+  stop(patience);
+  patience = once(() => fail('late'), ms);
 };
 /** It comes to nothing, and the match goes on here. */
 export function fail(step: Failed | null) {
   const g = giving.peek();
-  clearTimeout(patience);
+  stop(patience);
   if (!g) return;
   if (g.step === 'asks' || g.step === 'sends') {
     if (step !== 'no' && step !== 'busy') g.table.hand(g.key, { at: 'handover', step: 'off' });
@@ -76,7 +77,7 @@ async function answered(key: string, step: Step) {
     const room = roomKey(), mark = room && (await markIn(room));
     if (giving.peek()?.step !== 'sends') return;
     if (!mark || s?.table !== g.table) return fail('late');
-    clearTimeout(patience);
+    stop(patience);
     giving.value = null;
     const handed: Handed = { mark, name: g.name, at: Date.now(), saved: g.table.saved(), room, out: g.table.removed(), loan: borrowed.peek() };
     put('handed', handed);
@@ -105,21 +106,21 @@ hooks.entered = (s: Session, mark: string) => {
   const l = lent(), own = l?.mark === mark && !l.back ? l : null;
   if (own) {
     // the friend has closed it: then nobody has to be asked before it is opened again
-    const stop = effect(() => {
+    const end = effect(() => {
       const state = s.link.state.value;
       if (state === 'closed' || state === 'later') put('lent', { ...own, back: true });
-      if (session.value !== s) queueMicrotask(() => stop());
+      if (session.value !== s) queueMicrotask(() => end());
     });
   }
   if (!handed && !own) return;
   passing.value = handed?.name ?? null;
   let began = Date.now(), seen = began;
-  const beat = setInterval(() => {
+  const beat = every(() => {
     const now = Date.now();
     const state = s.link.state.peek(), trouble = s.link.trouble?.peek();
     const over = session.peek() !== s;
     if (over || (state !== 'joining' && state !== 'lost')) {
-      clearInterval(beat);
+      stop(beat);
       passing.value = null;
       // whoever gives a friend's room back and goes away keeps nothing of it
       if (over && handed?.loan) put('handed', null);
@@ -131,7 +132,7 @@ hooks.entered = (s: Session, mark: string) => {
     if (now - seen > 3000 || trouble === 'net' || trouble === 'barred') began = now;
     seen = now;
     if (now - began < BACK || trouble !== 'nobody') return;
-    clearInterval(beat);
+    stop(beat);
     passing.value = null;
     put('handed', null);
     if (handed) return void adopt(handed.saved, handed.room, handed.out, handed.loan).then(() => say(t('{name}没有接管成功，房间仍由你管理。', { name: handed!.name })));
@@ -214,7 +215,7 @@ export async function accept() {
   offer.value = { s, step: 'waits' };
   answer(s, 'yes');
   // the host may have gone in the middle of it
-  setTimeout(() => offer.peek()?.s === s && offer.peek()!.step === 'waits' && missed(), 30_000);
+  once(() => offer.peek()?.s === s && offer.peek()!.step === 'waits' && missed(), 30_000);
 }
 export function refuse() {
   answer(offer.peek()!.s, 'no');
@@ -226,11 +227,11 @@ async function takeOver(s: Session, { table, room, out, loan, mark, own, at }: N
   const mine = session.peek();
   const web = mine?.door?.web.peek();
   if (!mine?.table) return;
-  const beat = setInterval(() => {
-    if (session.peek() !== mine) return clearInterval(beat);
+  const beat = every(() => {
+    if (session.peek() !== mine) return stop(beat);
     const late = Date.now() - at > OPENS;
     if (!late && !web?.up.peek()) return;
-    clearInterval(beat);
+    stop(beat);
     if (!late) return say(t('现在由你管理房间。请保持本页面打开。'));
     // the host may have taken it back by now. Two must not deal
     const l = lent();

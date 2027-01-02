@@ -73,8 +73,8 @@ export function Clock({ scene, mine, style }: { scene: Scene; mine?: boolean; st
 
 /** In a match of so many rounds: which one this is. */
 export function Nth({ scene, look }: { scene: Scene; look: Look }) {
-  const { rounds } = scene.settings.rules;
-  return rounds ? <small class="nth">{look.round > rounds ? t('加赛') : t('第 {n}/{all} 副', { n: look.round, all: rounds })}</small> : null;
+  const { rules: { rounds }, early } = scene.settings;
+  return rounds ? <small class="nth">{look.round > rounds ? t('加赛') : early !== undefined && look.round === rounds ? t('最后一副') : t('第 {n}/{all} 副', { n: look.round, all: rounds })}</small> : null;
 }
 
 export function Counter({ look }: { look: Look }) {

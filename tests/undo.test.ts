@@ -171,3 +171,15 @@ test('a set of rules says whether plays may be taken back, and is no longer that
   expect([same(SETS.usual, SETTINGS), same(SETS.usual, { ...SETTINGS, undo: true }), same(SETS.usual, { ...SETTINGS, undo: false })]).toEqual([true, true, false]);
   expect([same(SETS.contest, { ...SETS.contest, undo: false }), same(SETS.contest, { ...SETS.contest, undo: true })]).toEqual([true, false]);
 });
+test.each([true, false])('the host decides about the end while a card is being taken back: that still holds afterwards (%s)', (on) => {
+  const { at, now } = open();
+  if (!on) table.finish(true);
+  const a = now(), seat = a.scene.me!;
+  plays(a);
+  a.say({ do: 'undo' });
+  table.finish(on);
+  for (const s of [1, 3]) at((seat + s) % 4).say({ do: 'agree', yes: true });
+  expect(a.scene.look!.log.length).toBe(0);
+  // what the settings say is what the engine plays by
+  expect([table.settings.rules.rounds, table.game!.look(0).rules[7]]).toEqual(on ? [1, 1] : [0, 0]);
+});

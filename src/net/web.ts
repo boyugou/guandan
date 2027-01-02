@@ -2,6 +2,7 @@
 // and does what `Lan` asks for, as the app does for the local network. `WebLine` is the side of a guest. docs/online.md
 // tells how it works and who sees what.
 
+import { every, once, stop } from '../beat';
 import { signal } from '@preact/signals';
 import type { Lan } from '../table/protocol';
 import { type Bytes, Hub, type Way } from './mqtt';
@@ -59,7 +60,7 @@ export class WebRoom implements Lan {
   private readonly coming = new Set<string>();
   private count = 0;
   private lonely = 0;
-  private clock: ReturnType<typeof setInterval> | undefined;
+  private clock: number | undefined;
 
   /** `kept` is the key of a room that was open before: its links go on leading here. */
   constructor(
@@ -110,7 +111,7 @@ export class WebRoom implements Lan {
       // whoever was here before looks whether their line still holds
       if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b)), void this.ask(), void this.tellBack();
     };
-    this.clock = setInterval(() => this.tidy(), 5000);
+    this.clock = every(() => this.tidy(), 5000);
     return { links: [linkTo(this.page, mark)] };
   }
 
@@ -212,7 +213,7 @@ export class WebRoom implements Lan {
   close() {
     if (this.closed) return;
     this.closed = true;
-    clearInterval(this.clock);
+    stop(this.clock);
     if (this.loan.seal) document.removeEventListener('visibilitychange', this.seen);
     const { hub } = this;
     if (!hub) return;
@@ -222,7 +223,7 @@ export class WebRoom implements Lan {
     hub.drain();
     this.onguest = () => {};
     // the last words are still on their way
-    setTimeout(() => {
+    once(() => {
       hub.close();
       if (this.hub === hub) this.hub = null;
     }, 3200);
@@ -241,7 +242,7 @@ export class WebLine {
   onmessage: (e: { data: string }) => void = () => {};
   onclose: () => void = () => {};
   pair: Pair | null = null;
-  private knocking: ReturnType<typeof setInterval> | undefined;
+  private knocking: number | undefined;
   constructor(private readonly way: WebWay) {
     void this.knock();
   }
@@ -273,7 +274,7 @@ export class WebLine {
       pair.ondoubt = () => this === way.line && hub.doubt();
       pair.onslow = (slow) => this === way.line && (way.slow.value = slow);
       pair.onover = () => this.finish();
-      clearInterval(this.knocking);
+      stop(this.knocking);
       this.readyState = 1;
       way.trouble.value = null;
       this.onopen();
@@ -302,7 +303,7 @@ export class WebLine {
     };
     way.onup = (which) => !this.pair && which.publish(`${room.topic}/h`, word);
     call();
-    this.knocking = setInterval(call, 2000);
+    this.knocking = every(call, 2000);
   }
   private forget = () => {};
   send(text: string) {
@@ -312,7 +313,7 @@ export class WebLine {
     if (this.readyState === 3) return;
     this.readyState = 3;
     if (this === this.way.line) this.way.slow.value = false;
-    clearInterval(this.knocking);
+    stop(this.knocking);
     this.forget();
     this.onclose();
   }
@@ -362,7 +363,7 @@ export class WebWay {
     this.trouble.value = null;
     void this.ready.then(({ hub }) => {
       hub.drain();
-      if (hub.up) setTimeout(() => hub.close(), 3200);
+      if (hub.up) once(() => hub.close(), 3200);
       else hub.close();
     });
   }

@@ -11,7 +11,7 @@
 
 import type { Kept } from '../net/seal';
 import { cleanLook } from '../looks';
-import { isStory, list, some, whole } from './parse';
+import { areRules, isStory, list, some, whole } from './parse';
 import { GUEST, type Level, ME, type Settings } from './protocol';
 import { settle } from './settings';
 import { isTally } from './story';
@@ -51,9 +51,12 @@ export function parseGiven(g: unknown): Given | null {
   if (l !== null && !(some(l) && isKey(l.owner) && isName(l.name) && typeof l.seal === 'string' && /^[0-9a-f]{64}$/.test(l.seal))) return null;
   if (!coordinate(r.x) || !coordinate(r.y) || !coordinate(r.d)) return null;
   const { settings } = s;
-  if (!some(settings) || !some(settings.rules) || !Object.values(settings.rules).every((x) => typeof x === 'boolean' || whole(x, 100)) || ![0, 15, 30, 60].includes(settings.clock as number) || !['all', 'last', 'none'].includes(settings.recall as string) || ![settings.counter, settings.hint, settings.chat].every((x) => typeof x === 'boolean') || !flag(settings.undo)) return null;
-  const { people } = settings.rules;
+  if (!some(settings) || !areRules(settings.rules) || ![0, 15, 30, 60].includes(settings.clock as number) || !['all', 'last', 'none'].includes(settings.recall as string) || ![settings.counter, settings.hint, settings.chat].every((x) => typeof x === 'boolean') || !flag(settings.undo)) return null;
+  const { people } = settings.rules as { people?: unknown };
   if (people !== 4 && people !== 6) return null;
+  // what was chosen for the next round or match, when it ends early, and where the next one begins: settle() reads the rest
+  const { next } = settings;
+  if (next !== undefined && !(some(next) && (next.rules === undefined || (areRules(next.rules) && (next.rules as { people?: unknown }).people === people)))) return null;
   const isChair = (c: unknown) => some(c) && whole(c.robot, 8) && c.robot > 0 && (c.face === undefined || c.face === -1 || whole(c.face, 64)) && flag(c.stand) && (c.person === undefined || (isOne(c.person) && whole(c.person.place, 1e9) && typeof c.person.loud === 'boolean'));
   if (!list(s.chairs, people, isChair) || (s.chairs as unknown[]).length !== people) return null;
   if (s.game !== null && !(typeof s.game === 'string' && s.game.length < 40_000 && /^[\w+/]+=*$/.test(s.game))) return null;
