@@ -7,6 +7,7 @@ import { Phase } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
+import { Comings } from './comings';
 import { IconButton } from './kit';
 import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
 import { session } from './state';
@@ -17,9 +18,19 @@ import './talk.css';
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
 
+/** Room changes and chat share the space between the levels and the buttons during a hand. */
+export function TableMessages({ scene, onRead }: { scene: Scene; onRead?: () => void }) {
+  return (
+    <div class="remarks" aria-live="polite">
+      <Comings />
+      {onRead && scene.look?.last && <Remark scene={scene} onRead={onRead} />}
+    </div>
+  );
+}
+
 /** With cards on the table the newest remark goes between the score and tools. A long message
  * and earlier messages can be read in full without changing the hand. */
-export function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
+function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
   const newest = scene.seats.flatMap((who, seat) => {
     const said = bubbleAt(scene, seat);
     return said ? [{ who, seat, said }] : [];
@@ -29,12 +40,8 @@ export function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) 
   const name = seat === scene.me ? t('你') : who.name;
   const words = <><b>{name}</b><span class={`says ${said.stay ? 'typed' : ''} ${said.face ? 'face' : ''}`}>{said.text}</span></>;
   const canRead = said.stay && others(scene).length > 0;
-  return (
-    <div class="remarks" aria-live="polite">
-      {canRead ? <button type="button" class="remark" title={t('刚才说的')} onClick={onRead}>{words}</button>
-        : <div class="remark">{words}</div>}
-    </div>
-  );
+  return canRead ? <button type="button" class="remark" title={t('刚才说的')} onClick={onRead}>{words}</button>
+    : <div class="remark">{words}</div>;
 }
 
 export function Talk({ scene, low, history = false, onSay, onClose }: { scene: Scene; history?: boolean; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
