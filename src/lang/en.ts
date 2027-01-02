@@ -122,7 +122,7 @@ export const en: Words = {
   '正在开门，稍等一下。': 'Opening the room, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
   '发给朋友': 'Send to friends', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
-  '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends',
+  '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends', '这台没连上网，牌停着等朋友回来': 'No network here. The cards wait for your friends',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the page with the table. You can wait here.',
   '关话筒': 'Turn off your mic', '开话筒，和朋友说话': 'Turn on your mic to talk', '听{name}说话': 'Unmute {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'The microphone is blocked. Allow it in your browser or system settings, then tap again.',
@@ -149,13 +149,13 @@ export const en: Words = {
   '坐满了': 'The table is full', '有人走了，你就能坐下。在这儿等着就行。': 'Wait here: you get a seat as soon as somebody leaves.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
   '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
-  '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
+  '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '不走，先替我出最小的牌': 'Stay, play my lowest cards for now', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
   '正在重新连。你的位子和牌都还在。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。': 'Their screen may be locked, or they are in another app. The cards wait, and the game goes on as soon as they are back.',
   '机器人打得多好': 'Robots’ skill',
   '{names}在等位子': '{names} waiting for a seat', '有人离开，就轮到他坐。': 'They get the next one that is free.', '请谁离座，就轮到他坐。': 'Ask somebody to leave theirs, and they sit down.',
   '换座位，改规矩': 'Change seats or rules',
   '这台设备只剩 {n}% 的电，它一关，牌桌就停。': '{n}% battery left. The table stops when this device does.',
-  '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
+  '掉线了': 'Offline', '{name}掉线了，把座位让给别人': '{name} is offline: free the seat', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
  
