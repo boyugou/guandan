@@ -4,7 +4,7 @@
 import { WebSocket } from 'ws';
 import { hostScript, start } from '../../scripts/relay.mjs';
 import { Broker, detour } from './broker.mjs';
-import { browser, done, errors, ready } from './player.mjs';
+import { browser, done, errors, ready, say } from './player.mjs';
 
 const root = process.argv[2] ?? 'dist';
 const SHOTS = process.env.SHOTS;
@@ -18,7 +18,7 @@ const wrong = () => {
   const turned = document.querySelector('.turned');
   const bad = [];
   const box = (e) => e.getBoundingClientRect();
-  const all = [...document.querySelectorAll('.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button')].filter((e) => box(e).width);
+  const all = [...document.querySelectorAll('.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .real .sitter, .real .skill')].filter((e) => box(e).width);
   const name = (e) => e.ariaLabel || e.textContent.slice(0, 12);
   for (const e of all) {
     const r = box(e);
@@ -58,7 +58,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`http://127.0.0.1:${relay.port}/`);
   await ready(page);
-  await page.evaluate(() => document.querySelectorAll('.unseen button, .ways button').forEach((x) => /开房间|Open a room|room/i.test(x.textContent) && x.click()));
+  await page.evaluate((label) => [...document.querySelectorAll('.unseen button, .ways button')].find((x) => x.textContent === label).click(), say('开房间，和朋友打'));
   await page.waitForSelector('.invitation .code');
   const look = async (who) => {
     const tabs = page.locator('.invitation .ways-in button');
@@ -74,7 +74,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   };
   await look('alone');
   const lines = [];
-  for (const [i, name] of ['小丁丁丁丁丁丁丁', '老魏', '大伟', '老五老五老五老五'].entries()) {
+  // Guests take the opposite, right and left seats in order. Use full-length names on both sides.
+  for (const [i, name] of ['小丁丁丁丁丁丁丁', '小魏小魏小魏小魏', '大伟大伟大伟大伟', '老五老五老五老五'].entries()) {
     const line = new WebSocket(`ws://127.0.0.1:${relay.port}/ws`);
     await new Promise((ok, no) => line.once('open', ok).once('error', no));
     line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i }));
