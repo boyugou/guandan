@@ -106,6 +106,17 @@ test('alone against robots one takes back until one plays again, though they hav
     table.close();
   }
 });
+test('at a table of six nobody is alone: the offer ends with the time, for the match waits for whoever is missing', () => {
+  vi.useFakeTimers();
+  table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, people: 6, tribute: false } }, undefined, FAST);
+  const all = Array.from({ length: 6 }, (_, i) => new Guest(table, `p${i}`, !i));
+  table.begin();
+  const now = () => all.find((g) => g.scene.me === g.scene.look!.current)!;
+  for (let i = 0; i < 6 && now() !== all[0]; i++) plays(now());
+  table.closeDoor();
+  plays(all[0]);
+  expect(all[0].scene.undo).toBeLessThanOrEqual(10_000);
+});
 test('alone against robots nobody has to agree', () => {
   table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false } }, [1, 1, 1, 1], { ...FAST });
   const a = new Guest(table, '甲', true);

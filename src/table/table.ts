@@ -128,9 +128,9 @@ export class Table {
   private evening: Tally | null = null;
   /** How it was before the last play of a person, and from when that is. */
   private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number; pass: boolean; /** a robot has played since */ seen: boolean } | null = null;
-  /** Nobody but one person sits here. */
+  /** One person and robots. At a table of six there are none: whoever is missing there is waited for. */
   private get alone() {
-    return this.chairs.filter((c) => c.person).length === 1;
+    return !this.six && this.chairs.filter((c) => c.person).length === 1;
   }
   /** That person asks to have it back. */
   private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: number } | null = null;
