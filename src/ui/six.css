@@ -17,7 +17,7 @@
   .room.real > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.9em; }
   .room.real:lang(en) > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 4em; padding-inline: .1em; margin-left: .25em; font-size: .94em; }
 }
-@media (min-width: 901px) and (max-width: 1400px) {
+@media (min-width: 901px) {
   .room.real:lang(en) > header:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 5em; padding: .25em; line-height: 1.14; text-wrap: balance; white-space: normal; }
 }
 @media (max-width: 900px) {
