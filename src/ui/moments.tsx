@@ -93,14 +93,16 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
     return () => stage.boast(null);
   }, [on]);
   const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
+  /** The caption stands beside the disc and what is written there: a long name is cut, as on the labels. */
+  const brief = (s: number) => { const c = [...name(s)]; return c.length > 7 ? `${c.slice(0, 6).join('')}…` : name(s); };
   // the title above says whose match it was
   const lines = told ? [
-    told.turn && t('第 {n} 副反超，落后过 {m} 级', { n: told.turn.round, m: told.turn.behind }),
-    told.ahead && t('从头到尾没落后过'),
+    told.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
+    told.ahead && t('级数从未落后'),
     told.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {
     lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
-    bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: name(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
+    bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: brief(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
   };
 }

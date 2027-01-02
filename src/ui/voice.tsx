@@ -57,17 +57,17 @@ export const talking = computed(() => new Set([...speakers.value].map((s) => aro
 export const speaks = (seat: Seat) => speakers.value.has(seat);
 
 const NEWS: Record<Trouble, () => string> = {
-  refused: () => t('没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。'),
-  missing: () => t('没找到话筒，或者别的程序占着它。'),
-  app: () => t('应用里还开不了话筒，只能听朋友说。'),
-  soon: () => t('正在和朋友直接连线，一通话筒就自己打开。'),
-  never: () => t('没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。'),
-  taken: () => t('话筒被电话或别的程序占着，它一放开就接着用。'),
-  gone: () => t('话筒断开了，已经关上。再点一下重新打开。'),
-  still: () => t('话筒开着，但没有声音进来。看看它是不是被关了静音。'),
-  touch: () => t('朋友在说话。点一下屏幕就能听到。'),
-  cut: () => t('和朋友的连线断了，暂时听不到说话，正在重新连。'),
-  far: () => t('还没和朋友直接连上，话传不过去。牌照常打。'),
+  refused: () => t('没有麦克风权限。请在浏览器或系统设置中允许，然后再点一次。'),
+  missing: () => t('没有找到麦克风，或麦克风正被其他应用占用。'),
+  app: () => t('应用暂不支持麦克风，只能收听好友说话。'),
+  soon: () => t('正在连接语音，连接后麦克风会自动打开。'),
+  never: () => t('语音连接失败，麦克风已关闭。打牌不受影响，可以稍后重试。'),
+  taken: () => t('麦克风正被电话或其他应用占用，结束后会自动恢复。'),
+  gone: () => t('麦克风已断开。点击重新打开。'),
+  still: () => t('麦克风已打开，但没有收到声音。请检查麦克风是否静音。'),
+  touch: () => t('好友正在说话，点击屏幕即可收听。'),
+  cut: () => t('语音连接已断开，正在重新连接。'),
+  far: () => t('语音还没有连接，好友听不到你说话。打牌不受影响。'),
 };
 /** Talking on and off. Not there while nobody is there to talk to. */
 export function MicButton() {
@@ -80,7 +80,7 @@ export function MicButton() {
     return (
       <span class="mic quiet">
         <IconButton name={silent.value ? 'hushed' : 'heard'} label={silent.value ? silence() : rooms.value!} onClick={() => silent.value && takeOver()} />
-        {rooms.value && (silent.value ? <button type="button" class="news" onClick={takeOver}><span role="status">{rooms.value}</span> <b>{t('换这台出声')}</b></button> : <span class="news" role="status">{rooms.value}</span>)}
+        {rooms.value && (silent.value ? <button type="button" class="news" onClick={takeOver}><span role="status">{rooms.value}</span> <b>{t('改用本机播放')}</b></button> : <span class="news" role="status">{rooms.value}</span>)}
       </span>
     );
   }
@@ -90,7 +90,7 @@ export function MicButton() {
   const news = why ? NEWS[why]() : rooms.value;
   return (
     <span class={`mic ${mic} ${v.lost.value || v.held.value ? 'lost' : v.speaking.value.has(-1) ? 'loud' : ''}`}>
-      <IconButton name={(on && !v.held.value) || mic === 'waiting' ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : mic === 'waiting' ? t('正在连线，再点一下就不开了') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />
+      <IconButton name={(on && !v.held.value) || mic === 'waiting' ? 'mic' : 'micOff'} on={on} label={on ? t('关闭麦克风') : mic === 'waiting' ? t('正在连接语音，再点一次取消') : t('打开麦克风')} onClick={() => void v.toggle()} />
       {news && <span class="news" role="alert">{news}</span>}
     </span>
   );
@@ -101,7 +101,7 @@ export function Ear({ seat, name }: { seat: Seat; name: string }) {
   if (!v?.open.value.has(seat)) return null;
   const off = v.muted.value.has(seat);
   return (
-    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} aria-label={off ? t('听{name}说话', { name }) : t('不听{name}说话', { name })}
+    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} aria-label={off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), v.mute(seat))}><i /><i /><i /></button>
   );
 }

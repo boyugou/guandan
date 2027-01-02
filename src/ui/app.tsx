@@ -29,15 +29,15 @@ import { Comings } from './comings';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
-  joining: [t('正在进房间'), t('第一次会慢一点。')],
-  lost: [t('线断了'), t('正在重新连。你的位子和牌都还在。')],
-  full: [t('坐满了'), t('有人走了，你就能坐下。在这儿等着就行。')],
-  version: [t('版本对不上'), t('你和房主都刷新一下页面，再进来。这场牌还在。')],
-  elsewhere: [t('换到别的页面了'), t('你的位子在那边接着打。')],
-  host: [t('房主请你离座了'), t('想再坐下，用同一个链接进来就行。')],
-  next: [t('房主请你离座了'), t('这个位子留给下一位朋友接着打。想再来，过几分钟用同一个链接进来。')],
-  later: [t('房主先走了'), t('这场牌他存着，等他回来接着打。')],
-  closed: [t('房间关了'), t('想再打，请朋友重新开一个。')],
+  joining: [t('正在进房间'), t('第一次加入需要的时间较长。')],
+  lost: [t('连接已断开'), t('正在重新连接。你的座位和手牌会保留。')],
+  full: [t('座位已满'), t('请在此等待。有人离开后，你会自动入座。')],
+  version: [t('版本不一致'), t('请你和房主都刷新页面，再重新加入。牌局会保留。')],
+  elsewhere: [t('已在其他页面打开'), t('请在那个页面继续打牌。')],
+  host: [t('房主把你移出了房间'), t('想再次加入，请打开同一个链接。')],
+  next: [t('房主把你移出了房间'), t('你的座位会留给下一位好友。想再次加入，请过几分钟打开同一个链接。')],
+  later: [t('房主已离开'), t('牌局已保存，房主回来后可以继续。')],
+  closed: [t('房间已关闭'), t('想继续打，请好友重新开房间。')],
 }));
 
 function Line() {
@@ -50,18 +50,18 @@ function Line() {
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
-    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('这台没连上网，牌停着等朋友回来') : t('这台没连上网，朋友的牌先由机器人照看')) : s.link.slow?.value ? t('网有点慢，正在等') : '';
+    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
-  const text = away ? t('可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('这里的网好像不让网页连牌桌。换成手机流量或者热点，换好会自己接上。') : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
+  const text = away ? t('房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。') : why === 'net' ? t('网络未连接，正在重试。') : why === 'nobody' ? t('房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。') : plain;
   // at a full table the line stays, and the seat comes by itself
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('在这儿等他')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('不等了')}</Button></div>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
@@ -77,10 +77,10 @@ function Instead() {
     go();
   };
   return (
-    <Sheet title={t('上回那场还没打完')} onClose={close} class="instead">
-      <p>{t('开了新的，上回那场就没了。')}</p>
-      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('接着上回打')}</Button>}
-      <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开新的')}</Button>
+    <Sheet title={t('上次的牌局还没打完')} onClose={close} class="instead">
+      <p>{t('开始新牌局后，上次的牌局会被删除。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('继续牌局')}</Button>}
+      <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开始新牌局')}</Button>
     </Sheet>
   );
 }
@@ -95,11 +95,11 @@ function Leaving() {
   const look = s.link.scene.value?.look;
   const on = !!look && look.phase !== Phase.MatchOver;
   return (
-    <Sheet title={t('你一走，这桌就停了')} onClose={close} class="instead">
-      <p>{t('{names}还在，牌是从这台设备发的。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('这场会存着，回来点“接着上回打”，再把房间打开。') : t('这场会存着，回来点“接着上回打”，他们用原来的链接就能进。'))}</p>
-      {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{look.left.length > 4 ? t('不走，先替我出最小的牌') : t('不走，让机器人替我打')}</Button> : <Button kind="main" onClick={close}>{t('再坐会儿')}</Button>}
-      {on && <p class="hint">{t('这一页要开着，别锁屏，别切走。')}</p>}
-      <Button onClick={leave}>{on ? t('先停下，离开') : t('离开，关掉房间')}</Button>
+    <Sheet title={on ? t('离开后牌局会暂停') : t('离开后房间会关闭')} onClose={close} class="instead">
+      <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('牌局会保存。回来后点“继续牌局”，再重新开房间。') : t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。'))}</p>
+      {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不离开，开启托管')}</Button> : <Button kind="main" onClick={close}>{t('不离开')}</Button>}
+      {on && <p class="hint">{t('请保持本页面打开，不要锁屏或切换到其他应用。')}</p>}
+      <Button onClick={leave}>{on ? t('暂停并离开') : t('关闭房间并离开')}</Button>
     </Sheet>
   );
 }
@@ -243,7 +243,7 @@ export function App() {
     <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
-      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
+      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('正在恢复画面')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}

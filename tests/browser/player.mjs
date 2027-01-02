@@ -73,8 +73,10 @@ export async function act(page, { next: goOn = true } = {}) {
     if ($('.giving')) {
       if (button('还贡') && $('.hand .card.chosen')) return does('give', press('play', button('还贡')));
       const card = $('.hand .card:not(.barred)');
-      if (!card || $('.hand .card.chosen')) return null;
-      return does('giving', card.closest('.unseen') ? stage && !stage.dealing && !stage.busy && onStage(stage.cardOn(+card.dataset.id)) : seen(card, 0.2, 0.1));
+      // on a busy machine the hand may have moved under the click: then another card is tapped, as a person would
+      const wrong = $('.hand .card.chosen.barred');
+      if (!card || (!wrong && $('.hand .card.chosen'))) return null;
+      return does(wrong ? 'giving another' : 'giving', card.closest('.unseen') ? stage && !stage.dealing && !stage.busy && onStage(stage.cardOn(+card.dataset.id)) : seen(card, 0.2, 0.1));
     }
     const hint = button('提示');
     if (!hint) return null;
@@ -126,6 +128,11 @@ export async function play(page, { until = () => false, minutes = 10 } = {}) {
     await page.waitForTimeout(what ? 15 : 30);
   }
   throw new Error(`not over after ${minutes} minutes: ${JSON.stringify(did)}`);
+}
+/** From the seats to the cards. */
+export async function start(page) {
+  await page.waitForSelector('.room .begin');
+  await page.evaluate(() => document.querySelector('.room .begin').click());
 }
 export function done(name) {
   if (errors.length) {

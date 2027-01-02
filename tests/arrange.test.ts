@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste, type Move } from '../src/engine/engine';
-import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, zones, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, shown as seenOf, TALL, tap, WAYS, without, zones, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -493,4 +493,13 @@ test('plays that stand apart stay on a narrow page, from the left to the right',
     for (const [i, x] of xs.slice(1).entries()) expect(x - xs[i]).toBeGreaterThan(0.5);
   }
   expect(worst).toBeLessThan(32.7 / 2 + 0.01);
+});
+
+test('how much is seen of a card: up to the next one in its row, and all of it at the end and where only cards below lie on it', () => {
+  const ids = [9, 8, 7, 6, 5].map((r, i) => (r * 4 + (i % 4)) * 2), cols = arrange(ids, [], 0, { ...USUAL, arrange: 'type' }, engine);
+  const line = layRows(cols, { room: 10, most: 1, least: 0.1, gap: () => 0, rows: 1 });
+  const at = line.parts.flatMap((p) => p.cards);
+  for (const [i, c] of at.entries()) expect(seenOf(line, c.id)).toBeCloseTo(i + 1 < at.length ? at[i + 1].x - c.x : Infinity, 5);
+  const stacks = layColumns(cols, { room: 10, most: 1, strip: 0.3, gap: 0 });
+  for (const c of stacks.parts.flatMap((p) => p.cards)) expect(seenOf(stacks, c.id)).toBe(Infinity);
 });

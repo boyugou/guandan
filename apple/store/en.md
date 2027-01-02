@@ -28,14 +28,14 @@ Open a room and send the link. Friends sit down in their browser, on the same Wi
 Guandan is a Chinese card game for four. Deal two decks, 27 cards each. Your partner sits across from you. Go out first and your team moves up. If your partner finishes second, the usual rules take you from 2 straight to 5 in your first round.
 
 Practice on your own
-· Choose PLAY to deal yourself in with three bots. Play offline and pick up where you left off.
-· Want a Master as your partner? Set each seat independently, with seven levels from Beginner to Master.
+· Choose VS ROBOTS to play against three bots. Play offline and continue later.
+· Set the level of each bot separately, from Beginner to Master.
 · Beginner and Novice follow simple rules. At Regular and above, the bots use a model trained through self-play. They all run on your device and never see your hand.
-· Stuck? Choose HINT to see a possible play. You decide which cards to put down.
+· Choose HINT to see a suggested play.
 
 Invite friends
 · Choose FRIENDS on an iPhone, iPad, or Mac. On the same Wi-Fi network or personal hotspot, friends can scan the code to join without internet access.
-· Playing from different places? Turn on web invitations and send the link privately. Friends can join in their browser without installing the app.
+· For friends elsewhere, choose “Invite over the internet” and send the link privately. Friends can join in their browser without installing the app.
 · The host can swap two seats to put partners across from each other. Bots fill the empty seats.
 
 Play by your house rules

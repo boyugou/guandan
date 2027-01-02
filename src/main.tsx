@@ -26,8 +26,8 @@ async function begin() {
       await new Promise<void>((again) => {
         const box = document.createElement('div');
         const button = document.createElement('button');
-        box.append(Object.assign(document.createElement('p'), { textContent: t('没下载完。看看有没有连上网，再试一次。') }), button);
-        button.textContent = t('再试一次');
+        box.append(Object.assign(document.createElement('p'), { textContent: t('下载没有完成。请检查网络，然后重试。') }), button);
+        button.textContent = t('重试');
         const go = () => (removeEventListener('online', go), box.remove(), again());
         button.onclick = go;
         addEventListener('online', go);
@@ -46,8 +46,8 @@ try {
     if (performance.now() < 4000 || left() < 6) return;
     clearInterval(slow);
     const box = document.createElement('div');
-    const button = Object.assign(document.createElement('button'), { textContent: t('先打着'), onclick: () => (early.value = true) });
-    box.append(Object.assign(document.createElement('p'), { textContent: t('网有点慢，画面还在路上。') }), button);
+    const button = Object.assign(document.createElement('button'), { textContent: t('先用简洁牌桌打牌'), onclick: () => (early.value = true) });
+    box.append(Object.assign(document.createElement('p'), { textContent: t('网络较慢，画面仍在下载。') }), button);
     veil?.append(box);
   }, 500);
   // the veil stays until the place behind it is there
@@ -59,7 +59,7 @@ try {
   });
 } catch (e) {
   console.error(e);
-  veil?.insertAdjacentHTML('beforeend', `<p>${t('没打开。这个浏览器可能太旧了，换个新一点的再试。')}</p>`);
+  veil?.insertAdjacentHTML('beforeend', `<p>${t('游戏无法打开。浏览器版本可能过旧，请更新浏览器或换一个浏览器。')}</p>`);
 }
 
 // While cards are on the table the screen stays on, where the system lets us ask.

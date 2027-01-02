@@ -155,7 +155,7 @@ const beside = [
 const shut = async () => { for (let i = 0; i < 4 && (await page.locator('.sheet:not(.over), .talk').count()); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); } };
 
 console.log(`${engine}, ${plain ? 'the plain table' : 'the real table'}, 844 x 390 x 3\n| round | min | JS heap MB | process MB | DOM nodes | elements | nodes off the page | listeners | on window | intervals | geometries/textures/programs/objects | audio nodes | sound buffers MB | engine MB | workers | ms between pictures | ms a picture, least/median | script ms | menu ms | match, characters | all kept |\n|${'---|'.repeat(21)}`);
-await page.evaluate(() => [...document.querySelectorAll('.unseen button, .home button')].find((x) => x.textContent.includes('挑对手')).click());
+await page.evaluate(() => [...document.querySelectorAll('.unseen button, .home button')].find((x) => x.textContent.includes('人机对战')).click());
 await page.waitForSelector('.begin');
 await page.evaluate(() => document.querySelector('.begin').click());
 let [round, acts, asides, idle] = [0, 0, 0, Date.now()];
