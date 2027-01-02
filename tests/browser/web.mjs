@@ -1700,6 +1700,7 @@ const T = {
       await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
       await p.page.evaluate(() => (window.old = true));
       await press(p, '菜单');
+      await press(p, '个人设置', '.sides-of button');
       await p.page.locator('[aria-label="牌桌样式"]').scrollIntoViewIfNeeded();
       await press(p, '实景', '[aria-label="牌桌样式"] button');
       await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')).catch(() => false), `${p.name} is back on the new version`);
@@ -2826,7 +2827,7 @@ const T = {
       await pause(1500);
       const anew = async (p, text) => {
         await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
-        await p.page.waitForSelector('.sheet.settings .name-field input');
+        await p.page.waitForSelector('.sheet.settings .menu');
         await pause(500);
         await shot(p, file(`menu-${text}`));
         for (const label of ['屏蔽玩家', '离开']) {
@@ -2837,6 +2838,7 @@ const T = {
           }, label);
           say(inView, `${n}: ${label} is in sight in the menu of ${p.name}`);
         }
+        await press(p, '个人设置', '.sides-of button');
         await p.page.locator('.sheet.settings .name-field input').fill(text);
         await shot(p, file(`menu-written-${text}`));
         // the panel is closed without leaving the field first
@@ -2881,6 +2883,7 @@ const T = {
       await play(r.people, () => ++n > 15);
       await agrees(r, c);
       await mine.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await press(mine, '个人设置', '.sides-of button');
       await mine.page.locator('.sheet.settings .name-field input').fill('又一个');
       await mine.page.keyboard.press('Escape');
       for (const p of r.people.filter((p) => p !== mine)) await sees(p, '又一个');
