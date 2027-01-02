@@ -356,7 +356,7 @@ export interface Borrowed extends Loan { room: Kept; /** when this page was seen
 const LOAN = 30 * 60_000;
 export const borrowed = signal<Borrowed | null>(get<Borrowed>('borrowed'));
 if (borrowed.peek() && !(Date.now() - borrowed.peek()!.at < LOAN)) {
-  put('borrowed', (borrowed.value = null));
+  giveBack();
   // whatever this page did in that room is not to go on in one's own
   put('seats', null);
   if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(null);
@@ -370,7 +370,7 @@ export const borrow = (b: Borrowed) => put('borrowed', (borrowed.value = b));
 function giveBack() {
   const b = borrowed.peek();
   if (!b) return;
-  keepOut([], b.room.x);
+  if (b.room?.x) keepOut([], b.room.x);
   put('borrowed', (borrowed.value = null));
 }
 // a page that has slept for half a day does not go on in a room of somebody else
@@ -501,7 +501,10 @@ export const invited = () => !!webRoom() || !window.guandanLan && location.proto
  */
 type Shut = { room: string; out: Gone[] };
 const thisRoom = () => (window.guandanLan ? 'lan' : roomKey()?.x ?? '');
-const keepOut = (out: Gone[], room = thisRoom()) => put('out', [...(out.length ? [{ room, out }] : []), ...(get<Shut[]>('out') ?? []).filter((x) => x.room !== room)].slice(0, 4));
+// Also called during startup with the explicit ID of an expired loan, before a table has opened.
+function keepOut(out: Gone[], room = thisRoom()) {
+  return put('out', [...(out.length ? [{ room, out }] : []), ...(get<Shut[]>('out') ?? []).filter((x) => x.room !== room)].slice(0, 4));
+}
 /** Whoever has muted the host goes on not hearing them as long as the link is the same. */
 const named = (table: Table, again: boolean) => {
   const was = get<{ room: string; badge: string }>('host');

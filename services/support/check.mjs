@@ -27,6 +27,11 @@ try {
     const el = (id) => page.locator('#' + id);
     assert.equal(await el('kind').inputValue(), 'conduct');
     await shot('report');
+    await page.locator('details summary').click();
+    const help = await page.locator('details').innerText();
+    assert.match(help, en ? /1\.1\.0.*Close room.*1\.2\.0.*New link.*waiting/ : /1\.1\.0.*关闭房间.*1\.2\.0.*换新链接.*排队/);
+    await shot('safety');
+    await page.locator('details summary').click();
     for (const secret of ['#r=AAAAAAAAAAAAAAAAAAAAAA', 'http://192.0.2.45:8899/#join', '192.0.2.33', 'someone@example.org']) {
       await el('message').fill(secret);
       await el('preview').click();

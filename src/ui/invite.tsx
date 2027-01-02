@@ -32,7 +32,7 @@ export function Renewal() {
   useEffect(() => void close(), []);
   return renews.value ? (
     <Sheet title={t('换新链接')} onClose={close} class="instead">
-      <p>{t('旧链接会失效，以后加入要用新链接。')}{left().length > 0 && t('已在房间里的好友不受影响。')}</p>
+      <p>{t('旧链接会失效，以后加入要用新链接。')}{(left().length > 0 || queue.value.length > 0) && t('已入座或排队的网上玩家会收到新链接。请先确认都是好友。')}</p>
       <Button kind="main" onClick={() => (close(), void renewLink())}>{t('换新链接')}</Button>
       <Button kind="quiet" onClick={close}>{t('取消')}</Button>
     </Sheet>
