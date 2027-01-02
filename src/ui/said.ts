@@ -1,10 +1,10 @@
-// What was said lately is gone with the page. The tab remembers whom to silence.
+// What was said lately is gone with the page. The device remembers for a while whom to silence.
 
-import { computed, effect, signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import { Phase } from '../engine/engine';
 import type { Scene } from '../table/protocol';
-import { blocked, tabMutes } from '../mutes';
+import { blocked } from '../mutes';
 import { bubble, bubbles, speech, type Bubble } from './fx';
 export type { Bubble };
 import { session } from './state';
@@ -14,9 +14,6 @@ export interface Said { key: number; id: string; name: string; mine: boolean; te
 
 /** The last ones, the newest at the end. */
 export const lately = signal<Said[]>([]);
-/** People whose words are not shown on this device, by their badges. Nobody else learns of it. */
-const textOnly = tabMutes('guandan.silenced');
-export const silenced = computed(() => new Set([...textOnly.value, ...blocked.value]));
 /** The field to type in is open. */
 export const writing = signal(false);
 
@@ -62,17 +59,10 @@ effect(() => {
   sent = [];
 });
 
-export function silence(id: string, on: boolean) {
-  const next = new Set(textOnly.peek());
-  if (on) next.add(id);
-  else next.delete(id);
-  textOnly.value = next;
-}
-
 /** Check the current speaker and the listener’s mute list every time the seat is drawn. */
 export function bubbleAt(scene: Scene, seat: number) {
   const who = scene.seats[seat];
-  if (who?.kind !== 'person' || (seat !== scene.me && silenced.value.has(who.id))) return;
+  if (who?.kind !== 'person' || (seat !== scene.me && blocked.value.has(who.id))) return;
   return bubbles.value.get(who.id);
 }
 
@@ -81,7 +71,7 @@ export function heard(scene: Scene | null, seat: number, what: number | string) 
   const who = scene?.seats[seat];
   const me = scene?.look?.me ?? scene?.me ?? 0;
   if (typeof what === 'string' && seat === me) sent.shift();
-  if (who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== me)) return;
+  if (who?.kind !== 'person' || (blocked.peek().has(who.id) && seat !== me)) return;
   const pan = panOf(around(seat, me, scene!.seats.length), scene!.seats.length);
   if (typeof what === 'number') bubble(who.id, what, who.face, pan);
   else speech(who.id, what, pan, scene!.look?.current === me && scene!.look.phase === Phase.Play ? 5000 : undefined);

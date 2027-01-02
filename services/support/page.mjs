@@ -75,7 +75,7 @@ export function page(en) {
 <p id="notice" role="status"></p>
 <p class="fine">${t('本页和收件箱由 Cloudflare 托管。连接时会处理 IP 地址等网络信息。反馈和答复 14 天后自动到期，删除可能需要一点时间同步。游戏不会附上聊天记录、录音或存档。','Cloudflare hosts this page and inbox and processes connection data such as IP addresses. Reports and replies expire after 14 days. Deletions may take time to sync. The game attaches no chats, recordings or saves.')}</p>
 <details><summary>${t('如何立即停止骚扰？','How do I stop unwanted contact?')}</summary>
-<p>${t('在牌桌的屏蔽与举报里屏蔽对方。房主也可以关闭打字、请对方离座或关闭房间，让旧链接失效。若有紧急危险，请联系当地紧急服务。','Use Block and report at the table. The host can also turn off typing, remove a player or close the room to invalidate its link. For immediate danger, contact local emergency services.')}</p>
+<p>${t('在菜单的“屏蔽玩家”里屏蔽对方。房主也可以关闭打字聊天、把对方移出房间，或关闭房间让旧链接失效。若有紧急危险，请联系当地紧急服务。','Use Block players in the menu. The host can also turn off typing, remove a player or close the room to invalidate its link. For immediate danger, contact local emergency services.')}</p>
 </details>
 </main>
 <footer><a href="${home}privacy/">${t('隐私政策','Privacy Policy')}</a><a href="https://github.com/boyugou/guandan/issues">${t('普通问题公开讨论','Public issues for non-sensitive topics')}</a></footer>

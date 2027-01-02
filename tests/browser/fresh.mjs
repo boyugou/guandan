@@ -7,7 +7,7 @@ import { act, browser, done, errors, ready, start } from './player.mjs';
 
 const root = process.argv[2] ?? 'dist';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
-const names = readdirSync(join(root, 'assets')).filter((f) => /^(index|stage)-.*\.js$/.test(f));
+const names = readdirSync(join(root, 'assets')).filter((f) => /^(index|game|stage|more)-.*\.js$/.test(f));
 const aged = (f) => f.replace(/-.*\./, '-OLDOLDOL.');
 /** Which version the site has, which one the page is of that is handed out, and what does not come. */
 const site = { files: 'new', page: 'new', stop: () => '' };
@@ -52,7 +52,7 @@ const says = (page, ms = 10_000) => page.waitForSelector('#veil button', { timeo
 const program = names.find((f) => f.startsWith('index'));
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/fresh-${name}.png` });
 
-for (const [what, file] of [['the program', program], ['the style', readdirSync(join(root, 'assets')).find((f) => /^index-.*\.css$/.test(f))]]) {
+for (const [what, file] of [['the program', program], ['the style', readdirSync(join(root, 'assets')).find((f) => /^game-.*\.css$/.test(f))]]) {
   site.stop = (path) => (path.endsWith(file) ? 'broken' : '');
   const page = await person();
   await page.goto(url);
@@ -79,7 +79,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
 }
 {
   // the style comes a little after the program, which Safari begins all the same
-  const style = readdirSync(join(root, 'assets')).find((f) => /^index-.*\.css$/.test(f));
+  const style = readdirSync(join(root, 'assets')).find((f) => /^game-.*\.css$/.test(f));
   site.stop = (path) => (path.endsWith(style) ? 'still' : '');
   const page = await person();
   await page.goto(url, { waitUntil: 'commit' });
@@ -137,11 +137,72 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   const had = await hand();
   Object.assign(site, { files: 'new', page: 'new' });
   await page.getByLabel('菜单').click();
-  await page.getByRole('radiogroup', { name: '画面' }).getByRole('radio', { name: '自动', exact: true }).click();
+  await page.getByRole('tab', { name: '个人设置' }).click();
+  await page.getByRole('radiogroup', { name: '牌桌样式' }).getByRole('radio', { name: '实景' }).click();
   must(await page.waitForFunction(() => document.querySelector('canvas.world') && document.querySelector('.live .hand .card'), null, { timeout: 60_000 }).then(() => true, () => false), 'the picture that is gone comes with the new version');
   const has = await hand();
   must(has === had, `and the match goes on with the same hand${has === had ? '' : `: ${had} / ${has}`}`);
   must(await page.evaluate((f) => !!document.querySelector(`script[src*="${f}"]`), program), 'on the new version');
+  await page.context().close();
+}
+{
+  // the panels come after the table: slowly, not at all, and then after all
+  const panels = /\/more-[\w-]+\.js$/;
+  site.stop = (path) => (panels.test(path) ? 'still' : '');
+  let page = await person();
+  await page.goto(url);
+  await home(page);
+  await ready(page);
+  const opens = async () => (await page.getByLabel('设置').click(), page.waitForSelector('.sheet', { timeout: 1000 }).then(() => true, () => false));
+  const t0 = Date.now();
+  must(await opens(), `settings that are still on their way open at once: ${Date.now() - t0} ms`);
+  must(await page.locator('.sheet .wait').count() === 1 && !(await page.locator('.sheet .group').count()), 'and say that something comes');
+  await shot(page, 'panel-coming');
+  await page.keyboard.press('Escape');
+  must(!(await page.locator('.sheet').count()), 'they can be closed again');
+  await opens();
+  site.stop = () => '';
+  waiting.splice(0).forEach((go) => go());
+  must(await page.waitForSelector('.sheet .group', { timeout: 5000 }).then(() => true, () => false), 'and are filled when it is there');
+  await page.context().close();
+  site.stop = (path) => (panels.test(path) ? 'broken' : '');
+  page = await person();
+  await page.goto(url);
+  await home(page);
+  await ready(page);
+  await pause(1500);
+  must(!(await page.locator('[role=alert]').count()), 'panels that do not come are no matter to whoever plays');
+  await opens();
+  must(await page.waitForSelector('.sheet [role=alert]', { timeout: 5000 }).then(() => true, () => false), 'and whoever opens one is told');
+  await shot(page, 'panel-failed');
+  site.stop = () => '';
+  await page.locator('.sheet .button').click();
+  must(await page.waitForSelector('.sheet .group', { timeout: 5000 }).then(() => true, () => false), 'and can ask again');
+  await page.context().close();
+}
+{
+  // a match is being played on a page whose panels never came, and a new version is published
+  Object.assign(site, { files: 'old', page: 'old' });
+  site.stop = (path) => (/\/more-/.test(path) ? 'broken' : '');
+  const page = await person();
+  await page.goto(url);
+  await home(page);
+  await ready(page);
+  await page.getByText('人机对战').click();
+  await start(page);
+  await page.waitForSelector('.hand .card');
+  await page.waitForFunction(() => document.querySelector('.playing button'), null, { timeout: 60_000 });
+  const hand = () => page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => c.dataset.id >> 1).sort().join());
+  const had = await hand();
+  Object.assign(site, { files: 'new', page: 'new' });
+  site.stop = () => '';
+  await Promise.all([page.waitForEvent('load', { timeout: 20_000 }).catch(() => {}), page.getByLabel('菜单').click()]);
+  await page.waitForSelector('.hand .card', { timeout: 30_000 });
+  await pause(1500);
+  must(await page.evaluate((f) => !!document.querySelector(`script[src*="${f}"]`), program), 'a panel that is gone from the site brings the new version');
+  must((await hand()) === had, 'and the same hand');
+  await page.getByLabel('菜单').click();
+  must(await page.waitForSelector('.sheet .go', { timeout: 5000 }).then(() => true, () => false), 'where the menu opens');
   await page.context().close();
 }
 {
@@ -157,6 +218,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await page.waitForSelector('.hand .card', { state: 'attached' });
   site.stop = () => 'broken';
   await page.getByLabel('菜单').click();
+  await page.getByRole('tab', { name: '个人设置' }).click();
   await page.waitForSelector('.where img');
   const previews = await page.locator('.where img').evaluateAll((all) => Promise.all(all.map((image) => image.decode())).then(() => true, () => false));
   must(previews, 'all places have a picture on the first offline visit to the menu');

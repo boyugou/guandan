@@ -2,6 +2,7 @@
 // will. `Hub` holds lines to several brokers at once, so that it does not matter when one of them is gone.
 // https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 
+import { Relay, RELAYS } from './nostr';
 import { Cutter, packet, type Bytes } from './packet';
 export { Cutter, packet, type Bytes } from './packet';
 
@@ -10,7 +11,7 @@ export { Cutter, packet, type Bytes } from './packet';
  * things out and promise nothing: that is why there are several, why all that they see is noise to them, and why the
  * game leaves them as soon as two devices have found each other.
  */
-export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 
 /** Seconds after which the broker takes a silent client for dead; we say something twice as often. */
 const ALIVE = 20;
@@ -20,15 +21,29 @@ const PATIENCE = [7000, 15_000];
 const WOKEN = 2500, DOUBT = 5000;
 /** ms without any broker until the page asks whether there is a network at all, and until it asks again. */
 const WITHOUT = 9000, ASK = 30_000;
+/** ms without any broker until the second way is taken, and with one until it is left again. */
+const SECOND = 8000, AGAIN = 30_000;
 const utf8 = new TextEncoder();
 const text = (s: string): number[] => {
   const b = utf8.encode(s);
   return [b.length >> 8, b.length & 255, ...b];
 };
 
+/** One of several lines over which messages go. */
+export interface Way {
+  readonly up: boolean;
+  subscribe(topics: Iterable<string>): void;
+  unsubscribe(topic: string): void;
+  publish(topic: string, body: Uint8Array): void;
+  /** Is it still alive? `woken`: there is a reason to think that the network has changed. */
+  check(woken?: boolean): void;
+  /** A line that works stays for the goodbye; the others, and those to come, are given up now. */
+  drain(): void;
+  close(): void;
+}
 export interface Will { topic: string; body: Bytes }
 
-export class Broker {
+export class Broker implements Way {
   up = false;
   /** Something may be said already, though nothing was answered yet: that saves two times there and back. */
   private spoken = false;
@@ -44,7 +59,7 @@ export class Broker {
     readonly url: string,
     private readonly topics: () => Iterable<string>,
     private readonly will: Will | null,
-    private readonly hub: Pick<Hub, 'change' | 'hear' | 'up'>,
+    private readonly hub: Pick<Hub, 'change' | 'hear' | 'served'>,
   ) {
     this.dial();
   }
@@ -145,7 +160,7 @@ export class Broker {
     }
     if (was) this.hub.change(this);
     // not all at the same moment: the first one that gets through is enough
-    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
+    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.served ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
   /** Let a working connection carry the goodbye, but cancel pending connections and retries now. */
   drain() {
@@ -177,25 +192,34 @@ async function reachable(): Promise<boolean> {
 
 export class Hub {
   /** Something has come, on a topic that was subscribed to. */
-  onhear: (topic: string, body: Bytes, from: Broker) => void = () => {};
+  onhear: (topic: string, body: Bytes, from: Way) => void = () => {};
   /** A broker has come or gone. */
-  onchange: (which: Broker) => void = () => {};
+  onchange: (which: Way) => void = () => {};
   private readonly topics: Set<string>;
   private brokers: Broker[] = [];
+  /** The second way, while there is no broker. */
+  private relays: Relay[] = [];
+  private get ways(): Way[] {
+    return [...this.brokers, ...this.relays];
+  }
+  /** False while nobody is looked for: then the second way is not taken. */
+  wanted: () => boolean = () => true;
   private readonly wake = () => {
     if (document.visibilityState !== 'visible') return;
     // it may be another network now, and another answer
     this.asked = 0;
-    for (const b of this.brokers) b.check();
+    for (const b of this.ways) b.check();
   };
   private doubted = 0;
   /**
    * Web pages come through and no broker does. Theirs are ports that the networks of some firms, schools and hotels do
-   * not let out (8084, 8884, 8081); none of the operators takes us on 443 (docs/online.md).
+   * not let out (8084, 8081); none of the operators takes us on 443 (docs/online.md).
    */
   barred = false;
   onbarred: (barred: boolean) => void = () => {};
+  /** Since when there is no broker, or there is one. */
   private since = Date.now();
+  private had = false;
   private asked = 0;
   private readonly watch = setInterval(() => void this.look(), 1000);
   /** From Wi-Fi to mobile, where a browser tells. */
@@ -209,46 +233,51 @@ export class Hub {
     document.addEventListener('visibilitychange', this.wake);
   }
   get up() {
-    return this.brokers.filter((b) => b.up).length;
+    return this.ways.filter((b) => b.up).length;
+  }
+  /** By a broker, and not only by the second way. */
+  get served() {
+    return this.brokers.some((b) => b.up);
   }
   private bar(barred: boolean) {
     if (barred !== this.barred) this.onbarred((this.barred = barred));
   }
   private async look() {
     const now = Date.now();
-    if (this.up) {
-      this.since = now;
-      return this.bar(false);
-    }
+    const has = this.served;
+    if (has !== this.had) [this.had, this.since] = [has, now];
+    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
+    else if (this.relays.length && (has ? now - this.since > AGAIN : !this.wanted())) for (const r of this.relays.splice(0)) r.close();
+    if (has) return this.bar(false);
     if (now - this.since < WITHOUT || now - this.asked < ASK) return;
     this.asked = now;
     const web = await reachable();
-    this.bar(web && !this.up);
+    this.bar(web && !this.served);
   }
   /** Something got no answer. It may be the other side, or one's own lines, which may be dead without having said so. */
   doubt() {
     if (Date.now() - this.doubted < 2 * DOUBT) return;
     this.doubted = Date.now();
-    for (const b of this.brokers) b.check(false);
+    for (const b of this.ways) b.check(false);
   }
-  change(which: Broker) {
+  change(which: Way) {
     this.onchange(which);
   }
-  hear(topic: string, body: Bytes, from: Broker) {
+  hear(topic: string, body: Bytes, from: Way) {
     if (this.topics.has(topic)) this.onhear(topic, body, from);
   }
   subscribe(topic: string) {
     this.topics.add(topic);
-    for (const b of this.brokers) b.subscribe([topic]);
+    for (const b of this.ways) b.subscribe([topic]);
   }
   unsubscribe(topic: string) {
     this.topics.delete(topic);
-    for (const b of this.brokers) b.unsubscribe(topic);
+    for (const b of this.ways) b.unsubscribe(topic);
   }
   /** Over one broker if it is there, or else over all. */
-  publish(topic: string, body: Uint8Array, over: Broker | null = null) {
+  publish(topic: string, body: Uint8Array, over: Way | null = null) {
     if (over?.up) over.publish(topic, body);
-    else for (const b of this.brokers) b.publish(topic, body);
+    else for (const b of this.ways) b.publish(topic, body);
   }
   drain() {
     removeEventListener('online', this.wake);
@@ -256,10 +285,10 @@ export class Hub {
     document.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
-    for (const b of this.brokers) b.drain();
+    for (const b of this.ways) b.drain();
   }
   close() {
     this.drain();
-    for (const b of this.brokers) b.close();
+    for (const b of this.ways) b.close();
   }
 }

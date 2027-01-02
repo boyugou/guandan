@@ -6,7 +6,7 @@ import { objectionable } from '../table/say';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { claim } from '../deals';
-import { opened } from '../practice/session';
+import { opened } from '../practice/opened';
 import { askAgain, update } from '../pwa';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
@@ -14,8 +14,8 @@ import { live } from './live';
 import { Poster } from './plain';
 import { Last } from './choosing';
 import { pasting } from './paste';
-import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, sheet, sitAlone, webRoom } from './state';
-import { OwnEgg } from './wardrobe';
+import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, settings, sitAlone, webRoom } from './state';
+import { OwnEgg } from './own';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
 export function NameField({ onEnter, still }: { onEnter?: () => void; still?: boolean }) {
@@ -65,7 +65,7 @@ export function Home() {
     // a second press while the card still flies would sit down at a second table beside the first
     if (going.current) return;
     play('pick');
-    if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (cell === CELL.settings) return settings('own');
     if (cell === CELL.practice) return void (opened.value = true);
     if (cell === CELL.goOn && all.length > 1) return void (choosing.value = true);
     going.current = true;
@@ -117,7 +117,7 @@ export function Home() {
         </div>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人下载失败，暂时使用简单的机器人') : arrived.value < 1 && arrived.value > 0 ? t('正在下载机器人 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
-      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>
+      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => settings('own')} /></nav>
     </main>
   );
 }

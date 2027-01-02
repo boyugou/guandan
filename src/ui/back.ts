@@ -4,7 +4,6 @@
 // Every step back uses up one entry of the history, and those are made while the page is being touched: browsers pass over
 // entries that a page made without that, and a page that could make one in answer to going back would be a trap.
 import { effect } from '@preact/signals';
-import { back as practiceBack } from '../practice/session';
 import { writing } from './said';
 import { dressing, leave, left, naming, session, sheet } from './state';
 
@@ -41,7 +40,7 @@ function step() {
   if (writing.peek()) return void (writing.value = false);
   if (panel() || dressing.peek()) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
   if (!s) return;
-  if (s.practice) return practiceBack();
+  if (s.practice) return void import('../practice/session').then(({ back }) => back());
   const state = s.link.state.peek();
   // nobody asks who is not in yet, or not any more; and a match alone is kept
   if (s.table ? left().length : state === 'open' || state === 'lost') sheet.value = 'leave';

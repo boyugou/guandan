@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
-import { Broker, detour, Weather } from './broker.mjs';
+import { Broker, detour, Relay, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const SHOTS = process.env.SHOTS;
@@ -55,9 +55,9 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, consent = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, skip = false, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, consent = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, skip = false, init, more = [] } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
-  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct, consent }));
+  await context.addInitScript(detour({ urls: live ? null : [...brokers, ...more].map((b) => `${b.url}?${encodeURIComponent(name)}`), direct, consent }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
@@ -185,7 +185,10 @@ const open = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectionS
 /** Who opens a room finds it for six, as on a device that had one the last time. */
 const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
 async function room(o = {}) {
+  // the last one is that of HiveMQ, which only older pages know
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  if (o.dead) for (const b of brokers) b.die();
+  if (o.one) for (const b of brokers.slice(0, 2)) b.die();
   const host = await person('阿庄', o.page ?? AT, brokers, o);
   await press(host, '好友对战');
   await host.page.waitForSelector('.invitation .code:not(.off)');
@@ -365,7 +368,7 @@ const T = {
             store.setItem('guandan.probe', 'old');
           }
           localStorage.setItem('guandan.room', JSON.stringify({ expired: true }));
-          sessionStorage.setItem('guandan.blocked', '["test"]');
+          localStorage.setItem('guandan.blocked', JSON.stringify({ at: Date.now(), ids: ['test'] }));
           return localStorage.getItem('guandan.key');
         });
         await start();
@@ -373,7 +376,7 @@ const T = {
         await box.locator('.main').scrollIntoViewIfNeeded();
         await shot(p, 'erase-' + lang);
         await box.locator('.quiet').click();
-        say(old && await page.evaluate((k) => localStorage.getItem('guandan.key') === k && !!localStorage.getItem('guandan.room') && !!sessionStorage.getItem('guandan.blocked'), old), 'cancelling the reset preserves game data');
+        say(old && await page.evaluate((k) => localStorage.getItem('guandan.key') === k && !!localStorage.getItem('guandan.room') && !!localStorage.getItem('guandan.blocked'), old), 'cancelling the reset preserves game data');
         await start();
         await page.evaluate(() => {
           window.guandanApp = { erase: () => new Promise((resolve, reject) => { window.finishErase = resolve; window.failErase = reject; }) };
@@ -386,11 +389,11 @@ const T = {
         await page.evaluate(() => { delete window.finishErase; });
         await confirm();
         await page.waitForFunction(() => window.finishErase);
-        say(await page.evaluate(() => !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && !localStorage.getItem('guandan.key')), 'waits for the native copy before restarting');
+        say(await page.evaluate(() => !localStorage.getItem('guandan.room') && !localStorage.getItem('guandan.blocked') && !localStorage.getItem('guandan.key')), 'waits for the native copy before restarting');
         await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.finishErase())]);
         await ready(page);
         say(await page.evaluate((old) => [localStorage, sessionStorage].every((s) => s.getItem('unrelated.app') === 'preserve' && !s.getItem('guandan.probe')) &&
-          !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && localStorage.getItem('guandan.key') && localStorage.getItem('guandan.key') !== old, old),
+          !localStorage.getItem('guandan.room') && !localStorage.getItem('guandan.blocked') && localStorage.getItem('guandan.key') && localStorage.getItem('guandan.key') !== old, old),
           'starts with a fresh ID, leaving unrelated storage intact');
       } finally { await p.context.close(); }
     }
@@ -432,16 +435,15 @@ const T = {
       await sees(host, '暂无消息');
       await pause(400);
       await shot(host, 'quiet');
-      await press(host, '屏蔽玩家', '.talk button');
-      say(await blocked() === 'true', 'blocking applies to recent messages and is reachable during play');
-      await close(host);
+      say(await host.page.locator('.silence button', { hasText: '小丁' }).getAttribute('aria-pressed') === 'true', 'it is the same list beside the recent messages');
+      await host.page.keyboard.press('Escape');
       await guest.page.reload();
       await until(async () => (await scene(guest))?.look, 'the guest reconnects');
       await host.page.reload();
       await until(async () => (await scene(guest))?.look && await host.page.locator('.talk-button').count(), 'the host resumes');
       await menu(host);
       say(await blocked() === 'true', 'blocking follows the guest after both pages reload');
-      await press(host, '不再允许加入', '.safety .go');
+      await press(host, '把小丁移出房间', '.safety .go');
       await sees(guest, '暂时不能再次加入', 15000);
       await press(guest, '返回首页');
       say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
@@ -456,9 +458,12 @@ const T = {
       say(!await scene(guest), 'a refused guest cannot retrieve another scene');
       await press(guest, '返回首页');
       say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
-      await press(host, '允许已移出的玩家', '.safety .go');
+      await press(host, '已移出 1 人', '.safety .go');
+      await press(host, '允许加入', '.sheet.replace button');
+      await press(host, '关闭', '.sheet.replace button');
       await back();
       await until(async () => (await scene(guest))?.look, 'the host allowed re-entry');
+      await menu(host);
       say(await blocked() === 'true', 'letting someone sit down does not turn their messages back on');
       await press(host, '小丁', button);
       await close(host);
@@ -497,6 +502,38 @@ const T = {
       await writes(r, b);
       say(await relayOnly(b) && await open(c), 'a second direct guest never upgrades the private seat');
     } finally { await r.close(); }
+  },
+  /** The host is asked again after loading anew, says no, and invites later: the friends still have the old link. */
+  async samelink() {
+    for (const playing of [true, false]) {
+      const r = await room();
+      const h = r.host;
+      try {
+        const b = await r.join('小丁');
+        if (playing) {
+          await r.begin();
+          await agrees(r, b);
+        }
+        const seat = (await scene(b)).me;
+        await h.context.addInitScript(() => location.protocol === 'about:' || sessionStorage.getItem('asked') || (sessionStorage.setItem('asked', '1'), localStorage.removeItem('guandan.online')));
+        const before = await b.page.evaluate(() => window.hellos);
+        // the answer is given by hand from here on
+        await h.context.addInitScript(() => { const { click } = HTMLElement.prototype; HTMLElement.prototype.click = function () { if (!this.matches('.accept-online')) click.call(this); }; });
+        await h.page.reload();
+        await press(h, '暂不连接');
+        await until(async () => !(await h.page.$('.online-notice')), 'the question is gone');
+        if (playing) await press(h, '菜单');
+        await press(h, '邀请好友');
+        await press(h, '同意并连接');
+        await h.page.waitForSelector('.invitation .code:not(.off)');
+        await h.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+        await press(h, '复制链接');
+        say(await until(() => h.page.evaluate(() => window.copied), 'the link') === r.link, 'whoever says no first and invites later has the same room');
+        await until(() => b.page.evaluate((n) => window.hellos > n && !document.querySelector('.line'), before), 'the friend is back without a new link', 30_000);
+        say((await scene(b)).me === seat, 'on the same chair');
+        if (playing) await agrees(r, b);
+      } finally { await r.close(); }
+    }
   },
   async privacy() {
     const brokers = [await new Broker().start()];
@@ -677,16 +714,16 @@ const T = {
     await r.begin();
     let n = 0;
     const killing = (async () => {
-      for (const x of r.brokers.slice(0, 3)) {
+      for (const x of r.brokers.slice(0, 2)) {
         await pause(2500);
         x.die();
         n++;
       }
     })();
-    await play(r.people, () => n === 3);
+    await play(r.people, () => n === 2);
     await killing;
     await play(r.people);
-    say(await over(b), 'three of four brokers die one after the other, and the round goes on');
+    say(await over(b), 'two of three brokers die one after the other, and the round goes on');
     for (const x of r.brokers) x.die();
     await sees(b, '连接已断开');
     await shot(b, 'lost');
@@ -756,6 +793,129 @@ const T = {
     say(true, 'the host is told too, and the room opens by itself afterwards');
     await host.context.close();
     for (const x of brokers) await x.close();
+  },
+  /** The internet goes away in the middle, and the network between the devices stays: the match goes on as if nothing had been. */
+  async indoors() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const relays = await Promise.all([0, 1].map(() => new Relay().start()));
+    const r = await room({ at: loud, more: relays });
+    for (const n of ['小丁', '老魏']) await r.join(n);
+    const [host, b, c] = r.people;
+    await until(async () => (await open(b)) && (await open(c)), 'directly');
+    const lines = async (p) => {
+      await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '设置' || x.ariaLabel === '菜单').click());
+      await press(p, '连接状态', '.go');
+      await until(() => p.page.evaluate(() => { const all = [...document.querySelectorAll('.whom.out small')]; return all.length && all.every((x) => x.textContent); }), 'the kinds are there');
+      await pause(400);
+      const all = await p.page.evaluate(() => [...document.querySelectorAll('.whom.out')].map((x) => `${x.querySelector('.label').textContent} ${x.querySelector('small').textContent}`));
+      await shot(p, `lines-${p.name}`);
+      await p.page.keyboard.press('Escape');
+      return all.join(', ');
+    };
+    const pairs = await b.page.evaluate(async () => {
+      const all = [];
+      for (const x of window.calls.filter((x) => x.connectionState === 'connected')) {
+        const s = await x.getStats(), t = [...s.values()].find((v) => v.type === 'transport');
+        const p = s.get(t.selectedCandidatePairId);
+        all.push([s.get(p.localCandidateId).candidateType, s.get(p.remoteCandidateId).candidateType].join('/'));
+      }
+      return all.join();
+    });
+    say(pairs === 'host/host', `no server in between: the chosen pair is ${pairs}`);
+    const seen = [await lines(host), await lines(b)];
+    say(seen[0].split(', ').sort().join() === '小丁 同一网络直连,老魏 同一网络直连' && seen[1] === '阿庄 同一网络直连', `it is said so: ${seen.join(' | ')}`);
+    await r.begin();
+    await press(b, '打开麦克风');
+    await until(() => c.page.evaluate(() => !!document.querySelector('.ear.loud')), 'heard');
+    for (const p of r.people) await p.page.evaluate(() => {
+      window.worries = new Set();
+      setInterval(() => document.querySelectorAll('.slow, .line, .news').forEach((x) => window.worries.add(x.textContent)), 50);
+    });
+    let n = 0;
+    await play(r.people, () => ++n > 12);
+    for (const x of r.brokers) x.die();
+    for (const p of r.people) await p.context.setOffline(true);
+    const began = Date.now();
+    say(await b.page.evaluate(() => !navigator.onLine), 'the internet is gone');
+    await play(r.people);
+    // longer than any of the lines may be silent
+    await until(() => Date.now() - began > 45_000, 'a while');
+    for (const p of r.people) await press(p, '下一副', '.result button');
+    await until(async () => (await scene(b)).look?.round === 2, 'the second round');
+    let k = 0;
+    await play(r.people, () => ++k > 12);
+    for (const p of r.people.slice(1)) await agrees(r, p);
+    // from the moment the table said it until the guest had it
+    const post = async (p, what) => new Map((await p.page.evaluate(() => window.post)).filter((x) => x[0] === what && x[2] > began).map((x) => [x[1], x[2]]));
+    const told = await post(host, 'told'), came = await post(c, 'came');
+    const took = [...told].flatMap(([turn, at]) => (came.has(turn) ? [came.get(turn) - at] : []));
+    const worries = await Promise.all(r.people.map((p) => p.page.evaluate(() => [...window.worries])));
+    say(!worries.flat().some((x) => /网络|断开|连接|中转/.test(x)), `a round and the next one without it, ${Math.round((Date.now() - began) / 1000)} s, and nobody reads of any trouble: ${JSON.stringify(worries)}`);
+    say(took.length > 40 && Math.max(...took) < 500, `${took.length} news of the table were at the guest after ${Math.max(...took)} ms at most`);
+    say(await c.page.evaluate(() => new Promise((ok) => { let i = 0; const t = setInterval(() => { const loud = !!document.querySelector('.ear.loud'); if (loud || ++i > 80) clearInterval(t), ok(loud); }, 50); })), 'and they still hear each other');
+    for (const p of r.people) await p.context.setOffline(false);
+    for (const x of r.brokers) x.on = true;
+    const d = await r.join('阿梅');
+    say(true, `the internet is back: the next friend is in after ${d.took} ms`);
+    await r.close();
+    for (const x of relays) await x.close();
+    await loud.close();
+    // where the router keeps the devices apart
+    const q = await room({ direct: false });
+    const e = await q.join('小丁');
+    await pause(1000);
+    const apart = [await lines(q.host), await lines(e)];
+    say(apart.join() === '小丁 经中转连接,阿庄 经中转连接', `without a direct way: ${apart.join(' | ')}`);
+    await q.begin();
+    await agrees(q, e);
+    await q.close();
+  },
+  /** No broker at all: the devices find each other by way of two relays of another kind, and leave those when a broker is back. */
+  async second() {
+    const relays = await Promise.all([0, 1].map(() => new Relay().start()));
+    // as if they were the fifth and sixth broker, for the page only
+    const o = { more: relays };
+    for (const direct of [true, false]) {
+      const r = await room({ ...o, direct, dead: true });
+      relays.forEach((x) => (x.log = []));
+      const b = await r.join('小丁', o);
+      say(true, `no broker answers: in after ${b.took} ms by way of a relay`);
+      if (direct) {
+        await until(() => open(b), 'directly');
+        say(true, `and directly connected, ${relays.map((x) => x.log.length).join(' + ')} events`);
+      }
+      await r.begin();
+      await agrees(r, b);
+      if (direct) await play(r.people);
+      else await play(r.people, async () => (await scene(b)).look.log.length > 12);
+      say(true, direct ? 'a round to its end' : `moves without a direct connection too, ${relays.map((x) => x.log.length).join(' + ')} events`);
+      r.brokers.push(...relays);
+      await secrets(r);
+      r.brokers.splice(-2);
+      if (direct) {
+        for (const x of r.brokers) x.on = true;
+        await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 90_000);
+        say(true, 'a broker is back: the relays are left');
+      }
+      await r.close();
+    }
+    // the host has brokers, and nobody of this room is on the relays: who is alone there reads what helps, and not that the host is silent
+    const r = await room(o);
+    say(relays.every((x) => !x.server.clients.size), 'with a broker nobody goes to the relays');
+    r.brokers.forEach((x) => x.cut('小丁', true));
+    const b = await person('小丁', r.link, r.brokers, o);
+    await press(b, '进房间');
+    await sees(b, '改用手机流量', 25_000);
+    await pause(3000);
+    say(await b.page.evaluate(() => document.body.innerText.includes('改用手机流量')) && relays.some((x) => x.server.clients.size), 'the guest alone on the relays still reads what helps');
+    r.brokers.forEach((x) => x.cut('小丁', false));
+    await until(() => scene(b), 'in by itself');
+    await until(() => open(b), 'directly');
+    await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 60_000);
+    say(true, 'and leaves them when a broker is there');
+    await b.context.close();
+    await r.close();
+    for (const x of relays) await x.close();
   },
   async strangers() {
     const r = await room({ direct: false });
@@ -1125,7 +1285,7 @@ const T = {
       await press(b, '菜单');
       await press(b, '房间设置', '.sides-of button');
       await pause(300);
-      say(await b.page.evaluate(() => [...document.querySelectorAll('.choice')].filter((x) => ['记牌器', '回看出牌'].includes(x.ariaLabel)).every((x) => x.textContent.includes('下一副生效') && [...x.querySelectorAll('button')].every((y) => y.disabled))), `${n}: a guest reads in the menu what holds, and changes nothing`);
+      say(await b.page.evaluate(() => ((all) => all.length === 2 && all.every((x) => x.textContent.includes('下一副生效') && !x.querySelector('button')))([...document.querySelectorAll('.fact')].filter((x) => /^(记牌器|回看出牌)/.test(x.textContent)))), `${n}: a guest reads in the menu what holds, and changes nothing`);
       await shot(b, file(n, 'match-guest'));
       await shut(b);
       await play(r.people, watch);
@@ -1242,9 +1402,9 @@ const T = {
     await shot(b, 'voice-soon');
     await press(r.host, '再点一次取消');
     say(/off/.test(await mic(r.host)), 'who presses again does not wait any longer');
-    await sees(b, '语音连接失败', 40_000);
+    await sees(b, '设备之间无法直接连接', 40_000);
     await pause(300);
-    await readable(b, '语音连接失败');
+    await readable(b, '设备之间无法直接连接');
     say(/off/.test(await mic(b)), 'and where no direct connection comes it is said, and the microphone is closed');
     await shot(b, 'voice-never');
     await r.close();
@@ -1462,11 +1622,14 @@ const T = {
     await press(h, '菜单');
     await pause(500);
     await shot(h, 'host-menu');
-    await press(h, '机器人水平');
+    await press(h, '房间设置', '.sides-of button');
+    await press(h, '水平', '.sheet .go');
     await press(h, '资深');
     await until(async () => (await scene(b)).seats[at].level === 5, 'another level in the middle of a round');
     await pause(500);
     await shot(h, 'host-skill');
+    // back to where the robots are set, and then to the table
+    await press(h, '关闭');
     await press(h, '关闭');
     await h.page.evaluate(() => { window.power.level = 0.12; window.power.dispatchEvent(new Event('levelchange')); });
     await sees(h, '只剩 12%');
@@ -1484,6 +1647,7 @@ const T = {
     say(same((await scene(b)).look.hand, hand) || (await scene(b)).look.log.length > 0, 'and the cards are the same');
     // going home
     await press(h, '菜单');
+    await press(h, '牌局', '.sides-of button');
     await press(h, '保存并离开');
     await sees(h, '离开后牌局会暂停');
     await pause(500);
@@ -1568,8 +1732,9 @@ const T = {
       await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
       await p.page.evaluate(() => (window.old = true));
       await press(p, '菜单');
-      await p.page.locator('[aria-label="画面"]').scrollIntoViewIfNeeded();
-      await press(p, '自动', '[aria-label="画面"] button');
+      await press(p, '个人设置', '.sides-of button');
+      await p.page.locator('[aria-label="牌桌样式"]').scrollIntoViewIfNeeded();
+      await press(p, '实景', '[aria-label="牌桌样式"] button');
       await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')).catch(() => false), `${p.name} is back on the new version`);
       await agrees(r, b);
       say(before && (await scene(b)).me === seat && (await hand()) === held, `${p === b ? 'the guest' : 'the host'} finds the same seat and hand on the new version`);
@@ -1657,6 +1822,11 @@ const T = {
       await shot(five, `watch-${flat ? 'plain' : 'real'}`);
       const at = await five.page.evaluate(() => ({ hand: document.querySelectorAll('.hand .card').length, blocked: !!document.querySelector('.shade') }));
       say(!at.hand && !at.blocked, `${flat ? 'plain' : 'real'}: who waits sees the table, and no hand ${JSON.stringify(at)}`);
+      // the table is seen from the first chair, and it is not theirs: that one has had a turn by now
+      const said = await five.page.evaluate(() => [...document.querySelectorAll('[role=log], .laid, .past, .calls, .relay, .called')].map((x) => x.textContent).join(' '));
+      say(said.includes('阿庄') && !/你/.test(said), `${flat ? 'plain' : 'real'}: nobody at the table is called 你 ${/.{0,8}你.{0,8}/.exec(said) ?? ''}`);
+      const dead = () => five.page.evaluate(() => document.querySelectorAll('.mic, .talk-button, [aria-label=托管]').length);
+      say(!(await dead()), `${flat ? 'plain' : 'real'}: no button that the table would not hear`);
       const gone = r.people.splice(3, 1)[0];
       await press(gone, '菜单');
       await press(gone, '离开');
@@ -1664,7 +1834,7 @@ const T = {
       r.people.push(five);
       await agrees(r, five);
       await until(() => five.page.evaluate(() => document.querySelectorAll('.hand .card').length > 0 && !document.body.innerText.includes('正在观看')), 'and the hand');
-      say(true, 'and sits down when somebody leaves');
+      say((await dead()) >= 2, 'and sits down when somebody leaves, with all the buttons');
       await play(r.people);
       await gone.context.close();
       await r.close();
@@ -1742,9 +1912,13 @@ const T = {
       await pause(SHOTS ? 800 : 0);
       await shot(r.host, `teams-${flat ? 'plain' : 'real'}`);
       const other = (await scene(b)).seats[was ^ 1].name;
+      const told = async (p) => [await p.page.evaluate(() => document.querySelector('.result h2').textContent), await p.page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('guandan.record')).rounds))].join(' ');
+      const first = await told(b);
       await press(r.host, '小丁丁', '.teams-of button');
       await press(r.host, other, '.teams-of button');
       await until(async () => (await scene(b)).me === (was ^ 1), 'the guest sits on the other side');
+      await pause(300);
+      say((await told(b)) === first, `${flat ? 'plain' : 'real'}: the result is still that of who played it, and counts once: ${first}, ${await told(b)}`);
       await press(r.host, '完成');
       await press(r.host, '下一副');
       await press(b, '下一副');
@@ -2100,6 +2274,29 @@ const T = {
     say(!(await page.evaluate(() => document.querySelector('.hand'))) && !!(await kept(r))?.game, 'a room that is loaded anew before the match does not put an old one on its table');
     await r.close();
   },
+  /** Older pages know a broker that this one does not use: with one shared broker left, both still meet over that. */
+  async shared() {
+    for (const [i, dir] of OLD.entries()) for (const dealer of ['old', 'new']) {
+      const what = `${dir.split('/').at(-2)}, the ${dealer} one deals`;
+      const old = `${AT}old/${i}/`;
+      const r = await room({ direct: false, one: true, ...(dealer === 'old' && { page: old }) });
+      try {
+        const b = await r.join('小丁', { page: dealer === 'old' ? AT : old });
+        const now = dealer === 'old' ? b : r.host;
+        await r.begin();
+        let n = 0;
+        await play(r.people, () => ++n > 20);
+        await agrees(r, b);
+        await b.page.reload();
+        await until(async () => (await scene(b))?.look, 'back');
+        await agrees(r, b);
+        const at = r.brokers.map((x) => [...x.clients].map((c) => c.who));
+        say(at[3].length === 1 && !at[3].includes(now.name) && at[2].length === 2, `${what}: they meet over the one broker that both know, while the old page is at another one too`);
+        await play(r.people);
+        say(await over(b) && await over(r.host), `${what}: a round to its end`);
+      } finally { await r.close(); }
+    }
+  },
   /** Pages of older builds (OLD=folder,folder) in one room with this one, whichever side deals. Only when asked for. */
   async versions() {
     for (const [i, dir] of OLD.entries()) for (const dealer of ['old', 'new']) {
@@ -2176,7 +2373,8 @@ const T = {
         say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('邀请好友')), `${of}: without a room it is said how friends get in`);
+        const words = await host.page.evaluate(() => document.querySelector('.waits')?.textContent);
+        say(words?.includes('邀请好友'), `${of}: without a room it is said how friends get in: ${words}`);
         await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
@@ -2670,7 +2868,7 @@ const T = {
       await pause(1500);
       const anew = async (p, text) => {
         await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
-        await p.page.waitForSelector('.sheet.settings .name-field input');
+        await p.page.waitForSelector('.sheet.settings .menu');
         await pause(500);
         await shot(p, file(`menu-${text}`));
         for (const label of ['屏蔽玩家', '离开']) {
@@ -2681,6 +2879,7 @@ const T = {
           }, label);
           say(inView, `${n}: ${label} is in sight in the menu of ${p.name}`);
         }
+        await press(p, '个人设置', '.sides-of button');
         await p.page.locator('.sheet.settings .name-field input').fill(text);
         await shot(p, file(`menu-written-${text}`));
         // the panel is closed without leaving the field first
@@ -2725,6 +2924,7 @@ const T = {
       await play(r.people, () => ++n > 15);
       await agrees(r, c);
       await mine.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await press(mine, '个人设置', '.sides-of button');
       await mine.page.locator('.sheet.settings .name-field input').fill('又一个');
       await mine.page.keyboard.press('Escape');
       for (const p of r.people.filter((p) => p !== mine)) await sees(p, '又一个');
@@ -2744,7 +2944,7 @@ const T = {
       await r.begin();
       const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
       await press(late, '进房间');
-      await sees(late, '座位已满');
+      await sees(late, '正在观看');
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
@@ -2771,18 +2971,18 @@ const T = {
       await until(async () => (await scene(late))?.look, 'the one at the door sits down');
       await sees(r.host, '新来的已入座', 4000);
       await shot(r.host, file('came'));
-      await sees(b, '你的座位会留给下一位好友');
+      await sees(b, '暂时不能再次加入');
       await shot(b, file('asked-to-leave'));
       const l = await scene(late);
       say(l.me === seat && same(l.look.hand, hand), `${n}: who waits at the door has the seat and the cards at once, in the middle of a turn`);
       await press(r.host, '回到牌桌');
-      // they come back by the link, and wait like everybody else
-      await press(b, '知道了');
+      // the link does not lead them back
+      await press(b, '返回首页');
       await b.page.goto('about:blank');
       await b.page.goto(r.link);
       await ready(b.page);
       await press(b, '进房间');
-      await sees(b, '座位已满');
+      await sees(b, '房主把你移出了房间');
       r.people.splice(2, 1, late);
       let k = 0;
       await play(r.people, () => ++k > 15);
@@ -2798,13 +2998,13 @@ const T = {
       await r.host.page.evaluate(() => (window.copied = ''));
       await press(r.host, '复制链接', '.sheet.replace button');
       say((await until(() => r.host.page.evaluate(() => window.copied), 'the link')) === r.link, `${n}: the link is there to copy`);
-      // the same person by the same link: others come first
-      await press(c, '知道了');
+      // the same person by the same link
+      await press(c, '返回首页');
       await c.page.goto('about:blank');
       await c.page.goto(r.link);
       await ready(c.page);
       await press(c, '进房间');
-      await sees(c, '座位已满');
+      await sees(c, '房主把你移出了房间');
       await pause(n === 6 ? 2500 : 400);
       const s = await scene(w);
       say(n === 6 ? s.seats[then].kind === 'empty' && s.look.current === then : s.seats[then].kind === 'robot', `${n}: ${n === 6 ? 'the table waits for the next one' : 'a robot plays until somebody comes'}, and who was asked to leave does not get the seat`);
@@ -2821,6 +3021,165 @@ const T = {
       say(true, `${n}: and the round is played to its end`);
       await c.context.close();
       await secrets(r);
+      await r.close();
+    }
+  },
+  /** Who was removed, and who is muted: with the same link, a new page, another seat, another name, and after the host has loaded anew. */
+  async removed() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) {
+      const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
+      const r = await room({ at: loud, view, flat: process.env.REAL !== '1', ...(n === 6 && { init: SIX }) });
+      for (const x of ['小丁', '老魏', '阿梅', '大刘', '小周'].slice(0, n - 1)) await r.join(x);
+      const [host, b, c] = r.people;
+      const file = (what) => `removed-${n}-${view.width}${process.env.REAL === '1' ? '-real' : ''}-${what}`;
+      const again = async (p, page = p.page) => {
+        await page.goto('about:blank');
+        await page.goto(r.link);
+        await ready(page);
+        // a tab that was in the room goes back by itself
+        if (!(await page.evaluate(() => sessionStorage.length))) await press({ ...p, page }, '进房间');
+        return { ...p, page };
+      };
+      const types = async (p, text) => {
+        // nobody says two things within a second
+        await pause(1100);
+        await p.page.evaluate(() => document.querySelector('.talk-button').click());
+        await press(p, '输入文字');
+        await p.page.locator('.writer input').fill(text);
+        await p.page.keyboard.press('Enter');
+      };
+      const reads = (p, text) => p.page.evaluate((text) => document.body.innerText.includes(text), text);
+      // ---- muted ----
+      await Promise.all([b, c].map((p) => until(() => open(p), 'directly')));
+      await r.begin();
+      const ear = (p, who) => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
+      await press(b, '打开麦克风');
+      await until(async () => (await ear(c, '小丁')) !== null, 'an open microphone is seen');
+      await press(c, '静音：小丁');
+      await types(b, '第一句');
+      await until(() => reads(c, '第一句'), 'the first words');
+      await c.page.evaluate(() => document.querySelector('.talk-button').click());
+      await press(c, '聊天记录');
+      await press(c, '小丁', '.silence button');
+      await c.page.keyboard.press('Escape');
+      const quiet = async (p, when, text) => {
+        await until(async () => (await ear(p, '小丁')) !== null, `${when}: the microphone is open`);
+        await types(b, text);
+        await until(() => reads(host, text), `${when}: the host reads it`).catch(async (e) => { for (const p of [host, b, c]) await shot(p, file(`lost-${p.name}`)); throw e; });
+        await pause(300);
+        const sound = await p.page.evaluate(() => window.voices.filter((a) => a.srcObject?.active && !a.muted).length);
+        say(/off/.test(await ear(p, '小丁')) && !sound && !(await reads(p, text)), `${n}: ${when}, who is muted is neither heard nor read`);
+      };
+      await quiet(c, 'in the match', '第二句');
+      await b.page.reload();
+      await until(async () => (await scene(b))?.look, 'back');
+      await until(() => open(b), 'directly again');
+      await press(b, '打开麦克风');
+      await quiet(c, 'after they have loaded anew', '第三句');
+      // the link is opened from the chat once more, in a new tab, and the old tab is gone
+      const tab = await c.context.newPage();
+      const old = c.page;
+      await again(c, tab);
+      c.page = tab;
+      await old.close();
+      await until(async () => (await scene(c))?.look, 'in the new tab');
+      await until(() => open(c), 'directly again');
+      await quiet(c, 'in a new tab of the listener', '第四句');
+      await host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await ends(host);
+      await host.page.waitForSelector('.begin');
+      const at = (await scene(b)).me;
+      const seat = (p, name) => p.page.evaluate((name) => [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes(name)).querySelector('.sitter').click(), name);
+      await seat(host, '小丁');
+      await seat(host, '阿梅');
+      await until(async () => (await scene(b)).me !== at, 'another seat');
+      await r.begin();
+      await quiet(c, 'on another seat', '第五句');
+      await host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await ends(host);
+      await host.page.waitForSelector('.begin');
+      // ---- removed ----
+      const was = (await scene(b)).me;
+      await sends(host, '小丁');
+      const refused = async (p, when) => {
+        await sees(p, '房主把你移出了房间', 20_000);
+        await pause(1500);
+        const s = await scene(c);
+        say(!s.seats.some((x) => x.name.startsWith('小丁') || x.name === '换了名字'), `${n}: ${when}, who was removed is not in the room`);
+      };
+      await refused(b, 'at once');
+      say(await b.page.evaluate(() => !document.querySelector('.mic.on') && window.calls.flatMap((x) => x.getSenders()).every((s) => s.track?.readyState !== 'live')), `${n}: and their microphone is closed`);
+      await shot(b, file('told'));
+      await shot(host, file('room'));
+      const kinds = (await scene(c)).seats.map((x) => x.kind);
+      say(kinds[was] === (n === 6 ? 'empty' : 'robot'), `${n}: the seat is ${kinds[was]}`);
+      await b.page.reload();
+      await ready(b.page);
+      if (await b.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.textContent === '进房间'))) await press(b, '进房间');
+      await refused(b, 'after loading anew');
+      await b.page.evaluate(() => localStorage.setItem('guandan.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('guandan.prefs')), name: '换了名字' })));
+      const second = await b.context.newPage();
+      await b.page.close();
+      await again(b, second);
+      b.page = second;
+      await refused(b, 'in a new tab and by another name');
+      await host.page.reload();
+      await ready(host.page);
+      await until(() => host.page.evaluate(() => !!document.querySelector('.begin')), 'the host is back');
+      await until(() => c.page.evaluate(() => !document.querySelector('.line')), 'the others as well', 60_000);
+      await again(b);
+      await refused(b, 'after the host has loaded anew');
+      // somebody else comes by the same link
+      const friend = await person('新朋友', r.link, r.brokers, { face: 6, view, at: loud });
+      await press(friend, '进房间');
+      await until(() => scene(friend), 'a friend is in');
+      say(true, `${n}: another friend comes in by the same link`);
+      await press(friend, '离开');
+      await until(async () => !(await scene(c)).seats.some((x) => x.name === '新朋友'), 'the friend has gone');
+      await press(host, '已移出 1 人', '.dismiss');
+      await host.page.waitForSelector('.sheet.replace .out');
+      await pause(500);
+      await shot(host, file('list'));
+      await press(host, '允许加入');
+      await until(() => host.page.evaluate(() => !document.querySelector('.sheet.replace .out')), 'nobody is removed any more');
+      await host.page.keyboard.press('Escape');
+      await again(b);
+      await until(async () => (await scene(c)).seats.some((x) => x.name === '换了名字'), 'in again');
+      say((await scene(b)).me === was && !(await host.page.evaluate(() => [...document.querySelectorAll('.dismiss')].some((x) => x.textContent.includes('已移出')))), `${n}: once the host allows it they are in again by the same link, on their seat`);
+      await friend.context.close();
+      await secrets(r);
+      await r.close();
+    }
+    await loud.close();
+  },
+  /** Needs a build with GUANDAN_SUPPORT=https://support.example.org/: where one reports a player. */
+  async report() {
+    for (const lang of ['zh', 'en']) for (const [width, height] of [[568, 320], [390, 844]]) {
+      const r = await room({ view: { width, height } });
+      const b = await r.join('小丁');
+      await b.page.evaluate((lang) => localStorage.setItem('guandan.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('guandan.prefs')), lang })), lang);
+      await b.page.reload();
+      await until(() => scene(b), 'back');
+      const name = lang === 'zh' ? '举报玩家' : 'Report a player';
+      const seen = async (what) => {
+        await until(() => b.page.evaluate((name) => document.querySelector('.sheet h2')?.textContent === name, name), what);
+        await pause(500);
+        await shot(b, `report-${what}-${lang}-${width}`);
+        const out = await b.page.evaluate(() => { const s = document.querySelector('.sheet').getBoundingClientRect(); return s.left < 0 || s.right > innerWidth || s.top < 0 || s.bottom > innerHeight; });
+        say(!out && (await b.page.evaluate(() => document.querySelector('.sheet').textContent.includes('https://support.example.org/'))), `${lang} ${width}: from ${what}`);
+        await b.page.keyboard.press('Escape');
+      };
+      await b.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => ['设置', 'Settings'].includes(x.ariaLabel)).click());
+      await press(b, name, '.go');
+      await seen('room');
+      await r.begin();
+      await b.page.evaluate(() => document.querySelector('.talk-button').click());
+      await press(b, lang === 'zh' ? '聊天记录' : 'Chat history', '.lately');
+      await pause(400);
+      await shot(b, `report-list-${lang}-${width}`);
+      await press(b, name, '.silence button');
+      await seen('messages');
       await r.close();
     }
   },
@@ -3151,7 +3510,7 @@ const T = {
         await e.context.close();
         return all(w);
       },
-      'a broker dies and comes back': async (w) => { const x = r.brokers[Math.floor(Math.random() * 4)]; x.die(); await pause(20_000); x.on = true; return all(w); },
+      'a broker dies and comes back': async (w) => { const x = r.brokers[Math.floor(Math.random() * 3)]; x.die(); await pause(20_000); x.on = true; return all(w); },
       'one is sent away at the seats and comes back': async (w) => {
         asleep.add(r.host); asleep.add(b);
         const was = await seat(b);
@@ -3161,7 +3520,10 @@ const T = {
         await until(async () => !(await scene(b)).look, 'at the seats');
         await sends(r.host, b.name);
         await sees(b, '房主把你移出了房间', 15_000);
-        await press(b, '知道了');
+        await press(b, '返回首页');
+        await press(r.host, '已移出', '.dismiss');
+        await press(r.host, '允许加入');
+        await r.host.page.keyboard.press('Escape');
         await rejoin(b);
         await until(() => scene(b), 'in again');
         if (await seat(b) !== was) wrong(`${w}: seat ${was} became ${await seat(b)}`);
@@ -3393,9 +3755,9 @@ const T = {
       }
       await back(r, b, '  nobody said that the old one is gone', direct);
     } });
-    await go('g three brokers refuse', { before: (r) => r.brokers.slice(0, 3).forEach((x) => x.die()) });
-    await go('h three brokers say nothing', { before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'mute')) });
-    await go('i three brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'deaf')) });
+    await go('g two brokers refuse', { before: (r) => r.brokers.slice(0, 2).forEach((x) => x.die()) });
+    await go('h two brokers say nothing', { before: (r) => r.brokers.slice(0, 2).forEach((x) => (x.silent = 'mute')) });
+    await go('i two brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 2).forEach((x) => (x.silent = 'deaf')) });
     await go('j the broker in use falls silent', { direct: false, async then(r, b) {
       const n = r.brokers.map((x) => x.log.length);
       r.brokers[n.indexOf(Math.max(...n))].silent = 'mute';
@@ -3454,7 +3816,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole', 'report'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();
