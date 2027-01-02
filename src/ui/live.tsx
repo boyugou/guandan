@@ -271,7 +271,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     </span>
   );
   const scores = t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] });
-  const both = <>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></>;
+  const both = <><span class="both">{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</span><Nth scene={scene} look={look} /></>;
   // A face stands beside whoever makes it, but one's own, which would lie on one's own play. Sentences find no room there
   // that would not hide faces or cards: they stand between the score and the buttons, and after a round on the empty table.
   const onStrip = (seat: number, said: Bubble) => !said.face || (seat === look.me && !over);
