@@ -3343,6 +3343,57 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
       await r.close();
     }
   },
+  /** Every panel of handing a room over, in English, on the smallest screen: nothing is cut off. */
+  async lentwords() {
+    const r = await room({ view: { width: 568, height: 320 } });
+    const b = await r.join('Alexander'), c = await r.join('老魏');
+    const { host } = r;
+    for (const p of [b, host]) {
+      await p.page.evaluate(() => localStorage.setItem('guandan.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('guandan.prefs')), lang: 'en' })));
+      await p.page.reload();
+      // the host's own page is not told over a line
+      await until(async () => (await p.page.evaluate(() => document.querySelector('.room header button')?.ariaLabel === 'Leave')) && (await scene(c))?.seats.filter((x) => x.kind === 'person' && x.here).length === 3 && (await c.page.evaluate(() => !document.querySelector('.line'))), `${p.name} is back`, 40_000);
+    }
+    const panel = async (p, title) => {
+      await until(() => p.page.evaluate((title) => document.querySelector('.sheet h2')?.textContent === title, title), title, 40_000);
+      await pause(700);
+      await shot(p, `lent-en-${p === host ? 'host' : 'friend'}-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`);
+      const bad = await p.page.evaluate(() => {
+        const s = document.querySelector('.sheet'), a = s.getBoundingClientRect();
+        if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) return 'the panel';
+        // what does not fit can be scrolled to; nothing is wider than it may be
+        return [s, ...s.querySelectorAll('h2, p, button, .label, small')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.slice(0, 40)).join(' | ');
+      });
+      say(!bad, `${title} ${bad}`);
+    };
+    const gives = async (p) => {
+      await press(p, 'Settings');
+      await press(p, 'Hand over the room');
+    };
+    await gives(host);
+    await panel(host, 'Hand over the room');
+    await press(host, 'Alexander', '.whom');
+    await panel(host, 'Waiting for Alexander to agree');
+    await panel(b, '阿庄 asks you to take over the room');
+    await press(b, 'No, thanks', '.sheet .button');
+    await panel(host, 'The room was not handed over');
+    await press(host, 'Choose another friend');
+    await press(host, 'Alexander', '.whom');
+    await press(b, 'Take over the room', '.sheet .button');
+    await until(async () => (await scene(c))?.seats.find((x) => x.host)?.name === 'Alexander' && (await host.page.evaluate(() => !document.querySelector('.line'))), 'the friend has the room', 40_000);
+    await gives(b);
+    await panel(b, 'Hand over the room');
+    await press(b, 'Close', '.sheet button');
+    await press(b, 'Leave', '.room header button');
+    await pause(700);
+    await shot(b, 'lent-en-friend-leaving');
+    say(await b.page.evaluate(() => document.querySelector('.sheet')?.textContent.includes('Close the room and leave')), 'the friend is told that leaving closes the room');
+    await host.page.goto(AT);
+    await ready(host.page);
+    await press(host, 'Play with friends');
+    await panel(host, 'Alexander still has the room');
+    await r.close();
+  },
   // the room is only lent: whoever it belongs to has it again when nobody deals there, and the friend's page gives way
   async lent() {
     const r = await room({ view: { width: 568, height: 320 } });

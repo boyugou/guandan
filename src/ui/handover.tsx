@@ -39,17 +39,17 @@ export function Give({ scene, onClose }: { scene: Scene; onClose: () => void }) 
   const loan = borrowed.value, owner = loan && (loan.name === GUEST ? t(GUEST) : loan.name);
   // a room that was lent goes back, and not on to somebody else
   const able = new Map(table.takers().filter((x) => !loan || x.key === loan.owner).map((x) => [x.seat as number, x]));
-  const all = scene.seats.flatMap((s, i) => (s.kind === 'person' && !s.host ? [{ s, i }] : []));
+  const all = scene.seats.flatMap((s, i) => (s.kind === 'person' && !s.host && (!loan || able.has(i)) ? [{ s, i }] : []));
   return (
     <Sheet title={t('移交房间')} onClose={onClose} class="replace">
       <p>{loan ? t('这个房间属于{name}，只能交还给{name}。对方同意后，由对方管理房间，你留在自己的座位上。', { name: owner! }) : t('选择一位好友。对方同意后，由对方管理这个房间：开始牌局、更改规则、移出好友。链接不变，你留在自己的座位上。')}</p>
       {!table.between ? <p class="hint" role="status">{t('打完这一副才能移交。')}</p> : all.length ? <Group>
         {all.map(({ s, i }) => (
           <button type="button" class="go whom" key={i} disabled={!able.has(i)} onClick={() => (play('tap'), give(table, able.get(i)!, s.name))}>
-            <Avatar who={s} /><span class="label">{s.name}</span><small>{able.has(i) ? t('移交') : loan && s.here ? '' : s.here ? t('对方的版本不支持') : tagOf(s)}</small>
+            <Avatar who={s} /><span class="label">{s.name}</span><small>{able.has(i) ? t('移交') : s.here ? t('对方的版本不支持') : tagOf(s)}</small>
           </button>
         ))}
-      </Group> : <p class="hint">{t('没有其他玩家入座')}</p>}
+      </Group> : <p class="hint">{loan ? t('{name}不在线。', { name: owner! }) : t('没有其他玩家入座')}</p>}
       {!loan && <p class="fine">{t('移交后，牌局在对方的设备上运行，对方也会收到已移出的人的名单。对方关闭房间或离开后，这个链接仍归你使用。')}</p>}
     </Sheet>
   );
