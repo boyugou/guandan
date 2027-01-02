@@ -67,7 +67,7 @@ errors.length = 0;
 await page.reload();
 await page.waitForSelector('.home, .front');
 await ready(page);
-await press(page, '接着');
+await press(page, '继续牌局');
 console.log('offline', JSON.stringify(await play(page, { until: round })), `${asked - until} connections`);
 done('the published website, with a network and without');
 await b.close();

@@ -56,7 +56,7 @@ const readableMenu = (page) => stage(page, (s) => {
   const page = await table();
   await mine(page);
   await press(page, '菜单');
-  await press(page, '离开，下回接着打');
+  await press(page, '保存并离开');
   await page.waitForSelector('.front');
   await page.waitForTimeout(900);
   must((await stage(page, (s) => s.hand.size + s.columns.length)) === 0, 'no hand is left over on the front page');
@@ -71,14 +71,14 @@ const readableMenu = (page) => stage(page, (s) => {
   // it is lost only to who says so
   const game = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table'))?.game ?? null);
   const asks = () => page.waitForSelector('.instead', { timeout: 3000 }).then(() => true, () => false);
-  await press(page, '接着上回打');
+  await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await play(page, { until: (did) => did.play > 0 || did.pass > 0 });
   await press(page, '菜单');
-  await press(page, '离开，下回接着打');
+  await press(page, '保存并离开');
   await page.waitForSelector('.front');
   const was = await game();
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
   must(await asks(), 'another match asks before it takes the place of one');
   await page.waitForTimeout(shots ? 500 : 0);
   await shoot(page, 'instead');
@@ -87,24 +87,24 @@ const readableMenu = (page) => stage(page, (s) => {
   must((await game()) === was && (await page.locator('.front').count()) === 1, 'and whoever thinks again still has it');
   await press(page, '挑对手');
   await page.waitForSelector('.begin');
-  await press(page, '开打');
+  await press(page, '开始');
   must(await asks() && (await game()) === was, 'from the seats as well');
-  await press(page, '接着上回打');
+  await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await press(page, '菜单');
   await press(page, '不打了');
   await page.waitForSelector('.begin');
   must(!!(await game()), 'back at the seats it is kept');
-  await press(page, '开打');
+  await press(page, '开始');
   await page.waitForSelector('.hand .card');
   must((await page.locator('.instead').count()) === 0, 'and who gave it up is not asked again');
   await press(page, '菜单');
-  await press(page, '离开，下回接着打');
+  await press(page, '保存并离开');
   await page.waitForSelector('.front');
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
   await page.waitForTimeout(900);
   // the robots may have begun already: then there is something to lose
-  if (await page.locator('.instead').count()) await press(page, '开新的');
+  if (await page.locator('.instead').count()) await press(page, '开始新牌局');
   await page.waitForSelector('.hand .card');
   await close(page);
 }
@@ -139,7 +139,7 @@ const readableMenu = (page) => stage(page, (s) => {
   await page.keyboard.press('H');
   await page.waitForTimeout(400);
   must((await page.locator('.hand .card.chosen').count()) > 0 || (await page.locator('.note').count()) > 0, 'keys work after a click on an icon, also in capitals');
-  await page.click('[aria-label="说句话"]');
+  await page.click('[aria-label="聊天"]');
   const r = await page.locator('.talk').boundingBox();
   must(r.y >= 0 && r.y + r.height <= 390, 'the phrases are on the screen in the plain picture');
   await shoot(page, 'flat-talk');
@@ -151,7 +151,7 @@ for (const flat of [false, true]) {
   await page.waitForTimeout(600);
   const share = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.my-clock')).transform).a);
   must(share > 0.5 && share < 1, `the time is seen${flat ? ' in the plain picture' : ''}, also with reduced motion: ${share.toFixed(2)}`);
-  await press(page, '说句话');
+  await press(page, '聊天');
   await page.evaluate(() => document.querySelector('.phrases button').click());
   await page.waitForTimeout(300);
   must(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.says, .bubble')).opacity) === 1), 'and what is said');
@@ -242,7 +242,7 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   must(await whole(), `no table before the menu at ${width} x ${height}`);
   must(await readableMenu(page), `all menu labels are visible and selectable at ${width} x ${height}`);
   await shoot(page, `menu-${width}`);
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
   await page.waitForSelector('main.live .hand .card');
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
@@ -424,7 +424,7 @@ if (!single) {
       if (a instanceof Uint32Array) window.begun++;
       return getRandomValues.call(this, a);
     };
-    [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('和机器人打')).focus();
+    [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('人机对战')).focus();
   });
   const other = await page.context().newPage();
   await other.goto(url);
@@ -436,7 +436,7 @@ if (!single) {
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(600);
   must((await page.evaluate(() => window.begun)) === 1, 'Enter twice begins one match');
-  must(await other.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.includes('接着上回打')), null, { timeout: 5000 }).catch(() => null), 'the front page in another tab knows of it');
+  must(await other.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.includes('继续牌局')), null, { timeout: 5000 }).catch(() => null), 'the front page in another tab knows of it');
   await close(page);
 }
 if (!single) {
@@ -459,7 +459,7 @@ for (const [what, script] of [
   await page.goto(url);
   must(await page.waitForSelector('.front', { timeout: 30000 }).catch(() => null), `the game opens in a browser that ${what}`);
   await ready(page);
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
   await page.waitForSelector('.hand .card');
   await close(page);
 }

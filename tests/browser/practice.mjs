@@ -27,10 +27,10 @@ const OVER = '.practice-end, .practice-layer.result .sheet';
 
 await shot('home');
 await press('练牌');
-check((await text()).includes('自己和机器人打完一副'), 'the list is not empty at first');
+check((await text()).includes('单独和机器人打完一副'), 'the list is not empty at first');
 await shot('list');
 await page.keyboard.press('Escape');
-await press('和机器人打');
+await press('人机对战');
 
 // in the middle of a round, and back to it
 await page.waitForSelector('.hand .card');
@@ -50,14 +50,14 @@ const kept = () => page.evaluate(() => localStorage.getItem('guandan.hand'));
 const before = await kept();
 check(JSON.parse(before).own.length === 1, 'two cards are put together');
 await press('菜单');
-await press('停一下，回看这一副');
+await press('暂停并复盘这一副');
 await page.waitForSelector('.review-bar');
-check(!(await has('[aria-label="亮出各家的牌"]')), 'in the middle of a round no hand is shown');
+check(!(await has('[aria-label="显示各家手牌"]')), 'in the middle of a round no hand is shown');
 await shot('in-between');
-await press('从这里打');
+await press('从这里重新打');
 await turn();
 await act(page);
-await press('回去接着看');
+await press('返回复盘');
 await page.waitForSelector('.review-bar');
 await press('回到牌局');
 await turn();
@@ -68,7 +68,7 @@ const record = () => page.evaluate(() => localStorage.getItem('guandan.record'))
 const counted = await record();
 check(JSON.parse(counted).rounds[0] === 1, 'the round of the match counts');
 await shot('over', 2500);
-await press('回看这一副');
+await press('复盘这一副');
 await page.waitForSelector('.review-bar');
 await shot('asking');
 await page.waitForFunction(() => !document.querySelector('.dots .open'), null, { timeout: 90000 });
@@ -79,7 +79,7 @@ await page.waitForTimeout(300);
 check((await page.$$eval('.dots button', (x) => x.findIndex((d) => d.classList.contains('on')))) > 0, 'the arrow key goes on');
 await page.evaluate(() => (document.querySelector('.dots .bad, .dots .so') ?? document.querySelector('.dots button:nth-child(4)')).click());
 await shot('mistake', 2500);
-await press('亮出各家的牌');
+await press('显示各家手牌');
 check((await page.$$eval('.hands .fan', (x) => x.length)) >= 2, 'the hands are open');
 await shot('hands');
 await page.keyboard.press('Escape');
@@ -89,31 +89,31 @@ await shot('end', 2500);
 // from the middle on, one play taken back
 await page.evaluate(() => document.querySelector('.dots button:nth-child(3)').click());
 await page.waitForTimeout(300);
-await press('从这里打');
+await press('从这里重新打');
 await shot('from');
-await press('从这一手接着打');
+await press('从这一手开始');
 await page.waitForTimeout(600);
 const cards = () => page.$$eval('.hand .card', (x) => x.length);
 const held = await cards();
 for (let i = 0; i < 400 && (await cards()) === held && !(await has(OVER)); i++) (await act(page), await page.waitForTimeout(40));
-await page.waitForFunction(() => !document.querySelector('[aria-label="退一手"]')?.disabled);
+await page.waitForFunction(() => !document.querySelector('[aria-label="撤回一手"]')?.disabled);
 await shot('again');
-for (let i = 0; i < 20 && (await cards()) < held; i++) (await page.evaluate(() => document.querySelector('[aria-label="退一手"]:not(:disabled)')?.click()), await page.waitForTimeout(150));
+for (let i = 0; i < 20 && (await cards()) < held; i++) (await page.evaluate(() => document.querySelector('[aria-label="撤回一手"]:not(:disabled)')?.click()), await page.waitForTimeout(150));
 check((await cards()) === held, 'a play is taken back');
 await until(OVER);
 await shot('again-over', 2500);
-await press('回去接着看');
+await press('返回复盘');
 await page.waitForSelector('.review-bar');
 
 // with the cards of the partner, from the deal
-await press('从这里打');
-await press('拿对家的牌');
+await press('从这里重新打');
+await press('换打对家的牌');
 await page.waitForTimeout(800);
 check((await cards()) >= 26, 'a whole hand from the deal');
 await shot('partner');
 await until(OVER);
 await shot('partner-over', 2500);
-await press('回去接着看');
+await press('返回复盘');
 await press('回到牌局');
 await page.waitForTimeout(600);
 check(await has('.review-now'), 'the match is as it was left');
@@ -130,9 +130,9 @@ await page.evaluate(() => document.querySelector('.tiers button').click());
 await page.waitForSelector('.goal');
 await shot('problem', 2500);
 await until(OVER);
-check((await text()).includes('解开了'), 'the hints solve it');
+check((await text()).includes('解题成功'), 'the hints solve it');
 await shot('solved', 2500);
-await press('从头再来');
+await press('重新开始');
 for (let i = 0; i < 400 && !(await has(OVER)); i++) {
   // whatever the keyboard finds first, and never the hint
   await page.evaluate(async () => {
@@ -152,11 +152,11 @@ for (let i = 0; i < 400 && !(await has(OVER)); i++) {
   await page.waitForTimeout(40);
 }
 await shot('wrong', 2500);
-check((await text()).includes('没走通'), 'the lowest card first does not solve it');
-await press('回到走错的那手');
+check((await text()).includes('没有达成目标'), 'the lowest card first does not solve it');
+await press('回到出错的一手');
 await page.waitForFunction(() => !document.querySelector('.practice-end, .practice-layer.result'));
 await until(OVER);
-check((await text()).includes('解开了'), 'solved after going back');
+check((await text()).includes('解题成功'), 'solved after going back');
 await shot('solved-after');
 await b.close();
 done('practice');

@@ -11,7 +11,7 @@ const FOLDS = [[951, 669], [951, 580], [669, 951], [466, 678], [678, 466], [678,
 for (const flat of [true, false]) {
   const page = await open(b, url, { pace: 1, viewport: { width: 678, height: 380 }, hasTouch: true, prefs: { flat, name: '我', sound: 0, air: false, counter: true } });
   const { hand, tap } = await fingers(page);
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
   await page.waitForFunction(() => document.querySelectorAll('.hand .card').length === 27);
   const held = () => page.evaluate(() => [...document.querySelectorAll('.hand [data-id]')].map((e) => e.dataset.id).sort().join());
   const mine = () => page.evaluate(() => !document.querySelector('.giving') && [...document.querySelectorAll('button')].some((x) => x.textContent === '提示'));

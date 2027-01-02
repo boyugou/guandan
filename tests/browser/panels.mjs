@@ -128,9 +128,9 @@ async function look(width, height) {
   await check('past', '.past');
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.querySelector('.past .icon-button')?.click());
-  await press('说句话');
+  await press('聊天');
   await check('talk', '.talk');
-  await press('说句话');
+  await press('聊天');
   await press('记牌器');
   await check('counter', '.counter');
   await press('菜单');

@@ -79,17 +79,17 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
   const four = scene.seats.length === 4;
   const notes = sides.flatMap((s) => {
     if (look.levels[s] !== ACE) return [];
-    if (look.banker !== s) return [t('{who}到 A 了，赢一副才轮到打 A', { who: name(s) })];
-    if (rules.ace === 1) return [t('{who}打 A，过不了就接着打', { who: name(s) })];
+    if (look.banker !== s) return [t('{who}已经到 A，要先有一人拿到头游，下一副才能打 A', { who: name(s) })];
+    if (rules.ace === 1) return [t('{who}正在打 A，没过可以继续打，不退级', { who: name(s) })];
     const back = { who: name(s), n: look.fails[s] + 1, rank: rules.ace === 2 ? 'K' : '2' };
-    return [ahead[s]?.some((a) => a.reset) || ahead[1 - s]?.some((a) => a.reset) ? t('{who}第 {n} 次打 A，这次不过就退回 {rank}', back) : t('{who}第 {n} 次打 A，三次不过退回 {rank}', back)];
+    return [ahead[s]?.some((a) => a.reset) || ahead[1 - s]?.some((a) => a.reset) ? t('{who}第 {n} 次打 A，这次没过就退回 {rank}', back) : t('{who}第 {n} 次打 A，三次没过就退回 {rank}', back)];
   });
-  if (rules.rounds && look.round >= rules.rounds) notes.push(look.round > rules.rounds ? t('加赛一副，头游那队赢') : t('最后一副，打完级数高的赢'));
+  if (rules.rounds && look.round >= rules.rounds) notes.push(look.round > rules.rounds ? t('加赛一副，头游所在的队获胜') : t('最后一副，打完后级数高的队获胜'));
 
-  if (!four) notes.push(t('头游那队升 0 到 3 级，看三个人的名次'));
+  if (!four) notes.push(t('头游所在的队升 0 到 3 级，由三名队员的名次决定'));
 
   return (
-    <div class="way-panel" role="dialog" aria-label={t('打到 A')} ref={box} onClick={close}>
+    <div class="way-panel" role="dialog" aria-label={t('升级进度')} ref={box} onClick={close}>
       <div class="lanes">
         {sides.map((s) => (
           <div class={`lane ${s === us ? 'ours' : 'theirs'}`} style={{ '--at': look.levels[s] }}><b>{name(s)}</b><i><u /></i></div>
@@ -98,7 +98,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
       </div>
       {four && ahead.length > 0 && (
         <table>
-          <thead><tr><th>{t('这副打完')}</th><th>{t('头游二游')}</th><th>{t('头游三游')}</th><th>{t('头游末游')}</th></tr></thead>
+          <thead><tr><th>{t('打完后的级数')}</th><th>{t('头游二游')}</th><th>{t('头游三游')}</th><th>{t('头游末游')}</th></tr></thead>
           <tbody>{sides.map((s) => (
             <tr class={s === us ? 'ours' : 'theirs'}><th>{name(s)}</th>{ahead[s].map((a) => {
               const [word, how] = cell(a, s, look.banker === s && look.levels[s] === ACE);

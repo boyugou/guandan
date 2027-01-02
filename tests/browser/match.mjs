@@ -28,7 +28,7 @@ const did = await play(page, {
     await page.reload();
     await page.waitForSelector('.home, .front');
     await ready(page);
-    await press('.unseen button, .home button', '接着');
+    await press('.unseen button, .home button', '继续牌局');
     await page.waitForSelector('.levels, .scores');
     const now = await far();
     const on = now.map((x, i) => x - before[i]);

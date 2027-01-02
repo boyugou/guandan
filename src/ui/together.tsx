@@ -39,8 +39,8 @@ const sentence = computed(() => {
   const n = mates.value.length;
   const who = silent.value ? source.value : n === 1 ? person(scene.value, mates.value[0])!.name : '';
   return !n ? null
-    : silent.value ? t('你们在一个屋里，{name}那台出声，这台就静音了。', { name: who })
-    : who ? t('你和{name}在一个屋里，只有这台出声，不会有回声。', { name: who }) : t('你们在一个屋里，只有这台出声，不会有回声。');
+    : silent.value ? t('你们坐在一起，声音由{name}的设备播放，本机已静音。', { name: who })
+    : who ? t('你和{name}坐在一起，只有本机播放声音。', { name: who }) : t('你们坐在一起，只有本机播放声音。');
 });
 // every move brings another scene, and is no reason to say the same again
 effect(() => {
@@ -48,7 +48,7 @@ effect(() => {
   clearTimeout(later);
   later = setTimeout(() => (news.value = null), 7000);
 });
-export const silence = () => t('这台静音，{name}那台在出声。点一下，换这台出声', { name: source.value });
+export const silence = () => t('本机已静音，声音由{name}的设备播放。点击改用本机播放', { name: source.value });
 
 // Whoever came by an address of the local network is most likely in the same room as the table. They are told, and can
 // change it; asked for once for each table, so that it stays as they want it.
@@ -118,20 +118,20 @@ export function Together() {
   const called = (i: Seat) => person(s, i)!.name;
   const chip = (i: Seat, on: boolean, role: 'checkbox' | 'radio', onClick: () => void) => (
     <button type="button" key={i} role={role} aria-checked={on} class={`chip ${on ? 'on' : ''}`} onClick={() => (play('tap'), onClick())}>
-      <Avatar who={s.seats[i]} /><b>{called(i)}</b>{i === me && <small>{t('这台')}</small>}{on && <Icon name={role === 'radio' ? 'heard' : 'tick'} />}
+      <Avatar who={s.seats[i]} /><b>{called(i)}</b>{i === me && <small>{t('本机')}</small>}{on && <Icon name={role === 'radio' ? 'heard' : 'tick'} />}
     </button>
   );
   const ANSWERS: [Answer, string, string][] = [
-    ['all', t('都在一个屋里'), t('一台出声，没有回声')],
-    ['apart', t('各在各的地方'), t('每台都出声')],
-    ...(people.length > 2 ? [['some', t('有几个在一起'), t('点出是哪几个')] as [Answer, string, string]] : []),
+    ['all', t('所有人都坐在一起'), t('只用一台设备播放声音')],
+    ['apart', t('没有人坐在一起'), t('每台设备都播放声音')],
+    ...(people.length > 2 ? [['some', t('部分人坐在一起'), t('需要选择是哪些人')] as [Answer, string, string]] : []),
   ];
   return (
-    <Sheet title={t('在一个屋里吗？')} onClose={() => (sheet.value = null)} class="together">
-      <div class="answers" role="radiogroup" aria-label={t('在一个屋里吗？')}>
+    <Sheet title={t('哪些人坐在一起？')} onClose={() => (sheet.value = null)} class="together">
+      <div class="answers" role="radiogroup" aria-label={t('哪些人坐在一起？')}>
         {ANSWERS.map(([a, name, note]) => <button type="button" key={a} role="radio" aria-checked={a === answer} class={a === answer ? 'on' : ''} onClick={() => (play('tap'), choose(a))}><b>{name}</b><small>{note}</small></button>)}
       </div>
-      {answer === 'apart' && <p role="status">{t('每台都放声音。想说话，各开各的话筒。')}</p>}
+      {answer === 'apart' && <p role="status">{t('每台设备都播放声音。要说话，请打开自己的麦克风。')}</p>}
       {answer !== 'apart' && [...rooms, ...(draft ? [draft] : [])].map((room, n) => {
         const real = n < rooms.length;
         const loud = real ? room.find((i) => person(s, i)!.loud) : undefined;
@@ -139,20 +139,20 @@ export function Together() {
         return (
           <section key={n}>
             {answer === 'some' && <>
-              <h3>{n ? t('另一个屋里有谁？') : t('谁在一个屋里？')}</h3>
+              <h3>{n ? t('另一处坐在一起的有谁？') : t('谁坐在一起？')}</h3>
               <div class="chips" role="group">{people.map((i) => chip(i, room.includes(i), 'checkbox', () => tick(room, i, real)))}</div>
             </>}
             {loud !== undefined && <>
               <p role="status">{loud === me
-                ? answer === 'all' ? t('现在只有这台出声，别的都静音。不用开话筒，直接说话就行。') : t('这屋只有这台出声，别的静音。跟外面的朋友说话，开这台的话筒。')
-                : answer === 'all' ? t('现在只有{name}那台出声，别的都静音。不用开话筒，直接说话就行。', { name }) : t('这屋只有{name}那台出声，别的静音。跟外面的朋友说话，开{name}那台的话筒。', { name })}</p>
-              <h3>{t('哪台出声？')}</h3>
-              <div class="chips" role="radiogroup" aria-label={t('哪台出声？')}>{room.map((i) => chip(i, i === loud, 'radio', () => i !== loud && link.ask(i === me ? { do: 'loud' } : { do: 'sound', from: i })))}</div>
+                ? answer === 'all' ? t('现在只有本机播放声音，其他设备已静音。你们坐在一起，不需要打开麦克风。') : t('这几位坐在一起，只有本机播放声音。要和其他好友说话，请打开本机的麦克风。')
+                : answer === 'all' ? t('现在只有{name}的设备播放声音，其他设备已静音。你们坐在一起，不需要打开麦克风。', { name }) : t('这几位坐在一起，只有{name}的设备播放声音。要和其他好友说话，请打开{name}的麦克风。', { name })}</p>
+              <h3>{t('用哪台设备播放声音？')}</h3>
+              <div class="chips" role="radiogroup" aria-label={t('用哪台设备播放声音？')}>{room.map((i) => chip(i, i === loud, 'radio', () => i !== loud && link.ask(i === me ? { do: 'loud' } : { do: 'sound', from: i })))}</div>
             </>}
           </section>
         );
       })}
-      {answer === 'some' && rooms.length > 0 && !draft && people.length - rooms.flat().length > 1 && <Button onClick={() => (more.value = true)}>{t('还有几个在另一个屋')}</Button>}
+      {answer === 'some' && rooms.length > 0 && !draft && people.length - rooms.flat().length > 1 && <Button onClick={() => (more.value = true)}>{t('添加另一处')}</Button>}
     </Sheet>
   );
 }

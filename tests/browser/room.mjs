@@ -377,7 +377,7 @@ const T = {
     say(Object.values(await seats(host)).sort().join() === '0,1,2,3', 'four people at four sides');
     const e = await person('迟来的', r.at);
     await press(e, '进房间', '.guest button');
-    await sees(e, '坐满了');
+    await sees(e, '座位已满');
     say(true, 'the fifth is told that it is full');
     await e.context.close();
     await begin(r);

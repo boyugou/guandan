@@ -200,7 +200,7 @@ window.addEventListener('storage', (e) => {
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
 export const canHost = () => !!window.guandanLan || canSeal();
-export const failed = () => (window.guandanLan ? t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。') : t('房间没开成。过一会儿再试。'));
+export const failed = () => (window.guandanLan ? t('开房间失败。请连接 Wi-Fi，并在系统设置中允许“掼蛋”访问本地网络。') : t('开房间失败，请稍后重试。'));
 
 // ---- rooms on the web: any page can open one ----
 

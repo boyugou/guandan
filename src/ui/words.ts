@@ -3,15 +3,15 @@ import { each, t } from '../lang';
 import type { Level } from '../table/protocol';
 
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-export const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('常客'), 4: t('熟手'), 5: t('老手'), 6: t('高手'), 7: t('大师') }));
+export const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('普通'), 4: t('熟练'), 5: t('资深'), 6: t('高手'), 7: t('大师') }));
 export const ABOUT: Record<Level, string> = each(() => ({
-  1: t('刚学会，常看漏，炸弹捏不住'),
-  2: t('会理牌，不记牌，有时看走眼'),
-  3: t('记得最近两圈，偶尔出错一手'),
-  4: t('出牌稳，只记得最近两圈和大牌'),
-  5: t('记得最近八圈，再往前只记大牌'),
-  6: t('打过的每张牌都记得'),
-  7: t('都记得，还会往后算'),
+  1: t('最容易。常漏看能出的牌，过早用炸弹'),
+  2: t('会组合牌型，不记牌，有时出错'),
+  3: t('记得最近两轮的牌，偶尔出错'),
+  4: t('记得最近两轮的牌，很少出错'),
+  5: t('记得最近八轮的牌，更早的只记大牌'),
+  6: t('记得所有出过的牌'),
+  7: t('最强。记得所有出过的牌，还会推算后面的出法'),
 }));
 const PLACES = each(() => [t('头游'), t('二游'), t('三游'), t('四游'), t('五游')]);
 /** What the place is called in which somebody went out, 0 for the first, among `n` people. */

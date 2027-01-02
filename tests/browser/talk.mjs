@@ -108,7 +108,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must((await guest.locator('.writer').count()) === 0, 'the field has gone');
 
   await host.locator('.talk-button').click();
-  await press(host, '刚才说的');
+  await press(host, '聊天记录');
   must((await host.locator('.lately-list li').last().textContent()).includes(long), 'it can be read again');
   await host.waitForTimeout(300);
   await shoot(host, 'lately');

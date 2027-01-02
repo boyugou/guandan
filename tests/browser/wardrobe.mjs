@@ -35,7 +35,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   await shoot(page, size);
   const bare = await page.evaluate(() => [...document.querySelectorAll('.wardrobe img')].filter((x) => !(x.complete && x.naturalWidth)).length);
   must(!bare, `${size}: every picture is there`);
-  if (!COMPOSE) must(!(await page.getByRole('tab').count()) && !(await page.evaluate((text) => document.body.textContent.includes(text), say('随手搭一个'))), `${size}: nothing of putting together can be seen`);
+  if (!COMPOSE) must(!(await page.getByRole('tab').count()) && !(await page.evaluate((text) => document.body.textContent.includes(text), say('随机搭配'))), `${size}: nothing of putting together can be seen`);
   else {
   // put together from parts: another hat, another shell whose voice comes along, and a small thing on and off again
   const tab = (i) => hit(page.getByRole('tab').nth(i));

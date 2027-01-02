@@ -180,7 +180,7 @@ async function room(o = {}) {
       return p;
     },
     begin: async () => {
-      await press(host, '开打', '.begin');
+      await press(host, '开始', '.begin');
       for (const p of people) await p.page.waitForSelector('.table, .live:not(.front)');
     },
     async close() {
@@ -416,7 +416,7 @@ const T = {
     await play(r.people);
     say(await over(b), 'three of four brokers die one after the other, and the round goes on');
     for (const x of r.brokers) x.die();
-    await sees(b, '线断了');
+    await sees(b, '连接已断开');
     await shot(b, 'lost');
     say(true, 'without any broker and any direct way the guest is told');
     for (const x of r.brokers) x.on = true;
@@ -541,13 +541,13 @@ const T = {
     const more = [await r.join('大伟'), await r.join('小美')];
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
-    await sees(e, '坐满了', 20_000);
-    await press(c, '同一个屋里？');
+    await sees(e, '座位已满', 20_000);
+    await press(c, '避免回声');
     await c.page.waitForSelector('.together');
-    await press(r.host, '关掉房间');
-    await sees(c, '房间关了', 10_000);
+    await press(r.host, '关闭房间');
+    await sees(c, '房间已关闭', 10_000);
     say(true, 'when the room closes the guests are told');
-    await sees(e, '房间关了', 10_000);
+    await sees(e, '房间已关闭', 10_000);
     say(true, 'and whoever waited for a seat');
     await press(c, '知道了');
     await until(() => c.page.evaluate(() => !!document.querySelector('.home, .front') && !document.querySelector('.shade')), 'the front page after that');
@@ -593,7 +593,7 @@ const T = {
     await until(() => b.page.evaluate(() => !!document.querySelector('.mic.on.loud')), 'one sees that one is heard');
     await shot(r.host, 'voice-host');
     await shot(c, 'voice-guest');
-    await press(c, '不听小丁');
+    await press(c, '静音：小丁');
     say(/off/.test(await ear(c, '小丁')) && !/off/.test(await ear(r.host, '小丁')), 'muted for one, still heard by the other');
     // An update can reload the listener's page in the middle of a hand.
     const muted = () => c.page.evaluate(() => window.voices.find((a) => a.srcObject?.active)?.muted);
@@ -609,9 +609,9 @@ const T = {
       await press(r.host, '开话筒');
       await Promise.all([[b, '阿庄'], [c, '阿庄']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
       say(true, 'and the host');
-      await press(r.host, '关话筒');
+      await press(r.host, '关闭麦克风');
     }
-    await press(b, '关话筒');
+    await press(b, '关闭麦克风');
     await until(async () => (await ear(c, '小丁')) === null && (await ear(r.host, '小丁')) === null, 'silence');
     // the microphone is closed at once; that the line lets go of it takes the browser a moment
     const lines = () => b.page.evaluate(async () => {
@@ -660,14 +660,14 @@ const T = {
       say(true, `${what} ${want}`);
     };
     // the guest says that they sit with the host: it is their own device that falls silent
-    await press(b, '同一个屋里？');
+    await press(b, '避免回声');
     await b.page.waitForSelector('.together');
-    await press(b, '有几个在一起', '.answers button');
+    await press(b, '部分人坐在一起', '.answers button');
     await press(b, '阿庄', '.chip');
     await until(() => hushed(b), 'silent');
-    await sees(b, '这屋只有阿庄那台出声');
+    await sees(b, '只有阿庄的设备播放声音');
     await pause(300);
-    await readable(r.host, '你和小丁在一个屋里');
+    await readable(r.host, '你和小丁坐在一起');
     await shot(b, 'together-sheet');
     await b.page.locator('.together header button').click();
     await pause(300);
@@ -681,7 +681,7 @@ const T = {
     await becomes('[[1,1,true],[0,0,false],[1,1,true]]', 'the far one answers: heard once in the room');
     await until(() => c.page.evaluate(() => ['阿庄', '小丁'].every((n) => [...document.querySelectorAll('.chats')].some((e) => e.textContent.includes(n)))), 'both are seen to speak');
     say(true, 'from afar the whole room is seen to speak');
-    await press(b, '换这台出声');
+    await press(b, '改用本机播放');
     // what the host sends now is only the voice from afar, passed on to the device beside it
     await becomes('[[0,1,false],[1,0,false],[0,1,true]]', 'the other device takes over: the microphone of the first is closed');
     await press(b, '开话筒');
@@ -712,7 +712,7 @@ const T = {
     const file = (n, what) => `oneroom-${n}-${view.width}-${what}`;
     for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) {
       const r = await room({ view, flat: !process.env.REAL, ...(n === 6 && { init: SIX }) });
-      const quiet = (p) => p.page.evaluate(() => !!document.querySelector('.mic.quiet') && !!document.querySelector('.mic [aria-label^="这台静音"]'));
+      const quiet = (p) => p.page.evaluate(() => !!document.querySelector('.mic.quiet') && !!document.querySelector('.mic [aria-label^="本机已静音"]'));
       const mute = async () => (await Promise.all(r.people.map(quiet))).map(Number).join('');
       const becomes = (want, what) => until(async () => (await mute()) === want, `${n}: ${what} (${want})`).then(() => say(true, `${n}: ${what}`), async (e) => { throw new Error(`${e.message}, is ${await mute()}`); });
       say(!(await r.host.page.evaluate(() => document.body.innerText.includes('同一个屋里'))), `${n}: alone at the table there is nothing to ask`);
@@ -720,12 +720,12 @@ const T = {
       for (const name of ['阿梅', '大刘', '小周', '老魏'].slice(0, n - 2)) await r.join(name);
       const ones = '1'.repeat(n - 1);
       // one tap of a guest, for everybody
-      await press(b, '同一个屋里？');
+      await press(b, '避免回声');
       await pause(500);
       await shot(b, file(n, 'apart'));
-      await press(b, '都在一个屋里', '.answers button');
+      await press(b, '所有人都坐在一起', '.answers button');
       await becomes(`0${ones}`, 'one tap of a guest, and only the device of the host is heard');
-      await sees(b, '现在只有阿庄那台出声，别的都静音。不用开话筒，直接说话就行。');
+      await sees(b, '现在只有阿庄的设备播放声音，其他设备已静音。你们坐在一起，不需要打开麦克风。');
       await pause(300);
       await shot(b, file(n, 'all'));
       // another device, by name
@@ -735,21 +735,21 @@ const T = {
       await pause(300);
       await shot(b, file(n, 'guest'));
       // the sign on a device that is silent
-      await press(b, '换这台出声');
+      await press(b, '改用本机播放');
       await becomes(`10${'1'.repeat(n - 2)}`, 'one tap on the sign, and this one is heard instead');
       await r.begin();
       // the rest on the device of the host, during the match
       await press(r.host, '菜单');
       await pause(400);
       await shot(r.host, file(n, 'menu'));
-      await press(r.host, '同一个屋里？', '.go');
-      await press(r.host, '有几个在一起', '.answers button');
+      await press(r.host, '避免回声', '.go');
+      await press(r.host, '部分人坐在一起', '.answers button');
       await press(r.host, '阿梅', '.chip');
       await becomes(`100${'1'.repeat(n - 3)}`, 'the host takes one out: they are somewhere else, and heard there');
       await press(r.host, '大刘', '.chip');
       await becomes(`1000${'1'.repeat(n - 4)}`, 'and another one');
       await r.host.page.evaluate(() => document.querySelector('.together .body > .button').scrollIntoView());
-      await press(r.host, '还有几个在另一个屋', '.together .button');
+      await press(r.host, '添加另一处', '.together .button');
       const second = async (name) => {
         await r.host.page.evaluate((name) => [...document.querySelectorAll('.together section')].at(-1).querySelectorAll('.chips[role=group] .chip').forEach((x) => x.textContent.includes(name) && x.click()), name);
         await pause(300);
@@ -764,7 +764,7 @@ const T = {
       const wide = await r.host.page.evaluate(() => [...document.querySelectorAll('.together, .together .body, .answers, .chips')].every((e) => e.scrollWidth <= e.clientWidth + 1) && [...document.querySelectorAll('.chip, .answers button')].every((e) => e.getBoundingClientRect().height >= 43));
       say(wide, `${n}: nothing is wider than the sheet, and everything is as high as a finger`);
       await r.host.page.evaluate(() => document.querySelector('.together .body').scrollTo(0, 0));
-      await press(r.host, '各在各的地方', '.answers button');
+      await press(r.host, '没有人坐在一起', '.answers button');
       await becomes('0'.repeat(n), 'each somewhere else: every device is heard');
       await sees(r.host, '每台都放声音');
       await secrets(r);
@@ -824,7 +824,7 @@ const T = {
     await press(b, '开话筒');
     await sees(b, '没有声音进来', 12_000);
     say(true, 'a microphone that is switched off somewhere: it says that nothing comes in');
-    await press(b, '关话筒');
+    await press(b, '关闭麦克风');
     await b.page.evaluate(() => (window.mic.how = 'real'));
     await press(b, '开话筒');
     await heard(c);
@@ -854,7 +854,7 @@ const T = {
     for (const x of r.brokers) x.die();
     await c.page.evaluate(() => window.calls.forEach((x) => (x.close(), x.onconnectionstatechange?.())));
     await c.page.evaluate(() => window.calls.length = 0);
-    await sees(c, '暂时听不到说话', 20_000);
+    await sees(c, '语音连接已断开', 20_000);
     say(true, 'whoever only listens is told too when the connection breaks');
     await r.close();
     await loud.close();
@@ -867,9 +867,9 @@ const T = {
     const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
     for (const p of [r.host, b]) {
       await press(p, '开话筒');
-      await sees(p, '正在和朋友直接连线');
+      await sees(p, '正在连接语音');
       await pause(300);
-      await readable(p, '正在和朋友直接连线');
+      await readable(p, '正在连接语音');
     }
     await shot(b, 'voice-soon');
     await press(r.host, '再点一下就不开了');
@@ -932,12 +932,12 @@ const T = {
     say((await at()).join() === before, `the host loads anew at the seats: everybody sits where they sat, ${before}`);
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
-    await sees(e, '坐满了', 20_000);
+    await sees(e, '座位已满', 20_000);
     const seat = (await scene(b)).me;
     await b.page.reload();
     await until(() => scene(b), 'back at the seats');
     await pause(10_000);
-    say((await scene(b)).me === seat && (await e.page.evaluate(() => document.body.innerText.includes('坐满了'))), 'who loads anew at the seats does not lose the seat to the one who waits');
+    say((await scene(b)).me === seat && (await e.page.evaluate(() => document.body.innerText.includes('座位已满'))), 'who loads anew at the seats does not lose the seat to the one who waits');
     await r.begin();
     const lines = r.brokers.map((x) => x.clients.size).join();
     await press(c, '菜单');
@@ -980,17 +980,17 @@ const T = {
     const x = await waited();
     const others = all.filter((p) => p !== x);
     await hide(x, true);
-    say((await title(x)).startsWith('该你了'), 'the tab says that it is their turn');
-    say(!(await text(others[0])).includes('走开了'), 'nobody is reported for a glance');
-    for (const p of others) await sees(p, '走开了');
+    say((await title(x)).startsWith('轮到你了'), 'the tab says that it is their turn');
+    say(!(await text(others[0])).includes('暂时离开'), 'nobody is reported for a glance');
+    for (const p of others) await sees(p, '暂时离开');
     await until(() => others[0].page.evaluate(() => !!document.querySelector('.waits button')), 'one may knock', 25_000);
     await pause(500);
     await shot(others[0], 'away-knock');
     await x.page.mouse.move(5, 300); // the second call is due 20 s from here
     const due = Date.now() + 20_000;
-    await press(others[0], '叫一声');
+    await press(others[0], '提醒');
     await until(() => x.page.evaluate(() => window.felt > 0), 'the knock is felt');
-    await sees(others[1], '该你了');
+    await sees(others[1], '轮到你了');
     await pause(700);
     say(!(await others[0].page.evaluate(() => !!document.querySelector('.waits button'))) && !(await others[1].page.evaluate(() => !!document.querySelector('.waits button'))), 'and nobody knocks again right away');
     await shot(others[1], 'away-knocked');
@@ -1011,8 +1011,8 @@ const T = {
       }, 3200);
       for (const end = Date.now() + 7500; Date.now() < end;);
     });
-    await until(async () => !(await title(x)).includes('该你了'), 'the title is as before');
-    await until(async () => !(await text(others[0])).includes('走开了'), 'back again');
+    await until(async () => !(await title(x)).includes('轮到你了'), 'the title is as before');
+    await until(async () => !(await text(others[0])).includes('暂时离开'), 'back again');
     // in front of the page, but elsewhere with one's thoughts
     await pause(15_000);
     say(!(await x.page.evaluate(() => window.felt)), 'who comes back has the whole time anew');
@@ -1032,12 +1032,12 @@ const T = {
     // what the page plays by itself, as where nothing can be played, does not mean that somebody is there
     const other = [guest, all[2]].find((p) => p !== y);
     const sits = (await scene(other)).seats[y === r.host ? 0 : (await scene(y)).me];
-    say(sits.away === true && (await text(other)).includes('走开了'), 'who is away stays so, whatever their page plays by itself');
+    say(sits.away === true && (await text(other)).includes('暂时离开'), 'who is away stays so, whatever their page plays by itself');
     await hide(y, false);
-    await until(async () => /你走开的时候打了 \d+ 手/.test(await text(y)), 'told what was missed', 10_000);
+    await until(async () => /你离开期间打了 \d+ 手/.test(await text(y)), 'told what was missed', 10_000);
     await pause(500);
     await shot(y, 'away-missed');
-    await press(y, '看一看');
+    await press(y, '查看');
     await until(() => y.page.evaluate(() => !!document.querySelector('.sheet.past li')), 'and shown');
     await pause(500);
     await shot(y, 'away-past');
@@ -1055,21 +1055,21 @@ const T = {
     const [b, c, d] = [await r.join('小丁'), await r.join('老魏'), await r.join('大伟')];
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
-    await sees(h, '老五在等位子', 20_000);
+    await sees(h, '老五正在排队', 20_000);
     await pause(700);
     await shot(h, 'host-door');
     const covered = await h.page.evaluate(() => [...document.querySelectorAll('.dismiss')].filter((x) => { const k = x.getBoundingClientRect(); return ![[0.1, 0.5], [0.5, 0.5], [0.9, 0.5]].every(([i, j]) => x.contains(document.elementFromPoint(k.left + k.width * i, k.top + k.height * j))); }).length);
     const over = await h.page.evaluate(() => { const n = document.querySelector('.comings')?.getBoundingClientRect(); return !n ? 'nothing is said' : [...document.querySelectorAll('.dismiss, .sitter b, .skill')].filter((x) => { const k = x.getBoundingClientRect(); return k.left < n.right && k.right > n.left && k.top < n.bottom && k.bottom > n.top; }).map((x) => x.textContent).join(); });
     say(!covered && !over, `who waits at the door is told beside the seats, on no button: ${over}`);
-    await press(e, '不等了');
+    await press(e, '离开');
     await until(async () => !(await h.page.evaluate(() => document.querySelector('.queue'))), 'nobody waits any more');
     await e.context.close();
     await r.begin();
     await pause(3500);
     await press(d, '菜单');
     await press(d, '离开');
-    await sees(h, '大伟走了');
-    say(/大伟走了，.+（常客）来替/.test(await h.page.evaluate(() => document.querySelector('.comings').textContent)), 'and how well the robot plays that takes over');
+    await sees(h, '大伟离开了');
+    say(/大伟离开了，由机器人.+（普通）接替/.test(await h.page.evaluate(() => document.querySelector('.comings').textContent)), 'and how well the robot plays that takes over');
     await pause(500);
     await shot(h, 'host-left-one');
     const seat = (await scene(h))?.seats ?? (await scene(b)).seats;
@@ -1077,8 +1077,8 @@ const T = {
     await press(h, '菜单');
     await pause(500);
     await shot(h, 'host-menu');
-    await press(h, '机器人打得多好');
-    await press(h, '老手');
+    await press(h, '机器人水平');
+    await press(h, '资深');
     await until(async () => (await scene(b)).seats[at].level === 5, 'another level in the middle of a round');
     await pause(500);
     await shot(h, 'host-skill');
@@ -1099,24 +1099,24 @@ const T = {
     say(same((await scene(b)).look.hand, hand) || (await scene(b)).look.log.length > 0, 'and the cards are the same');
     // going home
     await press(h, '菜单');
-    await press(h, '离开，下回接着打');
-    await sees(h, '你一走，这桌就停了');
+    await press(h, '保存并离开');
+    await sees(h, '离开后牌局会暂停');
     await pause(500);
     await shot(h, 'host-leaving');
     say(await b.page.evaluate(() => !document.querySelector('.line')), 'one tap ends nothing');
-    await press(h, '不走，让机器人替我打');
+    await press(h, '不离开，开启托管');
     await until(async () => (await scene(b)).seats.find((x) => x.host).auto, 'a robot plays for the host');
     await press(h, '菜单');
-    await press(h, '离开，下回接着打');
+    await press(h, '保存并离开');
     const was = await scene(b);
-    await press(h, '先停下，离开');
-    await sees(b, '房主先走了');
+    await press(h, '暂停并离开');
+    await sees(b, '房主已离开');
     await pause(500);
     await shot(b, 'host-gone');
-    await press(b, '在这儿等他');
-    await press(c, '在这儿等他');
+    await press(b, '等待房主');
+    await press(c, '等待房主');
     await sees(b, '房主还没应声', 20_000);
-    await press(h, '接着上回打');
+    await press(h, '继续牌局');
     for (const p of [b, c]) await until(() => p.page.evaluate(() => !document.querySelector('.line') && !!document.querySelector('.table, .live:not(.front)')), `${p.name} is back at the table`, 30_000);
     const is = await scene(b);
     say(is.me === was.me && is.look.round === was.look.round, 'who waited is back on their seat when the host comes back, under the same link');
@@ -1132,7 +1132,7 @@ const T = {
     await r.begin();
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
-    await sees(e, '坐满了', 20_000);
+    await sees(e, '座位已满', 20_000);
     await shot(e, 'relief-waits');
     for (let n = 1; ; n++) {
       await play(r.people);
@@ -1140,19 +1140,19 @@ const T = {
       if (phase === 3) break;
       if (n > 12) throw new Error('the match does not end');
       await press(r.host, '下一副');
-      await press(r.host, '不等了，开打');
+      await press(r.host, '不等待，直接开始');
       await until(async () => { const k = await look(); return k.round === round + 1 && k.phase < 2 && !(await Promise.all(r.people.map(over))).some(Boolean); }, `round ${round + 1} begins`);
     }
-    say(await e.page.evaluate(() => document.body.innerText.includes('坐满了')), 'the fifth has waited for the whole match');
+    say(await e.page.evaluate(() => document.body.innerText.includes('座位已满')), 'the fifth has waited for the whole match');
     const seat = (await scene(d)).me;
     await press(d, '菜单');
     await press(d, '离开');
-    await sees(r.host, '大伟走了');
-    await sees(r.host, '老五来了', 20_000);
+    await sees(r.host, '大伟离开了');
+    await sees(r.host, '老五加入了', 20_000);
     say((await scene(e)).me === seat, 'the fifth has the seat of who went home');
     await shot(r.host, 'relief-came');
     await shot(e, 'relief-in');
-    await sees(e, '刚打完一场');
+    await sees(e, '这一场已结束');
     const book = (p) => p.page.evaluate(() => { const b = JSON.parse(localStorage.getItem('guandan.record')); return b ? [b.matches[0], b.rounds[0]].join() : 'none'; });
     say((await book(e)) === 'none' && (await book(b)).startsWith('1,'), `a match counts for who has played it: ${await book(b)}, and not for who came after it: ${await book(e)}`);
     r.people.splice(r.people.indexOf(d), 1, e);
@@ -1203,10 +1203,10 @@ const T = {
     await sees(r.host, '等 小丁丁');
     if (SHOTS) await pause(2500);
     await shot(r.host, 'onward-wait');
-    await press(r.host, '不等了，开打');
+    await press(r.host, '不等待，直接开始');
     await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
     await press(r.host, '菜单');
-    await press(r.host, '不打了，回去换座位');
+    await press(r.host, '结束牌局，返回座位页面');
     await until(async () => !(await scene(b)).look, 'everybody is back at the seats');
     await press(b, '', '.seat.at1 .sitter');
     const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
@@ -1234,15 +1234,15 @@ const T = {
       if (phase === 3) { say(round >= 4, `the match is over after round ${round}`); break; }
       if (n > 12) throw new Error('the match does not end');
       await press(r.host, '下一副');
-      await press(r.host, '不等了，开打');
+      await press(r.host, '不等待，直接开始');
       await begun(round + 1);
     }
     await press(r.host, '再来一场');
     await sees(r.host, '等 小丁丁');
-    await sees(b, '阿庄在等你');
+    await sees(b, '阿庄在等你准备');
     if (SHOTS) await pause(2500);
     await shot(r.host, 'rematch-wait');
-    await press(r.host, '不等了，开打');
+    await press(r.host, '不等待，直接开始');
     await begun(1);
     say((await scene(b)).me === seat, 'another match: the guest has the same seat');
     say((await kept(r)).settings.rules.rounds === 4, 'and the same rules hold');
@@ -1252,7 +1252,7 @@ const T = {
     const was = await order();
     await press(b, '菜单');
     await press(b, '离开');
-    await sees(r.host, '小丁丁走了，');
+    await sees(r.host, '小丁丁离开了，');
     const now = await order();
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
@@ -1262,18 +1262,18 @@ const T = {
     const r = await room();
     const { page } = r.host;
     await press(r.host, '离开');
-    await press(r.host, '和机器人打');
+    await press(r.host, '人机对战');
     await until(async () => (await kept(r))?.game, 'a match alone');
     await press(r.host, '菜单');
-    await press(r.host, '离开，下回接着打');
+    await press(r.host, '保存并离开');
     await until(() => r.brokers.every((x) => !x.clients.size), 'the brokers are left');
     const said = r.brokers.map((x) => x.log.length).join();
-    await press(r.host, '接着上回打');
+    await press(r.host, '继续牌局');
     await page.waitForSelector('.hand .card');
     await pause(3000);
     await press(r.host, '菜单');
-    say((await page.evaluate(() => document.querySelector('.sheet .menu').textContent.includes('请朋友进来'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
-    await press(r.host, '离开，下回接着打');
+    say((await page.evaluate(() => document.querySelector('.sheet .menu').textContent.includes('邀请好友'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
+    await press(r.host, '保存并离开');
     await press(r.host, '开房间');
     await page.waitForSelector('.invitation');
     await pause(500);
@@ -1313,7 +1313,7 @@ const T = {
         await press(r.host, '不打了');
         await until(async () => !(await scene(b)).look, 'at the seats');
         await r.host.page.evaluate(() => [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes('小丁')).querySelector('.dismiss').click());
-        await until(() => b.page.evaluate(() => /房主请你离座了|房间关了/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
+        await until(() => b.page.evaluate(() => /房主把你移出了房间|房间已关闭/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
         say(true, `${what}: who is sent away is told`);
       } catch (e) {
         say(false, `${what}: ${e.message}`);
@@ -1339,15 +1339,15 @@ const T = {
       for (const p of r.people.slice(1)) was[p.name] = (await scene(p)).me;
       await press(host, '菜单');
       await press(host, '不打了');
-      await press(host, '关掉房间');
+      await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
       await press(host, '开房间');
       const same = until(async () => (await seats()) === (six ? 6 : 4) && host.page.evaluate(() => !!document.querySelector('.invitation')), 'another room', 10_000);
       say(await same.then(() => true, () => false), `${of}: another room is for as many again`);
-      await press(host, '关掉房间');
+      await press(host, '关闭房间');
       await press(host, '离开');
-      await press(host, '接着上回打');
+      await press(host, '继续牌局');
       await host.page.waitForSelector(six ? '.player.six' : '.table');
       await host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
       if (six) {
@@ -1356,14 +1356,14 @@ const T = {
         await shot(host, 'again-no-room');
         await press(host, '菜单');
         await sees(host, '不打了');
-        say(!(await host.page.evaluate(() => /回看|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
+        say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('请朋友进来')), `${of}: without a room it is said how friends get in`);
-        await press(host, '请朋友进来', '.waits button');
+        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('邀请好友')), `${of}: without a room it is said how friends get in`);
+        await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
-        await press(host, '请朋友进来');
+        await press(host, '邀请好友');
       }
       await host.page.waitForSelector('.invitation .code:not(.off)');
       await shot(host, `again-invites-${of}`);
@@ -1402,7 +1402,7 @@ const T = {
     // the page that deals is told nothing over a line
     const w = r.people[1];
     say((await scene(w)).seats.map((s) => s.kind).sort().join() === 'empty,person,person,person,person,person', 'five sit there, and one chair is empty');
-    say(!(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled && b.textContent.includes('开打')))), 'five cannot begin');
+    say(!(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled && b.textContent.includes('开始')))), 'five cannot begin');
     await r.join(names[4]);
     const late = await person('来晚了', r.link, r.brokers, { face: 7 });
     await press(late, '进房间');
@@ -1624,7 +1624,7 @@ const T = {
       const s = await p.page.evaluate(() => {
         const s = window.scenes?.at(-1);
         if (!s?.look || !document.querySelector('.player')) return null;
-        return { look: s.look, me: s.me, shown: [...document.querySelectorAll('.player')].map((e) => ({ at: Number((/\bs(\d)/.exec(e.className) ?? /\bat(\d)/.exec(e.className))[1]), ours: e.classList.contains('ours'), left: e.querySelector('.left b')?.textContent ?? null, name: e.querySelector('.name').textContent })), names: s.seats.map((x) => x.name || '空位'), hand: document.querySelectorAll('.hand .card').length, counter: document.querySelector('.counter') && getComputedStyle(document.querySelector('.counter')).visibility,
+        return { look: s.look, me: s.me, shown: [...document.querySelectorAll('.player')].map((e) => ({ at: Number((/\bs(\d)/.exec(e.className) ?? /\bat(\d)/.exec(e.className))[1]), ours: e.classList.contains('ours'), left: e.querySelector('.left b')?.textContent ?? null, name: e.querySelector('.name').textContent })), names: s.seats.map((x) => x.name || '空座位'), hand: document.querySelectorAll('.hand .card').length, counter: document.querySelector('.counter') && getComputedStyle(document.querySelector('.counter')).visibility,
           covered: (([a, all]) => a && all.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5))([document.querySelector('.nth')?.getBoundingClientRect(), [...document.querySelectorAll('.player:not(.at0) .left')].map((e) => e.getBoundingClientRect())]) };
       }).catch(() => null);
       const l = s && all[s.me];
@@ -1734,7 +1734,7 @@ const T = {
       say((await now()).log.length === at, 'the table waits for the empty chair');
       await shot(r.host, 'whole-empty-host');
       await shot(r.people[1], 'whole-empty-guest');
-      await press(r.host, '先替他出');
+      await press(r.host, '托管');
       await until(async () => (await now()).log.length > at, 'it is played for the chair');
       await shot(r.host, 'whole-stand-host');
       say(true, 'the host lets it be played for the chair');
@@ -1755,13 +1755,13 @@ const T = {
       await pause(1500);
       const [was, seats] = [await now(), await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me))];
       await press(r.host, '菜单');
-      await press(r.host, '离开，下回接着打');
-      await press(r.host, '先停下，离开');
-      for (const p of r.people.slice(1)) await sees(p, '房主先走了');
+      await press(r.host, '保存并离开');
+      await press(r.host, '暂停并离开');
+      for (const p of r.people.slice(1)) await sees(p, '房主已离开');
       await shot(r.people[1], 'whole-host-gone');
-      for (const p of r.people.slice(1)) await press(p, '在这儿等他');
+      for (const p of r.people.slice(1)) await press(p, '等待房主');
       await pause(5000);
-      await press(r.host, '接着上回打');
+      await press(r.host, '继续牌局');
       await five('the host is back');
       const is = await now();
       say(String(await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me))) === String(seats) && is.round === was.round && is.log.length === was.log.length, 'the same seats and the same moment when the host is back');
@@ -1800,7 +1800,7 @@ const T = {
       const file = (what) => `names-${n}-${view.width}${process.env.REAL === '1' ? '-real' : ''}-${what}`;
       const reads = (p, text, no) => until(async () => { const names = (await scene(p))?.seats.map((x) => x.name) ?? []; return names.includes(text) && !names.includes(no); }, `${p.name} is told of ${text}`);
       await sees(b, '房主');
-      await sees(r.host, '起个名字');
+      await sees(r.host, '输入名字');
       await pause(900);
       await shot(r.host, file('asked'));
       const write = async (p, text) => {
@@ -1827,10 +1827,10 @@ const T = {
       await press(b, '', '.self-tag');
       await b.page.locator('.namer input').fill('丁丁');
       await b.page.keyboard.press('Enter');
-      await press(b, '就它了');
+      await press(b, '完成');
       await sees(r.host, '丁丁');
       await reads(c, '丁丁', '小丁');
-      say(!(await r.host.page.evaluate(() => /丁丁来了|小丁走了/.test(document.body.innerText))), `${n}: a guest takes another name at the seats, and nobody seems to have come or gone`);
+      say(!(await r.host.page.evaluate(() => /丁丁加入了|小丁离开了/.test(document.body.innerText))), `${n}: a guest takes another name at the seats, and nobody seems to have come or gone`);
       await pause(700);
       await shot(r.host, file('seats-host'));
       await shot(c, file('seats-guest'));
@@ -1906,7 +1906,7 @@ const T = {
       await r.begin();
       const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
       await press(late, '进房间');
-      await sees(late, '坐满了');
+      await sees(late, '座位已满');
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
@@ -1914,7 +1914,7 @@ const T = {
           await pause(600);
           await shot(r.host, file('menu'));
           const rows = await r.host.page.evaluate(() => [...document.querySelectorAll('.menu .go .label')].map((x) => x.firstChild.textContent));
-          say(rows[0] === '换人' && rows[1] === '房间链接', `${n}: in the menu one finds 换人 and right below the link of the room`);
+          say(rows[0] === '换人' && rows[1] === '邀请好友', `${n}: in the menu one finds 换人 and right below the link of the room`);
         }
         await press(r.host, '换人', '.go');
         await r.host.page.waitForSelector('.sheet.replace .whom');
@@ -1929,9 +1929,9 @@ const T = {
       await ask('老魏');
       await sees(r.host, '他的牌留给下一位');
       await shot(r.host, file('asked'));
-      await press(r.host, '请他离座', '.sheet.replace button');
+      await press(r.host, '移出房间', '.sheet.replace button');
       await until(async () => (await scene(late))?.look, 'the one at the door sits down');
-      await sees(r.host, '新来的坐下了', 4000);
+      await sees(r.host, '新来的已入座', 4000);
       await shot(r.host, file('came'));
       await sees(b, '这个位子留给下一位朋友');
       await shot(b, file('asked-to-leave'));
@@ -1944,7 +1944,7 @@ const T = {
       await b.page.goto(r.link);
       await ready(b.page);
       await press(b, '进房间');
-      await sees(b, '坐满了');
+      await sees(b, '座位已满');
       r.people.splice(2, 1, late);
       let k = 0;
       await play(r.people, () => ++k > 15);
@@ -1954,8 +1954,8 @@ const T = {
       // nobody is at the door now
       const then = (await scene(c)).me, cards = (await scene(c)).look.hand;
       await ask('阿梅');
-      await press(r.host, '请他离座', '.sheet.replace button');
-      await sees(r.host, '位子空出来了');
+      await press(r.host, '移出房间', '.sheet.replace button');
+      await sees(r.host, '座位已空出');
       await shot(r.host, file('free'));
       await r.host.page.evaluate(() => (window.copied = ''));
       await press(r.host, '复制链接', '.sheet.replace button');
@@ -1966,7 +1966,7 @@ const T = {
       await c.page.goto(r.link);
       await ready(c.page);
       await press(c, '进房间');
-      await sees(c, '坐满了');
+      await sees(c, '座位已满');
       await pause(n === 6 ? 2500 : 400);
       const s = await scene(w);
       say(n === 6 ? s.seats[then].kind === 'empty' && s.look.current === then : s.seats[then].kind === 'robot', `${n}: ${n === 6 ? 'the table waits for the next one' : 'a robot plays until somebody comes'}, and who was asked to leave does not get the seat`);
@@ -1975,7 +1975,7 @@ const T = {
       await until(async () => (await scene(next))?.look, 'the next one is in');
       const x = await scene(next);
       say(x.me === then && x.look.hand.every((card) => cards.includes(card)) && (n === 4 || same(x.look.hand, cards)), `${n}: who opens the link next has that seat and its cards`);
-      await sees(r.host, '后来的坐下了');
+      await sees(r.host, '后来的已入座');
       await press(r.host, '回到牌桌');
       r.people.splice(3, 1, next);
       for (const p of r.people.slice(1)) await agrees(r, p);
@@ -2034,7 +2034,7 @@ const T = {
     await hears([a, b, c, d], 'four microphones');
     await shot(host, 'four-host');
     await shot(e, 'four-silent');
-    await press(b, '关话筒');
+    await press(b, '关闭麦克风');
     await hears([a, c, d], 'one is silent');
     await press(b, '开话筒');
     await hears([a, b, c, d], 'and speaks again');
@@ -2061,7 +2061,7 @@ const T = {
       const r = await room({ init: SIX });
       const b = await person('小丁', `${AT}old/${i}/${r.link.slice(r.link.indexOf('#'))}`, r.brokers, { face: 1 });
       await press(b, '进房间');
-      await sees(b, '版本对不上', 30_000);
+      await sees(b, '版本不一致', 30_000);
       say(true, `${dir.split('/').at(-2)}: a page of before is told, at a table of six, that the versions do not match`);
       await b.context.close();
       await r.close();
@@ -2081,17 +2081,17 @@ const T = {
       JSON.stringify = (x, ...a) => stringify(x?.at === 'scene' && window.strange ? { ...x, scene: { ...x.scene, settings: { ...x.scene.settings, recall: 'some' } } } : x, ...a);
     });
     await r.host.page.reload();
-    await sees(b, '版本对不上', 30_000);
+    await sees(b, '版本不一致', 30_000);
     await pause(3000);
     await shot(b, 'strange');
     await shot(r.host, 'strange-host');
-    say(await b.page.evaluate(() => document.body.innerText.includes('版本对不上')), 'the guest reads that the versions do not match');
+    say(await b.page.evaluate(() => document.body.innerText.includes('版本不一致')), 'the guest reads that the versions do not match');
     await press(b, '知道了');
     await b.page.goto('about:blank');
     await b.page.goto(r.link);
     await ready(b.page);
     await press(b, '进房间');
-    await sees(b, '版本对不上', 30_000);
+    await sees(b, '版本不一致', 30_000);
     say(true, 'and again on the way in');
     await press(b, '知道了');
     // now it is the page of the guest that is old
@@ -2269,7 +2269,7 @@ const T = {
         await press(p, '进房间');
         await until(async () => (await scene(p))?.look, 'the second tab plays');
         if (await seat(p) !== was) wrong(`${w}: seat ${was} became ${await seat(p)}`);
-        await sees(c, '换到别的页面了', 15_000);
+        await sees(c, '已在其他页面打开', 15_000);
         await pause(6000);
         if (!(await second.evaluate(() => !document.querySelector('.line')))) wrong(`${w}: the two tabs throw each other out`);
         await second.close();
@@ -2309,7 +2309,7 @@ const T = {
       'a fifth person': async (w) => {
         const e = await person('老五', r.link, r.brokers);
         await press(e, '进房间');
-        await sees(e, '坐满了', 20_000);
+        await sees(e, '座位已满', 20_000);
         await e.context.close();
         return all(w);
       },
@@ -2324,13 +2324,13 @@ const T = {
         // the one with this name, of three
         const at = await r.host.page.evaluate((n) => [...document.querySelectorAll('.seat')].findIndex((x) => x.textContent.includes(n) && x.querySelector('.dismiss')), b.name);
         await r.host.page.evaluate((i) => document.querySelectorAll('.seat')[i].querySelector('.dismiss').click(), at);
-        await sees(b, '房主请你离座了', 15_000);
+        await sees(b, '房主把你移出了房间', 15_000);
         await press(b, '知道了');
         await rejoin(b);
         await until(() => scene(b), 'in again');
         if (await seat(b) !== was) wrong(`${w}: seat ${was} became ${await seat(b)}`);
         match++;
-        await press(r.host, '开打', '.begin');
+        await press(r.host, '开始', '.begin');
         asleep.delete(r.host); asleep.delete(b);
         return all(w);
       },
@@ -2362,8 +2362,8 @@ const T = {
       const r = await room({ at: loud, flat, view });
       const b = await r.join('一二三四五六七八', { at: loud });
       await until(() => open(b), 'directly');
-      await press(b, '同一个屋里？');
-      await press(b, '都在一个屋里', '.answers button');
+      await press(b, '避免回声');
+      await press(b, '所有人都坐在一起', '.answers button');
       await until(() => b.page.evaluate(() => !!document.querySelector('.mic.quiet')), 'silent');
       await pause(400);
       await shot(b, `small-${flat ? 'plain' : 'real'}-sheet`);
@@ -2372,7 +2372,7 @@ const T = {
       await shot(b, `small-${flat ? 'plain' : 'real'}-room-guest`);
       await shot(r.host, `small-${flat ? 'plain' : 'real'}-room-host`);
       await b.page.evaluate(() => document.querySelector('.close-room, .same-room').click());
-      await press(b, '各在各的地方', '.answers button');
+      await press(b, '没有人坐在一起', '.answers button');
       await until(() => b.page.evaluate(() => !document.querySelector('.mic.quiet')), 'apart');
       await b.page.reload();
       await ready(b.page);

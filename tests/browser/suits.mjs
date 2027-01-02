@@ -29,7 +29,7 @@ const look = (where, r) => {
 
 // ---- the real table ----
 const page = await open(b, url, { pace: 50, prefs: { sound: 0, music: 0, voice: 0, flat: false } });
-await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
 await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.hand.size === 27);
 await page.evaluate(() => {
   const s = document.querySelector('canvas.world').stage;

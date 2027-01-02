@@ -28,10 +28,10 @@ effect(() => {
   const now = queue.value;
   const more = now.length > waited.length ? now.at(-1)! : '';
   waited = now;
-  if (more) say(t('{names}在等位子', { names: more }));
+  if (more) say(t('{names}正在排队', { names: more }));
 });
 
-effect(() => void (unheard.value && say(t('新名字还没传到牌桌，别人看到的还是原来的'))));
+effect(() => void (unheard.value && say(t('新名字还没有同步，其他人看到的仍是旧名字'))));
 
 // The table is gone with this device. Only some browsers say how much is left in it.
 interface Battery extends EventTarget { level: number; charging: boolean }
@@ -42,7 +42,7 @@ void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then(
     if (b.charging || b.level > LOW) return void (told = false);
     if (told || !session.peek()?.door || !left().length) return;
     told = true;
-    say(t('这台设备只剩 {n}% 的电，它一关，牌桌就停。', { n: Math.round(b.level * 100) }), 12_000);
+    say(t('本机电量只剩 {n}%。关机后牌局会中断，请及时充电。', { n: Math.round(b.level * 100) }), 12_000);
   };
   for (const e of ['levelchange', 'chargingchange']) b.addEventListener(e, look);
   // or when somebody comes

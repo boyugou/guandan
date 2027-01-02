@@ -24,15 +24,15 @@ import './practice.css';
 
 // ---- the way in ----
 
-const TIERS = () => [t('先试试手'), t('要想两步'), t('得算清楚')];
+const TIERS = () => [t('简单'), t('中等'), t('困难')];
 
 const gainOf = (o: Outcome) => (o.gain > 0 ? t('升 {n} 级', { n: o.gain }) : t('他们升 {n} 级', { n: -o.gain }));
-const placesOf = (o: Outcome) => t('你{mine}，对家{partner}', { mine: placeOf(o.order.indexOf(o.seat), 4), partner: placeOf(o.order.indexOf(((o.seat + 2) % 4) as Seat), 4) });
+const placesOf = (o: Outcome) => t('你{mine}，队友{partner}', { mine: placeOf(o.order.indexOf(o.seat), 4), partner: placeOf(o.order.indexOf(((o.seat + 2) % 4) as Seat), 4) });
 /** What the look-back has found, or nothing if nobody has looked yet. */
 const found = (round: Round) => {
   if (!round.verdicts) return null;
   const n = Object.values(round.verdicts).filter((v) => v.sure).length;
-  return n ? t('{n} 处想法不同', { n }) : t('没有明显的分歧');
+  return n ? t('{n} 手与 AI 建议不同', { n }) : t('与 AI 建议基本一致');
 };
 const when = (at: number) => new Intl.DateTimeFormat(lang.value === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
 
@@ -40,8 +40,8 @@ export function PracticeSheet() {
   return (
     <Sheet title={t('练牌')} onClose={() => (opened.value = false)} class="practice">
       <section>
-        <h3>{t('回看打过的牌')}</h3>
-        <p class="fine">{t('一手一手看回去，从哪一手都能接着打。')}</p>
+        <h3>{t('复盘')}</h3>
+        <p class="fine">{t('逐手查看打过的牌，可以从任意一手重新打。')}</p>
         {rounds.value.length ? (
           <div class="rows">
             {rounds.value.map((r) => (
@@ -51,11 +51,11 @@ export function PracticeSheet() {
               </button>
             ))}
           </div>
-        ) : <p class="none">{t('还没有。自己和机器人打完一副，就会记在这里。')}</p>}
+        ) : <p class="none">{t('暂无记录。单独和机器人打完一副后，会保存在这里。')}</p>}
       </section>
       <section>
         <h3>{t('残局')}</h3>
-        <p class="fine">{t('四家的牌都摊开，只有一手走得通。另外三家不会出错。')}</p>
+        <p class="fine">{t('四家手牌全部公开，只有一种出法能达成目标。其他三家不会出错。')}</p>
         <div class="rows tiers">
           {problems.map((list, of) => {
             const clean = list.filter((_, at) => solved.value[problemKey(of, at)] === 2).length;
@@ -64,7 +64,7 @@ export function PracticeSheet() {
             return (
               <button type="button" onClick={() => (play('tap'), solve(of, first))}>
                 <span>{TIERS()[of]}<i class="bar"><u class="helped" style={{ width: `${(n / list.length) * 100}%` }} /><u style={{ width: `${(clean / list.length) * 100}%` }} /></i></span>
-                <em aria-description={t('{n} 题一次就解开', { n: clean })}>{n} / {list.length}</em>
+                <em aria-description={t('{n} 题一次成功', { n: clean })}>{n} / {list.length}</em>
               </button>
             );
           })}
@@ -75,7 +75,7 @@ export function PracticeSheet() {
 }
 
 /** Beside the result of a round that one played alone. */
-export const LookBack = () => (alone.value && rounds.value.some((r) => r.start === session.value?.table?.round?.start) ? <Button kind="quiet" class="review-now" onClick={reviewNow}>{t('回看这一副')}</Button> : null);
+export const LookBack = () => (alone.value && rounds.value.some((r) => r.start === session.value?.table?.round?.start) ? <Button kind="quiet" class="review-now" onClick={reviewNow}>{t('复盘这一副')}</Button> : null);
 
 // ---- on the table ----
 
@@ -85,9 +85,9 @@ export function PracticeTools({ practice }: { practice: Practice; scene: Scene }
   const can = (practice.kind === 'again' || practice.kind === 'problem') && canTakeBack(practice);
   return (
     <>
-      {practice.kind === 'review' && practice.review.round.outcome && <IconButton name="eye" label={t('亮出各家的牌')} onClick={() => (play('tap'), (hands.value = true))} />}
-      {practice.kind !== 'review' && <IconButton name="undo" label={t('退一手')} disabled={!can} onClick={() => (play('tap'), takeBack())} />}
-      <IconButton name="close" label={practice.back === 'match' ? t('回到牌局') : practice.back === 'home' ? t('离开') : t('回去接着看')} onClick={() => (play('tap'), back())} />
+      {practice.kind === 'review' && practice.review.round.outcome && <IconButton name="eye" label={t('显示各家手牌')} onClick={() => (play('tap'), (hands.value = true))} />}
+      {practice.kind !== 'review' && <IconButton name="undo" label={t('撤回一手')} disabled={!can} onClick={() => (play('tap'), takeBack())} />}
+      <IconButton name="close" label={practice.back === 'match' ? t('回到牌局') : practice.back === 'home' ? t('离开') : t('返回复盘')} onClick={() => (play('tap'), back())} />
     </>
   );
 }
@@ -116,7 +116,7 @@ function Hands({ scene, onClose }: { scene: Scene; onClose: () => void }) {
   const p = session.value!.practice as Looking;
   const me = p.review.round.seat;
   return (
-    <Sheet title={t('这时各家的牌')} onClose={onClose} class="hands">
+    <Sheet title={t('当时各家手牌')} onClose={onClose} class="hands">
       {[1, 2, 3, 0].map((by) => {
         const seat = ((me + by) % 4) as Seat;
         const { hand, level } = p.review.look(p.at, seat);
@@ -206,20 +206,20 @@ function Look({ p }: { p: Looking }) {
   const done = review.done.value;
   const bad = steps.filter((s) => verdicts[s]?.sure);
   const next = bad.find((s) => s > at.value) ?? bad.find((s) => s !== at.value);
-  const text = !here ? (done < 0 ? t('网络没取到，只能看看打过的牌') : done < 1 ? t('网络还在看') : bad.length ? t('这一副有 {n} 处，网络更愿意出别的', { n: bad.length }) : t('这一副没有明显的分歧'))
-    : !v ? (done < 0 ? t('网络没取到，只能看看打过的牌') : t('网络还在看'))
-    : v.gap === 0 ? t('网络也这么出')
-    : !v.sure ? t('两手差不多')
-    : t('网络更愿意这样出，估计多拿 {n} 级', { n: loss(v) });
+  const text = !here ? (done < 0 ? t('AI 加载失败，只能查看出牌记录') : done < 1 ? t('AI 正在分析') : bad.length ? t('这一副有 {n} 手与 AI 建议不同', { n: bad.length }) : t('这一副与 AI 建议基本一致'))
+    : !v ? (done < 0 ? t('AI 加载失败，只能查看出牌记录') : t('AI 正在分析'))
+    : v.gap === 0 ? t('与 AI 建议相同')
+    : !v.sure ? t('两种出法差不多')
+    : t('AI 建议这样出，预计多得 {n} 级', { n: loss(v) });
   const edge = useEdge();
   const from = () => playAgain(review, at.peek() < end ? at.peek() : 0);
   const finished = !!review.round.outcome;
-  const onward = here ? t('从这里打') : t('再打一遍');
+  const onward = here ? t('从这里重新打') : t('重新打');
   const onwards = () => (finished ? void (open.value = 'again') : from());
 
   return (
     <div class="practice-layer">
-      <section class={`review-bar ${here ? '' : 'at-end'}`} style={{ bottom: `${here ? edge + 6 : 0}px` }} aria-label={t('回看')}>
+      <section class={`review-bar ${here ? '' : 'at-end'}`} style={{ bottom: `${here ? edge + 6 : 0}px` }} aria-label={t('复盘')}>
         <div class="line-of">
           <IconButton name="back" label={t('上一手')} disabled={i <= 0} onClick={() => step(-1)} />
           <div class="dots" role="group" aria-label={t('你的每一手')}>
@@ -229,12 +229,12 @@ function Look({ p }: { p: Looking }) {
         </div>
         <div class="opinion" aria-live="polite">
           {here && mine && <Choice name={t('你')} move={mine} level={look.level} on={(show.value ?? (v?.sure ? 'best' : 'mine')) === 'mine'} onClick={() => (show.value = 'mine')} />}
-          {here && v && !same && <Choice name={t('网络')} move={v.best} level={look.level} on={(show.value ?? (v.sure ? 'best' : 'mine')) === 'best'} onClick={() => (show.value = 'best')} />}
+          {here && v && !same && <Choice name={t('AI')} move={v.best} level={look.level} on={(show.value ?? (v.sure ? 'best' : 'mine')) === 'best'} onClick={() => (show.value = 'best')} />}
           <p>
             <b class={here ? mark(v) : ''}>{text}{v?.sure && here && <small>±{(v.error * 2).toFixed(1)}</small>}</b>
             {why.length > 0 && <span>{why.slice(0, 2).map((x, k) => <i key={k}>{k > 0 && t('；')}{x}</i>)}</span>}
             {!here && finished && review.round.outcome && <span>{placesOf(review.round.outcome)}{t('，')}{gainOf(review.round.outcome)}</span>}
-            {!here && next !== undefined && <Button kind="quiet" onClick={() => go(bad[0])}>{t('看第一处')}</Button>}
+            {!here && next !== undefined && <Button kind="quiet" onClick={() => go(bad[0])}>{t('查看第一处')}</Button>}
           </p>
           {!live.value && <Button kind="main" class="from-here" disabled={!there} onClick={onwards}>{onward}</Button>}
         </div>
@@ -255,21 +255,21 @@ function From({ p, at, onClose }: { p: Looking; at: number; onClose: () => void 
   const row = (title: string, text: string, onClick: () => void) => <button type="button" onClick={() => (play('tap'), onClick())}><span>{title}<small>{text}</small></span></button>;
   const name = (by: number) => p.review && sceneAt(review, 0).seats[other(by)].name;
   return (
-    <Sheet title={t('再打一遍')} onClose={onClose} class="practice from">
+    <Sheet title={t('重新打')} onClose={onClose} class="practice from">
       <section>
         <div class="rows">
-          {at < review.end && row(t('从这一手接着打'), t('前面照旧，后面另走一条路'), () => playAgain(review, at))}
-          {row(t('从头再打'), t('一样的牌，四家都从头来'), () => playAgain(review, 0))}
+          {at < review.end && row(t('从这一手开始'), t('前面不变，从这一手起重新出牌'), () => playAgain(review, at))}
+          {row(t('从第一手开始'), t('四家手牌不变，从第一手重新打'), () => playAgain(review, 0))}
         </div>
       </section>
       <section>
         <div class="rows">
-          {row(t('拿下家的牌'), t('你坐{name}的位子，换它拿你的牌', { name: name(1) }), () => playAgain(review, 0, other(1)))}
-          {row(t('拿对家的牌'), t('你坐{name}的位子，换它拿你的牌', { name: name(2) }), () => playAgain(review, 0, other(2)))}
-          {row(t('拿上家的牌'), t('你坐{name}的位子，换它拿你的牌', { name: name(3) }), () => playAgain(review, 0, other(3)))}
+          {row(t('换打下家的牌'), t('你打{name}的牌，{name}打你的牌', { name: name(1) }), () => playAgain(review, 0, other(1)))}
+          {row(t('换打对家的牌'), t('你打{name}的牌，{name}打你的牌', { name: name(2) }), () => playAgain(review, 0, other(2)))}
+          {row(t('换打上家的牌'), t('你打{name}的牌，{name}打你的牌', { name: name(3) }), () => playAgain(review, 0, other(3)))}
         </div>
       </section>
-      {round.tries?.length ? <p class="fine">{t('试过：')}{round.tries.slice(-3).map((o) => `${o.seat !== me ? t('拿{who}的牌', { who: [t('自己'), t('下家'), t('对家'), t('上家')][around(o.seat, me, 4)] }) + ' ' : ''}${placesOf(o)}`).join(t('；'))}</p> : null}
+      {round.tries?.length ? <p class="fine">{t('之前的结果：')}{round.tries.slice(-3).map((o) => `${o.seat !== me ? t('打{who}的牌', { who: [t('自己'), t('下家'), t('对家'), t('上家')][around(o.seat, me, 4)] }) + ' ' : ''}${placesOf(o)}`).join(t('；'))}</p> : null}
     </Sheet>
   );
 }
@@ -301,7 +301,7 @@ function End({ scene, won, title, children, actions, word, main, onMain }: { sce
 }
 
 /** So that nobody takes it for the match. */
-export const Trying = ({ practice: p, over }: { practice: Practice; over: boolean }) => (p.kind !== 'again' || over ? null : <p class="trying">{p.round.outcome ? t('试打，不算数') : t('试打，不算数。别家的牌另发过')}</p>);
+export const Trying = ({ practice: p, over }: { practice: Practice; over: boolean }) => (p.kind !== 'again' || over ? null : <p class="trying">{p.round.outcome ? t('重新打，不计入战绩') : t('重新打，不计入战绩。其他三家的牌是重新发的')}</p>);
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
@@ -317,15 +317,15 @@ function Again({ p, scene }: { p: Playing; scene: Scene }) {
   const more = was ? o.gain - was.gain : 0;
   const swapped = !!then && o.seat !== then.seat;
   return (
-    <End scene={scene} won={was ? more > 0 || (!more && o.gain > 0) : o.gain > 0} title={!was ? (o.gain > 0 ? t('这样能赢') : t('这样也没赢')) : more > 0 ? t('这回更好') : more < 0 ? t('这回差一些') : t('和那回一样')} word="再" main={t('再来一遍')} onMain={onceMore}
-      actions={<><Button kind="quiet" onClick={() => reviewTry(p)}>{t('回看这一遍')}</Button><Button kind="quiet" onClick={back}>{t('回去接着看')}</Button></>}>
-      <p><b>{t('这回')}</b> {placesOf(o)} <em>{signed(o.gain)}</em></p>
-      {was && <p><b>{swapped ? t('那回这手牌') : t('那回')}</b> {swapped ? t('{mine}，对家{partner}', { mine: placeOf(was.order.indexOf(was.seat), 4), partner: placeOf(was.order.indexOf(((was.seat + 2) % 4) as Seat), 4) }) : placesOf(was)} <em>{signed(was.gain)}</em></p>}
+    <End scene={scene} won={was ? more > 0 || (!more && o.gain > 0) : o.gain > 0} title={!was ? (o.gain > 0 ? t('这样打赢了') : t('这样打没有赢')) : more > 0 ? t('结果比原来好') : more < 0 ? t('结果比原来差') : t('结果和原来一样')} word="再" main={t('再打一次')} onMain={onceMore}
+      actions={<><Button kind="quiet" onClick={() => reviewTry(p)}>{t('复盘这一次')}</Button><Button kind="quiet" onClick={back}>{t('返回复盘')}</Button></>}>
+      <p><b>{t('这次')}</b> {placesOf(o)} <em>{signed(o.gain)}</em></p>
+      {was && <p><b>{swapped ? t('原来这手牌') : t('原来')}</b> {swapped ? t('{mine}，队友{partner}', { mine: placeOf(was.order.indexOf(was.seat), 4), partner: placeOf(was.order.indexOf(((was.seat + 2) % 4) as Seat), 4) }) : placesOf(was)} <em>{signed(was.gain)}</em></p>}
     </End>
   );
 }
 
-const goalOf = (goal: number) => (goal === 3 ? t('你和对家包下头游、二游') : t('头游归我们'));
+const goalOf = (goal: number) => (goal === 3 ? t('目标：你和队友拿头游、二游') : t('目标：我们拿头游'));
 
 /** The open hands of the others, each beside its owner. On the plain table they belong to the players themselves. */
 function Open({ scene }: { scene: Scene }) {
@@ -357,20 +357,20 @@ function Problem({ p, scene }: { p: Solving; scene: Scene }) {
     return (
       <div class="practice-layer">
         <p class={`goal ${lost ? 'lost' : ''}`}><b>{goalOf(p.goal)}</b><small>{t('残局')} {TIERS()[p.of]} {p.at + 1}/{problems[p.of].length}{t('，')}{t('打 {rank}', { rank: RANKS[look.level] })}</small></p>
-        {lost && <Button kind="quiet" class="gone" onClick={() => rewind(p, slip(p)?.at ?? 0)}>{t('回到走错的那手')}</Button>}
+        {lost && <Button kind="quiet" class="gone" onClick={() => rewind(p, slip(p)?.at ?? 0)}>{t('回到出错的一手')}</Button>}
         {live.value && <Open scene={scene} />}
       </div>
     );
   }
   const next = nextProblem(p);
   const o: Outcome = { seat: look.me, order: look.result!.order, gain: 0, from: 0, at: 0 };
-  const again = <Button kind="quiet" onClick={() => solve(p.of, p.at)}>{t('从头再来')}</Button>;
+  const again = <Button kind="quiet" onClick={() => solve(p.of, p.at)}>{t('重新开始')}</Button>;
   return (
-    <End scene={scene} won={won} title={won ? t('解开了') : t('没走通')} word={won ? '续' : '再'} main={won ? (next ? t('下一题') : t('都解开了')) : wrong ? t('回到走错的那手') : t('从头再来')}
+    <End scene={scene} won={won} title={won ? t('解题成功') : t('没有达成目标')} word={won ? '续' : '再'} main={won ? (next ? t('下一题') : t('已全部完成')) : wrong ? t('回到出错的一手') : t('重新开始')}
       onMain={() => (won ? (next ? solve(...next) : back()) : wrong ? rewind(p, wrong.at) : solve(p.of, p.at))}
-      actions={<>{(won || wrong) && again}{!won && next && <Button kind="quiet" onClick={() => solve(...next)}>{t('换一题')}</Button>}<Button kind="quiet" onClick={back}>{t('不练了')}</Button></>}>
+      actions={<>{(won || wrong) && again}{!won && next && <Button kind="quiet" onClick={() => solve(...next)}>{t('换一题')}</Button>}<Button kind="quiet" onClick={back}>{t('退出')}</Button></>}>
       {live.value && <p>{placesOf(o)}</p>}
-      {wrong && <p>{t('第 {n} 手出{move}，就走不通了', { n: ownMoves(p, wrong.at), move: nameAt(p, wrong.at) })}</p>}
+      {wrong && <p>{t('第 {n} 手出{move}后，已无法达成目标', { n: ownMoves(p, wrong.at), move: nameAt(p, wrong.at) })}</p>}
     </End>
   );
 }

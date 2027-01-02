@@ -126,7 +126,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await page.goto(url);
   await home(page);
   await ready(page);
-  await page.getByText('和机器人打').click();
+  await page.getByText('人机对战').click();
   await page.waitForSelector('.hand .card');
   for (let n = 0; n < 2; ) if (/play|pass/.test((await act(page, { next: false })) ?? '')) n++; else await pause(50);
   // the last one is drawn, and then it is one's turn again
@@ -151,7 +151,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   // On localhost the worker can run, but the game only starts it over HTTPS.
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js'));
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-  await page.getByText('和机器人打').press('Enter');
+  await page.getByText('人机对战').press('Enter');
   await page.waitForSelector('.hand .card', { state: 'attached' });
   site.stop = () => 'broken';
   await page.getByLabel('菜单').click();

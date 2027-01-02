@@ -22,7 +22,7 @@ document.addEventListener('visibilitychange', () => (hidden.value = document.hid
 const wanted = computed(() => (scene.value ? waitsFor(scene.value) : null));
 effect(() => {
   const what = hidden.value ? wanted.value : null;
-  document.title = (what === 'play' ? `${t('该你了')} · ` : what === 'ready' ? `${t('都在等你')} · ` : '') + t('掼蛋');
+  document.title = (what === 'play' ? `${t('轮到你了')} · ` : what === 'ready' ? `${t('都在等你')} · ` : '') + t('掼蛋');
 });
 
 /** Whether the table has one down as away: not once a card came from here, also one that the page played by itself, nor on a new line. */
@@ -147,14 +147,14 @@ export function Waiting() {
     // a match that is gone on with after its room was closed: nobody can come back by themselves
     const shut = table && !door && canHost();
     return (
-      <p class="waits" role="status">{shut ? (roomFailed.value ? t('房间没开成') : t('房间没开着')) : name ? t('{name}掉线了，等他回来', { name }) : t('有个位子空着，等人来坐')}
+      <p class="waits" role="status">{shut ? (roomFailed.value ? t('开房间失败') : t('房间已关闭')) : name ? t('{name}掉线了，正在等待重新连接', { name }) : t('有一个空座位，正在等人加入')}
         {shut && <button type="button" disabled={opening.value} onClick={async () => {
           play('tap');
           opening.value = true;
           await invite();
           opening.value = false;
-        }}>{t('请朋友进来')}</button>}
-        {table && <button type="button" onClick={() => (play('tap'), table.stand(empty, true))}>{t('先替他出')}</button>}
+        }}>{t('邀请好友')}</button>}
+        {table && <button type="button" onClick={() => (play('tap'), table.stand(empty, true))}>{t('托管')}</button>}
       </p>
     );
   }
@@ -163,9 +163,9 @@ export function Waiting() {
   if (who?.kind !== 'person') return null;
   const again = w!.knocks.length < NUDGE.most && now.value - (w!.knocks.at(-1) ?? 0) > NUDGE.pause + 500;
   return (
-    <p class="waits" role="status">{out.value.has(who.id) ? t('{name}走开了一下', { name: who.name }) : t('等 {names}', { names: who.name })}
-      {again && <button type="button" onClick={() => (play('tap'), session.peek()?.link.ask({ do: 'nudge' }))}>{t('叫一声')}</button>}
-      {!again && w!.knocks.length > 0 && <small>{t('叫过了')}</small>}
+    <p class="waits" role="status">{out.value.has(who.id) ? t('{name}暂时离开', { name: who.name }) : t('等 {names}', { names: who.name })}
+      {again && <button type="button" onClick={() => (play('tap'), session.peek()?.link.ask({ do: 'nudge' }))}>{t('提醒')}</button>}
+      {!again && w!.knocks.length > 0 && <small>{t('已提醒')}</small>}
     </p>
   );
 }
@@ -212,7 +212,7 @@ effect(() => {
 /** The button for looking back, and under it what one has missed. */
 export function PastButton({ may, disabled, onClick }: { may: boolean; disabled: boolean; onClick: () => void }) {
   const m = back.value;
-  const text = m && (m.round ? t('你走开的时候，打到第 {n} 副了', { n: m.round }) : t('你走开的时候打了 {n} 手', { n: m.plays }) + (m.mine ? t('，替你出了 {n} 手', { n: m.mine }) : ''));
+  const text = m && (m.round ? t('你离开期间，已打到第 {n} 副', { n: m.round }) : t('你离开期间打了 {n} 手', { n: m.plays }) + (m.mine ? t('，替你出了 {n} 手', { n: m.mine }) : ''));
   const open = () => {
     if (m?.trick != null) lookBack.value = m.trick;
     back.value = null;
@@ -222,10 +222,10 @@ export function PastButton({ may, disabled, onClick }: { may: boolean; disabled:
   return (
     <span class="look-back">
       {may && <IconButton name="past" label={t('看出过的牌')} disabled={disabled} onClick={open} />}
-      {text && (may && m.trick !== null ? <button type="button" class="news" onClick={() => (play('tap'), open())}>{text}<b>{t('看一看')}</b></button> : <span class="news" role="status">{text}</span>)}
+      {text && (may && m.trick !== null ? <button type="button" class="news" onClick={() => (play('tap'), open())}>{text}<b>{t('查看')}</b></button> : <span class="news" role="status">{text}</span>)}
     </span>
   );
 }
 
 /** It is one's turn, and nothing has been touched for a while: over the hand, where it is to be played from. */
-export const Called = () => called.value ? <p class="called" role="status" key={called.value}>{t('该你了')}</p> : null;
+export const Called = () => called.value ? <p class="called" role="status" key={called.value}>{t('轮到你了')}</p> : null;

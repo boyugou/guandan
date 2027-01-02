@@ -96,7 +96,7 @@ for (const name of ['小丁', '老魏', '大伟', '阿梅', '小周'].slice(0, s
   await until(() => direct(p), `${name} is connected directly`);
 }
 const [, steady, anew, away] = people;
-await press(host, '开打', '.begin');
+await press(host, '开始', '.begin');
 for (const p of people) await p.page.waitForSelector('.live:not(.front)');
 const opens = (p) => press(p, '开话筒');
 if (mic) for (const p of people) if (p !== host || engine === 'chromium') await opens(p);

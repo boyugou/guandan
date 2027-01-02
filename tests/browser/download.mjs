@@ -74,7 +74,7 @@ try {
   assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();
   await ready(page);
-  await press('接着上回打');
+  await press('继续牌局');
   assert.deepEqual(await hand(), dealt);
   console.log('Restored all', dealt.length, 'cards of the next hand');
   assert.deepEqual(outside, []);
