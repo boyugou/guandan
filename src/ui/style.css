@@ -128,7 +128,7 @@ main { position: absolute; inset: 0; }
 .counter span { display: grid; justify-items: center; width: calc(17px * var(--u)); padding: calc(3px * var(--u)) 0; line-height: 1.15; }
 .counter span + span { border-left: 1px solid #1d1a1712; }
 .counter small { font: 600 .82em/1.25 var(--index); color: var(--soft); } .counter b { font: 600 1.02em/1.2 var(--index); }
-.counter .none { opacity: .3; } .counter .lead { background: #f6dd9e; }
+.counter .none { opacity: .3; } .counter .lead { background: #f6dd9e; color: #3a1d08; } .counter .lead small { color: inherit; }
 
 .egg { position: relative; display: block; width: calc(48px * var(--u)); height: calc(48px * var(--u)); transition: transform .5s var(--spring); }
 .egg::before { content: ''; position: absolute; inset: 16% 6% 4% 16%; border-radius: 50%; background: radial-gradient(closest-side, #1a0c04b8, #1a0c0458 55%, transparent); transform: translate(13%, 15%) rotate(-38deg) scaleX(1.16); }

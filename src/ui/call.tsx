@@ -125,7 +125,8 @@ export function knocked(seat: number) {
   const w = wait.peek();
   if (w) wait.value = { ...w, knocks: [...w.knocks, Date.now()] };
   if (!s?.look || who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== s.look.me)) return;
-  knock(seat);
+  // over one's own hand it would read as if it were one's own turn
+  if (seat !== s.look.me) knock(seat);
   if (s.look.current === s.look.me) call();
 }
 /** Somebody is waited for so long that it is said, in the place for words above the hand. */
@@ -138,6 +139,7 @@ export function Waiting() {
   return (
     <p class="waits" role="status">{out.value.has(who.id) ? t('{name}走开了一下', { name: who.name }) : t('等 {names}', { names: who.name })}
       {again && <button type="button" onClick={() => (play('tap'), session.peek()?.link.ask({ do: 'nudge' }))}>{t('叫一声')}</button>}
+      {!again && w!.knocks.length > 0 && <small>{t('叫过了')}</small>}
     </p>
   );
 }
