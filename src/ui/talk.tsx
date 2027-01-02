@@ -1,23 +1,54 @@
 // Talking: faces, phrases, and sentences of one's own.
 
-import { useSignal } from '@preact/signals';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { signal, useSignal } from '@preact/signals';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { Phase } from '../engine/engine';
-import { t } from '../lang';
+import { each, lang, LANGS, phrase, t } from '../lang';
+import { FIRST } from '../lang/phrases';
 import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
-import { bubbleAt, type Bubble as Said, lately, tell, write, writing } from './said';
+import { bubbleAt, type Bubble as Said, heard, lately, refused, tell, write, writing } from './said';
 import { block, blocked } from '../mutes';
 import { REPORT_TO } from './report';
 import { session, sheet } from './state';
 import { stage } from './stage';
-import { FACES, PHRASES } from './words';
+import { FACES, fitting } from './words';
 
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
+
+/** What is said while people wait at the seats, where no table listens yet. */
+export function useSaid() {
+  const { link } = session.value!;
+  useEffect(() => {
+    link.onsay = link.onwrite = (seat: number, what: number | string) => heard(link.scene.peek(), seat, what);
+    link.onno = (why) => why === 'slow' && refused();
+  }, [link]);
+}
+
+/** The button for it and what it opens, in a room with other people. */
+export function SeatTalk({ scene }: { scene: Scene }) {
+  const open = useSignal(false);
+  const some = others(scene).length > 0;
+  useEffect(() => void (some || (open.value = false)), [some]);
+  if (!some) return null;
+  return (
+    <>
+      <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = !open.value)} />
+      {open.value && <Talk scene={scene} onClose={() => (open.value = false)} onSay={(what) => (session.value!.link.ask({ do: 'say', what }), (open.value = false))} />}
+    </>
+  );
+}
+
+/** Above the egg of whoever speaks: `head` is where it ends, in the real place. */
+export function SeatBubble({ scene, seat, head }: { scene: Scene; seat: number; head?: readonly [number, number] }) {
+  const said = bubbleAt(scene, seat);
+  if (!said) return null;
+  return <span key={said.key} role="status" class={`says at-seat ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, ...(head && { '--head-x': `${head[0]}px`, '--head-y': `${head[1]}px` }) }}>{said.text}</span>;
+}
 
 /** Room changes and chat share the space between the levels and the buttons during a hand. */
 export function TableMessages({ scene, onRead, here = () => !!scene.look?.last, below }: { scene: Scene; onRead?: () => void; /** whether this stands here, and not beside whoever says it */ here?: (seat: number, said: Said) => boolean; /** after a round: from where to where on the table and at which height, null for where it always is. Who comes and goes is told elsewhere then. */ below?: [number, number, number] | null }) {
@@ -45,9 +76,18 @@ function Remark({ scene, onRead, here }: { scene: Scene; onRead: () => void; her
     : <div class={`remark ${said.stay ? '' : 'brief'}`}>{words}</div>;
 }
 
+/** What the phrases are for. Which ones each language offers stands in src/lang/xx.phrases.ts; their places never change. */
+const GROUPS = each(() => [t('催牌'), t('虚张声势'), t('斗嘴'), t('对队友'), t('牌局前后')]);
+/** The group that was open last. */
+const group = signal(0);
+
 export function Talk({ scene, low, history = false, onSay, onClose }: { scene: Scene; history?: boolean; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
   const list = useSignal(history);
   const people = others(scene);
+  const { offers } = LANGS[lang.value].phrases;
+  // chosen once: nothing moves under the finger when somebody plays
+  const [now] = useState(() => fitting(scene).filter((n) => !scene.look || offers.flat().includes(n)));
+  const button = (n: number) => <button type="button" key={n} onClick={() => onSay(FIRST + n)}>{phrase(n)}</button>;
   useEffect(() => {
     const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
     addEventListener('pointerdown', away);
@@ -64,7 +104,9 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
       {list.value && people.length > 0 ? <Lately scene={scene} /> : (
         <>
           <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-          <div class="phrases">{PHRASES.map((p, i) => <button type="button" onClick={() => onSay(FACES.length + i)}>{p}</button>)}</div>
+          <div class="phrases usual" role="group" aria-label={t('现在常用')}><b>{t('现在常用')}</b>{now.slice(0, low ? 3 : 2).map(button)}</div>
+          <div class="purposes">{GROUPS.map((name, i) => <button type="button" key={i} aria-pressed={group.value === i} onClick={() => (play('tap'), (group.value = i))}>{name}</button>)}</div>
+          <div class="phrases all">{offers[group.value].map(button)}</div>
         </>
       )}
     </div>
@@ -128,7 +170,7 @@ export function Writer({ scene }: { scene: Scene }) {
     field.current?.blur();
     writing.value = false;
   };
-  const allowed = settings.chat && !!look && others(scene).length > 0;
+  const allowed = settings.chat && others(scene).length > 0;
   useEffect(() => void (allowed || close()), [allowed]);
   const { place, height } = useAbove(field);
   const put = (text: string) => {

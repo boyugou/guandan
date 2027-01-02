@@ -38,3 +38,11 @@ blender -b -P art/places.py -- yard wide                  # also full
 art/export.sh                                             # pictures to WebP
 uv run --no-project --with pillow --with numpy art/phone.py   # the smaller files for phones, whenever yard.glb or faces.webp has changed
 ```
+
+# The voices
+
+Made by `art/voices.py`, which tells how. Casting, tempers and takes are too large for the repository and are kept outside of it, in the folder `$GUANDAN_VOICES`, together with the environment and the models. It must be one that survives a restart, not a temporary one: the first set was lost that way on 2027-01-01.
+
+Nothing is lost for good: `art/voices.json` names the take of each clip, and the seed follows from it. `voices.py recall` made all 776 clips of the eight voices again on 2027-01-02. Each voice was compared with its shipped file by `alike`: 0.991 to 0.997 in the middle, 0.91 for the least alike clip, and the same lengths.
+
+A new line: write it in `src/lang/zh.phrases.ts` and, with its mood, at the same place in `PHRASES` in `art/voices.py`. Then `takes --lines say37 --count 5`, `judge`, `third` and `pack`, one command after the other, so that only one of the large models is in memory, and each through `node scripts/slots.mjs`. `--most 150` ends a command after so many clips; given again, it goes on.
