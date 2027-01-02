@@ -659,6 +659,54 @@ test('one device is heard in each room, and another takes over when it goes', ()
   expect(parseAsk('{"do":"loud"}')).toEqual({ do: 'loud' });
 });
 
+test('one person says for the whole table who is in one room, and whose device is heard', () => {
+  open();
+  const [a, b, c, d] = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  const all = [a, b, c, d];
+  const seat = (g: Guest) => g.scene.me!;
+  /** With how many each is in a room, and whether they are heard. */
+  const now = () => all.map((g) => {
+    const s = a.scene.seats;
+    const me = s[seat(g)];
+    return me.kind === 'person' ? `${s.filter((x) => x.kind === 'person' && x.place === me.place).length}${me.loud ? '!' : ''}` : '';
+  });
+  expect(now()).toEqual(['1!', '1!', '1!', '1!']);
+  // a guest says it for everybody: heard is the device that deals
+  c.say({ do: 'place', with: seat(a), among: all.map(seat) });
+  expect(now()).toEqual(['4!', '4', '4', '4']);
+  // said again nothing changes, also not whose device it is
+  d.say({ do: 'sound', from: seat(b) });
+  expect(now()).toEqual(['4', '4!', '4', '4']);
+  a.say({ do: 'place', with: seat(b), among: all.map(seat) });
+  expect(now()).toEqual(['4', '4!', '4', '4']);
+  // one is taken out, by somebody else, and is heard on their own; the others stay as they were
+  a.say({ do: 'place', with: seat(a), among: [seat(c)] });
+  expect(now()).toEqual(['3', '3!', '1!', '3']);
+  // the one who was heard goes: another one of the room is
+  a.say({ do: 'place', with: seat(a), among: [seat(b)] });
+  expect(now()).toEqual(['2!', '1!', '1!', '2']);
+  // two rooms of two, the second one made by somebody who is not in it
+  a.say({ do: 'place', with: seat(a), among: [seat(b), seat(c)] });
+  expect(now()).toEqual(['2!', '2!', '2', '2']);
+  // a room that grows keeps the voice it had
+  a.say({ do: 'sound', from: seat(d) });
+  b.say({ do: 'place', with: seat(a), among: [a, b, d].map(seat) });
+  expect(now()).toEqual(['3', '3', '1!', '3!']);
+  b.say({ do: 'place', with: null, among: [] });
+  expect(now()).toEqual(['1!', '1!', '1!', '1!']);
+  // an empty chair is in no room, and has no sound
+  d.say(null);
+  const before = JSON.stringify(a.scene.seats);
+  a.say({ do: 'place', with: seat(a), among: [seat(a), 5] });
+  a.say({ do: 'sound', from: 5 });
+  expect(JSON.stringify(a.scene.seats)).toBe(before);
+
+  expect(parseAsk('{"do":"place","with":1,"among":[1,2,2]}')).toEqual({ do: 'place', with: 1, among: [1, 2] });
+  for (const bad of ['[6]', '["1"]', '7', '[0,1,2,3,4,5,0]']) expect(parseAsk(`{"do":"place","with":1,"among":${bad}}`)).toEqual({ do: 'place', with: 1 });
+  expect(parseAsk('{"do":"sound","from":2}')).toEqual({ do: 'sound', from: 2 });
+  expect(parseAsk('{"do":"sound"}')).toBeNull();
+});
+
 test('a short match ends after its rounds, and the next one begins', async () => {
   open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
   const a = new Guest(table, '甲', true);

@@ -77,8 +77,12 @@ export type Ask =
   | { do: 'auto'; on: boolean }
   | { do: 'say'; what: number }
   | { do: 'write'; text: string }
-  /** Sits in the same room as the person on that seat, or in none with anybody. It is only ever said of oneself. */
-  | { do: 'place'; with: Seat | null }
+  /** Sits in the same room as the person on that seat, or in none with anybody. With `among` it is said for others too: those
+      are in one room and nobody else is in it, one alone is with nobody, and none at all means that everybody is alone. A table
+      of an older version reads `with` only. */
+  | { do: 'place'; with: Seat | null; among?: Seat[] }
+  /** The sound of the room in which that person is comes from their device. One's own is taken by `loud`, which older tables know too. */
+  | { do: 'sound'; from: Seat }
   /** From now on the sound of that room comes from this device. */
   | { do: 'loud' }
   /** The page of this person is hidden, or to be seen again. */

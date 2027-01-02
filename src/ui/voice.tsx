@@ -80,7 +80,7 @@ export function MicButton() {
     return (
       <span class="mic quiet">
         <IconButton name={silent.value ? 'hushed' : 'heard'} label={silent.value ? silence() : rooms.value!} onClick={() => silent.value && takeOver()} />
-        {rooms.value && <span class="news" role="status">{rooms.value}</span>}
+        {rooms.value && (silent.value ? <button type="button" class="news" onClick={takeOver}><span role="status">{rooms.value}</span> <b>{t('换这台出声')}</b></button> : <span class="news" role="status">{rooms.value}</span>)}
       </span>
     );
   }
