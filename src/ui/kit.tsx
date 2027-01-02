@@ -37,8 +37,8 @@ export const Switch = ({ label, value, onChange, disabled, note }: { label: stri
 );
 
 /** A row that leads somewhere or does something. */
-export const Go = ({ onClick, children, leaves }: { onClick: () => void; children: ComponentChildren; /** it ends something */ leaves?: boolean }) => (
-  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}</span></button>
+export const Go = ({ onClick, children, note, leaves }: { onClick: () => void; children: ComponentChildren; /** below it, in small: what it is for */ note?: string; /** it ends something */ leaves?: boolean }) => (
+  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}{note && <small class="note-of">{note}</small>}</span></button>
 );
 
 /** Settings that belong together: one below the other, and nothing beside anything. */

@@ -69,9 +69,22 @@ const take = () => {
       for (const x of s.deck.cards) if (!x.flight) x.now.at.copy(x.goal.at), x.now.turn.copy(x.goal.turn), (x.now.size = x.goal.size);
     },
     pile: () => s.pile.length,
+    prize(m) {
+      s.still = true;
+      s.final = true;
+      s.room = [0.1, 0.9, 0.5];
+      s.boast(m, 0, 0);
+      this.go(1);
+      const all = new Set(s.prize);
+      const found = this.over({ only: all });
+      s.boast(null);
+      s.final = false;
+      s.room = null;
+      return { n: all.size, found };
+    },
     cards: () => s.deck.cards.size,
     /** Pairs of cards over each other, as seen: how far apart they are in steps of a depth buffer with 16 bits. */
-    over({ hand = false, moving = false, ids = false } = {}) {
+    over({ hand = false, moving = false, ids = false, only = null } = {}) {
       const cam = s.camera;
       cam.updateMatrixWorld();
       const held = new Set(s.hand.values());
@@ -80,7 +93,7 @@ const take = () => {
       for (const [at, { cards }] of s.spots) cards.forEach((x, i) => (whose.set(x, `${at}.${i}`), cards.length > 8 && rows.add(x)));
       s.pile.forEach((x, i) => whose.set(x, `heap ${i}`));
       for (const [at, all] of s.fans) all.forEach((x, i) => whose.set(x, `fan${at} ${i}`));
-      const list = [...s.deck.cards].filter((x) => x.fade > 0.3 && x.now.size > 0.05 && x.now.at.y > -15 && (hand || !held.has(x)) && (moving || !x.flight)).map((x) => {
+      const list = [...s.deck.cards].filter((x) => (!only || only.has(x)) && x.fade > 0.3 && x.now.size > 0.05 && x.now.at.y > -15 && (hand || !held.has(x)) && (moving || !x.flight)).map((x) => {
         const see = (a, b) => { const p = new v3(a * W / 2, b * H / 2, x.bend * (a * W / 2) ** 2).applyQuaternion(x.now.turn).multiplyScalar(x.now.size).add(x.now.at).project(cam); return [p.x, p.y]; };
         let quad = [see(-1, -1), see(1, -1), see(1, 1), see(-1, 1)];
         const area = quad.reduce((n, p, i) => n + p[0] * quad[(i + 1) % 4][1] - p[1] * quad[(i + 1) % 4][0], 0);
@@ -216,6 +229,35 @@ async function moving(page) {
   }
 }
 
+/** The window gets another shape while cards lie there and others are still on their way. */
+async function resized(page) {
+  for (const people of [4, 6]) for (const [name, of] of Object.entries(TRICKS)) {
+    const log = Array.from({ length: people }, (_, i) => ({ p: (i + 1) % people, m: of(people, (i + 1) % people) }));
+    const round = Math.random();
+    for (const [i, [width, height]] of [[1728, 1050], [844, 390], [820, 1180], [1920, 1080], [568, 320], [1100, 1000]].entries()) {
+      await page.evaluate(([x, first, moving]) => { lie.still(!moving); if (first) lie.shape('columns', false); lie.show(x); if (first) lie.hand(21); lie.go(0.2); }, [scene(people, log.slice(0, Math.min(people, i + 1)), { round }), !i, i > 0]);
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(([w, h]) => { const { size } = document.querySelector('canvas.world').stage; return size.w === w && size.h === h; }, [width, height]);
+      const r = await page.evaluate(() => { lie.go(3); return { found: lie.over(), hidden: lie.hidden() }; });
+      const where = `${people} people, ${name}, made ${width}x${height} in the middle of a trick`;
+      must(!clear(r.found, where).length, `${where}: plays of two seats lie over each other`);
+      must(r.hidden < 0.1, `${where}: the hand hides ${(r.hidden * 100).toFixed()}% of one's own play`);
+    }
+  }
+}
+
+/** The biggest bomb of a match, shown once more beside the title. */
+async function prize(page) {
+  for (const n of [4, 5, 6, 8, 10]) for (const [width, height] of [[568, 320], [844, 390], [1728, 1050], [820, 1180]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => { const { size } = document.querySelector('canvas.world').stage; return size.w === w && size.h === h; }, [width, height]);
+    const r = await page.evaluate((m) => lie.prize(m), play.bomb(5, n));
+    const where = `the prize of ${n} cards, ${width}x${height}`;
+    must(r.n === n, `${where}: ${r.n} cards are there`);
+    clear(r.found, where);
+  }
+}
+
 for (const counter of [false, true]) {
   const page = await open(b, url, { pace: 50, deviceScaleFactor: 1, prefs: { counter, sound: 0, music: 0, voice: 0 } });
   await page.evaluate((label) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(label)).click(), say('和机器人打'));
@@ -248,7 +290,7 @@ for (const counter of [false, true]) {
       must(r.hidden < 0.1, `${where}: the hand hides ${(r.hidden * 100).toFixed()}% of one's own play`);
     }
   }
-  if (!counter) await moving(page);
+  if (!counter) await resized(page), await prize(page), await moving(page);
   await page.context().close();
 }
 await b.close();
