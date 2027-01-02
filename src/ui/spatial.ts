@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { Phase, type Move } from '../engine/engine';
 import { lang } from '../lang';
 import type { Scene } from '../table/protocol';
+import { cardOf } from './arrange';
 import { chosen, clear, columns, resort, touch } from './hand';
 import { prefs, sheet, session } from './state';
 import { fullName } from './words';

@@ -10,6 +10,7 @@ import { lookOf, SETS } from '../looks';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import burst from '../assets/plain/burst.svg?url';
+import { cardOf } from './arrange';
 import { Face } from './card';
 import { blast, bubbles } from './fx';
 import { asPlayed } from './comings';
@@ -129,7 +130,7 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, s
     if (seen.current >= 0 && top?.p === look.me && top.n >= seen.current) {
       hand.current = new Map();
       for (const el of document.querySelectorAll<HTMLElement>('.hand .card[data-id]:not(.chosen), .hand .card[data-id].chosen')) {
-        const c = Number(el.dataset.id) >> 1;
+        const c = cardOf(Number(el.dataset.id));
         if (!top.m.cards.includes(c)) continue;
         const list = hand.current.get(c) ?? [];
         // the chosen ones are taken first
