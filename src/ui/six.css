@@ -58,6 +58,8 @@
 .room.real.six:has(.moving) .over-disc span { display: none; }
 .room.real.six .sitter { padding-inline: .5em; white-space: nowrap; }
 .room.real.six .sitter b { max-width: 5.1em; }
+/* five robots, each with its level under the name, and one row stands close behind the other: the level alone says that it is a robot */
+.room.real.six .seat:has(.skill):not(.moving) .sitter small, .room.real.six .skill i { display: none; }
 .room.real.six .target .sitter small, .room.real .moving .sitter b { display: none; }
 .room.real.six .moving .sitter { transform: none; }
 .room.real.six .moving small { overflow: hidden; text-overflow: ellipsis; }
