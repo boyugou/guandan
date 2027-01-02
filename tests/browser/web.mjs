@@ -135,7 +135,7 @@ const sends = async (p, name) => {
   await press(p, '移出房间', '.sheet.instead button');
 };
 /** What buttons were called in versions that may still sit at a table with the new one. */
-const OLDER = { 好友对战: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
+const OLDER = { 好友对战: '开房间', 邀请好友: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
 const press = async (p, text, q = 'button') => {
   let before = '';
   // a panel that slides in is not where it will be
@@ -1466,7 +1466,7 @@ const T = {
       await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
-      await press(host, '好友对战');
+      await press(host, '邀请好友');
       const same = until(async () => (await seats()) === (six ? 6 : 4) && host.page.evaluate(() => !!document.querySelector('.invitation')), 'another room', 10_000);
       say(await same.then(() => true, () => false), `${of}: another room is for as many again`);
       await press(host, '关闭房间');
