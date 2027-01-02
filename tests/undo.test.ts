@@ -93,13 +93,15 @@ test.each([4, 6] as const)('alone against robots, %i at the table, one takes bac
     await turn();
     const { hand, log } = a.scene.look!;
     plays(a);
+    // less, unless there was nothing but to pass
+    const left = a.scene.look!.hand.length;
     // the robots have played long before the two seconds are over, and it is one's own turn again
     await turn();
     expect(a.scene.look!.log.length).toBeGreaterThan(log.length + people - 1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(!!a.scene.undo).toBe(on);
     a.say({ do: 'undo' });
-    expect([a.scene.look!.hand.length === hand.length, a.scene.look!.log.length === log.length, a.scene.look!.current === a.scene.me]).toEqual([on, on, true]);
+    expect([a.scene.look!.hand.length, a.scene.look!.log.length === log.length, a.scene.look!.current === a.scene.me]).toEqual([on ? hand.length : left, on, true]);
     // once a round
     plays(a);
     expect(a.scene.undo).toBeUndefined();
@@ -143,11 +145,11 @@ test.each([4, 6] as const)('among people, %i at the table, a robot that is next 
       for (let i = 0; i < 4000; i++) {
         const at = two.find((g) => g.scene.me === g.scene.look!.current);
         if (at && ((a = at), may())) return;
-        if (at) at.say({ do: 'play', turn: at.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass)! });
+        if (at) plays(at);
         else await vi.advanceTimersByTimeAsync(50);
       }
     };
-    await turn(() => how !== 'pass' || table.game!.legal().some((m) => m.kind === Kind.Pass));
+    await turn(() => table.game!.legal().some((m) => (m.kind === Kind.Pass) === (how === 'pass')));
     if (how === 'used') {
       plays(a);
       a.say({ do: 'undo' });
