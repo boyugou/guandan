@@ -60,6 +60,16 @@
 @keyframes give { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-60deg) scale(1.5); } 12%, 80% { opacity: 1; } to { opacity: 0; transform: none; } }
 .rest { position: absolute; --cw: calc(44px * var(--u)); } .table.over .sorting { visibility: hidden; } .at1 .rest { right: calc(100% + 14px * var(--u)); top: 0; } .at3 .rest { left: calc(100% + 14px * var(--u)); top: 0; } .at2 .rest { left: 50%; translate: -50%; top: calc(100% + 22px * var(--u)); }
 
+/*
+ * Six at the table: two at the sides and three at the top. Whose cards are red when they are played has a red label, and
+ * the others a black one, like what they play. What one of the three says or does stands on the egg, where nobody else is.
+ */
+.six .about { background: #1d1a17; } .six.ours .about { background: #c8321f; }
+.six.at2 .about { max-width: min(calc(150px * var(--u)), calc(var(--row) - 6px * var(--u))); } .six.at2 .about:has(.pass) { min-width: 0; }
+.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 0; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } .six.at2 .wind { background: var(--ivory); }
+.six.at2 .shout { right: auto; left: 50%; top: 100%; }
+.six.at2 .bubble { right: auto; left: 50%; top: calc(100% + 18px * var(--u)); translate: -50%; }
+
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
 .laid { position: absolute; translate: -50% -50%; transition: transform .42s var(--land), opacity .3s, translate .3s var(--land); }
@@ -194,3 +204,10 @@
 /* The panel to talk stands above its button: one plays while it is open, and sees what was played where there is room beside it. */
 .plain.lefty .talk { right: auto; left: calc(12px * var(--u) + var(--left)); transform-origin: 0 100%; }
 #stage.plain .talk { top: auto; bottom: calc(var(--panels) + 2px); max-height: calc(100% - var(--panels) - 8px * var(--u)); scrollbar-width: none; }
+
+/* six eggs in a row, or upright in three rows */
+.verdict.six .order { --g: max(0px, min(var(--x) * 1.25, (var(--w) - 690px * var(--u)) / 2)); }
+.verdict.six .o0 { --s: calc(112px * var(--u) + var(--g) * .44); } .verdict.six .o1 { --s: calc(94px * var(--u) + var(--g) * .36); } .verdict.six .o2 { --s: calc(80px * var(--u) + var(--g) * .31); } .verdict.six .o3 { --s: calc(70px * var(--u) + var(--g) * .27); }
+.verdict .o4 { --s: calc(62px * var(--u) + var(--g) * .24); animation-delay: calc(var(--wait) + .64s) !important; } .verdict .o5 { --s: calc(56px * var(--u) + var(--g) * .21); animation-delay: calc(var(--wait) + .72s) !important; }
+.verdict.six .order li { font-size: .92em; }
+.verdict.six.tall .o0 { --s: calc(var(--w) * .32); } .verdict.six.tall .o1 { --s: calc(var(--w) * .28); } .verdict.six.tall .o2 { --s: calc(var(--w) * .23); } .verdict.six.tall .o3 { --s: calc(var(--w) * .21); } .verdict.six.tall .o4 { --s: calc(var(--w) * .18); } .verdict.six.tall .o5 { --s: calc(var(--w) * .17); } .verdict.six.tall .order li { font-size: 1.2em; }

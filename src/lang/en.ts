@@ -8,7 +8,7 @@ export const en: Words = {
   '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': 'W',
   '不出': 'Pass', '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full House', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '炸弹': 'Bomb',
   '同花顺': 'Straight Flush', '四大天王': 'Joker Bomb', '还贡': 'Give back',
-  '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb',
+  '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb', '十一张炸': '11-Card Bomb', '十二张炸': '12-Card Bomb', '十三张炸': '13-Card Bomb', '十四张炸': '14-Card Bomb', '十五张炸': '15-Card Bomb', '六大天王': 'Six Jokers',
   '{name} {from} 到 {to}': '{name} {from} to {to}',
   '{name} {rank}': '{name}, {rank}s',
 
@@ -36,7 +36,7 @@ export const en: Words = {
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '还不用报牌': 'Number of cards not shown yet',
   '外面还有的牌': 'Cards still out', '你的牌': 'Your cards',
   '这一副打 {level}': 'Playing level {level}', '红桃 {level} 是配，能当别的牌': 'The {level} of hearts is wild: it can stand for other cards',
-  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid',
+  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid', '大王都在手，这副不进贡': 'All the Big Jokers in hand, so nothing is paid',
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',

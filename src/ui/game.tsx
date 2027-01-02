@@ -134,7 +134,8 @@ export function resultOf(scene: Scene, look: Look) {
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const mine = tookPart(scene);
-  const double = team(r.order[0]) === team(r.order[1]);
+  // with six it is the whole order that counts, and has no name
+  const double = r.order.length < 5 && team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
   const title = r.over ? (r.passed ? (won ? t('过 A，我们赢了') : t('他们过了 A')) : won ? t('打满了，我们赢了') : t('打满了，他们赢了')) : won ? t('这一副我们赢') : t('这一副他们赢');
@@ -331,7 +332,7 @@ export function Table({ scene }: { scene: Scene }) {
   const counting = prefs.value.counter && !!look.out && !over;
   const { lefty } = prefs.value;
   const u = unit(), edge = insets.value / 2 + 12 * u;
-  const bare = plan(steady.current.high, counting);
+  const bare = plan(steady.current.high, counting, null, seats.length);
   const low = bare.acts < 290 * u;
   // no larger than it must be, so that what was played is seen beside it
   const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
@@ -339,7 +340,7 @@ export function Table({ scene }: { scene: Scene }) {
   const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
   const arranging = sorting.value && !over;
   const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
-  const at = panel ? plan(steady.current.high, counting, panel) : bare;
+  const at = panel ? plan(steady.current.high, counting, panel, seats.length) : bare;
   // upright the cards of the tribute reach higher than a play
   const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
