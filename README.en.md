@@ -67,7 +67,7 @@ The [v1.1.0 prerelease](https://github.com/boyugou/guandan/releases/tag/v1.1.0) 
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed for Android 8.0 or later. Keep Android System WebView up to date. |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the entire ZIP and run `Guandan.exe`. The app is unsigned and needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
 
-The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The apps also let you play on a train or by the fire on a snowy evening. The web game and v1.1.0 apps add the [Night market](src/assets/places/thumb-market.webp).
+The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The apps also let you play on a train or by the fire on a snowy evening. The web game and v1.1.0 apps add the [Night market](src/assets/places/thumb-market.webp). The web game also has the [Desk](src/assets/places/thumb-desk.webp), with rain at the window.
 
 <p align="center">
   <img src="src/assets/places/thumb-yard.webp" width="32%" alt="Courtyard">

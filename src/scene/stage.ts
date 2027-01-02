@@ -1366,6 +1366,7 @@ export class Stage {
     else this.lamp.light(0, 6, 27, 10);
 
     this.tighten(look, before, fresh);
+    this.world.tell(Math.max(...look.levels), fresh);
 
     // who is who, and in which mood
     for (const s of all) {

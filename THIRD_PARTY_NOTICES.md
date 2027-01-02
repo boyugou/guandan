@@ -51,8 +51,11 @@
 ## Freesound 上的录音
 
 - 来源：<https://freesound.org>，编号和作者逐条列在 [art/sounds.py](art/sounds.py) 和 [art/air.py](art/air.py)
-- 许可：CC0 1.0（公有领域）
+- 许可：全部 36 段都是 CC0 1.0（公有领域），2027-01-02 逐页核对过每一段自己的许可；再核对一遍用 [art/freesound.py](art/freesound.py)
 - 用了什么：牌、木头、茶碗、瓜子、蛋壳的声音和院子里的环境声（`src/assets/sounds.m4a`、`src/assets/courtyard.m4a`），还有别的地方的环境声（`src/assets/air/`），剪辑混合过
+- 书桌窗外的雨声（`src/assets/air/desk.m4a`）用了其中两段：
+  - timothyd4y，Light Rain Recorded from Inside a Shut Window 2：<https://freesound.org/people/timothyd4y/sounds/473555/>
+  - silencyo，Silencyo_CC_Rain on Window_Reverberant room_Large Perspective.aif：<https://freesound.org/people/silencyo/sounds/81818/>
 
 ## 站酷庆科黄油体
 
