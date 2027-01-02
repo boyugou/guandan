@@ -10,6 +10,7 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 | `src/net/pair.ts` | one guest and the table: everything arrives once and in order, whichever way it takes |
 | `src/net/direct.ts` | the direct way, WebRTC |
 | `src/net/mqtt.ts` | the lines to the brokers, MQTT 3.1.1 over WebSocket |
+| `src/net/nostr.ts`, `src/net/schnorr.ts` | the second way, when no broker answers |
 | `src/net/seal.ts` | keys and sealing |
 | `src/ui/invite.tsx` | the link and the QR code |
 | `src/net/voice.ts`, `src/ui/voice.tsx` | talking |
@@ -119,9 +120,30 @@ The networks of some firms, schools and hotels let out port 443 and not 8084, 88
 
 So the page says what helps. When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
 
-It cannot be told apart from all brokers being down, so the text says “好像”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “网络未连接”.
+It cannot be told apart from all brokers being down, so the text says “可能”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “网络未连接”.
 
-There is no way in without any broker. Exchanging two codes by hand, as the sister project does it, was left out: it takes a step back from each guest to the host, and would only help when three operators are down at once.
+### When no broker answers
+
+After 8 seconds without any broker a page takes a second way: two public relays of Nostr on port 443, `nos.lol` and `nostr.mom` (`src/net/nostr.ts`). As soon as a broker has been there for 30 seconds they are left again. While there is a broker, nobody connects to them, and a guest with a direct connection does not either.
+
+- **Who is helped**: a room in which host and guests have no broker, because all three operators are down, or because everybody sits in the same firm, school or hotel that lets only port 443 through.
+- **Not helped**: two people of whom only one is behind such a network. The other one has a broker and does not listen on the relays. The guest reads what helps, and so does the host, whose room is open but not for everybody. To help there without a press, every host would have to be connected to the relays all the time.
+- **Why these**: of the relays tried they are the ones with [terms](https://nos.lol/terms.txt) (read again on 2 January 2027), and those say “Nostr is open to users and bots”. They promise nothing. Both belong to one operator and run on one machine, so they are one way and not two. `relay.damus.io` passed nothing back in the test. `offchain.pub` and `relay.primal.net` did, but we found no terms of theirs.
+- **Their limits** for each address: 100 messages in 10 s, 400 in 5 min, 1,100 in an hour. We keep to 30 and 180. That is enough to meet, after which the game goes directly. If no direct connection comes about either, a match over them is slow and may stall.
+- **What we leave there**: events of kind 24933. Kinds from 20000 to 29999 are passed on and not stored; [their page](https://nos.lol/) says that they “live in RAM for about 5 minutes”. In an event are a key made for the visit, the time, the topic and the sealed message.
+- **What they see**: addresses and times, as the brokers do, and the same noise. Their page: “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”, and “There is a possibility that your IP address may leak to AI companies.” How long addresses are kept is not said. That is one more reason not to use them without need.
+- Each message is signed (`schnorr.ts`, checked against the values in BIP 340) with that key, which proves nothing about anybody and is thrown away.
+- A device whose clock is more than a minute slow is refused by them.
+
+Tried on 1 January 2027 over the real relays, with all brokers switched off in the page: a guest was in 10.1 s after pressing the button, connected directly, and had the right hand.
+
+Exchanging two codes by hand, as the sister project does it, was left out: it takes a step back from each guest to the host.
+
+### In one network
+
+Two devices on the same Wi-Fi find the direct way inside it by themselves: each browser offers its own address (a host candidate), and that pair is the fastest. The internet is needed to meet, and not to play. When it goes away in the middle, the match and the voices go on, nobody reads anything about it, and only who loads the page anew, or comes new, has to wait for it. Where a router keeps its devices apart, as in some hotels and guest networks, the brokers carry the match and there is no voice.
+
+“连接方式” in the menu and in the settings of the room shows for each friend which of these it is (`Direct.route`, from `getStats`): 同一网络直连 only if both ends of the chosen pair are the devices' own addresses and those are of one network, or one of them was a `.local` name, which is answered nowhere else. Otherwise 直接连接, or 经中转连接 without a direct connection. A guest has one connection, to the host.
 
 ## Trying it
 

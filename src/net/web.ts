@@ -4,7 +4,7 @@
 
 import { signal } from '@preact/signals';
 import type { Lan } from '../table/protocol';
-import { type Broker, type Bytes, Hub } from './mqtt';
+import { type Bytes, Hub, type Way } from './mqtt';
 import { Pair } from './pair';
 import { between, canPress, fromText, hex, keep, type Kept, type Keys, markOf, newKeys, restore, type Room, roomOf, seal, toText, unseal } from './seal';
 
@@ -36,7 +36,7 @@ export const linkTo = (page: string, mark: Bytes) => `${page}#r=${toText(mark)}`
 /** The room that a link leads to. */
 export const roomIn = (hash: string): string | null => /^#r=([\w-]{22})$/.exec(hash)?.[1] ?? null;
 
-interface Guest { no: number; pair: Pair; who: string; frames: number; via: Broker | null; welcome: Bytes; since: number }
+interface Guest { no: number; pair: Pair; who: string; frames: number; via: Way | null; welcome: Bytes; since: number }
 
 export class WebRoom implements Lan {
   onguest: Lan['onguest'] = () => {};
@@ -91,7 +91,7 @@ export class WebRoom implements Lan {
     return { links: [linkTo(this.page, mark)] };
   }
 
-  private async hear(body: Bytes, from: Broker) {
+  private async hear(body: Bytes, from: Way) {
     if (body.length < 1 + ID + 28 || body.length > LONGEST) return;
     const tag = body.slice(1, 1 + ID);
     const id = hex(tag);
@@ -228,8 +228,8 @@ export class WebLine {
     const at = `${room.topic}/${id}`;
     const word = frame(KNOCK, tag, await seal(room.key, id, { open: toText(own.open), who: way.who, z: canPress }));
     if (this.readyState > 1) return;
-    let via: Broker | null = null;
-    const greet = async (body: Bytes, from: Broker) => {
+    let via: Way | null = null;
+    const greet = async (body: Bytes, from: Way) => {
       const w = (await unseal(room.key, `${id} welcome`, body)) as { open?: unknown; z?: unknown } | null;
       const open = bytesOf(w?.open, OPEN);
       // the mark in the link is a hash of this key: nobody else can be the table
@@ -299,8 +299,8 @@ export class WebWay {
   /** In, but what was said last has no answer yet. */
   readonly slow = signal(false);
   readonly who = hex(few(8));
-  hear: (topic: string, body: Bytes, from: Broker) => void = () => {};
-  onup: (which: Broker) => void = () => {};
+  hear: (topic: string, body: Bytes, from: Way) => void = () => {};
+  onup: (which: Way) => void = () => {};
   readonly ready: Promise<{ hub: Hub; room: Room }>;
   /** What has to be done before the first word. */
   before: Promise<void> = Promise.resolve();
@@ -312,6 +312,8 @@ export class WebWay {
       const hub = new Hub([`${room.topic}/a`], will);
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
+      // on a direct connection the match needs nobody in between
+      hub.wanted = () => !this.line?.pair?.direct?.open;
       return { hub, room };
     })();
   }

@@ -210,7 +210,7 @@ test('where every broker takes longer to be ready than it is given at first, one
       this.timers.forEach(clearTimeout);
     }
   });
-  const broker = new Broker('wss://x', () => ['a'], null, { change() {}, hear() {}, up: 0 });
+  const broker = new Broker('wss://x', () => ['a'], null, { change() {}, hear() {}, served: false });
   try {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(broker.up).toBe(true);

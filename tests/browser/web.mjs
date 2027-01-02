@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
-import { Broker, detour, Weather } from './broker.mjs';
+import { Broker, detour, Relay, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const SHOTS = process.env.SHOTS;
@@ -55,9 +55,9 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init, more = [] } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
-  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
+  await context.addInitScript(detour({ urls: live ? null : [...brokers, ...more].map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
@@ -181,6 +181,7 @@ const open = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectionS
 const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
 async function room(o = {}) {
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  if (o.dead) for (const b of brokers) b.die();
   const host = await person('阿庄', o.page ?? AT, brokers, o);
   await press(host, '好友对战');
   await host.page.waitForSelector('.invitation .code:not(.off)');
@@ -505,6 +506,129 @@ const T = {
     await host.context.close();
     for (const x of brokers) await x.close();
   },
+  /** The internet goes away in the middle, and the network between the devices stays: the match goes on as if nothing had been. */
+  async indoors() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const relays = await Promise.all([0, 1].map(() => new Relay().start()));
+    const r = await room({ at: loud, more: relays });
+    for (const n of ['小丁', '老魏']) await r.join(n);
+    const [host, b, c] = r.people;
+    await until(async () => (await open(b)) && (await open(c)), 'directly');
+    const lines = async (p) => {
+      await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '设置' || x.ariaLabel === '菜单').click());
+      await press(p, '连接方式', '.go');
+      await until(() => p.page.evaluate(() => { const all = [...document.querySelectorAll('.whom.out small')]; return all.length && all.every((x) => x.textContent); }), 'the kinds are there');
+      await pause(400);
+      const all = await p.page.evaluate(() => [...document.querySelectorAll('.whom.out')].map((x) => `${x.querySelector('.label').textContent} ${x.querySelector('small').textContent}`));
+      await shot(p, `lines-${p.name}`);
+      await p.page.keyboard.press('Escape');
+      return all.join(', ');
+    };
+    const pairs = await b.page.evaluate(async () => {
+      const all = [];
+      for (const x of window.calls.filter((x) => x.connectionState === 'connected')) {
+        const s = await x.getStats(), t = [...s.values()].find((v) => v.type === 'transport');
+        const p = s.get(t.selectedCandidatePairId);
+        all.push([s.get(p.localCandidateId).candidateType, s.get(p.remoteCandidateId).candidateType].join('/'));
+      }
+      return all.join();
+    });
+    say(pairs === 'host/host', `no server in between: the chosen pair is ${pairs}`);
+    const seen = [await lines(host), await lines(b)];
+    say(seen[0].split(', ').sort().join() === '小丁 同一网络直连,老魏 同一网络直连' && seen[1] === '阿庄 同一网络直连', `it is said so: ${seen.join(' | ')}`);
+    await r.begin();
+    await press(b, '打开麦克风');
+    await until(() => c.page.evaluate(() => !!document.querySelector('.ear.loud')), 'heard');
+    for (const p of r.people) await p.page.evaluate(() => {
+      window.worries = new Set();
+      setInterval(() => document.querySelectorAll('.slow, .line, .news').forEach((x) => window.worries.add(x.textContent)), 50);
+    });
+    let n = 0;
+    await play(r.people, () => ++n > 12);
+    for (const x of r.brokers) x.die();
+    for (const p of r.people) await p.context.setOffline(true);
+    const began = Date.now();
+    say(await b.page.evaluate(() => !navigator.onLine), 'the internet is gone');
+    await play(r.people);
+    // longer than any of the lines may be silent
+    await until(() => Date.now() - began > 45_000, 'a while');
+    for (const p of r.people) await press(p, '下一副', '.result button');
+    await until(async () => (await scene(b)).look?.round === 2, 'the second round');
+    let k = 0;
+    await play(r.people, () => ++k > 12);
+    for (const p of r.people.slice(1)) await agrees(r, p);
+    // from the moment the table said it until the guest had it
+    const post = async (p, what) => new Map((await p.page.evaluate(() => window.post)).filter((x) => x[0] === what && x[2] > began).map((x) => [x[1], x[2]]));
+    const told = await post(host, 'told'), came = await post(c, 'came');
+    const took = [...told].flatMap(([turn, at]) => (came.has(turn) ? [came.get(turn) - at] : []));
+    const worries = await Promise.all(r.people.map((p) => p.page.evaluate(() => [...window.worries])));
+    say(!worries.flat().some((x) => /网络|断开|连接|中转/.test(x)), `a round and the next one without it, ${Math.round((Date.now() - began) / 1000)} s, and nobody reads of any trouble: ${JSON.stringify(worries)}`);
+    say(took.length > 40 && Math.max(...took) < 500, `${took.length} news of the table were at the guest after ${Math.max(...took)} ms at most`);
+    say(await c.page.evaluate(() => new Promise((ok) => { let i = 0; const t = setInterval(() => { const loud = !!document.querySelector('.ear.loud'); if (loud || ++i > 80) clearInterval(t), ok(loud); }, 50); })), 'and they still hear each other');
+    for (const p of r.people) await p.context.setOffline(false);
+    for (const x of r.brokers) x.on = true;
+    const d = await r.join('阿梅');
+    say(true, `the internet is back: the next friend is in after ${d.took} ms`);
+    await r.close();
+    for (const x of relays) await x.close();
+    await loud.close();
+    // where the router keeps the devices apart
+    const q = await room({ direct: false });
+    const e = await q.join('小丁');
+    await pause(1000);
+    const apart = [await lines(q.host), await lines(e)];
+    say(apart.join() === '小丁 经中转连接,阿庄 经中转连接', `without a direct way: ${apart.join(' | ')}`);
+    await q.begin();
+    await agrees(q, e);
+    await q.close();
+  },
+  /** No broker at all: the devices find each other by way of two relays of another kind, and leave those when a broker is back. */
+  async second() {
+    const relays = await Promise.all([0, 1].map(() => new Relay().start()));
+    // as if they were the fifth and sixth broker, for the page only
+    const o = { more: relays };
+    for (const direct of [true, false]) {
+      const r = await room({ ...o, direct, dead: true });
+      relays.forEach((x) => (x.log = []));
+      const b = await r.join('小丁', o);
+      say(true, `no broker answers: in after ${b.took} ms by way of a relay`);
+      if (direct) {
+        await until(() => open(b), 'directly');
+        say(true, `and directly connected, ${relays.map((x) => x.log.length).join(' + ')} events`);
+      }
+      await r.begin();
+      await agrees(r, b);
+      if (direct) await play(r.people);
+      else await play(r.people, async () => (await scene(b)).look.log.length > 12);
+      say(true, direct ? 'a round to its end' : `moves without a direct connection too, ${relays.map((x) => x.log.length).join(' + ')} events`);
+      r.brokers.push(...relays);
+      await secrets(r);
+      r.brokers.splice(-2);
+      if (direct) {
+        for (const x of r.brokers) x.on = true;
+        await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 90_000);
+        say(true, 'a broker is back: the relays are left');
+      }
+      await r.close();
+    }
+    // the host has brokers, and nobody of this room is on the relays: who is alone there reads what helps, and not that the host is silent
+    const r = await room(o);
+    say(relays.every((x) => !x.server.clients.size), 'with a broker nobody goes to the relays');
+    r.brokers.forEach((x) => x.cut('小丁', true));
+    const b = await person('小丁', r.link, r.brokers, o);
+    await press(b, '进房间');
+    await sees(b, '改用手机流量', 25_000);
+    await pause(3000);
+    say(await b.page.evaluate(() => document.body.innerText.includes('改用手机流量')) && relays.some((x) => x.server.clients.size), 'the guest alone on the relays still reads what helps');
+    r.brokers.forEach((x) => x.cut('小丁', false));
+    await until(() => scene(b), 'in by itself');
+    await until(() => open(b), 'directly');
+    await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 60_000);
+    say(true, 'and leaves them when a broker is there');
+    await b.context.close();
+    await r.close();
+    for (const x of relays) await x.close();
+  },
   async strangers() {
     const r = await room({ direct: false });
     const b = await r.join('小丁');
@@ -620,7 +744,7 @@ const T = {
     await c.page.reload();
     await until(async () => (await ear(c, '小丁')) && (await muted()) !== undefined, 'the same speaker after rejoining');
     say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
-    await press(c, '听小丁');
+    await press(c, '取消静音：小丁');
     say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
     await press(c, '打开麦克风');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
@@ -977,9 +1101,9 @@ const T = {
     await shot(b, 'voice-soon');
     await press(r.host, '再点一次取消');
     say(/off/.test(await mic(r.host)), 'who presses again does not wait any longer');
-    await sees(b, '语音连接失败', 40_000);
+    await sees(b, '设备之间无法直接连接', 40_000);
     await pause(300);
-    await readable(b, '语音连接失败');
+    await readable(b, '设备之间无法直接连接');
     say(/off/.test(await mic(b)), 'and where no direct connection comes it is said, and the microphone is closed');
     await shot(b, 'voice-never');
     await r.close();

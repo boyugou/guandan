@@ -72,7 +72,7 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
         )}
         {web && !link ? offer || <p role="status">{title}{t('正在开房间，请稍等。')}</p> : web ? (
           <>
-            {full || <p role="status">{title}{up ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
+            {full || <p role="status">{title}{up && door.web.value?.barred.value ? t('当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。') : up ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('邀请好友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('已复制') : t('复制链接')}</Button>
