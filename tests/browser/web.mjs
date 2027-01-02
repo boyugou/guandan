@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
-import { Broker, detour } from './broker.mjs';
+import { Broker, detour, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const SHOTS = process.env.SHOTS;
@@ -51,7 +51,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05 } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
@@ -72,18 +72,40 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
     const parse = JSON.parse;
     JSON.parse = (t, r) => {
       const o = parse(t, r);
-      if (o?.at === 'scene') window.scenes.push(o.scene);
+      if (o?.at === 'scene') window.scenes.push(o.scene), note('came', o.scene.turn);
+      if (o?.do === 'play') note('asked', o.turn);
       return o;
     };
-  }, { name, face, flat, tempo: 0.05, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+    // when a move set out, and when it was there: all pages have the same clock
+    window.post = [];
+    const note = (what, turn) => window.post.some((p) => p[0] === what && p[1] === turn) || window.post.push([what, turn, Date.now()]);
+    const { stringify } = JSON;
+    JSON.stringify = (x, ...a) => {
+      if (x?.at === 'scene') note('told', x.scene.turn);
+      if (x?.do === 'play') note('asks', x.turn);
+      return stringify(x, ...a);
+    };
+  }, { name, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
   const page = await context.newPage();
+  const p = { name, page, context };
+  if (weather) await under(p, brokers, weather);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection|RTCDataChannel/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   await page.goto(url);
   await ready(page);
-  return { name, page, context };
+  return p;
+}
+/** Puts somebody under a weather, and keeps the direct way under the same one. Chromium only. */
+async function under(p, brokers, weather) {
+  p.weather = weather;
+  for (const b of brokers) b.weathers[p.name] = weather;
+  const line = await p.context.newCDPSession(p.page);
+  await line.send('Network.enable');
+  // it is felt only by connections that were made while there was some
+  p.feel = (loss = weather.out ? 100 : weather.loss) => line.send('Network.emulateNetworkConditions', { offline: false, latency: Math.max(1, weather.delay / 2), downloadThroughput: -1, uploadThroughput: -1, packetLoss: loss });
+  await p.feel();
 }
 /** A microphone that beeps, and nobody who asks whether it may. */
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
@@ -552,6 +574,94 @@ const T = {
     await secrets(r);
     await r.close();
     for (const p of [b, c]) await p.context.close();
+    await loud.close();
+  },
+  /** What happens to a microphone and to voices on real devices, played by the page: a call, headphones, a lock screen. */
+  async mishaps() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud });
+    const [b, c] = [await r.join('小丁', { at: loud }), await r.join('老魏', { at: loud })];
+    await until(async () => (await open(b)) && (await open(c)), 'direct connections');
+    await b.page.evaluate(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      window.mic = { how: 'real', all: [] };
+      navigator.mediaDevices.getUserMedia = async (o) => {
+        if (window.mic.how === 'refused') throw new DOMException('', 'NotAllowedError');
+        const s = window.mic.how === 'still' ? new AudioContext().createMediaStreamDestination().stream : await real(o);
+        window.mic.all.push(s.getAudioTracks()[0]);
+        return s;
+      };
+      window.turns = (what, value, event) => {
+        const t = window.mic.all.at(-1);
+        Object.defineProperty(t, what, { value, configurable: true });
+        t.dispatchEvent(new Event(event));
+      };
+    });
+    const ear = (p, who = '小丁') => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
+    const heard = (p) => until(async () => /loud/.test((await ear(p)) ?? ''), `${p.name} hears 小丁`);
+    const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
+    await r.begin();
+    await b.page.evaluate(() => (window.mic.how = 'refused'));
+    await press(b, '开话筒');
+    await sees(b, '没有用话筒的权限');
+    await pause(300);
+    await readable(b, '没有用话筒的权限');
+    say(/off/.test(await mic(b)), 'not allowed: it says so, and the microphone stays off');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await Promise.all([r.host, c].map(heard));
+    await b.page.evaluate(() => window.turns('muted', true, 'mute'));
+    await sees(b, '话筒被电话或别的程序占着');
+    say(/lost/.test(await mic(b)), 'a call has the microphone: it says so and looks like it');
+    await b.page.evaluate(() => window.turns('muted', false, 'unmute'));
+    await until(async () => /on/.test(await mic(b)) && !/lost/.test(await mic(b)), 'after the call');
+    say(true, 'after the call it goes on by itself');
+    await b.page.evaluate(() => window.turns('readyState', 'ended', 'ended'));
+    await until(() => b.page.evaluate(() => window.mic.all.length === 2), 'the next microphone');
+    await pause(700);
+    await Promise.all([r.host, c].map(heard));
+    say(/on/.test(await mic(b)), 'headphones pulled out: the microphone that is there now takes over, and is heard');
+    await b.page.evaluate(() => { window.mic.how = 'refused'; window.turns('readyState', 'ended', 'ended'); });
+    await sees(b, '话筒断开了');
+    await until(async () => (await ear(c)) === null, 'their microphone is off');
+    say(/off/.test(await mic(b)), 'and if there is none, it is off, and it says so');
+    await b.page.evaluate(() => (window.mic.how = 'still'));
+    await press(b, '开话筒');
+    await sees(b, '没有声音进来', 12_000);
+    say(true, 'a microphone that is switched off somewhere: it says that nothing comes in');
+    await press(b, '关话筒');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await heard(c);
+    // the system stops what a page plays while it is not seen
+    const plays = (p) => p.page.evaluate(() => window.voices.filter((a) => a.srcObject && !a.paused).length);
+    await c.page.evaluate(() => { for (const a of window.voices) a.pause(); document.dispatchEvent(new Event('visibilitychange')); });
+    await until(async () => (await plays(c)) === 1, 'voices again');
+    say(true, 'after the page was in the background voices go on by themselves');
+    // Loaded anew and not touched yet: an iPhone lets nothing be heard. Chromium still counts the touches of before, so the page does it here.
+    await c.page.addInitScript(() => {
+      const { play } = HTMLMediaElement.prototype;
+      let touched = false;
+      addEventListener('pointerup', () => (touched = true), true);
+      HTMLMediaElement.prototype.play = function () { return touched ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError')); };
+    });
+    await c.page.reload();
+    await sees(c, '点一下屏幕就能听到');
+    await pause(3000);
+    await readable(c, '点一下屏幕就能听到');
+    await shot(c, 'mishap-touch');
+    say((await plays(c)) === 0, 'a page that was not touched yet says what to do');
+    await c.page.touchscreen.tap(300, 120);
+    await until(async () => (await plays(c)) === 1, 'after the touch');
+    await until(() => c.page.evaluate(() => !document.body.innerText.includes('点一下屏幕就能听到')), 'the notice is gone');
+    await heard(c);
+    say(true, 'one touch anywhere, and friends are heard');
+    for (const x of r.brokers) x.die();
+    await c.page.evaluate(() => window.calls.forEach((x) => (x.close(), x.onconnectionstatechange?.())));
+    await c.page.evaluate(() => window.calls.length = 0);
+    await sees(c, '暂时听不到说话', 20_000);
+    say(true, 'whoever only listens is told too when the connection breaks');
+    await r.close();
     await loud.close();
   },
   /** No voice where there can be none, and then it is said why. */
@@ -1233,6 +1343,96 @@ const T = {
       await r.close();
     }
   },
+  /** Bad networks, measured: how long until somebody is in, and until a move has arrived. */
+  async weather() {
+    const some = process.env.CASES?.split(',');
+    const sum = (x) => {
+      const a = [...x].sort((p, q) => p - q);
+      return a.length ? `${a[a.length >> 1]} / ${a[Math.floor(a.length * 0.9)]} / ${a.at(-1)}` : '-';
+    };
+    /** From one page to the other: middle, nine of ten, worst. */
+    const post = async (r, b) => {
+      const [h, g] = [await r.host.page.evaluate(() => window.post), await b.page.evaluate(() => window.post)];
+      const way = (from, a, to, z) => from.filter((p) => p[0] === a).flatMap(([, turn, t]) => to.filter((q) => q[0] === z && q[1] === turn).map((q) => q[2] - t));
+      return { down: way(h, 'told', g, 'came'), up: way(g, 'asks', h, 'asked') };
+    };
+    const reads = (p) => p.page.evaluate(() => document.querySelector('.line, .slow')?.innerText.replaceAll('\n', ' ') ?? '');
+    const moves = (r, n) => play(r.people, async () => (await scene(r.people[1])).look.log.length >= n);
+    const go = async (name, { guest = [0, 0], host, direct = true, before = () => {}, then } = {}) => {
+      if (some && !some.includes(name.split(' ')[0])) return;
+      const r = await room({ tempo: 0.6, direct, ...(host && { weather: new Weather(...host) }) });
+      await before(r);
+      const began = Date.now();
+      const b = await r.join('小丁', { weather: new Weather(...guest) });
+      const met = direct ? await until(() => open(b), 'directly', 40_000).then(() => Date.now() - began, () => null) : null;
+      await r.begin();
+      await until(async () => (await scene(b))?.look, 'the table');
+      await moves(r, 30);
+      await pause(3000);
+      const { down, up } = await post(r, b);
+      say(true, `${name}: in ${b.took} ms, direct ${met ?? '-'} ms, to the guest ${sum(down)} (${down.length}), to the table ${sum(up)} (${up.length})`);
+      await then?.(r, b);
+      await r.close();
+    };
+    /** After something has happened: until the guest gets a scene again, until it is direct again, what they read. */
+    const back = async (r, b, what, direct = true) => {
+      const t = Date.now();
+      await b.page.evaluate(() => (window.heard = window.scenes.length));
+      const calls = await b.page.evaluate(() => window.calls.length);
+      let [came, met, read] = [null, null, []];
+      const playing = play(r.people, () => came !== null && (met !== null || !direct) || Date.now() - t > 90_000).catch(() => {});
+      while (Date.now() - t < 90_000 && (came === null || (direct && met === null))) {
+        came ??= (await b.page.evaluate(() => window.scenes.length > window.heard)) ? Date.now() - t : null;
+        met ??= (await b.page.evaluate((n) => window.calls.slice(n).some((c) => c.connectionState === 'connected'), calls)) ? Date.now() - t : null;
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+        await pause(50);
+      }
+      await playing;
+      say(came !== null, `${what}: news after ${came} ms, direct after ${met} ms; the guest reads ${JSON.stringify(read)}`);
+    };
+    await go('calm');
+    await go('a 300 ms, 5 %', { guest: [300, 5] });
+    await go('b 800 ms, 5 %', { guest: [800, 5] });
+    await go('c 800 ms, 20 %', { guest: [800, 20] });
+    await go('d 800 ms, 20 %, relayed', { guest: [800, 20], direct: false });
+    for (const direct of [true, false]) await go(`e no network for 30 s${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      b.weather.out = true;
+      await b.feel();
+      const playing = play([r.host], () => !b.weather.out).catch(() => {});
+      const read = [];
+      for (const t = Date.now(); Date.now() - t < 30_000; await pause(100)) {
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+      }
+      say(true, `  meanwhile the guest reads ${JSON.stringify(read)}`);
+      b.weather.out = false;
+      await b.feel();
+      await playing;
+      await back(r, b, '  the network is back', false);
+    } });
+    for (const direct of [true, false]) await go(`f another network${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      for (const x of r.brokers) for (const c of x.clients) if (c.weather === b.weather) c.lost = true;
+      if (direct) {
+        // the old way is dead until somebody looks for a new one
+        await b.page.exposeFunction('calling', () => b.feel());
+        await b.feel(100);
+      }
+      await back(r, b, '  nobody said that the old one is gone', direct);
+    } });
+    await go('g three brokers refuse', { before: (r) => r.brokers.slice(0, 3).forEach((x) => x.die()) });
+    await go('h three brokers say nothing', { before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'mute')) });
+    await go('i three brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'deaf')) });
+    await go('j the broker in use falls silent', { direct: false, async then(r, b) {
+      const n = r.brokers.map((x) => x.log.length);
+      r.brokers[n.indexOf(Math.max(...n))].silent = 'mute';
+      const was = (await post(r, b)).down.length;
+      await play(r.people, async () => (await scene(b)).look.log.length >= 60);
+      await pause(3000);
+      const { down } = await post(r, b);
+      say(true, `  to the guest after that ${sum(down.slice(was))} (${down.length - was})`);
+    } });
+  },
   /** The real place, for looking at it. */
   async solid() {
     const loud = await browser('chromium', ...BEEP);
@@ -1264,7 +1464,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'weather'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

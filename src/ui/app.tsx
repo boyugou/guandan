@@ -39,7 +39,12 @@ function Line() {
   const s = session.value!;
   const why = s.link.trouble?.value;
   const state = s.link.state.value;
-  if (state === 'open') return null;
+  if (state === 'open') {
+    // the table stays in sight: most of the time it goes on a moment later
+    const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
+    const words = alone ? t('这台没连上网，朋友的牌先由机器人照看') : s.link.slow?.value ? t('网有点慢，正在等') : '';
+    return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
+  }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;

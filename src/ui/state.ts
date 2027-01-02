@@ -182,7 +182,23 @@ const hash = signal(location.hash);
 addEventListener('hashchange', () => (hash.value = location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
+/** The way to that room. It is looked for as soon as the invitation is read: on a slow network that is half of the time it takes to get in. */
+let ahead: WebWay | null = null;
+export function warm() {
+  const mark = webRoom();
+  if (ahead?.mark === mark) return;
+  cool();
+  if (!mark) return;
+  const way = (ahead = new WebWay(mark));
+  // nobody has come in: no need to keep the lines
+  setTimeout(() => ahead === way && cool(), 180_000);
+}
+function cool() {
+  ahead?.close();
+  ahead = null;
+}
 export const decline = () => {
+  cool();
   history.replaceState(null, '', location.pathname + location.search);
   hash.value = '';
 };
@@ -330,8 +346,10 @@ export function join() {
   if (mark) {
     const who = { ...me(), name: prefs.value.name || GUEST };
     tab.set(mark);
-    const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    const way = new WebWay(mark, named);
+    warm();
+    const way = ahead!;
+    ahead = null;
+    way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }
