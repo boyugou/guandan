@@ -18,7 +18,13 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
 2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
 3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when something is not confirmed in time: what an answer usually takes, and a little more.
-4. Meanwhile the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+4. If both players allow it, the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+
+### Who can see network addresses
+
+After an invitation, the host and each guest can decline, use the encrypted relay alone, or also allow direct connections. [ICE may expose addresses](https://www.w3.org/TR/webrtc/#dom-rtcicecandidate-address) to the other party before a direct connection works. Relay only keeps both endpoints from gathering candidates or opening a voice path for that pair. The relay still handles connection metadata. A second guest can use a different setting.
+
+A tab can resume a consented session and its choice. Leaving clears that choice. Both ends must explicitly enable the direct path in the handshake. An older game lacks the choice and can initiate its own handshake, so update all devices. A new device never sends its own candidates to an older version. Run `node tests/browser/web.mjs dist privacy relayChoice` to check both roles and reloads.
 
 ### Bad networks
 

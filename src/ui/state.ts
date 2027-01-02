@@ -209,30 +209,32 @@ export const failed = () => (window.guandanLan ? t('房间没开成。看看有�
 const HOME = 'https://boyugou.github.io/guandan/play/';
 const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp && !window.guandanLan ? location.origin + location.pathname : HOME);
 /** A live room may reconnect on reload. A saved match or a tab from before the notice is not consent. */
-const onlineTab = 'online-v1/';
-export const permission = signal<((yes: boolean) => void) | null>(null);
-function askOnline() {
+export type OnlineChoice = false | 'relay' | 'direct';
+export const permission = signal<((mode: OnlineChoice) => void) | null>(null);
+function askOnline(): Promise<OnlineChoice> {
   if (permission.peek()) return Promise.resolve(false);
-  return new Promise<boolean>((resolve) => {
-    permission.value = (yes) => {
+  return new Promise<OnlineChoice>((resolve) => {
+    permission.value = (mode) => {
       permission.value = null;
-      resolve(yes);
+      resolve(mode);
     };
   });
 }
 /** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
 const tab = {
-  get: () => {
+  read: () => {
     try {
       const value = sessionStorage.getItem('guandan.tab');
-      if (value === 'alone' || value === 'lan') return value;
-      return value?.startsWith(onlineTab) ? value.slice(onlineTab.length) : null;
+      if (value === 'alone' || value === 'lan') return { what: value, direct: false };
+      const online = /^online-v2\/(direct|relay)\/(.+)$/.exec(value ?? '');
+      return online && { what: online[2], direct: online[1] === 'direct' };
     } catch { return null; }
   },
-  set: (what: string | null) => {
+  get: () => tab.read()?.what ?? null,
+  set: (what: string | null, direct = tab.read()?.direct) => {
     try {
       if (what === null) sessionStorage.removeItem('guandan.tab');
-      else sessionStorage.setItem('guandan.tab', what === 'alone' || what === 'lan' ? what : onlineTab + what);
+      else sessionStorage.setItem('guandan.tab', what === 'alone' || what === 'lan' ? what : 'online-v2/' + (direct ? 'direct/' : 'relay/') + what);
     } catch { /* then one has to press once more */ }
   },
 };
@@ -247,9 +249,9 @@ export const decline = () => {
   hash.value = '';
 };
 /** `again`: the room that was open before, for which friends have the link. */
-function newWeb(again: boolean) {
-  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k));
-  tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
+function newWeb(again: boolean, direct: boolean) {
+  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k), direct);
+  tab.set(session.peek()?.table?.game ? 'deals' : 'seats', direct);
   return web;
 }
 export const canOpenWeb = canSeal;
@@ -257,8 +259,9 @@ export const canOpenWeb = canSeal;
 export async function openWeb() {
   const door = session.value?.door;
   if (!door || door.web.value) return;
-  if (!(await askOnline()) || door !== session.peek()?.door || door.web.peek()) return;
-  await door.also((door.web.value = newWeb(false)));
+  const mode = await askOnline();
+  if (!mode || door !== session.peek()?.door || door.web.peek()) return;
+  await door.also((door.web.value = newWeb(false, mode === 'direct')));
 }
 // the page is about to be loaded anew for a new version: resume() goes on from here
 before.leaving = () => {
@@ -376,8 +379,16 @@ export async function invite() {
 }
 async function roomOpens(again: boolean) {
   let s = session.value;
-  const resuming = again && ['deals', 'seats'].includes(tab.get() ?? '');
-  if (!window.guandanLan && !resuming && (!(await askOnline()) || session.peek() !== s)) return;
+  const previous = tab.read();
+  let direct = false;
+  if (!window.guandanLan) {
+    if (again && previous && ['deals', 'seats'].includes(previous.what)) direct = previous.direct;
+    else {
+      const mode = await askOnline();
+      if (!mode || session.peek() !== s) return;
+      direct = mode === 'direct';
+    }
+  }
   if (!s) {
     sitAlone(false, true);
     s = session.value!;
@@ -387,7 +398,7 @@ async function roomOpens(again: boolean) {
   roomFailed.value = false;
   if (!again) excluded.value = new Set();
   s.table.invite(again);
-  const lan = window.guandanLan ?? newWeb(again);
+  const lan = window.guandanLan ?? newWeb(again, direct);
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   opening = false;
   if (!door) return;
@@ -418,10 +429,12 @@ export function closeRoom() {
 export async function join() {
   const mark = webRoom();
   if (mark) {
-    if (tab.get() !== mark && (!(await askOnline()) || webRoom() !== mark || session.peek())) return;
+    const previous = tab.read();
+    const mode = previous?.what === mark ? (previous.direct ? 'direct' : 'relay') : await askOnline();
+    if (!mode || webRoom() !== mark || session.peek()) return;
     const who = { ...me(), name: cleanName(prefs.value.name) || GUEST };
-    tab.set(mark);
-    const way = new WebWay(mark);
+    tab.set(mark, mode === 'direct');
+    const way = new WebWay(mark, mode === 'direct');
     way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;

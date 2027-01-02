@@ -24,7 +24,8 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 ## Online invitations
 
 - Four public MQTT relays are run by EMQ, HiveMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable. The invitation key after `#` is absent from the page request.
-- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. Direct peers can see each other’s IP addresses. We have not verified all providers’ retention periods for connection logs.
+- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. An attempt to connect directly can reveal IP addresses to peers. We have not verified all providers’ retention periods for connection logs.
+- In recent versions, if the host or a guest chooses Relay only, that pair will not attempt a direct connection or use voice. Reloading keeps this choice. Leave and rejoin to change it. Update everyone’s game first. Older versions lack this option.
 
 ## Voice and local invitations
 
