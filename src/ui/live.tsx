@@ -21,6 +21,7 @@ import { Button, IconButton, tagOf } from './kit';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
+import { cardOf } from './arrange';
 import { nameOfCard } from './card';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
@@ -38,7 +39,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note }: { word?: string; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, off = false }: { word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -51,14 +52,15 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
   };
   useEffect(() => {
     disc.say(word);
-    disc.shown = disc.ready = true;
+    disc.shown = true;
     return () => {
       disc.shown = disc.ready = disc.held = disc.over = false;
       disc.say('出');
     };
   }, [disc, word]);
+  useEffect(() => void (disc.ready = !off), [disc, word, off]);
   const go = useRef(onClick);
-  go.current = onClick;
+  go.current = () => off || onClick();
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
@@ -71,16 +73,16 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
   if (!at) return null;
   const [x, y, r] = at;
   return (
-    <button type="button" aria-label={label} class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = true)}
+    <button type="button" aria-label={label} aria-disabled={off} class={`over-disc ${c} ${off ? 'off' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+      onPointerEnter={() => (disc.over = !off)}
       onPointerLeave={() => { disc.over = false; release(); }}
       onPointerDown={(e) => {
-        if (e.button !== 0 || !e.isPrimary) return;
+        if (off || e.button !== 0 || !e.isPrimary) return;
         pressed.value = at;
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
+      onClick={() => off || (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
   );
 }
 
