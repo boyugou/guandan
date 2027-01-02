@@ -62,6 +62,7 @@ if (await built) {
     job('fresh', 'node', ['tests/browser/fresh.mjs', dist]),
     job('fresh webkit', 'node', ['tests/browser/fresh.mjs', dist], { BROWSER: 'webkit' }),
     job('sizes', 'node', ['tests/browser/sizes.mjs', dist]),
+    job('newer', 'node', ['tests/browser/newer.mjs', dist]),
     job('invite', 'node', ['tests/browser/invite.mjs', dist], quick ? { WIDTH: '844' } : {}),
     job('web rooms', 'node', ['tests/browser/web.mjs', dist], { PORT: '0' }),
     room('alone', 'two'),

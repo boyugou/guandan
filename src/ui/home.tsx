@@ -4,6 +4,7 @@ import { t } from '../lang';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { opened } from '../practice/session';
+import { askAgain, update } from '../pwa';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
@@ -27,6 +28,16 @@ export function NameField({ onEnter, still }: { onEnter?: () => void; still?: bo
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
     </div>
   );
+}
+
+/** A new version is offered where nothing is going on yet. Whoever is at a table finds it in the menu. */
+function Newer() {
+  useEffect(() => {
+    askAgain();
+    const often = setInterval(askAgain, 60e3);
+    return () => clearInterval(often);
+  }, []);
+  return update.value && <div class="newer" role="status"><Button kind="main" onClick={() => update.value!()}>{t('有新版本，换上')}</Button></div>;
 }
 
 export function Home() {
@@ -70,6 +81,7 @@ export function Home() {
     return (
       <main class="live front">
         <h1 class="sr">{t('掼蛋')}</h1>
+        <Newer />
         <div class="unseen">
           {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('接着上回打')}</button>}
           <button type="button" onClick={() => pick(CELL.start)}>{t('和机器人打')}</button>
@@ -83,6 +95,7 @@ export function Home() {
   }
   return (
     <main class="home">
+      <Newer />
       <Poster />
       <div class="ways">
         <NameField />
@@ -107,6 +120,7 @@ export function Guest() {
   };
   return (
     <main class="home guest">
+      <Newer />
       {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
       <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
