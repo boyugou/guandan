@@ -6,7 +6,7 @@ import { aside } from '../audio';
 import type { Seat } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
-import { Button, Choice, Sheet } from './kit';
+import { Button, Choice, Group, Sheet } from './kit';
 import { session, sheet } from './state';
 
 const scene = computed(() => session.value?.link.scene.value ?? null);
@@ -75,11 +75,11 @@ export function Together() {
   return (
     <Sheet title={t('坐在一起')} onClose={() => (sheet.value = null)} class="together">
       <p>{t('你和谁在一个屋里？在一起的人只用一台设备出声、开话筒，就没有回声。')}</p>
-      <div class="form">
+      <Group>
         {s.seats.map((x, i) => x.kind === 'person' && i !== s.me && (
           <Choice key={i} label={x.name} value={mates.value.includes(i as Seat)} options={[[false, t('不在一处')], [true, t('在一起')]]} onChange={(on) => link.ask({ do: 'place', with: on ? (i as Seat) : null })} />
         ))}
-      </div>
+      </Group>
       {mates.value.length > 0 && <p role="status">{silent.value ? t('现在声音从{name}那台出来。', { name: source.value }) : t('现在声音从这台出来。')}</p>}
       {silent.value && <Button kind="main" onClick={takeOver}>{t('换成这台')}</Button>}
     </Sheet>
