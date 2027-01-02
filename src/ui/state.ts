@@ -319,8 +319,8 @@ const tab = {
 };
 const hash = signal(location.hash);
 /** Links that were given up while this page sat behind them, and what they are now: the history still has the old ones. */
-export const newLinks = new Map<string, string>();
-addEventListener('hashchange', () => (hash.value = newLinks.get(location.hash) ?? location.hash));
+export const relinked = new Map<string, string>();
+addEventListener('hashchange', () => (hash.value = relinked.get(location.hash) ?? location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
 export const decline = () => {
@@ -720,8 +720,8 @@ export async function join() {
     const link = far(way, who);
     link.onmoved = (to) => {
       const now = `#r=${to}`;
-      for (const [k, v] of newLinks) if (v === location.hash) newLinks.set(k, now);
-      newLinks.set(location.hash, now);
+      for (const [k, v] of relinked) if (v === location.hash) relinked.set(k, now);
+      relinked.set(location.hash, now);
       leave();
       history.replaceState(history.state, '', location.pathname + location.search + now);
       hash.value = now;

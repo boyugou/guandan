@@ -5,7 +5,7 @@
 // entries that a page made without that, and a page that could make one in answer to going back would be a trap.
 import { effect } from '@preact/signals';
 import { writing } from './said';
-import { dressing, leave, left, naming, newLinks, session, sheet } from './state';
+import { dressing, leave, left, naming, relinked, session, sheet } from './state';
 
 /** So many steps are ready at a table: a panel over a panel, the question, and leaving. */
 const STEPS = 4;
@@ -51,7 +51,7 @@ export function watchBack() {
   if (window.guandanApp || window.guandanLan) return;
   addEventListener('popstate', () => {
     // the entries of before the room had another link
-    const now = newLinks.get(location.hash);
+    const now = relinked.get(location.hash);
     if (now) page = now, history.replaceState(history.state, '', location.pathname + location.search + now);
     // another link was opened in this tab
     if (location.hash !== page) return (page = location.hash), (own = false), (last = at());
