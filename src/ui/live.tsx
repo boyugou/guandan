@@ -261,7 +261,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
         // the partner has no room over the head, but where the winners stand in front
         const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
         // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
-        const before = beside && tight && !prefs.value.lefty;
+        // — but at the end of a round one's own egg stands there
+        const before = beside && tight && !over && !prefs.value.lefty;
         const egg = at.eggs[i];
         const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
