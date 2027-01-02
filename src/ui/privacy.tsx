@@ -2,6 +2,7 @@
 import zh from '../../PRIVACY.md?raw';
 import en from '../../PRIVACY.en.md?raw';
 import { useSignal } from '@preact/signals';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { lang, t } from '../lang';
 import { Button, Sheet } from './kit';
 import './privacy.css';
@@ -15,6 +16,12 @@ const paragraph = (line: string) => line.replace(/^- /, '').split(/(\*\*.+?\*\*|
 
 export function Privacy({ controls = false }: { controls?: boolean }) {
   const step = useSignal<'ready' | 'confirm' | 'busy' | 'failed'>('ready');
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (step.value !== 'confirm') return;
+    panel.current?.scrollIntoView({ block: 'nearest' });
+    panel.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [step.value]);
   const reset = async () => {
     if (!controls || step.peek() !== 'confirm') return;
     step.value = 'busy';
@@ -36,11 +43,11 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       else if (step.peek() === 'confirm') step.value = 'ready';
     }}>
       <summary>{t('隐私政策')}</summary>
-      {controls && <div class="erase-game">
+      {controls && <div class="erase-game" ref={panel}>
         {step.value === 'confirm' ? <>
           <p role="alert">{t('请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
           <Button kind="quiet" onClick={() => (step.value = 'ready')}>{t('算了')}</Button>
-          <Button kind="danger" onClick={reset}>{t('清除并重启')}</Button>
+          <Button kind="main" onClick={reset}>{t('清除并重启')}</Button>
         </> : <>
           {step.value === 'failed' && <p role="alert">{t('清除未完成，请重试')}</p>}
           <Button class="prepare" disabled={step.value === 'busy'} onClick={() => (step.value = 'confirm')}>{t('清除本机数据')}</Button>

@@ -219,6 +219,18 @@ platforms 36 screenshots were checked against the local files. Release remains m
 
 ### Online play and the first review
 
+From the home screen open **Settings → Privacy Policy → Clear local game data**.
+Cancel first and check that the unfinished game remains. Confirm on a disposable profile only.
+The page removes the game's local and session storage keys. The Apple bridge waits for the app to write
+an empty snapshot after queued writes. A fresh launch must have a new player ID and no saved invitation.
+The operation applies to this copy of the game. It cannot erase another device, a backup or a case in a support inbox.
+
+Test the native store without any player files using
+`xcrun swiftc apple/App/Store.swift tests/apple/LocalStore.swift -o /tmp/guandan-store-test && /tmp/guandan-store-test`.
+After a web build run `node tests/browser/web.mjs dist erase privacy safety` and repeat with `BROWSER=webkit`.
+The reset checks use isolated browser profiles. They cover cancellation, a failed native write,
+retry, credential rotation and preserving unrelated sites' keys.
+
 On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
 and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
 
