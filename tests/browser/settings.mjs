@@ -83,6 +83,8 @@ for (const [width, height] of [[568, 320], [390, 844], [1440, 900]]) {
   // a plan of rules is one row, and says when it is none of them
   await press(page, '[aria-label="规则方案"] button', '比赛');
   must((await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.clock)) === 30, 'a whole plan with one touch');
+  const back = at(page, '.switch', '允许收回刚出的牌');
+  must((await back.getAttribute('aria-checked')) === 'false', 'at a tournament no play is taken back');
   await press(page, '[aria-label="出牌时限"] button', '15');
   must(!(await page.locator('[aria-label="规则方案"] [aria-checked=true]').count()) && (await page.textContent('[aria-label="规则方案"]')).includes('已自定义'), 'then one rule changed: it says so');
   // the language, from a list, and back to where one was
