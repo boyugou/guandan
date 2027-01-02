@@ -46,7 +46,11 @@ function looks(saved) {
   const at = x.gd_room(bytes.length);
   new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
   const id = x.gd_load();
-  const all = saved.chairs.map((_, s) => JSON.parse(Buffer.from(x.memory.buffer, ...((n) => [x.gd_answer(), n])(x.gd_look(id, s))).toString()));
+  const all = saved.chairs.map((_, s) => {
+    // the memory may grow while it looks, and is another buffer then
+    const size = x.gd_look(id, s);
+    return JSON.parse(Buffer.from(x.memory.buffer, x.gd_answer(), size).toString());
+  });
   x.gd_close(id);
   return all;
 }
