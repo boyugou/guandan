@@ -313,7 +313,7 @@ pub extern "C" fn gd_learn() -> u32 {
     d.net = crate::net::load(b).ok();
     d.net.is_some() as u32
 }
-/// The move a player of `level` (1 to 7) makes, as JSON. Nobody plays for six people: that is the simplest move.
+/// The move a player of `level` (1 to 7) makes, as JSON. With six people there are three: see `six::skill`.
 #[no_mangle]
 pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> usize {
     let mut d = desk();
@@ -323,10 +323,9 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
     if all.is_empty() {
         return 0;
     }
-    let level = LEVELS[level.clamp(1, LEVELS.len()) - 1];
     let i = match m {
-        Match::Four(g) => choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64),
-        Match::Six(_) => 0,
+        Match::Four(g) => choose(d.net.as_ref(), g, LEVELS[level.clamp(1, LEVELS.len()) - 1], Effort { budget }, seed as u64),
+        Match::Six(g) => crate::six::choose(d.net.as_ref(), g, crate::six::skill(level), budget, seed as u64),
     };
     let b = mv(&all[i]).into_bytes();
     d.say(b)
