@@ -22,7 +22,7 @@ const on = (rank: number) => {
 };
 
 /** The places that its cards take, and how far round each. */
-export const WAY = Array.from({ length: 13 }, (_, rank): [number, number, number] => [on(rank).x, on(rank).z, 4]);
+export const WAY = Array.from({ length: 13 }, (_, rank): [number, number, number] => [on(rank).x, on(rank).z, 4.3]);
 
 class Pawn {
   readonly mesh: THREE.Group;

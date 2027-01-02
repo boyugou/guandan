@@ -39,7 +39,9 @@ const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.
 
 /** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
 const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
-const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 2.5, box: 5, noodles: 4, kaki: 5.6, milk: 4.2 };
+/** As high as a seed jumps, in cm. */
+const HIGH = 7;
+const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 5, box: 5, noodles: 4, kaki: 5.6, milk: 4.2, globe: 4 };
 
 /** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
 const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];
@@ -358,25 +360,34 @@ export class World {
       const home = loose?.[i];
       this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), home, speed: new THREE.Vector3(), spin: 0 });
     }
-    this.keep(this.taken);
   }
-  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
-  keep(taken: World['taken']) {
-    this.taken = taken;
+  /** What stands or lies there, and so low that a seed would meet it when it jumps. */
+  private stand() {
     this.stands.clear();
-    const v = new THREE.Vector3();
+    const [a, b, c, v] = [0, 1, 2, 3].map(() => new THREE.Vector3());
     this.group.updateMatrixWorld();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m === this.strewn || !m.visible || /^(table|wet|layer|sky)/.test(m.name || m.parent!.name)) return;
-      const at = m.geometry.getAttribute('position');
-      for (let i = 0; i < at.count; i++) {
-        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
-        if (v.y > 0.08 && v.y < 4 && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+      const at = m.geometry.getAttribute('position'), { index } = m.geometry, many = index ? index.count : at.count;
+      for (let i = 0; i < many; i += 3) {
+        [a, b, c].forEach((p, k) => p.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+        if (Math.max(a.y, b.y, c.y) < 0.08 || Math.min(a.y, b.y, c.y) > HIGH || Math.max(a.x, b.x, c.x) < -33 || Math.min(a.x, b.x, c.x) > 33 || Math.max(a.z, b.z, c.z) < -26 || Math.min(a.z, b.z, c.z) > 14) continue;
+        // the whole of it, not only its corners: a skewer that lies there has none between its ends
+        const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.8);
+        for (let k = 0; k <= n; k++) for (let l = 0; l <= n - k; l++) {
+          v.copy(a).addScaledVector(b, k / n).addScaledVector(c, l / n).addScaledVector(a, -(k + l) / n);
+          if (v.y > 0.08 && v.y < HIGH && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+        }
       }
     });
+  }
+  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
+  keep(taken: World['taken']) {
+    this.taken = taken;
     for (const [i, s] of this.seeds.entries()) {
-      if (s.at.y > 0 && this.free(s.at.x, s.at.z)) continue;
+      // it may have jumped a little way from where it was put, or still be in the air
+      if (s.at.y > 0 && !s.speed.lengthSq() && this.free(s.at.x, s.at.z) && this.free(s.now.position.x, s.now.position.z)) continue;
       for (let n = 0; n < 400; n++) {
         // what has a place of its own lies there, or as near to it as it can
         const [x, z] = s.home ? [s.home[0] + Math.cos(n * 2.4) * n * 0.05, s.home[1] + Math.sin(n * 2.4) * n * 0.05] : [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
@@ -409,6 +420,7 @@ export class World {
       const [back, right] = people > 4 ? [BEHIND[name], 0] : (people && FOUR[name]) || [0, 0];
       o.position.set(home.x + right, home.y, home.z - back);
     }
+    this.stand();
     this.keep(this.taken);
   }
   private people = 0;
@@ -425,12 +437,16 @@ export class World {
   private lives = true;
   jolt(strength: number) {
     for (const s of this.seeds) {
-      const up = (11 + Math.random() * 17) * strength;
+      // it may be in the air still: it gets no higher than from the table
+      const high = s.now.position.y - s.at.y, up = Math.min((11 + Math.random() * 17) * strength, Math.sqrt(260 * Math.max(0.1, HIGH - 1 - high)));
       // not onto what stands or lies there: where it comes down is known before it goes up
+      const { x: u, z: v } = s.now.position;
       let [x, z] = [s.at.x + (Math.random() - 0.5) * 3, s.at.z + (Math.random() - 0.5) * 3];
-      if (!this.free(x, z)) [x, z] = [s.at.x, s.at.z];
+      // nor through it on the way: otherwise straight up
+      if (![0.2, 0.4, 0.6, 0.8, 1].every((k) => this.free(u + (x - u) * k, v + (z - v) * k))) [x, z] = [u, v];
       // all its bounces together take so many seconds, and it is slower after each
-      const far = ((2 * up) / 130) * (1 + 0.4 * 0.32 + (0.4 * 0.32) ** 2);
+      const down = Math.sqrt(up * up + 260 * Math.max(0, high));
+      const far = (up + down * (1 + 2 * (0.4 * 0.32 + (0.4 * 0.32) ** 2))) / 130;
       s.speed.set((x - s.now.position.x) / far, up, (z - s.now.position.z) / far);
       s.spin = (Math.random() - 0.5) * 24;
     }
