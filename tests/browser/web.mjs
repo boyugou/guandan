@@ -799,7 +799,7 @@ const T = {
     const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
     const file = (n, what) => `lookup-${n}-${view.width}-${what}`;
     const has = (p, label) => p.page.evaluate((label) => !!document.querySelector(`.tools [aria-label="${label}"]`), label);
-    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌')].map(Number).join('');
+    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌') || await has(p, '看出过的牌')].map(Number).join('');
     const pick = (p, row, text) => p.page.evaluate(([row, text]) => {
       const b = [...document.querySelectorAll(`.choice[aria-label="${row}"] button`)].find((x) => x.textContent.trim() === text);
       b.scrollIntoView({ block: 'center' });
@@ -1164,6 +1164,23 @@ const T = {
     await sees(h, '老五正在排队', 20_000);
     await pause(700);
     await shot(h, 'host-door');
+    // whoever is selected can be sent away: the button is there, whole, and over no seat and nobody's egg
+    for (const name of ['小丁', '老魏', '大伟']) {
+      const tap = () => h.page.evaluate((name) => [...document.querySelectorAll('.sitter')].find((x) => x.textContent.includes(name)).click(), name);
+      await tap();
+      await pause(500);
+      await shot(h, `host-selected-${name}`);
+      const wrong = await h.page.evaluate(() => {
+        const b = document.querySelector('.dismiss'), r = b?.getBoundingClientRect();
+        if (!r) return 'not there';
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return 'not whole';
+        if (![[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]].every(([i, j]) => b.contains(document.elementFromPoint(r.left + r.width * i, r.top + r.height * j)))) return 'covered';
+        return [...document.querySelectorAll('.real .sitter, .plain .sitter > span:last-child, .plain .sitter .egg canvas, .skill, .ear, .begin, .comings, aside')].filter((x) => { const k = x.getBoundingClientRect(); return k.width && k.left < r.right && k.right > r.left && k.top < r.bottom && k.bottom > r.top; }).map((x) => x.className + x.textContent.slice(0, 12)).join();
+      });
+      say(!wrong, `${name} can be sent away, and the button lies on nothing: ${wrong}`);
+      await tap();
+      await pause(200);
+    }
     const covered = await h.page.evaluate(() => [...document.querySelectorAll('.dismiss')].filter((x) => { const k = x.getBoundingClientRect(); return ![[0.1, 0.5], [0.5, 0.5], [0.9, 0.5]].every(([i, j]) => x.contains(document.elementFromPoint(k.left + k.width * i, k.top + k.height * j))); }).length);
     const over = await h.page.evaluate(() => { const n = document.querySelector('.comings')?.getBoundingClientRect(); return !n ? 'nothing is said' : [...document.querySelectorAll('.dismiss, .sitter b, .skill')].filter((x) => { const k = x.getBoundingClientRect(); return k.left < n.right && k.right > n.left && k.top < n.bottom && k.bottom > n.top; }).map((x) => x.textContent).join(); });
     say(!covered && !over, `who waits at the door is told beside the seats, on no button: ${over}`);
