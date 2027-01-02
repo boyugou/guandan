@@ -25,9 +25,9 @@ const wrong = () => {
     const [x, y] = [r.width * 0.2, r.height * 0.06];
     return new DOMRect(r.x + x, r.y + y, r.width - 2 * x, r.height - 2 * y);
   };
-  const seats = document.querySelector('.room.six') ? ', .over-disc span, .room.six .sitter, .room.six .dismiss, .room.six .ear, .comings'
-    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .dismiss, .comings';
-  const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${seats}`)].filter((e) => box(e).width);
+  const seats = document.querySelector('.room.six') ? ', .over-disc span, .room.six .sitter, .room.six .dismiss, .room .ask, .room.six .ear, .comings'
+    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .dismiss, .room .ask, .comings';
+  const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${seats}`)].filter((e) => box(e).width && getComputedStyle(e).visibility !== 'hidden');
   const name = (e) => e.ariaLabel || e.textContent.slice(0, 12) || e.className;
   for (const e of all) {
     const r = box(e);
@@ -121,6 +121,19 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
       if (!(await leave.textContent()).includes(name)) errors.push(`wrong guest selected instead of ${name}`);
       for (const problem of await page.evaluate(wrong)) errors.push(`${w}x${h} with seat ${at} selected: ${problem}`);
       if (at !== 1) await seat.click();
+    }
+    // what does not fit into the top line is behind one button, and every word of it can be read there
+    const more = page.locator('.room > header .acts.crowded + button');
+    if (await more.count()) {
+      const names = await page.locator('.acts button').allTextContents();
+      await more.click({ timeout: 3000 });
+      const listed = await page.locator('.sheet .go').allTextContents();
+      if (listed.join() !== names.join()) errors.push(`behind the button: ${listed}, should be ${names}`);
+      await page.waitForTimeout(400);
+      const hidden = await page.evaluate(() => [...document.querySelectorAll('.sheet .go')].filter((e) => { const r = e.getBoundingClientRect(); return !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).map((e) => e.textContent));
+      if (hidden.length) errors.push(`behind the button, and cannot be pressed: ${hidden}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
     }
     await leave.click({ timeout: 3000 });
     await page.locator('.sheet.instead .button.main').click({ timeout: 3000 });

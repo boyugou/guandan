@@ -224,7 +224,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); width: calc(252px * var(--u)); }
 .ways .button { min-height: calc(50px * var(--u)); font-size: 1.62em; animation: rise .6s backwards var(--spring); } .ways .button:nth-of-type(2) { animation-delay: .06s; } .ways .button:nth-of-type(3) { animation-delay: .12s; }
 .which { display: flex; gap: .6em; min-width: 0; } .which span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .which i { flex: none; font-style: normal; opacity: .8; }
-.ways .pair { display: grid; grid-template-columns: 1fr 1.7fr; } .room aside .pair:has(> :nth-child(3)) { gap: calc(5px * var(--u)); } .room aside .pair:has(> :nth-child(3)) .button { min-width: 0; padding-inline: 0; white-space: nowrap; }
+.ways .pair { display: grid; grid-template-columns: 1fr 1.7fr; } .room aside .pair:has(> :nth-child(3)) { gap: calc(5px * var(--u)); } .room aside .pair:has(> :nth-child(3)) .button { min-width: 0; padding-inline: .5em; line-height: 1.1; white-space: normal; text-wrap: balance; }
 .ways .button:has(.which) { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; } .ways .button .which { max-width: 100%; font: 400 calc(12px * var(--u))/1.3 system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif; opacity: .85; }
 .corner .which { flex-direction: column; gap: 0; font-size: 1em; line-height: 1.3; }
 .corner { position: absolute; z-index: 2; left: calc(58px * var(--u) + var(--left)); bottom: calc(8px * var(--u) + var(--bottom)); display: grid; justify-items: start; gap: calc(5px * var(--u)); max-width: calc(205px * var(--u)); pointer-events: none; font-size: calc(12.5px * var(--u)); color: #fff6e4; }
@@ -273,9 +273,9 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .real .sitter, .real .skill { position: relative; min-height: max(32px, calc(29px * var(--u))); } .real .sitter { display: flex; align-items: center; max-width: 100%; }
 .real .sitter > span:last-child { min-width: 0; white-space: nowrap; } .real .sitter b { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) and (max-height: 640px) {
-  .real:lang(en) .sitter, .real:lang(en) .skill { padding-inline: 6px; }
-  .real:lang(en) .skill i { gap: 2px; } .real:lang(en) .skill u { width: 4px; }
-  .real:lang(en) .at2 button.skill::after { inset: 0 -4px; }
+  .real:not(:lang(zh)) .sitter, .real:not(:lang(zh)) .skill { padding-inline: 6px; }
+  .real:not(:lang(zh)) .skill i { gap: 2px; } .real:not(:lang(zh)) .skill u { width: 4px; }
+  .real:not(:lang(zh)) .at2 button.skill::after { inset: 0 -4px; }
 }
 .real .sitter::after, .real button.skill::after { content: ''; position: absolute; inset: -12px -6px 0; } .real button.skill::after { inset: 0 -6px -12px; } /* below the one opposite sits one's own egg, perhaps in a tall hat */ .real .at2 button.skill::after { inset: 0 -14px; }
 .real .moving .sitter { background: #fff6e4; color: var(--ink); } .real .target .sitter { box-shadow: 0 0 0 2px #fff6e4; }

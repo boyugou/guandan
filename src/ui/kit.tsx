@@ -86,6 +86,7 @@ const ICONS = {
   group: 'M4 7h9v12H4ZM8 4h9v12',
   swap: 'M4 8h14l-4-4M20 16H6l4 4',
   sound: 'M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  more: 'M4.5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM17.5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z',
   book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11',
 };
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
