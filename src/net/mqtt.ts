@@ -152,6 +152,8 @@ export class Broker {
 
   private beat() {
     if (!this.up) return;
+    // the clock of the device may have been set back
+    this.heard = Math.min(this.heard, Date.now());
     if (Date.now() - this.heard > ALIVE * 1500) return this.again();
     this.put(packet(0xc0, []));
   }
