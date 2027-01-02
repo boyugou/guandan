@@ -145,6 +145,13 @@ fn waste(m: &Move, level: u8) -> i32 {
     }
 }
 
+/// What it costs to take four or more of a kind apart: `whole` are the ranks of which there were so many, without wild
+/// cards. Something must be won by it, and with level cards more, whose bomb beats those of all other ranks.
+fn broken(moves: &[Move], whole: &[u8], level: u8) -> i32 {
+    let kept = |r: u8| moves.iter().any(|m| m.kind == Kind::Bomb && m.cards.iter().any(|&c| c != wild_type(level) && rank_of(c) == r));
+    whole.iter().filter(|&&r| !kept(r)).map(|&r| if r == level { 70 } else { 40 }).sum()
+}
+
 /// The same by taste: what one likes weighs more than all the rest together.
 fn cost_by(m: &Move, level: u8, taste: Taste, careful: bool) -> i32 {
     cost(m) + if careful { waste(m, level) } else { 0 } + match taste {
@@ -169,10 +176,16 @@ pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, decks: u8) -> Vec<Move>
 
 /// `careful`: wild cards and level cards are not spent where they are worth little.
 fn search(hand: &Hand, level: u8, taste: Taste, decks: u8, careful: bool) -> Vec<Move> {
+    // four or more of a kind, without wild cards
+    let wild = wild_type(level);
+    let fours: Vec<u8> = (0..13u8).filter(|&r| (r * 4..r * 4 + 4).filter(|&t| t != wild).map(|t| hand[t as usize]).sum::<u8>() >= 4).collect();
     let finish = |hand: &Hand, taken: &[Move]| {
         let of = |way| {
+            let mut all = taken.to_vec();
             let r = rest(hand, level, decks, way);
-            (taken.iter().chain(&r).map(|m| cost_by(m, level, taste, careful)).sum::<i32>(), r)
+            all.extend(r.iter().cloned());
+            let apart = if careful { broken(&all, &fours, level) } else { 0 };
+            (all.iter().map(|m| cost_by(m, level, taste, careful)).sum::<i32>() + apart, r)
         };
         let mut best = of(Wilds::Together);
         let mut look = |way| {
@@ -189,9 +202,6 @@ fn search(hand: &Hand, level: u8, taste: Taste, decks: u8, careful: bool) -> Vec
         }
         best
     };
-    // four or more of a kind, without wild cards
-    let wild = wild_type(level);
-    let whole: Vec<bool> = (0..13u8).map(|r| taste == Taste::Bombs && (r * 4..r * 4 + 4).filter(|&t| t != wild).map(|t| hand[t as usize]).sum::<u8>() >= 4).collect();
     let (mut best_cost, r) = finish(hand, &[]);
     let mut best = r;
     let mut beam: Vec<(i32, Hand, Vec<Move>)> = vec![(best_cost, *hand, vec![])];
@@ -209,7 +219,7 @@ fn search(hand: &Hand, level: u8, taste: Taste, decks: u8, careful: bool) -> Vec
                 if taken.last().is_some_and(|l| (m.kind, m.key) < (l.kind, l.key)) {
                     continue;
                 }
-                if m.cards.iter().any(|&c| c != wild && whole[rank_of(c) as usize]) {
+                if m.cards.iter().any(|&c| c != wild && taste == Taste::Bombs && fours.contains(&rank_of(c))) {
                     continue;
                 }
                 let mut left = *hand;
@@ -349,6 +359,18 @@ mod tests {
             Kind::Plate => sequence(2, 3),
             _ => false,
         }
+    }
+
+    #[test]
+    fn four_level_cards_are_not_broken_for_a_straight_flush_that_wins_nothing() {
+        // W * AAA KKKK QQ JJ TT 99 888 7 6 55 44 3, the K is the level: eight plays with the bombs, nine without
+        let c = |r: u8, s: u8| ctype(r, s);
+        let mut hand = vec![BJ, wild_type(11)];
+        for (r, suits) in [(12, vec![0, 2, 3]), (11, vec![0, 0, 2, 3]), (10, vec![0, 2]), (9, vec![0, 2]), (8, vec![0, 2]), (7, vec![2, 3]), (6, vec![0, 2, 3]), (5, vec![1]), (4, vec![3]), (3, vec![1, 3]), (2, vec![0, 1]), (1, vec![2])] {
+            hand.extend(suits.into_iter().map(|s| c(r, s)));
+        }
+        let all = arrange_for(&hand_from_cards(&hand), 11, Taste::Even, 2);
+        assert!(all.iter().any(|m| m.kind == Kind::Bomb && m.cards.iter().filter(|&&c| rank_of(c) == 11).count() == 4), "{all:?}");
     }
 
     #[test]

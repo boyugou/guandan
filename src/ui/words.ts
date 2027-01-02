@@ -25,6 +25,9 @@ const BOMBS = each(() => ['', '', '', '', t('四张炸'), t('五张炸'), t('六
 
 export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? BOMBS[m.cards.length] : m.kind === Kind.JokerBomb && m.cards.length > 4 ? t('六大天王') : NAMES[m.kind]);
 
+/** On the band around cards that are held together: how many there are of a bomb one sees. */
+export const bandOf = (m: Move) => (m.kind === Kind.Bomb ? NAMES[m.kind] : nameOf(m));
+
 /** With its rank, to choose between two readings of the same cards. */
 export function fullName(m: Move, level: number): string {
   const at = (p: number) => RANKS[(p + 12) % 13];

@@ -52,7 +52,7 @@ export const en: Words = {
   '你出完了，看他们打': 'You’re out! Watch them finish',
   '换一种理牌': 'Sort another way', '挑理法': 'Ways to sort', '退一步': 'Undo',
   '按点数': 'By rank', '按牌型': 'By combination', '按花色': 'By suit',
-  '均衡': 'Balanced', '手数少': 'Fewest plays', '单张少': 'Fewest singles', '炸弹不拆': 'Keep bombs', '一样': 'The same',
+  '推荐': 'Recommended', '{way}：{about}': '{way}: {about}', '一样的叠成一列': 'Equal ranks in one column', '能一起出的放在一起': 'What can be played together stands together', '同花色的放在一起': 'Each suit together', '当{rank}': 'as {rank}', '手数少': 'Fewest plays', '单张少': 'Fewest singles', '炸弹不拆': 'Keep bombs', '一样': 'The same',
   '{n} 手': { one: '{n} play', other: '{n} plays' }, '{n} 单': { one: '{n} single', other: '{n} singles' }, '{n} 炸': { one: '{n} bomb', other: '{n} bombs' },
   '理牌': 'Sorting', '排序': 'Order', '组牌': 'Combinations', '摆法': 'Layout', '自动': 'Auto', '一排': 'One row', '两排': 'Two rows', '竖排': 'Columns',
   '大牌': 'High cards', '在左': 'Left', '在右': 'Right', '级牌': 'Level cards', '按大小': 'By strength', '配牌单放': 'Wilds apart',

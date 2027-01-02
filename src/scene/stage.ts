@@ -53,6 +53,8 @@ const RISE = 3.7;
 /** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
 const INDEX = W / 5;
 const TAP = 20;
+/** The room below the suit for the band around a play, in cm. */
+const BAND = 0.85;
 /** From the last column of one play to the first of the next, in widths of a card: the table is seen between them. */
 const APART = 1.07;
 const DISC_DEPTH = 25;
@@ -675,12 +677,19 @@ export class Stage {
       gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
     });
   }
+  /** Some of the cards are held as a play. */
+  private get banded() {
+    return !this.lookedAt && this.columns.some((c) => c.whole && c.ids.length > 1);
+  }
+  /** For the page, which writes on them: see `Places.hand`. */
+  private marks: Places['hand'] = null;
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
   private handArc(half: number, px: number, two: boolean) {
     const stacked = !this.lookedAt && this.shape === 'columns';
     // The suit ends 2.86 cm below the top (189 of 556 in art/faces/parts.mjs). Allow for the tilt.
     const inset = this.handInset / px;
-    const corner = 3 + inset;
+    // a band with the name of the play lies below the suit
+    const corner = 3 + inset + (this.banded ? BAND : 0);
     const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : this.lookedAt ? 4.6 : 5.3);
     // Limit the drop at the outside corner, not just at the centre of the last card.
     const curve = Math.min(stacked ? 0.002 : two ? 0.004 : this.lookedAt ? 0.003 : 0.0067, (seen - corner) / (half * half));
@@ -728,7 +737,15 @@ export class Stage {
     const fullLift = stacked ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
+    const page = (x: number, y: number): [number, number] => [Math.round(this.size.w / 2 + x * px), Math.round(this.size.h / 2 - y * px)];
+    const stop = this.size.h - Math.round(Math.max(0, this.handInset - EDGE));
+    this.marks = c_ || this.view !== 'table' || this.lookedAt ? null : { cols: cols.map(() => null), top: Math.min(stop - 15, Math.max(page(0, -high + seen - 2.95)[1], stop - Math.max(18, this.size.h / 34))), bottom: stop, wild: [], cm: Math.round(px * 10) / 10 };
     for (const part of laid.parts) {
+      if (this.marks && !part.row) {
+        const [l, r] = [page(mid + part.cards[0].x - W / 2, 0)[0], page(mid + part.cards.at(-1)!.x + W / 2, 0)[0]];
+        const was = this.marks.cols[part.col];
+        this.marks.cols[part.col] = was ? [Math.min(was[0], l), Math.max(was[1], r)] : [l, r];
+      }
       const c = cols[part.col];
       const raised = c.ids.every((id) => this.chosen.has(id));
       const back = part.row > 0;
@@ -754,6 +771,7 @@ export class Stage {
           const k = less * (1 - (order * 0.062 - (back ? 0.4 : 0)) / far);
           const cx = mid + x + Math.sin(-a) * up;
           const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
+          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2)]);
           const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
           if (resized && !card.flight) card.put(p);
           else card.to(p);
@@ -1717,7 +1735,7 @@ export class Stage {
     const own = (this.spots.get(0)?.cards ?? []).map((c) => c.goal);
     const ends = own.length > 0 && !this.over_ ? own.flatMap(({ at: p, size }) => [-1, 1].map((k) => see(new THREE.Vector3(p.x + (k * W * size) / 2, 0, p.z + (k * H * size) / 2)))) : null;
     const mine = ends && [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))];
-    const at = { eggs, spots, mine, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const at = { eggs, spots, mine, free, hand: this.dealing ? null : this.marks, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1744,6 +1762,8 @@ export interface Places {
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;
+  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card, and how many px a cm of a card has. */
+  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number][]; cm: number } | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */

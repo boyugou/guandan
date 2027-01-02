@@ -1,15 +1,16 @@
 // One's own cards: how they are sorted, which are chosen, and how fingers, mouse and keys choose them.
 
 import { batch, computed, effect, signal } from '@preact/signals';
+import type { ComponentProps } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Engine, type Move, type People } from '../engine/engine';
 import { t } from '../lang';
-import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, tallest, tap, WAYS, without, zones, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
-import { RANKS } from './words';
+import { bandOf, isBomb, RANKS } from './words';
 
 const ids = signal<Id[]>([]);
 /** What the player has put together. */
@@ -224,6 +225,13 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
   return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * (rows === 2 ? 2.02 : 1.4) + 10 };
 }
 
+/** What is said about cards that are held together. */
+export const zonesOf = (cols: Column[]) => zones(cols, levelNow.peek(), engine);
+/** The paper band around the cards of a play, with its name: `style` says where it lies. */
+export const Band = ({ move, high, style, up }: { move: Move; /** in px */ high: number; style: Record<string, string>; up?: boolean }) => <i class={`band ${isBomb(move) ? 'strong' : ''} ${up ? 'raised' : ''}`} style={{ ...style, height: `${high}px`, fontSize: `${Math.max(10, Math.min(high * 0.72, 15))}px` }} aria-hidden="true">{bandOf(move)}</i>;
+/** On a wild card in a straight: for which rank it stands there. */
+export const Stands = ({ rank, style, up }: { rank: number; style: ComponentProps<'i'>['style']; up?: string }) => <i class={`stands ${up ?? ''}`} style={style} aria-hidden="true">{t('当{rank}', { rank: RANKS[rank] })}</i>;
+
 /** What lies there to be beaten, or null for whoever leads, and everything that can be played now; only while it is one's turn. */
 let facing: { last: Move | null; answers: Move[] | null } | null = null;
 export const face = (last: Move | null, turn: boolean) => void (facing = turn ? { last, answers: null } : null);
@@ -395,9 +403,25 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
 
   let z = 0;
   const at = new Map(laid.parts.flatMap((p, n) => p.cards.map((c) => [c.id, { x: c.x, y: c.y + p.row * back, z: z++, n, col: p.col }] as const)));
+  // the band lies over the lower edge of the nearest row, where no rank is
+  const marks = zonesOf(cols);
+  const tall = Math.max(13, Math.min(20, cw * 0.25));
+  const bands = marks.map(({ from, to, move }) => {
+    const parts = laid.parts.filter((p) => p.col >= from && p.col <= to && !p.row);
+    if (!move || !parts.length) return null;
+    const [left, right] = [parts[0].cards[0].x, parts.at(-1)!.cards.at(-1)!.x];
+    const after = laid.parts.find((p) => p.col === to + 1 && !p.row)?.cards[0].x ?? Infinity;
+    const wide = Math.min(right + cw, after - 1) - left;
+    const up = cols.slice(from, to + 1).every((c) => c.ids.every((id) => sel.has(id)));
+    return wide < tall * 2 ? null : <Band key={`band${cols[from].ids[0]}`} move={move} up={up} high={tall} style={{ left: `${half + left - cw / 2 - 1}px`, width: `${wide + 2}px`, bottom: `${4 + cw * 0.1}px` }} />;
+  });
+  const stand = marks.flatMap((m) => m.stands).map(([id, rank]) => {
+    const p = at.get(id)!;
+    return carried?.ids.includes(id) ? null : <Stands key={`for${id}`} rank={rank} up={cols[p.col].ids.every((x) => sel.has(x)) ? 'raised' : sel.has(id) ? 'chosen' : ''} style={{ left: `${half + p.x - cw / 2 + cw * 0.38}px`, bottom: `${4 + p.y + cw * 1.07}px`, height: `${cw * 0.28}px`, fontSize: `${Math.max(9, cw * 0.2)}px` }} />;
+  });
   return (
     <div ref={box} class={`hand ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
-      {laid.parts.map((p, n) => cols[p.col].own && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards.at(-1)!.x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
+      {laid.parts.map((p, n) => cols[p.col].own && !marks.find((m) => m.from <= p.col && m.to >= p.col)?.move && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards.at(-1)!.x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
       {/* always in the same order on the page, so that each card glides to its new place */}
       {[...at.keys()].sort((a, b) => b - a).map((id) => {
         const card = cardOf(id);
@@ -421,6 +445,8 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
           />
         );
       })}
+      {!carried && bands}
+      {stand}
     </div>
   );
 }
