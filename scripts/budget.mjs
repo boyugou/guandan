@@ -23,7 +23,8 @@ const four = needed([7, 2, 4, 6]);
 const parts = needed();
 const part = (f) => /\/([\w-]+)-[\w-]{8}\.(?:webp|glb)$/.exec(f)?.[1];
 const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f)));
-const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
+// what moves in a place comes with that place: who plays on the plain table never waits for it
+const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f) && !/\/life-/.test(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
