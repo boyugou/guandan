@@ -23,6 +23,7 @@ from kit import OUT, Nodes, lathe, material, mesh, sheet, tube
 SPAN = (-205, 205, -52, 112)
 AWAY = 194
 WIDE = 2048
+FAR = 2000          # nothing further away is seen
 
 
 def placed(drop=-40):
@@ -59,7 +60,7 @@ def shot(samples, blur, eye=1.6):
     data.sensor_width, data.sensor_fit = 36, "HORIZONTAL"
     data.lens = 36 * AWAY / (x1 - x0)
     data.shift_x, data.shift_y = (x0 + x1) / 2 / (x1 - x0), (y0 + y1) / 2 / (x1 - x0)
-    data.clip_end = 2000
+    data.clip_end = FAR
     scene.camera = cam
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = WIDE, round(WIDE * (y1 - y0) / (x1 - x0)), 100

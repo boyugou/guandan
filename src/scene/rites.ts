@@ -29,6 +29,8 @@ export interface Around {
 
 const DEALT = 1.5;
 const UP = 0.42, SHOWN = 0.4, OVER = 0.44;
+/** Before the names of those who sit on the far side, which would lie on its corner. */
+const NEAR = 6;
 /** Towards the camera above the table. */
 const FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.56);
 const tilt = (a: number) => FACING.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a));
@@ -85,7 +87,7 @@ export class Rites {
       this.gaze = c;
       o.eggs[g.from].feel('bow', 0.85);
       o.cue('gift', g.from);
-      c.fly(pose(g.aside === undefined ? (a[0] + b[0]) * 0.27 : g.aside * 10, 6.5, g.aside === undefined ? (a[1] + b[1]) * 0.27 - 1 : -0.5, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
+      c.fly(pose(g.aside === undefined ? (a[0] + b[0]) * 0.27 : g.aside * 10, 6.5, g.aside === undefined ? NEAR + (a[1] + b[1]) * 0.1 : NEAR, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
     });
     this.later(begin + UP + SHOWN, () => this.settle(gift, OVER));
   }

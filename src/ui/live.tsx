@@ -20,7 +20,7 @@ import { cardOf } from './arrange';
 import { arranging, Band, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, Stands, sweepOver, touch, zonesOf } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { LookBack, MoveSeats, PracticeTools, ShareResult } from './later-on';
-import { PastButton, Waiting, waits } from './call';
+import { PastButton, Waiting, vacant, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, session, settings } from './state';
 import { nameOfCard } from './card';
@@ -43,7 +43,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label, off = false }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -62,9 +62,9 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
       disc.say('出');
     };
   }, [disc, word]);
-  useEffect(() => void (disc.ready = !off), [disc, word, off]);
+  useEffect(() => void (disc.ready = true), [disc, word]);
   const go = useRef(onClick);
-  go.current = () => off || onClick();
+  go.current = onClick;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
@@ -77,16 +77,16 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
   if (!at) return null;
   const [x, y, r] = at;
   return (
-    <button type="button" aria-label={label} aria-disabled={off} class={`over-disc ${c} ${off ? 'off' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = !off)}
+    <button type="button" aria-label={label} class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+      onPointerEnter={() => (disc.over = true)}
       onPointerLeave={() => { disc.over = false; release(); }}
       onPointerDown={(e) => {
-        if (off || e.button !== 0 || !e.isPrimary) return;
+        if (e.button !== 0 || !e.isPrimary) return;
         pressed.value = at;
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => off || (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
+      onClick={() => (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
   );
 }
 
@@ -246,6 +246,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
     const side = at.mine && !acting && !giving && (waits.value || taking) && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
     if (side > 150) return { top: `${at.top - 6}px`, translate: '0 -100%', maxWidth: `${side}px`, ...(prefs.value.lefty ? { left: 'auto', right: `${w - at.mine![0] + 8}px` } : { left: `${at.mine![2] + 8}px` }) };
+    // in one's own turn the discs are on that side: then what one may take back is offered on the other one
+    if (acting && !beside && taking?.may && !reads && at.mine && at.mine[3] > at.top - 54) return { top: `${at.top - 6}px`, translate: '0 -100%', ...(prefs.value.lefty ? { left: `${at.mine[2] + 8}px` } : { left: 'auto', right: `${w - at.mine[0] + 8}px` }) };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
     return { left: `${prefs.value.lefty ? x + r : x - r}px`, top: `${y}px` };
@@ -293,7 +295,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
               {scene.me !== null && <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />}
-              {scene.me !== null && scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              {scene.me !== null && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
@@ -364,7 +366,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
-            : taking ? taking.words
+            : taking && !(taking.may && vacant.value) ? taking.words
             : !over && waits.value ? <Waiting />
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
             : acting && look.can === false && !chosen.value.size ? <p>{t('没有能压过的牌')}</p>

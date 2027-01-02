@@ -920,7 +920,7 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   expect(early.no).toEqual(['full']);
   early.say(null);
   table.anew();
-  expect(table.sitters().filter((s) => s.kind === (people === 4 ? 'robot' : 'empty')).length).toBe(2);
+  expect(table.sitters().filter((s) => s.kind === 'robot').length).toBe(2);
   expect(cleo.no).toEqual([]);
   // also when the page that deals was loaded anew in between
   const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
@@ -1015,4 +1015,21 @@ test('who holds all four jokers may play them, and what they say for that turn a
   say(Kind.Tribute, 0, [hand[0]]);
   expect(g.no).toEqual(['turn', 'turn']);
   expect(g.scene.look!.hand).toHaveLength(23);
+});
+
+test('a robot that fails after its match was ended asks nothing of the closed game', async () => {
+  let fail = () => {};
+  const slow = { move: () => new Promise<never>((_, no) => (fail = () => no(new Error('late')))), hint: async () => [] };
+  const errors: unknown[] = [];
+  const error = (e: unknown) => void errors.push(e);
+  process.on('unhandledRejection', error);
+  table = new Table(engine, slow, SETTINGS, undefined, FAST);
+  new Guest(table, '甲', true).say({ do: 'auto', on: true });
+  table.begin();
+  await new Promise((r) => setTimeout(r, 20));
+  table.end();
+  fail();
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', error);
+  expect(errors).toEqual([]);
 });

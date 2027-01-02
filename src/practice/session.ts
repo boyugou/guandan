@@ -7,7 +7,7 @@ import { near, type Link } from '../net/link';
 import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
 import { recalled, settle, SETTINGS } from '../table/settings';
-import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
+import { NAMES, Table, text, type Ended, type Saved, type Thinker } from '../table/table';
 import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, session, store } from '../ui/state';
 import { t } from '../lang';
 import { needed, wayFrom } from './endgame';
@@ -34,7 +34,7 @@ export const rounds = signal<Round[]>((kept<Round[]>('rounds') ?? []).filter((r)
 rounds.subscribe((all) => keep('rounds', all.length ? all : null));
 
 /** Writes down a round that is over, if one person played it alone. */
-function write(table: Table, save: Saved) {
+function write(table: Ended, save: Saved) {
   const round = table.game!.look(0).phase >= Phase.RoundOver && roundOf(table, save);
   if (round && rounds.peek()[0]?.start !== round.start) rounds.value = [round, ...rounds.peek()].slice(0, KEEP);
 }

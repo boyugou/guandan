@@ -24,7 +24,59 @@ export interface Dress {
   cracks: THREE.Object3D;
   eyes: THREE.Object3D[];
 }
-type Part = { things: THREE.Mesh[]; shade: Uint8Array | null };
+/**
+ * Every part has its triangles three times in one list over the same points (art/far.mjs): fine, coarse, and those that
+ * throw its shadow. The coarse ones are never further off than this, in the world, and are drawn where that is hardly more than a point of the screen.
+ */
+const OFF = 0.032 * 1.62, POINTS = 1.2;
+const size = new THREE.Vector2(), spot = new THREE.Vector3();
+const fine = (g: THREE.BufferGeometry) => g.setDrawRange(0, g.userData.far ?? Infinity);
+const coarse = (g: THREE.BufferGeometry) => g.userData.far && g.setDrawRange(g.userData.far, g.userData.cast - g.userData.far);
+/** Several eggs share a shape, so each says before it is drawn what it needs. Shadows are soft enough for the coarse ones always. */
+function choose(m: THREE.Mesh, always = false) {
+  m.onBeforeShadow = (_r, _o, _c, _s, g) => void (g.userData.far && g.setDrawRange(g.userData.cast, Infinity));
+  m.onBeforeRender = (renderer, _s, camera, g) => {
+    const high = (renderer.getRenderTarget() ?? renderer.getDrawingBufferSize(size)) as { height: number };
+    const away = -spot.setFromMatrixPosition(m.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+    const points = (OFF * camera.projectionMatrix.elements[5] * high.height) / 2 / Math.max(away, 0.1);
+    if (always || points > POINTS) fine(g);
+    else coarse(g);
+  };
+}
+/** A shadow does not ask what a thing is made of: what hangs together throws it as one. These are never in the picture themselves. */
+const veils = [THREE.FrontSide, THREE.DoubleSide].map((side) => new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
+function casters(things: THREE.Mesh[]): THREE.Mesh[] {
+  const groups = new Map<string, THREE.Mesh[]>();
+  for (const t of things) {
+    const m = t.material as THREE.Material, name = `${t.userData.part}${t.userData.at ?? ''}${m.side}`;
+    if (!m.transparent) groups.set(name, [...(groups.get(name) ?? []), t]);
+  }
+  return [...groups.values()].map((all) => {
+    const at: number[] = [], index: number[] = [], v = new THREE.Vector3();
+    for (const t of all) {
+      const { geometry: g } = t, from = g.getAttribute('position'), list = g.index!, seen = new Map<number, number>();
+      t.updateMatrix();
+      for (let i = g.userData.cast ?? 0; i < list.count; i++) {
+        const p = list.getX(i);
+        let n = seen.get(p);
+        if (n === undefined) seen.set(p, (n = at.length / 3)), at.push(...v.fromBufferAttribute(from, p).applyMatrix4(t.matrix));
+        index.push(n);
+      }
+    }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setIndex(index);
+    const c = new THREE.Mesh(g, veils[(all[0].material as THREE.Material).side === THREE.DoubleSide ? 1 : 0]);
+    c.userData = { part: all[0].userData.part, at: all[0].userData.at };
+    return c;
+  });
+}
+function cast(c: THREE.Mesh) {
+  c.castShadow = true;
+  c.onBeforeShadow = (_r, _o, _c, _s, g) => void g.setDrawRange(0, Infinity);
+  // fewer than none: nothing is sent to the graphics chip
+  c.onBeforeRender = (_r, _s, _c, g) => void g.setDrawRange(0, -1);
+  return c;
+}
+type Part = { things: THREE.Mesh[]; casters: THREE.Mesh[]; shade: Uint8Array | null };
 
 export class Workshop {
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -72,6 +124,7 @@ export class Workshop {
     (await this.loader.loadAsync(url)).scene.traverse((o) => {
       const m = o as THREE.Mesh, group = o.parent!;
       if (!m.isMesh) return;
+      fine(m.geometry);
       // what is made of several materials comes as a group: its meshes lie as it does, and are what it is
       if ((group as THREE.Group).isGroup && group.userData.part) {
         m.position.copy(group.position);
@@ -123,7 +176,7 @@ export class Workshop {
         const things = await this.model(name);
         await Promise.all(things.map(async (t) => void (t.material = await this.material(t.material as THREE.Material))));
         const shade = things.map((t) => t.userData.shade as string | undefined).find(Boolean);
-        return { things, shade: shade ? Uint8Array.from(atob(shade), (c) => c.charCodeAt(0)) : null };
+        return { things, casters: casters(things), shade: shade ? Uint8Array.from(atob(shade), (c) => c.charCodeAt(0)) : null };
       })();
       // perhaps the line is back the next time
       p.catch(() => this.parts.delete(name));
@@ -167,6 +220,8 @@ export class Workshop {
     const copy = (name: string) => {
       const m = this.plain.get(name)!.clone();
       m.castShadow = m.receiveShadow = true;
+      // the shade of hat and scarf lies on the points of the shell, and would be lost between fewer
+      choose(m, name === 'shell');
       return m;
     };
     const shell = copy('shell');
@@ -183,11 +238,10 @@ export class Workshop {
     cracks.castShadow = false;
     const things = parts.flatMap((p) => p.things).map((t) => {
       const c = t.clone();
-      const m = c.material as THREE.Material;
-      c.castShadow = !m.transparent;
       c.receiveShadow = true;
+      choose(c);
       return c;
-    });
+    }).concat(parts.flatMap((p) => p.casters).map((c) => cast(c.clone())));
     const below = (t: THREE.Object3D) => t.userData.part === 'base';
     return { shell, cracks, eyes, body: things.filter((t) => !below(t)), base: things.filter(below) };
   }

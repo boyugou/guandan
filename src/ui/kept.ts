@@ -2,7 +2,7 @@
 // the way home must not cost the match with friends. Of each kind there is one, the last.
 import type { Saved } from '../table/table';
 
-/** A match as it is kept: besides what the table says, when it was played, and the room in which friends find it. */
+/** A match as it is kept: besides what the table says, when it was played, and the room, if it was open to friends. */
 export interface Kept extends Saved { at?: number; friends?: boolean; room?: unknown }
 /** The one that was played last, and the other one. */
 export type Both = [Kept | null, Kept | null];
@@ -11,8 +11,8 @@ export type Both = [Kept | null, Kept | null];
 export const withFriends = (m: Kept) => m.friends ?? m.chairs.some((c) => c.person && !c.person.host);
 /** Two notes of one room need not be written alike; its secret is the same. */
 const secret = (room: unknown) => (room as JsonWebKey | null)?.d;
-/** A room is closed for good: no match leads back into it. */
-export const shutIn = (both: Both, room: unknown) => both.map((m) => (m?.room && secret(m.room) === secret(room) ? { ...m, room: null } : m)) as Both;
+/** The room is closed, `to` null: no match opens it by itself. Or it has another link, and the matches played there go on behind that one. */
+export const moved = (both: Both, room: unknown, to: unknown) => both.map((m) => (m?.room && secret(m.room) === secret(room) ? { ...m, room: to } : m)) as Both;
 /** Puts a match away. `same`: it was the last one already, and has gone on; null when it is over. */
 export function keep([last, other]: Both, m: Kept | null, same: boolean): Both {
   if (!m) return same ? [null, other] : [last, other];

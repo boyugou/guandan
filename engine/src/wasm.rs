@@ -195,14 +195,33 @@ pub extern "C" fn gd_save(id: usize) -> usize {
     let b = d.game(id).map_or(vec![], |m| both!(m, g => g.save()));
     d.say(b)
 }
-/// The same, with the hands of the others dealt anew: for the players, who must not know them. Nothing for six, who
-/// have no such players.
+/// For another device that is to deal on: only between two rounds, when all hands lie open, and without what the next
+/// deals come from. Nothing during a round.
+#[no_mangle]
+pub extern "C" fn gd_save_open(id: usize) -> usize {
+    let mut d = desk();
+    let b = d.game(id).map_or(vec![], |m| both!(m, g => if matches!(g.phase, Phase::RoundOver | Phase::MatchOver) {
+        let mut g = g.clone();
+        g.rng = Rng::new(0);
+        g.save()
+    } else { vec![] }));
+    d.say(b)
+}
+/// The next deals come from this seed.
+#[no_mangle]
+pub extern "C" fn gd_reseed(id: usize, low: u32, high: u32) {
+    if let Some(m) = desk().game(id) {
+        both!(m, g => g.rng = Rng::new((high as u64) << 32 | low as u64))
+    }
+}
+/// The same, with the hands of the others dealt anew: for the players, who must not know them.
 #[no_mangle]
 pub extern "C" fn gd_save_blind(id: usize, seed: u32) -> usize {
     let mut d = desk();
     let b = match d.game(id) {
         Some(Match::Four(g)) => blind(g, &mut Rng::new(seed as u64)).save(),
-        _ => vec![],
+        Some(Match::Six(g)) => crate::six::deal_anew(g, g.current, &mut Rng::new(seed as u64)).save(),
+        None => vec![],
     };
     d.say(b)
 }
@@ -331,7 +350,7 @@ pub extern "C" fn gd_learn() -> u32 {
     d.net = crate::net::load(b).ok();
     d.net.is_some() as u32
 }
-/// The move a player of `level` (1 to 7) makes, as JSON. Nobody plays for six people: that is the simplest move.
+/// The move a player of `level` (1 to 7) makes, as JSON. With six people there are three: see `six::skill`.
 #[no_mangle]
 pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> usize {
     let mut d = desk();
@@ -341,10 +360,9 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
     if all.is_empty() {
         return 0;
     }
-    let level = LEVELS[level.clamp(1, LEVELS.len()) - 1];
     let i = match m {
-        Match::Four(g) => choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64),
-        Match::Six(_) => 0,
+        Match::Four(g) => choose(d.net.as_ref(), g, LEVELS[level.clamp(1, LEVELS.len()) - 1], Effort { budget }, seed as u64),
+        Match::Six(g) => crate::six::choose(d.net.as_ref(), g, crate::six::skill(level), seed as u64),
     };
     let b = mv(&all[i]).into_bytes();
     d.say(b)
@@ -355,7 +373,7 @@ pub extern "C" fn gd_hint(id: usize, seed: u32) -> usize {
     let d = &mut *d;
     let b = match d.games.get(id) {
         Some(Some(Match::Four(g))) => moves(&advise(d.net.as_ref(), g, seed as u64)).into_bytes(),
-        Some(Some(Match::Six(_))) => b"[]".to_vec(),
+        Some(Some(Match::Six(g))) => moves(&crate::six::advise(d.net.as_ref(), g, seed as u64)).into_bytes(),
         _ => return 0,
     };
     d.say(b)

@@ -30,6 +30,8 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ---- the real place ---- */
 .live::before { content: ''; position: absolute; inset: 0 0 auto; height: 24%; background: linear-gradient(#1a0a0285, transparent); } .front::before { display: none; }
+/* above the clouds the sky between the scores and the buttons keeps its own light: the sun rises there */
+[data-place=summit] .live::before { background: linear-gradient(90deg, #1a0a0285 8%, transparent 24% 68%, #1a0a0285 82%); mask-image: linear-gradient(#000, transparent); -webkit-mask-image: linear-gradient(#000, transparent); }
 .ground { position: absolute; inset: 0; padding: var(--top) var(--right) var(--bottom) var(--left); background: #2a1a10; }
 .ground::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 60%, #0d050280 130%); }
 .world { position: absolute; inset: 0; display: block; touch-action: none; } .world[hidden] { display: none; }
@@ -214,6 +216,7 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .change { display: flex; align-items: center; gap: calc(7px * var(--u)); } .change b { font: 600 1.9em/1 var(--index); } .change i { color: var(--soft); font-style: normal; } .change .to { color: var(--red); animation: pop .6s .35s backwards var(--spring); }
 .result footer { display: flex; justify-content: center; align-items: center; gap: calc(12px * var(--u)); } .result footer .main { min-width: calc(130px * var(--u)); } .waiting { color: var(--soft); }
 .line .sheet { width: auto; min-width: calc(290px * var(--u)); padding: calc(22px * var(--u)); align-items: center; gap: calc(11px * var(--u)); text-align: center; }
+.line .sheet p { text-wrap: balance; }
 /* at the lower edge: the cards on the table and the corners of the hand stay free */
 .looks-on.slow { z-index: 30; pointer-events: auto; white-space: normal; max-width: 86%; width: max-content; box-sizing: border-box; } .looks-on button { flex: none; position: relative; min-height: calc(30px * var(--u)); padding: 0 calc(12px * var(--u)); border-radius: 30px; background: #fff1d81f; color: inherit; font: inherit; } .looks-on button::after { content: ''; position: absolute; inset: -7px 0; }
 .slow { position: absolute; z-index: 8; left: 50%; bottom: calc(7px + var(--bottom)); translate: -50%; display: flex; align-items: center; gap: calc(8px * var(--u)); padding: calc(6px * var(--u)) calc(14px * var(--u)); border-radius: 30px; background: #1a0c05d9; color: #fff3dd; white-space: nowrap; pointer-events: none; animation: fade .3s; } .slow .wait { width: 1.1em; height: 1.1em; border-width: 2px; border-color: #fff3dd40; border-top-color: #fff3dd; }

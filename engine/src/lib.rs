@@ -19,4 +19,5 @@ pub mod net;
 pub mod problem;
 pub mod save;
 pub mod search;
+pub mod six;
 pub mod wasm;

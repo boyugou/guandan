@@ -97,7 +97,11 @@ def rasterise(name, svg, width):
     src, dst = os.path.join(WORK, name + ".svg"), os.path.join(WORK, name + ".png")
     with open(src, "w") as f:
         f.write(svg)
-    subprocess.run(["rsvg-convert", "-w", str(width), "-o", dst, src], check=True)
+    # letters come from the free fonts in .cache/fonts only, never from those of the computer
+    fonts = os.path.join(WORK, "fonts.conf")
+    with open(fonts, "w") as f:
+        f.write(f'<?xml version="1.0"?><fontconfig><dir>{os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.cache/fonts"))}</dir><cachedir>{WORK}/fontcache</cachedir></fontconfig>')
+    subprocess.run(["rsvg-convert", "-w", str(width), "-o", dst, src], check=True, env={**os.environ, "FONTCONFIG_FILE": fonts})
     return dst
 
 

@@ -51,6 +51,8 @@ public final class Main extends Activity {
     settings.setAllowContentAccess(false);
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     settings.setGeolocationEnabled(false);
+    // A web view makes every text larger by itself, as the system says, and lets it run over its neighbours.
+    settings.setTextZoom(100);
     table.setWebChromeClient(new WebChromeClient());
     table.setWebViewClient(new Site(this));
     setContentView(table);
