@@ -1,7 +1,7 @@
-// Reporting a player: by the mail program of whoever reports, who reads and sends everything. The game adds nothing.
+// Reporting a player: on the page of services/support, outside the game, where one writes, reads over and sends it oneself.
 
 import { useSignal } from '@preact/signals';
-import { t } from '../lang';
+import { lang, t } from '../lang';
 import { Button, Sheet } from './kit';
 import './replace.css';
 
@@ -10,24 +10,22 @@ declare const __REPORT_TO__: string;
 export const REPORT_TO = __REPORT_TO__;
 
 /** The apps for Android and Windows open nothing outside themselves. */
-const mails = () => !('guandanApp' in window) || /Mac|iPhone|iPad/.test(navigator.userAgent);
-
-/** Questions only: no name, no link, nothing of what was said. */
-export const draft = () => `mailto:${REPORT_TO}?subject=${encodeURIComponent(t('举报掼蛋玩家'))}&body=${encodeURIComponent([t('发生了什么：'), t('大约什么时间：'), t('对方显示的名字：')].join('\r\n\r\n\r\n'))}`;
+const opens = () => !('guandanApp' in window) || /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export function Report({ onClose }: { onClose: () => void }) {
   const copied = useSignal(false);
-  const copy = () => navigator.clipboard.writeText(REPORT_TO).then(() => {
+  const page = `${REPORT_TO}${lang.value === 'en' ? 'en/' : ''}#conduct`;
+  const copy = () => navigator.clipboard.writeText(page).then(() => {
     copied.value = true;
     setTimeout(() => (copied.value = false), 1500);
   }, () => {});
   return (
     <Sheet title={t('举报玩家')} onClose={onClose} class="replace">
-      <p>{t('举报通过邮件发给掼蛋的开发者。邮件由你自己写、自己发送，游戏不会自动附上聊天内容、录音、邀请链接或其他信息。请不要在邮件里写邀请链接。')}</p>
-      <p>{t('不想再看到或听到对方，可以屏蔽文字并静音。房主可以把对方移出房间。')}</p>
-      {mails() && <Button kind="main" onClick={() => void (location.href = draft())}>{t('写邮件')}</Button>}
-      <Button kind={mails() ? 'plain' : 'main'} onClick={copy}>{copied.value ? t('已复制') : t('复制邮箱地址')}</Button>
-      <p class="fine">{REPORT_TO}</p>
+      <p>{opens() ? t('举报页面会在浏览器里打开。内容由你自己填写，确认后才会发送给掼蛋的开发者。游戏不会自动附上聊天内容、录音、邀请链接或其他信息。') : t('请在浏览器里打开下面的网页。内容由你自己填写，确认后才会发送给掼蛋的开发者。')}</p>
+      <p>{t('不想再看到或听到对方，可以屏蔽对方。房主可以把对方移出房间。')}</p>
+      {opens() && <Button kind="main" onClick={() => void window.open(page, '_blank', 'noopener,noreferrer')}>{t('打开举报页面')}</Button>}
+      <Button kind={opens() ? 'plain' : 'main'} onClick={copy}>{copied.value ? t('已复制') : t('复制网页地址')}</Button>
+      <p class="fine">{page}</p>
     </Sheet>
   );
 }

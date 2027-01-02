@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { afterEach, expect, test, vi } from 'vitest';
-import { HOLDS, kept } from '../src/mutes';
+import { block, HOLDS, kept } from '../src/mutes';
 import { atTable, Voice } from '../src/net/voice';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -12,17 +12,21 @@ test('text and voice mutes survive a reload and a new tab independently, includi
     setItem: (key: string, value: string) => tab.set(key, value),
     removeItem: (key: string) => tab.delete(key),
   });
-  const text = kept('guandan.silenced');
+  block('c', true);
+  expect([...kept('guandan.blocked').value]).toEqual(['c']);
+  block('c', false);
+  expect(tab.has('guandan.blocked')).toBe(false);
+  const text = kept('guandan.blocked');
   const voice = kept('guandan.muted');
   text.value = new Set(['a']);
   voice.value = new Set(['b']);
-  expect([...kept('guandan.silenced').value]).toEqual(['a']);
+  expect([...kept('guandan.blocked').value]).toEqual(['a']);
   expect([...kept('guandan.muted').value]).toEqual(['b']);
   voice.value = new Set();
   expect(kept('guandan.muted').value.size).toBe(0);
-  expect([...kept('guandan.silenced').value]).toEqual(['a']);
-  tab.set('guandan.silenced', JSON.stringify({ at: Date.now() - HOLDS - 1, ids: ['a'] }));
-  expect(kept('guandan.silenced').value.size).toBe(0);
+  expect([...kept('guandan.blocked').value]).toEqual(['a']);
+  tab.set('guandan.blocked', JSON.stringify({ at: Date.now() - HOLDS - 1, ids: ['a'] }));
+  expect(kept('guandan.blocked').value.size).toBe(0);
 });
 
 test('denying browser storage still allows muting and unmuting on the page', () => {
@@ -41,7 +45,8 @@ test('a receiver waits for a badge and the mute follows its player to another se
   vi.stubGlobal('removeEventListener', vi.fn());
   vi.stubGlobal('navigator', {});
   const seats = signal(['me', '', 'b', 'c']);
-  const voice = new Voice((s) => seats.value[s], () => ({ mine() {}, ready: () => true, close() {} }));
+  const places = signal([0, 1, 2, 3]);
+  const voice = new Voice((s) => seats.value[s], () => ({ mine() {}, ready: () => true, close() {} }), (s) => ({ place: places.value[s], loud: true }));
   try {
     expect(voice.muted.value.has(1)).toBe(true);
     seats.value = ['me', 'a', 'b', 'c'];
@@ -52,7 +57,19 @@ test('a receiver waits for a badge and the mute follows its player to another se
     expect([...voice.muted.value].filter((s) => s < 4)).toEqual([2]);
     voice.mute(2);
     expect([0, 1, 2, 3].some((s) => voice.muted.value.has(s))).toBe(false);
+    voice.mute(3);
+    block('a', true);
+    voice.mute(2); // an ear button cannot override a block
+    expect([...voice.muted.value].filter((s) => s < 4)).toEqual([2, 3]);
+    seats.value = ['me', 'a', 'b', 'c'];
+    expect([...voice.muted.value].filter((s) => s < 4)).toEqual([1, 3]);
+    places.value = [0, 1, 1, 3];
+    expect([...voice.muted.value].filter((s) => s < 4)).toEqual([1, 2, 3]);
+    block('a', false);
+    expect([...voice.muted.value].filter((s) => s < 4)).toEqual([3]);
+    voice.mute(3);
   } finally {
+    block('a', false);
     voice.close();
   }
 });

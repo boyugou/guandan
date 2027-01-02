@@ -9,7 +9,8 @@ import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
-import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
+import { bubbleAt, lately, tell, write, writing } from './said';
+import { block, blocked } from '../mutes';
 import { REPORT_TO } from './report';
 import { session, sheet } from './state';
 import { stage } from './stage';
@@ -73,14 +74,14 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
 
 function Lately({ scene }: { scene: Scene }) {
   const box = useRef<HTMLOListElement>(null);
-  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id));
+  const said = lately.value.filter((s) => s.mine || !blocked.value.has(s.id));
   useLayoutEffect(() => void (box.current!.scrollTop = box.current!.scrollHeight), [said.length]);
   return (
     <div class="lately-list">
       <div class="silence">
         {others(scene).map((p) => {
-          const off = silenced.value.has(p.id);
-          return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
+          const off = blocked.value.has(p.id);
+          return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), block(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
         })}
         {REPORT_TO && <button type="button" onClick={() => (play('tap'), (sheet.value = 'report'))}>{t('举报玩家')}</button>}
       </div>
@@ -122,7 +123,7 @@ export function useAbove(field: { current: HTMLInputElement | null }) {
 export function Writer({ scene }: { scene: Scene }) {
   const field = useRef<HTMLInputElement>(null);
   const words = useSignal(draft);
-  const hasty = useSignal(false);
+  const warning = useSignal('');
   const { look, settings } = scene;
   const close = () => {
     field.current?.blur();
@@ -132,22 +133,22 @@ export function Writer({ scene }: { scene: Scene }) {
   useEffect(() => void (allowed || close()), [allowed]);
   const { place, height } = useAbove(field);
   const put = (text: string) => {
-    hasty.value = false;
+    warning.value = '';
     words.value = draft = text;
   };
   const send = () => {
     const text = cleanWords(words.value);
-    if (!text) return close();
+    if (!text) return void (warning.value = t('请修改内容后再发送'));
     // while the line is broken it stays in the field
     if (session.value?.link.state.value !== 'open') return;
-    if (!maySpeak(sent, Date.now())) return void (hasty.value = true);
+    if (!maySpeak(sent, Date.now())) return void (warning.value = t('发送太频繁，请稍等'));
     tell(text);
     put('');
     close();
   };
   const length = [...words.value].length;
   const mine = look && look.current === look.me && look.phase <= Phase.Play;
-  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id)).slice(-2);
+  const said = lately.value.filter((s) => s.mine || !blocked.value.has(s.id)).slice(-2);
   return (
     <div {...place}>
       <form onSubmit={(e) => (e.preventDefault(), send())}>
@@ -170,7 +171,7 @@ export function Writer({ scene }: { scene: Scene }) {
         <button type="submit" class="send" disabled={!words.value.trim()} onPointerDown={(e) => e.preventDefault()}>{t('发送')}</button>
         <IconButton name="close" label={t('取消')} onPointerDown={(e) => e.preventDefault()} onClick={close} />
       </form>
-      <p class="beside" role="status">{hasty.value ? <em>{t('发送太频繁，请稍等')}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
+      <p class="beside" role="status">{warning.value ? <em>{warning.value}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
       {height > 130 && said.length > 0 && <ol>{said.map((s) => <li key={s.key}><b>{s.mine ? t('你') : s.name}</b>{s.text}</li>)}</ol>}
     </div>
   );

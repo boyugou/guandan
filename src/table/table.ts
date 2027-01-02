@@ -6,7 +6,7 @@ import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
-import { badge, cleanWords, maySpeak } from './say';
+import { badge, cleanWords, maySpeak, objectionable } from './say';
 import { onward, recalled, settle, wanted } from './settings';
 import { begun, moved, tell, type Story } from './story';
 
@@ -46,6 +46,8 @@ type Chair = { robot: Level; /** of the robot */ face: number; person: Person | 
 
 export interface Saved {
   v: 1;
+  /** Random public host alias scoped to an invitation. No device key is needed to produce it. */
+  hostBadge?: string;
   settings: Settings;
   /** Four, or six where the rules say so. */
   chairs: { robot: Level; face?: number; stand?: boolean; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
@@ -93,7 +95,8 @@ export const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt
 /** As long as eight Chinese characters or sixteen letters. */
 export const cleanName = (name: string) => {
   let room = 16;
-  return [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
+  const result = [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
+  return objectionable(result) ? '' : result;
 };
 
 /** Whoever fails at what they are told does not keep the others from being told, nor the match from going on. */
@@ -142,6 +145,13 @@ export class Table {
 
   /** Called with the names of those who wait for a seat, when they have changed. Only the host is told. */
   onqueue: (names: string[]) => void = () => {};
+  private hostBadge?: string;
+
+  /** The same invitation survives a reload. A new room gets a fresh alias even on the same device. */
+  invite(resume: boolean) {
+    if (resume && this.hostBadge) return;
+    this.hostBadge = 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+  }
 
   constructor(
     private readonly engine: Engine,
@@ -219,7 +229,7 @@ export class Table {
         const sit = () => {
           if (!host && this.out.has(ask.key)) {
             this.waits(port, null);
-            return port({ at: 'no', why: 'closed', by: 'host' });
+            return port({ at: 'no', why: 'closed', by: 'host', refused: true });
           }
           me = this.hello(port, ask.key, ask.name, ask, host, sit);
           if (me) me.seats = ask.seats ?? 4;
@@ -505,7 +515,7 @@ export class Table {
   }
   private free(p: Person, why: { by?: 'host' } = {}) {
     const seat = this.seatOf(p);
-    p.port?.({ at: 'no', why: 'closed', ...why });
+    p.port?.({ at: 'no', why: 'closed', ...why, ...(why.by && { refused: true }) });
     p.port = null;
     this.leave(p);
     this.room();
@@ -520,7 +530,7 @@ export class Table {
     chair.offer = true;
     if (p) {
       this.expel(p);
-      p.port?.({ at: 'no', why: 'closed', by: 'host' });
+      p.port?.({ at: 'no', why: 'closed', by: 'host', refused: true });
       p.port = null;
       this.leave(p);
       // whoever comes has a whole turn
@@ -789,7 +799,7 @@ export class Table {
     // two whom one could not tell apart get a number
     const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face, person, stand }, i): Sitter => {
-      if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto || stand, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
+      if (person) return { kind: 'person', id: person.host && this.hostBadge ? this.hostBadge : badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto || stand, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
       if (this.six) return { kind: 'empty', name: '', face: 0, auto: stand };
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     });
@@ -834,6 +844,7 @@ export class Table {
   saved(): Saved {
     return {
       v: 1,
+      ...(this.hostBadge && { hostBadge: this.hostBadge }),
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p, stand }) => ({ robot, face, ...(stand && { stand }), ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
@@ -850,6 +861,7 @@ export class Table {
       const settings = settle(saved.settings);
       if (saved.v !== 1 || saved.chairs.length !== settings.rules.people) return null;
       const t = new Table(engine, thinker, settings, saved.chairs.slice(0, 4).map((c) => c.robot) as [Level, Level, Level, Level], pace);
+      if (typeof saved.hostBadge === 'string' && /^h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-[0-9a-z]{1,7}$/.test(saved.hostBadge)) t.hostBadge = saved.hostBadge;
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game || t.game.look(0).left.length !== settings.rules.people) return null;
@@ -866,16 +878,16 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
+        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
       for (const x of saved.sat ?? []) {
         if (!t.chairs[x.seat]) continue;
-        t.sat.set(x.key, x);
+        t.sat.set(x.key, x.name ? { ...x, name: cleanName(x.name) } : x);
         t.places = Math.max(t.places, x.place);
       }
-      for (const x of saved.out ?? []) t.out.set(x.key, x);
+      for (const x of saved.out ?? []) t.out.set(x.key, { ...x, name: cleanName(x.name) || GUEST });
       return t;
     } catch {
       return null;

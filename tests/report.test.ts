@@ -2,8 +2,8 @@ import { expect, test } from 'vitest';
 // @ts-expect-error a script without types
 import { reportTo } from '../scripts/report.mjs';
 
-test('the address for reports comes from outside, and nothing but an address is taken', () => {
+test('the page for reports is given from outside, and nothing but a plain address is taken', () => {
   expect(reportTo('')).toBe('');
-  expect(reportTo(' report@example.org ')).toBe('report@example.org');
-  for (const x of ['report', 'a@b', 'a@b.c?cc=d@e.f', '"><script>@x.org']) expect(() => reportTo(x)).toThrow();
+  expect(reportTo(' https://support.example.org/ ')).toBe('https://support.example.org/');
+  for (const x of ['http://a.b/', 'https://a.b', 'https://a.b/?x', 'javascript:alert(1)//', '"><script>']) expect(() => reportTo(x)).toThrow();
 });

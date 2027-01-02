@@ -2,6 +2,12 @@
 import type { Words } from './index';
 
 export const en: Words = {
+  '隐私政策': 'Privacy Policy',
+  '网上联机': 'Online play',
+  '消息加密后，由 EMQ、HiveMQ、Mosquitto 的服务器中转。Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接的双方也能看到彼此的 IP 地址。': 'EMQ, HiveMQ and Mosquitto relay encrypted messages. Cloudflare helps you connect directly. These services see your IP address and connection times. Direct peers can see each other’s IPs.',
+  '如果连不上这些服务器，改用 nos.lol 和 nostr.mom 中转。': 'If none of the relays can be reached, nos.lol and nostr.mom are used instead.',
+  '请只把链接发给信任的人。同桌能看到你的名字和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。': 'Share the link only with people you trust. Players see names and chat. The host saves seats locally. Leave or close the room to disconnect.',
+  '暂不连接': 'Stay offline', '同意并连接': 'Agree and connect',
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',
   '{suit}{rank}': '{rank} of {suit}',
@@ -13,7 +19,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出牌|木饼': 'PLAY', '不出|木饼': 'PASS', '提示|木饼': 'HINT', '理牌|木饼': 'SORT', '成组|木饼': 'GROUP', '拆开|木饼': 'SPLIT', '聊天|木饼': 'CHAT', '排列|木饼': 'WAYS', '开始|木饼': 'DEAL', '继续|木饼': 'NEXT', '再来|木饼': 'AGAIN',
+  '出牌|木饼': 'PLAY', '不出|木饼': 'PASS', '提示|木饼': 'HINT', '理牌|木饼': 'SORT', '成组|木饼': 'GROUP', '拆开|木饼': 'SPLIT', '聊天|木饼': 'CHAT', '排列|木饼': 'WAYS', '开始|木饼': 'DEAL', '继续|木饼': 'NEXT', '再来|木饼': 'AGAIN', '重打|木饼': 'REPLAY',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -32,7 +38,7 @@ export const en: Words = {
   // ---- at the table ----
   '头游': '1st', '二游': '2nd', '三游': '3rd', '四游': '4th', '五游': '5th', '末游': 'Last',
   '打|级': 'Level', '打 {level}，我们 {us}，他们 {them}': 'Playing level {level}. We are on {us}, they are on {them}',
-  '升级进度': 'Progress to the ace', '打完后的级数': 'Level after', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
+  '升级进度': 'Progress to the ace', '新级数': 'Level after', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
   '{who}已到 A，拿到头游后才能打 A': '{who} are at the ace. One of them must finish first in a round before they can play for it', '{who}正在打 A，没过可以继续打，不退级': '{who} play for the ace. If they miss, they try again and do not drop',
   '{who}第 {n} 次打 A，没过就退回 {rank}': '{who}, try {n} at the ace. If they miss, they drop to {rank}', '{who}第 {n} 次打 A，三次没过就退回 {rank}': '{who}, try {n} at the ace. After three misses they drop to {rank}',
   '头游所在的队升 0 到 3 级，由三名队员的名次决定': 'The team that finishes first goes up 0 to 3 levels, by the places of its three players', '加赛一副，头游所在的队获胜': 'Extra round: the team that finishes first wins the match', '最后一副，打完后级数高的队获胜': 'Last round: then the team with the higher level wins',
@@ -157,12 +163,13 @@ export const en: Words = {
   '复制': 'Copy', '已复制': 'Copied', '无法加入？换一个地址': 'Can’t join? Try another address',
   '正在进房间': 'Joining', '第一次加入需要的时间较长。': 'The first time takes longer.', '连接已断开': 'Connection lost',
   '座位已满': 'No free seat', '请在此等待。有人离开后，你会自动入座。': 'Wait here. You get a seat as soon as somebody leaves.', '版本不一致': 'Versions don’t match', '请你和房主都刷新页面，再重新加入。牌局会保留。': 'Reload the page, both you and the host, then join again. The match is kept.',
-  '已在其他页面打开': 'Open on another page', '请在那个页面继续打牌。': 'Play on over there.', '房主把你移出了房间': 'The host removed you from the room', '想再次加入，请先联系房主。房主允许后，再打开同一个链接。': 'To join again, contact the host first. Once the host allows it, open the same link.', '对方不能再加入这个房间，除非你允许。': 'They cannot join this room again unless you allow it. ', '当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。': 'This network may block some connections, so some friends may not be able to join. Use mobile data or a hotspot.', '举报玩家': 'Report a player', '举报掼蛋玩家': 'Report of a Guandan player', '发生了什么：': 'What happened:', '大约什么时间：': 'About when:', '对方显示的名字：': 'The name they used:', '举报通过邮件发给掼蛋的开发者。邮件由你自己写、自己发送，游戏不会自动附上聊天内容、录音、邀请链接或其他信息。请不要在邮件里写邀请链接。': 'A report is an email to the developer of Guandan. You write it and send it yourself. The game adds no chat, recording, invitation link or anything else. Please do not put the invitation link into the email.', '不想再看到或听到对方，可以屏蔽文字并静音。房主可以把对方移出房间。': 'To stop seeing or hearing them, hide their messages and mute them. The host can remove them from the room.', '写邮件': 'Write an email', '复制邮箱地址': 'Copy the address', '连接方式': 'Connections', '同一网络直连': 'Same network', '直接连接': 'Direct', '经中转连接': 'Relayed', '同一网络直连：两台设备在同一个网络里，牌局和语音不经过互联网。': 'Same network: both devices are on one network. The match and voices do not pass through the internet.', '直接连接：牌局和语音在两台设备之间直接传送，不经过中转服务器。': 'Direct: the match and voices go straight between the two devices, without a relay server.', '经中转连接：两台设备没有直接连上，牌局加密后由公共服务器转发。语音需要直接连接，现在不能用。': 'Relayed: the two devices are not connected directly. Public servers pass on the encrypted match. Voice needs a direct connection and is not available now.', '牌局由房主的设备运行，所以这里只显示你和房主之间的连接。': 'The host’s device runs the match, so only your connection to the host is shown here.', '已移出 {n} 人': '{n} removed', '已移出的人': 'Removed from this room', '允许加入': 'Allow', '允许后，对方打开原来的链接就能加入。': 'Once allowed, they can join by the same link. ', '如果对方换了设备或清除了浏览器数据，仍然可以用这个链接加入。想彻底阻止，请关闭房间再重新开，然后只把新链接发给其他人。': 'With another device or after clearing the browser’s data they can still use this link. To keep them out for good, close the room, open a new one, and send the new link only to the others.',
+  '已在其他页面打开': 'Open on another page', '请在那个页面继续打牌。': 'Play on over there.', '房主把你移出了房间': 'The host removed you from the room', '暂时不能再次加入。如果房主允许，可以重新打开邀请链接加入。': 'For now you cannot join again. If the host allows it, open the invitation link again.', '对方不能再加入这个房间，除非你允许。': 'They cannot join this room again unless you allow it. ', '当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。': 'This network may block some connections, so some friends may not be able to join. Use mobile data or a hotspot.', '举报玩家': 'Report a player', '打开举报页面': 'Open the report page', '复制网页地址': 'Copy the address', '举报页面会在浏览器里打开。内容由你自己填写，确认后才会发送给掼蛋的开发者。游戏不会自动附上聊天内容、录音、邀请链接或其他信息。': 'The report page opens in the browser. You write the report yourself, and it goes to the developer of Guandan only after you confirm it. The game adds no chat, recording, invitation link or anything else.', '请在浏览器里打开下面的网页。内容由你自己填写，确认后才会发送给掼蛋的开发者。': 'Please open this page in a browser. You write the report yourself, and it goes to the developer of Guandan only after you confirm it.', '不想再看到或听到对方，可以屏蔽对方。房主可以把对方移出房间。': 'To stop seeing or hearing them, block them. The host can remove them from the room.', '连接方式': 'Connections', '同一网络直连': 'Same network', '直接连接': 'Direct', '经中转连接': 'Relayed', '同一网络直连：两台设备在同一个网络里，牌局和语音不经过互联网。': 'Same network: both devices are on one network. The match and voices do not pass through the internet.', '直接连接：牌局和语音在两台设备之间直接传送，不经过中转服务器。': 'Direct: the match and voices go straight between the two devices, without a relay server.', '经中转连接：两台设备没有直接连上，牌局加密后由公共服务器转发。语音需要直接连接，现在不能用。': 'Relayed: the two devices are not connected directly. Public servers pass on the encrypted match. Voice needs a direct connection and is not available now.', '牌局由房主的设备运行，所以这里只显示你和房主之间的连接。': 'The host’s device runs the match, so only your connection to the host is shown here.', '已移出 {n} 人': '{n} removed', '已移出的人': 'Removed from this room', '允许加入': 'Allow', '允许后，对方打开原来的链接就能加入。': 'Once allowed, they can join by the same link. ', '如果对方换了设备或清除了浏览器数据，仍然可以用这个链接加入。想彻底阻止，请关闭房间再重新开，然后只把新链接发给其他人。': 'With another device or after clearing the browser’s data they can still use this link. To keep them out for good, close the room, open a new one, and send the new link only to the others.',
   '想继续打，请好友重新开房间。': 'To play on, ask your friend to open a new room.', '知道了': 'OK',
   '房主已离开': 'The host has left', '牌局已保存，房主回来后可以继续。': 'The match is saved and goes on when the host is back.', '等待房主': 'Wait for the host', '离开后牌局会暂停': 'The match pauses when you leave', '离开后房间会关闭': 'The room closes when you leave', '{names}还在房间里。牌局由本机运行。': '{names} still here. The match runs on this device. ', '牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。': 'The match is saved. When you are back, choose Continue: your friends can join with the same link.', '牌局会保存。回来后点“继续牌局”，再重新开房间。': 'The match is saved. When you are back, choose Continue and open the room again.', '不离开，开启托管': 'Stay, turn on autoplay', '不离开': 'Stay', '请保持本页面打开，不要锁屏或切换到其他应用。': 'Keep this page open. Do not lock the screen or switch to another app.', '暂停并离开': 'Pause and leave', '关闭房间并离开': 'Close the room and leave',
   '正在重新连接。你的座位和手牌会保留。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。': 'Their screen may be locked, or they are in another app. The match is paused and goes on when they are back.',
   '机器人水平': 'Robot skill',
-  '{names}正在排队': '{names} waiting for a seat', '有人离开后会自动入座。': 'They get the next free seat.', '移出一位玩家后会自动入座。': 'Remove a player and they get the seat.',
+  '{names}正在排队': '{names} waiting for a seat', '有空座位后自动入座。': 'They get the next free seat.',
+ 
   '本机电量只剩 {n}%。关机后牌局会中断，请及时充电。': '{n}% battery left. The match stops if this device turns off. Please charge it.',
   '掉线了': 'Offline',
 
@@ -189,7 +196,7 @@ export const en: Words = {
   // ---- practising ----
   '练牌': 'Practice', '复盘': 'Review', '逐手查看打过的牌，可以从任意一手重新打。': 'Go through a round play by play, and replay it from any point.',
   '暂无记录。单独和机器人打完一副后，会保存在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
-  '残局': 'Endgames', '四家手牌全部公开，只有一种出法能达成目标。其他三家不会出错。': 'All hands are open, and only one play reaches the goal. The other three make no mistakes.',
+  '残局': 'Endgames', '四家手牌全部公开。第一手只有一种正确出法，其他三家不会出错。': 'All hands are open. Only one first play is right, and the other three make no mistakes.',
   '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
   '他们升 {n} 级': 'they go up {n}', '你{mine}，队友{partner}': 'You: {mine}, partner: {partner}', '{mine}，队友{partner}': '{mine}, partner: {partner}',
   '{n} 手与 AI 建议不同': { one: '{n} play differs from the AI’s advice', other: '{n} plays differ from the AI’s advice' }, '与 AI 建议基本一致': 'close to the AI’s advice',
@@ -197,7 +204,7 @@ export const en: Words = {
   '当时各家手牌': 'All hands at this moment', '显示各家手牌': 'Show all hands', '{n} 张': { one: '{n} card', other: '{n} cards' }, '出完了': 'Out',
   'AI 加载失败，只能查看出牌记录': 'The AI could not be loaded. You can still see the plays', 'AI 正在分析': 'The AI is analyzing',
   '这一副有 {n} 手与 AI 建议不同': { one: 'In this round {n} of your plays differs from the AI’s advice', other: 'In this round {n} of your plays differ from the AI’s advice' }, '这一副与 AI 建议基本一致': 'This round is close to the AI’s advice', 'AI': 'AI',
-  '与 AI 建议相同': 'Same as the AI’s advice', '两种出法差不多': 'About as good', 'AI 建议这样出，预计多得 {n} 级': 'The AI would play this, for about {n} more levels',
+  '与 AI 建议相同': 'Same as the AI’s advice', '两种出法差不多': 'About as good', 'AI 建议不出，预计多得 {n} 级': 'The AI would pass, for about {n} more levels', 'AI 建议这样出，预计多得 {n} 级': 'The AI would play this, for about {n} more levels',
   '上一手': 'Previous play', '下一手': 'Next play', '你的每一手': 'Each of your plays', '结果': 'Result', '第 {n} 手': 'Play {n}', '查看第一处': 'Show the first',
   '从这里重新打': 'Replay from here', '重新打': 'Play it again', '从这一手开始': 'From this play on', '前面不变，从这一手起重新出牌': 'The same up to here, then play on differently',
   '从第一手开始': 'From the first play', '四家手牌不变，从第一手重新打': 'The same cards, played again from the start',
@@ -207,17 +214,24 @@ export const en: Words = {
   '这样打赢了': 'You win this way', '这样打没有赢': 'You don’t win this way either', '结果比原来好': 'Better than before', '结果比原来差': 'Worse than before', '结果和原来一样': 'Same as before', '再打一次': 'Once more',
   '复盘这一次': 'Review this try', '这次': 'This time', '原来': 'Before', '原来这手牌': 'These cards before',
   '复盘这一副': 'Review this round', '暂停并复盘这一副': 'Pause and review this round',
-  '目标：你和队友拿头游、二游': 'Goal: you and your partner finish 1st and 2nd', '目标：我们拿头游': 'Goal: our team finishes 1st', '打 {rank}': 'level {rank}',
-  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '已全部完成': 'All solved', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '退出': 'Leave',
-  '第 {n} 手出{move}后，已无法达成目标': 'After your play {n}, {move}, the goal was out of reach',
+  '目标：你和队友拿头游、二游': 'Goal: you and your partner finish 1st and 2nd', '目标：你或队友拿头游': 'Goal: you or your partner finishes 1st', '打 {rank}': 'level {rank}',
+  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '全部残局已完成': 'All endgames are solved', '显示正确出法': 'Show the right plays', '正确出法：': 'Right plays:', '连续 {n} 次不出': 'pass {n} times', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '返回练牌': 'Back to practice',
+  '第 {n} 手出错：': 'Play {n} was wrong:',
   '这一轮队友的牌已经最大': 'Your partner was already winning this trick', '你用了炸弹，AI 没有用': 'You used a bomb, the AI did not', '这一手拆开了一个炸弹': 'This play broke up a bomb', '你多用了一张逢人配': 'You spent one more wild card',
   '这样出之后，你还需要出 {a} 手，AI 只需要 {b} 手': 'After this you need {a} more plays, the AI only {b}', '同样是{kind}，AI 出的点数更小': 'Also {kind}, but the AI plays a lower one', '别人手里没有更大的{kind}': 'Nobody holds a higher {kind}', '{name}只剩 {n} 张': 'only {n} left: {name}', '；': '; ',
 
   // ---- looking back, and typing ----
   '记牌器和回看': 'Counting and looking back', '允许': 'Allowed', '不允许': 'Not allowed', '显示外面每种牌还剩几张': 'Shows how many of each card are still out', '下一副生效': 'From the next round on', '回看出牌': 'Looking back at plays', '这一副里出过的牌': 'The cards played in this round', '所有轮': 'Every trick', '只看上一轮': 'Last trick', '不能回看': 'None', '有记牌器': 'Card counter', '没有记牌器': 'No card counter', '能回看每一轮': 'Look back: every trick', '只能回看上一轮': 'Look back: last trick only', '不能回看出牌': 'No looking back', '房主修改了设置，下一副生效：{what}': 'Host changed, next round: {what}',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '输入文字…': 'Type a message…', '房主已关闭打字聊天': 'The host has turned off text chat', '聊天记录': 'Chat history', '表情和短句': 'Quick chat',
-  '屏蔽': 'Mute', '已屏蔽': 'Muted', '暂无消息': 'No messages yet', '发给所有人': 'Message everyone', '发给所有人，最多 {n} 个字': 'Message everyone, up to {n} characters',
+  '屏蔽': 'Block', '已屏蔽': 'Blocked', '暂无消息': 'No messages yet', '发给所有人': 'Message everyone', '发给所有人，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '发送太频繁，请稍等': 'Too many messages. Please wait a moment', '发送太频繁，稍后自动发送': 'Too many messages. This one is sent in a moment', '轮到你出牌了': 'Your turn to play',
+  '清除本机数据': 'Clear local game data', '清除并重新打开': 'Erase and restart', '清除失败，请重试': 'Could not finish deleting. Please try again.',
+  '请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。': 'Close other Guandan tabs first. This permanently erases your name, settings, room IDs, saved games and record here.',
+  '请换一个名字': 'Choose another name', '更换座位、刷新或重新打开页面后仍然有效。12 小时没有打开游戏，屏蔽会取消。': 'It holds when seats change or the page is opened again, until the game has not been opened for 12 hours.', '把{name}移出房间': 'Remove {name} from the room',
+  '已屏蔽：{name}': 'Blocked: {name}', '请修改内容后再发送': 'Please change the message before sending', '屏蔽玩家': 'Block players',
+  '屏蔽后，本机不再显示对方的消息和提醒，也不播放对方的语音。与对方共用麦克风的人也会一起静音。': 'This device no longer shows their messages and nudges or plays their voice. Anyone sharing their microphone is muted too.',
+
+ '没有其他玩家入座': 'No other players are seated',
 
   // ---- one's own settings and those of the table ----
   '个人设置': 'My settings', '只对本机生效': 'This device only', '房间设置': 'Room settings', '用于下一场': 'For your next match', '由你设置，对所有人生效': 'You set this for everyone', '由房主设置，对所有人生效': 'Set by the host for everyone',

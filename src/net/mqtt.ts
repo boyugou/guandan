@@ -3,8 +3,8 @@
 // https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 
 import { Relay, RELAYS } from './nostr';
-
-export type Bytes = Uint8Array<ArrayBuffer>;
+import { Cutter, packet, type Bytes } from './packet';
+export { Cutter, packet, type Bytes } from './packet';
 
 /**
  * Public brokers that answered when they were tried (docs/online.md), of three operators. They are meant for trying
@@ -23,49 +23,11 @@ const WOKEN = 2500, DOUBT = 5000;
 const WITHOUT = 9000, ASK = 30_000;
 /** ms without any broker until the second way is taken, and with one until it is left again. */
 const SECOND = 8000, AGAIN = 30_000;
-const LARGEST = 2 ** 17;
-
 const utf8 = new TextEncoder();
 const text = (s: string): number[] => {
   const b = utf8.encode(s);
   return [b.length >> 8, b.length & 255, ...b];
 };
-export function packet(head: number, start: number[], rest: Uint8Array = new Uint8Array()): Bytes {
-  const size: number[] = [];
-  let n = start.length + rest.length;
-  do {
-    size.push((n & 127) | (n > 127 ? 128 : 0));
-    n >>= 7;
-  } while (n);
-  const out = new Uint8Array(1 + size.length + start.length + rest.length);
-  out.set([head, ...size, ...start]);
-  out.set(rest, 1 + size.length + start.length);
-  return out;
-}
-
-/** Cuts what comes, in pieces of any size, into packets. Throws if it cannot be MQTT. */
-export class Cutter {
-  private left: Bytes = new Uint8Array();
-  *feed(more: Uint8Array): Generator<[head: number, body: Bytes]> {
-    const all = new Uint8Array(this.left.length + more.length);
-    all.set(this.left);
-    all.set(more, this.left.length);
-    let at = 0;
-    for (;;) {
-      let [size, unit, i] = [0, 1, at + 1];
-      for (; ; i++, unit *= 128) {
-        if (i >= all.length) return void (this.left = all.slice(at));
-        size += (all[i] & 127) * unit;
-        if (all[i] < 128) break;
-        if (unit > 128 ** 2) throw new Error('not MQTT');
-      }
-      if (size > LARGEST) throw new Error('too long');
-      if (i + 1 + size > all.length) return void (this.left = all.slice(at));
-      yield [all[at], all.slice(i + 1, i + 1 + size)];
-      at = i + 1 + size;
-    }
-  }
-}
 
 /** One of several lines over which messages go. */
 export interface Way {
@@ -75,6 +37,8 @@ export interface Way {
   publish(topic: string, body: Uint8Array): void;
   /** Is it still alive? `woken`: there is a reason to think that the network has changed. */
   check(woken?: boolean): void;
+  /** A line that works stays for the goodbye; the others, and those to come, are given up now. */
+  drain(): void;
   close(): void;
 }
 export interface Will { topic: string; body: Bytes }
@@ -198,10 +162,15 @@ export class Broker implements Way {
     // not all at the same moment: the first one that gets through is enough
     if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.served ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
-  /** Takes its leave, so that the last will is not read out. */
-  close() {
+  /** Let a working connection carry the goodbye, but cancel pending connections and retries now. */
+  drain() {
     this.over = true;
     clearInterval(this.pulse);
+    if (!this.up) this.again();
+  }
+  /** Takes its leave, so that the last will is not read out. */
+  close() {
+    this.drain();
     if (this.up) this.put(packet(0xe0, []));
     this.again();
   }
@@ -235,6 +204,8 @@ export class Hub {
   }
   /** False while nobody is looked for: then the second way is not taken. */
   wanted: () => boolean = () => true;
+  /** Somebody who agreed to go online before the question named the second way is not led there. src/ui/state.ts */
+  static second = true;
   private readonly wake = () => {
     if (document.visibilityState !== 'visible') return;
     // it may be another network now, and another answer
@@ -277,7 +248,7 @@ export class Hub {
     const now = Date.now();
     const has = this.served;
     if (has !== this.had) [this.had, this.since] = [has, now];
-    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
+    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && Hub.second && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
     else if (this.relays.length && (has ? now - this.since > AGAIN : !this.wanted())) for (const r of this.relays.splice(0)) r.close();
     if (has) return this.bar(false);
     if (now - this.since < WITHOUT || now - this.asked < ASK) return;
@@ -310,12 +281,16 @@ export class Hub {
     if (over?.up) over.publish(topic, body);
     else for (const b of this.ways) b.publish(topic, body);
   }
-  close() {
+  drain() {
     removeEventListener('online', this.wake);
     this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
+    for (const b of this.ways) b.drain();
+  }
+  close() {
+    this.drain();
     for (const b of this.ways) b.close();
   }
 }

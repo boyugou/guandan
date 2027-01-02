@@ -122,6 +122,10 @@ export class Relay implements Way {
     if (was) this.hub.change(this);
     if (!this.over) this.timer = setTimeout(() => this.dial(), wait);
   }
+  drain() {
+    this.over = true;
+    if (!this.up) this.again();
+  }
   close() {
     this.over = true;
     this.again();

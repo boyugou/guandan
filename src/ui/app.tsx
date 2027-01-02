@@ -19,7 +19,8 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { OnlineNotice } from './privacy';
+import { decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -34,7 +35,7 @@ const LOST = each(() => ({
   full: [t('座位已满'), t('请在此等待。有人离开后，你会自动入座。')],
   version: [t('版本不一致'), t('请你和房主都刷新页面，再重新加入。牌局会保留。')],
   elsewhere: [t('已在其他页面打开'), t('请在那个页面继续打牌。')],
-  host: [t('房主把你移出了房间'), t('想再次加入，请先联系房主。房主允许后，再打开同一个链接。')],
+  host: [t('房主把你移出了房间'), t('暂时不能再次加入。如果房主允许，可以重新打开邀请链接加入。')],
   later: [t('房主已离开'), t('牌局已保存，房主回来后可以继续。')],
   closed: [t('房间已关闭'), t('想继续打，请好友重新开房间。')],
 }));
@@ -60,7 +61,7 @@ function Line() {
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'host' ? () => (leave(), decline()) : leave}>{state === 'host' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
@@ -248,7 +249,7 @@ export function App() {
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
-      {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
+      {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}

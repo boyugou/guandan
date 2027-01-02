@@ -17,6 +17,8 @@ import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
+import { Safety } from './safety';
+import { Privacy } from './privacy';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
@@ -126,6 +128,7 @@ function Own({ playing }: { playing: boolean }) {
       </div>
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
+      <Privacy controls={!session.value} />
       <Licenses />
     </>
   );
@@ -142,6 +145,7 @@ export function Settings() {
   useLayoutEffect(() => {
     for (const x of document.querySelectorAll('.settings .body')) x.scrollTop = 0;
   }, [common]);
+  if (sheet.value === 'safety' && scene) return <Safety scene={scene} onClose={close} />;
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
@@ -178,10 +182,14 @@ export function Settings() {
           {s!.table && <Go onClick={() => (playing.phase === Phase.MatchOver ? (giveUp(s!.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{playing.phase === Phase.MatchOver ? (s!.door ? t('返回好友对战') : t('返回人机对战')) : s!.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
         </Group>
-        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go>{connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>}{connected() && REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}<Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
+        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
         </>
       )}
-      {!playing && !common && connected() && <Group class="menu"><Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>{REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}</Group>}
+      {!common && scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || !!s?.table?.removed().length) && <Group class="menu">
+        <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go>
+        {REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}
+        {connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>}
+      </Group>}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (
         <>

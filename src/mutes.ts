@@ -1,4 +1,4 @@
-// Whom one does not want to read or hear, by their badges, separately for text and voice. A friend's link is often opened
+// Whom one has blocked, and whose voice alone one does not want to hear, by their badges. A friend's link is often opened
 // in a new tab, so this is kept for the device and not for the tab. A badge belongs to one room on the web; those of a
 // local room stay the same, so that the choice ends by itself after a while.
 import { effect, signal } from '@preact/signals';
@@ -7,7 +7,7 @@ import { effect, signal } from '@preact/signals';
 export const HOLDS = 12 * 3600_000;
 const MOST = 100;
 
-export function kept(key: 'guandan.silenced' | 'guandan.muted') {
+export function kept(key: 'guandan.blocked' | 'guandan.muted') {
   const badges = signal<ReadonlySet<string>>(new Set());
   const read = (): string[] => {
     try {
@@ -25,4 +25,13 @@ export function kept(key: 'guandan.silenced' | 'guandan.muted') {
     } catch { /* the choice still holds until the page is gone */ }
   });
   return badges;
+}
+
+/** Whose messages, phrases, reminders and voice this device leaves out. One list, wherever it is changed. Nobody else learns of it. */
+export const blocked = kept('guandan.blocked');
+export function block(id: string, on: boolean) {
+  const next = new Set(blocked.peek());
+  if (on) next.add(id);
+  else next.delete(id);
+  blocked.value = next;
 }

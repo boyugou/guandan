@@ -27,7 +27,7 @@ effect(() => {
   };
   const take = () => void (silent.peek() && takeOver());
   // what it reads while it is made is no reason to make it anew
-  const v = untracked(() => (s.way ? asGuest(s.way, name, take) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name, sits, take)));
+  const v = untracked(() => (s.way ? asGuest(s.way, name, take, sits) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name, sits, take)));
   voice.value = v;
   return () => {
     v.close();
@@ -110,8 +110,9 @@ export function Ear({ seat, name }: { seat: Seat; name: string }) {
   const v = voice.value;
   if (!v?.open.value.has(seat)) return null;
   const off = v.muted.value.has(seat);
+  const blocked = v.blockedSeats.value.has(seat);
   return (
-    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} aria-label={off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
+    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} disabled={blocked} aria-label={blocked ? t('已屏蔽：{name}', { name }) : off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), v.mute(seat))}><i /><i /><i /></button>
   );
 }

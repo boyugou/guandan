@@ -31,7 +31,7 @@ What was lost must not hold up the rest for long:
 - Messages are made smaller (deflate) for whoever can read that. Late in a round the table is 3.2 KB without and 0.8 KB with it, so one packet and not three. Lengths still grow in steps of 512 bytes.
 - The guest looks for a new direct connection when the old one is silent for 7.5 s or the browser calls it broken. The old one serves until the new one is open.
 - When something stays without an answer, the lines to the brokers are tried too: after a change of network they may be dead without having said so.
-- The guest's page connects to the brokers as soon as the invitation is shown, not only after “进房间”. Without that it leaves them after three minutes.
+- Opening an invitation may fetch the game from its web host. The policy comes with the game and can be read before any relay or STUN connection. Only an accepted online session may reconnect on reload. An old tab or a saved match alone cannot authorize a connection.
 
 Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
 
@@ -68,10 +68,18 @@ What the guest reads meanwhile: after 3 s without an answer a small “网络较
 - **Somebody with the link** can sit down; that is what it is for. They cannot read what the table tells others, because the keys of each guest come from that guest's own secret. They cannot pass for the table, because they do not have the key that belongs to the mark.
 - **The key by which a player gets their seat back** is another one at every table, so that no host can use it elsewhere.
 - **Whoever the host removes** (移出房间, at the seats or under 换人) stays out of this room: the table keeps their key (`Saved.out`) and refuses it, whatever name they give, after a reload of either side and in the next match. They do not get into the queue either. “已移出 N 人” stands where the host removed them and lets them in again; they have to open the link themselves. A friend who takes the seat comes by the same link. This is the key of one browser: with another device, in a private window or after clearing the browser's data the same person is somebody new. What ends that is a new room with a new link. In a local room the address stays the same, so there only the Wi-Fi itself is a limit.
-- **Whoever is muted** (屏蔽 for text, the loudspeaker for the voice, each by itself) stays muted for that listener: on another seat, by another name, after a reload of either page and in a new tab. The device keeps the badges for 12 hours after the game was last opened (`src/mutes.ts`). With a new key the person is somebody new here as well.
-- **What the host can prevent before it is said**: with typing switched off in the room's settings the table passes on no typed words, whatever a page sends. Phrases and faces stay. A voice is heard only by choice of who speaks; the host cannot switch off voices for all, only mute for themselves or remove the speaker. Nothing filters words.
-- **举报玩家** writes to a mail address that the build takes from `GUANDAN_REPORT_TO` (`scripts/report.mjs`; on GitHub a variable of the repository). Without it nothing is shown, in the game or on the site. It opens the player's own mail program with three questions and adds no name, chat, link or version; the address can be copied where there is no mail program, and in the apps for Android and Windows, which open nothing outside. The apps need the variable when they are built.
+- **Whoever is blocked** (屏蔽: in the chat's list, and under 屏蔽玩家 in the menu and the settings of the room, one list) is neither read nor heard by that listener and cannot ring; whoever shares their microphone is not heard either. The loudspeaker beside a player mutes the voice alone. Both hold on another seat, by another name, after a reload of either page and in a new tab. The device keeps the badges for 12 hours after the game was last opened (`src/mutes.ts`). With a new key the person is somebody new here as well.
+- **What the host can prevent before it is said**: with typing switched off in the room's settings the table passes on no typed words, whatever a page sends. Phrases and faces stay. A voice is heard only by choice of who speaks; the host cannot switch off voices for all, only mute for themselves or remove the speaker.
+- **举报玩家** opens the page of [the support service](../services/README.md) in the browser. The build takes its address from `GUANDAN_SUPPORT` (`scripts/report.mjs`; on GitHub a variable of the repository). Without it nothing is shown, in the game or on the site. Nothing is handed over but the kind of report. The apps for Android and Windows open nothing outside, so there the address can be copied. The apps need the variable when they are built.
 - Everything that arrives goes through `src/table/parse.ts`, from the table as well as from a guest.
+
+### Blocking and moderation
+
+Player badges let the device follow a speaker through a rename, seat change or reconnect. The host uses a fresh random public alias for each new room. Online guests use a room-specific seat key. A saved table can restore the host alias for that invitation. These identifiers are for the game, never for tracking or authenticating a real-world identity.
+
+- The host can turn off typed chat in the rules. Each client checks common abusive language and links locally. The host also filters names before queueing or assigning a seat and filters text before forwarding. A receiving client checks older hosts' messages and names again. These checks cannot catch all abuse or moderate live audio.
+- On Apple Vision Pro, choose **Classic table** first to reach these controls.
+- See the [support service](../services/README.md) for the operator procedure. A private report requires a deployed inbox. Never share an invite or identify a player in a public issue.
 
 ## Talking
 
@@ -98,6 +106,8 @@ Two devices side by side would play everything twice, and each microphone would 
 
 ## Brokers and STUN servers
 
+See the [network and retention review](../services/README.md) for the host and guest paths, the legacy endpoints and the separate Workers for private rooms and support. The presence of server code alone does not change the endpoints in a client.
+
 Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subscribed:
 
 | Broker | Ready after | There and back, median | What its operator says |
@@ -110,7 +120,7 @@ Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subsc
 
 None of them promises anything, all but Mosquitto say that they are for learning and testing, and HiveMQ rules out more than that (see [below](#who-gets-to-see-what-and-on-what-terms)). **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are three operators, why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
 
-STUN: `stun.cloudflare.com` (26 ms) and `stun.miwifi.com` (0.2 s, reachable in China). Neither publishes terms for it. They see the address of a device, and nothing about the game.
+The client now uses only [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) on port 3478. The service sees the public address and timing. Its provider does not promise a specific retention period for STUN logs in that FAQ. The old Xiaomi endpoint no longer has a fallback role.
 
 ### Who gets to see what, and on what terms
 
@@ -118,11 +128,10 @@ Read on 2 January 2027. “Logs: not said” means that we looked and found noth
 
 | Service | When a device connects | What it gets | Its terms | Logs |
 |---|---|---|---|---|
-| `broker.emqx.io`, `broker-cn.emqx.io` (EMQ) | host: as long as a room is open on the web. Guest: from the moment the link is opened, before 进房间 is pressed, and for 3 minutes if it is not pressed; then as long as they are in the room | IP address, times, sizes, the topic, sealed messages; the page's origin, which a browser sends with a WebSocket | [“Prototype, learn, and test”; “All messages are visible to other users. Do not send sensitive data.”](https://www.emqx.com/en/mqtt/public-mqtt5-broker) The second address is not on that page. The [terms of use](https://www.emqx.com/en/policy/terms-of-use) (6 July 2022) and [privacy policy](https://www.emqx.com/en/policy/privacy-policy) (20 June 2022) are about the website and do not name the broker | not said |
+| `broker.emqx.io`, `broker-cn.emqx.io` (EMQ) | host: as long as a room is open on the web. Guest: once they have agreed, as long as they are in the room | IP address, times, sizes, the topic, sealed messages; the page's origin, which a browser sends with a WebSocket | [“Prototype, learn, and test”; “All messages are visible to other users. Do not send sensitive data.”](https://www.emqx.com/en/mqtt/public-mqtt5-broker) The second address is not on that page. The [terms of use](https://www.emqx.com/en/policy/terms-of-use) (6 July 2022) and [privacy policy](https://www.emqx.com/en/policy/privacy-policy) (20 June 2022) are about the website and do not name the broker | not said |
 | `broker.hivemq.com` (HiveMQ) | the same | the same | [“it must not be used in Production, Dev, Staging or UAT environments”](https://www.mqtt-dashboard.com/), and who connects has accepted that. The [terms](https://www.hivemq.com/legal/terms-of-service/) (9 September 2026) name this broker and allow “personal, non-commercial, or lawful business evaluation purposes”; the [acceptable use policy](https://www.hivemq.com/legal/acceptable-use-policy/) (9 September 2026) says that its services are “not intended for users under 18” | “technical and usage data (such as IP address, …)” may be collected; how long is not said |
 | `test.mosquitto.org` (the Mosquitto project) | the same | the same | [“You are free to use it for any application, but please do not abuse or rely upon it for anything of importance”](https://test.mosquitto.org/) | not said |
 | `stun.cloudflare.com` (Cloudflare) | host and guest, whenever a direct connection is looked for: after joining, and again when it breaks or has not come about | IP address and port, time | [“free and unlimited”](https://developers.cloudflare.com/realtime/turn/faq/); no conditions for STUN. The [privacy policy](https://www.cloudflare.com/privacypolicy/) (4 November 2025, a new one from 15 January 2027) does not name it | not said |
-| `stun.miwifi.com` (Xiaomi) | the same | the same | none found; the address comes from Xiaomi's routers, and nobody offers it to others | not said |
 | `nos.lol`, `nostr.mom` (one operator) | only after 8 s without any broker | IP address, times, sizes, the topic, sealed messages, a key made for the visit | [terms](https://nos.lol/terms.txt): as it is, for “users and bots” | “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”; messages about 5 minutes in memory; how long addresses are kept is not said |
 | GitHub Pages | when the page is loaded, when it looks for a new version, and with one `HEAD` when no broker answers | IP address, the page asked for, without what stands behind `#` | [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | for security, as GitHub says |
 

@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import { Kind, Phase, type Judgement, type Move, type Seat } from '../src/engine/engine';
 import { lang } from '../src/lang';
 import { decisions, replay, roundOf, type Round } from '../src/practice/record';
+import { needed, wayFrom } from '../src/practice/endgame';
 import PROBLEMS from '../src/practice/problems.json';
 import { Review, weigh } from '../src/practice/review';
 import { facts } from '../src/practice/why';
@@ -159,14 +160,18 @@ test('each endgame has one way, and it leads to where it says', () => {
     const g = engine.pose(hex.match(/../g)!.map((x) => parseInt(x, 16)))!;
     const { current: me, level } = g.look(0);
     const all = g.solve();
-    const good = all.filter((x) => x.value >= goal);
+    const good = all.filter((x) => x.value >= needed(goal));
     expect(new Set(good.map((x) => same(x.move, level))).size).toBe(1);
     expect(all.length).toBeGreaterThan(good.length + 2);
     expect(Math.max(...all.map((x) => x.value))).toBe(goal);
+    // what is shown to whoever has missed it begins with that one
+    const way = wayFrom(engine, g.save(), me);
+    expect(same(way[0], level)).toBe(same(good[0].move, level));
     while (g.look(0).phase === Phase.Play) expect(g.play(g.look(0).current, g.reply())).toBe(true);
     const r = g.look(0).result!;
     expect(r.team === (me & 1) ? r.gain : -r.gain).toBe(goal);
     g.close();
   }
   expect(engine.pose([0, 0, 1])).toBeNull();
+  expect([1, 2, 3].map(needed)).toEqual([1, 1, 3]);
 });

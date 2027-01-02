@@ -19,6 +19,11 @@
 .rows-of > .switch[aria-checked=true] i { background: #fff1d8; } .rows-of > .switch[aria-checked=true] i::after { left: calc(100% - 3px); translate: -100% 0; background: #24140c; }
 .rows-of > .switch:disabled i { opacity: .5; }
 
+.safety .body { font-size: max(14px, 1em); }
+.safety .body > p { margin: .65em 0 0; line-height: 1.48; }
+.safety .body > p:first-child { margin: 0; }
+.safety .rows-of .label { white-space: normal; overflow-wrap: anywhere; }
+
 /* What leads on, what opens more, and a whole set of rules. */
 .sheet .rows-of > :is(.go, .more), .sets .rows-of > button { display: flex; align-items: center; justify-content: space-between; gap: calc(12px * var(--u)); border-radius: 0; box-shadow: none; text-align: left; font: inherit; color: inherit; }
 .sheet .rows-of > .more { background-color: transparent; font-weight: 500; font-size: 1.05em; } .sheet .rows-of > .leaves { color: #ff9d85; }

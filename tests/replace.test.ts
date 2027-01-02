@@ -22,7 +22,7 @@ test.each([4, 6])('among %i, who waits at the door plays on with the same cards 
   let queue: string[] = [];
   table.onqueue = (q) => (queue = q);
   table.replace(seat);
-  expect(who.heard.at(-1)).toEqual({ at: 'no', why: 'closed', by: 'host' });
+  expect(who.heard.at(-1)).toEqual({ at: 'no', why: 'closed', by: 'host', refused: true });
   expect(late.scene.me).toBe(seat);
   expect(late.scene.look!.hand).toEqual(hand);
   expect(later.scene).toBeUndefined();
@@ -39,7 +39,7 @@ test.each([4, 6])('among %i, who was removed stays out until the host lets them 
   const who = all[n - 1], seat = who.scene.me as Seat;
   table.replace(seat);
   const back = new Guest(table, who.name);
-  expect(back.heard).toEqual([{ at: 'no', why: 'closed', by: 'host' }]);
+  expect(back.heard).toEqual([{ at: 'no', why: 'closed', by: 'host', refused: true }]);
   hello(back);
   expect(back.scene).toBeUndefined();
   const friend = new Guest(table, 'friend');
@@ -65,7 +65,7 @@ test('who was removed stays out of the seats, the queue, the next match and the 
   table.dismiss(2);
   hello(late);
   expect(late.scene.me).toBe(2);
-  const out = () => expect(new Guest(table, 'p1').heard).toEqual([{ at: 'no', why: 'closed', by: 'host' }]);
+  const out = () => expect(new Guest(table, 'p1').heard).toEqual([{ at: 'no', why: 'closed', by: 'host', refused: true }]);
   out();
   // another name does not help, and another seat does not either
   const named = new Guest(table, 'somebody', false, 'p1'.padEnd(16, 'x'));

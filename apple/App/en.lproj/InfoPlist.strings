@@ -1,4 +1,4 @@
 CFBundleName = "Guandan";
 CFBundleDisplayName = "Guandan";
 NSHumanReadableCopyright = "Open source, Apache License 2.0";
-NSLocalNetworkUsageDescription = "When you open a room, friends on the same Wi-Fi can join. The match is sent only between your devices.";
+NSLocalNetworkUsageDescription = "Host a table for nearby friends on Wi-Fi. Local play uses an unencrypted connection, so choose a network you trust. Online invitations are a separate choice.";

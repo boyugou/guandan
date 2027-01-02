@@ -63,7 +63,7 @@ ${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) 
 <body class="${kind}">
 <header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}${PAGES.includes(here) ? LANG_LINKS : ''}</nav></header>
 ${body}
-<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`, reportTo() && `<a href="mailto:${reportTo()}">举报玩家</a>`].filter(Boolean).join('　')}</p></footer>
+<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`, reportTo() && `<a href="${reportTo()}#conduct">举报玩家</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
 </html>
 `;
@@ -75,7 +75,10 @@ const languages = (up, here, now) => [['', '中文', 'zh-CN'], ...Object.entries
 
 /** Beside the title sits one of the eggs. */
 const text = (title, source, here, egg, lead = '') => {
-  const { html: all, heads } = markdown(source);
+  // App Store Connect links directly to this section in both languages.
+  const privacy = here === 'privacy/';
+  const { html: all, heads } = markdown(source, privacy ? ['choices'] : []);
+  if (privacy && !['隐私选项', 'Privacy choices'].includes(heads[0]?.text)) throw Error('Missing #choices in ' + here);
   const html = all.replace(/<h1>.*?<\/h1>/, (h) => `<div class="title">${h}<img src="../eggs/${egg}.webp" width="256" height="256" alt=""></div>`);
   const toc = heads.length > 3 ? `<nav class="toc" aria-label="目录"><ol>${heads.map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\. /, '')}</a></li>`).join('')}</ol></nav>` : '';
   return page({ title: `${title} · 掼蛋`, description: lead || `掼蛋：${title}`, up: '../', here, kind: 'read', body: `<main class="text${toc ? ' with-toc' : ''}">${toc}<article>${html}</article></main>` });

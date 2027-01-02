@@ -179,7 +179,10 @@ export class Relay {
 }
 
 /** For a page before it loads: the addresses of the public brokers lead to these. `direct` false: WebRTC comes to nothing. Without `urls` the public ones are used. */
-export const detour = ({ urls, direct = true }) => `(${(urls, direct) => {
+export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, direct, consent) => {
+  // The long network scenarios include the same explicit action on each new room.
+  // Privacy tests choose for themselves and inspect the network on each side of it.
+  if (consent) new MutationObserver(() => document.querySelector('.accept-online')?.click()).observe(document, { childList: true, subtree: true });
   const Real = window.WebSocket;
   const sent = (window.relayed = { frames: 0 });
   if (urls) window.WebSocket = class extends Real {
@@ -209,4 +212,4 @@ export const detour = ({ urls, direct = true }) => `(${(urls, direct) => {
       return super.addIceCandidate(here ? { ...c, candidate: c.candidate.replace(/\S+\.local/, '127.0.0.1') } : c);
     }
   };
-}})(${JSON.stringify(urls)}, ${direct})`;
+}})(${JSON.stringify(urls)}, ${direct}, ${consent})`;

@@ -27,8 +27,8 @@ jobs:
       - run: npm ci
       - run: npm run site
         env:
-          # where players report others; without it nothing of it is shown
-          GUANDAN_REPORT_TO: ${{ vars.GUANDAN_REPORT_TO }}
+          # the page of services/support, once it runs; without it nothing of it is shown
+          GUANDAN_SUPPORT: ${{ vars.GUANDAN_SUPPORT }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist
