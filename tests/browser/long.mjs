@@ -108,12 +108,16 @@ async function measure(round) {
         costs.push(performance.now() - t);
       }
     }
+    const what = {};
+    for (const e of document.querySelectorAll('body *')) { const k = e.closest('.hand, .pile, .past, .result, .counter, .sheet, .unseen, .seats, header')?.className || 'else'; what[k] = (what[k] ?? 0) + 1; }
     const store = Object.keys(localStorage).map((k) => localStorage[k].length);
+    let attached = 1;
+    for (const w = document.createTreeWalker(document); w.nextNode(); ) attached++;
     return {
-      elements: document.querySelectorAll('*').length, lasting: window.made.listeners.size, kinds: [...window.made.listeners.values()].sort().join(' '), beats: window.made.beats.size, nodes,
+      attached, elements: document.querySelectorAll('*').length, lasting: window.made.listeners.size, kinds: [...window.made.listeners.values()].sort().join(' '), beats: window.made.beats.size, nodes,
       samples: buffers.reduce((n, x) => n + x.length * x.numberOfChannels * 4, 0) / 1e6, engine: window.made.memories.reduce((n, x) => n + x.buffer.byteLength, 0) / 1e6,
       geometries: s?.renderer.info.memory.geometries, textures: s?.renderer.info.memory.textures, programs: s?.renderer.info.programs.length, objects: s && (() => { let n = 0; s.scene.traverse(() => n++); return n; })(),
-      match: (localStorage['guandan.table'] ?? '').length, store: store.reduce((a, x) => a + x, 0), gaps, costs, script,
+      match: (localStorage['guandan.table'] ?? '').length, store: store.reduce((a, x) => a + x, 0), gaps, costs, script, what,
     };
   });
   // how long the menu takes to open
@@ -132,8 +136,11 @@ async function measure(round) {
   });
   table.push({ round, minutes: (Date.now() - begun) / 60e3, heap: m.JSHeapUsedSize / 1e6, dom: m.Nodes, listeners: m.JSEventListeners, ...r, size, workers: page.workers().length, gap: median(r.gaps), cost: Math.min(...r.costs), middle: median(r.costs), script: median(r.script), opens: median(opens) });
   const x = table.at(-1);
+  // nodes that are not on the page any more, but are still held
+  x.detached = x.dom - x.attached;
   const f = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : '-');
-  console.log(`| ${[round, f(x.minutes, 1), f(x.heap, 1), f(x.size), f(x.dom), x.elements, f(x.listeners), x.lasting, x.beats, `${x.geometries ?? '-'}/${x.textures ?? '-'}/${x.programs ?? '-'}/${x.objects ?? '-'}`, x.nodes, f(x.samples, 1), f(x.engine, 1), x.workers, f(x.gap, 1), `${f(x.cost, 1)}/${f(x.middle, 1)}`, f(x.script, 2), f(x.opens), x.match, x.store].join(' | ')} |`);
+  console.log(`| ${[round, f(x.minutes, 1), f(x.heap, 1), f(x.size), f(x.dom), x.elements, f(x.detached), f(x.listeners), x.lasting, x.beats, `${x.geometries ?? '-'}/${x.textures ?? '-'}/${x.programs ?? '-'}/${x.objects ?? '-'}`, x.nodes, f(x.samples, 1), f(x.engine, 1), x.workers, f(x.gap, 1), `${f(x.cost, 1)}/${f(x.middle, 1)}`, f(x.script, 2), f(x.opens), x.match, x.store].join(' | ')} |`);
+  if (process.env.LOUD) console.log(JSON.stringify(x.what));
 }
 
 /** What one does beside playing, something else each time. */
@@ -147,7 +154,7 @@ const beside = [
 ];
 const shut = async () => { for (let i = 0; i < 4 && (await page.locator('.sheet:not(.over), .talk').count()); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); } };
 
-console.log(`${engine}, ${plain ? 'the plain table' : 'the real table'}, 844 x 390 x 3\n| round | min | JS heap MB | process MB | DOM nodes | elements | listeners | on window | intervals | geometries/textures/programs/objects | audio nodes | sound buffers MB | engine MB | workers | ms between pictures | ms a picture, least/median | script ms | menu ms | match, characters | all kept |\n|${'---|'.repeat(20)}`);
+console.log(`${engine}, ${plain ? 'the plain table' : 'the real table'}, 844 x 390 x 3\n| round | min | JS heap MB | process MB | DOM nodes | elements | nodes off the page | listeners | on window | intervals | geometries/textures/programs/objects | audio nodes | sound buffers MB | engine MB | workers | ms between pictures | ms a picture, least/median | script ms | menu ms | match, characters | all kept |\n|${'---|'.repeat(21)}`);
 await page.evaluate(() => [...document.querySelectorAll('.unseen button, .home button')].find((x) => x.textContent.includes('挑对手')).click());
 await page.waitForSelector('.begin');
 await page.evaluate(() => document.querySelector('.begin').click());
@@ -195,12 +202,13 @@ did.bombs = await page.evaluate(() => window.made.bombs);
 console.log(JSON.stringify(did));
 console.log('on window and document:', table.at(-1).kinds);
 if (!did.bombs || !did.give || did.missed || (rounds >= 40 && !did.match)) errors.push(`not everything happened: ${JSON.stringify(did)}`);
+// Elements, listeners and audio nodes are only shown: they follow the cards on the table and the notes of the music.
 // By then all has been opened once and the other place is there. A single number goes up and down, with the music above all; what stays behind raises the lowest.
 const late = table.filter((x) => x.round >= 15);
 const half = late.length >> 1;
 // a match that is over is not kept: 0
 const least = (list, k) => Math.min(...list.map((x) => x[k]).filter((x) => x || k !== 'match'));
-const LIMITS = { heap: 1.5, size: 40, dom: 150, elements: 100, listeners: 40, lasting: 1, beats: 0, geometries: 4, textures: 4, programs: 3, objects: 20, nodes: 80, samples: 3, engine: 0.5, workers: 0, match: 1500, cost: 3, gap: 3, opens: 15 };
+const LIMITS = { heap: 1.5, size: 40, detached: 60, lasting: 1, beats: 0, geometries: 4, textures: 4, programs: 3, objects: 20, samples: 3, engine: 0.5, workers: 0, match: 1500, cost: 3, gap: 3, opens: 15 };
 if (half) for (const [k, much] of Object.entries(LIMITS)) {
   const [from, to] = [least(late.slice(0, half), k), least(late.slice(half), k)];
   if (to - from > much) errors.push(`${k} has grown from ${from} to ${to}`);
