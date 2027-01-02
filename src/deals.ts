@@ -66,7 +66,13 @@ export async function claim(ms = 300, over = false): Promise<boolean> {
     const ask = (how: LockOptions) => navigator.locks.request(LOCK, how, hold);
     if (over) sign();
     const patience = new AbortController();
-    if (!over) setTimeout(() => patience.abort(), ms);
+    // A device that is busy, as while the table is being built, hands out a free lock later than this. Only when the browser
+    // says that somebody has it has another page got it: were it this one, `hold` would have been called before the answer.
+    const look = async () => {
+      const held = (await navigator.locks.query()).held?.some((l) => l.name === LOCK);
+      setTimeout(() => had || mine !== asked || (held ? patience.abort() : setTimeout(look, 50)));
+    };
+    if (!over) setTimeout(() => void look().catch(() => patience.abort()), ms);
     ask(over ? { steal: true } : { signal: patience.signal }).catch((e: DOMException) => {
       // some browsers have no locks for a page out of a file
       if (!had) return e.name === 'SecurityError' ? (sign(), (release = () => {}), done(true)) : done(false);
