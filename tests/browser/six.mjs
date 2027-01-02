@@ -106,6 +106,7 @@ must('six stays out of the four-seat spatial table', await page.evaluate(() => !
 await page.waitForTimeout(3000);
 if (shots) await page.screenshot({ path: `${shots}/six-match.png` });
 console.log(JSON.stringify(did), [...seen].join(', '), `${table.game.look(0).round} rounds`);
+must('practice is not offered after a match of six', await page.evaluate(() => !/复盘|练牌/.test(document.body.textContent)));
 if (flat) must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
 must('something was played', did.play > 10 && did.next > 0 && seen.has('trick'));
 

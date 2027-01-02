@@ -135,7 +135,7 @@ const sends = async (p, name) => {
   await press(p, '移出房间', '.sheet.instead button');
 };
 /** What buttons were called in versions that may still sit at a table with the new one. */
-const OLDER = { 好友对战: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
+const OLDER = { 好友对战: '开房间', 邀请好友: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
 const press = async (p, text, q = 'button') => {
   let before = '';
   // a panel that slides in is not where it will be
@@ -1553,6 +1553,13 @@ const T = {
     await play(r.people);
     await pause(1500);
     await shot(r.host, 'six-over');
+    const practice = () => r.host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent));
+    say(!(await practice()), 'nothing of practice is at the end of a round of six');
+    await press(r.host, '菜单');
+    await sees(r.host, '结束牌局');
+    say(!(await practice()), 'and not in the menu then');
+    await press(r.host, '关闭');
+    await until(() => r.host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
     const first = (await scene(w)).look;
     say(first.result.order.length === 6 && new Set(await Promise.all(r.people.map(order))).size <= 2, `the round is over for all six, gain ${first.result.gain}`);
     for (const p of r.people) await press(p, '下一副', '.result button');
@@ -1950,7 +1957,7 @@ const T = {
         await p.page.waitForSelector('.sheet.settings .name-field input');
         await pause(500);
         await shot(p, file(`menu-${text}`));
-        const leaves = await p.page.evaluate(() => { const body = document.querySelector('.settings .body').getBoundingClientRect(); const e = [...document.querySelectorAll('.settings button')].find((x) => x.textContent.startsWith('离开')).getBoundingClientRect(); return e.top >= body.top && (e.top + e.bottom) / 2 + 8 <= body.bottom; });
+        const leaves = await p.page.evaluate(() => { const body = document.querySelector('.settings .body').getBoundingClientRect(); const e = [...document.querySelectorAll('.settings button')].find((x) => x.textContent.endsWith('离开')).getBoundingClientRect(); return e.top >= body.top && (e.top + e.bottom) / 2 + 8 <= body.bottom; });
         say(leaves, `${n}: 离开 is in sight in the menu of ${p.name}`);
         await p.page.locator('.sheet.settings .name-field input').fill(text);
         await shot(p, file(`menu-written-${text}`));

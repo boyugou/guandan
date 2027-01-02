@@ -95,7 +95,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 830 ? 'tight' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /></div>
+        <div><h2>{r.title}</h2><div class="under"><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /></div></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
@@ -118,12 +118,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const showTalk = open.value === 'talk' || open.value === 'lately';
   const { seats } = asPlayed(scene);
   const n = seats.length;
-  const took = over && tookPart(scene);
+  // what is tried or looked back at is one's own in any case
+  const took = over && (!!session.value!.practice || tookPart(scene));
   const { practice } = session.value!;
 
   stage.lookedAt = !!scene.watch;
   stage.open = practice?.kind === 'problem';
-  useEffect(() => () => void (stage.lookedAt = stage.open = false), [stage]);
+  stage.counts = !practice || practice.kind === 'review';
+  useEffect(() => () => void (stage.lookedAt = stage.open = !(stage.counts = true)), [stage]);
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
