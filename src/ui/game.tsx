@@ -295,7 +295,7 @@ export function useTurn(scene: Scene) {
       if (watch.current || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Enter') act.current.playChosen();
-      else if (k === 'p' || e.key === 'Backspace') act.current.pass();
+      else if (k === 'p') act.current.pass();
       else if (k === 'h') act.current.hint();
       else if (e.key === 'Escape') clear();
       else if (k === 's') act.current.sort();
