@@ -108,7 +108,7 @@ export const en: Words = {
   '小葱': 'Scallion', '整套': 'Sets', '蛋壳': 'Shell', '头上': 'Hat', '座子': 'Base', '小物': 'Extras', '嗓音': 'Voice', '原配': 'Original',
   '随手搭一个': 'Surprise me',
   '等{name}开局。空位子机器人来坐。': 'Waiting for {name} to start. Robots take the empty seats.', '人齐了，等{name}开局。': 'Everyone is here. Waiting for {name} to start.',
-  '该你了': 'Your turn', '都在等你': 'Everyone is waiting', '走开了': 'Away', '{name}走开了一下': '{name} is away for a moment', '叫一声': 'Knock', '看一看': 'Look',
+  '该你了': 'Your turn', '都在等你': 'Everyone is waiting', '走开了': 'Away', '{name}走开了一下': '{name} is away for a moment', '叫一声': 'Knock', '叫过了': 'Knocked', '看一看': 'Look',
   '你走开的时候，打到第 {n} 副了': 'Round {n} began while you were away', '你走开的时候打了 {n} 手': '{n} plays while you were away', '，替你出了 {n} 手': ', {n} of them for you',
   '轮到我没动': 'If I miss my turn', '只响一声': 'Ring once', '再叫一次': 'Call again',
   '刚打完一场': 'A match has just ended', '刚打完一副': 'A round has just ended', '你从下一副开始打': 'You play from the next round',
