@@ -20,6 +20,7 @@ import { Button, IconButton, tagOf } from './kit';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
+import { cardOf } from './arrange';
 import { nameOfCard } from './card';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
