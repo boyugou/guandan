@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Engine, type Move, type People } from '../engine/engine';
 import { t } from '../lang';
-import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, tallest, tap, WAYS, without, zones, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, shown, tallest, tap, WAYS, without, zones, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard, Suit } from './card';
 import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
 import { plainRoom, stage } from './stage';
@@ -428,7 +428,11 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
   });
   const stand = marks.flatMap((m) => m.stands).map(([id, rank]) => {
     const p = at.get(id)!;
-    return carried?.ids.includes(id) ? null : <Stands key={`for${id}`} rank={rank} up={cols[p.col].ids.every((x) => sel.has(x)) ? 'raised' : sel.has(id) ? 'chosen' : ''} style={{ left: `${half + p.x - cw / 2 + cw * 0.38}px`, bottom: `${4 + p.y + cw * 1.07}px`, height: `${cw * 0.28}px`, fontSize: `${Math.max(9, cw * 0.2)}px` }} />;
+    if (carried?.ids.includes(id)) return null;
+    const up = cols[p.col].ids.every((x) => sel.has(x)) ? 'raised' : sel.has(id) ? 'chosen' : '', free = shown(laid, id), x = half + p.x - cw / 2;
+    // in the upper right corner, or where the next card lies on that, below the rank: in the row behind on the heart, for the row in front reaches up to it
+    return <Stands key={`for${id}`} rank={rank} up={up} style={free >= cw * 0.95 ? { right: `${half * 2 - x - cw * 0.96}px`, bottom: `${4 + p.y + cw * 1.07}px`, height: `${cw * 0.28}px`, fontSize: `${Math.max(9, cw * 0.2)}px` }
+      : { left: `${x + 1}px`, bottom: `${4 + p.y + cw * (p.y ? 0.67 : 0.5)}px`, width: `${Math.min(free, cw) - 2}px`, height: `${cw * 0.25}px`, padding: '0', fontSize: `${Math.min(cw * 0.2, (free - 3) / 2.1)}px` }} />;
   });
   return (
     <div ref={box} class={`hand ${laid.strip ? 'stacks' : 'lined'} ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, '--step': `${laid.step}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
