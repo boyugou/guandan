@@ -119,7 +119,7 @@ function Own({ playing }: { playing: boolean }) {
       </div>
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
-      <Group class="about" title={t('关于')}>
+      <Group title={t('关于')}>
         <Privacy controls={!session.value} />
         <Licenses />
       </Group>
