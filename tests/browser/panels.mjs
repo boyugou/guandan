@@ -132,8 +132,12 @@ async function look(width, height) {
     return [...out];
   });
   for (const w of under) faults.push(`${size} ${w}`);
-  // three moves may all have been passes on a round that has just begun
-  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  // three moves may all have been passes on a round that has just begun, and then it may be one's own turn: so one plays on
+  const nothing = () => page.evaluate((l) => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  for (const end = Date.now() + 30e3; await nothing(); await page.waitForTimeout(40)) {
+    if (Date.now() > end) throw new Error(`${size}: nothing can be looked back at`);
+    await act(page);
+  }
   await press('回看出牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');
