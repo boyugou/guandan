@@ -80,11 +80,11 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(!missed, `${missed} of ${ids.length} cards were not hit`);
   // one plays while the panel to talk is open, and a tap beside it takes no card out of the hand
   await page.mouse.click(...await on(ids[0]));
-  // the highest column as a whole, which rises the furthest
   // what goes with the first card may have come along
   let taken = await chosen();
   say(taken.includes(ids[0]), 'a tap does not choose the card');
-  const column = await page.$$eval('.hand .card', (all) => { const of = all.map((x) => ({ id: +x.dataset.id, x: new DOMMatrix(getComputedStyle(x).transform) })); const top = of.reduce((a, c) => (c.x.f < a.x.f ? c : a)); return of.filter((c) => Math.abs(c.x.e - top.x.e) < 2).map((c) => c.id); });
+  // the highest column as a whole, which rises the furthest: all of its rank, as five and more stand in two stacks
+  const column = await page.$$eval('.hand .card', (all) => { const of = all.map((x) => ({ id: +x.dataset.id, x: new DOMMatrix(getComputedStyle(x).transform) })); const top = of.reduce((a, c) => (c.x.f < a.x.f ? c : a)); return of.filter((c) => c.id >> 3 === top.id >> 3).map((c) => c.id); });
   // a tap may bring others along, or take back what it brought: as often as it takes
   for (let i = 0; i < 12; i++) {
     const open = column.filter((id) => !taken.includes(id));
