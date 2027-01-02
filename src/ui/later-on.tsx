@@ -4,11 +4,14 @@
 import { signal } from '@preact/signals';
 import { h, type ComponentChildren, type ComponentProps, type ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { Phase } from '../engine/engine';
 import { renewed } from '../fresh';
 import { t } from '../lang';
 import { opened } from '../practice/opened';
 import { Button, Sheet } from './kit';
-import { dressing, hooks, sheet } from './state';
+import type { Ended, Saved } from '../table/table';
+import { refuse } from './lending';
+import { dressing, elsewhere, hooks, sheet } from './state';
 
 type More = typeof import('./more');
 const more = signal<More | null>(null);
@@ -17,7 +20,12 @@ let coming: Promise<void> | null = null;
 
 /** Quietly: whoever does not wait for it is not told that it did not come. */
 export const fetchMore = () => (coming ??= import('./more').then(
-  (m) => void ((failed.value = false), (more.value = m)),
+  (m) => {
+    failed.value = false;
+    more.value = m;
+    // from now on it is the one of src/practice/session.ts
+    for (const [table, saved] of ended.splice(0)) hooks.write!(table, saved);
+  },
   (e) => {
     console.warn(e);
     coming = null;
@@ -38,9 +46,15 @@ export function fetchSoon() {
   );
   setTimeout(go, 600);
 }
-// a round that is over before this has come is written down as well
-const later: typeof hooks.write = (table, saved) => void fetchMore().then(() => hooks.write !== later && hooks.write!(table, saved), () => {});
-hooks.write = later;
+// A round that is over before this has come is kept as it ended, and written down then: the table goes on meanwhile.
+const ended: [Ended, Saved][] = [];
+hooks.write = (table, saved) => {
+  const look = table.game!.look(0);
+  if (look.phase < Phase.RoundOver) return;
+  const sitters = table.sitters();
+  ended.push([{ game: { look: () => look }, sitters: () => sitters }, saved]);
+  void fetchMore().catch(() => {});
+};
 
 function Wait() {
   useEffect(() => void want(), []);
@@ -59,6 +73,8 @@ export const Settings = part('Settings', () => <Empty title={t('设置')} onClos
 export const PracticeSheet = part('PracticeSheet', () => <Empty title={t('练牌')} onClose={() => (opened.value = false)} />);
 export const OnlineNotice = part('OnlineNotice', ({ decide }) => <Empty title={t('网上联机')} onClose={() => decide(false)} />);
 export const Wardrobe = part('Wardrobe', () => <Empty title={t('更换形象')} onClose={() => (dressing.value = false)} />);
+export const Offered = part('Offered', () => <Empty title={t('正在接管房间')} onClose={refuse} />);
+export const Elsewhere = part('Elsewhere', () => <Empty title={t('邀请好友')} onClose={() => (elsewhere.value = null)} />);
 export const PracticeLayer = part('PracticeLayer');
 export const PracticeTools = part('PracticeTools');
 export const Trying = part('Trying');

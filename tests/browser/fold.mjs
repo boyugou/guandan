@@ -1,6 +1,6 @@
 // A phone that folds: it is opened and closed in the middle of a round, at both tables. Nothing is lost, the picture fits
 // the page again, and the cards are where a finger looks for them: node tests/browser/fold.mjs [address]
-import { act, browser, done, errors, open, start } from './player.mjs';
+import { act, browser, done, drawn, errors, open, start } from './player.mjs';
 import { fingers } from './fingers.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -31,7 +31,7 @@ for (const flat of [true, false]) {
     const where = `${flat ? 'plain' : 'real'} ${width}x${height}`;
     const must = (ok, what) => ok || errors.push(`${where}: ${what}`);
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(1200);
+    await drawn(page, 1200);
     const cards = await hand();
     must(await held() === before && await mine(), 'the cards or the turn have changed');
     const seen = await page.evaluate(() => {
@@ -45,7 +45,7 @@ for (const flat of [true, false]) {
     // one card follows the finger, and goes back
     const card = cards.at(-1);
     await tap(card.p);
-    await page.waitForTimeout(450);
+    await drawn(page, 450);
     const chosen = () => page.$$eval('.hand .card.chosen', (all) => all.map((x) => +x.dataset.id));
     must((await chosen()).includes(card.id), 'a touch does not reach the card');
     if (shots) await page.screenshot({ path: `${shots}/fold-${where.replace(' ', '-')}.png` });

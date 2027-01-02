@@ -90,7 +90,8 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
     return () => (clearTimeout(timer), removeEventListener('pointerdown', tap));
   }, []);
   const on = !!shown.value;
-  // measured first: then the cards know where they fly to
+  // measured first: then the cards know where they fly to. What is written beside the disc comes with the first picture after
+  // the window has changed, and that may take a while: so it is measured again whenever the disc has come to another place
   useEffect(() => {
     if (!on) return;
     const measure = () => {
@@ -100,10 +101,10 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
       edge.value = r.edge;
     };
     measure();
-    // the disc may still have been on its way to its place
+    // what is written may still have been on its way to its place
     const timer = setTimeout(measure, 900);
     return () => clearTimeout(timer);
-  }, [on, size.value.w, size.value.h, scene]);
+  }, [on, size.value.w, size.value.h, scene, at?.discs.play.join()]);
   useEffect(() => {
     if (!on || !told?.bomb) return;
     const { move, level, seat } = told.bomb;

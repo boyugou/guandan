@@ -34,7 +34,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
   function treeOf(g) {
     let t = trees.get(g);
     if (t) return t;
-    const at = g.getAttribute('position'), ix = g.index, n = (ix ? ix.count : at.count), v = new V(), T = new Float32Array(n * 3);
+    const at = g.getAttribute('position'), ix = g.index, n = (ix ? g.userData.far ?? ix.count : at.count) /* the coarser lists behind it are the same thing once more */, v = new V(), T = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) v.fromBufferAttribute(at, ix ? ix.getX(i) : i).toArray(T, i * 3);
     trees.set(g, (t = plant(T)));
     return t;
@@ -176,7 +176,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
       else if (o === s.mats.group) [of, part] = ['mat', 'mat'];
       else if (o === s.world.group) [of, part] = ['place', 'place'];
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, shape); out.push(solid(o, shape.premultiply(o.matrixWorld), `seed`, 'seed', s.world.seeds[i].now)); } }
-      else if (o.isMesh && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
+      else if (o.isMesh && o.material.colorWrite !== false && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
         const p = part === 'egg' ? o.userData.part ?? 'shell' : part === 'place' ? o.name || o.parent.name : part;
         out.push(solid(o, o.matrixWorld, part === 'place' ? p : of, p));
       }
@@ -252,6 +252,8 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     const t = a.of + ' ' + b.of;
     if (/table/.test(t)) return !(a.card || b.card);
     if (/\bmat\b/.test(t)) return true;
+    // the water on the market's table is no more than its surface, and what lies there lies in it
+    if (/seed/.test(t) && /\bwet\b/.test(t)) return true;
     // an egg and the cards in the picture of the next: cards that lie are looked at by lie.mjs
     if (a.card && b.card && !a.card.flight && !b.card.flight && Math.abs(new V(0, 0, 1).applyQuaternion(a.card.now.turn).dot(new V(0, 0, 1).applyQuaternion(b.card.now.turn))) > 0.995) return true;
     return !a.card && !b.card && !egg(a) && !egg(b) && !/disc|seed|pawn/.test(t);
@@ -301,6 +303,16 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     return out;
   }
 
+  /** What a loose seed goes through, seen or not. Some things are open below, so to be inside of them says nothing by itself. */
+  function seeds() {
+    const things = all(), out = [];
+    for (const a of things) if (a.part === 'seed') for (const b of things) if (b.part !== 'seed' && touch(a.box, b.box) && !apart(a, b) && lines(a, b).length) {
+      const depth = Math.max(0.01, sunk(corners(a, b.box), b.card ? { ...b, box: [1, 1, 1, -1, -1, -1] } : b), sunk(b.card ? b.grid : corners(b, a.box), a));
+      out.push({ name: label(b), depth, at: [(a.box[0] + a.box[3]) / 2, a.box[1], (a.box[2] + a.box[5]) / 2].map((x) => x.toFixed(1)).join(' ') });
+    }
+    return out;
+  }
+
   // ---- how long, and what was worst ----
   let found = new Map(), pictures = 0;
   const label = (o) => (o.card ? `${o.of} ${o.part}` : egg(o) ? `${o.of}.${o.part}` : o.of);
@@ -320,7 +332,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     return c.toDataURL('image/jpeg', 0.85);
   }
   window.solid = {
-    stage: s, cuts, all,
+    stage: s, cuts, all, seeds,
     step() { s.stir(1), s.frame((ms += 1000 / 60)); },
     look() {
       pictures++;

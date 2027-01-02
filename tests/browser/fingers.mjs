@@ -2,7 +2,7 @@
 // matches that stand at a certain point, made by the engine.
 import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
-import { open } from './player.mjs';
+import { drawn, open } from './player.mjs';
 
 export async function fingers(page, name = '') {
   const sheet = await page.context().newCDPSession(page).catch(() => null);
@@ -21,10 +21,10 @@ export async function fingers(page, name = '') {
       return { id, x: turned ? p[1] : p[0], y: turned ? innerWidth - p[0] : p[1], p };
     }).sort((a, b) => a.x - b.x || a.y - b.y);
   });
-  /** When they lie still. Without a graphics chip that takes longer. */
+  /** When they lie still from one picture to a later one. Without a graphics chip that takes longer. */
   const hand = async () => {
     for (let was = await look(), n = 0; ; n++) {
-      await page.waitForTimeout(150);
+      await drawn(page, 150);
       const now = await look();
       if (n > 40 || now.every((c, i) => c.id === was[i]?.id && Math.hypot(c.x - was[i].x, c.y - was[i].y) < 1)) return now;
       was = now;

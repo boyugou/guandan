@@ -5,19 +5,20 @@ import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, learn, learnt, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
 import { before, renewed } from '../fresh';
-import { keep, loses, shutIn, withFriends, type Kept as Match } from './kept';
+import { keep, loses, moved, withFriends, type Kept as Match } from './kept';
 import { Missed, rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, markIn, nameAt } from '../net/seal';
-import { roomIn, WebRoom, WebWay } from '../net/web';
+import { dealtAt, roomIn, WebRoom, WebWay } from '../net/web';
+import type { Loan } from '../table/handover';
 import { GUEST, HOST, ME, type Level, type Settings } from '../table/protocol';
 import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
 import { anew, chosen, SETTINGS } from '../table/settings';
-import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
+import { cleanName, NAMES, PACE, Table, type Ended, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
@@ -72,7 +73,7 @@ export interface Prefs extends Habits {
   /** A small counter of the pictures a second. */
   fps: boolean;
 }
-export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
+export interface Setup { settings: Settings; /** of the robots, by seats: four, or six once six have played */ levels: Level[] }
 
 export const get = <T,>(key: string): T | null => {
   try {
@@ -140,7 +141,8 @@ effect(() => put('setup', { ...setup.value, of: OF }));
 export const pace = { ...PACE };
 effect(() => {
   const { tempo } = prefs.value;
-  Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo });
+  // nobody can choose less than 0.45: that is for tests, which have no time to think
+  Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo, hold: PACE.hold * (tempo < 0.4 ? tempo : 1) });
 });
 
 /** Who this device is, for every table: with it a player finds their seat again. */
@@ -151,6 +153,7 @@ const key = (() => {
   put('key', made);
   return made;
 })();
+export { key as myKey, leaveOff };
 export const me = (): Me => ({ key, name: cleanName(prefs.value.name) || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
 export function wear({ face, look }: Dressed) {
@@ -216,11 +219,11 @@ export const callRobots = () => void robots.call();
 /** At home, at a table of one's own, or at somebody else's. */
 export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay; /** not the match, but something beside it: src/practice */ practice?: Practice }
 /** Told when a round played here is over: src/practice/session.ts writes it down. */
-export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
+export const hooks: { write?: (table: Ended, saved: Saved) => void; /** in the room of a link: src/ui/handover.tsx */ entered?: (s: Session, mark: string) => void; /** whoever this room belongs to deals in it again */ back?: (b: Borrowed) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'lang' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'removed' | 'lines' | 'report' | 'safety' | 'end' | 'seats' | 'picture' | null>(null);
+export const sheet = signal<'settings' | 'lang' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'give' | 'removed' | 'lines' | 'report' | 'safety' | 'end' | 'seats' | 'picture' | null>(null);
 export type Side = 'match' | 'own' | 'room';
 /** Which side of the settings is open. In a match it is found again where it was left. */
 export const side = signal<Side>('own');
@@ -247,7 +250,7 @@ export function store(table: Table, s: Saved | null) {
   if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
   const friends = shared.has(table);
   const same = holder === table;
-  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: get('room') }) }, same);
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: borrowed.peek() ? null : session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
   holder = s ? table : same ? null : holder;
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -315,7 +318,9 @@ const tab = {
   },
 };
 const hash = signal(location.hash);
-addEventListener('hashchange', () => (hash.value = location.hash));
+/** Links that were given up while this page sat behind them, and what they are now: the history still has the old ones. */
+export const relinked = new Map<string, string>();
+addEventListener('hashchange', () => (hash.value = relinked.get(location.hash) ?? location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
 export const decline = () => {
@@ -324,9 +329,37 @@ export const decline = () => {
   history.replaceState(null, '', location.pathname + location.search);
   hash.value = '';
 };
-/** `again`: the room that was open before, for which friends have the link. */
-function newWeb(again: boolean, direct: boolean) {
-  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k), direct);
+/** A friend's room in which this page deals for now. Nothing of it is kept once it is closed. */
+export interface Borrowed extends Loan { room: Kept; /** when this page was seen to deal in it */ at: number }
+/** ms for which the key of a friend's room is kept without a page that deals in it: as long as it takes to load a page anew. */
+const LOAN = 30 * 60_000;
+export const borrowed = signal<Borrowed | null>(get<Borrowed>('borrowed'));
+if (borrowed.peek() && !(Date.now() - borrowed.peek()!.at < LOAN)) put('borrowed', (borrowed.value = null));
+export const borrow = (b: Borrowed) => put('borrowed', (borrowed.value = b));
+/** The room is the friend's alone again. */
+function giveBack() {
+  const b = borrowed.peek();
+  if (!b) return;
+  keepOut([], b.room.x);
+  put('borrowed', (borrowed.value = null));
+}
+// a page that has slept for half a day does not go on in a room of somebody else
+setInterval(() => {
+  const b = borrowed.peek(), s = session.peek();
+  if (!b || !s?.door) return;
+  if (Date.now() - b.at > 24 * LOAN) closeRoom();
+  else borrow({ ...b, at: Date.now() });
+}, 60_000);
+/** One's own room is with a friend: the word by which their page knows that it is over. `back`: it is over, and they may not have heard it yet. */
+export interface Lent { mark: string; name: string; word: string; back?: boolean }
+export const lent = () => get<Lent>('lent');
+/** The key under which this page opens a room. */
+export const roomKey = () => borrowed.peek()?.room ?? get<Kept>('room');
+/** The room of this device: friends keep its link, and find it behind that link on every evening. `fresh`: with another link. */
+function newWeb(direct: boolean, fresh = false) {
+  const b = fresh ? null : borrowed.peek(), l = fresh ? null : lent();
+  const loan = b ? { seal: b.seal, onback: () => hooks.back?.(b) } : l?.back ? { word: l.word } : {};
+  const web = new WebRoom(page(), fresh ? null : roomKey(), (k) => b || put('room', k), direct, loan);
   tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
   return web;
 }
@@ -337,7 +370,7 @@ export async function openWeb() {
   if (!door || door.web.value) return;
   const way = await askOnline();
   if (!way || door !== session.peek()?.door || door.web.peek()) return;
-  await door.also((door.web.value = newWeb(false, way === 'direct')));
+  await door.also((door.web.value = newWeb(way === 'direct')));
 }
 // the page is about to be loaded anew for a new version: resume() goes on from here
 before.leaving = () => {
@@ -359,7 +392,7 @@ function resume() {
   // without an answer the link is only looked at, as by anybody who opens it
   if (was === webRoom()) return online.peek() ? void join() : tab.set(null);
   const friends = was === 'deals' || was === 'seats';
-  if (friends ? window.guandanLan || !get('room') || webRoom() : was !== 'alone' && was !== 'own') return tab.set(null);
+  if (friends ? window.guandanLan || !roomKey() || webRoom() : was !== 'alone' && was !== 'own') return tab.set(null);
   // the page of before may still be about to go; but one that was copied has its original beside it
   void claim(1500).then((may) => {
     if (may && !session.peek()) return takeUp(was as Doing);
@@ -383,7 +416,7 @@ function takeUp(was: Doing) {
     if (table) sitDown(table);
     else seat();
   }
-  if (get('room')) void roomOpens(true);
+  if (roomKey()) void roomOpens(true);
 }
 
 // ---- one page deals ----
@@ -433,24 +466,29 @@ export const invited = () => !!webRoom() || !window.guandanLan && location.proto
  * with its room, and who was sent away stays away from that room whichever match goes on there.
  */
 type Shut = { room: string; out: Gone[] };
-const thisRoom = () => (window.guandanLan ? 'lan' : get<Kept>('room')?.x ?? '');
+const thisRoom = () => (window.guandanLan ? 'lan' : roomKey()?.x ?? '');
 const keepOut = (out: Gone[], room = thisRoom()) => put('out', [...(out.length ? [{ room, out }] : []), ...(get<Shut[]>('out') ?? []).filter((x) => x.room !== room)].slice(0, 4));
+/** Whoever has muted the host goes on not hearing them as long as the link is the same. */
+const named = (table: Table, again: boolean) => {
+  const was = get<{ room: string; badge: string }>('host');
+  return table.invite(again, was?.room === thisRoom() ? was.badge : undefined);
+};
 const shutOut = () => get<Shut[]>('out')?.find((x) => x.room === thisRoom())?.out ?? [];
 
 /** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
 export const queue = signal<string[]>([]);
+/** Tables that came from another device. */
+const adopted = new WeakSet<Table>();
 function sitDown(table: Table, door: Door | null = null) {
   queue.value = [];
   table.onout = () => still() && keepOut(table.removed());
   table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
-    if (!still()) return;
+    // the rules that somebody else chose are not one's own for the next time
+    if (!still() || adopted.has(table)) return;
     const s = table.saved();
-    // how many play is kept as it was in the last room: without one there are always four
-    const people = session.peek()?.door ? s.settings.rules.people : setup.peek().settings.rules.people;
-    const next = anew(s.settings);
-    setup.value = { settings: { ...next, rules: { ...next.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
+    setup.value = { settings: anew(s.settings), levels: [...s.chairs.map((c) => c.robot), ...setup.peek().levels.slice(s.chairs.length)] };
   };
   table.onsave = (s) => {
     if (!still()) return;
@@ -496,14 +534,10 @@ export function beginning(go: () => void) {
   instead.value = { go, lost };
 }
 
-/** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
-export const SIX_ALONE: boolean = false;
-/** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
 export const sitAlone = (begin: boolean) => deal(() => seat(begin));
-function seat(begin = false, room = false) {
+function seat(begin = false) {
   callRobots();
-  const { settings } = setup.value;
-  const table = new Table(engine, robots, room || SIX_ALONE ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
+  const table = new Table(engine, robots, setup.value.settings, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
@@ -523,10 +557,11 @@ function sitAgain(m = saved.value) {
   // whoever held the table then holds it now, and friends come back by the link that they have
   holder = table;
   if (friends) shared.add(table);
-  // another room may have been open since
-  if (friends && m.room !== undefined) put('room', m.room);
   sitDown(table);
-  if (!window.guandanLan && friends && get('room')) void roomOpens(true);
+  // a match of an earlier version has a link of its own, and its friends wait there
+  if (!window.guandanLan && friends && m.room) giveBack(), put('room', m.room);
+  // a room that the host has closed stays closed until they open it
+  if (!window.guandanLan && friends && m.room !== null && get('room')) void roomOpens(true);
 }
 
 /** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
@@ -550,27 +585,62 @@ async function roomOpens(again: boolean) {
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {
-    seat(false, true);
+    seat();
     s = session.value!;
   }
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
   opening.value = s.table;
   roomFailed.value = false;
-  // a new room on the local network has the name of the one before
-  if (again) s.table.shutOut(shutOut());
-  else if (window.guandanLan) keepOut([]);
-  s.table.invite(again);
-  const lan = window.guandanLan ?? newWeb(again, way === 'direct');
+  if (!again) giveBack();
+  if (way && !borrowed.peek() && !(await isBack(s.table))) return void (opening.value === s.table && (opening.value = null));
+  // whoever was removed stays out as long as the room has this link, also after it was closed
+  s.table.shutOut(shutOut());
+  // before the door is open: friends may be waiting behind the link
+  const badge = named(s.table, again);
+  const lan = window.guandanLan ?? newWeb(way === 'direct');
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   if (opening.value === s.table) opening.value = null;
   if (!door) return;
+  // a new room has its key only now
+  if (!borrowed.peek()) put('host', { room: thisRoom(), badge });
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
-  const { people } = setup.value.settings.rules;
   session.value = { ...s, door };
-  if (again) return;
-  s.table.size(people);
-  if (lan instanceof WebRoom) s.table.anew();
+  if (!again && lan instanceof WebRoom) s.table.anew();
+}
+/** The friend to whom one's own room was lent, and who still deals in it. */
+export const elsewhere = signal<Lent | null>(null);
+/** Whether one may deal under one's own link: if it was lent, nobody may be there any more. */
+async function isBack(table: Table): Promise<boolean> {
+  const l = lent();
+  if (!l || l.back) return true;
+  const there = await dealtAt(l.mark);
+  if (opening.peek() !== table || session.peek()?.table !== table) return false;
+  if (there === 'no') put('lent', { ...l, back: true });
+  else if (there === 'yes') elsewhere.value = l;
+  else roomFailed.value = true;
+  return there === 'no';
+}
+/** Into one's own room, as a guest of the friend who has it. */
+export function goThere(mark: string) {
+  elsewhere.value = null;
+  leave();
+  enter(mark);
+}
+/** A room with another link, and the friend keeps the old one. */
+export function openAnother() {
+  elsewhere.value = null;
+  const was = get<Kept>('room');
+  [saved.value, other.value] = moved([saved.peek(), other.peek()], was, null);
+  keepOut([], was?.x);
+  put('room', null);
+  put('lent', null);
+  void openRoom();
+}
+function enter(mark: string) {
+  history.replaceState(null, '', `${location.pathname}${location.search}#r=${mark}`);
+  hash.value = location.hash;
+  void join();
 }
 export function closeRoom() {
   permission.peek()?.(false);
@@ -579,20 +649,42 @@ export function closeRoom() {
   s.table!.closeDoor();
   s.door.close();
   queue.value = [];
-  // nobody comes back by the old link, nor by going on with the match that was played there
-  [saved.value, other.value] = shutIn([saved.peek(), other.peek()], get('room'));
-  keepOut([]);
-  put('room', null);
+  // the link stays for the next time; going on with the match alone does not open the room
+  if (borrowed.peek()) giveBack();
+  else [saved.value, other.value] = moved([saved.peek(), other.peek()], get('room'), null);
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
   session.value = { ...s, door: null };
-  s.table!.size(4);
+}
+
+/** At the seats: another link for this room. The old one leads nowhere from now on; who is here goes along. */
+export async function renewLink() {
+  const s = session.peek(), old = s?.door?.web.peek(), was = get<Kept>('room');
+  if (!s?.table || !old || s.table.game || opening.peek() || borrowed.peek()) return;
+  opening.value = s.table;
+  const web = newWeb(old.allowDirect, true);
+  try {
+    await s.door!.also(web);
+  } finally { opening.value = null; }
+  if (session.peek()?.door !== s.door) return web.close();
+  s.door!.web.value = web;
+  [saved.value, other.value] = moved([saved.peek(), other.peek()], was, get('room'));
+  put('lent', null);
+  // whoever was removed is known by the old link only
+  keepOut([], was?.x);
+  s.table.shutOut(shutOut());
+  put('host', { room: thisRoom(), badge: named(s.table, false) });
+  s.door!.leadTo(old, s.door!.linkOf(web));
+  s.table.anew();
 }
 
 interface Own { room: Kept; match: Match | null }
 /** What is kept here of the room behind a link, if it is one's own: whoever opened it must not sit down in it a second time. */
 export async function ownRoom(mark: string): Promise<Own | null> {
-  const all = [...matches().map((match) => ({ room: match.room as Kept | null | undefined, match })), { room: get<Kept>('room'), match: null }];
+  const l = lent();
+  // a friend deals there
+  if (l?.mark === mark && !l.back) return null;
+  const all = [...matches().map((match) => ({ room: match.room as Kept | null | undefined, match })), { room: roomKey(), match: null }];
   for (const { room, match } of all) if (room && (await markIn(room)) === mark) return { room, match };
   return null;
 }
@@ -601,7 +693,7 @@ export function backToRoom({ room, match }: Own) {
   decline();
   void deal(() => {
     if (match) return sitAgain(match);
-    put('room', room);
+    if (!borrowed.peek()) put('room', room);
     takeUp('seats');
   });
 }
@@ -611,16 +703,84 @@ export async function join() {
   if (mark) {
     const by = await askOnline();
     if (!by || webRoom() !== mark || session.peek()) return;
-    const who = { ...me(), name: cleanName(prefs.value.name) || GUEST };
+    const who = { ...me(), name: cleanName(prefs.value.name) || GUEST, ...(!window.guandanLan && { takes: true as const }) };
     tab.set(mark);
     const way = new WebWay(mark, by === 'direct');
     way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    session.value = { link: far(way, who), table: null, door: null, way };
+    const link = far(way, who);
+    link.onmoved = (to) => {
+      const now = `#r=${to}`;
+      for (const [k, v] of relinked) if (v === location.hash) relinked.set(k, now);
+      relinked.set(location.hash, now);
+      leave();
+      history.replaceState(history.state, '', location.pathname + location.search + now);
+      hash.value = now;
+      void join();
+    };
+    const s: Session = { link, table: null, door: null, way };
+    session.value = s;
+    hooks.entered?.(s, mark);
     return;
   }
   const ws = new URL('ws', location.href.split('#')[0]);
   ws.protocol = 'ws:';
   session.value = { link: far(ws.href, { ...me(), name: cleanName(prefs.value.name) || GUEST }), table: null, door: null };
+}
+
+// ---- the room goes to another device: handover.tsx ----
+
+/** Whether this page may deal. Asked before anything is promised. */
+export const canDealHere = () => claim();
+/**
+ * Nothing is dealt here any more, and nobody is told: whoever sits at this table finds the other device under the same
+ * link, and so does this one. `keeps`: the match stays here too, without the room.
+ */
+export function giveAway(mark: string, keeps = false) {
+  const s = session.peek();
+  if (!s?.table) return;
+  const { table } = s;
+  store(table, keeps && table.game && table.game.look(0).phase !== Phase.MatchOver ? table.saved() : null);
+  // no match that is kept here leads back into that room
+  if (!borrowed.peek()) [saved.value, other.value] = moved([saved.peek(), other.peek()], get('room'), null);
+  table.onsave = table.onroom = table.onout = () => {};
+  table.onqueue = () => {};
+  put('seats', null);
+  table.halt();
+  s.door?.close();
+  s.link.close();
+  giveBack();
+  sheet.value = null;
+  queue.value = [];
+  instead.value = null;
+  tab.set(null);
+  session.value = null;
+  enter(mark);
+}
+/** Deals from here on what another device has dealt, or this one before it gave it away. `loan`: in a friend's room. `own`: what this device was called in it. */
+export async function adopt(s: Saved, room: Kept, out: Gone[], loan: Loan | null, own?: string) {
+  session.peek()?.link.close();
+  if (!(await claim())) return void ((session.value = null), (busy.value = true));
+  decline();
+  callRobots();
+  const table = Table.restore(s, engine, robots, pace);
+  if (!table) return void (session.value = null);
+  if (loan) borrow({ ...loan, room, at: Date.now() });
+  else {
+    const l = lent();
+    if (l) put('lent', { ...l, back: true });
+  }
+  if (own) {
+    if (loan) adopted.add(table);
+    table.taken(own);
+  }
+  keepOut(out);
+  if (!table.game) table.rise();
+  shared.add(table);
+  sheet.value = null;
+  sitDown(table);
+  // whoever has no name is called something else here
+  session.peek()!.link.meet(me());
+  await roomOpens(true);
 }
 
 /** Friends who would be left without a table. */
@@ -646,8 +806,10 @@ export function leave() {
     const { game } = s.table;
     const later = !!game && game.look(0).phase !== Phase.MatchOver;
     if (game) store(s.table, later ? s.table.saved() : null);
-    s.table.close(later);
+    // a friend's room closes with the page that borrowed it
+    s.table.close(later && !borrowed.peek());
     s.door?.close();
+    giveBack();
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   tab.set(null);

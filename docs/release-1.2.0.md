@@ -1,8 +1,21 @@
 # 掼蛋 1.2.0
 
-第一个支持六人桌的稳定版。四个人用两副牌，六个人用三副牌。
+六个人也能打了，一个人就能开六人桌。手牌更好认，设置更好找。
 
 [打开网页版](https://boyugou.github.io/guandan/play/?lang=zh) · [规则](https://boyugou.github.io/guandan/rules/) · [隐私说明](https://github.com/boyugou/guandan/blob/v1.2.0/PRIVACY.md)
+
+## 六人桌
+
+- **六人桌用三副牌**，每人 27 张，隔一个座位是队友。和好友打、自己打都可以，在开始前选「四人」或「六人」。
+- **人不够由机器人补位。** 机器人有入门、普通、高手三档，每个座位可以单独设置。
+- 提示、托管都能用。有人掉线时由机器人代打，回来以后接着打。
+
+## 看得更清楚
+
+- **花色更好认。** 手里和桌上的花色都放大了，叠着的牌也看得到点数和花色。
+- **按牌型排列时，每一组分开摆放并写出牌型**，配牌标明当什么用。
+- **设置重新整理过。** 自己的设置和房间的设置分开，声音、出牌、手牌、画面各有一栏，可以调整画质和帧率。所有文字都重新写过。
+- 小屏幕和折叠屏上，出过的牌、按钮和名字不再互相遮挡。
 
 ## 和好友打牌
 
@@ -20,12 +33,10 @@
 - **练牌。** 新增残局题。打完一副可以复盘，回到任何一手重新打，也可以看 AI 建议。
 - 和好友的牌局、自己的牌局各保存一场，互不影响。
 
-## 画面和操作
+## 新场景和新装扮
 
-- **手牌更好认。** 按牌型排列时，每一组分开摆放并写出牌型，配牌标明当什么用。
-- 小屏幕和折叠屏上，出过的牌、按钮和名字不再互相遮挡，每张牌都看得到花色。
-- 新场景「书桌」。扔出炸弹时，每个场景的反应都不一样。
-- 设置重新分成三页，可以调整画质和帧率。所有文字都重新写过。
+- **云海**：从打 2 的夜里开始，打到 A 时日出。**书桌**：窗外下着雨。现在一共有九个场景，扔出炸弹时，每个场景的反应都不一样。
+- **新年装扮**五套：舞狮、鱼灯、糖葫芦、金橘、年画娃娃。在「更换形象」里选。
 
 ## 修好的
 
@@ -33,6 +44,7 @@
 - 手机上的返回手势先关闭面板，离开牌局前会询问。
 - 手机横屏的六人房间里，点移出房间不会再误发牌（[#58](https://github.com/boyugou/guandan/issues/58)）。
 - 房主的网页在后台时，机器人和出牌时限照常进行。手机锁屏后牌局仍会暂停。
+- Android 应用不再自动放大文字。
 
 ## 下载
 
@@ -47,7 +59,7 @@
 
 ## 已知限制
 
-- 六人桌要六个人到齐才能开始，没有机器人补位。还没有用六台真实设备一起测试过。
+- 六人桌没有复盘和残局题，也还没有用六台真实设备一起测试过。
 - 联机使用公共服务器，有时会连不上。房主的手机锁屏或切换到其他应用时，牌局会暂停。
 - 语音需要设备之间直接连接，只能在浏览器里说话。应用里只能收听。
 - 移交房间只能在网页版之间进行，同一 Wi-Fi 的房间和应用开的房间不能移交。
@@ -55,7 +67,20 @@
 
 ## English
 
-The first stable release with a six-player table.
+Six can play now, with friends or with bots. Cards are easier to read, and settings are easier to find.
+
+**Six players**
+
+- **Three decks, 27 cards each.** Teammates take alternating seats. Choose four or six players before you start, with friends or alone.
+- **Bots fill the empty seats.** They have three levels, Beginner, Regular and Expert, and you can set each seat separately.
+- Hints and autoplay work too. A bot plays for anyone who loses the connection until they are back.
+
+**Easier to read**
+
+- **Larger suits** in the hand and on the table. Cards that overlap still show rank and suit.
+- **Hands sorted by combination** show each group apart with its name, and what a wild card stands for.
+- **Settings in order.** Your own settings and those of the room are apart, with sections for sound, playing, hand and picture. You can set picture quality and frame rate.
+- On small and folding screens, plays, buttons and names no longer cover each other.
 
 **With friends**
 
@@ -73,12 +98,10 @@ The first stable release with a six-player table.
 - **Practice** with endgames. After a round you can review it, go back to any play, try another one and see what the AI suggests.
 - The game keeps one match with friends and one of your own.
 
-**Table and controls**
+**New places and outfits**
 
-- Hands sorted by combination show each group apart with its name, and what a wild card stands for.
-- On small and folding screens, plays, buttons and names no longer cover each other, and every card shows its suit.
-- A new place, the Desk. Each place reacts to a bomb in its own way.
-- Settings in three parts, with picture quality and frame rate.
+- **Sea of clouds** begins at night at level 2, and the sun rises at the ace. The **Desk** has rain at the window. There are nine places now, and each reacts to a bomb in its own way.
+- Five **New Year outfits**.
 
 **Fixed**
 
@@ -86,10 +109,11 @@ The first stable release with a six-player table.
 - The back gesture closes panels first and asks before you leave a match.
 - Removing a guest in the six-player room no longer deals by mistake on a phone held sideways ([#58](https://github.com/boyugou/guandan/issues/58)).
 - Bots and turn timers keep going while the host's tab is in the background. A locked phone still pauses the match.
+- The Android app no longer enlarges text by itself.
 
 **Known limits**
 
-- A table of six needs six people. Bots do not fill its seats. It has not been tested on six physical devices together.
+- A table of six has no review and no endgames. It has not been tested on six physical devices together.
 - Online rooms use public servers and may fail to connect. The match pauses while the host's phone is locked or shows another app.
 - Voice needs a direct connection, and you can speak only in a browser. The apps can only listen.
 - A room can be handed over only between browsers, not from the apps or a local Wi-Fi room.

@@ -84,8 +84,11 @@ test('who was removed stays out of the seats, the queue, the next match and the 
   new Guest(table, 'p0', true);
   out();
   expect(table.removed()).toEqual(kept);
+  // closing does not let them in again: the next room has the same link
   table.closeDoor();
-  expect(kept).toHaveLength(1);
+  expect(table.removed()).toEqual(kept);
+  // the list that is given is the whole list
+  table.shutOut([]);
   expect(table.removed()).toEqual([]);
   table.close();
 });
@@ -93,6 +96,7 @@ test('who was removed stays out of the seats, the queue, the next match and the 
 test('a room with a new link begins without anybody removed', () => {
   const { table } = full(4);
   table.replace(2);
+  table.shutOut([]);
   table.anew();
   expect(new Guest(table, 'p1').scene.me).toBe(2);
   table.close();
@@ -110,13 +114,12 @@ test('among four, who comes next gets the seat that was freed and not that of an
   table.close();
 });
 
-test('among six an empty chair is offered too, and whoever comes at their turn has the whole clock', async () => {
+test('among six whoever takes over from a robot at its turn has the whole clock', async () => {
   const { table, all } = full(6, { ...at(6), clock: 15 });
   const turn = all.find((g) => g.scene.me === g.scene.look!.current)!;
   const who = turn === all[0] ? (turn.say({ do: 'play', turn: turn.scene.turn, move: table.game!.legal()[0] }), all.find((g) => g.scene.me === g.scene.look!.current)!) : turn;
   const seat = who.scene.me as Seat;
   who.say({ do: 'bye' });
-  const then = all[0].scene.turn;
   const now = vi.spyOn(Date, 'now');
   const t = Date.now();
   try {
@@ -128,8 +131,6 @@ test('among six an empty chair is offered too, and whoever comes at their turn h
   } finally {
     now.mockRestore();
   }
-  await new Promise((r) => setTimeout(r, 30));
-  expect(all[0].scene.turn).toBe(then);
   table.close();
 });
 

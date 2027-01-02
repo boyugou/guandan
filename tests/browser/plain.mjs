@@ -218,7 +218,7 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
   await start(page);
   for (let i = 0; i < 6000 && !(await page.$('.verdict')); i++) if (!(await act(page, { next: false }))) await page.waitForTimeout(30);
   await page.waitForTimeout(2500);
-  const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['打完了，他们赢了', '加赛由头游决定胜负，已打满 12 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
+  const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['打完了，他们赢了', '加赛由头游决定胜负，已打满 12 副', true], ['打完了，我们赢了', '级数高的队获胜，已打满 1 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
   for (const [width, height] of [[568, 320], [844, 390], [932, 430], [390, 844], [320, 568], [820, 1180], [768, 1024], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024], [1440, 900], [669, 390], [669, 470], [678, 380], [678, 466], [951, 580], [951, 669], [669, 951]]) {
     await page.setViewportSize({ width, height });
     for (const [title, gain, over] of LONG) {
@@ -243,6 +243,13 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
         for (const e of document.querySelectorAll('.verdict footer .button, .tools [aria-label="菜单"]')) {
           const r = e.getBoundingClientRect();
           if (!e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(`${e.textContent || e.ariaLabel} cannot be pressed`);
+        }
+        // a comma stands beside the character before it, and not at the beginning of the next line; the page may be turned
+        const { firstChild: text } = document.querySelector('.verdict .gain');
+        const middle = (i) => { const r = document.createRange(); r.setStart(text, i); r.setEnd(text, i + 1); const q = r.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, Math.max(q.width, q.height)]; };
+        for (const { index: i } of text.data.matchAll(/[，。]/g)) {
+          const [[x, y, size], [u, v]] = [middle(i - 1), middle(i)];
+          if (Math.hypot(x - u, y - v) > size * 1.2) out.push('a line begins with a comma');
         }
         return [...new Set(out)];
       });

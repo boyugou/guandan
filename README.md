@@ -48,11 +48,11 @@
 
 ### 六人桌
 
-点「好友对战」，在左上角选「六人」，再把链接发给好友。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 六位玩家到齐才能开始。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
+和好友打或自己打都可以：点「好友对战」或「人机对战」，在左上角选「六人」。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 空座位由机器人补上，有入门、普通、高手三档。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
 
 ### 联机时
 
-请房主保持网页打开，只把邀请链接发给同桌的人。座位坐满以后，再来的好友可以观看，有空座位时自动入座。点错了牌，对手都同意就能收回。网上邀请用的是公共测试服务，有时会连不上。打四人桌时，大家连着同一个可信的 Wi-Fi，用 Mac 版开房，断了外网也能扫码打。[联机原理](docs/online.md) · [隐私说明](PRIVACY.md)
+请房主保持网页打开，只把邀请链接发给同桌的人。座位坐满以后，再来的好友可以观看，有空座位时自动入座。点错了牌，对手都同意就能收回。网上邀请用的是公共测试服务，有时会连不上。大家连着同一个可信的 Wi-Fi，用 Mac 版开房，断了外网也能扫码打。[联机原理](docs/online.md) · [隐私说明](PRIVACY.md)
 
 ## 下载
 
@@ -65,17 +65,18 @@
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-网页版和应用有八个场景：院子、灯下、团圆、湖边、车上、围炉、夜市和书桌。单文件只有前四个。在「设置」里更换。
+网页版和应用有九个场景：院子、灯下、团圆、湖边、车上、围炉、夜市、书桌和云海。云海从打 2 的夜里一直打到打 A 的日出。单文件只有前四个。在「设置」里更换。
 
 <p align="center">
-  <img src="src/assets/places/thumb-yard.webp" width="24%" alt="院子">
-  <img src="src/assets/places/thumb-lamp.webp" width="24%" alt="灯下">
-  <img src="src/assets/places/thumb-feast.webp" width="24%" alt="团圆">
-  <img src="src/assets/places/thumb-lake.webp" width="24%" alt="湖边"><br>
-  <img src="src/assets/places/thumb-train.webp" width="24%" alt="车上">
-  <img src="src/assets/places/thumb-stove.webp" width="24%" alt="围炉">
-  <img src="src/assets/places/thumb-market.webp" width="24%" alt="夜市">
-  <img src="src/assets/places/thumb-desk.webp" width="24%" alt="书桌">
+  <img src="src/assets/places/thumb-yard.webp" width="19%" alt="院子">
+  <img src="src/assets/places/thumb-lamp.webp" width="19%" alt="灯下">
+  <img src="src/assets/places/thumb-feast.webp" width="19%" alt="团圆">
+  <img src="src/assets/places/thumb-lake.webp" width="19%" alt="湖边">
+  <img src="src/assets/places/thumb-train.webp" width="19%" alt="车上"><br>
+  <img src="src/assets/places/thumb-stove.webp" width="19%" alt="围炉">
+  <img src="src/assets/places/thumb-market.webp" width="19%" alt="夜市">
+  <img src="src/assets/places/thumb-desk.webp" width="19%" alt="书桌">
+  <img src="src/assets/places/thumb-summit.webp" width="19%" alt="云海">
 </p>
 
 [发布说明和 SHA-256 校验值](https://github.com/boyugou/guandan/releases/latest) · [跟随网页版更新的单文件和校验值](https://boyugou.github.io/guandan/#take)
@@ -83,7 +84,7 @@
 ## 实现
 
 - **理牌**　点「理牌」旁边的「排列」，可以选择按点数、牌型或花色排列。「按牌型」里的「炸弹不拆」会保留炸弹。按住一张牌可以拖到其他位置。[理牌代码](src/ui/arrange.ts)
-- **机器人**　入门和新手按写好的规则出牌。普通及以上使用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈训练的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
+- **机器人**　入门和新手按写好的规则出牌。普通及以上使用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈训练的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。六人桌只有三档，高手用同一个网络，另外两档按写好的规则出牌。[各档差在哪](docs/ai.md)
 - **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。在设置里把「牌桌样式」改为「简洁」，可以换成平面牌桌。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
 
 ### 在本机运行

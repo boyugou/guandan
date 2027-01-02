@@ -71,14 +71,14 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="eggs">
-<div class="say"><h2>人数不够，机器人补位</h2><p>四人桌的空座位由机器人补上。机器人有七档水平，每个座位可以单独设置。入门和新手按简单的规则出牌，普通及以上使用开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 通过自我对弈训练的模型。机器人看不到其他人的手牌。</p></div>
+<div class="say"><h2>人数不够，机器人补位</h2><p>空座位由机器人补上，每个座位的水平可以单独设置：四人桌有七档，六人桌有三档。较低的档次按写好的规则出牌，较高的档次使用开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 通过自我对弈训练的模型。机器人看不到其他人的手牌。</p></div>
 <ul>${EGGS.map(([name, kind], i) => `<li><img src="./eggs/${i}.webp" width="256" height="256" alt="" loading="lazy"><b class="d">${name}</b><small>${kind}</small></li>`).join('')}</ul>
 </section>
 
 <section class="scene room">
 <div class="screen">${picture('room', '房间：你和两位好友坐在桌边，旁边是邀请好友的二维码', [2532, 1170], '(min-width: 1240px) 1160px, 100vw')}</div>
 <div class="say"><h2>和好友<br>联机对战</h2>
-<ol><li>房主打开网页版，点「好友对战」，在左上角选「四人」或「六人」。</li><li>把链接发给好友，或让好友扫码。好友用浏览器就能加入。房主需要保持网页打开。</li><li>四人桌的空座位由机器人补上。六人桌用三副牌，要六位玩家到齐才能开始，队友隔一个座位坐。</li></ol>
+<ol><li>房主打开网页版，点「好友对战」，在左上角选「四人」或「六人」。</li><li>把链接发给好友，或让好友扫码。好友用浏览器就能加入。房主需要保持网页打开。</li><li>空座位由机器人补上。六人桌用三副牌，队友隔一个座位坐。</li></ol>
 <p>牌局由房主的设备运行。设备之间无法直接连接时，由公共服务器转发加密的牌局消息。</p></div>
 </section>
 
@@ -110,7 +110,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <section class="take" id="take"><h2>下载和安装</h2>
 <div class="list">
 <div><h3>添加到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等全部内容下载完（大约 ${game}），没有网络也能玩。第一次从主屏幕打开时需要联网。</p></div>
-<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景。网页版和应用有八个。</p>${links.html ? `<p><a href="${links.html}">下载 HTML 发布版</a></p>` : ''}<p><a href="./guandan.html" download="guandan.html">网站同步版，${single}</a> · <a href="./guandan.html.sha256" download>SHA-256</a></p></div>
+<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景。网页版和应用有九个。</p>${links.html ? `<p><a href="${links.html}">下载 HTML 发布版</a></p>` : ''}<p><a href="./guandan.html" download="guandan.html">网站同步版，${single}</a> · <a href="./guandan.html.sha256" download>SHA-256</a></p></div>
 ${links.mac || links.appstore ? `<div><h3>Mac</h3><p>支持 Apple 芯片和 Intel 芯片，需 macOS 13.3 或更新版本。同一 Wi-Fi 下，没有外网也能开房间。</p><p>${[links.mac && `<a href="${links.mac}">下载已公证的 DMG</a>`, links.appstore && `<a href="${links.appstore}">App Store</a>`].filter(Boolean).join('　')}</p></div>` : ''}
 ${links.windows ? `<div><h3>Windows</h3><p>适用于 Windows 10 和 11 的 64 位电脑（x64）。完整解压后打开 Guandan.exe。需要 WebView2 和 .NET Framework 4.8，程序未签名。</p><p><a href="${links.windows}">下载 Windows ZIP</a></p></div>` : ''}
 ${links.android ? `<div><h3>Android</h3><p>适用于 Android 8.0 或更新版本的手机和平板。请保持系统 WebView 为最新版本。</p><p><a href="${links.android}">下载已签名的 APK</a></p></div>` : ''}

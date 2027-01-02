@@ -48,11 +48,11 @@ At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or 
 
 ### Six-player table
 
-Tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** The cards are dealt once all six people are here. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
+Play with friends or alone: tap **FRIENDS** or **VS ROBOTS**, then choose **6 players** at the top left. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** Bots take the empty seats. They have three levels: Beginner, Regular and Expert. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
 
 ### Staying connected
 
-Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
+Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 
@@ -65,17 +65,18 @@ The [web game](https://boyugou.github.io/guandan/play/?lang=en) works offline on
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed for Android 8.0 or later. Keep Android System WebView up to date. |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the entire ZIP and run `Guandan.exe`. The app is unsigned and needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
 
-The web game and the apps have eight places to play: Courtyard, Lamplight, Reunion, Lakeside, Train, Snowy evening, Night market and Desk. The single file has the first four. Change the place in the settings.
+The web game and the apps have nine places to play: Courtyard, Lamplight, Reunion, Lakeside, Train, Snowy evening, Night market, Desk and Sea of clouds, where it is night at level 2 and the sun rises at the ace. The single file has the first four. Change the place in the settings.
 
 <p align="center">
-  <img src="src/assets/places/thumb-yard.webp" width="24%" alt="Courtyard">
-  <img src="src/assets/places/thumb-lamp.webp" width="24%" alt="Lamplight">
-  <img src="src/assets/places/thumb-feast.webp" width="24%" alt="Reunion">
-  <img src="src/assets/places/thumb-lake.webp" width="24%" alt="Lakeside"><br>
-  <img src="src/assets/places/thumb-train.webp" width="24%" alt="Train">
-  <img src="src/assets/places/thumb-stove.webp" width="24%" alt="Snowy evening">
-  <img src="src/assets/places/thumb-market.webp" width="24%" alt="Night market">
-  <img src="src/assets/places/thumb-desk.webp" width="24%" alt="Desk">
+  <img src="src/assets/places/thumb-yard.webp" width="19%" alt="Courtyard">
+  <img src="src/assets/places/thumb-lamp.webp" width="19%" alt="Lamplight">
+  <img src="src/assets/places/thumb-feast.webp" width="19%" alt="Reunion">
+  <img src="src/assets/places/thumb-lake.webp" width="19%" alt="Lakeside">
+  <img src="src/assets/places/thumb-train.webp" width="19%" alt="Train"><br>
+  <img src="src/assets/places/thumb-stove.webp" width="19%" alt="Snowy evening">
+  <img src="src/assets/places/thumb-market.webp" width="19%" alt="Night market">
+  <img src="src/assets/places/thumb-desk.webp" width="19%" alt="Desk">
+  <img src="src/assets/places/thumb-summit.webp" width="19%" alt="Sea of clouds">
 </p>
 
 [Release notes and SHA-256 checksums](https://github.com/boyugou/guandan/releases/latest) · [Single file built from the latest web game and its checksum](https://boyugou.github.io/guandan/en/#take)

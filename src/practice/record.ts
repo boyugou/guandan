@@ -2,7 +2,7 @@
 
 import { Phase, type Engine, type Kind, type Look, type Move, type Seat } from '../engine/engine';
 import type { Level, Settings } from '../table/protocol';
-import { bytes, type Played, type Table } from '../table/table';
+import { bytes, type Ended, type Played, type Table } from '../table/table';
 
 /** What came of a deal: for the team of a seat, in levels, lost ones below zero. */
 export interface Outcome { seat: Seat; order: Seat[]; gain: number; /** From which play on it was played again, 0: from the deal. */ from: number; at: number }
@@ -39,7 +39,7 @@ export function outcome(look: Look, seat: Seat, from = 0): Outcome | null {
 }
 
 /** The round of a table at which one person sits with robots. null if more do, or it was not written down from the deal on. */
-export function roundOf(table: Table, saved = table.saved()): Round | null {
+export function roundOf(table: Ended, saved = (table as Table).saved()): Round | null {
   const look = table.game!.look(0);
   const seat = saved.chairs.findIndex((c) => c.person) as Seat;
   if (!saved.round?.moves.length || saved.chairs.filter((c) => c.person).length !== 1) return null;

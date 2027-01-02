@@ -124,6 +124,8 @@ interface Exports {
   gd_close(id: number): void;
   gd_save(id: number): number;
   gd_save_blind(id: number, seed: number): number;
+  gd_save_open(id: number): number;
+  gd_reseed(id: number, low: number, high: number): void;
   gd_look(id: number, seat: number): number;
   gd_next(id: number): void;
   gd_ahead(level0: number, level1: number, fails0: number, fails1: number, banker: number, round: number): number;
@@ -235,11 +237,15 @@ export class Game {
     return !!this.x.gd_change(this.id);
   }
   save(): Uint8Array { return this.e._bytes(this.x.gd_save(this.id)); }
-  /** What the one to move knows, and nothing more: the hands of the others are dealt anew. Empty with six people. */
+  /** For another device that is to deal on: between two rounds, when all hands lie open, and without what the next deals come from. null during a round. */
+  saveOpen(): Uint8Array | null { const b = this.e._bytes(this.x.gd_save_open(this.id)); return b.length ? b : null; }
+  /** The next deals come from this seed. */
+  reseed(seed: ArrayLike<number>) { this.x.gd_reseed(this.id, seed[0], seed[1]); }
+  /** What the one to move knows, and nothing more: the hands of the others are dealt anew. */
   blind(seed: number): Uint8Array { return this.e._bytes(this.x.gd_save_blind(this.id, seed)); }
-  /** With six people it is always the simplest move. */
+  /** With six people 1 and 2, 3 to 5, 6 and 7 are the same. */
   think(level: number, budget: number, seed: number): Move { return this.e._json(this.x.gd_think(this.id, level, budget, seed)); }
-  /** Good moves for the one to move, the best first. None with six people. */
+  /** Good moves for the one to move, the best first. */
   hint(seed: number): Move[] { return this.e._json(this.x.gd_hint(this.id, seed)); }
   /** What the one to move could have done better than `m`, as far as they could know. `budget` in ms, 0: only at a glance. */
   judge(m: Move, enough: number, budget: number, seed: number): Judgement {
