@@ -160,10 +160,10 @@ export function Settings() {
       {playing && !common && (
         <>
         <Group class="menu">
-          {s!.table && canHost() && <Go onClick={invite}>{s!.door ? t('房间开着，请人来') : t('请朋友进来')}</Go>}
+          {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('有人走了，让朋友顶上')}>{t('换人')}</Go>}
+          {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('发给朋友，来了先排队，有空位就坐')}>{t('房间链接')}</Go> : <Go onClick={invite}>{t('请朋友进来')}</Go>)}
           {company.value && <Go onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Go>}
           {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Go>}
-          {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')}>{t('换人')}</Go>}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Go onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Go>}
           {s!.table && <Go onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Go>

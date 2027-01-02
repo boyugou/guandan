@@ -1,3 +1,4 @@
 .sheet.replace p { margin: 0 0 calc(14px * var(--u)); line-height: 1.55; }
 .replace .body > .button { width: 100%; } .replace .body > .button + .button { margin-top: calc(9px * var(--u)); }
 .replace .whom .egg { flex: none; width: calc(38px * var(--u)); height: calc(38px * var(--u)); } .replace .whom .label { overflow: hidden; text-overflow: ellipsis; } .replace .whom small { color: var(--soft); white-space: nowrap; }
+.replace .hint { margin-top: calc(14px * var(--u)) !important; text-align: center; }

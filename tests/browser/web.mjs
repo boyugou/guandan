@@ -1830,7 +1830,7 @@ const T = {
   },
   /** The host gives the seat of somebody who is still there to another friend: to who waits at the door, and to who comes later. */
   async replace() {
-    for (const n of [6, 4]) {
+    for (const n of (process.env.PEOPLE ?? '6,4').split(',').map(Number)) {
       const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
       const r = await room({ view, flat: process.env.REAL !== '1', ...(n === 6 && { init: SIX }) });
       for (const x of ['小丁', '老魏', '阿梅', '大刘', '小周'].slice(0, n - 1)) await r.join(x);
@@ -1843,6 +1843,12 @@ const T = {
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+        if (name === '老魏') {
+          await pause(600);
+          await shot(r.host, file('menu'));
+          const rows = await r.host.page.evaluate(() => [...document.querySelectorAll('.menu .go .label')].map((x) => x.firstChild.textContent));
+          say(rows[0] === '换人' && rows[1] === '房间链接', `${n}: in the menu one finds 换人 and right below the link of the room`);
+        }
         await press(r.host, '换人', '.go');
         await r.host.page.waitForSelector('.sheet.replace .whom');
         await pause(400);

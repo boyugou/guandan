@@ -541,6 +541,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await press(page, '挑对手');
   await page.waitForSelector('.real .seat .sitter');
   await page.waitForTimeout(2500);
+  // one's own egg is touched in the picture, its button is for a screen reader
   const high = await page.evaluate(() => [...document.querySelectorAll('.real .seat button:not(.self-egg)')].map((e) => {
     const r = e.getBoundingClientRect();
     const hit = (y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
