@@ -17,6 +17,7 @@ import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
 import { Minds } from './minds';
+import { press } from './pack';
 import { HOP, Path } from './path';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
@@ -78,6 +79,8 @@ export interface Touches {
   flick(id: number): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
+  /** Of the cards that the finger goes over: those that it chooses. */
+  means(ids: number[]): number[];
   hold(id: DiscId): boolean;
   /** A finger rests on a card: which ones it takes up. */
   lift(id: number): number[];
@@ -104,6 +107,13 @@ const LEFT = { after: 45, every: 1 / 10 };
 
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
+
+/** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
+const PRIZE = { high: 0.21, lean: 0.85 };
+/** The system has taken the graphics chip away. */
+export class Lost extends Error {
+  override name = 'Lost';
+}
 
 export class Stage {
   readonly canvas = document.createElement('canvas');
@@ -148,6 +158,7 @@ export class Stage {
   private columns: Column[] = [];
   private chosen: ReadonlySet<number> = new Set();
   private swept = new Set<number>();
+  private meant = new Set<number>();
   /** The card under the finger, the pointer or the keys. */
   over: number | null = null;
   private menu: { cell: number; card: Card }[] = [];
@@ -168,9 +179,12 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // from the beginning: a phone may take the chip away while everything is still on its way
+    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
+    press(this.renderer);
     this.canvas.className = 'world';
     this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
-    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '挑', false), talk: new Disc('talk', '聊', false) };
+    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
@@ -180,17 +194,32 @@ export class Stage {
       if (next === now) return;
       now = next;
       for (const d of Object.values(this.discs)) d.say(d.word);
-      void faces(this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
+      void faces(this.renderer, this.sheet(), lang.peek(), jokers.peek()).then((made) => (now === next && !this.gone.signal.aborted ? this.deck.print(made) : made.dispose()), () => {});
     });
     this.gone.signal.addEventListener('abort', follow);
   }
 
-  /** `looks` are those that will be seen first. */
+  /** The event that tells it comes later than what fails because of it. */
+  private get lost() {
+    return this.renderer.getContext().isContextLost();
+  }
+  /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
   static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', '出过帮理组聊');
     const s = new Stage();
+    try {
+      await s.fill(host, place, looks);
+      if (!s.lost) return s;
+    } catch (e) {
+      if (!s.lost) throw (s.close(), e);
+    }
+    s.close();
+    throw new Lost();
+  }
+  private async fill(host: HTMLElement, place: string, looks: string[]) {
+    const s = this;
     Object.assign(s.canvas, { stage: s });
-    const [picture, workshop] = await Promise.all([faces(s.sheet(), lang.peek(), jokers.peek()), Workshop.open(looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
+    const [picture, workshop] = await Promise.all([faces(s.renderer, s.sheet(), lang.peek(), jokers.peek()), Workshop.open(s.renderer, looks), s.world.enter(place, s.scene).catch(async () => (await renewed()) || s.world.enter('yard', s.scene))]);
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
@@ -217,7 +246,6 @@ export class Stage {
       await s.renderer.compileAsync(o, s.camera, s.scene);
     };
     s.next();
-    return s;
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
@@ -244,7 +272,13 @@ export class Stage {
 
   /** `tell` hears how much of it has arrived. Fails where it cannot be had, and then one stays where one was. */
   async enter(place: string, tell?: (share: number) => void) {
-    await this.world.enter(place, this.scene, tell);
+    try {
+      await this.world.enter(place, this.scene, tell);
+    } catch (e) {
+      // the stage that takes the place of this one goes there
+      if (this.lost) return new Promise<never>(() => {});
+      throw e;
+    }
     this.cast = -1;
     this.stir();
   }
@@ -416,6 +450,16 @@ export class Stage {
     this.awake = Math.max(this.awake, this.clock + seconds);
     if (this.sleep) this.next();
   }
+  private away = false;
+  /** Nobody sees it yet: nothing is drawn. */
+  hold(on: boolean) {
+    this.away = on;
+    this.canvas.hidden = on;
+    cancelAnimationFrame(this.asked);
+    clearTimeout(this.sleep);
+    this.last = performance.now();
+    if (!on) this.next();
+  }
   private asked = 0;
   private sleep: ReturnType<typeof setTimeout> | undefined;
   /**
@@ -423,6 +467,7 @@ export class Stage {
    * the screen at its highest rate: so one sleeps until shortly before.
    */
   private next(wait = 0) {
+    if (this.away) return;
     clearTimeout(this.sleep);
     cancelAnimationFrame(this.asked);
     this.sleep = undefined;
@@ -478,6 +523,7 @@ export class Stage {
     this.look(false, dt);
     this.layHand();
     this.rites.step(dt);
+    this.layPrize();
     this.deck.step(dt);
     this.minds.step(dt, this.rites.gaze, this.still);
     this.eggs.forEach((e, i) => {
@@ -647,7 +693,7 @@ export class Stage {
         const i = c_ ? c_.ids.indexOf(id) : -1;
         const chosen = stacked ? (raised ? lift : 0.4) : raised && c.whole ? fullLift : lift;
         const hover = stacked ? 0.18 : 0.5;
-        const up = y + (on ? chosen : this.over === id || this.swept.has(id) ? hover : 0);
+        const up = y + (on ? chosen : this.over === id || this.meant.has(id) ? hover : 0);
         if (card && i >= 0) {
           // under the finger, before all the others
           const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
@@ -734,9 +780,11 @@ export class Stage {
     // above the ends of the fan, where it hangs lower
     const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, ways, talk } = this.discs;
-    const put = (d: Disc, x: number, y: number, size: number) => {
-      const press = d.step(dt, size * this.leant);
-      d.mesh.position.set(x * this.leant, y * this.leant, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
+    // `near`: as large in the picture, but at a part of the distance
+    const put = (d: Disc, x: number, y: number, size: number, near = 1) => {
+      const k = this.leant * near;
+      const press = d.step(dt, size * k);
+      d.mesh.position.set(x * k, y * k, -far * near - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
       d.mesh.quaternion.copy(this.camera.quaternion).multiply(turn(X, -0.3)).multiply(turn(Y, x > 0 ? -0.16 : 0.16));
       const p = d.mesh.position.clone().project(this.camera);
       Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
@@ -744,10 +792,15 @@ export class Stage {
     if (this.view === 'room' || this.over_) {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
-      const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
+      // its rim is half a radius from the edge as it is; what is left beside it is for the biggest bomb
+      const x = this.over_ ? s * (edgeR + EDGE / px - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
       // On a tall page, allow one radius perpendicular to the lower plane of the view.
       const lift = size * Math.max(1.25, Math.hypot(1, high / far));
-      put(play, x + this.shift * 2 * wide, -high + (this.margins.bottom + EDGE) / px + lift, size);
+      const y = -high + (this.margins.bottom + EDGE) / px + lift;
+      // where its lower edge would still lie in the table, it comes nearer
+      const low = new THREE.Vector3(x, y - size * 1.15, -far).applyMatrix4(this.base.matrixWorld).y;
+      const eye = this.base.position.y;
+      put(play, x + this.shift * 2 * wide, y, size, Math.min(1, (eye - 1.5) / (eye - low)));
       for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
       return;
     }
@@ -958,6 +1011,7 @@ export class Stage {
     for (const c of [...this.pile, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
     this.pile = [];
     this.rites.clear();
+    this.boast(null);
     this.orphans = [];
     this.spots.clear();
     this.fans.clear();
@@ -1169,6 +1223,65 @@ export class Stage {
   }
   private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
   private final = false;
+  /** The biggest bomb of the match, where there is room for it between the title and the disc. */
+  private prize: Card[] = [];
+  /** Its left and right end as parts of the width, and its middle as a part of the height; null where there is none. */
+  room: [number, number, number] | null = null;
+  /** Its upper edge in px, and the middle of that. */
+  private above: [number, number] | null = null;
+  /** Whoever played it throws it once more; null takes it away. */
+  boast(m: Move | null, level = 0, at = 0) {
+    for (const c of this.prize) c.fade = 0.25;
+    this.prize = [];
+    this.above = null;
+    if (!m || !this.final) return;
+    this.stir(2);
+    const from = this.eggs[at].root.position;
+    this.prize = spread(m, level).map((t, n) => {
+      const c = this.deck.add(t === level * 4 + 1 ? CELL.wild + level : t, pose(from.x, 4, from.z + 2, turn(X, -0.4), 0.5));
+      if (!this.still) c.fly(c.now, { seconds: 0.46, wait: 0.12 + n * 0.035, arc: 6, hard: true, landed: n === m.cards.length - 1 ? () => this.boasted() : undefined });
+      return c;
+    });
+    this.layPrize();
+    if (this.still) for (const c of this.prize) Object.assign(c.now, copyPose(c.goal));
+    else this.eggs[at].hop(1.1);
+  }
+  private boasted() {
+    if (!this.room) return;
+    const { x, z } = this.prize[this.prize.length >> 1].goal.at;
+    this.burst.at(x, z, 1, 'gold');
+    this.flare = 0.2;
+    this.thump(0.8, 0);
+  }
+  /** It stays at the same place of the picture, whatever shape that has. */
+  private layPrize() {
+    const n = this.prize.length;
+    this.above = null;
+    if (!n) return;
+    if (!this.room) {
+      for (const c of this.prize) c.goal.size = c.now.size = 0.001;
+      return;
+    }
+    const [from, to, low] = this.room;
+    const eye = this.base.position;
+    const ray = new THREE.Vector3(from + to - 1, 1 - low * 2, 0.5).unproject(this.base).sub(eye).normalize();
+    const at = (high: number) => eye.clone().addScaledVector(ray, (high - eye.y) / ray.y);
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(this.base.quaternion);
+    const far = this.frame_(at(1.5).sub(eye).dot(ahead));
+    const wide = far.wide * 2 * (to - from);
+    const size = Math.min((far.high * 2 * PRIZE.high) / H, wide / (W * (1 + (n - 1) * 0.5)));
+    const step = W * size * 0.5;
+    const rise = 0.25 + (H / 2) * size * Math.sin(PRIZE.lean);
+    const mid = at(rise);
+    this.prize.forEach((c, i) => {
+      const d = i - (n - 1) / 2;
+      c.goal.at.set(mid.x + d * step, rise + i * 0.03, mid.z + d * d * 0.03);
+      c.goal.turn.copy(turn(Y, -d * 0.03)).multiply(turn(X, PRIZE.lean - Math.PI / 2));
+      c.goal.size = size;
+    });
+    const tops = [0, n >> 1, n - 1].map((i) => new THREE.Vector3(0, H / 2, 0).applyQuaternion(this.prize[i].goal.turn).multiplyScalar(size).add(this.prize[i].goal.at).project(this.base));
+    this.above = [Math.round(((from + to) / 2) * this.size.w), Math.round(((1 - Math.max(...tops.map((v) => v.y))) / 2) * this.size.h)];
+  }
   /** Somebody has no cards any more. */
   private out(at: number, fresh: boolean) {
     if (fresh || this.still) return;
@@ -1328,7 +1441,6 @@ export class Stage {
   onlost: () => void = () => {};
   private listen() {
     const o = { signal: this.gone.signal };
-    this.canvas.addEventListener('webglcontextlost', () => this.onlost(), o);
     // Two thumbs are two gestures: one on a disc, one on the cards.
     let begin: { pointer: number; x: number; y: number; t: number; id: number; way: '' | 'along' | 'up'; on: boolean } | null = null;
     let disc: { pointer: number; d: Disc } | null = null;
@@ -1394,6 +1506,7 @@ export class Stage {
         const id = this.cardAt(x, y) ?? this.cardAt(x, Math.max(y, begin.y));
         this.swept.add(begin.id);
         if (id !== null) this.swept.add(id);
+        this.meant = new Set(begin.on ? this.touches.means?.([...this.swept]) ?? this.swept : this.swept);
       }
     }, o);
     const up = (e: PointerEvent) => {
@@ -1410,6 +1523,7 @@ export class Stage {
       begin = null;
       const swept = [...this.swept];
       this.swept.clear();
+      this.meant.clear();
       clearTimeout(rest);
       const c = this.carried;
       this.carried = null;
@@ -1443,7 +1557,9 @@ export class Stage {
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
-    const at = { eggs, spots, top, raisedTop, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    // left of what the partner plays, and beyond what the one at the left plays
+    const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
+    const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1464,12 +1580,16 @@ export class Stage {
 const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
 
 export interface Places {
+  /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
+  free: [number, number];
   eggs: { head: [number, number]; side: [number, number]; foot: [number, number] }[];
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */
   raisedTop: number;
+  /** The middle of the upper edge of the biggest bomb, at the end of a match. */
+  prize: [number, number] | null;
   discs: Record<DiscId, [number, number, number]>;
 }
 export type { Look };

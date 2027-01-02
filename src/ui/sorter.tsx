@@ -9,7 +9,7 @@ import { cardOf, type Column, type Gap, type Habits, type Shape, type Way } from
 import { canUndo, columns, habit, otherwise, sorting, undo } from './hand';
 import { Button, Choice, Icon, IconButton } from './kit';
 import { engine, prefer, prefs } from './state';
-import { unit } from './stage';
+import { insets, unit } from './stage';
 import './sorter.css';
 
 const NAMES = each(() => ({ rank: t('按点数'), type: t('按牌型'), suit: t('按花色') }));
@@ -93,10 +93,18 @@ export function HandChoices() {
   );
 }
 
-/** Lies above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile; where there is no room for that, above the hand at `hand`. */
-export function Sorter({ buttons, hand, level }: { buttons: number; hand: number; level: number }) {
-  // A tall stack on the other side of the table can reach above the Play button.
-  const top = Math.round(buttons >= 166 * Math.max(1, unit()) ? Math.min(buttons, hand) : hand);
+/**
+ * Where there is room for it, at the left: no further right than `free[0]` and with its lower edge at `free[1]`, so that it
+ * covers none of the plays. Else above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile, and
+ * on a phone above the hand at `hand`.
+ */
+export function Sorter({ free: [right, low], buttons, hand, level }: { free: [number, number]; buttons: number; hand: number; level: number }) {
+  const room = right - insets.value / 2 - 12 * unit() - 8;
+  // two habits to a row, or one where that is too narrow and there is the height for it
+  const score = 62 * unit();
+  const wide = room >= 396 || (room >= 366 && low < 300 + score);
+  const beside = room >= 276 && low >= (wide ? 200 : 300) + score;
+  const top = Math.round(beside ? low : buttons >= 166 * Math.max(1, unit()) ? buttons : hand);
   const p = prefs.value;
   const body = useRef<HTMLDivElement>(null);
   const more = useSignal(false);
@@ -114,7 +122,7 @@ export function Sorter({ buttons, hand, level }: { buttons: number; hand: number
   // the next time one sits down it is closed
   useEffect(() => () => void (sorting.value = false), []);
   return (
-    <section class={`sorter ${top < 262 * Math.max(1, unit()) ? 'low' : ''}`} role="dialog" aria-label={t('理牌')} style={{ bottom: `calc(100% - ${top}px)`, maxHeight: `calc(${top - 4}px - var(--top))` }}>
+    <section class={`sorter ${beside ? (wide ? 'beside low' : 'beside') : top < 262 * Math.max(1, unit()) ? 'low' : ''}`} role="dialog" aria-label={t('理牌')} style={{ bottom: `calc(100% - ${top}px)`, maxHeight: `calc(${top - 4}px - var(--top))`, ...(beside && { '--w': `${Math.min(room, wide ? 500 : 380)}px`, '--u': Math.min(room / (wide ? 430 : 340), 1.15) }) }}>
       <header>
         <div class="options ways-to" role="radiogroup" aria-label={t('理牌')}>
           {ways().map(([way, name]) => <button type="button" role="radio" aria-checked={p.arrange === way} class={p.arrange === way ? 'on' : ''} onClick={() => habit({ arrange: way })}>{name}</button>)}

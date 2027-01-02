@@ -251,7 +251,127 @@ function market(model: THREE.Object3D, scale: number): Life {
   return follow(model, -20, 0.42);
 }
 
-const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { train, stove, market };
+/** Leaves that come down from the tree, one here and one there. */
+function falling(count: number): THREE.Points {
+  const kind = new Float32Array(count * 3).map(() => Math.random());
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(kind, 3));
+  const px = { value: 1000 };
+  const points = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: { time, px },
+    vertexShader: /* glsl */ `uniform float time, px; varying vec3 k; varying vec2 turn; varying float a; void main() {
+      k = position;
+      float z = mix(-44., -140., k.z), t = time * (.055 + .03 * k.y) + k.x * 7., n = floor(t), f = fract(t);
+      float at = fract(sin(n * 12.9898 + k.y * 78.233) * 43758.5453);
+      // it swings from side to side on its way, and is not there all the time
+      vec3 p = vec3((at * 1.5 - .95) * (62. - z * .62) + f * 26. + 6. * sin(f * 21. + k.x * 9.), 0., z);
+      p.y = mix(72., -75., f) - 2.5 * abs(cos(f * 21. + k.x * 9.));
+      float s = f * 17. + k.y * 20.;
+      turn = vec2(cos(s), sin(s));
+      a = step(.35, fract(at * 7.7));
+      vec4 e = viewMatrix * vec4(p, 1.);
+      gl_Position = projectionMatrix * e;
+      gl_PointSize = a * 4.4 * projectionMatrix[1][1] * px / -e.z; }`,
+    fragmentShader: /* glsl */ `varying vec3 k; varying vec2 turn; varying float a; void main() {
+      vec2 p = (gl_PointCoord - .5) * 2.; p = vec2(p.x * turn.x + p.y * turn.y, p.y * turn.x - p.x * turn.y);
+      float wide = .22 + .28 * abs(turn.y * turn.x * 2.), blur = .16 + .3 * k.z;
+      float d = length(vec2(p.x * .95, p.y / wide * .8 + p.x * p.x * .4));
+      vec3 c = mix(vec3(.62, .25, .03), vec3(1.05, .66, .12), fract(k.x * 5.7 + .3 * turn.x));
+      gl_FragColor = vec4(c, smoothstep(1., 1. - blur * 2., d) * .95);${END}}`,
+    transparent: true, depthWrite: false,
+  }));
+  points.frustumCulled = false;
+  const size = new THREE.Vector2();
+  points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
+  return points;
+}
+
+/** Hens with their chicks, and sparrows: all in one draw call. Each stays near its place and has its own time. */
+function flock({ map, light }: Layer): THREE.Mesh {
+  // where, in cm on the picture behind; how large; 0 a hen, 1 a chick, 2 a sparrow; whose time it goes by, and how late
+  const all: [number, number, number, number, number, number][] = [
+    [-62, -73, 15, 0, 1, 0], [-54, -75, 6.5, 1, 1, 0.9], [-69, -77, 6.5, 1, 1, 1.6], [-46, -78, 6.5, 1, 1, 2.2], [-60, -80, 6.8, 1, 1, 2.9],
+    [98, -73, 14.5, 0, 5, 0], [135, -70, 13.5, 0, 9, 0], [22, -70, 13, 0, 12, 0],
+    [59, -31.6, 6, 2, 3, 0], [84.5, -32, 6, 2, 4, 0], [133, -31.5, 6, 2, 8, 0], [-16, -70, 6.5, 2, 7, 0], [-9, -72, 6.5, 2, 6, 0], [-22, -73, 6.5, 2, 14, 0],
+  ];
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b.slice(0, 3))), 3));
+  g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b.slice(3))), 3));
+  g.instanceCount = all.length;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { time, map: { value: map }, light: { value: light } },
+    vertexShader: /* glsl */ `attribute vec3 spot, kind; uniform float time; varying vec2 v, c; varying float on;
+      float h(float n) { return fract(sin(n * 91.7) * 43758.5453); }
+      void main() {
+        float small = step(.5, kind.x), air = step(1.5, kind.x);
+        float t = time / mix(6.5, 3.4, air) + kind.y * 3.7 - kind.z * .05, n = floor(t), f = fract(t);
+        float range = mix(17., 3.2, air), a = h(n + kind.y) - .5, b = h(n + 1. + kind.y) - .5;
+        float pace = mix(.55, .07, air), go = clamp(f / pace, 0., 1.);
+        float walks = step(f, pace) * step(.12, abs(b - a));
+        float x = spot.x + range * 2. * mix(a, b, go * go * (3. - 2. * go));
+        float beat = floor(time * mix(1.5, 2.3, small) + kind.y * 5. + kind.z * 7.);
+        float picks = step(.46, h(beat + kind.y + kind.z));
+        float stepping = mod(floor(time * mix(3.6, 7., small) + kind.z), 2.);
+        float cell = small < .5 ? mix(mix(3., 2., picks), stepping, walks) : air < .5 ? picks * (1. - walks) : 2. + picks * (1. - walks);
+        float left = a > b ? 1. : 0.;
+        vec2 p = position.xy;
+        v = p;
+        c = vec2((cell + mix(1. - p.x, p.x, left) * .98 + .01) / 4., (.99 - p.y * .98 + small) * .5);
+        on = 1. - air;
+        float hop = air * walks * 9. * go * (1. - go) + (1. - air) * walks * small * .7 * abs(sin(time * 15. + kind.z * 9.));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(x + (p.x - .5) * spot.z, spot.y + (p.y - .03) * spot.z + hop, 0., 1.);
+      }`,
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float light; varying vec2 v, c; varying float on;
+      void main() {
+        vec4 b = texture2D(map, c);
+        float shade = on * .42 * smoothstep(1., .2, length((v - vec2(.56, .05)) * vec2(2.3, 15.)));
+        float a = b.a + shade * (1. - b.a);
+        gl_FragColor = vec4(mix(vec3(.05, .03, .02), b.rgb * light, b.a / max(a, .001)), a);${END}}`,
+    transparent: true, depthWrite: false,
+  }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** The picture behind a place, in which the wind moves what `mask` says in red, and the shade of leaves plays on what it says in green. */
+function breeze(sky: THREE.Mesh, mask: THREE.Texture, scale: number, sway: number) {
+  const old = sky.material as THREE.MeshBasicMaterial;
+  for (const t of [mask, old.map!]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  sky.material = new THREE.ShaderMaterial({
+    uniforms: { time, map: { value: old.map }, mask: { value: mask }, light: { value: old.color.r * scale }, sway: { value: sway } },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform sampler2D map, mask; uniform float time, light, sway; varying vec2 v; ${NOISE}
+      void main() {
+        vec2 m = texture2D(mask, v).rg;
+        vec2 p = v * vec2(2.5, 1.);
+        float gust = .45 + .9 * noise(vec2(p.x * 1.3 - time * .35, 2.));
+        vec2 by = vec2(sin(time * 1.15 + p.x * 9. + p.y * 5.) + .5 * sin(time * 2.7 + p.x * 31.), .45 * sin(time * 1.7 + p.x * 17.));
+        vec3 c = texture2D(map, v + m.r * sway * gust * by * vec2(.4, 1.)).rgb * light;
+        vec2 q = p * 13. + vec2(time * .05, 0.) + .35 * gust * vec2(sin(time * .9 + p.y * 6.), cos(time * .7 + p.x * 4.));
+        float leaf = smoothstep(.34, .66, noise(q) * .65 + .35 * noise(q * 2.3 + 7.));
+        // what hangs in the light turns in it, what stands has shade going over it
+        c *= 1. - m.g * (1. - leaf) * mix(.27, .2, m.r);
+        gl_FragColor = vec4(c, 1.);${END}}`,
+  });
+  old.dispose();
+}
+
+/** A farmhouse in autumn: the cloth on the line, the tree, hens, sparrows, smoke from the kitchen. */
+function yard(model: THREE.Object3D, scale: number): Life {
+  const { mask, flock: birds } = layers(model, scale);
+  const sky = model.getObjectByName('sky') as THREE.Mesh;
+  breeze(sky, mask.map, scale, 0.0085);
+  const smoke = steam([24, 18, 1], 34, 52, 0.34, 0xe9e2da), them = flock(birds);
+  them.position.z = -149;
+  them.renderOrder = 1;
+  sky.add(smoke, them);
+  model.add(falling(16));
+  return follow(model, -49, 0.5);
+}
+
+const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, train, stove, market };
 /** Gives a place what moves in it. */
 export function enliven(place: string, model: THREE.Object3D, scale: number): Life | null {
   leaves.uDrift.value.set(0, 0, 0);

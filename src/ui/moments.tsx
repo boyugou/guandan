@@ -1,0 +1,106 @@
+// The best moments of a match, once it is over: the biggest bomb lies on the table again, and under the title it is told
+// when the winners went ahead and who was first most often. It comes by itself after the cheering, or at once by a tap.
+
+import { useSignal } from '@preact/signals';
+import { useEffect, useMemo } from 'preact/hooks';
+import { t } from '../lang';
+import type { Places, Stage } from '../scene/stage';
+import type { Scene } from '../table/protocol';
+import { best } from '../table/story';
+import { prefs } from './state';
+import { stage as size } from './stage';
+import { around, nameOf, team } from './words';
+
+/** Seconds until the cheering, or the silence, has had its time. */
+const AFTER = { won: 3.5, lost: 2.2 };
+
+/** Narrower than this, in px, one cannot see what it is, and it is left out. */
+const LEAST = 78;
+/**
+ * Where the bomb has room, as parts of the picture: from, to, and how low; and how low its caption may hang. Beside the
+ * title that depends on the language, the window and on who is waited for. It never lies on what is written.
+ */
+function room(): { at: [number, number, number] | null; over: number } {
+  const { w, h, turned } = size.value;
+  // a page that is not much wider than high has the most room between the eggs and the title
+  if (w / h < 1.2) return { at: [0.26, 0.74, 0.735], over: 1 };
+  const all = document.querySelector('#stage')!.getBoundingClientRect();
+  // as the stage has it: on a phone held upright the page lies on its side
+  const seen = (q: string, box = false) => [...document.querySelectorAll(q)].flatMap((e) => {
+    const r = document.createRange();
+    // what is written, where the box around it may be wider; a label has a second line that only its box knows
+    r.selectNodeContents(e);
+    const { left, right, top, bottom, width } = (box ? e : r).getBoundingClientRect();
+    return !width ? [] : turned ? [{ from: (top - all.top) / all.height, to: (bottom - all.top) / all.height, top: (all.right - right) / all.width, low: (all.right - left) / all.width }]
+      : [{ from: (left - all.left) / all.width, to: (right - all.left) / all.width, top: (top - all.top) / all.height, low: (bottom - all.top) / all.height }];
+  });
+  const [title] = seen('.finale h2');
+  if (!title) return { at: null, over: 1 };
+  const words = [title, ...seen('.finale .gain')];
+  const others = seen('.over-disc span, .finale-wait', true);
+  // for the left hand the title is on the right
+  const left = prefs.peek().lefty;
+  const [a, b] = left ? [Math.max(0.2, ...others.map((x) => x.to)), Math.min(...words.map((x) => x.from))] : [Math.max(...words.map((x) => x.to)), Math.min(0.8, ...others.map((x) => x.from))];
+  const [from, to] = [a + 0.02, b - 0.02];
+  if ((to - from) * w < LEAST) return { at: null, over: 1 };
+  const low = Math.max((title.top + title.low) / 2, 0.815);
+  // beside the title, where there is more room than it needs
+  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top };
+}
+
+/** What stands behind the number of rounds, and what stands over the bomb. */
+export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
+  const above = at?.prize;
+  // a caption with a long name gives way to the disc
+  const [x, , r] = at?.discs.play ?? [0, 0, 0];
+  const aside = !above ? '' : prefs.value.lefty ? `max(-50%, ${x + r + 6 - above[0]}px)` : `min(-50%, ${x - r - 6 - above[0]}px - 100%)`;
+  const look = scene.look!;
+  const winner = look.winner as 0 | 1;
+  const us = winner === team(look.me);
+  const told = useMemo(() => (scene.story && look.result!.over ? best(scene.story, winner) : null), [scene.story, winner]);
+  const shown = useSignal<'' | 'on' | 'hurried'>('');
+  const over = useSignal(1);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    if (!told) return;
+    const show = (how: 'on' | 'hurried') => {
+      if (!shown.peek()) shown.value = how;
+      else if (how === 'hurried') shown.value = how;
+    };
+    const tap = () => show('hurried');
+    const timer = setTimeout(() => show('on'), calm ? 0 : (us ? AFTER.won : AFTER.lost) * 1000);
+    addEventListener('pointerdown', tap);
+    return () => (clearTimeout(timer), removeEventListener('pointerdown', tap));
+  }, []);
+  const on = !!shown.value;
+  // measured first: then the cards know where they fly to
+  useEffect(() => {
+    if (!on) return;
+    const measure = () => {
+      const r = room();
+      stage.room = r.at;
+      over.value = r.over;
+    };
+    measure();
+    // the disc may still have been on its way to its place
+    const timer = setTimeout(measure, 900);
+    return () => clearTimeout(timer);
+  }, [on, size.value.w, size.value.h, scene]);
+  useEffect(() => {
+    if (!on || !told?.bomb) return;
+    const { move, level, seat } = told.bomb;
+    stage.boast(move, level, around(seat, look.me));
+    return () => stage.boast(null);
+  }, [on]);
+  const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
+  // the title above says whose match it was
+  const lines = told ? [
+    told.turn && t('第 {n} 副反超，落后过 {m} 级', { n: told.turn.round, m: told.turn.behind }),
+    told.ahead && t('从头到尾没落后过'),
+    told.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
+  ].filter(Boolean) : [];
+  return {
+    lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
+    bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: name(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
+  };
+}

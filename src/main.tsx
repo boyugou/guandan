@@ -7,7 +7,8 @@ import './pwa';
 import { t } from './lang';
 import { Missed } from './load';
 import { App } from './ui/app';
-import { live } from './ui/live';
+import { left } from './arrive';
+import { early, live } from './ui/live';
 import { watchStage } from './ui/stage';
 import { session, start } from './ui/state';
 
@@ -40,9 +41,19 @@ try {
   await begin();
   watchStage();
   render(<App />, document.getElementById('app')!);
+  // who would wait long can begin before the place is there
+  const slow = setInterval(() => {
+    if (performance.now() < 4000 || left() < 6) return;
+    clearInterval(slow);
+    const box = document.createElement('div');
+    const button = Object.assign(document.createElement('button'), { textContent: t('先打着'), onclick: () => (early.value = true) });
+    box.append(Object.assign(document.createElement('p'), { textContent: t('网有点慢，画面还在路上。') }), button);
+    veil?.append(box);
+  }, 500);
   // the veil stays until the place behind it is there
   const stop = effect(() => {
     if (live.value === null) return;
+    clearInterval(slow);
     veil?.classList.add('gone');
     setTimeout(() => (veil?.remove(), stop()), 700);
   });

@@ -217,6 +217,20 @@ pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
     };
     d.say(b)
 }
+/// Everything that the hand in the buffer can play on top of something, or lead if `count` is 0.
+#[no_mangle]
+pub extern "C" fn gd_answers(level: u8, kind: u8, key: u8, count: usize) -> usize {
+    let mut d = desk();
+    let c = std::mem::take(&mut d.buffer);
+    let prev = Kind::from_u8(kind).filter(|_| count > 0 && count <= 10).map(|kind| Move { kind, key, cards: vec![0; count] });
+    let b = if level < 13 && sound(&c, 27) && (prev.is_some() || count == 0) {
+        let all = crate::moves::legal_moves(&hand_from_cards(&c), level, prev.as_ref());
+        moves(&all[prev.is_some() as usize..]).into_bytes()
+    } else {
+        b"[]".to_vec()
+    };
+    d.say(b)
+}
 #[no_mangle]
 pub extern "C" fn gd_sort(level: u8, taste: u32) -> usize {
     let mut d = desk();

@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, follow, join, layColumns, layRows, meant, move, settle, TALL, WAYS, without, type Column, type Habits, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, join, layColumns, layRows, meant, move, NONE, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -172,12 +172,144 @@ test('taking one card out of a straight leaves four single ones', () => {
   expect(settle(was, move(was, idsOf('9♠'), 1, false), plays)).toEqual([col('5♠ 6♥ 7♠ 8♠'), col('9♠')]);
 });
 
-test('a finger over several ranks means a straight, a tube or a plate', () => {
+test('a finger over several ranks means a straight or a tube, and never breaks a bomb', () => {
   expect(meant(idsOf('9♠ 9♥ 8♣ 7♦ 6♠ 6♥ 5♦'), plays).map((x) => x >> 3)).toEqual([7, 6, 5, 4, 3]);
   // all of one suit, if they are there
   expect(meant(idsOf('9♥ 9♠ 8♠ 7♦ 7♠ 6♠ 5♠ 5♥'), plays)).toEqual(idsOf('9♠ 8♠ 7♠ 6♠ 5♠'));
   expect(meant(idsOf('9♥ 9♠ 9♦ 8♠ 8♦ 7♠ 7♥ 7♣'), plays)).toEqual(idsOf('9♥ 9♠ 8♠ 8♦ 7♠ 7♥'));
-  expect(meant(idsOf('9♥ 9♠ 9♦ 9♣ 8♠ 8♦ 8♣'), plays)).toEqual(idsOf('9♥ 9♠ 9♦ 8♠ 8♦ 8♣'));
   // anything else is what it is
-  for (const names of ['9♥ 9♠ 4♠ 4♦ J♠ J♥ J♦', 'K♥ K♠ Q♠ Q♦ 7♠ 7♥ 5♣', '9♠ 9♥ 9♣ 8♠ 8♥']) expect(meant(idsOf(names), plays)).toEqual(idsOf(names));
+  for (const names of ['9♥ 9♠ 9♦ 9♣ 8♠ 8♦ 8♣', '9♥ 8♠ 8♥ 8♦ 8♣ 7♠ 6♠ 5♦', '9♥ 9♠ 8♠ 7♠ 7♦ 6♠ 6♦ 5♠ 4♣', '9♥ 9♠ 4♠ 4♦ J♠ J♥ J♦', 'K♥ K♠ Q♠ Q♦ 7♠ 7♥ 5♣', '9♠ 9♥ 9♣ 8♠ 8♥']) expect(meant(idsOf(names), plays)).toEqual(idsOf(names));
+});
+
+test('what goes without saying comes along: cards that are in every answer with the chosen ones', () => {
+  const hand = idsOf("3♣ 4♠ 5♠ 6♦ 8♣ 9♠ 9♥ 9♣ 10♦ J♠ J♥ J♦ J♣ K♠ K♦ A♠ 2♥");
+  const on = (last: string, chosen: string) => {
+    const [m] = engine.read(idsOf(last).map(cardOf), LEVEL, null);
+    return certain(idsOf(chosen), hand, LEVEL, engine.answers(hand.map(cardOf), LEVEL, m), new Set()).map((x) => cardOf(x) >> 2).sort((a, b) => a - b).map((r) => '23456789'[r] ?? ['10', 'J', 'Q', 'K', 'A'][r - 8]).join(' ');
+  };
+  // a pair, a triple, and three with two in two taps
+  expect(on('7♠ 7♦', '9♥')).toBe('9');
+  expect(on('7♠ 7♦', 'K♦')).toBe('K');
+  expect(on('7♠ 7♦ 7♣', '9♠')).toBe('9 9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠')).toBe('9');
+  expect(on('7♠ 7♦ 7♣ 3♠ 3♦', '9♠ 9♥ K♠')).toMatch(/^(9 K|K)$/);
+  // the two ends of a straight, where the 7 is the wild card
+  expect(on('2♠ 3♦ 4♣ 5♥ 6♠', '4♠ 8♣')).toBe('2 5 6');
+  // the wild card with a card that is alone, and a bomb where nothing else beats it
+  expect(on('7♠ 7♦', 'A♠')).toBe('2');
+  expect(on('A♦ A♣', 'J♠')).toBe('J J J');
+  // nothing that beats it, and what is an answer already
+  expect(on('A♦ A♣', '9♠')).not.toContain('K');
+  expect(on('7♠', '9♠')).toBe('');
+  expect(on('7♠ 7♦', '9♠ 9♥')).toBe('');
+});
+
+test('what comes along is always part of an answer, for many hands', () => {
+  for (let n = 0; n < 400; n++) {
+    const hand = deal(10 + below(18)), other = deal(27), level = n % 13;
+    const all = engine.sort(other.map(cardOf), level);
+    const last = all[below(all.length)];
+    const answers = engine.answers(hand.map(cardOf), level, last);
+    for (const m of answers) expect(engine.read(m.cards, level, last).length).toBeGreaterThan(0);
+    for (const id of hand.slice(0, 6)) {
+      const more = certain([id], hand, level, answers, new Set());
+      const got = [id, ...more];
+      expect(new Set(got).size).toBe(got.length);
+      expect(got.every((x) => hand.includes(x))).toBe(true);
+      if (more.length) expect(answers.some((m) => m.cards.length >= got.length)).toBe(true);
+      if (more.length && answers.every((m) => m.cards.length === got.length)) expect(engine.read(got.map(cardOf), level, last).length).toBeGreaterThan(0);
+    }
+  }
+});
+
+/** What is chosen after these taps, as ranks. */
+const tapped = (names: string, hand: string, last: string | null, cols?: Column[]) => {
+  const ids = idsOf(hand);
+  const on = last ? engine.read(idsOf(last).map(cardOf), LEVEL, null)[0] : null;
+  const h: Held = {
+    cols: cols ?? arrange(ids, [], LEVEL, USUAL, engine), level: LEVEL, answers: engine.answers(ids.map(cardOf), LEVEL, on), flush: null,
+    plays: (c) => engine.read(c.map(cardOf), LEVEL, on).length > 0,
+  };
+  let now = NONE, was = '';
+  for (const n of names.split(' ')) now = tap(now, id(n.replace('+', '')), n === `${was}+`, h), was = n;
+  return [...now.chosen].sort((a, b) => a - b);
+};
+const these = (names: string) => idsOf(names).sort((a, b) => a - b);
+
+test('leading: two ends bring a straight, a triple and one more card the three with two, and one card nothing', () => {
+  const hand = "4♠ 5♠ 5♥ 6♦ 7♣ 8♠ J♠ J♥ J♦ K♠ K♦";
+  expect(tapped('5♠', hand, null)).toEqual(these('5♠'));
+  expect(tapped('J♠ J♠+ K♠', hand, null)).toEqual(these('J♠ J♥ J♦ K♠ K♦'));
+  expect(tapped('4♠ 8♠', hand, null)).toEqual(these(hand.replace(/ 5♥| J.*/g, '')));
+  // a six and a seven are part of two straights, and only what is in both comes along
+  expect(tapped('6♦ 7♣', '4♠ 5♠ 6♦ 7♣ 8♠ 9♥', null).length).toBe(4);
+  // and the same tap again takes back what it has brought
+  expect(tapped('4♠ 8♠ 8♠', hand, null)).toEqual(these('4♠'));
+});
+
+test('what could also be a bomb or a straight flush is left open', () => {
+  // the pair of eights, or one of them in the straight flush
+  expect(tapped('8♠', '5♠ 6♠ 7♠ 8♠ 8♥ 9♠ Q♦', '3♠ 3♦')).toEqual(these('8♠'));
+  // the straight with the king, or four kings
+  expect(tapped('K♠', '9♠ 10♦ J♠ Q♥ K♠ K♥ K♦ K♣', '3♠ 4♦ 5♠ 6♥ 7♠')).toEqual(these('K♠'));
+  expect(tapped('K♠', '9♠ 10♦ J♠ Q♥ K♠', '3♠ 4♦ 5♠ 6♥ 7♠').length).toBe(5);
+  // whoever takes the wild card means something by it
+  expect(tapped('2♥', "2♥ 2♥' 5♠ 5♥ 5♦", '9♠ 9♦')).toEqual(these('2♥'));
+});
+
+test('a combination is chosen as a whole only where it is of use, and taken back with one tap', () => {
+  const cols = [col('5♠ 6♥ 7♠ 8♠ 9♠', false, true), col('Q♠ Q♥ Q♦', false, true), col('3♦')];
+  const hand = '5♠ 6♥ 7♠ 8♠ 9♠ Q♠ Q♥ Q♦ 3♦';
+  expect(tapped('7♠', hand, null, cols)).toEqual(these('5♠ 6♥ 7♠ 8♠ 9♠'));
+  expect(tapped('7♠ 7♠+', hand, null, cols)).toEqual(these('7♠'));
+  expect(tapped('7♠ 7♠', hand, null, cols)).toEqual([]);
+  expect(tapped('7♠ 7♠ 7♠', hand, null, cols)).toEqual(these('7♠'));
+  expect(tapped('9♠', hand, '8♦', cols)).toEqual(these('9♠'));
+  expect(tapped('9♠ 9♠+', hand, '8♦', cols)).toEqual(these('5♠ 6♥ 7♠ 8♠ 9♠'));
+  expect(tapped('Q♠', hand, '8♦ 8♣', cols)).toHaveLength(2);
+  // two of three are a pair, so only the tapped one goes
+  expect(tapped('Q♠ Q♠', hand, null, cols)).toEqual(these('Q♥ Q♦'));
+});
+
+test('nothing that came along ever has to be put back, whatever one plays and in whatever order one taps it', () => {
+  for (let n = 0; n < 500; n++) {
+    const ids = deal(12 + below(16)), level = n % 13, wild = level * 4 + 1;
+    const last = n % 3 ? engine.sort(deal(27).map(cardOf), level)[below(5)] : null;
+    const answers = engine.answers(ids.map(cardOf), level, last);
+    const h: Held = { cols: arrange(ids, [], level, USUAL, engine), level, answers, plays: (c) => engine.read(c.map(cardOf), level, last).length > 0, flush: null };
+    for (let i = 0; i < 8 && answers.length; i++) {
+      const m = answers[below(answers.length)];
+      const kind = (c: number) => (c === wild || c > 51 || m.kind === Kind.StraightFlush ? c : 100 + (c >> 2));
+      const need = (sel: ReadonlySet<Id>, c: number) => m.cards.filter((x) => kind(x) === kind(c)).length - [...sel].filter((x) => kind(cardOf(x)) === kind(c)).length;
+      let now = NONE;
+      for (;;) {
+        expect([...now.chosen].every((x) => need(now.chosen, cardOf(x)) >= 0)).toBe(true);
+        const open = ids.filter((x) => !now.chosen.has(x) && need(now.chosen, cardOf(x)) > 0);
+        if (!open.length) break;
+        now = tap(now, open[below(open.length)], false, h);
+      }
+      expect(now.chosen.size).toBe(m.cards.length);
+    }
+  }
+});
+
+test('whoever taps every card of a play once, in any order, has chosen just these', () => {
+  for (let n = 0; n < 600; n++) {
+    const ids = deal(8 + below(20)), level = n % 13;
+    const last = n % 3 ? engine.sort(deal(27).map(cardOf), level)[below(5)] : null;
+    const answers = engine.answers(ids.map(cardOf), level, last);
+    const h: Held = { cols: arrange(ids, [], level, USUAL, engine), level, answers, plays: (c) => engine.read(c.map(cardOf), level, last).length > 0, flush: null };
+    for (let i = 0; i < 12 && answers.length; i++) {
+      const pool = [...ids];
+      // also with another card of the same rank, or the wild card for one of them, as long as it is a play
+      const these = answers[below(answers.length)].cards.map((c) => {
+        const fits = pool.filter((x) => cardOf(x) === c || (below(2) === 0 && (x >> 3 === c >> 2 || cardOf(x) === level * 4 + 1)));
+        const at = pool.indexOf(fits[below(fits.length)] ?? pool.find((x) => cardOf(x) === c));
+        return at < 0 ? -1 : pool.splice(at, 1)[0];
+      });
+      if (these.includes(-1) || !h.plays(these)) continue;
+      const order = these.map((x) => [below(1000), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+      expect(sorted([...order.reduce((c, x) => tap(c, x, false, h), NONE).chosen])).toEqual(sorted(these));
+    }
+  }
 });

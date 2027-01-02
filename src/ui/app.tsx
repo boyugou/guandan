@@ -1,11 +1,15 @@
+import { effect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
+import { Phase } from '../engine/engine';
 import { company, lookOf } from '../looks';
+import type { Stage } from '../scene/stage';
 import { Table } from './game';
 import { Landing } from './home';
-import { live, LiveTable, places } from './live';
+import { early, live, LiveTable, places } from './live';
 import { coming } from '../arrive';
+import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
 import { Field } from './plain';
@@ -17,12 +21,13 @@ import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from '.
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
+import { Comings } from './comings';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次会慢一点。')],
   lost: [t('线断了'), t('正在重新连。你的牌先由机器人照看。')],
-  full: [t('坐满了'), t('四个位子都有人了。')],
+  full: [t('坐满了'), t('有人走了，你就能坐下。在这儿等着就行。')],
   version: [t('版本对不上'), t('你和房主都刷新一下页面，再进来。这场牌还在。')],
   elsewhere: [t('换到别的页面了'), t('你的位子在那边接着打。')],
   host: [t('房主请你离座了'), t('想再坐下，用同一个链接进来就行。')],
@@ -31,13 +36,14 @@ const LOST = each(() => ({
 
 function Line() {
   const s = session.value!;
+  const why = s.link.trouble?.value;
   const state = s.link.state.value;
   if (state === 'open') return null;
-  const why = s.link.trouble?.value;
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
-  const out = state !== 'joining' && state !== 'lost';
+  // at a full table the line stays, and the seat comes by itself
+  const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={title}>
       <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? t('知道了') : t('不等了')}</Button></div>
@@ -87,10 +93,19 @@ export function App() {
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
   const lostAt = useRef(0);
+  const seenSince = useRef(-Infinity);
+  useEffect(() => {
+    const f = () => void (document.hidden || (seenSince.current = Date.now()));
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
   useEffect(() => {
     if (flat) return void (live.value = false);
     let gone = false;
-    live.value = null;
+    /** Ready, while somebody is still in the middle of a hand at the plain table. */
+    let waiting: Stage | null = null;
+    const stops = [effect(() => void (early.value && live.peek() === null && (live.value = false)))];
+    live.value = early.peek() ? false : null;
     // where the download stands still for half a minute, one plays in the plain picture rather than not at all
     let [came, quiet] = [coming(), 0];
     const watch = setInterval(() => {
@@ -102,32 +117,50 @@ export function App() {
       gone = true;
       live.value = false;
     }, 1000);
+    /** Builds everything again, when somebody is looking. */
+    const anew = () => {
+      // Twice in a minute is too much for this device. But phones also take the chip away from a page that nobody sees,
+      // and say so when it is seen again: that says nothing, however often it happens.
+      const own = !document.hidden && Date.now() - seenSince.current > 3000;
+      const often = own && Date.now() - lostAt.current < 60_000;
+      if (own) lostAt.current = Date.now();
+      const again = () => {
+        if (gone || document.hidden) return;
+        document.removeEventListener('visibilitychange', again);
+        if (!often) return setLost((n) => n + 1);
+        if (live.peek()) (live.peek() as Stage).close();
+        live.value = false;
+      };
+      document.addEventListener('visibilitychange', again);
+      setTimeout(again, 300);
+    };
     import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
       (made) => {
         clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
-        made.onlost = () => {
-          // once more when somebody is looking; twice in a minute is too much for this device
-          const often = Date.now() - lostAt.current < 60_000;
-          lostAt.current = Date.now();
-          const again = () => {
-            if (gone || document.hidden) return;
-            document.removeEventListener('visibilitychange', again);
-            if (often) {
-              made.close();
-              live.value = false;
-            } else setLost((n) => n + 1);
-          };
-          document.addEventListener('visibilitychange', again);
-          setTimeout(again, 300);
-        };
+        made.onlost = anew;
         made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        live.value = made;
+        if (live.peek() === null) return void (live.value = made);
+        waiting = made;
+        made.hold(true);
+        let over = false;
+        stops.push(effect(() => {
+          const look = session.value?.link.scene.value?.look;
+          const was = over;
+          over = !!look && look.phase >= Phase.RoundOver;
+          if (!waiting || (look && !(was && !over))) return;
+          waiting = null;
+          early.value = false;
+          made.hold(false);
+          live.value = made;
+        }));
       },
       async (e) => {
         clearInterval(watch);
         console.warn(e);
+        // it was closed by itself, and nobody has been told
+        if (e?.name === 'Lost') return anew();
         if (await renewed()) return;
         if (!gone) live.value = false;
       },
@@ -135,6 +168,8 @@ export function App() {
     return () => {
       clearInterval(watch);
       gone = true;
+      stops.forEach((stop) => stop());
+      waiting?.close();
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
   }, [flat, lost]);
@@ -174,11 +209,13 @@ export function App() {
     <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
+      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}
+      {s && <Comings />}
       {s && <Line />}
     </div>
   );

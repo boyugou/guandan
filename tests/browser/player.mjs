@@ -12,12 +12,12 @@ let place;
 export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 18)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
 
 export const errors = [];
-/** A page that keeps its errors. `pace` is how much of the usual pauses the robots take. */
-export async function open(where, url, { pace = 0.02, prefs = {}, ...options } = {}) {
+/** A page that keeps its errors. `pace` is how much of the usual pauses the robots take, `kept` what the device remembers. */
+export async function open(where, url, { pace = 0.02, prefs = {}, kept = {}, ...options } = {}) {
   const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, ...options });
-  await context.addInitScript((prefs) => {
-    if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
-  }, { tempo: pace, ...(process.env.PLAIN && { flat: true }), ...prefs });
+  await context.addInitScript((kept) => {
+    for (const [key, value] of Object.entries(kept)) if (!localStorage.getItem(`guandan.${key}`)) localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
+  }, { ...kept, prefs: { tempo: pace, ...(process.env.PLAIN && { flat: true }), ...prefs } });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -61,7 +61,11 @@ export async function act(page, { next: goOn = true } = {}) {
       return d?.shown && !d.wait && d.size > 0.6 ? onStage([d.seen.x, d.seen.y]) : null;
     };
     const does = (what, where) => where && { what, ...where };
-    if ($('.sheet.over, .finale.match')) return { what: 'match over' };
+    // `again`: also into another match
+    if ($('.sheet.over, .finale.match')) {
+      const more = goOn === 'again' && button('再来一场');
+      return more ? does('again', seen(more)) : { what: 'match over' };
+    }
     if (button('下一副')) return goOn ? { what: 'next' } : null;
     const reading = $('.readings .main');
     if (reading) return does('reading', seen(reading));
