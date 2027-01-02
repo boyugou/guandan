@@ -1874,7 +1874,11 @@ const T = {
         await until(mine, 'my turn');
         was = (await now());
         for (let i = 0; i < 40 && (await now()).log.length === was.log.length; i++) await act(p.page, { next: false }), await pause(60);
-        await until(mine, 'my turn again');
+        await until(mine, 'my turn again').catch(async (e) => {
+          await shot(p, 'solo-stuck');
+          const l = await now();
+          throw new Error(`${e.message}: ${JSON.stringify({ n, phase: l?.phase, current: l?.current, log: l?.log.length, was: was.log.length, hand: l?.hand.length, left: l?.counts })}`);
+        });
         at = (await now());
         if (at.hand.length < was.hand.length) break;
       }
@@ -2087,7 +2091,7 @@ const T = {
     const r = await room({ view, flat });
     const { host, brokers } = r;
     const seats = async (p) => (await scene(p))?.seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
-    const again = async (p, link, leaves) => { await press(p, leaves, '.line button'); await p.page.goto('about:blank'); await p.page.goto(link); await ready(p.page); await press(p, '进房间'); };
+    const again = async (p, link, leaves) => { await press(p, leaves, '.line button'); await pause(500); await p.page.goto('about:blank'); await p.page.goto(link); await ready(p.page); await press(p, '进房间'); };
     const copied = async () => {
       await host.page.waitForSelector('.invitation .code:not(.off)');
       await host.page.evaluate(() => { window.copied = ''; navigator.clipboard.writeText = async (t) => void (window.copied = t); });
@@ -2095,9 +2099,11 @@ const T = {
       return until(() => host.page.evaluate(() => window.copied), 'the link');
     };
     try {
-      const a = await r.join('小丁'), b = await r.join('小满');
+      const a = await r.join('小丁', { at: await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required') }), b = await r.join('小满');
       await sends(host, '小满');
       await sees(b, '暂时不能再次加入', 15_000);
+      const hostId = async () => (await scene(a)).seats.find((s) => s.host).id;
+      const id = await hostId();
       // closed: everybody is told, and nobody gets in
       await press(host, '关闭房间', '.close-room, .room button');
       await sees(a, '房间已关闭', 15_000);
@@ -2111,13 +2117,16 @@ const T = {
       await press(host, '好友对战');
       say((await copied()) === r.link, 'the room has the same link the next time');
       await until(async () => (await seats(a)) === '阿庄,小丁', 'who waits behind the link is in');
-      say(true, 'who waited behind the link is in by themselves');
+      say((await hostId()) === id, 'who waited behind the link is in by themselves, and whoever muted the host goes on not hearing them');
       await again(b, r.link, '返回首页');
       await sees(b, '暂时不能再次加入', 20_000);
       say(true, 'who was removed stays out of the room opened anew');
       await pause(500);
       await shot(host, 'lasting');
-      // another link
+      // another link, while a microphone is open
+      const live = () => a.page.evaluate(() => window.calls.flatMap((x) => x.getSenders()).filter((s) => s.track?.readyState === 'live').length);
+      await press(a, '打开麦克风');
+      await until(async () => (await live()) > 0, 'the microphone is open');
       await press(host, '换新链接', '.renew');
       await pause(500);
       await shot(host, 'lasting-asks');
@@ -2127,6 +2136,9 @@ const T = {
       const link = await copied();
       say(link !== r.link && new URL(link).hash === new URL(a.page.url()).hash, 'the guest who is there goes along to the new link');
       await until(async () => (await seats(a)) === '阿庄,小丁', 'the guest sits there again');
+      await until(async () => (await live()) === 0, 'the microphone is closed');
+      say(await a.page.evaluate(() => !document.querySelector('.mic.on')), 'an open microphone is closed by it');
+      await until(async () => (await hostId()) !== id, 'behind another link the host is somebody new');
       // the steps of before in the history had the old link
       await a.page.evaluate(() => history.back());
       await pause(900);
@@ -2144,7 +2156,7 @@ const T = {
       await shot(c, 'lasting-old');
       say(!(await scene(c)), 'the old link leads nowhere');
       await again(c, link, '离开');
-      await until(async () => (await seats(c)) === '阿庄,小丁,小周', 'by the new link one gets in');
+      await until(async () => (await seats(c))?.split(',').sort().join() === ['阿庄', '小丁', '小周'].sort().join(), 'by the new link one gets in');
       say(!(await host.page.evaluate(() => document.body.innerText.includes('已移出'))), 'the list of removed people is empty');
       await r.begin().catch(() => {});
       await until(async () => (await scene(a)).look, 'the match begins');

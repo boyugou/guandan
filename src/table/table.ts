@@ -67,6 +67,7 @@ type Sat = { key: string; seat: Seat; place: number; round: number; held?: numbe
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
 /** ms for which a play can be taken back, and for which the others are asked. */
+const BADGE = /^h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-[0-9a-z]{1,7}$/;
 const UNDO = 10_000;
 /** Alone it ends with one's own next turn and not with the time. */
 const ALONE = 24 * 3600_000;
@@ -167,9 +168,10 @@ export class Table {
   private hostBadge?: string;
 
   /** The same invitation survives a reload. A new room gets a fresh alias even on the same device. */
-  invite(resume: boolean) {
-    if (resume && this.hostBadge) return;
-    this.hostBadge = 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+  invite(resume: boolean, was?: string): string {
+    if (resume && this.hostBadge) return this.hostBadge;
+    this.hostBadge = was && BADGE.test(was) ? was : 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+    return this.hostBadge;
   }
 
   constructor(
@@ -555,6 +557,7 @@ export class Table {
   onout: () => void = () => {};
   /** The room is opened again: who was sent away from it before, the last one first. */
   shutOut(list: Gone[]) {
+    this.out.clear();
     for (const x of [...list].reverse()) this.out.set(x.key, { ...x, name: cleanName(x.name) || GUEST });
   }
   /** They may come back by the same link. Nobody fetches them. */
@@ -623,9 +626,19 @@ export class Table {
     const { winner } = this.game?.look(0) ?? { winner: -1 };
     return !this.over() || winner < 0 ? 0 : Math.min(this.queue.size, this.seats.filter((s) => (s & 1) !== winner && this.chairs[s].person?.port && !this.chairs[s].person!.host).length);
   }
+  /** Before a match: whoever sits here comes back in a moment by another link, which gives them another key. Their seat is kept for their name. */
+  moves(seat: Seat) {
+    const p = this.chairs[seat]?.person;
+    if (this.game || !p?.port || p.host) return;
+    p.port = null;
+    this.leave(p);
+    // whoever has no name takes the seat that is free
+    if (p.name !== GUEST) Object.assign(this.sat.get(p.key)!, { name: p.name, held: Date.now() + HOLD });
+    this.room();
+    this.tell();
+  }
   /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
-    this.out.clear();
     for (const seat of this.seats) {
       const { person } = this.chairs[seat];
       if (!person || person.port) continue;
@@ -638,7 +651,6 @@ export class Table {
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
     this.evening = null;
-    this.out.clear();
     for (const p of [...this.people.values()]) if (!p.host) this.free(p);
     this.refuse();
     this.room();
@@ -1015,7 +1027,7 @@ export class Table {
       const settings = settle(saved.settings);
       if (saved.v !== 1 || saved.chairs.length !== settings.rules.people) return null;
       const t = new Table(engine, thinker, settings, saved.chairs.slice(0, 4).map((c) => c.robot) as [Level, Level, Level, Level], pace);
-      if (typeof saved.hostBadge === 'string' && /^h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-[0-9a-z]{1,7}$/.test(saved.hostBadge)) t.hostBadge = saved.hostBadge;
+      if (typeof saved.hostBadge === 'string' && BADGE.test(saved.hostBadge)) t.hostBadge = saved.hostBadge;
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game || t.game.look(0).left.length !== settings.rules.people) return null;

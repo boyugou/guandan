@@ -168,7 +168,7 @@ export function Room({ scene }: { scene: Scene }) {
             <b>{guest.name}</b> {t('移出房间')}
           </Button>
         )}
-        {table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
+        {door && table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
       </section>
       <aside>
         {/* against robots it is what one came for; with friends first of all they have to get in */}

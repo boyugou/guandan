@@ -227,7 +227,7 @@ export function store(table: Table, s: Saved | null) {
   if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
   const friends = shared.has(table);
   const same = holder === table;
-  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: session.peek()?.door || opening.peek() ? get('room') : null }) }, same);
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
   holder = s ? table : same ? null : holder;
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -417,6 +417,11 @@ export const invited = () => !!webRoom() || !window.guandanLan && location.proto
 type Shut = { room: string; out: Gone[] };
 const thisRoom = () => (window.guandanLan ? 'lan' : get<Kept>('room')?.x ?? '');
 const keepOut = (out: Gone[], room = thisRoom()) => put('out', [...(out.length ? [{ room, out }] : []), ...(get<Shut[]>('out') ?? []).filter((x) => x.room !== room)].slice(0, 4));
+/** Whoever has muted the host goes on not hearing them as long as the link is the same. */
+const named = (table: Table, again: boolean) => {
+  const was = get<{ room: string; badge: string }>('host');
+  return table.invite(again, was?.room === thisRoom() ? was.badge : undefined);
+};
 const shutOut = () => get<Shut[]>('out')?.find((x) => x.room === thisRoom())?.out ?? [];
 
 /** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
@@ -505,6 +510,8 @@ function sitAgain(m = saved.value) {
   holder = table;
   if (friends) shared.add(table);
   sitDown(table);
+  // a match of an earlier version has a link of its own, and its friends wait there
+  if (!window.guandanLan && friends && m.room) put('room', m.room);
   // a room that the host has closed stays closed until they open it
   if (!window.guandanLan && friends && m.room !== null && get('room')) void roomOpens(true);
 }
@@ -533,24 +540,23 @@ async function roomOpens(again: boolean) {
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
   opening.value = s.table;
   roomFailed.value = false;
-  // whoever was removed stays out of the room as long as it has this link; a new room on the local network has the name of the one before
-  if (again) s.table.shutOut(shutOut());
-  else if (window.guandanLan) keepOut([]);
-  s.table.invite(again);
+  // whoever was removed stays out as long as the room has this link, also after it was closed
+  s.table.shutOut(shutOut());
+  // before the door is open: friends may be waiting behind the link
+  const badge = named(s.table, again);
   const lan = window.guandanLan ?? newWeb(way === 'direct');
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   if (opening.value === s.table) opening.value = null;
   if (!door) return;
+  // a new room has its key only now
+  put('host', { room: thisRoom(), badge });
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
   const { people } = setup.value.settings.rules;
   session.value = { ...s, door };
   if (again) return;
   s.table.size(people);
-  if (lan instanceof WebRoom) {
-    s.table.anew();
-    s.table.shutOut(shutOut());
-  }
+  if (lan instanceof WebRoom) s.table.anew();
 }
 export function closeRoom() {
   permission.peek()?.(false);
@@ -581,6 +587,8 @@ export async function renewLink() {
   [saved.value, other.value] = moved([saved.peek(), other.peek()], was, get('room'));
   // whoever was removed is known by the old link only
   keepOut([], was?.x);
+  s.table.shutOut(shutOut());
+  put('host', { room: thisRoom(), badge: named(s.table, false) });
   s.door!.leadTo(old, s.door!.linkOf(web));
   s.table.anew();
 }
@@ -614,6 +622,7 @@ export async function join() {
     const link = far(way, who);
     link.onmoved = (to) => {
       const now = `#r=${to}`;
+      for (const [k, v] of renewed) if (v === location.hash) renewed.set(k, now);
       renewed.set(location.hash, now);
       leave();
       history.replaceState(history.state, '', location.pathname + location.search + now);
