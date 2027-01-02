@@ -55,7 +55,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
@@ -89,7 +89,7 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
       if (x?.do === 'play') note('asks', x.turn);
       return stringify(x, ...a);
     };
-  }, { name, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  }, { name: called, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
     if (init) await context.addInitScript(init);
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
@@ -1722,6 +1722,111 @@ const T = {
     say(!bad.size, `${sum([...rounds.values()].map((x) => x.states))} moments at the host, ${agreed} looks at pages: cards, counts, order and partners are right`);
     await secrets(r);
     await r.close();
+  },
+  /** Whoever opens a room without a name is asked for it there, and everybody can take another one: at the seats, and in the menu of a match. */
+  async names() {
+    for (const n of [4, 6]) {
+      const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
+      const r = await room({ called: '', view, flat: process.env.REAL !== '1', ...(n === 6 && { init: SIX }) });
+      const b = await r.join('小丁', { called: '小丁' }), c = await r.join('老魏', { called: '老魏' });
+      if (n === 6) for (const x of ['阿梅', '大刘', '小周']) await r.join(x, { called: x });
+      const file = (what) => `names-${n}-${view.width}${process.env.REAL === '1' ? '-real' : ''}-${what}`;
+      const reads = (p, text, no) => until(async () => { const names = (await scene(p))?.seats.map((x) => x.name) ?? []; return names.includes(text) && !names.includes(no); }, `${p.name} is told of ${text}`);
+      await sees(b, '房主');
+      await sees(r.host, '起个名字');
+      await pause(900);
+      await shot(r.host, file('asked'));
+      const write = async (p, text) => {
+        await press(p, '', '.self-name');
+        await p.page.waitForSelector('.namer input');
+        await p.page.locator('.namer input').fill(text);
+        await pause(300);
+        await shot(p, file(`writes-${text}`));
+        await p.page.keyboard.press('Enter');
+        await p.page.waitForSelector('.namer', { state: 'detached' });
+      };
+      await write(r.host, '阿庄');
+      for (const p of r.people.slice(1)) await reads(p, '阿庄', '房主');
+      await sees(b, '阿庄');
+      say(true, `${n}: the host is asked for a name in the room, and all guests read it`);
+      if (process.env.REAL === '1') {
+        // in the real place one touches the egg itself
+        const [x, y] = await b.page.evaluate(() => { const { head, foot } = JSON.parse(document.querySelector('canvas.world').stage.told).eggs[0]; return [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2]; });
+        await b.page.touchscreen.tap(x, y);
+      } else await press(b, '', '.self-egg .egg');
+      await b.page.waitForSelector('.wardrobe');
+      await pause(900);
+      await shot(b, file('wardrobe'));
+      await press(b, '', '.self-tag');
+      await b.page.locator('.namer input').fill('丁丁');
+      await b.page.keyboard.press('Enter');
+      await press(b, '就它了');
+      await sees(r.host, '丁丁');
+      await reads(c, '丁丁', '小丁');
+      say(!(await r.host.page.evaluate(() => /丁丁来了|小丁走了/.test(document.body.innerText))), `${n}: a guest takes another name at the seats, and nobody seems to have come or gone`);
+      await pause(700);
+      await shot(r.host, file('seats-host'));
+      await shot(c, file('seats-guest'));
+      await r.begin();
+      await pause(1500);
+      const anew = async (p, text) => {
+        await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+        await p.page.waitForSelector('.sheet.settings .name-field input');
+        await pause(500);
+        await shot(p, file(`menu-${text}`));
+        const leaves = await p.page.evaluate(() => { const body = document.querySelector('.settings .body').getBoundingClientRect(); const e = [...document.querySelectorAll('.settings button')].find((x) => x.textContent.startsWith('离开')).getBoundingClientRect(); return e.top >= body.top && (e.top + e.bottom) / 2 + 8 <= body.bottom; });
+        say(leaves, `${n}: 离开 is in sight in the menu of ${p.name}`);
+        await p.page.locator('.sheet.settings .name-field input').fill(text);
+        await shot(p, file(`menu-written-${text}`));
+        // the panel is closed without leaving the field first
+        await p.page.keyboard.press('Escape');
+        await p.page.waitForSelector('.sheet.settings', { state: 'detached' });
+      };
+      await anew(r.host, '庄主');
+      for (const p of r.people.slice(1)) await reads(p, '庄主', '阿庄');
+      await anew(b, '丁老板');
+      await sees(r.host, '丁老板');
+      await reads(c, '丁老板', '丁丁');
+      await pause(500);
+      await shot(c, file('match'));
+      say(true, `${n}: both take another name during the match, and all read it`);
+      for (const p of r.people.slice(1)) await agrees(r, p);
+      let k = 0;
+      await play(r.people, () => ++k > 12);
+      const seat = (await scene(b)).me;
+      await b.page.reload();
+      await until(async () => (await scene(b))?.look, 'back');
+      say((await scene(b)).me === seat && (await scene(b)).seats[seat].name === '丁老板', `${n}: the seat and the new name are there after loading anew`);
+      await r.close();
+    }
+  },
+  /** Pages of other versions at one table with this one: the new name is read by all, whoever deals. */
+  async oldnames() {
+    for (const [i, dir] of OLD.entries()) for (const dealer of ['old', 'new']) {
+      const what = `${dir.split('/').at(-1)}, the ${dealer} one deals`;
+      const old = `${AT}old/${i}/`;
+      const r = await room(dealer === 'old' ? { page: old } : {});
+      const b = await r.join('小丁', { page: dealer === 'old' ? AT : old }), c = await r.join('老魏', { page: old });
+      const mine = dealer === 'old' ? b : r.host;
+      const takes = async (text) => {
+        await press(mine, '', '.self-name');
+        await mine.page.locator('.namer input').fill(text);
+        await mine.page.keyboard.press('Enter');
+      };
+      await takes('新名字');
+      for (const p of r.people) await sees(p, '新名字');
+      await r.begin();
+      let n = 0;
+      await play(r.people, () => ++n > 15);
+      await agrees(r, c);
+      await mine.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await mine.page.locator('.sheet.settings .name-field input').fill('又一个');
+      await mine.page.keyboard.press('Escape');
+      for (const p of r.people.filter((p) => p !== mine)) await sees(p, '又一个');
+      await play(r.people);
+      say(!(await mine.page.evaluate(() => document.body.innerText.includes('新名字还没传到'))), `${what}: everybody reads the new name, at the seats and in the match, and the round goes on to its end`);
+      await r.close();
+    }
   },
   /** Six with microphones: everybody hears the five others, each on a line of their own. */
   async voices() {

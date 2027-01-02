@@ -81,11 +81,11 @@ function Parts() {
 }
 
 /** What is one's own. */
-function Own({ seated, playing }: { seated: boolean; playing: boolean }) {
+function Own({ playing }: { playing: boolean }) {
   const p = prefs.value;
   return (
     <>
-      {!playing && <Group class="own-line">{!seated && <NameField />}<Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>}
+      <Group class="own-line"><NameField still={playing} />{!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}</Group>
       <Parts />
       {!p.flat && <section class="group" data-part="place"><h3>{t('地方')}</h3><Places /></section>}
       <div class="own">
@@ -177,7 +177,7 @@ export function Settings() {
             {change && settings.rules.people === 4 && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
           </RulesForm>
         </>
-      ) : <Own seated={!!s} playing={!!playing} />}
+      ) : <Own playing={!!playing} />}
     </Sheet>
   );
 }

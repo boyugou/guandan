@@ -37,8 +37,9 @@ interface Person {
   away: boolean;
   /** At how large a table their page can show them. */
   seats: number;
-  /** When they spoke lately. */
+  /** When they spoke lately, and when they took another name. */
   said: number[];
+  named: number[];
 }
 /** `stand`: at a table of six nobody is at this seat, and the host lets the match go on with the simplest moves for it until somebody is. */
 type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null; stand: boolean };
@@ -210,9 +211,9 @@ export class Table {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
-      const called = cleanName(name);
+      const known = cleanName(name);
       // who comes into a new room with another key is known by the name, as long as the seat is free
-      const old = this.sat.get(key) ?? [...this.sat.values()].find((x) => x.name && x.name === called && this.chairs[x.seat] && !this.chairs[x.seat].person);
+      const old = this.sat.get(key) ?? [...this.sat.values()].find((x) => x.name && x.name === known && this.chairs[x.seat] && !this.chairs[x.seat].person);
       const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.nth();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
@@ -224,7 +225,7 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [] };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [], named: [] };
       this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
@@ -236,12 +237,14 @@ export class Table {
       this.since = Date.now();
       this.knocks = [];
     }
+    // whoever sits here may take another name, but not one after the other: everybody is told of each
+    const called = cleanName(name) || GUEST;
+    if (p.name !== called && (p.port !== port || maySpeak(p.named, Date.now()))) p.name = called;
     p.port = port;
     this.chairs[this.seatOf(p)!].stand = false;
     this.waits(port, null);
     p.missed = false;
     p.away = false;
-    p.name = cleanName(name) || GUEST;
     Object.assign(p, { face, look });
     this.room();
     this.tell();
@@ -745,7 +748,7 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [] };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
