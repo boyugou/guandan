@@ -1,7 +1,8 @@
-// An evening with friends on one page load: a room on the web, three guests, round after round. Does the page of the one who
+// An evening with friends on one page load: a room on the web, three guests or five, round after round. Does the page of the one who
 // deals, or that of a guest who just plays, get slower or larger? One guest loads anew every few rounds, one looks away again
 // and again, there is talk. The brokers are in this process and nothing leaves the computer.
 //   node tests/browser/friends.mjs [the folder of a build]   BROWSER=webkit ROUNDS=40 EVERY=5 RELOAD=5 MIC=1
+//   PEOPLE=6: three decks, and five guests
 //   MIC: all microphones are open; only Chromium has one that beeps, so with WebKit the guests are in Chromium and the host passes their voices on
 //   BREAK=2: every so many rounds the lines of the guest who just plays break, the direct one and those to the brokers
 import { execFileSync } from 'node:child_process';
@@ -16,6 +17,7 @@ const root = process.argv[2] ?? 'dist';
 const engine = process.env.BROWSER ?? 'chromium';
 const [rounds, every, reload, breaks] = [['ROUNDS', 40], ['EVERY', 5], ['RELOAD', 5], ['BREAK', 0]].map(([k, n]) => Number(process.env[k] ?? n));
 const mic = !!process.env.MIC;
+const seats = Number(process.env.PEOPLE ?? 4);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer((q, a) => {
   const path = decodeURIComponent(q.url.split('?')[0]);
@@ -59,6 +61,7 @@ async function person(name, url) {
   await context.addInitScript(count);
   await context.addInitScript(detour({ urls: brokers.map((x) => `${x.url}?${encodeURIComponent(name)}`) }));
   await context.addInitScript((prefs) => location.protocol === 'about:' || localStorage.getItem('guandan.prefs') || localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face: people.length, tempo: 0.02, sound: 0.8, music: 0.5, voice: 2, place: 'yard', counter: true });
+  if (seats === 6) await context.addInitScript(() => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection|RTCDataChannel/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
@@ -85,7 +88,7 @@ await host.page.waitForSelector('.invitation .code:not(.off)');
 await host.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
 await press(host, '复制链接');
 const link = await until(() => host.page.evaluate(() => window.copied), 'the link');
-for (const name of ['小丁', '老魏', '大伟']) {
+for (const name of ['小丁', '老魏', '大伟', '阿梅', '小周'].slice(0, seats - 1)) {
   const p = await person(name, link);
   await press(p, '进房间');
   await p.page.waitForSelector('.seat, .sitter', { timeout: 30_000 });
@@ -136,7 +139,7 @@ const turns = (p, hidden) => p.page.evaluate((hidden) => {
 const things = async (round) => {
   await pause(1500);
   // a card that is played would close the panel again
-  const speaks = people[round % 4];
+  const speaks = people[round % seats];
   speaks.asleep = true;
   await pause(400);
   await talk(speaks, round);
@@ -179,7 +182,7 @@ const things = async (round) => {
   }
 };
 
-console.log(`${engine}, the real table, ${mic ? 'all microphones open' : 'no microphones'}, one loads anew every ${reload} rounds\n| whose page | round | min | JS heap MB | process MB | nodes off the page | on window | listeners | intervals | timeouts | connections open/alive | channels open/alive | sound elements | audio contexts | audio nodes | engine MB | geometries/textures/programs | match + seats, characters | KB said directly a round | KB over brokers a round | KB of voice in all | ms between pictures | slowest 5% |\n|${'---|'.repeat(23)}`);
+console.log(`${engine}, ${seats} people, the real table, ${mic ? 'all microphones open' : 'no microphones'}, one loads anew every ${reload} rounds\n| whose page | round | min | JS heap MB | process MB | nodes off the page | on window | listeners | intervals | timeouts | connections open/alive | channels open/alive | sound elements | audio contexts | audio nodes | engine MB | geometries/textures/programs | match + seats, characters | KB said directly a round | KB over brokers a round | KB of voice in all | ms between pictures | slowest 5% |\n|${'---|'.repeat(23)}`);
 for (let round = 1; round <= rounds; round++) {
   const beside = things(round).catch((e) => { did.missed++; for (const p of people) p.asleep = false; console.log(`missed in round ${round}: ${e.message.split('\n')[0]}`); });
   let moved = Date.now();
@@ -210,9 +213,9 @@ for (let round = 1; round <= rounds; round++) {
 did.bombs = host.rows.at(-1).bombs;
 console.log(JSON.stringify(did), `${Math.round(through / 1000)} KB through the brokers`);
 
-/** A single number goes up and down; what stays behind raises the lowest. Three guests are three connections. */
+/** A single number goes up and down; what stays behind raises the lowest. The host has a connection to each guest. */
 const LIMITS = { heap: 1.5, size: 60, detached: 80, lasting: 1, beats: 0, timers: 8, calls: 1, channels: 1, sounds: 1, contexts: 0, engine: 0.5, geometries: 4, textures: 4, programs: 3, seats: 300, gap: 4 };
-for (const [whose, p, lines] of [['host', host, 3], ['guest', steady, 1]]) {
+for (const [whose, p, lines] of [['host', host, seats - 1], ['guest', steady, 1]]) {
   const late = p.rows.filter((x) => x.round >= Math.min(15, rounds / 3));
   const half = late.length >> 1;
   const least = (list, k) => Math.min(...list.map((x) => x[k]));
