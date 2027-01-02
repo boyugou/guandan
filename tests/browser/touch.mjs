@@ -54,7 +54,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   // the discs
   const disc = async (name) => to(await page.evaluate((name) => { const { x, y } = document.querySelector('.world').stage.discs[name].seen; return [x, y]; }, name));
   await page.mouse.click(...(await disc('hint')));
-  await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p'), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p:not(.waits)'), null, { timeout: 8000 });
   const hinted = (await chosen()).length;
   if (hinted) {
     await page.waitForTimeout(500);

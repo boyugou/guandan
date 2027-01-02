@@ -3,7 +3,7 @@
 //   node tests/browser/web.mjs [the folder of a build] [direct relay …]        BROWSER=webkit for the other engine
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
 import { Broker, detour, Relay, Weather } from './broker.mjs';
@@ -3155,6 +3155,9 @@ const T = {
   },
   /** Needs a build with GUANDAN_SUPPORT=https://support.example.org/: where one reports a player. */
   async report() {
+    // a build without the address shows nothing of it, and there is nothing to look at
+    const files = join(root, 'assets');
+    if (!readdirSync(files).some((f) => f.endsWith('.js') && readFileSync(join(files, f), 'utf8').includes('https://support.example.org/'))) return console.log('  not looked at: this build has no address to report to, it needs GUANDAN_SUPPORT=https://support.example.org/');
     for (const lang of ['zh', 'en']) for (const [width, height] of [[568, 320], [390, 844]]) {
       const r = await room({ view: { width, height } });
       const b = await r.join('小丁');
@@ -3252,14 +3255,17 @@ const T = {
     await r.close();
     await loud.close();
   },
-  /** A page of an older version opens the link of a room of six: it reads that the versions do not match, and is not stuck. */
+  /** A page of an older version opens the link of a room of six: it takes its seat, or reads that the versions do not match, and is not stuck. */
   async older() {
     for (const [i, dir] of OLD.entries()) {
       const r = await room({ init: SIX });
       const b = await person('小丁', `${AT}old/${i}/${r.link.slice(r.link.indexOf('#'))}`, r.brokers, { face: 1 });
       await press(b, '进房间');
-      await sees(b, '版本不一致', 30_000);
-      say(true, `${dir.split('/').at(-2)}: a page of before is told, at a table of six, that the versions do not match`);
+      // one that knows six already has a seat like everybody else; the others are told, in the words of then or of now
+      const six = readdirSync(join(dir, 'assets')).some((f) => f.endsWith('.js') && readFileSync(join(dir, 'assets', f), 'utf8').includes('六人三副牌'));
+      if (six) await until(() => b.page.evaluate(() => document.querySelectorAll('.places .seat').length === 6), 'an older page that knows six has a seat among them', 30_000);
+      else await until(() => b.page.evaluate(() => /版本不一致|版本对不上/.test(document.body.innerText)), 'an older page says that the versions do not match', 30_000);
+      say(true, `${basename(dir)}: a page of before ${six ? 'sits at' : 'is told, at'} a table of six${six ? '' : ', that the versions do not match'}`);
       await b.context.close();
       await r.close();
     }
