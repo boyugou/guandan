@@ -98,6 +98,32 @@ const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand 
   must(await page.evaluate(() => window.took && !document.querySelector('#stage.plain')), 'lost while it was loading, and there all the same');
   await context.close();
 }
+{
+  // A GPU can accept every upload and silently lose all smaller copies of a packed sRGB picture.
+  const context = await b.newContext({ viewport: { width: 402, height: 714 }, isMobile: true, locale: 'zh-CN' });
+  await context.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const send = gl.compressedTexSubImage2D;
+    gl.compressedTexSubImage2D = function (...args) {
+      if (args[1] > 0 && args[6] === 0x93d0) { // COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR
+        window.missing = true;
+        return;
+      }
+      return send.apply(this, args);
+    };
+  });
+  const page = await context.newPage();
+  await page.goto(url);
+  await back(page);
+  await press(page, '和机器人打');
+  await page.waitForFunction(() => document.querySelector('canvas.world')?.stage?.hand.size === 27);
+  const usable = await page.evaluate(() => {
+    const map = document.querySelector('canvas.world').stage.deck.mesh.material.map;
+    return map.image.width > 0 && (!window.missing || !map.isCompressedTexture);
+  });
+  must(usable, 'the deck keeps the original picture when the smaller copies cannot be read');
+  await context.close();
+}
 for (let i = errors.length; i--; ) if (/context|WebGL/i.test(errors[i])) errors.splice(i, 1);
 await b.close();
 done('lost');
