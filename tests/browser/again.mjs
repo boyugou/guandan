@@ -534,7 +534,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.renderer.render = function (...a) { n++; return render.apply(this, a); };
     setTimeout(() => ((s.renderer.render = render), ok(n / 2)), 2000);
   }));
-  must(calm > 1 && calm < 32, 'at rest few pictures are drawn');
+  must(calm > 1 && calm < 32, `at rest few pictures are drawn: ${calm} a second`);
   const wide = () => stage(page, (s) => s.canvas.width);
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');

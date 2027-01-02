@@ -385,7 +385,7 @@ export class World {
     const swing = answer(this.shown);
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
     this.swung = !!swing;
-    this.busy = leaves.uWind.value.z - struck.value.y < 3 && struck.value.z > 0;
+    this.busy = leaves.uWind.value.z - struck.value.y < 2.2 && struck.value.z > 0;
     for (const [i, s] of this.seeds.entries()) {
       if (!s.speed.lengthSq()) continue;
       this.busy = true;
