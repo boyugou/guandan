@@ -112,7 +112,7 @@ export const en: Words = {
   '你走开的时候，打到第 {n} 副了': 'Round {n} began while you were away', '你走开的时候打了 {n} 手': '{n} plays while you were away', '，替你出了 {n} 手': ', {n} of them for you',
   '轮到我没动': 'If I miss my turn', '只响一声': 'Ring once', '再叫一次': 'Call again',
   '刚打完一场': 'A match has just ended', '刚打完一副': 'A round has just ended', '你从下一副开始打': 'You play from the next round',
-  '{name}走了，{robot}来替': '{name} has left, {robot} plays instead', '{names}走了': '{names} left', '{names}来了': '{names} joined', '{names}在等你': '{names} waiting for you', '{n} 个人在等你': '{n} waiting for you',
+  '{name}走了，{robot}（{level}）来替': '{name} has left, {robot} ({level}) plays instead', '{names}走了': '{names} left', '{names}来了': '{names} joined', '{names}在等你': '{names} waiting for you', '{n} 个人在等你': '{n} waiting for you',
   '{n} 个人，开打': { one: '{n} player, deal', other: '{n} players, deal' }, '开打': 'Deal',
   '房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。': 'The room didn’t open. Check that you’re on Wi-Fi, and that Guandan may use the local network in the system settings.',
   '房间没开成。过一会儿再试。': 'The room didn’t open. Try again in a moment.',
@@ -147,6 +147,7 @@ export const en: Words = {
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
   '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
   '正在重新连。你的位子和牌都还在。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。': 'Their screen may be locked, or they are in another app. The cards wait, and the game goes on as soon as they are back.',
+  '机器人打得多好': 'Robots’ skill',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
