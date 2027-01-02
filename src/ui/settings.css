@@ -1,7 +1,7 @@
 /* Settings: one to a row, its name at the left and what there is to choose at the right, all on the same two edges. What does
    not fit beside the name stands below it, still at the right edge. Made by Group, Choice, Switch and Go in kit.tsx. */
 .sheet:has(.group) { width: max(calc(560px * var(--u)), 520px); }
-.group { --side: calc(14px * var(--u)); padding-top: calc(16px * var(--u)); } .body > .group:first-child { padding-top: 0; }
+.group { --side: calc(14px * var(--u)); padding-top: calc(16px * var(--u)); } :is(.body, #side) > .group:first-child { padding-top: 0; }
 .group h3 { margin: 0; padding: 0 var(--side) calc(6px * var(--u)); font: 400 1.15em/1.3 var(--display); color: var(--soft); }
 .rows-of { border-radius: calc(12px * var(--u)); background: #fff1d80d; }
 .rows-of > * { box-sizing: border-box; width: 100%; min-height: max(48px, calc(46px * var(--u))); padding: calc(6px * var(--u)) var(--side); }
@@ -19,15 +19,22 @@
 .rows-of > .switch[aria-checked=true] i { background: #fff1d8; } .rows-of > .switch[aria-checked=true] i::after { left: calc(100% - 3px); translate: -100% 0; background: #24140c; }
 .rows-of > .switch:disabled i { opacity: .5; }
 
+/* What is only to be read: as high as its words need. */
+dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(7px * var(--u)); } .fact dd { margin: 0; text-align: right; } .fact dt { flex: 1 1 auto; }
+.rows-of .now { color: var(--soft); text-align: right; } .rows-of .now + * { margin: 0; }
+.group h3 small { margin-left: .8em; font: 400 .78em/1.3 inherit; font-family: 'PingFang SC', system-ui, sans-serif; }
+.languages .look-for { box-sizing: border-box; width: 100%; min-height: max(44px, calc(42px * var(--u))); margin-bottom: calc(10px * var(--u)); padding: 0 calc(14px * var(--u)); border: 0; border-radius: calc(12px * var(--u)); background: #fff1d81a; color: inherit; font: inherit; font-size: max(16px, 1em); }
+
 /* What leads on, what opens more, and a whole set of rules. */
 .sheet .rows-of > :is(.go, .more), .sets .rows-of > button { display: flex; align-items: center; justify-content: space-between; gap: calc(12px * var(--u)); border-radius: 0; box-shadow: none; text-align: left; font: inherit; color: inherit; }
 .sheet .rows-of > .more { background-color: transparent; font-weight: 500; font-size: 1.05em; } .sheet .rows-of > .leaves { color: #ff9d85; }
 .rows-of > :is(.go, .more)::after { content: ''; flex: none; width: .5em; height: .5em; margin-right: .2em; border: solid var(--soft); border-width: 1.8px 1.8px 0 0; rotate: 45deg; transition: rotate .2s; } .rows-of > .more::after { rotate: 135deg; } .rows-of > .more[aria-expanded=true]::after { rotate: -45deg; }
+.sheet .rows-of > .still::after { content: none; }
 .sets .rows-of > button::after { content: ''; flex: none; width: .42em; height: .85em; margin-right: .3em; border: solid #ffd76e; border-width: 0 2.4px 2.4px 0; rotate: 42deg; opacity: 0; } .sets .rows-of > .on::after { opacity: 1; }
 .sheet .rows-of > button:active:not(:disabled) { background-color: #fff1d814; color: inherit; }
 
 .sheet .own-line .name-field { height: auto; margin: 0; background-color: transparent; border-radius: 0; box-shadow: none; } .own-line .name-field .egg { width: calc(54px * var(--u)); height: calc(54px * var(--u)); }
-.group .where { margin: 0 calc(-20px * var(--u)); } .settings .body > :is(.fine, .hint, .lost-net) { padding-inline: calc(14px * var(--u)); } .settings .hint { color: var(--soft); }
+.places-of .rows-of { background: none; } .rows-of > .where { width: auto; } .group .where { margin: 0 calc(-20px * var(--u)); } .settings .body > :is(.fine, .hint, .lost-net) { padding-inline: calc(14px * var(--u)); } .settings .hint { color: var(--soft); }
 .sheet .sides-of { max-width: calc(390px * var(--u)); margin-left: calc(16px * var(--u)); } .settings > header { justify-content: flex-start; } .settings > header h2 { flex: none; margin-right: auto; }
 .settings .licenses summary { color: var(--soft); font-weight: 400; }
 .settings .body > .button { width: 100%; margin-top: calc(14px * var(--u)); }

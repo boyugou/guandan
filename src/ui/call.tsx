@@ -9,6 +9,7 @@ import { Phase, type Seat } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { NUDGE } from '../table/table';
+import { buzz } from './buzz';
 import { knock } from './fx';
 import { IconButton } from './kit';
 import { out } from './out';
@@ -51,7 +52,7 @@ let touched = 0;
 export function call() {
   play('turn', { gain: 1.7 });
   play('turn', { gain: 1.7, delay: 0.45 });
-  navigator.vibrate?.([70, 90, 140]);
+  buzz([70, 90, 140]);
   called.value = Date.now();
 }
 function again(ms: number, wait = ms, woken = false) {

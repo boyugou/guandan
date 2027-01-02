@@ -9,7 +9,7 @@ import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { beginning, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
+import { beginning, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, settings, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -57,7 +57,7 @@ export function Home() {
     // a second press while the card still flies would begin a second match beside the first
     if (going.current) return;
     play('pick');
-    if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (cell === CELL.settings) return settings('own');
     if (cell === CELL.practice) return void (opened.value = true);
     if (cell === CELL.start) return beginning(() => take(cell));
     take(cell);
@@ -105,7 +105,7 @@ export function Home() {
         <div class="lesser"><Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button><Button kind="quiet" onClick={() => sitAlone(false)}>{t('牌局设置')}</Button></div>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人下载失败，暂时使用简单的机器人') : arrived.value < 1 && arrived.value > 0 ? t('正在下载机器人 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
-      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>
+      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => settings('own')} /></nav>
     </main>
   );
 }

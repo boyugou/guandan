@@ -5,7 +5,7 @@ import type { Tally } from '../record';
 import { lang, LANGS, t } from '../lang';
 import { Button, Sheet } from './kit';
 import { forget, record } from './record';
-import { sheet } from './state';
+import { settings } from './state';
 import './book.css';
 
 const share = ([n, won]: Tally) => (n ? `${Math.round((won / n) * 100)}%` : '');
@@ -20,7 +20,7 @@ export function RecordSheet() {
   const robots = { name: t('机器人'), ...r.robots };
   const rows = [...r.people, ...(robots.with[0] || robots.against[0] ? [robots] : [])];
   return (
-    <Sheet title={t('战绩')} onClose={() => (sheet.value = 'settings')} class="record">
+    <Sheet title={t('战绩')} onClose={() => settings()} class="record">
       {!r.rounds[0] ? <p>{t('暂无战绩。打完一副后会显示在这里。')}</p> : (
         <>
           <div class="sums">

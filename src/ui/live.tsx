@@ -21,7 +21,7 @@ import { Button, IconButton, tagOf } from './kit';
 import { LookBack, PracticeTools } from './practice';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { prefer, prefs, session, sheet } from './state';
+import { prefer, prefs, session, settings } from './state';
 import { nameOfCard } from './card';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
@@ -273,7 +273,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             <>
               <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
               {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+              <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
         </nav>

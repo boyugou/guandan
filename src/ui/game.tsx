@@ -18,7 +18,7 @@ import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { prefer, prefs, session, sheet } from './state';
+import { prefer, prefs, session, settings } from './state';
 import { putAway, Way } from './way';
 import { plan } from './lay';
 import { insets, stage, unit } from './stage';
@@ -366,7 +366,7 @@ export function Table({ scene }: { scene: Scene }) {
             <>
               {/* robots play with four only */}
               {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+              <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
         </nav>

@@ -109,8 +109,8 @@ export function App() {
   const u = unit({ w, h, turned });
   const s = session.value;
   const scene = s?.link.scene.value;
-  const { sound, voice, music } = prefs.value;
-  useEffect(() => setVolume(sound, sound && voice && 1, music), [sound, voice, music]);
+  const { sound, voice, phrases, music } = prefs.value;
+  useEffect(() => setVolume(sound, sound && (voice || phrases) ? 1 : 0, music), [sound, voice, phrases, music]);
   useEffect(() => ambience(prefs.value.air ? prefs.value.place : ''), [prefs.value.place, prefs.value.air]);
   useEffect(() => {
     const f = () => wake();

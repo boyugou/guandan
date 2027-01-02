@@ -1,6 +1,6 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { before } from '../fresh';
@@ -31,6 +31,10 @@ export interface Prefs extends Habits {
   air: boolean;
   /** What is said aloud: nothing, how many cards are left, every move as well. */
   voice: 0 | 1 | 2;
+  /** The short phrases of the chat are spoken as well as shown. */
+  phrases: boolean;
+  /** Felt where a device can do that, when one is called. */
+  buzz: boolean;
   /** How one's own cards lie, and how much room there is between what belongs together. */
   shape: Shape;
   gap: Gap;
@@ -81,10 +85,11 @@ export const put = (key: string, value: unknown) => {
   }
 };
 
-export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, swipe: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
-  ...get<Partial<Prefs>>('prefs'),
-} as Prefs);
+/** As everything is until somebody changes it. */
+export const DEFAULTS: Prefs = { name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, phrases: true, buzz: true, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, swipe: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), jokers: null, flat: false, drive: 'auto' };
+export const prefs = signal<Prefs>({ ...DEFAULTS, ...get<Partial<Prefs>>('prefs') });
+// whoever wanted no voices had none for the phrases either
+if (prefs.peek().voice === 0 && get<Partial<Prefs>>('prefs')?.phrases === undefined) prefs.value = { ...prefs.peek(), phrases: false };
 // once it could only be on or off
 if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), music: prefs.peek().music ? 0.8 : 0 };
 {
@@ -189,7 +194,17 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | null>(null);
+export const sheet = signal<'settings' | 'lang' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | null>(null);
+export type Side = 'match' | 'own' | 'room';
+/** Which side of the settings is open. In a match it is found again where it was left. */
+export const side = signal<Side>('own');
+export const settings = (which?: Side) => {
+  if (which) side.value = which;
+  sheet.value = 'settings';
+};
+const playing = computed(() => !!session.value?.link.scene.value?.look);
+/** A match begins, or one that was going on is found: its own side comes first. */
+effect(() => void (side.value = playing.value ? 'match' : 'own'));
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
