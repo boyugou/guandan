@@ -62,7 +62,7 @@ function build(): THREE.BufferGeometry {
 export interface Pose { at: THREE.Vector3; turn: THREE.Quaternion; size: number }
 export const pose = (x = 0, y = 0, z = 0, turn = new THREE.Quaternion(), size = 1): Pose => ({ at: new THREE.Vector3(x, y, z), turn, size });
 
-interface Flight { from: Pose; t: number; wait: number; seconds: number; arc: number; spin: number; hard: boolean; landed?: () => void }
+interface Flight { from: Pose; t: number; wait: number; seconds: number; arc: number; spin: number; hard: boolean; landed?: () => void; by?: { at: Pose; seconds: number; t: number } }
 
 export class Card {
   readonly now = pose();
@@ -92,10 +92,10 @@ export class Card {
     copy(this.goal, p);
     return this;
   }
-  /** Goes there through the air. */
-  fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; landed?: () => void } = {}) {
+  /** Goes there through the air; `by` is where it is held for a moment first, which is part of the same time. */
+  fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; landed?: () => void; by?: { at: Pose; seconds: number } } = {}) {
     copy(this.goal, p);
-    this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, landed: o.landed };
+    this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, landed: o.landed, by: o.by && { ...o.by, t: 0 } };
     return this;
   }
   step(dt: number) {
@@ -108,6 +108,19 @@ export class Card {
       this.now.turn.slerp(this.goal.turn, k);
       this.now.size += (this.goal.size - this.now.size) * k;
       this.bend += (0.006 - this.bend) * k;
+      return;
+    }
+    if (f.by) {
+      f.by.t += dt;
+      const s = 1 - (1 - Math.min(1, f.by.t / f.by.seconds)) ** 3;
+      this.now.at.lerpVectors(f.from.at, f.by.at.at, s);
+      this.now.turn.slerpQuaternions(f.from.turn, f.by.at.turn, s);
+      this.now.size = f.from.size + (f.by.at.size - f.from.size) * s;
+      if (f.by.t < f.by.seconds + f.wait) return;
+      f.seconds -= f.by.seconds;
+      f.wait = 0;
+      f.from = copy(pose(), this.now);
+      f.by = undefined;
       return;
     }
     if (f.wait > 0) {

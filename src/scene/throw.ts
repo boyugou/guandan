@@ -6,6 +6,8 @@ import { Kind, type Move } from '../engine/engine';
 export interface Throw {
   /** Seconds through the air, for each card. */
   seconds: number;
+  /** The first part of it, in which the cards of one's own hand are drawn together before they go off. */
+  gather: number;
   arc: number;
   /** When each card sets off. */
   waits: number[];
@@ -20,7 +22,7 @@ export function throwOf(m: Move): Throw {
   const n = m.cards.length;
   const how = (seconds: number, arc: number, wait: (i: number) => number): Throw => {
     const waits = Array.from({ length: n }, (_, i) => wait(i));
-    return { seconds, arc, waits, first: seconds, last: seconds + Math.max(0, ...waits) };
+    return { seconds, gather: n > 1 ? seconds * 0.32 : 0, arc, waits, first: seconds, last: seconds + Math.max(0, ...waits) };
   };
   // the beats of the drum, and the last of them falls with the gong
   if (m.kind === Kind.JokerBomb) return how(0.5, 11, (i) => [0, 0.15, 0.3, 0.62][i] ?? 0.62);
