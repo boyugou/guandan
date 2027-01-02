@@ -5,7 +5,7 @@
 import { WebSocket } from 'ws';
 import { hostScript, start } from '../../scripts/relay.mjs';
 import { Broker, detour } from './broker.mjs';
-import { browser, done, errors, ready } from './player.mjs';
+import { browser, done, errors, ready, say } from './player.mjs';
 
 const root = process.argv[2] ?? 'dist';
 const SHOTS = process.env.SHOTS;
@@ -25,8 +25,9 @@ const wrong = () => {
     const [x, y] = [r.width * 0.2, r.height * 0.06];
     return new DOMRect(r.x + x, r.y + y, r.width - 2 * x, r.height - 2 * y);
   };
-  const six = document.querySelector('.room.six') ? ', .room.six .sitter, .room.six .dismiss, .comings' : ', .plain .sitter .egg, .plain .skill, .plain .dismiss';
-  const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${six}`)].filter((e) => box(e).width);
+  const seats = document.querySelector('.room.six') ? ', .room.six .sitter, .room.six .dismiss, .comings'
+    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .plain .dismiss';
+  const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${seats}`)].filter((e) => box(e).width);
   const name = (e) => e.ariaLabel || e.textContent.slice(0, 12) || e.className;
   for (const e of all) {
     const r = box(e);
@@ -66,7 +67,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`http://127.0.0.1:${relay.port}/`);
   await ready(page);
-  await page.evaluate(() => document.querySelectorAll('.unseen button, .ways button').forEach((x) => /开房间|Open a room|room/i.test(x.textContent) && x.click()));
+  await page.evaluate((label) => [...document.querySelectorAll('.unseen button, .ways button')].find((x) => x.textContent === label).click(), say('开房间，和朋友打'));
   await page.waitForSelector('.invitation .code');
   if (people === 6) await page.locator('.how-many button').last().click(), await page.waitForSelector('.room.six'), await page.waitForTimeout(1500);
   const look = async (who) => {
@@ -83,7 +84,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   };
   await look('alone');
   const lines = [];
-  for (const [i, name] of ['小丁丁丁丁丁丁丁', '老魏', '大伟', '老五老五老五老五', '豆豆', '梅姨'].slice(0, people).entries()) {
+  // Full-length names on both sides also exercise the edges of the four-seat table.
+  for (const [i, name] of ['小丁丁丁丁丁丁丁', '小魏小魏小魏小魏', '大伟大伟大伟大伟', '老五老五老五老五', '豆豆豆豆豆豆豆豆', '梅姨梅姨梅姨梅姨'].slice(0, people).entries()) {
     const line = new WebSocket(`ws://127.0.0.1:${relay.port}/ws`);
     await new Promise((ok, no) => line.once('open', ok).once('error', no));
     line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i, seats: 6 }));
