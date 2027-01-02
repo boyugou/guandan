@@ -18,6 +18,7 @@ import { Avatar, Button, Portrait, tagOf } from './kit';
 import { prefs } from './state';
 import { insets, stage, unit } from './stage';
 import { Ear, speaks } from './voice';
+import { WayButton } from './way';
 import { around, isBomb, nameOf, PLACES, RANKS, team } from './words';
 import './plain.css';
 
@@ -273,11 +274,11 @@ export function Levels({ scene, look }: { scene: Scene; look: Look }) {
     </div>
   );
   return (
-    <div class="levels" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>
+    <WayButton class="levels" off={look.phase >= Phase.RoundOver} label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>
       <div class={`now ${look.level === 12 ? 'ace' : ''}`}><small>{t('打|级')}</small><b key={look.level}>{RANKS[look.level]}</b></div>
       <div class="sides">{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}</div>
       <Nth scene={scene} look={look} />
-    </div>
+    </WayButton>
   );
 }
 

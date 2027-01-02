@@ -150,7 +150,7 @@ const roundOf = async (r) => {
 
 // ---- nobody is told what they must not know ----
 
-const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn'];
+const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn', 'rounds'];
 const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
 const SITTER = ['auto', 'away', 'face', 'here', 'host', 'id', 'kind', 'level', 'look', 'loud', 'name', 'place'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
@@ -175,7 +175,8 @@ async function secrets(r) {
       continue;
     }
     only(t, ['at', 'scene'], 'message');
-    // the story of a match is told when it is over, and not before
+    // who won the rounds before is known to all; the rest of the story of a match is told when it is over, and not before
+    for (const r of t.scene.rounds ?? []) only(r, ['levels', 'order', 'team'], 'round');
     only(t.scene, t.scene.look?.phase === 3 ? [...SCENE, 'story'] : SCENE, 'scene');
     t.scene.seats.forEach((s) => only(s, SITTER, 'seat'));
     const { look } = t.scene;

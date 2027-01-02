@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Kind, Phase, RULES, type Move, type Seat } from '../src/engine/engine';
+import { Kind, Phase, RULES, type Move, type Rules, type Seat } from '../src/engine/engine';
 import { parseTell } from '../src/table/parse';
 import { SETTINGS } from '../src/table/settings';
 import { begun, best, moved, tell, type Story } from '../src/table/story';
@@ -35,6 +35,8 @@ test('a match is told at its end, also after it was put away, and not before', a
       const { look, me, turn, ready } = g.scene;
       if (!look || me === null) return;
       if (look.phase < Phase.MatchOver) expect(g.scene.story).toBeUndefined();
+      // the rounds so far are known to all, and nothing else of it
+      expect(g.scene.rounds!.length).toBe(look.round - (look.phase < Phase.RoundOver ? 1 : 0));
       if (look.phase === Phase.RoundOver && !ready.includes(me)) return g.say({ do: 'ready' });
       if (look.phase <= Phase.Play && look.current === me) g.say({ do: 'play', turn, move: table.game!.legal().at(-1)! });
     };
@@ -55,7 +57,7 @@ test('a match is told at its end, also after it was put away, and not before', a
   await until(() => again.scene.look?.phase === Phase.MatchOver, 60_000);
   const { story, look } = again.scene;
   expect(story!.rounds.length).toBe(look!.round);
-  expect(story!.rounds.at(-1)).toEqual({ order: look!.result!.order, levels: look!.result!.after });
+  expect(story!.rounds.at(-1)).toEqual({ order: look!.result!.order, levels: look!.result!.after, team: look!.result!.team });
   expect(parseTell(JSON.stringify({ at: 'scene', scene: again.scene }))).toBeTruthy();
   again.on = () => {};
   again.say({ do: 'ready' });
@@ -63,3 +65,28 @@ test('a match is told at its end, also after it was put away, and not before', a
   expect(table.saved().story!.rounds).toEqual([]);
   table.close();
 }, 130_000);
+
+test('what the end of a round would bring is what it brings', { timeout: 130_000 }, () => {
+  const seen = new Set<string>();
+  const kinds = [{}, { ace: 1 }, { ace: 2, streak: true, double: 4 }, { aceDouble: true }, { rounds: 4 }] as Partial<Rules>[];
+  for (let n = 0; n < 60; n++) {
+    const game = engine.open({ ...RULES, ...kinds[n % kinds.length] }, [n, 7]);
+    for (let look = game.look(0), ahead = engine.ahead(look); look.phase !== Phase.MatchOver; look = game.look(0)) {
+      if (look.phase === Phase.RoundOver) {
+        game.next();
+        look = game.look(0);
+        ahead = engine.ahead(look);
+        expect(ahead.map((a) => a.length)).toEqual([3, 3]);
+      }
+      game.play(look.current, game.think(1, 0, n));
+      const now = game.look(0), { result } = now;
+      if (!result || now.phase < Phase.RoundOver) continue;
+      const told = ahead[result.team][result.order.indexOf(((result.order[0] + 2) % 4) as Seat) - 1];
+      expect(told).toEqual({ levels: result.after, fails: now.fails, winner: now.winner, passed: result.passed, reset: result.reset });
+      seen.add(result.passed ? 'passed' : result.reset ? 'reset' : result.over ? 'over' : now.fails.some(Boolean) ? 'failed' : 'on');
+    }
+    game.close();
+  }
+  expect([...seen].sort()).toEqual(['failed', 'on', 'over', 'passed', 'reset']);
+  expect(engine.ahead({ rules: [], levels: [0, 0], fails: [0, 0], banker: -1, round: 1 })).toEqual([]);
+});

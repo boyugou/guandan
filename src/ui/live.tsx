@@ -21,6 +21,7 @@ import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
+import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
@@ -175,7 +176,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         return ids;
       },
       drop,
-      miss: () => (sorting.peek() ? void (sorting.value = false) : clear()),
+      miss: () => putAway() || (sorting.peek() ? void (sorting.value = false) : clear()),
       egg: () => play('hop'),
       hopped: (last) => play(last ? 'levelup' : 'hop'),
       cue: (what, pan) => play(what, { pan }),
@@ -241,7 +242,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
   );
   return (
     <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></div>
+      <WayButton class="scores" off={over} label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></WayButton>
+      <Way scene={scene} look={look} />
       <nav class="tools">
         <MicButton />
         <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
