@@ -81,10 +81,12 @@ export interface Pace {
   gone: number;
   /** Until the next round begins by itself where there is a clock. */
   round: number;
+  /** At least so long a robot waits after a person's play that can still be taken back. */
+  hold: number;
 }
 /** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
 export const NUDGE = { after: 15_000, pause: 20_000, most: 2 };
-export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000 };
+export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000, hold: 2000 };
 
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
 const ORDER: Seat[] = [0, 2, 1, 3, 4, 5];
@@ -762,7 +764,8 @@ export class Table {
     if (!robot) {
       if (this.plea) clearTimeout(this.plea.timer), (this.plea = null);
       this.before = save ? { seat, at: Date.now(), save, story, moves } : null;
-    }
+      // what a robot plays has been seen as well
+    } else this.before = null;
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     const { phase, winner } = this.game.look(seat);
     if (phase === Phase.MatchOver) this.evening = count(this.evening, this.chairs.flatMap(({ person: p }, i) => (p ? [{ key: p.key, name: p.name, won: (i & 1) === winner }] : [])), Date.now());
@@ -875,7 +878,9 @@ export class Table {
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
-    if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+    const { before } = this;
+    const hold = before && this.undoes(before.seat) ? before.at + this.pace.hold - Date.now() : 0;
+    if (Math.max(pause, hold) > 0) await new Promise((r) => setTimeout(r, Math.max(pause, hold)));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
     if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);

@@ -61,7 +61,7 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
       </Group>
       <Group title={t('聊天和机器人')}>
         <Switch label={t('打字聊天')} disabled={!onChange} value={settings.chat} onChange={(chat) => onChange?.({ ...settings, chat })} />
-        <Switch label={t('允许收回刚出的牌')} disabled={!onChange} value={mayUndo(settings)} onChange={(undo) => onChange?.({ ...settings, undo })} note={t('10 秒内，对手都同意才能收回，每人每副一次')} />
+        <Switch label={t('允许收回刚出的牌')} disabled={!onChange} value={mayUndo(settings)} onChange={(undo) => onChange?.({ ...settings, undo })} note={t('下一家出牌前可以收回，需要对手都同意，每人每副一次')} />
         {children}
       </Group>
       <Group>

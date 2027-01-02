@@ -117,7 +117,8 @@ effect(() => put('setup', { ...setup.value, of: OF }));
 export const pace = { ...PACE };
 effect(() => {
   const { tempo } = prefs.value;
-  Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo });
+  // nobody can choose less than 0.45: that is for tests, which have no time to think
+  Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo, hold: PACE.hold * (tempo < 0.4 ? tempo : 1) });
 });
 
 /** Who this device is, for every table: with it a player finds their seat again. */

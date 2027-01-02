@@ -1687,7 +1687,7 @@ const T = {
       say(!on.length, `${p.name}: what is said of taking back lies on nothing ${on}`);
     };
     for (const flat of [true, false]) {
-      const r = await room({ flat, skip: true, view: { width: 568, height: 320 } });
+      const r = await room({ flat, skip: true, tempo: 0.45, view: { width: 568, height: 320 } });
       await r.join('小丁丁');
       await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
       const b = r.people[1];
@@ -1699,12 +1699,12 @@ const T = {
       let before = 0;
       // the host may have nothing to play and pass by themselves: then it is too late, and the next turn will do
       for (let n = 0; ; n++) {
-        if (n > 7) throw new Error('never: a play that can be taken back');
+        if (n > 30) throw new Error('never: a play that can be taken back');
         await play(r.people, mine);
         before = (await scene(b)).look.hand.length;
         for (let i = 0; i < 40 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
         if ((await scene(b)).look.hand.length === before) continue;
-        await pause(1200);
+        await pause(400);
         if (await b.page.evaluate(() => !!document.querySelector('.undo.may'))) break;
       }
       await clear(b);

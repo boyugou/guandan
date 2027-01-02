@@ -87,7 +87,7 @@ export const en: Words = {
   '随机分队': 'Random teams', '已随机分队': 'Teams drawn',
   '结果图片': 'Result picture', '图片生成失败': 'The picture could not be made', '这一场的结果': 'The result of this match', '分享': 'Share', '图片在本机生成，不会上传。': 'Made on this device, not uploaded. ', '也可以长按图片保存。': 'You can also hold the picture to save it.', '获胜': 'Winners', '王': 'JK',
   '{names} {n} 胜': '{names} won {n}', '共 {n} 场：': '{n} matches: ',
-  '收回这手牌': 'Take it back', '等待对手同意收回': 'Waiting for the other team to agree', '{name}想收回刚才出的牌': '{name} wants to take back the last play', '同意': 'Agree', '不同意': 'No', '{name}收回了刚才出的牌': '{name} took back the last play', '对手没有同意收回': 'The other team did not agree', '允许收回刚出的牌': 'Taking back a play', '10 秒内，对手都同意才能收回，每人每副一次': 'Within 10 seconds, if all opponents agree, once per round each',
+  '收回这手牌': 'Take it back', '等待对手同意收回': 'Waiting for the other team to agree', '{name}想收回刚才出的牌': '{name} wants to take back the last play', '同意': 'Agree', '不同意': 'No', '{name}收回了刚才出的牌': '{name} took back the last play', '对手没有同意收回': 'The other team did not agree', '允许收回刚出的牌': 'Taking back a play', '下一家出牌前可以收回，需要对手都同意，每人每副一次': 'Before the next player plays, if all opponents agree, once per round each',
   '正在观看，画面以{name}的座位为准。有人离开后，你会自动入座。': 'You are watching from the seat of {name}. You get a seat as soon as somebody leaves.', '输方让座给排队的好友': 'Losers give their seats to those waiting',
   '打到 {rank}': 'Reached {rank}',
   '依次点两个人，互换座位。': 'Tap two people to swap their seats.', '级数不变：换到哪一方，就接着打哪一方的级数。': 'Levels stay: whoever changes sides plays on at the level of the new side.',

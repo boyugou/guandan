@@ -83,7 +83,7 @@ test('not when it is too late, when another person has played, or where the host
   e.say({ do: 'undo' });
   expect(e.scene.plea).toBeUndefined();
 });
-test('alone against robots nobody has to agree, and what they played meanwhile is gone too', () => {
+test('alone against robots nobody has to agree', () => {
   table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false } }, [1, 1, 1, 1], { ...FAST });
   const a = new Guest(table, '甲', true);
   table.begin();
@@ -95,6 +95,32 @@ test('alone against robots nobody has to agree, and what they played meanwhile i
     a.say({ do: 'undo' });
     expect([a.scene.look!.hand.length, a.scene.look!.log.length, a.scene.look!.current]).toEqual([hand, log, me as Seat]);
   });
+});
+test('a robot that is next leaves two seconds, and its play ends the chance', async () => {
+  vi.useFakeTimers();
+  const wait = async (more: object, used = false) => {
+    table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false }, ...more }, [1, 1, 1, 1], { ...FAST, hold: 2000 });
+    const a = new Guest(table, '甲', true);
+    table.begin();
+    const turn = async () => { for (let i = 0; i < 400 && a.scene.look!.current !== a.scene.me; i++) await vi.advanceTimersByTimeAsync(50); };
+    await turn();
+    if (used) plays(a), a.say({ do: 'undo' });
+    plays(a);
+    const n = a.scene.look!.log.length;
+    await vi.advanceTimersByTimeAsync(1900);
+    const before = [a.scene.look!.log.length - n > 0, !!a.scene.undo];
+    await vi.advanceTimersByTimeAsync(200);
+    const after = [a.scene.look!.log.length - n > 0, !!a.scene.undo];
+    const hand = a.scene.look!.hand.length;
+    a.say({ do: 'undo' });
+    expect([a.scene.look!.hand.length, a.scene.plea]).toEqual([hand, undefined]);
+    table.close();
+    return [before, after];
+  };
+  expect(await wait({})).toEqual([[false, true], [true, false]]);
+  // nobody waits for what cannot happen: where it is not allowed, or after it was used in this round
+  expect((await wait({ undo: false }))[0]).toEqual([true, false]);
+  expect((await wait({}, true))[0]).toEqual([true, false]);
 });
 test('whether it is allowed: as at tournaments it is not, unless somebody chose', () => {
   expect([mayUndo(SETTINGS), mayUndo({ ...SETTINGS, recall: 'none' }), mayUndo({ ...SETTINGS, recall: 'none', undo: true })]).toEqual([true, false, true]);
