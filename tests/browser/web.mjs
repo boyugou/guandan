@@ -3239,7 +3239,10 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
       // ---- back again ----
       await b.page.evaluate(() => (window.given = []));
       await moves(b, host, 'and back');
-      say((await keys())[0] === own && !(await b.page.evaluate((d) => JSON.stringify(localStorage).includes(d), lent)), `${n}: nothing of the room is left with the friend`);
+      // what it would take to have it back is dropped as soon as the other one has answered
+      await pause(1000);
+      const rest = await b.page.evaluate((d) => Object.keys(localStorage).filter((k) => localStorage[k].includes(d)), lent);
+      say((await keys())[0] === own && !rest.length, `${n}: nothing of the room is left with the friend ${rest.join(' ')}`);
       await ready();
       await until(async () => (await scene(c)).look.round === 3, 'the third round');
       await play(r.people);

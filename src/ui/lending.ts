@@ -92,8 +92,11 @@ async function answered(key: string, step: Step) {
 interface Handed { mark: string; name: string; at: number; saved: Saved; room: Kept; out: Gone[]; loan: Loan | null }
 /** ms after which nobody takes anything back: by then it is the room of somebody else. */
 const KEPT = 600_000;
+const forget = () => void ((get<Handed>('handed')?.at ?? Infinity) < Date.now() - KEPT && put('handed', null));
+forget();
+// a page may stay open for days, and the key in it may be that of a friend
+setInterval(forget, 60_000);
 /** The friend to whose device the room is on its way. */
-if ((get<Handed>('handed')?.at ?? Infinity) < Date.now() - KEPT) put('handed', null);
 export const passing = signal<string | null>(null);
 hooks.entered = (s: Session, mark: string) => {
   s.link.onhandover = (x) => offered(s, x);
@@ -118,6 +121,8 @@ hooks.entered = (s: Session, mark: string) => {
     if (over || (state !== 'joining' && state !== 'lost')) {
       clearInterval(beat);
       passing.value = null;
+      // whoever gives a friend's room back and goes away keeps nothing of it
+      if (over && handed?.loan) put('handed', null);
       // somebody has answered under this key, and it was not this device
       if (!over && handed) put('handed', null), state === 'open' && say(t('房间现在由{name}管理。', { name: handed.name }));
       return;
@@ -228,6 +233,8 @@ async function takeOver(s: Session, { table, room, out, loan, mark, own, at }: N
     clearInterval(beat);
     if (!late) return say(t('现在由你管理房间。请保持本页面打开。'));
     // the host may have taken it back by now. Two must not deal
+    const l = lent();
+    if (!loan && l) put('lent', { ...l, back: false });
     giveAway(mark);
     say(t('没有接管成功。正在重新加入房间。'));
   }, 100);
