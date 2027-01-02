@@ -71,11 +71,12 @@ export function plan(hand: number, counter: boolean, panel?: { width: number; ri
   const y = tall ? sides : Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
   const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - under) / 2 - cw * 0.45));
-  // the counter lies over the one on the right, who makes room for it
-  const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u)) : egg;
-  const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
+  // the counter lies over the one on the right, who makes room for it; with six it is a little lower, below the names
+  const below = six ? 12 * u : 0;
+  const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u - below)) : egg;
+  const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + below + small / 2)] : [w - x, y];
   // 15 ranks, and only where the cards are as high up as it is
-  const wall = counter && middle - cw * 0.72 < 96 * u ? w - insets.value / 2 - 271 * u : w;
+  const wall = counter && middle - cw * 0.72 < 96 * u + below ? w - insets.value / 2 - 271 * u : w;
   // a panel at one side: what is played goes as far to the other as it must
   const beside = panel && !tall ? panel.width : 0;
   const from = panel?.right ? 0 : beside, to = panel?.right ? w - beside : w;
@@ -333,7 +334,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   // with the cards that are dealt there is no eye for this yet
   const early = performance.now() - now.since < 100;
   return (
-    <div class={`tribute ${begun ? 'taken' : ''}`}>
+    <div class={`tribute ${begun ? 'taken' : ''} ${low && order.length > 4 ? 'many' : ''}`}>
       {[...gifts, ...back].map((g, n) => {
         const [from, to] = [around(g.from, look.me, people), around(g.to, look.me, people)];
         const [x, y] = spot(to);
