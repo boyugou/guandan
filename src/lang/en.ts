@@ -1,7 +1,8 @@
 // English. The words of the game are those of docs/languages.md.
 import type { Words } from './index';
 
-export { en as phrases } from './en.phrases';
+// one file with the words when built; with its ending, for the tests read this without a bundler
+export { en as phrases } from './en.phrases.ts';
 
 export const en: Words = {
   '隐私政策': 'Privacy Policy',
