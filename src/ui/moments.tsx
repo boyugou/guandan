@@ -94,7 +94,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   }, [on]);
   const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
   /** The caption stands beside the disc and what is written there: a long name is cut, as on the labels. */
-  const brief = (s: number) => { const c = [...name(s)]; return c.length > 7 ? `${c.slice(0, 6).join('')}…` : name(s); };
+  const brief = (s: number) => { const c = [...name(s)]; return c.length > 6 ? `${c.slice(0, 5).join('')}…` : name(s); };
   // the title above says whose match it was
   const lines = told ? [
     told.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
