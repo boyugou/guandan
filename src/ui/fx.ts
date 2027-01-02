@@ -8,6 +8,7 @@ import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
 import { FIRST } from '../lang/phrases';
 import { since } from '../table/settings';
+import { buzz } from './buzz';
 import { live } from './live';
 import { prefs, session } from './state';
 import { around, FACES, isBomb, panOf, seatsOf, team } from './words';
@@ -47,7 +48,7 @@ export function bubble(id: string, what: number, face_ = -1, pan = 0) {
   const text = face ? FACES[what] : phrase(what - FIRST);
   if (!text) return;
   show(id, text, face);
-  if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FIRST}`, { pan });
+  if (!face && prefs.peek().phrases && face_ >= 0) say(face_, `say${what - FIRST}`, { pan });
   else play('say');
 }
 
@@ -65,12 +66,17 @@ export function speech(id: string, text: string, pan = 0) {
 /** Chance, so that nobody says the same after every trick. */
 const maybe = (p: number) => Math.random() < p;
 let chatted = 0;
+/** One's turn has come: heard, and felt instead where nothing is to be heard. */
+function turn(delay: number) {
+  play('turn', { delay });
+  if (!prefs.peek().sound) buzz(60);
+}
 
 export function react(before: Scene | null, now: Scene) {
   const [a, b] = [before?.look, now.look];
   const voice = prefs.peek().voice;
   const faces = now.seats.map((s) => s.face);
-  if (voice && (!before || before.seats.some((s, i) => s.face !== faces[i]))) prepare(faces);
+  if ((voice || prefs.peek().phrases) && (!before || before.seats.some((s, i) => s.face !== faces[i]))) prepare(faces);
   if (!b) {
     const here = (s: Scene | null) => s?.seats.filter((x) => x.kind === 'person' && x.here).length ?? 0;
     if (before && !before.look && here(now) !== here(before)) play(here(now) > here(before) ? 'join' : 'leave');
@@ -118,8 +124,8 @@ export function react(before: Scene | null, now: Scene) {
     if (b.relay && !a!.relay) gone.value = null;
     if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
     const mine = b.current === b.me && (a!.current !== b.me || a!.phase !== b.phase);
-    if (mine) play('turn', { delay: 0.1 });
-  } else if (fresh && b.current === b.me) play('turn', { delay: 1.1 });
+    if (mine) turn(0.1);
+  } else if (fresh && b.current === b.me) turn(1.1);
   if (voice && b.anti && !a?.anti && !b.log.length) tell((b.current + 1) % n, 'resist');
   if (voice && a && b.tribute.length > a.tribute.length && b.tribute.at(-1)!.back) tell(b.tribute.at(-1)!.from, 'tribute');
   if (b.result && !wasOver) {

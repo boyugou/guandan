@@ -25,6 +25,7 @@ import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
+import { early, Pace, PRESETS, ratio, tickOf, type Picture } from '../picture';
 import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
@@ -136,13 +137,14 @@ export interface Touches {
   hopped(last: boolean): void;
 }
 
-/** How much is spent on the picture: what the machine can do, less than that for the battery, or all there is. */
-export type Drive = 'auto' | 'save' | 'full';
 /** Seconds between two pictures while nothing but a little breathing is to be seen: less than a tenth of a pixel moves in them. */
 const CALM = 1 / 20;
 const LOOKING = 1 / 30;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
+
+/** The time at which everything behind the table stands while it does not move: no fireworks then, and the signs are on. */
+const STOPPED = 30;
 
 /** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
 const PRIZE = { high: 0.21, lean: 0.85 };
@@ -216,10 +218,11 @@ export class Stage {
   private over_ = false;
   private ray = new THREE.Raycaster();
   private gone = new AbortController();
+  /** The system asks for less motion. */
   still = false;
 
-  private constructor() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+  private constructor(private picture: Picture) {
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: picture.smooth, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -249,9 +252,9 @@ export class Stage {
     return this.renderer.getContext().isContextLost();
   }
   /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
-  static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
+  static async open(host: HTMLElement, place: string, looks: string[], picture = PRESETS.auto): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', discWords());
-    const s = new Stage();
+    const s = new Stage(picture);
     try {
       await s.fill(host, place, looks);
       if (!s.lost) return s;
@@ -278,6 +281,7 @@ export class Stage {
     s.seat();
     // All shaders at once, before the first picture. The tone mapping is part of them.
     s.renderer.toneMapping = s.world.tone;
+    s.world.shade(s.picture.shadow);
     await s.renderer.compileAsync(s.scene, s.camera);
     await s.rehearse();
     workshop.warm = async (o) => {
@@ -331,6 +335,7 @@ export class Stage {
       throw e;
     }
     this.cast = -1;
+    this.pace.settle(this.clock);
     this.stir();
   }
   get place() {
@@ -350,22 +355,28 @@ export class Stage {
   }
   private fit() {
     const { w, h } = this.size;
-    const full = this.drive === 'full';
-    const most = Math.min(devicePixelRatio, full ? 3 : w * h > 700_000 ? 2 : 2.5);
-    const sharp = full ? 1 : this.drive === 'save' ? Math.min(0.72, this.sharp) : this.sharp;
-    this.renderer.setPixelRatio(Math.max(1, Math.min(most, Math.sqrt((full ? 15e6 : 6.5e6) / (w * h))) * sharp));
+    this.renderer.setPixelRatio(ratio(this.picture, w, h, devicePixelRatio, this.pace.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
     this.look(true);
   }
-  private drive: Drive = 'auto';
-  setDrive(drive: Drive) {
-    if (drive === this.drive) return;
-    this.drive = drive;
-    this.trial = null;
-    this.sharp = 1;
-    this.fit();
+  /** All but the edges, for which a new canvas is needed: see `smooth` in ui/app.tsx. */
+  setPicture(picture: Picture) {
+    const was = this.picture;
+    this.picture = picture;
+    if (picture.shadow !== was.shadow) this.world.shade(picture.shadow), (this.cast = -1);
+    if (!picture.effects) this.burst.hush(), (this.flare = 0);
+    if (picture.sharp !== was.sharp || picture.rate !== was.rate) this.pace.reset(), this.fit();
+    this.pace.settle(this.clock);
     this.stir();
+  }
+  /** Whether the camera may move by itself. */
+  private get sways() {
+    return this.picture.shake && !this.still;
+  }
+  /** Whether a bomb may throw things up and light up the table. */
+  private get bursts() {
+    return this.picture.effects && !this.still;
   }
   setView(view: View) {
     if (view === this.view) return;
@@ -442,7 +453,7 @@ export class Stage {
       c.updateProjectionMatrix();
     }
     this.base.updateMatrixWorld();
-    if (!this.still) {
+    if (this.sways) {
       this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
       this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * (this.view === 'table' && this.tall ? 0.07 : 0.22);
       this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
@@ -455,7 +466,7 @@ export class Stage {
     }
     const before = this.leant;
     this.leant = 1;
-    if (this.hush.now > 0.002) {
+    if (this.sways && this.hush.now > 0.002) {
       const wide = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       this.camera.fov *= 1 - this.hush.now * 0.075;
       this.leant = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / wide;
@@ -476,42 +487,7 @@ export class Stage {
     }
   }
 
-  /** Part of the full resolution: a slower machine gets fewer pixels rather than fewer frames. */
-  private sharp = 1;
-  private slow = 0;
-  /** Another resolution is being tried, and the frames since then are counted. */
-  private trial: { from: number; slow: number; n: number; sum: number } | null = null;
-  /** When to try again, and how long to wait after the next try that did not help. */
-  private retry = { down: 0, up: 20, wait: 20, rest: 90 };
-  private pace(gone: number) {
-    this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
-    const t = this.trial;
-    const set = (sharp: number) => {
-      this.sharp = sharp;
-      this.fit();
-    };
-    if (t) {
-      t.sum += gone;
-      if (++t.n < 45) return;
-      const now = t.sum / t.n;
-      this.trial = null;
-      this.slow = now;
-      if (this.sharp < t.from) {
-        // A phone that saves power draws half the frames whatever there is to draw: then better all the pixels.
-        if (now > t.slow * 0.85) set(t.from), (this.retry.down = this.clock + this.retry.rest), (this.retry.rest *= 2);
-        this.retry.up = this.clock + this.retry.wait;
-      } else if (now > 0.021) {
-        set(t.from);
-        this.retry.wait *= 2;
-        this.retry.up = this.clock + this.retry.wait;
-      }
-    } else if (this.slow > 0.023 && this.sharp > 0.55 && this.clock > this.retry.down) this.attempt(Math.max(0.55, this.sharp * 0.72), set);
-    else if (this.slow < 0.0185 && this.sharp < 1 && this.clock > this.retry.up) this.attempt(Math.min(1, this.sharp / 0.8), set);
-  }
-  private attempt(sharp: number, set: (sharp: number) => void) {
-    this.trial = { from: this.sharp, slow: this.slow, n: 0, sum: 0 };
-    set(sharp);
-  }
+  private pace = new Pace();
   private awake = 0;
   private rested = false;
   /** Full speed for a while: something moves or is touched. */
@@ -531,6 +507,12 @@ export class Stage {
     if (!on) this.next();
   }
   private asked = 0;
+  /** How long the screen takes for one turn, and the last times between two of them. */
+  private tick = 1 / 60;
+  private ticks: number[] = [];
+  private turned_ = 0;
+  /** How many pictures were drawn, for the counter. */
+  drawn = 0;
   private sleep: ReturnType<typeof setTimeout> | undefined;
   /**
    * Asks for the next picture. To ask at every turn of the screen and draw nothing costs half as much as drawing, and keeps
@@ -544,6 +526,9 @@ export class Stage {
     const ask = () => {
       this.sleep = undefined;
       this.asked = requestAnimationFrame((t) => {
+        // only where the turn before this one was seen too
+        if (this.turned_ && t > this.turned_ && this.ticks.push((t - this.turned_) / 1000) > 31) this.tick = Math.min(1 / 24, tickOf(this.ticks.splice(0)));
+        this.turned_ = t;
         try {
           this.frame(t);
         } finally {
@@ -552,23 +537,30 @@ export class Stage {
         }
       });
     };
-    if (wait > 0.02) this.sleep = setTimeout(ask, wait * 1000 - 12);
+    if (wait > 0.02) this.turned_ = 0, (this.sleep = setTimeout(ask, wait * 1000 - 12));
     else ask();
   }
   /** When something was touched or came last. */
   private news = 0;
   /** When the shadows were drawn last. */
   private cast = -1;
+  private get lively() {
+    // behind the window of a train one would see every step, and in the face of somebody who speaks
+    return (this.world.lively && this.picture.life && !this.still) || this.speaking.size > 0;
+  }
+  /** Nothing is to be seen but a little breathing. */
+  private get resting() {
+    if (this.clock - this.news > LEFT.after) return true;
+    return this.clock >= this.awake && this.picture.rest;
+  }
   /** Seconds to the next picture, 0 for as soon as the screen takes one. */
   private every(): number {
-    // behind the window of a train one would see every step, and in the face of somebody who speaks
-    const lively = this.world.lively || this.speaking.size > 0;
-    if (this.clock - this.news > LEFT.after) return lively ? LOOKING : LEFT.every;
-    const save = this.drive === 'save';
-    if (this.clock < this.awake) return save ? LOOKING : 0;
-    if (this.drive === 'full') return 0;
+    const { rate } = this.picture;
+    const limit = rate ? 1 / rate : this.pace.even ? 1 / 60 : 0;
+    if (!this.resting) return limit;
+    if (this.clock - this.news > LEFT.after) return Math.max(limit, this.lively ? LOOKING : LEFT.every);
     const calm = this.eggs.every((e) => !e.root.visible || (!e.turning && (e.mood === 'calm' || e.mood === 'away') && !e.nerve));
-    return lively ? LOOKING : save ? 1 / 15 : calm ? CALM : LOOKING;
+    return this.lively ? LOOKING : rate && 1 / rate >= LOOKING ? 1 / 15 : calm ? CALM : LOOKING;
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
@@ -579,17 +571,18 @@ export class Stage {
     const hops = this.eggs.some((e) => e.hops);
     if (hops && this.clock - this.news < 6) this.awake = Math.max(this.awake, this.clock + 0.1);
     // while nothing happens but a little swaying, a few pictures are enough, and the phone stays cool
-    const every = this.every();
-    // the screen is never quite on time
-    if (gone > 0 && gone < every - 0.006) return;
-    const woken = this.rested && !every;
-    this.rested = every > 0;
-    if (!every && !woken && gone < 0.2 && this.drive === 'auto') this.pace(gone);
+    const every = this.every(), resting = this.resting;
+    if (early(gone, every, this.tick)) return;
+    const woken = this.rested && !resting;
+    this.rested = resting;
+    if (!resting && !woken && gone < 0.2 && !this.picture.sharp && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
     // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
     const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;
     this.clock += dt;
-    if (!this.still) leaves.uWind.value.z = this.clock;
+    const life = this.picture.life && !this.still;
+    leaves.uWind.value.z = life ? this.clock : STOPPED;
+    this.world.live(life);
     this.shake *= Math.exp(-dt * 9);
     if (this.clock > this.hush.until) this.hush.to = 0;
     this.hush.now += (this.hush.to - this.hush.now) * (1 - Math.exp(-dt * (this.hush.to ? 9 : 13)));
@@ -614,13 +607,15 @@ export class Stage {
     this.layDiscs(dt);
     this.follow();
     this.renderer.toneMapping = this.world.tone;
-    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
+    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * (this.bursts ? this.hush.now : 0)) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
     // breathing moves a shadow by less than one can see
-    if (moving || hops || Math.abs(this.clock - this.cast) > (every ? 0.09 : 0.03)) {
+    // and on a screen of 120 the shadow of what flies may be that of the picture before
+    if (Math.abs(this.clock - this.cast) > (moving || hops ? 0.0105 : resting ? 0.09 : 0.03)) {
       this.renderer.shadowMap.needsUpdate = true;
       this.cast = this.clock;
     }
     this.renderer.render(this.scene, this.camera);
+    this.drawn++;
     this.tell();
   }
 
@@ -1239,7 +1234,7 @@ export class Stage {
     return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
   }
   /** Cards that somebody takes out of the hand, the last one behind the others as it will lie on them; where the egg has gone elsewhere, before it. */
-  private drawn(at: number, n: number, i: number, moved = false): Pose {
+  private pulled(at: number, n: number, i: number, moved = false): Pose {
     const held = moved ? 0 : this.fans.get(at)?.length || 9;
     const p = this.fan(at, 9, 4);
     p.at.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(p.turn), (held - 4 + n - i) * LAYER);
@@ -1425,7 +1420,7 @@ export class Stage {
           const o = this.orphans.findIndex((x) => x.cell === cell);
           if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
-        c ??= this.deck.add(cell, at ? this.drawn(at, order.length, k) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
+        c ??= this.deck.add(cell, at ? this.pulled(at, order.length, k) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
         c.curl = LYING;
@@ -1486,7 +1481,7 @@ export class Stage {
         const rest = [...look.rest[s]].sort((x, y) => y - x);
         const cards = rest.map((t, n) => {
           const o = at ? -1 : this.orphans.findIndex((x) => x.cell === t || x.cell === CELL.wild + look.level && t === look.level * 4 + 1);
-          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.drawn(at, rest.length, n, true) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
+          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.pulled(at, rest.length, n, true) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
           c.glowTo = c.dimTo = 0;
           c.curl = LYING;
           const lies = this.laid(at, rest.length, n, 77 + s, 0.9);
@@ -1541,8 +1536,7 @@ export class Stage {
       stack: (i = 0) => this.stack(3 + i),
       cue: (what, at) => this.touches.cue?.(what, pan(at)),
       slam: (x, z) => {
-        this.burst.at(x, z, 1.5, 'gold');
-        this.flare = 0.4;
+        if (this.bursts) this.burst.at(x, z, 1.5, 'gold'), (this.flare = 0.4);
         this.thump(0.88, 0);
       },
       soft: (at) => this.thump(0.15, pan(at)),
@@ -1553,7 +1547,7 @@ export class Stage {
   private beat(m: Move, at: number, n: number) {
     const king = m.kind === Kind.JokerBomb;
     this.thump(king ? 0.5 + n * 0.06 : 0.12, this.pan(at));
-    if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
+    if (this.bursts) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
   private where(at: number): [number, number] {
     const cards = this.spots.get(at)?.cards;
@@ -1591,8 +1585,7 @@ export class Stage {
     // another match may have begun while it was in the air
     if (!this.room || !this.prize.length) return;
     const { x, z } = this.prize[this.prize.length >> 1].goal.at;
-    this.burst.at(x, z, 1, 'gold');
-    this.flare = 0.2;
+    if (this.bursts) this.burst.at(x, z, 1, 'gold'), (this.flare = 0.2);
     this.thump(0.8, 0);
   }
   /** It stays at the same place of the picture, whatever shape that has. */
@@ -1633,7 +1626,7 @@ export class Stage {
       const p = this.eggs[at].root.position;
       this.eggs[at].hop(1.2);
       this.eggs[at].feel('glad', 2.2);
-      this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
+      if (this.bursts) this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
     });
   }
   /** One's own egg, once its cards are gone, sits at the table and looks on. */
@@ -1732,24 +1725,24 @@ export class Stage {
     // with the crack of the shells
     this.later(0.85, () => {
       end();
-      this.flare = won ? 0.55 : 0.2;
       this.thump(won ? 1.2 : 0.3, 0);
+      if (!this.bursts) return;
+      this.flare = won ? 0.55 : 0.2;
       if (won) this.burst.at(0, 2, 2.4, 'gold');
     });
     if (!won) return;
-    for (let k = 0; k < 42; k++) this.later(1.3 + k * 0.16, () => this.burst.rain(k < 20 ? 4 : 2));
+    for (let k = 0; k < 42; k++) this.later(1.3 + k * 0.16, () => this.bursts && this.burst.rain(k < 20 ? 4 : 2));
     // with the last chord
     this.later(2.9, () => {
       for (const at of front) this.eggs[at].hop(1.15);
-      this.burst.at(0, 2, 1.6, 'gold');
-      this.flare = 0.3;
+      if (this.bursts) this.burst.at(0, 2, 1.6, 'gold'), (this.flare = 0.3);
     });
   }
 
   private land(m: Move, at: number, hit: number | null) {
     const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? Math.min(2.45, 0.95 + (m.cards.length - 4) * 0.25) : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
     if (strong > 0.7) {
-      if (!this.still) {
+      if (this.bursts) {
         this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
         this.flare = Math.min(0.55, 0.16 + strong * 0.15);
         this.world.strike(this.where(at)[0], strong);
@@ -1761,7 +1754,7 @@ export class Stage {
   }
   /** Something came down on the table, and everything on it feels that. */
   thump(strength: number, pan: number) {
-    if (!this.still) this.shake = Math.min(2.4, this.shake + strength);
+    if (this.sways) this.shake = Math.min(2.4, this.shake + strength);
     this.touches.landed?.(strength, pan);
     if (strength < 0.7) return;
     this.world.jolt(Math.min(1.4, strength));
@@ -1923,7 +1916,7 @@ export class Stage {
     };
     window.addEventListener('pointerup', up, o);
     window.addEventListener('pointercancel', up, o);
-    document.addEventListener('visibilitychange', () => (this.last = 0), o);
+    document.addEventListener('visibilitychange', () => ((this.last = this.turned_ = 0), (this.ticks = []), this.pace.settle(this.clock)), o);
   }
 
   // ---- for what the page writes beside things ----

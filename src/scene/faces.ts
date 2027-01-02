@@ -69,13 +69,13 @@ function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
   return c;
 }
 
-/** The cells with words on them, in the order of the pictures `words-en.webp` and so on, eight in a row. art/faces.mjs prints both. */
-const WORDED = [52, 53, ...Array.from({ length: 22 }, (_, i) => 55 + i)];
+/** The cells with words on them that the table uses, in the order of `words-world.webp`, six in a row. art/faces.mjs prints it. */
+const WORDED = [52, 53, 55, 56, ...Array.from({ length: 13 }, (_, i) => 63 + i)];
 
-/** The faces with the words of another language laid over the Chinese ones. Without a picture of its own it keeps those. */
+/** The faces for whoever does not read Chinese: one set for all languages, unless one has its own, as `words-xx.webp`. */
 async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, which: (cell: number) => boolean) {
-  const url = picture(`words-${lang}`);
-  if (!url) return image;
+  if (lang === 'zh') return image;
+  const url = picture(`words-${lang}`) ?? picture('words-world');
   const words = new Image();
   words.src = url;
   await words.decode();
@@ -83,9 +83,9 @@ async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, w
   [c.width, c.height] = [image.width, image.height];
   const g = c.getContext('2d')!;
   g.drawImage(image, 0, 0);
-  const [w, h] = [words.width / 8, words.height / 3];
+  const [w, h] = [words.width / 6, words.height / 3];
   const [W, H] = [c.width / COLS, c.height / ROWS];
-  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 8) * w, Math.floor(i / 8) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
+  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 6) * w, Math.floor(i / 6) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
   return c;
 }
 

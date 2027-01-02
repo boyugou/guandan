@@ -6,10 +6,10 @@
 
 ## 加一种语言
 
-1. `src/lang/xx.ts`，照着 `en.ts` 写；`src/lang/index.ts` 的 `LANGS` 里加一行。单复数不同的写 `{ one, other }`，语言有几种形式就写几种。
-   聊天的短句另写在 `src/lang/xx.phrases.ts`：每个编号是一个意思，不是一句中文。照 [phrases.md](phrases.md) 用当地年轻人真会说的话来写，不翻译。
+1. `src/lang/xx.ts`，照着 `en.ts` 写；`src/lang/index.ts` 的 `LANGS` 里加一行，用 `get` 取：每种语言是单独的文件，只有选了它的人才下载，离线时也只留用过的。离线和语言由 `tests/browser/offline.mjs` 检查。单个 HTML 文件里每种语言约 20 KB。单复数不同的写 `{ one, other }`，语言有几种形式就写几种。
+   聊天的短句另写在 `src/lang/xx.phrases.ts`：每个编号是一个意思，不是一句中文。照 [phrases.md](phrases.md) 用当地年轻人真会说的话来写，不翻译。`xx.ts` 开头像 `en.ts` 那样把它带出去，两份就一起下载。
 2. `public/manifest.xx.webmanifest`：装到主屏幕时的名字。
-3. 画里的字：`art/faces/words.py` 裁字形，`node art/faces.mjs --lang xx` 画出 `src/assets/world/words-xx.webp`，`src/scene/faces.ts` 里登记。木饼上的字在 `src/scene/discs.ts` 的 `CARVED`。得意黑没有的文字要另找字体，许可写进 `THIRD_PARTY_NOTICES.md`。
+3. 画里的字：牌面不用做，中文以外的语言共用 `words-world.webp`。当地打牌的人确实用别的词或别的字母时，才另做一份：`art/faces/words.py` 加一行，`node art/faces.mjs --lang xx` 画出 `words-xx.webp`，放在那里就会用上。木饼上的字在 `src/scene/discs.ts` 的 `CARVED`。得意黑没有的文字要另找字体，许可写进 `THIRD_PARTY_NOTICES.md`。
 4. `npm run fonts`，标题字体里要有这种语言的字母。
 5. 应用：`apple/App/xx.lproj/` 两个文件，`project.pbxproj` 的 `knownRegions` 加一项。
 6. 网站：`site/xx.mjs`，`docs/rules.xx.md`、`PRIVACY.xx.md`、`THIRD_PARTY_NOTICES.xx.md`，`site/build.mjs` 的 `LANGS` 加一行。缺一句，网站就造不出来。图用 `npm run pictures -- site --lang xx` 拍，没拍的先用中文版的。
@@ -26,7 +26,7 @@
 |---|---|---|
 | 掼蛋 | Guandan | 标题牌上写成 GUAN、DAN |
 | 级、级牌 | level, level card | |
-| 逢人配 | wild card | 牌上的“配”是 W |
+| 逢人配 | wild card | 牌上的“配”是 ★ |
 | 三带二 | full house | |
 | 三连对、钢板 | tube, plate | |
 | 炸弹、同花顺、四大天王 | bomb, straight flush, joker bomb | |

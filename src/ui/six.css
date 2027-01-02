@@ -13,6 +13,9 @@
   .room.real:has(.how-many):has(.talk-button) .close-room { padding-inline: .55em; margin-left: .25em; }
   .room.real:lang(en):has(.how-many):has(.talk-button) .close-room { width: 4.3em; margin-left: .2em; padding-inline: .25em; }
 }
+@media (min-width: 901px) and (max-width: 1400px) {
+  .room.real:lang(en):has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 5em; padding: .25em; line-height: 1.14; text-wrap: balance; white-space: normal; }
+}
 @media (max-width: 900px) {
   /* three buttons with words beside it: two short lines each, in every language */
   .room.real:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.4em; margin-left: .2em; padding: .2em .1em; line-height: 1.14; min-height: 34px; text-wrap: balance; white-space: normal; }
@@ -69,6 +72,7 @@
 #stage.plain:has(.room.six .moving) .comings { display: none; }
 /* and the word of who waits ends before one's own label, which is wide now */
 #stage:has(.room:not(.six) .moving) .comings { max-width: 19%; }
+.room .places > .dismiss.sent-off { width: auto; margin-right: calc(14px * var(--u)); }
 .room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
 .room.real.six .over-disc.off span { max-width: 175%; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; line-height: 1.2; }

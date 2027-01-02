@@ -40,6 +40,16 @@ effect(() => {
   if (silent.value) untracked(() => voice.value?.hush());
 });
 
+// whoever is not in the room any more does not sit there with an open microphone
+effect(() => {
+  const state = session.value?.link.state.value ?? 'open';
+  if (state === 'open' || state === 'lost' || state === 'joining') return;
+  untracked(() => {
+    voice.value?.hush();
+    if (voice.value) voice.value.trouble.value = null;
+  });
+});
+
 /** As seats, oneself too. One microphone serves a whole room, and nobody knows who of them it was. */
 const speakers = computed(() => {
   const scene = session.value?.link.scene.value ?? null;
@@ -61,7 +71,7 @@ const NEWS: Record<Trouble, () => string> = {
   missing: () => t('没有找到麦克风，或麦克风正被其他应用占用。'),
   app: () => t('应用暂不支持麦克风，只能收听好友说话。'),
   soon: () => t('正在连接语音，连接后麦克风会自动打开。'),
-  never: () => t('语音连接失败，麦克风已关闭。打牌不受影响，可以稍后重试。'),
+  never: () => t('设备之间无法直接连接，语音不可用，麦克风已关闭。打牌不受影响。'),
   taken: () => t('麦克风正被电话或其他应用占用，结束后会自动恢复。'),
   gone: () => t('麦克风已断开。点击重新打开。'),
   still: () => t('麦克风已打开，但没有收到声音。请检查麦克风是否静音。'),
@@ -73,7 +83,8 @@ const NEWS: Record<Trouble, () => string> = {
 export function MicButton() {
   const v = voice.value;
   const scene = session.value?.link.scene.value;
-  if (!scene || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
+  // the table hears nobody who has no seat
+  if (!scene || scene.me === null || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
   if (silent.value || !v) {
     // without voices there is only something to say to people who sit together
     if (!silent.value && !rooms.value) return null;
@@ -102,7 +113,7 @@ export function Ear({ seat, name }: { seat: Seat; name: string }) {
   const off = v.muted.value.has(seat);
   const blocked = v.blockedSeats.value.has(seat);
   return (
-    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} disabled={blocked} aria-label={blocked ? t('语音已屏蔽') : off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
+    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} disabled={blocked} aria-label={blocked ? t('已屏蔽：{name}', { name }) : off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), v.mute(seat))}><i /><i /><i /></button>
   );
 }

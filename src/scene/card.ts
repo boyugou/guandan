@@ -303,7 +303,7 @@ export class Deck {
     g.setAttribute('aLook', this.look);
     g.setAttribute('aCell', this.cell);
     g.setAttribute('aCorner', this.corner);
-    const m = shaded(new THREE.MeshPhysicalMaterial({ roughness: 0.66, metalness: 0, map: faces, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.9 }), (s) => {
+    const m = shaded(new THREE.MeshStandardMaterial({ roughness: 0.66, metalness: 0, map: faces, envMapIntensity: 0.9 }), (s) => {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float side; attribute vec4 aLook; attribute float aCell; attribute vec4 aCorner; varying vec4 vLook; varying vec4 vCorner; varying float vCell; varying vec2 vOn; varying float vSide;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.x -= 2. * aLook.x * position.x * objectNormal.z;')
@@ -334,7 +334,7 @@ ${CORNER}`)
 
   /** Prints them anew, in another language. */
   print(faces: THREE.Texture) {
-    const m = this.mesh.material as THREE.MeshPhysicalMaterial;
+    const m = this.mesh.material as THREE.MeshStandardMaterial;
     m.map?.dispose();
     m.map = faces;
   }

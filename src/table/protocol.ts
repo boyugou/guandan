@@ -19,11 +19,13 @@ export type Sitter =
 /** Which played cards may be looked up: all of them, the last trick, or none. */
 export interface Evening { matches: number; people: { /** as in `seats` */ id: string; name: string; won: number }[] }
 export type Recall = 'all' | 'last' | 'none';
-/** What one may look up while a round is played. Once it is over, all of it lies open. */
+/** What one may be helped with while a round is played. Once it is over, all of it lies open. */
 export interface Lookup {
   recall: Recall;
   /** How many of each rank are still out. */
   counter: boolean;
+  /** What to play is suggested to whoever asks for it. */
+  hint: boolean;
 }
 
 export interface Settings extends Lookup {
@@ -125,7 +127,7 @@ export type Tell =
   | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`: their seat is for somebody else now */ next?: boolean; /** with `host`: they are not let in again. An older page does not read it */ refused?: boolean };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

@@ -19,11 +19,14 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 
 - The host’s device runs the game and saves nicknames, appearances and seat IDs to resume play. Recent versions give hosts a fresh public ID per room. Online guest seat IDs are also room-specific. Use a nickname. Anyone with the invitation may take a seat. Share it only with people you trust.
 - Others can see moves, phrases, typed messages and your Away status. The game never says where you went and leaves this status and chat out of saves. The host can disable typing. Other players can keep their own copies.
-- Recent versions filter common abuse, threats and links in names and messages on-device. Mute text or voice separately. Blocking also hides nudges and silences shared microphones. Hosts can remove a player and bar that ID. These choices and IDs stay in this tab through reloads and seat changes until the tab closes. Another ID or device can get around a block.
+- Recent versions filter common abuse, threats and links in names and messages on-device. You can block a player, or mute only their voice. Blocking hides their messages and nudges and silences their voice and that of anyone sharing their microphone. Your device remembers these players’ IDs when the page is loaded or opened again, until the game has not been opened for 12 hours. The other player is not told.
+- Someone the host has removed cannot join that room again until the host allows it. For this the host’s device keeps their seat ID, nickname and appearance with the match and deletes them when the room is closed. With another device or after clearing data they may still use the same link. To keep them out for good, close the room and open a new one.
 
 ## Online invitations
 
-- Four public MQTT relays are run by EMQ, HiveMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable. The invitation key after `#` is absent from the page request.
+- Three public MQTT relays are run by EMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use HiveMQ’s relay and Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable.
+- If none of the three relays can be reached and the devices are not connected directly, two public Nostr relays are used instead, nos.lol and nostr.mom, run by one operator. The operator says that IP addresses are used for limits and bans, that such encrypted messages stay in memory for about 5 minutes, and that IP addresses may one day leak to AI companies.
+- The invitation key after `#` is absent from the page request.
 - Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. An attempt to connect directly can reveal IP addresses to peers. We have not verified all providers’ retention periods for connection logs.
 - In recent versions, if the host or a guest chooses Relay only, that pair will not attempt a direct connection or use voice. The choice is saved on this device. Change it under Settings → My settings → Online play. It applies from the next room on. Choose Ask first to be asked again. Update everyone’s game first. Older versions lack this option.
 
@@ -36,4 +39,4 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 
 ## Website and contact
 
-GitHub Pages hosts the site and web game. GitHub logs IP addresses for security when you load pages or check for updates. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Ask general questions on the [public issue tracker](https://github.com/boyugou/guandan/issues). Keep personal details, chats and invitations private.
+GitHub Pages hosts the site and web game. GitHub logs IP addresses for security when you load pages or check for updates. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Versions with “Report a player” open a separate report page in the browser, hosted by Cloudflare. You write the report and confirm it before it is sent; the game adds nothing. Reports and replies expire after 14 days and can be deleted earlier. Ask general questions on the [public issue tracker](https://github.com/boyugou/guandan/issues). Keep personal details, chats and invitations private.

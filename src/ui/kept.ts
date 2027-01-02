@@ -19,3 +19,8 @@ export function keep([last, other]: Both, m: Kept | null, same: boolean): Both {
   if (same) return [m, other];
   return [m, [last, other].find((x) => x && withFriends(x) !== withFriends(m)) ?? null];
 }
+/** Which ones are not kept any more once another match begins at a new table, with friends or alone. */
+export const loses = (both: Both, friends: boolean): Kept[] => {
+  const after = keep(both, { friends } as Kept, false);
+  return both.filter((m) => m !== null && !after.includes(m)) as Kept[];
+};
