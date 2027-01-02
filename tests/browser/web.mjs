@@ -1476,6 +1476,21 @@ const T = {
       seen.add(await seats(b));
       await until(() => r.host.page.evaluate(() => !document.body.innerText.includes('已随机分队')), 'the button is ready again');
     }
+    // nothing of the buttons beside it is cut off, at both tables
+    for (const flat of [true, false]) {
+      await r.host.page.evaluate((flat) => { const p = JSON.parse(localStorage.getItem('guandan.prefs')); localStorage.setItem('guandan.prefs', JSON.stringify({ ...p, flat })); }, flat);
+      await r.host.page.reload();
+      await ready(r.host.page);
+      await until(async () => r.host.page.evaluate(() => [...document.querySelectorAll('.room button')].some((x) => x.textContent === '随机分队')), 'the seats after a change of the table');
+      await pause(flat ? 800 : 3000);
+      await shot(r.host, `lots-${flat ? 'plain' : 'real'}`);
+      const cut = await r.host.page.evaluate(() => [...document.querySelectorAll('.room .pair button, .room header button')].filter((x) => {
+        const q = x.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return x.scrollWidth > x.clientWidth + 1 || q.left < 0 || q.right > innerWidth - 4 || !(x.contains(hit) || hit?.contains(x));
+      }).map((x) => x.ariaLabel ?? x.textContent));
+      say(!cut.length, `${flat ? 'plain' : 'real'}: every button at the seats is whole and can be pressed ${cut}`);
+    }
+    await until(async () => (await scene(b)).seats.every((s) => s.kind !== 'person' || s.here), 'the host is back');
     say(seen.size > 1 && [...seen].every((x) => ['阿庄', '小丁丁', '老魏'].every((n) => x.split(',').filter((y) => y === n).length === 1)), `everybody sits somewhere, once: ${[...seen].slice(0, 3).join(' | ')}`);
     await r.begin();
     const me = async () => (await scene(b)).seats.findIndex((s) => s.name === '阿庄');
