@@ -129,6 +129,8 @@ const press = async (p, text, q = 'button') => {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
       if (b.closest('.front .unseen')) return b.click(), 'done';
+      // on a small phone the menu is longer than the screen
+      if (b.matches('.sheet .go')) b.scrollIntoView({ block: 'nearest' });
       const r = b.getBoundingClientRect();
       const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
       const hit = document.elementFromPoint(x, y);
