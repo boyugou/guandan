@@ -10,7 +10,7 @@ import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
-import { Card, CELL, Deck, H, pose, W, type Pose } from './card';
+import { Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
@@ -44,6 +44,10 @@ const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -
 const SIZE = 1.62;
 /** With six at the table: how many played cards still lie in one row. */
 const ROW = 8;
+/** What is left free between one's own cards and those of the one opposite, which both lie a little askew. */
+const APART = 0.9;
+/** With four at the table, where a wide row in the middle has its own: the row at the left cannot give way, the cards stand there that its player holds. */
+const ASKEW = 1.2;
 /** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
 const LOW = 3.9;
 const STRIP = 1.72;
@@ -66,6 +70,20 @@ const noise = (n: number) => {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 };
+
+/** The outline of a card that lies on the table, a hair larger than it is. */
+type Flat = [x: number, z: number][];
+const flat = ({ at, turn: q, size }: Pose): Flat => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+  const v = new THREE.Vector3(a * (W / 2 + 0.05) * size, b * (H / 2 + 0.05) * size, 0).applyQuaternion(q);
+  return [at.x + v.x, at.z + v.z];
+});
+/** Whether two of them lie over each other: no edge of either has the other one wholly on its outer side. */
+const touch = (a: Flat, b: Flat) => [a, b].every((of) => of.every(([x, z], i) => {
+  const [X, Z_] = of[(i + 1) % 4];
+  const reach = (p: Flat) => p.map(([u, v]) => (u - x) * (Z_ - z) - (v - z) * (X - x));
+  const [p, q] = [reach(a), reach(b)];
+  return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p);
+}));
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Type[] {
@@ -125,9 +143,10 @@ export class Stage {
   onplace: (at: Places) => void = () => {};
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(34, 2, 1, 400);
+  // Nothing comes nearer than 4 cm. From 1 on, a depth buffer of 16 bits could not tell two cards on the table apart.
+  private camera = new THREE.PerspectiveCamera(34, 2, 4, 400);
   /** Where the camera stands but for its swaying. */
-  private base = new THREE.PerspectiveCamera(34, 2, 1, 400);
+  private base = new THREE.PerspectiveCamera(34, 2, 4, 400);
   private world: World;
   private burst = new Burst();
   private path = new Path();
@@ -357,6 +376,7 @@ export class Stage {
     // on an upright page one looks down more steeply: what lies on the table fills the height
     const up = this.upright;
     if (up) Object.assign(s, many ? { at: [0, 36 + 16 * up, 45 - 9 * up], to: [0, 0.5, -5 + 8 * up], side: 0.57 - 0.01 * up } : { at: [0, 33 + 17 * up, 43 - 9 * up], to: [0, 0.5, -4 + 7.5 * up], side: 0.56 - 0.03 * up });
+    if (this.view === 'table') s.to = [s.to[0], s.to[1], s.to[2] + this.lack];
     // when a round is over one leans back and looks at everybody
     if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36 + 17 * this.narrow, 49 - 12 * this.narrow], to: [0, 0.2, -1.6 + 4 * this.narrow], side: 0.56 });
     // where there is room beside the title, the menu is held there
@@ -386,7 +406,10 @@ export class Stage {
   /** Where the play of a seat lies. */
   private spot(at: number): [number, number, number] {
     const [x, z, a] = this.sits.spots[at];
-    return [x, z + (atEnd(at, this.sits.n) ? 5.4 : this.sits.n > 4 ? 1.2 : 0) * this.upright, a];
+    const on = z + (atEnd(at, this.sits.n) ? 5.8 : this.sits.n > 4 ? 1.2 : 0) * this.upright;
+    // with six the rows at the ends reach before those of the partners, and the larger the cards are the nearer they have to lie
+    if (this.sits.n > 4 && atEnd(at, this.sits.n)) return [x, Math.max(on, this.spot(2)[1] + H * this.playedSize + 1.3), a];
+    return [x, on, a];
   }
   private look(now: boolean, dt = 0) {
     const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
@@ -779,8 +802,42 @@ export class Stage {
     const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
     const edge = new THREE.Vector3(0, seenTop + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, this.lookedAt ? -6.5 : -4.5, 3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright);
+    this.settle(near, far, (from, to) => {
+      // only what stands right below them can hide them: a tall column at the side does not
+      let top = -high;
+      for (const part of laid.parts) for (const { x, y } of part.cards) {
+        if (mid + x + W / 2 < from || mid + x - W / 2 > to) continue;
+        top = Math.max(top, -high + seen + (part.row ? RISE : 0) - curve * x * x + y);
+      }
+      const ray = new THREE.Vector3(0, top, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position);
+      return this.base.position.z - (ray.z / ray.y) * this.base.position.y;
+    });
   }
+  /**
+   * Where one's own cards lie, and how large all plays are: before the hand and clear of what the one opposite plays. Where
+   * that is not enough room they get smaller, and only then one's own lie over the lower edge of the others.
+   * `hand` tells how near the table is seen above the hand, between two places across it.
+   */
+  private settle(whole: number, far: number, hand: (from: number, to: number) => number) {
+    const most = this.playedMost;
+    const n = this.spots.get(0)?.cards.length ?? 1;
+    const half = (Math.min(2.25 * (n - 1), this.sits.broad) + W) * most / 2 + 0.5;
+    // from the table to where the hand is held
+    const k = far / Math.abs(new THREE.Vector3(0, 0, this.mine).applyMatrix4(this.base.matrixWorldInverse).z);
+    const near = this.lookedAt ? whole : hand(-half * k, half * k);
+    const other = this.spot(this.sits.n / 2)[1];
+    this.scaled = THREE.MathUtils.clamp((near - other - APART) / (H * 1.5 + 0.5), most * 0.74, most);
+    const s = this.scaled;
+    // a hand that takes half of the page: one looks at the table from a little lower, and more of it comes out above the hand
+    this.lack = this.over_ || this.lookedAt ? 0 : THREE.MathUtils.clamp(this.lack + (other + APART + (H * 1.5 + 0.5) * most * 0.84 - near) * 0.1, 0, 4.5);
+    const last = Math.min(3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright, near - (H / 2 + 0.5) * s);
+    const first = other + H * s + APART;
+    this.mine = last < first ? Math.max(last, other + 2.9 * s) : THREE.MathUtils.clamp(near - (H / 2 + 0.9) * s, first, last);
+  }
+  /** How far the eye is drawn towards the hand, in cm on the table. */
+  private lack = 0;
+  /** How large the plays are, as far as there is room. */
+  private scaled = 1;
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
     const { wide, px } = this.frame_(this.reach);
@@ -939,10 +996,10 @@ export class Stage {
     fresh.forEach((id, i) => {
       const t = cardOf(id);
       const many = fresh.length > 5;
-      const c = this.deck.add(t, many ? this.stack(i) : pose(0, -30, 30));
+      const c = this.deck.add(t, many ? this.stack(this.dealing_(0, i).from) : pose(0, -30, 30));
       c.cell = t === level * 4 + 1 ? CELL.wild + level : t;
       // the way there is found in the next frame
-      c.fly(c.now, { seconds: 0.5, wait: many ? 0.25 + i * 0.034 : 0.1, arc: many ? 7 : 2, spin: many ? 1.4 : 0 });
+      c.fly(c.now, { seconds: 0.5, wait: many ? this.dealing_(0, i).wait : 0.1, arc: many ? 7 : 2, spin: many ? 1.4 : 0 });
       this.hand.set(id, c);
       if (!many) this.rites.claim(c);
     });
@@ -954,12 +1011,21 @@ export class Stage {
     }
     for (const [id, c] of this.hand) c.dimTo = give && !give.includes(cardOf(id)) ? 1 : 0;
   }
-  private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
+  /** Dealt from the top, one after the other: when a card of a seat sets off, and how many lie below it until then. */
+  private dealing_(at: number, i: number) {
+    // the others show ten of theirs, spread over the time in which one's own come
+    const when = (at: number, i: number) => 0.25 + (at ? i * 2.6 + at / 7 : i) * 0.034;
+    const wait = when(at, i);
+    let from = 0;
+    for (let a = 0; a < this.sits.n; a++) for (let k = 0; k < (a ? 10 : 28); k++) if (when(a, k) > wait) from++;
+    return { wait, from };
+  }
+  private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.056, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
   /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
-  private aside(at: number, half: number, size: number): [x: number, z: number] {
+  private aside(at: number, x: number, half: number, size: number): [x: number, z: number] {
     if (!atEnd(at, this.sits.n) || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z] = this.spot(at);
+    const [, z] = this.spot(at);
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
     const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
@@ -974,29 +1040,48 @@ export class Stage {
       const bottom = (1 - v.y) * this.size.h / 2;
       return discs.every(({ seen: d }) => Math.hypot(Math.max(0, (d.x - edge) * out), Math.max(0, d.y - bottom)) > d.r + 2);
     };
-    const fan = out > 0 ? 0 : Math.max(0, half - x - 18.2);
-    for (const back of [0, 0.4, 0.8]) if (free(fan, back)) return [fan, -back];
+    const fan = out > 0 ? 0 : Math.max(0, half - x + this.sits.feet[at][0] - 0.2);
+    // with six the partners' rows lie right behind
+    const most = this.sits.n > 4 ? 0.8 : 2;
+    for (let back = 0; back <= most; back += 0.4) if (free(fan, back)) return [fan, -back];
     let by = fan;
-    while (by < 8 && !free(by, 0.8)) by += 0.25;
-    return [by, -0.8];
+    while (by < 8 && !free(by, most)) by += 0.25;
+    return [by, -most];
   }
   /** The rows follow when the discs or the window have moved. */
   private follow() {
     const edges = [this.top, ...this.ends].map((y) => y.toFixed(1));
-    const now = `${this.size.w} ${this.size.h} ${edges} ${this.margins.left} ${this.margins.right} ${this.view} ${this.lefty}`;
+    const now = `${this.size.w} ${this.size.h} ${edges} ${this.mine.toFixed(2)} ${this.playedSize.toFixed(2)} ${this.margins.left} ${this.margins.right} ${this.view} ${this.lefty}`;
     if (now === this.followed || this.over_) return;
     this.followed = now;
     for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
       const p = this.laid(at, cards.length, n, i * 13);
-      if (c.flight) c.goal.at.copy(p.at);
-      else c.to(p);
+      c.to(p);
     });
+    this.pileUp();
+  }
+  /**
+   * Each play lies on the table, and on whatever was there before it where they touch. At the same height two cards flicker,
+   * and bent as they are they cut through each other.
+   */
+  private pileUp() {
+    const lain: { all: Flat[]; top: number }[] = [];
+    for (const { cards } of [...this.spots.values()].sort((a, b) => a.i - b.i)) {
+      const all = cards.map((c) => flat(c.goal));
+      const under = lain.filter((x) => x.all.some((a) => all.some((b) => touch(a, b))));
+      const from = under.length ? Math.max(...under.map((x) => x.top)) + 2 * LAYER : LAYER;
+      cards.forEach((c, i) => (c.goal.at.y = from + i * LAYER));
+      lain.push({ all, top: from + (cards.length - 1) * LAYER });
+    }
   }
   private followed = '';
 
   private get playedSize() {
+    return this.over_ ? this.playedMost : Math.min(this.scaled, this.playedMost);
+  }
+  private get playedMost() {
     // On phones all four plays must share the strip between the controls.
-    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1 + 0.22 * this.upright;
+    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : (this.sits.n > 4 ? 0.9 : 1) + (this.sits.n > 4 ? 0.32 : 0.22) * this.upright;
   }
   /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
   private fist(cards: Card[], seconds: number, strong: boolean) {
@@ -1014,39 +1099,84 @@ export class Stage {
     });
   }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
-    const { n: people, shown, broad } = this.sits;
-    const [x, far, a] = this.spot(at);
+    const { n: people, shown } = this.sits;
+    const [out, far, a] = this.spot(at);
     if (people > 4 && n > ROW) return this.stacked(at, n, i, seed, size);
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
     const z = this.over_ ? shown[at][1] : at ? far : this.mine;
-    const compact = this.playedSize < 1 && !this.over_;
+    const compact = this.size.h < 460 && !this.over_;
     size *= compact && n > 6 ? Math.min(0.8, this.playedSize) : this.playedSize;
+    const broad = this.broad(at, size);
     let step = Math.min(compact ? 1.85 : 2.25, (compact ? Math.min(9, broad) : broad) / Math.max(1, n - 1)) * size;
-    const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
+    const half = ((n - 1) * step + W * size) / 2;
+    const x = this.beside_(at, out, half);
+    const [by, back] = this.aside(at, x, half, size);
     // the row is drawn together before it is moved; more than six are a bomb, all of one number
-    const least = n > 6 ? 1 : compact ? 1.4 : 1.6;
+    const least = n > 6 ? 1 : compact ? 1.4 : 1.3;
     const less = Math.min(by, Math.max(0, step - least * size) * (n - 1));
     step -= less / Math.max(1, n - 1);
-    const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
-    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
+    let to = x - Math.sign(x) * (by - less / 2);
+    if (n > 3 && !this.over_ && atEnd(at, people) && !this.alone(at)) {
+      // what the discs push against the rows in the middle is made smaller instead
+      const wide = (n - 1) * step + W * size, outer = Math.abs(to) + wide / 2;
+      const k = THREE.MathUtils.clamp((outer - this.inner(Math.sign(x))) / wide, 0.7, 1);
+      size *= k;
+      step *= k;
+      to = Math.sign(x) * (outer - (wide * k) / 2);
+    }
+    // a long row askew would reach into the next
+    const loose = n > 3 ? 0.5 : 1;
+    const q = turn(Y, a + (noise(seed) * 0.05 + noise(seed + i) * 0.014) * loose);
+    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, noise(seed + i * 3) * 0.12 * loose).applyQuaternion(q);
     // The thumb that plays has three discs. Give its neighbour a little more room.
-    const middle = compact && (people > 4 ? !at : !atEnd(at, people)) ? (this.lefty ? 1.1 : -1.1) : 0;
-    return pose(x + middle - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
+    const middle = atEnd(at, people) || this.over_ ? 0 : compact ? (people > 4 && at ? 0 : this.lefty ? 1.1 : -1.1) : n > 3 && people < 6 && broad < this.sits.broad ? ASKEW : 0;
+    return pose(to + middle + d.x + noise(seed + 5) * (n > 3 ? 0.2 : 0.5), LAYER * (i + 1), z + back + d.z, q.multiply(FLAT), size);
+  }
+  /** Whether nobody else's row lies beside that of a seat, but all of them before or behind it. */
+  private alone(at: number): boolean {
+    const { n } = this.sits;
+    const z = at ? this.spot(at)[1] : this.mine;
+    const clear = (other: number) => Math.abs(z - other) > H * this.playedSize + 0.7;
+    if (atEnd(at, n)) return clear(this.mine) && clear(this.spot(2)[1]);
+    return (!at || n < 6) && clear(this.spot(1)[1]);
+  }
+  /** How wide a row may be: as wide as one likes, or what is left beside the others. */
+  private broad(at: number, size: number) {
+    const { n, broad, tight, feet } = this.sits;
+    if (this.over_ || this.alone(at)) return broad;
+    const wide = atEnd(at, n) && at > 1 ? Math.min(2 * tight, 0.2 - feet[at][0] - this.inner(-1)) : 2 * tight;
+    return Math.max(4, Math.min(broad, wide / size - W));
+  }
+  /** Where the rows in the middle end at most, and those at the left or the right may begin. */
+  private inner(side: number) {
+    const middle = this.sits.n > 4 ? 0 : this.size.h < 460 ? (this.lefty ? 1.1 : -1.1) : ASKEW;
+    return this.sits.tight + 0.8 + middle * side;
+  }
+  /** The middle of a row at one of the ends: a wide one begins where those in the middle end. */
+  private beside_(at: number, x: number, half: number) {
+    if (this.over_ || !atEnd(at, this.sits.n) || this.alone(at)) return x;
+    const side = Math.sign(x);
+    // a single card takes no more than its place
+    return side * Math.max(Math.abs(x), (half > W * 0.8 ? this.inner(side) : 0) + half);
   }
   /** More cards than fit in a row that one can count lie in two, the further one seen above the nearer. */
   private stacked(at: number, n: number, i: number, seed: number, size: number): Pose {
-    const { shown, broad } = this.sits;
-    const [x, out, a] = this.spot(at);
+    const { shown } = this.sits;
+    const [spot, out, a] = this.spot(at);
     const far = Math.ceil(n / 2);
     const back = i < far;
     const [k, of] = back ? [i, far] : [i - far, n - far];
-    size *= this.playedSize * (this.over_ ? 0.84 : 0.9);
+    // the two rows together are as high as one card of the others
+    size *= this.playedSize * (this.over_ ? 0.84 : 0.81);
+    const broad = this.broad(at, size);
     const step = Math.min(1.5, (this.over_ ? broad * 1.35 : broad) / Math.max(1, far - 1)) * size;
     const q = turn(Y, a + noise(seed) * 0.04 + noise(seed + i) * 0.01);
-    const [by, away] = this.aside(at, ((far - 1) * step + W * size) / 2, size);
-    const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (back ? -1.5 : 1.1) * size).applyQuaternion(q);
-    const z = (this.over_ ? shown[at][1] : at ? out : this.mine - 1) + away;
-    return pose(x - Math.sign(x) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    const half = ((far - 1) * step + W * size) / 2;
+    const x = this.beside_(at, spot, half);
+    const [by, away] = this.aside(at, x, half, size);
+    const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (this.over_ ? (back ? -1.5 : 1.1) : back ? -0.95 : 0.95) * size).applyQuaternion(q);
+    const z = (this.over_ ? shown[at][1] : at ? out : this.mine) + away;
+    return pose(x - Math.sign(x) * by + d.x, LAYER * (i + 1), z + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1068,8 +1198,9 @@ export class Stage {
     while (fan.length > n) fan.pop()!.fade = 0.2;
     while (fan.length < n) {
       const i = fan.length;
-      const c = this.deck.add(CELL.back, this.stack(i));
-      c.fly(c.now, { seconds: 0.45, wait: 0.2 + i * 0.07 + at * 0.03, arc: 5 });
+      const { wait, from } = this.dealing_(at, i);
+      const c = this.deck.add(CELL.back, this.stack(from));
+      c.fly(c.now, { seconds: 0.45, wait, arc: 5 });
       fan.push(c);
     }
     fan.forEach((c, i) => {
@@ -1082,15 +1213,21 @@ export class Stage {
   }
 
   private discard(cards: Card[]) {
-    for (const c of cards) {
-      const k = this.pile.length + 1;
-      const s = c.cell * 7 + k;
-      c.fly(pose(this.sits.pile[0] + noise(s) * 2.4, 0.05 + (k % 40) * 0.05, this.sits.pile[1] + noise(s + 2) * 1.6, turn(Y, noise(s + 4) * 1.3).multiply(FLAT).multiply(turn(Y, Math.PI)), 0.86), { seconds: 0.5, wait: Math.abs(noise(s)) * 0.12, arc: 2.5 });
-      c.dimTo = 0;
+    // They are swept up together and turned over as one. So the last of them comes to lie lowest, and none passes through another.
+    const s = cards[0].cell * 7 + this.pile.length + (this.swept_ = (this.swept_ + 1) % 97);
+    const all = turn(Y, noise(s + 4) * 1.2);
+    [...cards].reverse().forEach((c, k) => {
+      const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.3, 0, noise(s + k) * 0.2).applyQuaternion(all);
+      c.fly(pose(this.sits.pile[0] + noise(s) * 2 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 1.4 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.86), { seconds: 0.5, arc: 2.5 + k * 0.45, flex: 0, turned: 0.7 });
+      c.dimTo = c.curl = 0;
       this.pile.push(c);
-    }
-    while (this.pile.length > 34) this.pile.shift()!.fade = 0.2;
+    });
+    const over = Math.max(0, this.pile.length - 34);
+    // the heap sinks by those that go, and they with it
+    this.pile.forEach((c, k) => (c.goal.at.y = LAYER * (k - over + 1)));
+    for (const c of this.pile.splice(0, over)) c.fade = 0.2;
   }
+  private swept_ = 0;
   private sweepTable() {
     for (const c of [...this.pile, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
     this.pile = [];
@@ -1222,11 +1359,14 @@ export class Stage {
           const o = this.orphans.findIndex((x) => x.cell === cell);
           if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
-        c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (k % 5)) : this.held(0, -12, -26, turn(Z, 0)));
+        c ??= this.deck.add(cell, at ? this.fan(at, this.fans.get(at)?.length || 9, k + 0.5) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
+        c.curl = LYING;
         const last = k === order.length - 1;
-        c.fly(this.laid(at, order.length, k, i * 13), { seconds: way.seconds, wait: way.waits[k], arc: way.arc, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
+        c.fly(this.laid(at, order.length, k, i * 13), { seconds: way.seconds, wait: way.waits[k],
+          // bent by the air they would cut through each other, so each flies a little above the one before
+          arc: way.arc + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
         return c;
       });
       if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
@@ -1277,9 +1417,10 @@ export class Stage {
         const rest = [...look.rest[s]].sort((x, y) => y - x);
         const cards = rest.map((t, n) => {
           const o = at ? -1 : this.orphans.findIndex((x) => x.cell === t || x.cell === CELL.wild + look.level && t === look.level * 4 + 1);
-          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.fan(at, 9, n % 9) : this.held(0, -12, -26, turn(Z, 0)));
+          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.fan(at, rest.length, n) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
           c.glowTo = c.dimTo = 0;
-          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 });
+          c.curl = LYING;
+          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 + n * 0.1, flex: 0.006 });
           return c;
         });
         this.spots.set(at, { i: played(look), cards });
@@ -1287,6 +1428,7 @@ export class Stage {
     }
     for (const c of this.orphans) c.fade = 0.2;
     this.orphans = [];
+    this.pileUp();
   }
 
   /**
@@ -1319,9 +1461,14 @@ export class Stage {
       eggs: this.eggs,
       still: () => this.still,
       held: (at) => (at ? this.fan(at, 9, 4) : this.held(0, this.top - 1.6, -this.reach + 2.4, turn(X, -0.04))),
-      spot: (at) => this.laid(at, 1, 0, 40 + at),
+      spot: (at) => {
+        const p = this.laid(at, 1, 0, 40 + at);
+        // where there is so little room that it touches one's own, it lies on it
+        if (at === this.sits.n / 2) p.at.y += 2 * LAYER;
+        return p;
+      },
       own: (cell, not) => [...this.hand.values()].find((c) => c.cell === cell && !not?.includes(c)),
-      stack: () => this.stack(3),
+      stack: (i = 0) => this.stack(3 + i),
       cue: (what, at) => this.touches.cue?.(what, pan(at)),
       slam: (x, z) => {
         this.burst.at(x, z, 1.5, 'gold');
@@ -1534,7 +1681,9 @@ export class Stage {
     if (strength < 0.7) return;
     this.world.jolt(Math.min(1.4, strength));
     for (const e of this.eggs) e.hop(0.35 + strength * 0.45 + Math.random() * 0.2);
-    for (const c of [...this.pile, ...this.rites.lying]) if (!c.flight) c.fly(copyPose(c.goal), { seconds: 0.26 + Math.random() * 0.1, arc: 0.6 + Math.random() * 1.6 * strength });
+    // the higher it lies the higher it jumps: none passes through the one above it
+    const all = [...this.pile, ...this.rites.lying];
+    all.forEach((c, k) => c.flight || c.fly(copyPose(c.goal), { seconds: 0.32, flex: 0, arc: 0.6 + (1.6 * strength * (k + Math.random())) / all.length }));
   }
 
   // ---- fingers ----

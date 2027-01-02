@@ -13,6 +13,8 @@ export interface Seating {
   shown: readonly (readonly [number, number])[];
   /** How wide the cards of one may lie, in cm between the first and the last. */
   broad: number;
+  /** Where others lie beside them: how far a whole row may reach to each side of its middle. */
+  tight: number;
   /** Who moves when a round is over: one's own egg sits with the others, and those beside it make room. */
   moved: readonly (readonly [at: number, x: number, z: number, home?: number])[];
   /** Where one's own egg looks on once its cards are gone. */
@@ -31,6 +33,7 @@ const FOUR: Seating = {
   feet: [[0, 60], [18, -14], [0, -16.6], [-18, -14]],
   shown: [[-8.5, -11], [0, -9.6], [4.5, -12.5], [0, -9.6]],
   broad: 12.6,
+  tight: 6.15,
   moved: [[0, -10.5, -19, 0.2], [2, 1.5, -21]],
   watch: [-12.5, 8.5, 2.2],
   front: [[-6.5, 2, 0.12], [6.5, 2, -0.12]],
@@ -46,6 +49,7 @@ const SIX: Seating = {
   feet: [[0, 60], [20, -11.5], [12.9, -16.4], [0, -17.9], [-12.9, -16.4], [-20, -11.5]],
   shown: [[0, -4], [0, -4.4], [0, -12.8], [0, -13.2], [0, -12.8], [0, -4.4]],
   broad: 7.4,
+  tight: 5.7,
   moved: [[0, -6.6, -22, 0.16], [2, 19.4, -18], [3, 6.6, -22], [4, -19.4, -18]],
   watch: [0, 9, Math.PI],
   front: [[-12, 1.2, 0.2], [0, 3, 0], [12, 1.2, -0.2]],

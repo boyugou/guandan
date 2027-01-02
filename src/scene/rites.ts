@@ -20,7 +20,7 @@ export interface Around {
   /** A card of one's own hand. */
   own(cell: number, not?: Card[]): Card | undefined;
   /** Where the cards are dealt from. */
-  stack(): Pose;
+  stack(i?: number): Pose;
   cue(what: 'gift' | 'defy', at: number): void;
   /** Two jokers come down. */
   slam(x: number, z: number): void;
@@ -147,19 +147,19 @@ export class Rites {
       for (let i = 0; i < count; i++) {
         const side = i - (count - 1) / 2;
         const mine = one === 0 ? o.own(cell, taken) : undefined;
-        const card = o.deck.add(cell, mine ? pose(mine.now.at.x, mine.now.at.y, mine.now.at.z, mine.now.turn.clone(), mine.now.size) : one ? o.held(one) : o.stack());
+        const card = o.deck.add(cell, mine ? pose(mine.now.at.x, mine.now.at.y, mine.now.at.z, mine.now.turn.clone(), mine.now.size) : one ? o.held(one) : o.stack(i));
         const k: (typeof this.kings)[number] = { card };
         if (mine) taken.push(mine);
         this.lend(k, mine);
         this.kings.push(k);
-        card.fly(pose(x + side * 7, 8, z, tilt(side * -0.26), 1.4), { seconds: 0.42, arc: 2, spin: side * 2.4, wait: i * 0.07 });
+        card.fly(pose(x + side * 9, 8 + i * 0.15, z, tilt(side * -0.26), 1.4), { seconds: 0.42, arc: 2, spin: side * 2.4, wait: i * 0.07 });
       }
       this.gaze = this.kings[0].card;
       o.cue('defy', one ?? 0);
     });
     this.later(begin + 0.84, () => this.kings.forEach(({ card }, i) => {
       const side = i - (count - 1) / 2;
-      card.fly(pose(x + side * 6.6, 0.1 + i * 0.06, z, new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, side * -0.2)), 1.15), { seconds: 0.17, arc: 0.6, hard: true, landed: i === count - 1 ? () => this.down(who, x, z) : undefined });
+      card.fly(pose(x + side * 7.8, 0.1 + i * 0.1, z, new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, side * -0.2)), 1.15), { seconds: 0.17, arc: 0.6, hard: true, landed: i === count - 1 ? () => this.down(who, x, z) : undefined });
     }));
     this.later(begin + 1.75, () => this.home_(0.36));
   }
