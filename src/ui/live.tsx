@@ -18,9 +18,10 @@ import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { cardOf } from './arrange';
 import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
+import { LookBack, PracticeTools } from './practice';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { prefer, prefs, sheet } from './state';
+import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
@@ -94,7 +95,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 810 ? 'tight' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p></div>
+        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
@@ -117,7 +118,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { seats } = asPlayed(scene);
   const n = seats.length;
   const took = over && tookPart(scene);
+  const { practice } = session.value!;
 
+  stage.lookedAt = !!scene.watch;
+  stage.open = practice?.kind === 'problem';
+  useEffect(() => () => void (stage.lookedAt = stage.open = false), [stage]);
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   useEffect(() => {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
@@ -133,11 +138,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { discs } = stage;
   const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
   useEffect(() => {
-    if (!over) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
+    if (!over && !scene.watch) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
     discs.pass.shown = can.pass;
     discs.hint.shown = can.hint;
-    discs.sort.shown = !over && look.hand.length > 2;
-    discs.group.shown = !over && canGroup.value;
+    discs.sort.shown = !over && !scene.watch && look.hand.length > 2;
+    discs.group.shown = !over && !scene.watch && canGroup.value;
     // beside the one for the next way, in the place of the one for groups
     discs.ways.shown = discs.sort.shown && !canGroup.value && arranging.value;
     const word = grouped.value ? '拆' : '组';
@@ -163,7 +168,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const now = useRef({ act, giving, playChosen: turn.playChosen });
   now.current = { act, giving, playChosen: turn.playChosen };
   useEffect(() => {
-    stage.touches = {
+    stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
       flick: (id) => {
@@ -247,17 +252,23 @@ export function LiveTable({ scene }: { scene: Scene }) {
       <small>{name}</small><b key={look.levels[s]}>{RANKS[look.levels[s]]}</b>{look.fails[s] > 0 && <i>{'×'.repeat(look.fails[s])}</i>}
     </span>
   );
+  const scores = t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] });
+  const both = <>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></>;
   return (
     <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      <WayButton class="scores" off={over} label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></WayButton>
-      <Way scene={scene} look={look} />
+      {practice ? practice.kind !== 'problem' && <div class="scores" aria-label={scores}>{both}</div> : <WayButton class="scores" off={over} label={scores}>{both}</WayButton>}
+      {!practice && <Way scene={scene} look={look} />}
       <nav class="tools">
         <MicButton />
-        <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
+        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
-        <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
-        {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-        <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+        {practice ? <PracticeTools scene={scene} practice={practice} /> : (
+          <>
+            <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
+            {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+            <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+          </>
+        )}
       </nav>
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
       {at && seatsOf(n).map((seat) => {
@@ -302,7 +313,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {!over && <Gone scene={scene} />}
       {opening.value && !played(look) && <Opening level={look.level} soon={look.anti || look.tribute.length > 0} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
-      {at && !dealing.value && (
+      {at && !dealing.value && !scene.watch && (
         <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样就拆了炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
@@ -327,8 +338,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter buttons={clearTo} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
-      {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
+      {sorting.value && at && !over && !scene.watch && <Sorter buttons={clearTo} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
+      {over && look.result && !practice && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>

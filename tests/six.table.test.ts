@@ -259,3 +259,16 @@ test('robots play as well as before when four play again, whoever changed places
   expect(table.saved().chairs.map((c) => c.robot)).toEqual([1, 5, 6, 7]);
   table.close();
 });
+
+test('a round of six is not written down to practise with', () => {
+  const { table, all } = full();
+  table.begin();
+  simple(table, all);
+  expect(table.saved().round).toBeNull();
+  table.close();
+  const four = new Table(engine, quick, SETTINGS, undefined, FAST);
+  new Guest(four, 'host', true);
+  four.begin();
+  expect(four.saved().round).not.toBeNull();
+  four.close();
+});

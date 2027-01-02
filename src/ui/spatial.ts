@@ -39,7 +39,7 @@ export function useSpatialTable(scene: Scene, turn: Controls) {
   const give = turn.giving ? look.give : undefined;
   // The native table has four seats and two copies of each card. Six stays on the simple table.
   const active = publish && scene.seats.length === 4 && !scene.settings.clock && !turn.auto && !sheet.value &&
-    session.value?.link.state.value === 'open' && look.phase <= Phase.Play;
+    session.value?.link.state.value === 'open' && (!session.value.practice || session.value.practice.kind === 'again') && look.phase <= Phase.Play;
   const state = active && JSON.stringify({
     english: lang.value === 'en', level: look.level, levels: look.levels,
     me: look.me, current: look.current, names: scene.seats.map(s => s.name), faces: scene.seats.map(s => s.face),

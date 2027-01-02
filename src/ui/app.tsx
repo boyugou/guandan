@@ -12,6 +12,8 @@ import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
+import { opened } from '../practice/session';
+import { PracticeLayer, PracticeSheet } from './practice';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
@@ -240,8 +242,10 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && writing.value && <Writer scene={scene} />}
+      {opened.value && !s && <PracticeSheet />}
       {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}

@@ -50,7 +50,7 @@ function draw(): HTMLCanvasElement {
   });
   word(52, '小王', false);
   word(53, '大王', true);
-  for (const [i, t] of [[55, '掼'], [56, '蛋'], [57, '开局'], [58, '接着打'], [59, '开房间'], [60, '座位规矩'], [61, '设置'], [62, '进房间']] as const) word(i, t, i % 2 === 1);
+  for (const [i, t] of [[55, '掼'], [56, '蛋'], [57, '开局'], [58, '接着打'], [59, '开房间'], [60, '座位规矩'], [61, '设置'], [62, '进房间'], [CELL.practice, '练牌']] as const) word(i, t, i % 2 === 1);
   at(CELL.back, () => {
     g.fillStyle = '#c8321f';
     g.fillRect(14, 14, w - 28, h - 28);
@@ -70,7 +70,7 @@ function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
 }
 
 /** The cells with words on them, in the order of the pictures `words-en.webp` and so on, eight in a row. art/faces.mjs prints both. */
-const WORDED = [52, 53, ...Array.from({ length: 21 }, (_, i) => 55 + i)];
+const WORDED = [52, 53, ...Array.from({ length: 22 }, (_, i) => 55 + i)];
 
 /** The faces with the words of another language laid over the Chinese ones. Without a picture of its own it keeps those. */
 async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, which: (cell: number) => boolean) {

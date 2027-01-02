@@ -8,6 +8,7 @@ import { Button, Choice, Sheet } from './kit';
 import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
+import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
@@ -161,6 +162,7 @@ export function Settings() {
         <div class="menu">
           {s!.table && canHost() && <Button onClick={invite}>{s!.door ? t('房间开着，请人来') : t('请朋友进来')}</Button>}
           {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
+          {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Button onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{scene!.seats.length > 4 ? t('{name}掉线了，把座位让给别人', { name: x.name }) : t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Button onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Button>}
           {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Button>}
