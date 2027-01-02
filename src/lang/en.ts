@@ -37,7 +37,7 @@ export const en: Words = {
   '外面还有的牌': 'Cards still out', '你的牌': 'Your cards',
   '这一副打 {level}': 'Playing level {level}', '红桃 {level} 是配，能当别的牌': 'The {level} of hearts is wild: it can stand for other cards',
   '{name}掉线了，等他回来': '{name} is offline. Waiting', '有个位子空着，等人来坐': 'A seat is empty. Waiting for somebody', '先替他出': 'Play for them', '替他出': 'Simple plays', '空位': 'Empty seat',
-  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid', '大王都在手，这副不进贡': 'All the Big Jokers in hand, so nothing is paid',
+  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid', '三张大王在手，这副不进贡': 'All three Big Jokers in hand, so nothing is paid',
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',
