@@ -23,6 +23,29 @@ const until = async (q) => {
   for (let i = 0; i < 6000 && !(await has(q)); i++) (await act(page, { next: false }), await page.waitForTimeout(20));
   check(await has(q), `never came to ${q}`);
 };
+/** On the real table the title stands on nothing: not on the way to the ace, and not on what somebody was left with. */
+const clear = async (when) => {
+  if (flat) return;
+  await page.waitForTimeout(process.env.SHOTS ? 0 : 2500);
+  const on = await page.evaluate(() => {
+    const { stage } = document.querySelector('canvas.world');
+    const all = document.querySelector('#stage').getBoundingClientRect(), turned = !!document.querySelector('.turned');
+    const [w, h] = turned ? [all.height, all.width] : [all.width, all.height];
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('.finale h2'));
+    const r = range.getBoundingClientRect();
+    const t = turned ? [r.top - all.top, all.right - r.right, r.bottom - all.top, all.right - r.left] : [r.left - all.left, r.top - all.top, r.right - all.left, r.bottom - all.top];
+    const cards = [...stage.path.cards, ...[...stage.spots.values()].flatMap((s) => s.cards)];
+    return cards.filter((c) => {
+      const p = c.goal.at, half = [3.1 * c.goal.size, 4.4 * c.goal.size];
+      const at = [-1, 1].flatMap((x) => [-1, 1].map((z) => p.clone().set(p.x + x * half[0], p.y, p.z + z * half[1]).project(stage.camera))).map((q) => [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]);
+      const [xs, ys] = [at.map((q) => q[0]), at.map((q) => q[1])];
+      // the line of the title is higher than its characters
+      return Math.min(...xs) < t[2] && Math.max(...xs) > t[0] && Math.min(...ys) < t[3] - 4 && Math.max(...ys) > t[1] + 4;
+    }).length;
+  });
+  check(!on, `the title ${when} lies on ${on} cards`);
+};
 const OVER = '.practice-end, .practice-layer.result .sheet';
 
 await shot('home');
@@ -69,6 +92,7 @@ const record = () => page.evaluate(() => localStorage.getItem('guandan.record'))
 const counted = await record();
 check(JSON.parse(counted).rounds[0] === 1, 'the round of the match counts');
 await shot('over', 2500);
+await clear('of a round');
 await press('复盘这一副');
 await page.waitForSelector('.review-bar');
 await shot('asking');
@@ -103,6 +127,7 @@ for (let i = 0; i < 20 && (await cards()) < held; i++) (await page.evaluate(() =
 check((await cards()) === held, 'a play is taken back');
 await until(OVER);
 await shot('again-over', 2500);
+await clear('of what was played again');
 await press('返回复盘');
 await page.waitForSelector('.review-bar');
 
@@ -132,7 +157,9 @@ await page.waitForSelector('.goal');
 await shot('problem', 2500);
 await until(OVER);
 check((await text()).includes('解题成功'), 'the hints solve it');
+check(/头游.*末游|末游.*头游/s.test(await text()), 'everybody has their place');
 await shot('solved', 2500);
+await clear('of a solved endgame');
 await press('重新开始');
 for (let i = 0; i < 400 && !(await has(OVER)); i++) {
   // whatever the keyboard finds first, and never the hint
@@ -153,11 +180,22 @@ for (let i = 0; i < 400 && !(await has(OVER)); i++) {
   await page.waitForTimeout(40);
 }
 await shot('wrong', 2500);
+await clear('of a missed endgame');
 check((await text()).includes('没有达成目标'), 'the lowest card first does not solve it');
+await press('显示正确出法');
+check((await page.$$eval('.plays', (x) => x.length)) === 2, 'the wrong play and the right ones are shown');
+await shot('right', 600);
+await clear('with the right plays');
 await press('回到出错的一手');
 await page.waitForFunction(() => !document.querySelector('.practice-end, .practice-layer.result'));
 await until(OVER);
 check((await text()).includes('解题成功'), 'solved after going back');
 await shot('solved-after');
+await clear('of an endgame solved later');
+await press('离开');
+await page.waitForSelector('.tiers');
+check((await page.textContent('.tiers button em')).startsWith('1 / '), 'the endgame counts as solved, and the list is there again');
+const first = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.problems')));
+check(Object.values(first).join() === '1', 'a hint and a mistake are not the first try');
 await b.close();
 done('practice');

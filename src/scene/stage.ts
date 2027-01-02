@@ -642,6 +642,8 @@ export class Stage {
   lookedAt = false;
   /** All hands lie open on the page: nobody holds anything. */
   open = false;
+  /** What is tried does not count: then nobody goes further at the end, and the way to the ace is not laid out. */
+  counts = true;
 
   private shape: Shape = 'auto';
   private gap: Gap = 1;
@@ -780,7 +782,8 @@ export class Stage {
     const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = stacked ? 0.85 : two ? 0.55 : 1.55;
+    // while one looks back the strip lies right above them
+    const lift = this.lookedAt ? 0.6 : stacked ? 0.85 : two ? 0.55 : 1.55;
     const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
@@ -850,7 +853,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     // what is said about a play stands above the hand, and the cards that one has played above that
     const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
-    const edge = new THREE.Vector3(0, seenTop + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    const edge = new THREE.Vector3(0, (strip ? this.raisedTop : seenTop) + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.settle(near, far, (from, to) => {
       // only what stands right below them can hide them: a tall column at the side does not
@@ -1633,6 +1636,11 @@ export class Stage {
     for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % this.sits.n)].length) this.discard(spot.cards), this.spots.delete(at);
     const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
     const [from, to] = [mine(before), mine(after)];
+    if (!this.counts) {
+      const side = to[0] > from[0] ? 0 : 1;
+      if (!this.still) for (const at of this.side(side)) this.later(0.7, () => this.eggs[at].hop(1.1));
+      return;
+    }
     this.path.lay(this.deck, Math.max(...from), this.still);
     if (this.still) return this.path.stand(to);
     this.later(0.75, () => this.path.stand(from));
