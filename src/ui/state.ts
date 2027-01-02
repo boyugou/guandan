@@ -5,7 +5,7 @@ import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
 import { before } from '../fresh';
-import { keep, shutIn, withFriends, type Kept as Match } from './kept';
+import { keep, loses, shutIn, withFriends, type Kept as Match } from './kept';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { excluded } from '../mutes';
@@ -440,8 +440,8 @@ export function beginning(go: () => void) {
   if (session.value?.table && session.value.table === given) return go();
   const friends = left().length > 0;
   // only one in which something has happened
-  const lost = matches().find((m) => {
-    const look = withFriends(m) === friends ? lookInto(m) : null;
+  const lost = loses([saved.value, other.value], friends).find((m) => {
+    const look = lookInto(m);
     return !!look && (look.round > 1 || look.log.length > 0);
   });
   if (!lost) return go();
