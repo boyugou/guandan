@@ -156,7 +156,7 @@ export function Settings() {
     <Sheet title={playing ? t('菜单') : t('设置')} onClose={close} class="settings" head={
       <div class="sides-of" role="tablist">
         {side('settings', t('只管自己'), t('只改这台设备'))}
-        {side('rules', t('全桌一样'), !s ? t('下一桌照这样打') : s.table ? t('你来定，四家都一样') : t('房主定的，四家都一样'))}
+        {side('rules', t('全桌一样'), !s ? t('下一桌照这样打') : s.table ? t('你来定，大家都一样') : t('房主定的，大家都一样'))}
       </div>
     }>
       {playing && !common && (
@@ -176,7 +176,7 @@ export function Settings() {
           {playing && <p class="hint">{s!.table ? t('这场已经开打，只有时限和打字还能改，别的下一场再改。') : t('这场已经开打。')}</p>}
           <RulesForm key={`${!!s}`} settings={settings} fixed={!!playing} onChange={change}>
             {/* they think on the device that deals */}
-            {change && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
+            {change && settings.rules.people === 4 && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
           </RulesForm>
         </>
       ) : <Own seated={!!s} playing={!!playing} />}
