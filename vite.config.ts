@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { parts } from './scripts/parts.mjs';
+import { reportTo } from './scripts/report.mjs';
 import { single } from './scripts/single.mjs';
 import { veil, web } from './scripts/web.mjs';
 
@@ -19,7 +20,7 @@ function fromTheBeginning(id: string, modules: { getModuleInfo(id: string): { im
 export default defineConfig(({ mode }) => ({
   // Relative, so that the game runs in any folder of any server.
   base: './',
-  define: { __NET_SIZE__: statSync(new URL('src/nets/brain.bin', import.meta.url)).size },
+  define: { __NET_SIZE__: statSync(new URL('src/nets/brain.bin', import.meta.url)).size, __REPORT_TO__: JSON.stringify(reportTo()) },
   plugins: [parts(), veil(), mode === 'single' ? single() : web()],
   // The disk image in apple/build links to /Applications, which a watcher would follow.
   server: { watch: { ignored: ['**/apple/**', '**/engine/**', '**/art/**', '**/site/**', '**/dist/**', '**/.cache/**'] } },

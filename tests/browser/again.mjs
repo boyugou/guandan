@@ -138,6 +138,7 @@ const readableMenu = (page) => stage(page, (s) => {
   await mine(page);
   const n = await held(page);
   await press(page, '菜单');
+  await press(page, '个人设置');
   await press(page, '简洁');
   await page.waitForSelector('main.table');
   await page.waitForTimeout(300);
@@ -211,15 +212,15 @@ for (const flat of [false, true]) {
 
   // half the frames, as a phone that saves power draws them: all pixels stay
   const sharp = (gone, n) => stage(page, (s, [gone, n]) => {
-    for (let i = 0; i < n; i++) (s.clock += gone), s.pace(gone);
-    return s.sharp;
+    for (let i = 0; i < n; i++) (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60);
+    return s.pace.sharp;
   }, [gone, n]);
   must((await sharp(0.0333, 400)) === 1, 'the picture stays sharp at 30 frames a second');
   const slow = await stage(page, (s) => {
-    s.retry.down = 0;
+    s.pace.retry.down = 0;
     // a slow chip: fewer pixels make it faster
-    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.sharp ** 2; (s.clock += gone), s.pace(gone); }
-    return s.sharp;
+    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.pace.sharp ** 2; (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60); }
+    return s.pace.sharp;
   });
   must(slow < 1, `fewer pixels where that helps: ${slow.toFixed(2)}`);
   for (let i = 0; i < 3; i++) await sharp(0.0167, 2500);
@@ -423,6 +424,7 @@ if (!single) {
   if (!single) {
     await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
     await press(page, '菜单');
+    await press(page, '个人设置');
     await press(page, '湖边');
     await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
     must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
@@ -551,6 +553,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   const wide = () => stage(page, (s) => s.canvas.width);
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');
+  await press(page, '个人设置');
   const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');

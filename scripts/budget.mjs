@@ -28,18 +28,18 @@ const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(j
 const page = readFileSync(new URL('index.html', dist), 'utf8');
 const program = (f) => /\.(js|css|woff2|html|wasm)$/.test(f);
 const soon = (f) => f === 'index.html' || f.endsWith('.wasm') || page.includes(f);
-// Each language is a file of its own, of which one comes: the largest is counted.
-const words = kept.filter((f) => /\/lang-[a-z]+-[\w-]{8}\.js$/.test(f)).sort((a, b) => sent(b) - sent(a));
-const code = [...first.filter((f) => program(f) && soon(f)), ...words.slice(0, 1)];
-const after = kept.filter((f) => program(f) && !soon(f) && !words.includes(f));
+// Each language is a file of its own, of which one comes, and none for Chinese: the largest is counted.
+const words = Object.values(JSON.parse(/WORDS=(\{.*?\})/.exec(readFileSync(new URL('sw.js', dist), 'utf8'))[1])).sort((a, b) => sum(b) - sum(a))[0] ?? [];
+const code = [...first.filter((f) => program(f) && soon(f)), ...words.filter(program)];
+const after = kept.filter((f) => program(f) && !soon(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
   ['program, style and font', sum(code), 700],
   ['panels and what else of the program comes after the table', sum(after), 130],
-  ['until the table can be seen', sum([...first.filter((f) => !after.includes(f) && !words.slice(1).includes(f)), ...sizes.large]), 15_000],
-  ['the same on a phone', sum([...first.filter((f) => !after.includes(f) && !words.slice(1).includes(f)), ...sizes.phone]), 7_000],
-  ['everything for a match without a connection', sum([...kept, ...sizes.large]), 32_000],
+  ['until the table can be seen', sum([...first.filter((f) => !after.includes(f)), ...words, ...sizes.large]), 15_000],
+  ['the same on a phone', sum([...first.filter((f) => !after.includes(f)), ...words, ...sizes.phone]), 7_000],
+  ['everything for a match without a connection', sum([...kept, ...words, ...sizes.large]), 32_000],
   ['the voices and the other hats, shells and so on, fetched later', sum(later.filter((f) => !asked.includes(f))), 18_000],
   [`${places.size} other places, each fetched when chosen: the largest, ${largest[0]}`, sum(largest[1]), 7_000],
   ['all of them, as in the apps', sum(asked), 48_000],

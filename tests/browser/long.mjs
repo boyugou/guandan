@@ -149,7 +149,7 @@ const beside = [
   async () => { await press('[aria-label="菜单"]'); await page.waitForTimeout(150); await page.mouse.wheel(0, 900); await page.waitForTimeout(150); await page.keyboard.press('Escape'); },
   async () => { await press('.talk-button'); await press('.talk .faces button'); },
   async () => { await press('[aria-label="菜单"]'); await page.locator('.sides-of button').nth(1).click(); await page.waitForTimeout(150); await page.keyboard.press('Escape'); },
-  async () => { await press('[aria-label="菜单"]'); await page.locator('.menu button', { hasText: '战绩' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Escape'); },
+  async () => { await press('[aria-label="菜单"]'); await page.locator('.sides-of button').first().click(); await page.locator('.menu button', { hasText: '战绩' }).click(); await page.waitForTimeout(150); await page.keyboard.press('Escape'); },
   async () => { const c = page.locator('[aria-label="记牌器"]').first(); if (await c.count()) { await c.click({ timeout: 8000 }); await c.click({ timeout: 8000 }); } },
 ];
 const shut = async () => { for (let i = 0; i < 4 && (await page.locator('.sheet:not(.over), .talk').count()); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); } };
@@ -187,6 +187,7 @@ while (round < rounds) {
       await shut();
       if (round === MOVE && !plain) {
         await press('[aria-label="菜单"]');
+        await page.locator('.sides-of button').nth(1).click();
         await page.getByText('湖边').first().click();
         await page.waitForFunction(() => document.querySelector('canvas.world').stage.world.place === 'lake', null, { timeout: 30e3 });
         await shut();

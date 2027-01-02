@@ -1,0 +1,7 @@
+/* The two styles of the table as two pictures, what belongs to the scenic one, and the counter of pictures a second. */
+.choice.styles { display: grid !important; grid-template-columns: 1fr 1fr; gap: calc(10px * var(--u)); margin: 0 0 calc(10px * var(--u)); }
+.styles button { position: relative; overflow: hidden; padding: 0; min-height: 0; text-align: left; border-radius: calc(10px * var(--u)); background: #fff1d80d; box-shadow: 0 0 0 1px #fff1d826; transition: box-shadow .2s; } .styles .on { box-shadow: 0 0 0 2.5px #ffd76e; }
+.styles img { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; object-position: 50% 62%; } .styles button:disabled { opacity: 1; } .styles button:disabled img { opacity: .35; filter: grayscale(1); }
+.styles span { display: block; padding: calc(6px * var(--u)) calc(11px * var(--u)) calc(8px * var(--u)); } .styles b, .styles small { display: block; } .styles b { font: 400 1.15em/1.25 var(--display); } .styles small { font-size: .86em; line-height: 1.3; color: var(--soft); white-space: normal; } .styles .on b { color: #ffd76e; }
+.group h4 { margin: 0; padding: 0 var(--side) calc(5px * var(--u)); font-weight: 500; font-size: 1.05em; } .group .where + .rows-of, .group .not-there + .rows-of { margin-top: calc(10px * var(--u)); }
+.rate { position: absolute; z-index: 40; left: calc(50% + 2px); top: 0; translate: -50%; padding: 1px 7px; border-radius: 0 0 7px 7px; background: #1a0c05a6; color: #fff3dd; font: 500 11px/1.4 ui-monospace, monospace; font-variant-numeric: tabular-nums; pointer-events: none; }

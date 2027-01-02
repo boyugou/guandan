@@ -30,17 +30,22 @@ async function look(width, height) {
     // what is under the finger has to be the button, not the table behind the panel
     await page.waitForTimeout(400);
     wrong.push(...await page.evaluate((q) => [...document.querySelectorAll(`${q} button`)].flatMap((b) => {
-      const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = b.closest(q).getBoundingClientRect();
-      if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
+      const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = (b.closest('.body') ?? b.closest(q)).getBoundingClientRect();
+      // what lies in a row that is closed is not shown, but has a place all the same
+      if (!b.checkVisibility() || b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
       const on = document.elementFromPoint(x, y);
-      // what is scrolled away lies under the head of the panel
-      return b.contains(on) || on?.closest('button, .sheet > header') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+      // what is scrolled away lies under the head of the panel, or beyond the edge of what scrolls
+      return b.contains(on) || on?.closest('button, .sheet > header, .parts') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});
   };
   await press('设置');
   await check('settings', '.sheet');
+  // everything about the picture, unfolded
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('[data-part=view] .more').scrollIntoView(); });
+  await check('picture', '.sheet');
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 0); });
   const row = await page.evaluate(() => {
     const all = [...document.querySelectorAll('.where button')].map((x) => x.getBoundingClientRect());
     const where = document.querySelector('.where'), last = where.lastElementChild;

@@ -21,7 +21,7 @@ import { Button, IconButton, tagOf } from './kit';
 import { LookBack, MoveSeats, PracticeTools, ShareResult } from './later-on';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { prefer, prefs, session, sheet } from './state';
+import { prefer, prefs, session, settings } from './state';
 import { nameOfCard } from './card';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
@@ -33,6 +33,8 @@ import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words
 export const live = signal<Stage | null | false>(null);
 /** Somebody on a slow line would rather begin at the plain table than wait. The real one comes with the next hand. */
 export const early = signal(false);
+/** How often somebody asked for the scenic table again after it had failed. */
+export const again = signal(0);
 // the egg of whoever speaks moves
 effect(() => {
   if (live.value) live.value.speaking = talking.value;
@@ -143,7 +145,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const { taking } = turn;
   // who is asked to agree to something answers that first
   const plays = acting && !taking?.asks;
-  const can = { play: plays && (look.can !== false || giving), pass: plays && !giving && !!look.last, hint: plays && !giving && look.can !== false };
+  const can = { play: plays && (look.can !== false || giving), pass: plays && !giving && !!look.last, hint: plays && !giving && look.can !== false && scene.settings.hint };
   useEffect(() => {
     if (!over && !scene.watch) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
     discs.pass.shown = can.pass;
@@ -282,7 +284,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             <>
               <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
               {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+              <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
         </nav>

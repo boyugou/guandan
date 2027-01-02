@@ -47,6 +47,14 @@ export const zh = (text: string) => text;
 /** A list or table of words that is written once and always read in the language of the moment: `each(() => [t('头游'), …])`. */
 export const each = <T extends object>(make: () => T): T => new Proxy(make(), { get: (_, k) => Reflect.get(make(), k) });
 
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** The languages that `said` may mean: by their own name, by the one in the language that is on, in English, or by their code. */
+export function find(said: string, on: Lang, all: readonly string[] = Object.keys(LANGS)): Lang[] {
+  const q = plain(said.trim());
+  const called = (id: string) => [id, LANGS[id as Lang]?.html ?? id].flatMap((code) => [code, ...[code, LANGS[on].html, 'en'].map((l) => new Intl.DisplayNames(l, { type: 'language' }).of(code) ?? '')]);
+  return (all as Lang[]).filter((id) => !q || [LANGS[id]?.name ?? '', ...called(id)].some((name) => plain(name).includes(q)));
+}
+
 /** The language for somebody who has not chosen: the first of theirs that is here, or else English. */
 export function wanted(theirs: readonly string[]): Lang {
   for (const one of theirs) {
