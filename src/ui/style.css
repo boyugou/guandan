@@ -57,6 +57,9 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .speaks p { padding: calc(5px * var(--u)) calc(15px * var(--u)); border-radius: 20px; background: #1a0c05b3; color: #fff3dd; max-width: calc(290px * var(--u)); text-align: center; text-wrap: balance; animation: fade .2s; }
 
 .speaks .reads { font: 400 1.35em/1.25 var(--display); white-space: nowrap; animation: reads .32s var(--spring); } .speaks .reads.strong { background: #a3240fe6; color: #ffe9b0; }
+/* Between the score and the tools when the hand comes up to the plays. */
+.speaks.above { top: calc(var(--top) + 8px * var(--u)); left: calc(var(--left) + 126px * var(--u)); right: calc(var(--right) + max(250px, 254px * var(--u))); width: auto; translate: none; }
+.speaks.above p { max-width: min(100%, 290px * var(--u)); white-space: normal; }
 @keyframes reads { from { opacity: 0; scale: .8; translate: 14px 0; } }
 .calls { position: absolute; left: 50%; top: 42%; translate: -50% -50%; font: 400 calc(38px * var(--u))/1 var(--display); color: #fff3dd; text-shadow: 0 2px 12px #1a0a02, 0 0 2px #1a0a02; animation: say 2.2s both; pointer-events: none; }
 
