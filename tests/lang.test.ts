@@ -101,3 +101,9 @@ test('each language has its own words for every phrase, and they fit', () => {
   // the first ones are out in the world
   expect([0, 3, 9, 11].map((n) => LANGS.zh.phrases.says[n])).toEqual(['来来来，坐下打一局', '你先走，我来挡着', '炸得好！', '承让，承让']);
 });
+
+test('a translator of the browser leaves the page alone', () => {
+  const page = readFileSync(new URL('../index.html', src), 'utf8');
+  expect(page).toMatch(/<html [^>]*translate="no"/);
+  expect(page).toContain('<meta name="google" content="notranslate" />');
+});

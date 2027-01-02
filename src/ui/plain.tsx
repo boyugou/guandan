@@ -1,6 +1,9 @@
 // The plain table. It is printed like the deck: one flat colour, the blow of eggs from the back of the cards, big letters,
 // and one yolk, which lies with whoever is to play. Nothing here is an imitation of the table in three dimensions.
 
+import { MoveSeats } from './seats';
+import { ShareResult } from './share';
+import { evening } from './moments';
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
@@ -387,13 +390,15 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       <i class="flood" aria-hidden="true" />
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
-        <header><h2>{title}</h2><p class="gain">{gain}</p></header>
+        <header><h2>{title}</h2><p class="gain">{gain}{over && evening(scene) && <><br />{evening(scene)}</>}</p></header>
         {mine && <Podium look={look} seats={seats} />}
         {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
           <LookBack />
+          <MoveSeats scene={scene} />
+          <ShareResult scene={scene} />
           {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('正在发牌')}{goOn && <Button onClick={goOn}>{t('不等待，直接开始')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你准备', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>

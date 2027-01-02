@@ -60,6 +60,8 @@ export function Room({ scene }: { scene: Scene }) {
   const coming = !!table && opening.value === table;
   /** The robot whose skill is being chosen. */
   const asked = useSignal<Seat | null>(null);
+  const drawn = useSignal(false);
+  const mixed = useRef<ReturnType<typeof setTimeout>>(undefined);
   const me = scene.me ?? 0;
   const stage = live.value;
   // In the real place the labels stand under the eggs, and wait until it is known where those are.
@@ -101,6 +103,17 @@ export function Room({ scene }: { scene: Scene }) {
   const asks = !typed.trim() && (!!door || !table);
   const now = scene.seats[me].name;
   const own = naming.value && typed.trim() ? typed : asks ? t('输入昵称') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
+  // the same teams may come again: then only the words say that something has happened
+  const mix = () => {
+    play('deal');
+    moving.value = null;
+    table!.mix();
+    clearTimeout(mixed.current);
+    drawn.value = true;
+    mixed.current = setTimeout(() => (drawn.value = false), 1800);
+  };
+  useEffect(() => () => clearTimeout(mixed.current), []);
+  const lots = table && people > 2 && (drawn.value ? t('已随机分队') : t('随机分队'));
   const begin = () => table && beginning(() => table.begin());
   const rules = (
     <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => (sheet.value = 'rules')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
@@ -118,6 +131,7 @@ export function Room({ scene }: { scene: Scene }) {
         <SeatTalk scene={scene} />
         <MicButton />
         {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('避免回声')}</button>}
+        {lots && real && <button type="button" class="close-room" onClick={mix}><span role="status">{lots}</span></button>}
         {door && real && <button type="button" class="close-room" onClick={closeRoom}>{t('关闭房间')}</button>}
       </header>
       <section class="places" aria-label={t('座位')} style={real && !spots ? { visibility: 'hidden' } : undefined}>
@@ -177,6 +191,7 @@ export function Room({ scene }: { scene: Scene }) {
         {table && !real && <Button kind="main" class="begin" disabled={!can} onClick={begin}>{waits || (people > 1 ? t('开始（{n} 人）', { n: people }) : t('开始'))}</Button>}
         {!real && (company.value || door) && <div class="pair">
           {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('避免回声')}</Button>}
+          {lots && <Button kind="quiet" onClick={mix}><span role="status">{lots}</span></Button>}
           {door && <Button kind="quiet" onClick={closeRoom}>{t('关闭房间')}</Button>}
         </div>}
       </aside>

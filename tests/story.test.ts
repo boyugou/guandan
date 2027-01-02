@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Kind, Phase, RULES, type Move, type Rules, type Seat } from '../src/engine/engine';
 import { parseTell } from '../src/table/parse';
 import { SETTINGS } from '../src/table/settings';
-import { begun, best, moved, tell, type Story } from '../src/table/story';
+import { begun, best, count, moved, tell, type Story } from '../src/table/story';
 import { Table } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
@@ -27,6 +27,50 @@ test('the turn is where the winners went ahead for good', () => {
   // the first round of all says nothing
   expect(best({ rounds: rounds([2, 0]), bomb: null }, 0)).toEqual({ bomb: null, turn: null, ahead: false, firsts: null });
 });
+
+test('matches of one evening are counted for each person, and the next evening begins anew', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((key) => ({ key, name: key.toUpperCase() }));
+  let t = count(null, [{ ...a, won: true }, { ...b, won: false }], 0);
+  t = count(t, [{ ...a, name: 'AA', won: true }, { ...c, won: true }], 3600e3);
+  expect(t).toEqual({ matches: 2, at: 3600e3, people: [{ key: 'a', name: 'AA', won: 2 }, { key: 'b', name: 'B', won: 0 }, { key: 'c', name: 'C', won: 1 }] });
+  expect(count(t, [{ ...b, won: true }], 9 * 3600e3)).toMatchObject({ matches: 1, people: [{ key: 'b', won: 1 }] });
+});
+
+test('from the second match on everybody is told who has won how many, also after the host was away', async () => {
+  let table = new Table(engine, quick, { ...SETTINGS, rules: { ...RULES, rounds: 4 } }, [1, 1, 1, 1], FAST);
+  const people = () => [new Guest(table, '甲', true), new Guest(table, '乙')];
+  let all = people();
+  const match = async () => {
+    for (const g of all) {
+      let done = -1;
+      g.on = () => {
+        const { look, me, turn, ready } = g.scene;
+        if (!look || me === null) return;
+        if (look.phase === Phase.RoundOver && !ready.includes(me)) return g.say({ do: 'ready' });
+        if (look.phase > Phase.Play || look.current !== me || done === turn) return;
+        done = turn;
+        g.say({ do: 'play', turn, move: table.game!.legal().at(1) ?? table.game!.legal()[0] });
+      };
+    }
+    table.begin();
+    await until(() => all.every((g) => g.scene.look?.phase === Phase.MatchOver), 60_000);
+    return all[1].scene.look!.winner === (all[1].scene.me! & 1);
+  };
+  const first = await match();
+  expect(all[1].scene.evening).toBeUndefined();
+  const saved = JSON.parse(JSON.stringify(table.saved()));
+  table.close();
+  table = Table.restore(saved, engine, quick, FAST)!;
+  all = people();
+  const second = await match();
+  const told = all[1].scene.evening!;
+  expect(parseTell(JSON.stringify({ at: 'scene', scene: all[1].scene }))).toMatchObject({ scene: { evening: { matches: 2 } } });
+  const own = all[1].scene.seats[all[1].scene.me!] as { id: string };
+  expect([told.matches, told.people.length, told.people.find((p) => p.id === own.id)!.won]).toEqual([2, 2, +first + +second]);
+  table.closeDoor();
+  expect(table.saved().evening).toBeNull();
+  table.close();
+}, 120_000);
 
 test('a match is told at its end, also after it was put away, and not before', async () => {
   let table = new Table(engine, quick, { ...SETTINGS }, [1, 1, 1, 1], FAST);

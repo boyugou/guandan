@@ -82,6 +82,24 @@ test('no scene ever holds what its seat may not know', async () => {
   expect(apart).toBeGreaterThan(100);
 }, 40_000);
 
+test('lots are drawn for the teams: each partner comes as often as the others, and not during a round', () => {
+  open();
+  const all = ['甲', '乙', '丙', '丁'].map((name, i) => new Guest(table, name, !i));
+  const partner = { 乙: 0, 丙: 0, 丁: 0 } as Record<string, number>;
+  for (let i = 0; i < 1200; i++) {
+    table.mix();
+    const { seats, me } = all[0].scene;
+    expect(new Set(all.map((g) => g.scene.me)).size).toBe(4);
+    partner[seats[(me! + 2) % 4].name]++;
+  }
+  // 400 each, and 16 is one standard deviation
+  for (const n of Object.values(partner)) expect(Math.abs(n - 400)).toBeLessThan(90);
+  table.begin();
+  const was = all.map((g) => g.scene.me);
+  for (let i = 0; i < 5; i++) table.mix();
+  expect(all.map((g) => g.scene.me)).toEqual(was);
+});
+
 test('seats can be changed before the match and between two rounds only', async () => {
   open();
   const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
