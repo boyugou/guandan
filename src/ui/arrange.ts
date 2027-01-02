@@ -12,7 +12,7 @@ export const idOf = (c: Card, copy: number): Id => (copy < 2 ? c * 2 + copy : TH
 /** From the 2, which is 0, to the ace; both jokers have 13. */
 export const rankOfId = (id: Id) => cardOf(id) >> 2;
 
-export interface Column { ids: Id[]; /** put together by the player */ own: boolean; /** a combination, chosen as a whole */ whole: boolean }
+export interface Column { ids: Id[]; /** put together by the player */ own: boolean; /** a combination, chosen as a whole */ whole: boolean; /** of a tube or a plate: how many cards are one rank */ each?: number }
 
 export type Way = 'rank' | 'type' | 'suit';
 export const WAYS: Way[] = ['rank', 'type', 'suit'];
@@ -31,9 +31,27 @@ export interface Habits {
 
 const rankOf = (c: Card) => (c < 52 ? c >> 2 : c - 39);
 
-/** The cards of a combination the way one reads them: what counts first, from high to low, wild cards last. */
+const ROWS: Partial<Record<Kind, [width: number, each: number]>> = { [Kind.Straight]: [5, 1], [Kind.StraightFlush]: [5, 1], [Kind.Tube]: [3, 2], [Kind.Plate]: [2, 3] };
+/** The rank of each place in a combination where that is not one and the same, as one reads it. */
+function slots(m: Move, level: number): number[] | null {
+  const row = ROWS[m.kind];
+  if (row) return Array.from({ length: row[0] * row[1] }, (_, i) => (m.key + row[0] - 1 - Math.floor(i / row[1]) + 12) % 13);
+  if (m.kind !== Kind.FullHouse) return null;
+  const three = m.key === 13 ? level : m.key;
+  const two = m.cards.find((c) => c !== level * 4 + 1 && rankOf(c) !== three);
+  return [three, three, three, ...Array<number>(2).fill(two === undefined ? level : rankOf(two))];
+}
+/** The cards of a combination the way one reads them: what counts first, from high to low, wild cards where they are needed. */
 function reading(m: Move, level: number): Card[] {
   const wild = level * 4 + 1;
+  const places = slots(m, level);
+  if (places) {
+    const left = [...m.cards].sort((a, b) => a - b);
+    const next = (is: (c: Card) => boolean) => { const at = left.findIndex(is); return at < 0 ? undefined : left.splice(at, 1)[0]; };
+    const found = places.map((r) => next((c) => c !== wild && rankOf(c) === r));
+    const all = found.map((c) => c ?? next((x) => x === wild));
+    if (all.every((c) => c !== undefined)) return all as Card[];
+  }
   const low = [Kind.Straight, Kind.StraightFlush, Kind.Tube, Kind.Plate].includes(m.kind) && m.key === 0;
   const rank = (c: Card) => (low && c >> 2 === 12 ? -1 : rankOf(c));
   const n = (c: Card) => m.cards.filter((x) => x >> 2 === c >> 2 && x !== wild).length;
@@ -54,11 +72,12 @@ export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, e
   const byRank = (a: Id, b: Id) => rankOf(cardOf(b)) - rankOf(cardOf(a)) || cardOf(a) - cardOf(b) || a - b;
   /** The cards of a combination, as cards of this hand. */
   const these = (cards: Card[], pool: Id[]) => cards.map((c) => pool.splice(pool.findIndex((id) => cardOf(id) === c), 1)[0]);
+  const each = (m: Move) => (m.kind === Kind.Tube || m.kind === Kind.Plate ? { each: ROWS[m.kind]![1] } : {});
   const held = new Set(own.flat());
   const rest = ids.filter((id) => !held.has(id));
   const mine = own.map((g) => {
     const [m] = engine.read(g.map(cardOf), level, null);
-    return { ids: m ? these(reading(m, level), [...g]) : [...g].sort(byStrength), own: true, whole: true };
+    return { ids: m ? these(reading(m, level), [...g]) : [...g].sort(byStrength), own: true, whole: true, ...(m && each(m)) };
   });
   const bombs: Column[] = [];
   let others: Column[] = [];
@@ -69,10 +88,16 @@ export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, e
   };
   if (way === 'type') {
     const pool = [...rest];
+    // the kinds from the largest to the single cards, which stand at the other end than the bombs
+    const kinds = new Map<Kind, Column[]>();
     for (const m of engine.sort(rest.map(cardOf), level, habits.taste)) {
       const bomb = m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
-      (bomb ? bombs : others).push({ ids: these(reading(m, level), pool), own: false, whole: true });
+      const c = { ids: these(reading(m, level), pool), own: false, whole: true, ...each(m) };
+      if (bomb) bombs.push(c);
+      else kinds.set(m.kind, [...(kinds.get(m.kind) ?? []), c]);
     }
+    const all = [...kinds.values()].map((g) => (rising ? g.reverse().map((c) => ({ ...c, ids: [...c.ids].reverse() })) : g));
+    others = (front === 'left' ? all : all.reverse()).flat();
   } else if (way === 'suit') {
     // in a straight flush a level card has the place of its rank, so it has it here; what has no suit stands before them
     const apart = (id: Id) => cardOf(id) >= 52 || (levels !== 'place' && wild(id));
@@ -84,9 +109,36 @@ export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, e
   }
   const turn = (list: Column[]) => list.reverse().map((c) => ({ ...c, ids: [...c.ids].reverse() }));
   // suits keep their order, it says nothing about high and low
-  if (rising) others = way === 'suit' ? others.map((c) => ({ ...c, ids: [...c.ids].reverse() })) : turn(others);
+  if (rising && way !== 'type') others = way === 'suit' ? others.map((c) => ({ ...c, ids: [...c.ids].reverse() })) : turn(others);
   const first = [...mine, ...bombs].map((c) => (rising ? { ...c, ids: [...c.ids].reverse() } : c));
   return front === 'left' ? [...first, ...others] : [...others, ...first.reverse()];
+}
+
+/** Cards that are in no combination: they stand together. */
+const loose = (c: Column) => !c.whole || (c.ids.length === 1 && !c.own);
+/** Where one play ends and the next begins, or what is in none. */
+export const parted = (a: Column, b: Column) => !(loose(a) && loose(b));
+/** What belongs together in the hand, from column `from` to column `to`. */
+export interface Zone { from: number; to: number; /** the play that it is, or a single card for all single ones; null where there is nothing to say */ move: Move | null; /** the ranks for which wild cards stand where that is not the rank of the others */ stands: [Id, number][] }
+export function zones(cols: Column[], level: number, engine: Pick<Engine, 'read'>): Zone[] {
+  const out: Zone[] = [];
+  cols.forEach((c, i) => {
+    if (i && !parted(cols[i - 1], c)) return void (out.at(-1)!.to = i);
+    const zone: Zone = { from: i, to: i, move: null, stands: [] };
+    out.push(zone);
+    if (!c.whole) return;
+    const cards = c.ids.map(cardOf);
+    // of two readings the one in whose order the cards stand
+    const same = (m: Move, ids: Card[]) => reading(m, level).every((x, n) => x === ids[n]);
+    const all = engine.read(cards, level, null);
+    const up = [...cards].reverse();
+    zone.move = all.find((m) => same(m, cards) || same(m, up)) ?? all[0] ?? null;
+    const places = zone.move && slots(zone.move, level);
+    if (!places) return;
+    const ids = same(zone.move!, cards) ? c.ids : same(zone.move!, up) ? [...c.ids].reverse() : [];
+    zone.stands = ids.flatMap((id, n): [Id, number][] => (cardOf(id) === level * 4 + 1 && places[n] !== level ? [[id, places[n]]] : []));
+  });
+  return out;
 }
 
 // ---- by hand ----
@@ -95,7 +147,7 @@ export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, e
 export const without = (cols: Column[], ids: Id[]): Column[] =>
   cols.map((c) => {
     const left = c.ids.filter((id) => !ids.includes(id));
-    return left.length === c.ids.length ? c : { ...c, ids: left, whole: c.own && left.length > 1, own: c.own && left.length > 1 };
+    return left.length === c.ids.length ? c : { ids: left, whole: c.own && left.length > 1, own: c.own && left.length > 1 };
   }).filter((c) => c.ids.length);
 
 /** Puts cards to another place: before column `at` of those that are left without them, or, `into`, together with it. */
@@ -195,86 +247,76 @@ export function hints(hand: Card[], level: number, last: Move | null, engine: Pi
   return last ? engine.answers(hand, level, last).map((m) => [cost(m), m] as const).sort((a, b) => a[0] - b[0]).map(([, m]) => m) : groups;
 }
 
-/** What is chosen, and what the last tap has brought along, so that the same tap again takes it all back. */
+/** What is chosen: the cards that were tapped, and what goes with them. */
 export interface Choice {
   chosen: ReadonlySet<Id>;
-  by: Id;
-  brought: Id[];
-  /** All that came along and was not tapped itself since. Whoever taps every card out of habit gets just these cards. */
-  came: ReadonlySet<Id>;
-  /** Something that came along was put back: from now on only what is tapped. */
+  tapped: ReadonlySet<Id>;
+  /** One of the tapped cards stands for its whole combination. */
+  whole: boolean;
+  /** Something was taken back: until nothing is chosen any more, only what is tapped. */
   alone: boolean;
 }
-export const NONE: Choice = { chosen: new Set(), by: -1, brought: [], came: new Set(), alone: false };
+export const just = (ids: ReadonlySet<Id>, alone = false): Choice => ({ chosen: ids, tapped: ids, whole: false, alone });
+export const NONE = just(new Set());
 /** What a tap depends on. */
 export interface Held {
   cols: Column[];
   level: number;
   /** Everything that beats what lies there, or can be led; null while it is not one's turn. */
   answers: Move[] | null;
+  /** Something lies there to be beaten. */
+  beats: boolean;
   /** Whether cards are a play now. */
   plays: (ids: Id[]) => boolean;
   /** The straight flush around a card, where one looks for it. */
   flush: ((id: Id) => Id[] | undefined) | null;
 }
-/** Still only what is tapped: until nothing is chosen any more, and then for the combination that was taken back. */
-const single = (was: Choice, id: Id, cols: Column[]) => was.alone && (was.chosen.size > 0 || cols.some((c) => c.ids.includes(was.by) && c.ids.includes(id)));
-const along = (was: Choice, by: Id, next: Set<Id>, { cols, level, answers, plays }: Held): Choice => {
-  const alone = single(was, by, cols);
-  // the rest of a combination goes with the card, unless it is a play without it
-  const mates = [...next].filter((id) => id !== by && !was.chosen.has(id));
-  const brought = answers && !alone ? certain([...next], cols.flatMap((c) => c.ids).sort((a, b) => a - b), level, answers, new Set(cols.filter((c) => c.whole && !c.ids.includes(by)).flatMap((c) => c.ids))) : [];
-  for (const id of brought) next.add(id);
-  return { chosen: next, by, came: new Set([...was.came, ...brought].filter((id) => next.has(id) && id !== by)), brought: mates.length && !plays(mates) ? [...mates, ...brought] : brought, alone };
+/**
+ * What somebody means who has tapped these cards. It depends on nothing else: whoever taps every card of a play once has
+ * chosen just these, whatever was shown meanwhile. One card of a combination stands for all of it where one leads, and
+ * on top of something where the combination beats it; two of its cards stand for themselves.
+ */
+function choice(tapped: ReadonlySet<Id>, { cols, level, answers, beats, plays }: Held): Choice {
+  const now = [...tapped];
+  if (now.length > 1 && plays(now)) return just(tapped);
+  // whoever picks several out of a combination does not want the rest of it back
+  const picks = cols.some((c) => c.whole && !c.ids.every((id) => tapped.has(id)) && c.ids.filter((id) => tapped.has(id)).length > 1);
+  if (picks) return just(tapped);
+  const next = new Set(now);
+  const groups = cols.filter((c) => c.whole && c.ids.length > 1 && c.ids.filter((id) => tapped.has(id)).length === 1);
+  if (groups.length) {
+    const all = [...new Set([...now, ...groups.flatMap((c) => c.ids)])];
+    const fits = !answers || around(all.map(cardOf), level, answers).some((m) => !BOMBS.includes(m.kind) && (!beats || m.cards.length === all.length)) || (!beats && plays(all));
+    // what the player has put together stays together, also where it is no play
+    for (const c of groups) if (fits || (c.own && !beats)) c.ids.forEach((id) => next.add(id));
+  }
+  const whole = next.size > now.length;
+  const others = new Set(cols.filter((c) => c.whole && !c.ids.some((id) => tapped.has(id))).flatMap((c) => c.ids));
+  if (answers) for (const id of certain([...next], cols.flatMap((c) => c.ids).sort((a, b) => a - b), level, answers, others)) next.add(id);
+  return { chosen: next, tapped, whole, alone: false };
+}
+/** These cards as well. */
+export const more = (was: Choice, ids: Id[], h: Held): Choice => {
+  const tapped = new Set([...was.tapped, ...ids]);
+  const now = was.alone ? just(tapped, true) : choice(tapped, h);
+  // one more for a bomb that is chosen already makes a larger one
+  const larger = new Set([...was.chosen, ...ids]);
+  return !was.alone && !h.plays([...tapped]) && larger.size > was.chosen.size && h.plays([...was.chosen]) && h.plays([...larger]) ? { ...now, chosen: larger } : now;
 };
-/** A card that came along is meant too: it stays, and is now like one that was tapped. */
-const confirm = (was: Choice, id: Id): Choice => ({ ...was, by: -1, brought: [], came: new Set([...was.came].filter((x) => x !== id)) });
-/** One more card, and what goes without saying with it. It takes the place of an equal one that only came along. */
-export function another(was: Choice, id: Id, h: Held): Choice {
-  if (was.came.has(id)) return confirm(was, id);
-  const next = new Set(was.chosen);
-  const wild = h.level * 4 + 1, c = cardOf(id);
-  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? rankOfId(x) === rankOfId(id) : cardOf(x) === c));
-  // with a wild card somebody makes something else of it
-  if (c === wild) was.came.forEach((x) => next.delete(x));
-  else if (same !== undefined) next.delete(same);
-  return along(was, id, next.add(id), h);
-}
-/** A combination is chosen as a whole, but not where that leads nowhere: on top of a single card nobody means all five of a straight. To others that are chosen only the card itself is added. */
-function wholly(ids: Id[], chosen: ReadonlySet<Id>, { level, answers, plays }: Held) {
-  if (!answers) return true;
-  return !chosen.size && (plays(ids) || around(ids.map(cardOf), level, answers).some((m) => !BOMBS.includes(m.kind)));
-}
-/** A tap on a card: it is chosen or not any more, and a combination as a whole. `twice`: the second of two quick ones. */
+/** A tap on a card. `twice`: the second of two quick ones. */
 export function tap(was: Choice, id: Id, twice: boolean, h: Held): Choice {
   const column = h.cols.find((c) => c.ids.includes(id));
   if (!column) return was;
-  const next = new Set(was.chosen);
   const { ids, whole } = column;
-  const all = () => ids.forEach((i) => next.add(i));
-  if (twice && h.flush && !whole) {
-    const flush = h.flush(id);
-    if (flush) flush.forEach((i) => next.add(i));
-    else if (!next.delete(id)) next.add(id);
-  } else if (twice && ids.length > 1) {
-    // all of them, or only this one if they are chosen as a whole
-    if (!whole || (next.has(id) && !ids.every((i) => next.has(i)))) all();
-    else ids.forEach((i) => next.delete(i)), next.add(id);
-  } else if (was.came.has(id)) return confirm(was, id);
-  else if (next.delete(id)) {
-    const back = was.by === id ? was.brought : [];
-    back.forEach((i) => next.delete(i));
-    // a combination that was taken back: the next tap on this card means only the card
-    const only = whole && ids.some((i) => back.includes(i));
-    return { chosen: next, by: only ? id : -1, brought: [], came: new Set([...was.came].filter((i) => next.has(i))), alone: was.alone || was.brought.length > 0 };
-  } else {
-    if (whole && !single(was, id, h.cols) && !ids.some((i) => next.has(i)) && wholly(ids, next, h)) {
-      all();
-      return along(was, id, next, h);
-    }
-    return another(was, id, h);
-  }
-  return { ...NONE, chosen: next, alone: was.alone };
+  // two quick taps: all cards of the rank, the straight flush among those of a suit, or the combination that did not come by itself
+  const all = twice && !was.alone ? (h.flush && !whole ? h.flush(id) : was.tapped.has(id) && !(whole && ids.every((i) => was.chosen.has(i))) ? ids : null) : null;
+  if (all && all.length > 1) return more(was, all, h);
+  if (!was.tapped.has(id)) return more(was, [id], h);
+  // once more on the card that stands for its combination: only this one, and then not this one either
+  if ((was.whole || !h.beats) && whole && ids.some((i) => was.chosen.has(i) && !was.tapped.has(i))) return just(was.tapped, true);
+  const left = new Set(was.tapped);
+  left.delete(id);
+  return left.size ? just(left, true) : NONE;
 }
 
 /** What the player has made of a hand. */
@@ -390,24 +432,34 @@ export const TALL = 4;
 const stacks = (c: Column) => {
   const [p, q, r, s] = c.ids.map((id) => rankOfId(id));
   // three pairs are three places, and two triples two
-  const each = c.ids.length === 6 && p === q && r === s && q !== r ? 2 : Math.ceil(c.ids.length / Math.ceil(c.ids.length / (TALL + +c.whole)));
+  const each = c.each ?? (c.ids.length === 6 && p === q && r === s && q !== r ? 2 : Math.ceil(c.ids.length / Math.ceil(c.ids.length / (TALL + +c.whole))));
   return Array.from({ length: Math.ceil(c.ids.length / each) }, (_, i) => c.ids.slice(i * each, (i + 1) * each));
 };
 export const tallest = (cols: Column[]) => Math.max(1, ...cols.flatMap((c) => stacks(c).map((s) => s.length)));
+/** How often a play ends and another one begins. */
+export const breaksIn = (cols: Column[]) => cols.slice(1).filter((c, i) => parted(cols[i], c)).length;
 export const places = (cols: Column[]) => cols.reduce((n, c) => n + stacks(c).length, 0);
 
-/** One above the other. `gap` is taken from the distance between two places where there is no room for it. */
-export function layColumns(cols: Column[], o: { room: number; most: number; strip: number; gap: number }): Laid {
+/**
+ * One above the other. `gap` is taken from the distance between two places where there is no room for it. `apart`: from
+ * the last place of one play to the first of the next, at least and at most; what is left is for the places within one.
+ */
+export function layColumns(cols: Column[], o: { room: number; most: number; strip: number; gap: number; apart?: [number, number] }): Laid {
   const n = places(cols);
-  const step = Math.min(o.most, (o.room - o.gap * (cols.length - 1)) / Math.max(1, n - 1));
-  let x = -(step * (n - 1) + o.gap * (cols.length - 1)) / 2;
+  const ends = o.apart ? breaksIn(cols) : 0;
+  const gap = ends ? 0 : o.gap;
+  const near = n - 1 - ends;
+  const step = Math.min(o.most, (o.room - gap * (cols.length - 1) - ends * (o.apart?.[0] ?? 0)) / Math.max(1, near));
+  const far = ends && Math.min(o.apart![1], (o.room - step * near) / ends);
+  let x = -(step * near + far * ends + gap * (cols.length - 1)) / 2;
   const parts: Part[] = [];
   cols.forEach((c, col) => {
     for (const ids of stacks(c)) {
       parts.push({ col, row: 0, cards: ids.map((id, i) => ({ id, x, y: (ids.length - 1 - i) * o.strip })) });
       x += step;
     }
-    x += o.gap;
+    x += gap;
+    if (ends && cols[col + 1] && parted(c, cols[col + 1])) x += far - step;
   });
   return { parts, step, rows: 1, tall: tallest(cols) };
 }

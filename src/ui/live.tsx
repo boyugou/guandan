@@ -132,7 +132,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
   }, [columns.value, chosen.value, giving, auto]);
 
-  const { shape, gap } = prefs.value;
+  // in a fan nobody sees where one play ends
+  const { gap, arrange } = prefs.value, shape = prefs.value.shape === 'auto' && arrange === 'type' ? 'columns' : prefs.value.shape;
   useEffect(() => stage.setShape(shape, gap), [stage, shape, gap]);
 
   const { discs } = stage;
