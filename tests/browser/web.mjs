@@ -46,7 +46,11 @@ function looks(saved) {
   const at = x.gd_room(bytes.length);
   new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
   const id = x.gd_load();
-  const all = saved.chairs.map((_, s) => JSON.parse(Buffer.from(x.memory.buffer, ...((n) => [x.gd_answer(), n])(x.gd_look(id, s))).toString()));
+  const all = saved.chairs.map((_, s) => {
+    // the memory may grow while it looks, and is another buffer then
+    const size = x.gd_look(id, s);
+    return JSON.parse(Buffer.from(x.memory.buffer, x.gd_answer(), size).toString());
+  });
   x.gd_close(id);
   return all;
 }
@@ -240,6 +244,78 @@ async function secrets(r) {
 }
 const order = async (p) => p.page.evaluate(() => document.querySelector('.result h2').textContent);
 
+/**
+ * Plays as people do, and more than the hints, which are only the simplest with six: long plays first, what just beats,
+ * a bomb now and then, and mostly nothing against a partner. The cards are chosen and played with the mouse.
+ */
+function player(r, n) {
+  const answers = (l) => {
+    const at = x.gd_room(l.hand.length);
+    new Uint8Array(x.memory.buffer, at, l.hand.length).set(l.hand);
+    const size = x.gd_answers(l.level, l.last?.kind ?? 0, l.last?.key ?? 0, l.last?.cards.length ?? 0, n);
+    return JSON.parse(Buffer.from(x.memory.buffer, x.gd_answer(), size).toString());
+  };
+  const wants = (l) => {
+    if (l.phase === 0) return [l.give[Math.floor(Math.random() * l.give.length)]];
+    const all = answers(l).sort((a, b) => a.cards.length - b.cards.length || a.key - b.key);
+    const [plain, bombs] = [all.filter((m) => m.kind < 8), all.filter((m) => m.kind >= 8)];
+    if (!l.last) return (Math.random() < 0.25 ? all[Math.floor(Math.random() * all.length)] : plain.reverse()[0] ?? bombs[0]).cards;
+    if (l.lastPlayer % 2 === l.me % 2 && Math.random() < 0.7) return null;
+    return (plain[0] ?? (Math.random() < 0.3 || l.hand.length < 9 ? bombs[0] : null))?.cards ?? null;
+  };
+  const look = async (p) => {
+    if (p !== r.host) return (await scene(p).catch(() => null))?.look ?? null;
+    const k = await kept(r).catch(() => null);
+    return k?.game ? looks(k)[k.chairs.findIndex((c) => c.person?.host)] : null;
+  };
+  const click = async (p, find, arg) => {
+    const at = await p.page.evaluate(find, arg);
+    if (at) await p.page.mouse.click(...at);
+    return !!at;
+  };
+  const button = (p, words) => click(p, (words) => {
+    const b = [...document.querySelectorAll('.playing button, .readings .main')].find((b) => !b.disabled && !b.classList.contains('weak') && words.some((w) => b.textContent.trim().startsWith(w) || (w === '*' && b.closest('.readings'))));
+    if (!b) return null;
+    const q = b.getBoundingClientRect();
+    return [q.left + q.width / 2, q.top + q.height / 2];
+  }, words);
+  /** One step; what it did. */
+  return async (p) => {
+    const l = await look(p);
+    if (!l || l.phase > 1 || l.current !== l.me) return act(p.page, { next: true });
+    const cards = wants(l);
+    if (!cards) return (await button(p, ['要不起', '不出'])) && (await pause(120), 'pass');
+    for (let i = 0; i <= 30; i++) {
+      // another time something else, and for now what the hint says
+      if (i === 30) return act(p.page, { next: true });
+      // one that is missing is chosen, one too many is put back
+      const more = await p.page.evaluate((cards) => {
+        const want = [...cards];
+        const all = [...document.querySelectorAll('.hand .card')].map((e) => ({ e, card: +e.dataset.id < 108 ? +e.dataset.id >> 1 : +e.dataset.id - 108, on: e.classList.contains('chosen') }));
+        const extra = all.filter((c) => c.on).find(({ card }) => { const k = want.indexOf(card); return k < 0 || void want.splice(k, 1); });
+        // a tap can take or put back a whole combination: by chance, or one goes round in circles
+        const missing = all.filter((c) => !c.on && want.includes(c.card));
+        const next = extra ?? missing[Math.floor(Math.random() * missing.length)];
+        if (!next) return want.length ? 'gone' : null;
+        const q = next.e.getBoundingClientRect();
+        for (const [dx, dy] of [[0.2, 0.1], [0.1, 0.05], [0.3, 0.15], [0.5, 0.5], [0.2, 0.3]]) {
+          const at = [q.left + q.width * dx, q.top + q.height * dy];
+          if (next.e.contains(document.elementFromPoint(...at))) return at;
+        }
+        return 'covered';
+      }, cards);
+      if (typeof more === 'string') return act(p.page, { next: true });
+      if (!more) break;
+      await p.page.mouse.click(...more);
+      await pause(25);
+    }
+    if (!(await button(p, ['出牌', '还贡']))) return null;
+    await pause(80);
+    await button(p, ['*']);
+    await pause(80);
+    return 'play';
+  };
+}
 const T = {
   async direct() {
     const r = await room();
@@ -1200,6 +1276,254 @@ const T = {
     await late.context.close();
     await r.close();
   },
+  /**
+   * A short match of as many people as there are seats, six or PLAYERS=4, over the brokers: one page is loaded anew, one
+   * line breaks. At every moment what the host keeps, what each page was told and what it shows are held against the rules,
+   * which are written down here once more. Only when asked for.
+   */
+  async whole() {
+    const n = Number(process.env.PLAYERS ?? 6);
+    const r = await room({ direct: false, tempo: 0.05, init: `if (location.protocol !== 'about:' && !localStorage.getItem('guandan.setup')) localStorage.setItem('guandan.setup', '${JSON.stringify({ settings: { rules: { people: n, rounds: 4 } } })}')` });
+    // large and small phones at one table
+    for (const [i, name] of ['小丁', '老魏', '大伟', '阿琴', '小满'].slice(0, n - 1).entries()) await r.join(name, i % 2 ? {} : { view: { width: 568, height: 320 } });
+    const people = async () => (await scene(r.people[1])).seats.filter((s) => s.kind === 'person').length;
+    await until(async () => (await people()) === n, `${n} people at the table`);
+    const places = await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me));
+    say(new Set(places).size === n - 1 && (await scene(r.people[1])).seats.length === n, `${n} seats, everybody has one of their own: ${places}`);
+    await r.begin();
+
+    const bad = new Set();
+    const wrong = (what) => bad.has(what) || (bad.add(what), say(false, what));
+    const holds = (ok, what) => ok || wrong(what);
+    const sum = (x) => x.reduce((a, b) => a + b, 0);
+    const BOMB = [8, 9, 10];
+    /** Who plays when, and who is out when, from the plays alone. */
+    const follow = (look, at) => {
+      const left = Array(n).fill(27);
+      const after = (p) => { for (let k = 1; k <= n; k++) if (left[(p + k) % n]) return (p + k) % n; };
+      const finished = [];
+      let [turn, top] = [look.log[0]?.p, null];
+      look.log.forEach(({ p, m }, i) => {
+        holds(p === turn, `${at}: play ${i} is by seat ${p}, and it is the turn of ${turn}`);
+        const leads = look.leads.includes(i);
+        holds(leads === !top, `${at}: play ${i} ${leads ? 'begins a trick too early' : 'should begin a trick'}`);
+        if (m.cards.length) {
+          if (top && !BOMB.includes(m.kind)) holds(m.kind === top.m.kind && m.cards.length === top.m.cards.length, `${at}: play ${i} is of another kind than what it beats`);
+          left[p] -= m.cards.length;
+          top = { p, m };
+          if (!left[p]) finished.push(p);
+          holds(left[p] >= 0, `${at}: seat ${p} plays more than 27 cards`);
+        } else holds(!leads && top, `${at}: play ${i} passes without need`);
+        turn = after(p);
+        // everybody else has passed: whoever was on top leads, or the next partner who still has cards
+        const between = (a, b, c) => (b - a + n) % n <= (c - a + n) % n;
+        if (top && !m.cards.length && (turn === undefined || turn === top.p || (!left[top.p] && between(p, top.p, turn)))) {
+          turn = top.p;
+          for (let k = 0; k < n / 2 && !left[turn]; k++) turn = (turn + 2) % n;
+          if (!left[turn]) turn = after(top.p);
+          top = null;
+        }
+      });
+      const over = look.phase >= 2;
+      holds(JSON.stringify(look.finished.slice(0, finished.length)) === JSON.stringify(finished), `${at}: out in the order ${finished}, and told as ${look.finished}`);
+      if (!over && look.log.length) holds(look.current === turn, `${at}: seat ${look.current} is to play, and it should be ${turn}`);
+      return left;
+    };
+    const rounds = new Map();
+    /** With six: who pays whom after which order, what, and who begins. */
+    const paid = (l, at) => {
+      const was = rounds.get(l.round - 1)?.result;
+      if (!was || n !== 6) return;
+      const [o, gifts, backs] = [was.order, l.tribute.filter((g) => !g.back), l.tribute.filter((g) => g.back)];
+      const swept = o[0] % 2 === o[1] % 2 && o[0] % 2 === o[2] % 2;
+      if (l.anti) holds(!l.tribute.length, `${at}: tribute is refused and paid`);
+      else {
+        const payers = swept ? o.slice(3) : o.slice(5);
+        holds(String(gifts.map((g) => g.from).sort()) === String([...payers].sort()), `${at}: ${gifts.map((g) => g.from)} pay after ${o}`);
+        holds(String(gifts.map((g) => g.to).sort()) === String(o.slice(0, payers.length).sort()), `${at}: ${gifts.map((g) => g.to)} are paid after ${o}`);
+        const worth = (c) => (c > 51 ? c : c >> 2 === l.level ? 51 : c >> 2);
+        const by = o.slice(0, payers.length).map((to) => worth(gifts.find((g) => g.to === to).card));
+        holds(by.every((w, i) => !i || by[i - 1] >= w), `${at}: the first does not get the greatest card: ${by}`);
+        for (const b of backs) holds(gifts.some((g) => g.from === b.to && g.to === b.from) && b.card < 52 && (b.card >> 2) <= 8 && b.card >> 2 !== l.level, `${at}: ${b.card} comes back from ${b.from} to ${b.to}`);
+      }
+      if (l.phase === 1 && !l.log.length) {
+        const begins = l.anti ? o[0] : gifts.find((g) => g.to === o[0]).from;
+        holds(l.current === begins, `${at}: seat ${l.current} begins, and it should be ${begins}`);
+        holds(l.anti || backs.length === gifts.length, `${at}: ${backs.length} of ${gifts.length} cards came back`);
+      }
+    };
+    /** All hands at one moment. */
+    const check = (all) => {
+      const [a] = all;
+      const at = `round ${a.round}, ${a.log.length} plays`;
+      const over = a.phase >= 2;
+      const hands = all.map((l, i) => (over ? a.rest[i] : l.hand));
+      const cards = [...hands.flat(), ...a.log.flatMap((x) => x.m.cards)];
+      holds(cards.length === 27 * n, `${at}: ${cards.length} cards instead of ${27 * n}`);
+      const each = Array(54).fill(0);
+      for (const c of cards) each[c]++;
+      holds(each.every((k) => k === n / 2), `${at}: not every card is there ${n / 2} times: ${each}`);
+      const left = follow(a, at);
+      paid(a, at);
+      // while cards are given one has 26 or 28 for a moment
+      if (a.phase === 1 || over) holds(hands.every((h, i) => h.length === left[i]), `${at}: hands of ${hands.map((h) => h.length)}, by the plays ${left}`);
+      if (!a.log.length && a.phase === 1) holds(hands.every((h) => h.length === 27), `${at}: ${hands.map((h) => h.length)} cards at the beginning`);
+      all.forEach((l, me) => {
+        holds(l.me === me, `${at}: the look of seat ${me} is that of ${l.me}`);
+        l.left.forEach((k, i) => holds(k === null ? hands[i].length > l.rules[2] && i !== me : k === hands[i].length, `${at}: seat ${me} is told that ${i} has ${k} cards, and it has ${hands[i].length}`));
+        if (!l.out || over) return;
+        const rank = (c) => (c > 51 ? c - 39 : c >> 2);
+        const unseen = Array(15).fill(0);
+        hands.forEach((h, i) => i !== me && h.forEach((c) => unseen[rank(c)]++));
+        holds(String(l.out) === String(unseen), `${at}: seat ${me} counts ${l.out}, and ${unseen} are in the hands of others`);
+      });
+      const known = rounds.get(a.round) ?? { states: 0, tribute: [], result: null };
+      known.states++;
+      known.tribute = a.tribute.map((g) => `${g.from}${g.back ? ' back' : ''} to ${g.to}`);
+      known.anti = a.anti;
+      if (a.result) known.result = a.result;
+      rounds.set(a.round, known);
+    };
+    const result = ({ round, result: e, winner }) => {
+      holds(e.order.length === n && new Set(e.order).size === n, `round ${round}: the order is ${e.order}`);
+      holds(e.team === e.order[0] % 2, `round ${round}: team ${e.team} wins, and seat ${e.order[0]} was first`);
+      if (n === 6) {
+        const points = [5, 4, 3, 3, 1, 0];
+        const more = sum(points.filter((_, i) => e.order[i] % 2 === e.team)) * 2 - 16;
+        holds(e.gain === (more >= 7 ? 3 : more >= 4 ? 2 : more >= 1 ? 1 : 0), `round ${round}: ${e.order} gains ${e.gain}`);
+      }
+      holds(e.passed || e.reset || e.after[1 - e.team] === e.before[1 - e.team], `round ${round}: who has lost goes up: ${e.before} to ${e.after}`);
+      if (e.over) holds(winner === 0 || winner === 1, `round ${round}: over without a winner`);
+    };
+    /** What a page was told, and what stands on it, at the same moment as what the host keeps. */
+    const page = async (p, all) => {
+      const s = await p.page.evaluate(() => {
+        const s = window.scenes?.at(-1);
+        if (!s?.look || !document.querySelector('.player')) return null;
+        return { look: s.look, me: s.me, shown: [...document.querySelectorAll('.player')].map((e) => ({ at: Number((/\bs(\d)/.exec(e.className) ?? /\bat(\d)/.exec(e.className))[1]), ours: e.classList.contains('ours'), left: e.querySelector('.left b')?.textContent ?? null, name: e.querySelector('.name').textContent })), names: s.seats.map((x) => x.name || '空位'), hand: document.querySelectorAll('.hand .card').length, counter: document.querySelector('.counter') && getComputedStyle(document.querySelector('.counter')).visibility,
+          covered: (([a, all]) => a && all.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5))([document.querySelector('.nth')?.getBoundingClientRect(), [...document.querySelectorAll('.player:not(.at0) .left')].map((e) => e.getBoundingClientRect())]) };
+      }).catch(() => null);
+      const l = s && all[s.me];
+      if (!l || s.look.round !== l.round || s.look.log.length !== l.log.length || s.look.tribute.length !== l.tribute.length || s.look.phase !== l.phase) return 0;
+      const at = `${p.name}, round ${l.round}, ${l.log.length} plays`;
+      for (const k of ['hand', 'left', 'finished', 'current', 'levels', 'log', 'leads']) holds(JSON.stringify(s.look[k]) === JSON.stringify(l[k]), `${at}: was told ${k} ${JSON.stringify(s.look[k])}, and it is ${JSON.stringify(l[k])}`);
+      if (l.phase > 1) return 1;
+      holds(!l.log.length || s.counter !== 'hidden', `${p.name}, round ${l.round}: somebody has played, and the counter is not seen`);
+      holds(!s.covered, `${p.name}: which round it is lies under the cards of somebody`);
+      holds(s.shown.length >= n - 1, `${at}: ${s.shown.length} players are seen`);
+      holds(s.hand === l.hand.length, `${at}: ${s.hand} cards are seen in a hand of ${l.hand.length}`);
+      for (const q of s.shown) {
+        const seat = (s.me + q.at) % n;
+        holds(q.name === s.names[seat], `${at}: ${q.name} is seen at place ${q.at}, where ${s.names[seat]} sits`);
+        holds(q.ours === (q.at % 2 === 0), `${at}: ${q.name} is shown as ${q.ours ? 'a partner' : 'an opponent'}`);
+        if (q.at && l.left[seat]) holds(q.left === String(l.left[seat]), `${at}: ${q.left} cards are shown for ${q.name}, who has ${l.left[seat]}`);
+      }
+      return 1;
+    };
+    let [stop, last, agreed, moved] = [false, '', 0, Date.now()];
+    const watch = (async () => {
+      while (!stop) {
+        await pause(30);
+        const k = await kept(r).catch(() => null);
+        if (!k?.game) continue;
+        if (k.game !== last) {
+          [last, moved] = [k.game, Date.now()];
+          const all = looks(k);
+          check(all);
+          if (all[0].result) result(all[0]);
+        }
+        const all = looks(k);
+        // drawn a moment after it was told
+        for (const p of r.people.slice(1)) agreed += (await kept(r).catch(() => null))?.game === k.game ? await page(p, all) : 0;
+        if (Date.now() - moved > 60_000) {
+          for (const p of r.people) await shot(p, `whole-stuck-${p.name}`);
+          wrong('nothing moves for a minute');
+          moved = Date.now();
+        }
+      }
+    })();
+    watch.catch((e) => wrong(`the watch: ${e.message}`));
+    const now = async () => (await scene(r.people[1]).catch(() => null))?.look ?? null;
+    const away = new Set();
+    const step = player(r, n);
+    const hand = async (p) => {
+      while (!stop) {
+        if (!away.has(p)) await step(p).catch((e) => /closed|navigat|context|detached|Timeout/i.test(e.message) || Promise.reject(e));
+        await pause(60);
+      }
+    };
+    const hands = r.people.map(hand);
+    const within = (round) => until(async () => { const l = await now(); return l && l.round >= round && l.phase === 1 && l.log.length > 6; }, `round ${round}`, 15 * 60e3);
+    const again = async (p, what, go) => {
+      const seat = (await scene(p)).me;
+      away.add(p);
+      await go();
+      await until(async () => (await scene(p).catch(() => null))?.look && !(await p.page.evaluate(() => !!document.querySelector('.line'))), `${p.name} is back`, 40_000);
+      holds((await scene(p)).me === seat, `${p.name} sat at ${seat}, and now at ${(await scene(p)).me}`);
+      away.delete(p);
+      await agrees(r, p).then(() => say(true, `${what}: the same seat and hand`), (e) => wrong(`${what}: ${e.message}`));
+    };
+    await within(1);
+    await shot(r.people[1], 'whole-play');
+    await within(2);
+    await again(r.people[2], 'a page is loaded anew', async () => (await r.people[2].page.reload(), ready(r.people[2].page)));
+    await within(3);
+    await again(r.people.at(-1), 'a line is lost for 8 s', async () => {
+      for (const b of r.brokers) b.cut(r.people.at(-1).name, true);
+      await pause(8000);
+      for (const b of r.brokers) b.cut(r.people.at(-1).name, false);
+    });
+    if (n === 6) {
+      // one goes for good in the middle of a round, and somebody who comes late takes the chair
+      const gone = r.people[3], seat = (await scene(gone)).me;
+      await until(async () => (await now())?.phase === 1, 'a round goes on');
+      away.add(gone);
+      await pause(500);
+      await press(gone, '菜单');
+      await press(gone, '离开');
+      await until(async () => (await scene(r.people[1])).seats[seat].kind === 'empty', 'the chair is empty');
+      say(true, `${gone.name} has left seat ${seat}`);
+      await until(async () => { const l = await now(); return l.current === seat && l.phase < 2; }, 'the table waits for the empty chair', 120_000);
+      const at = (await now()).log.length;
+      await pause(6000);
+      say((await now()).log.length === at, 'the table waits for the empty chair');
+      await shot(r.host, 'whole-empty-host');
+      await shot(r.people[1], 'whole-empty-guest');
+      await press(r.host, '先替他出');
+      await until(async () => (await now()).log.length > at, 'it is played for the chair');
+      await shot(r.host, 'whole-stand-host');
+      say(true, 'the host lets it be played for the chair');
+      const late = await person('来晚了', r.link, r.brokers, { direct: false, face: 7 });
+      await press(late, '进房间');
+      await until(() => scene(late), 'who comes late is in');
+      say((await scene(late)).me === seat, 'who comes late has the empty chair');
+      r.people[3] = late;
+      await agrees(r, late).then(() => say(true, 'and its hand'), (e) => wrong(`who comes late: ${e.message}`));
+      await shot(late, 'whole-late');
+      await gone.context.close();
+      hands.push(hand(late));
+    }
+    await until(async () => (await now())?.result?.over, 'the end of the match', 20 * 60e3);
+    await pause(1500);
+    stop = true;
+    await Promise.all([watch, ...hands]);
+    for (const p of r.people) await shot(p, `whole-end-${p.name}`);
+    // the host keeps nothing of a match that is over: the last round as it was told
+    const end = await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).look));
+    for (const l of end) {
+      follow(l, 'the last round');
+      result(l);
+      const cards = [...l.rest.flat(), ...l.log.flatMap((x) => x.m.cards)];
+      holds(cards.length === 27 * n, `the last round: ${cards.length} cards instead of ${27 * n}`);
+      holds(l.winner === end[0].winner && String(l.result.after) === String(end[0].result.after), 'not everybody was told the same end');
+    }
+    rounds.get(end[0].round).result = end[0].result;
+    for (const [k, { states, tribute, anti, result: e }] of rounds) console.log(`  round ${k}: ${states} moments, tribute ${anti ? 'refused' : tribute.join(', ') || 'none'}; out ${e?.order}, levels ${e?.before} to ${e?.after}`);
+    say(rounds.size >= 4 && [...rounds.values()].some((x) => x.tribute.length || x.anti), `a match of ${rounds.size} rounds, with tribute`);
+    say(!bad.size, `${sum([...rounds.values()].map((x) => x.states))} moments at the host, ${agreed} looks at pages: cards, counts, order and partners are right`);
+    await secrets(r);
+    await r.close();
+  },
   /** Six with microphones: everybody hears the five others, each on a line of their own. */
   async voices() {
     const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
@@ -1785,7 +2109,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

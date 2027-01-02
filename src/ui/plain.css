@@ -119,7 +119,7 @@
 .plain .tools:has(.news) { z-index: 9; } .plain:has(.verdict) .tools { z-index: 50; } .plain:has(.verdict.won) .tools { color: #47140a; } .plain:has(.verdict) .tools > .icon-button:not(:last-child) { display: none; }
 .plain .counter { z-index: 8; --stock: #3d0c06; background: #3d0c06; color: var(--ivory); border-radius: calc(8px * var(--u)); } .plain .counter .lead { background: var(--yolk); color: #47140a; } .plain .counter .lead small { color: inherit; } .plain .counter span + span { border-color: #f8f3e61a; }
 
-.plain .levels .nth { color: inherit; padding: 0; }
+.plain .levels .nth { color: inherit; padding: 0; } /* with six the one at the left of the top sits where it would stand */ .table:has(.six) .levels .nth { position: absolute; right: 0; top: 100%; }
 
 /* ---- what one can press ---- */
 .plain .acts .button, .plain .home .button, .plain .room .button, .peek.peek { --lie: none; --lift: none; border-radius: 40px; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
@@ -142,8 +142,8 @@
 .begins { position: absolute; z-index: 5; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; animation: begins 2.2s .15s both; } .begins b { font: 400 calc(74px * var(--u) + var(--x) * .06)/1.1 var(--display); } .begins span { font: 400 calc(21px * var(--u))/1.3 var(--display); opacity: .85; } .begins.ace b { color: var(--yolk); font-size: calc(96px * var(--u) + var(--x) * .08); }
 @keyframes begins { from { opacity: 0; transform: scale(1.5); animation-timing-function: cubic-bezier(.2, 1, .3, 1); } 16%, 78% { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94); } }
 .tribute { position: absolute; z-index: 9; inset: 0; pointer-events: none; }
-/* its cards lie where the counter is, which has nothing to count yet */
-.plain:has(.tribute:not(.anti)) .counter { visibility: hidden; }
+/* its cards lie where the counter is, which has nothing to count until somebody plays */
+.plain:has(.tribute:not(.anti, .taken)) .counter { visibility: hidden; }
 .tribute figure { position: absolute; translate: -50% -50%; margin: 0; display: grid; justify-items: center; gap: calc(5px * var(--u)); }
 .tribute figure { grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); } .tribute figure > div { position: relative; transition: none; animation: paid .62s var(--after) both; } .tribute .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 5px 14px #2a070359; }
 @keyframes paid { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-16deg) scale(.4); animation-timing-function: cubic-bezier(.3, .2, .3, 1); } 18% { opacity: 1; } 64% { transform: translateY(-9%) scale(1.14); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } to { transform: none; } }
