@@ -632,7 +632,8 @@ export class Stage {
     const stacked = this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = two ? 0.6 : 1.55;
+    const lift = stacked ? 0.85 : two ? 0.6 : 1.55;
+    const fullLift = stacked ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
     for (const part of laid.parts) {
@@ -644,7 +645,7 @@ export class Stage {
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
-        const chosen = stacked ? (raised ? 0.85 : 0.4) : lift + (raised && c.whole ? 0.1 : 0);
+        const chosen = stacked ? (raised ? lift : 0.4) : raised && c.whole ? fullLift : lift;
         const hover = stacked ? 0.18 : 0.5;
         const up = y + (on ? chosen : this.over === id || this.swept.has(id) ? hover : 0);
         if (card && i >= 0) {
@@ -671,6 +672,7 @@ export class Stage {
     }
     const seenTop = -high + seen + (two ? RISE : 0) + (stacked ? (Math.max(3, laid.tall) - 1) * STRIP : 0);
     this.top = seenTop;
+    this.raisedTop = seenTop + fullLift;
     // the discs lie above what stands at the ends, not above the tallest
     const end = (side: number, margin: number) => {
       // A second tap on a lifted rank must lower it, even just below Pass.
@@ -700,6 +702,8 @@ export class Stage {
   }
   /** The upper edge of the hand, in the space of the camera. */
   private top = 0;
+  /** Leave this much room above the hand even before a whole stack is chosen. */
+  private raisedTop = 0;
   /** The same at its left and at its right end. */
   private ends = [0, 0];
   /** How near one's own played cards come: just before the hand would cover them. */
@@ -1438,7 +1442,8 @@ export class Stage {
     const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
-    const at = { eggs, spots, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
+    const at = { eggs, spots, top, raisedTop, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1463,6 +1468,8 @@ export interface Places {
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;
+  /** Where a selection can reach, so the sorting panel need not move during a tap. */
+  raisedTop: number;
   discs: Record<DiscId, [number, number, number]>;
 }
 export type { Look };

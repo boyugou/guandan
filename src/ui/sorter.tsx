@@ -95,7 +95,8 @@ export function HandChoices() {
 
 /** Lies above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile; where there is no room for that, above the hand at `hand`. */
 export function Sorter({ buttons, hand, level }: { buttons: number; hand: number; level: number }) {
-  const top = Math.round(buttons >= 166 * Math.max(1, unit()) ? buttons : hand);
+  // A tall stack on the other side of the table can reach above the Play button.
+  const top = Math.round(buttons >= 166 * Math.max(1, unit()) ? Math.min(buttons, hand) : hand);
   const p = prefs.value;
   const body = useRef<HTMLDivElement>(null);
   const more = useSignal(false);

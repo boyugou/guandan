@@ -99,6 +99,8 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
         }
         // Even when there are 20 pixels between ranks, the next card can cover the right of the suit.
         if (stage.shape !== 'columns' && stage.rows === 1 && stage.cardAt(...project(-1.84, 1.8)) !== id) return 'suit under its neighbour';
+        const [x, y] = project(-2.25, 3.9);
+        if (document.elementFromPoint(...(stage.turned ? [innerWidth - y, x] : [x, y]))?.closest('.sorter')) return 'rank behind the sorting panel';
         if (stage.discAt(...q)) return 'under a disc';
         return el !== stage.canvas ? `${el?.className}` : stage.cardAt(...q) === id ? '' : `card ${stage.cardAt(...q)}, over ${stage.over}`;
       }, [c.id, c.p]);
