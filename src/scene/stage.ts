@@ -641,6 +641,8 @@ export class Stage {
   lookedAt = false;
   /** All hands lie open on the page: nobody holds anything. */
   open = false;
+  /** What is tried does not count: then nobody goes further at the end, and the way to the ace is not laid out. */
+  counts = true;
 
   private shape: Shape = 'auto';
   private gap: Gap = 1;
@@ -1632,6 +1634,11 @@ export class Stage {
     for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % this.sits.n)].length) this.discard(spot.cards), this.spots.delete(at);
     const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
     const [from, to] = [mine(before), mine(after)];
+    if (!this.counts) {
+      const side = to[0] > from[0] ? 0 : 1;
+      if (!this.still) for (const at of this.side(side)) this.later(0.7, () => this.eggs[at].hop(1.1));
+      return;
+    }
     this.path.lay(this.deck, Math.max(...from), this.still);
     if (this.still) return this.path.stand(to);
     this.later(0.75, () => this.path.stand(from));

@@ -1567,6 +1567,13 @@ const T = {
     await play(r.people);
     await pause(1500);
     await shot(r.host, 'six-over');
+    const practice = () => r.host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent));
+    say(!(await practice()), 'nothing of practice is at the end of a round of six');
+    await press(r.host, '菜单');
+    await sees(r.host, '结束牌局');
+    say(!(await practice()), 'and not in the menu then');
+    await press(r.host, '关闭');
+    await until(() => r.host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
     const first = (await scene(w)).look;
     say(first.result.order.length === 6 && new Set(await Promise.all(r.people.map(order))).size <= 2, `the round is over for all six, gain ${first.result.gain}`);
     for (const p of r.people) await press(p, '下一副', '.result button');
