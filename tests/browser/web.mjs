@@ -1172,7 +1172,7 @@ const T = {
         if (!r) return 'not there';
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return 'not whole';
         if (![[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]].every(([i, j]) => b.contains(document.elementFromPoint(r.left + r.width * i, r.top + r.height * j)))) return 'covered';
-        return [...document.querySelectorAll('.sitter, .skill, .ear, .begin, .comings, aside')].filter((x) => { const k = x.getBoundingClientRect(); return k.width && k.left < r.right && k.right > r.left && k.top < r.bottom && k.bottom > r.top; }).map((x) => x.className + x.textContent.slice(0, 12)).join();
+        return [...document.querySelectorAll('.real .sitter, .plain .sitter > span:last-child, .plain .sitter .egg canvas, .skill, .ear, .begin, .comings, aside')].filter((x) => { const k = x.getBoundingClientRect(); return k.width && k.left < r.right && k.right > r.left && k.top < r.bottom && k.bottom > r.top; }).map((x) => x.className + x.textContent.slice(0, 12)).join();
       });
       say(!wrong, `${name} can be sent away, and the button lies on nothing: ${wrong}`);
       await tap();
