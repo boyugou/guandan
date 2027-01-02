@@ -27,7 +27,7 @@ import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次会慢一点。')],
-  lost: [t('线断了'), t('正在重新连。你的牌先由机器人照看。')],
+  lost: [t('线断了'), t('正在重新连。你的位子和牌都还在。')],
   full: [t('坐满了'), t('有人走了，你就能坐下。在这儿等着就行。')],
   version: [t('版本对不上'), t('你和房主都刷新一下页面，再进来。这场牌还在。')],
   elsewhere: [t('换到别的页面了'), t('你的位子在那边接着打。')],
@@ -43,12 +43,13 @@ function Line() {
   if (state === 'open') return null;
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
-  const text = state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
+  const away = state === 'lost' && why === 'nobody';
+  const text = away ? t('可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。') : state !== 'joining' && state !== 'lost' ? plain : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
   // at a full table the line stays, and the seat comes by itself
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
-    <div class="shade line" role="alertdialog" aria-label={title}>
-      <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('在这儿等他')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('不等了')}</Button></div>
+    <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('在这儿等他')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('不等了')}</Button></div>
     </div>
   );
 }
