@@ -119,7 +119,8 @@ export class Table {
   private readonly sat = new Map<string, Sat>();
   /** The last number given to a room that people sit in. */
   private places = 0;
-  private readonly hinting = new Set<Person>();
+  /** Whose hint is being thought about, and whether they have asked again since. */
+  private readonly hinting = new Map<Person, boolean>();
   private turn = 0;
   private broadcast = 0;
   private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
@@ -449,10 +450,18 @@ export class Table {
     // the button is not there then; a page of an older version has it, and waits for an answer
     if (!this.settings.hint) return p.port?.({ at: 'hint', moves: [], turn });
     // one question at a time, or the robots have no time left to think
-    if (this.hinting.has(p)) return;
-    this.hinting.add(p);
-    const moves = await this.thinker.hint(game.blind(this.seed())).finally(() => this.hinting.delete(p));
-    if (this.turn === turn && !this.shut) p.port?.({ at: 'hint', moves, turn });
+    if (this.hinting.has(p)) return void this.hinting.set(p, true);
+    this.hinting.set(p, false);
+    const still = () => this.turn === turn && this.game === game && !this.shut;
+    const ask = () => this.thinker.hint(game.blind(this.seed()));
+    // the button waits for an answer: who thinks may fail once, and after that the simplest move has to do
+    const moves = await ask().catch(() => (still() ? ask() : [])).catch(() => (still() ? game.legal().slice(0, 1) : []));
+    const again = this.hinting.get(p);
+    this.hinting.delete(p);
+    if (still()) return p.port?.({ at: 'hint', moves, turn });
+    // the answer comes too late, and they have asked again when it was their turn once more
+    const now = this.seatOf(p);
+    if (again && now !== null) void this.hint(p, now);
   }
 
   // ---- what the host does ----
