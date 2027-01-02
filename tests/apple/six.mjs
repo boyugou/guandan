@@ -45,7 +45,7 @@ const shot = (p, name) => process.env.SHOTS && p.page.screenshot({ path: join(pr
 await press(host, '好友对战');
 await app.waitForSelector('.invitation');
 await press(host, '六人');
-await sees(host, '还差 5 个人');
+await until(() => app.evaluate(() => document.querySelectorAll('.skill').length === 5), 'five robots on the empty seats');
 const shown = await until(async () => /(192\.168|10|172)\.[\d.]+:\d+/.exec(await read(host))?.[0], 'the address');
 const url = `http://${process.env.WIFI ? shown : shown.replace(/^[\d.]+/, '127.0.0.1')}/#join`;
 /** Who was sent what, from now on. */
