@@ -68,6 +68,8 @@ type Sat = { key: string; seat: Seat; place: number; round: number; held?: numbe
 const HOLD = 20_000;
 /** ms for which a play can be taken back, and for which the others are asked. */
 const UNDO = 10_000;
+/** Alone it ends with one's own next turn and not with the time. */
+const ALONE = 24 * 3600_000;
 
 /** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
 export interface Played { start: string; moves: number[][] }
@@ -81,7 +83,7 @@ export interface Pace {
   gone: number;
   /** Until the next round begins by itself where there is a clock. */
   round: number;
-  /** At least so long a robot waits after a person's play that can still be taken back. */
+  /** Where several people play: at least so long a robot waits after cards that a person can still take back. */
   hold: number;
 }
 /** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
@@ -119,7 +121,11 @@ export class Table {
   private story: Story | null = null;
   private evening: Tally | null = null;
   /** How it was before the last play of a person, and from when that is. */
-  private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number } | null = null;
+  private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number; pass: boolean; /** a robot has played since */ seen: boolean } | null = null;
+  /** Nobody but one person sits here. */
+  private get alone() {
+    return this.chairs.filter((c) => c.person).length === 1;
+  }
   /** That person asks to have it back. */
   private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: ReturnType<typeof setTimeout> } | null = null;
   /** Whoever waits is looking on. */
@@ -756,7 +762,8 @@ export class Table {
   private undoes(seat: Seat): number {
     const { before } = this;
     if (before?.seat !== seat || this.plea || this.undone.has(seat) || this.over() || !mayUndo(this.settings)) return 0;
-    return Math.max(0, before.at + UNDO - Date.now());
+    if (this.alone) return ALONE;
+    return before.seen ? 0 : Math.max(0, before.at + UNDO - Date.now());
   }
   private begs(seat: Seat) {
     if (!this.undoes(seat)) return;
@@ -792,9 +799,8 @@ export class Table {
     if (!this.game?.play(seat, move)) return false;
     if (!robot) {
       if (this.plea) clearTimeout(this.plea.timer), (this.plea = null);
-      this.before = save ? { seat, at: Date.now(), save, story, moves } : null;
-      // what a robot plays has been seen as well
-    } else this.before = null;
+      this.before = save ? { seat, at: Date.now(), save, story, moves, pass: move.kind === Kind.Pass, seen: false } : null;
+    } else if (this.before) this.before.seen = true;
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     const { phase, winner } = this.game.look(seat);
     if (phase === Phase.MatchOver) this.evening = count(this.evening, this.chairs.flatMap(({ person: p }, i) => (p ? [{ key: p.key, name: p.name, won: (i & 1) === winner }] : [])), Date.now());
@@ -908,7 +914,7 @@ export class Table {
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
     const { before } = this;
-    const hold = before && this.undoes(before.seat) ? before.at + this.pace.hold - Date.now() : 0;
+    const hold = before && !before.pass && !this.alone && this.undoes(before.seat) ? before.at + this.pace.hold - Date.now() : 0;
     if (Math.max(pause, hold) > 0) await new Promise((r) => setTimeout(r, Math.max(pause, hold)));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers

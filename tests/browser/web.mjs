@@ -1858,6 +1858,35 @@ const T = {
       await r.close();
     }
   },
+  /** Alone against robots: they have played, and one still takes back what one played before. */
+  async solo() {
+    for (const flat of [true, false]) {
+      const p = await person('阿庄', AT, [], { flat, view: { width: 568, height: 320 } });
+      await press(p, '人机对战');
+      await press(p, '开始', '.begin');
+      // who deals is sent no scenes: the match as it is kept says the same
+      const now = async () => { const s = await kept({ host: p }); return s?.game ? looks(s)[0] : null; };
+      const mine = async () => { const l = await now(); return l?.phase === 1 && l.current === 0; };
+      let was, at;
+      for (let n = 0; ; n++) {
+        if (n > 30) throw new Error('never: cards of one\'s own');
+        await until(mine, 'my turn');
+        was = (await now());
+        for (let i = 0; i < 40 && (await now()).log.length === was.log.length; i++) await act(p.page, { next: false }), await pause(60);
+        await until(mine, 'my turn again');
+        at = (await now());
+        if (at.hand.length < was.hand.length) break;
+      }
+      await pause(900);
+      await shot(p, `solo-${flat ? 'plain' : 'real'}`);
+      await press(p, '收回这手牌', flat ? '.take-back' : '.undo button');
+      await until(async () => { const l = (await now()); return l.hand.length === was.hand.length && l.log.length === was.log.length; }, 'the cards are back, and the plays of the robots gone');
+      await pause(900);
+      await shot(p, `solo-back-${flat ? 'plain' : 'real'}`);
+      say(await p.page.evaluate(() => !document.querySelector('.take-back, .undo.may')), `${flat ? 'plain' : 'real'}: back, and not a second time in this round`);
+      await p.context.close();
+    }
+  },
   /** Between two rounds the host changes the teams, and the match goes on with them. */
   async teams() {
     for (const flat of [true, false]) {
