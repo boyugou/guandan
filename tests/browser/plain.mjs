@@ -119,7 +119,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
   await page.context().close();
 }
-// The widest plays from every side, beside the counter: the engine plays on until one lies there.
+// A wide play from every side, with a pass label at each of the next two seats.
 const wide = [];
 for (let seed = 1; seed < 400 && !wide.length; seed++) {
   const game = engine.open(E.RULES, [seed, 77]);
@@ -127,7 +127,10 @@ for (let seed = 1; seed < 400 && !wide.length; seed++) {
     const long = game.legal().find((m) => m.cards.length > 5);
     const { current } = game.look(0);
     if (!game.play(current, long ?? game.think(1, 0, seed + n))) break;
-    if (long) for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: save(game), n: long.cards.length });
+    if (long) {
+      for (let i = 0; i < 2; i++) if (!game.play(game.look(0).current, E.PASS)) errors.push('expected a pass after the wide play');
+      for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: save(game), n: long.cards.length });
+    }
   }
   game.close();
 }
@@ -136,11 +139,16 @@ for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 3
   const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true } });
   await page.waitForSelector('.deep0 .fan');
   await page.waitForTimeout(1500);
-  const by = await page.evaluate(() => {
-    const [p, q] = ['.counter', '.deep0 .fan'].map((s) => document.querySelector(s).getBoundingClientRect());
-    return [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+  const checks = await page.evaluate(() => {
+    const q = document.querySelector('.deep0 .fan').getBoundingClientRect();
+    return [...document.querySelectorAll('.counter, .player .pass')].map((label) => {
+      const p = label.getBoundingClientRect();
+      const by = [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+      return { name: label.className, by };
+    });
   });
-  if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and the counter by ${by.join(' x ')}`);
+  if (!checks.some((x) => x.name.includes('pass')) || !checks.some((x) => x.name.includes('counter'))) errors.push('missing pass or counter');
+  for (const { name, by } of checks) if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and ${name} by ${by.join(' x ')}`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}-${side}.png` });
   await page.context().close();
 }
