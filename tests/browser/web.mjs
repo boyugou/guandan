@@ -2999,7 +2999,8 @@ const T = {
         b?.click();
         return !!b;
       }), `${p.name} is ready`)));
-      const dealt = (round) => until(async () => (await Promise.all(r.people.slice(1).map((p) => scene(p)))).every((s) => s?.look?.round === round && !s.look.result), `round ${round} for everybody`, 30_000);
+      // the page that deals is told nothing over a line
+      const dealt = (round) => until(async () => (await Promise.all(r.people.filter((p) => p !== b).map((p) => scene(p)))).every((s) => s?.look?.round === round && !s.look.result), `round ${round} for everybody`, 30_000);
       // what the friend's page is told is kept, to look through it
       await b.page.evaluate(() => {
         window.given = [];
@@ -3016,10 +3017,10 @@ const T = {
       const moves = async (from, to, when) => {
         await menu(from);
         await sees(from, '选择一位好友');
-        await shot(from, file('choose'));
+        await pause(700), await shot(from, file('choose'));
         await press(from, to.name, '.whom');
         await sees(to, '请你接管房间');
-        await shot(to, file('asked'));
+        await pause(700), await shot(to, file('asked'));
         await sees(from, `等待${to.name}同意`);
         await press(to, '接管房间', '.sheet .button');
         await until(async () => (await Promise.all(r.people.filter((p) => p !== to).map(boss))).every((x) => x === to.name), `${when}: everybody sees the new host`, 40_000).catch(async (e) => { for (const p of r.people) await shot(p, file(`lost-${p.name}`)); throw e; });
@@ -3033,7 +3034,7 @@ const T = {
       await sees(b, '请你接管房间');
       await press(b, '不接管');
       await sees(host, '没有同意接管');
-      await shot(host, file('refused'));
+      await pause(700), await shot(host, file('refused'));
       await press(host, '知道了');
       // ---- in a match ----
       await r.begin();
@@ -3055,7 +3056,7 @@ const T = {
       say(given.length >= 3 && !given.some((t) => t.includes(secret)), `${n}: the key of the first device is not in what was sent (${Math.max(...given.map((t) => t.length))} letters)`);
       say(await host.page.evaluate(() => !localStorage.getItem('guandan.room') && !JSON.parse(localStorage.getItem('guandan.table') ?? 'null')?.room), `${n}: the first device keeps no key of the room`);
       await until(() => host.page.evaluate(() => !localStorage.getItem('guandan.handed')), 'nothing is kept to take it back');
-      await shot(host, file('guest'));
+      await pause(700), await shot(host, file('guest'));
       await ready();
       await dealt(2);
       say(true, `${n}: the next round is dealt`);
@@ -3089,7 +3090,7 @@ const T = {
       await press(host, '老魏', '.whom');
       await press(c, '接管房间', '.sheet .button');
       await sees(host, '正在移交房间', 20_000);
-      await shot(host, file('passing'));
+      await pause(700), await shot(host, file('passing'));
       await sees(host, '没有接管成功', 45_000);
       await until(async () => (await boss(b)) === '阿庄' && (await b.page.evaluate(() => !document.querySelector('.line'))), 'the others are back with the first host');
       say(JSON.stringify((await scene(b)).look.levels) === JSON.stringify(levels), `${n}: when the friend's page goes, the room comes back as it was`);
@@ -3099,6 +3100,29 @@ const T = {
       if (await c.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.textContent === '进房间'))) await press(c, '进房间');
       await until(async () => (await scene(c))?.seats.some((x) => x.host && x.name === '阿庄'), 'and the friend too');
       say((await scene(c)).me === was.me, `${n}: the friend has the old seat`);
+      await r.close();
+    }
+  },
+  // guests of older versions stay in the room while it goes to a friend: OLD=an older build/,another/
+  async passed() {
+    for (const i of OLD.keys()) {
+      const r = await room({ view: { width: 568, height: 320 } });
+      const b = await r.join('小丁'), c = await r.join('老魏', { page: `${AT}old/${i}/` });
+      const before = (await scene(c)).me;
+      await press(r.host, '设置');
+      await press(r.host, '移交房间');
+      await pause(700);
+      await shot(r.host, `passed-${i}`);
+      say(await r.host.page.evaluate(() => [...document.querySelectorAll('.whom')].map((x) => `${x.textContent} ${x.disabled}`).join()).then((x) => /老魏对方的版本不支持 true/.test(x) && /小丁移交 false/.test(x)), `old ${i}: only the page of this version can be chosen`);
+      await press(r.host, '小丁', '.whom');
+      await press(b, '接管房间', '.sheet .button');
+      await until(async () => (await scene(c))?.seats.find((x) => x.host)?.name === '小丁', 'the older page is with the new host', 40_000);
+      say((await scene(c)).me === before, `old ${i}: the older page has its seat with the new host`);
+      await until(async () => (await scene(r.host))?.seats.find((x) => x.host)?.name === '小丁', 'the first host is back');
+      await press(b, '开始', '.begin');
+      await until(async () => (await scene(c)).look?.hand.length, 'the cards');
+      await play(r.people);
+      say(true, `old ${i}: a round is played to its end`);
       await r.close();
     }
   },
