@@ -48,16 +48,18 @@ enum Tensor {
     Weights { n_out: usize, n_in: usize, scale: Vec<f32>, at: usize },
 }
 
-pub fn load(bytes: Vec<u8>) -> Result<FastNet, String> {
+pub fn load(mut bytes: Vec<u8>) -> Result<FastNet, String> {
+    bytes.shrink_to_fit();
     let file = File::new(bytes);
     let mut r = Reader { file: &file, at: 0 };
     if r.take(8)? != b"GDNET2\0\0" {
         return Err("this is no network".into());
     }
-    let mut t: HashMap<&[u8], Tensor> = HashMap::new();
-    for _ in 0..r.word()? {
+    let count = r.word()?;
+    let mut t: HashMap<Vec<u8>, Tensor> = HashMap::with_capacity(count);
+    for _ in 0..count {
         let n = r.byte()?;
-        let name = r.take(n)?;
+        let name = r.take(n)?.to_vec();
         let tensor = match r.byte()? {
             1 => {
                 let n = r.word()?;
@@ -75,35 +77,47 @@ pub fn load(bytes: Vec<u8>) -> Result<FastNet, String> {
         };
         t.insert(name, tensor);
     }
-    let list = |name: &str| match t.get(name.as_bytes()) {
-        Some(Tensor::Numbers(v)) => Ok(v.clone()),
-        _ => Err(format!("the network has no {name}")),
-    };
-    let layer_of = |w: &str, b: &str| {
-        let b = list(b)?;
-        match t.get(w.as_bytes()) {
-            Some(Tensor::Weights { n_out, n_in, scale, at }) if b.len() == *n_out => {
-                Ok(FastLin { n_in: *n_in, n_out: *n_out, file: file.clone(), at: *at, scale: scale.clone(), b })
+    fn list(t: &mut HashMap<Vec<u8>, Tensor>, name: &str) -> Result<Vec<f32>, String> {
+        match t.remove(name.as_bytes()) {
+            Some(Tensor::Numbers(v)) => Ok(v),
+            _ => Err(format!("the network has no {name}")),
+        }
+    }
+    fn layer_of(t: &mut HashMap<Vec<u8>, Tensor>, file: &File, w: &str, b: &str) -> Result<FastLin, String> {
+        let b = list(t, b)?;
+        match t.remove(w.as_bytes()) {
+            Some(Tensor::Weights { n_out, n_in, scale, at }) if b.len() == n_out => {
+                Ok(FastLin { n_in, n_out, file: file.clone(), at, scale, b })
             }
             _ => Err(format!("the network has no {w}")),
         }
-    };
-    let layer = |name: &str| layer_of(&format!("{name}.weight"), &format!("{name}.bias"));
-    let last = |name: &str| match list(&format!("{name}.bias"))?[..] {
-        [b] => Ok(Last { w: list(&format!("{name}.weight"))?, b }),
-        _ => Err(format!("{name} has more than one output")),
-    };
-    let norm = |name: &str| -> Result<_, String> { Ok((list(&format!("{name}.weight"))?, list(&format!("{name}.bias"))?)) };
-    let mut net = FastNet::new(
-        HISTORY,
-        layer_of("lstm.weight_ih_l0", "lstm.bias_ih_l0")?,
-        layer_of("lstm.weight_hh_l0", "lstm.bias_hh_l0")?,
-        vec![layer("state_mlp.0")?, layer("state_mlp.2")?],
-        [0, 2, 4, 6].iter().map(|i| layer(&format!("head.0.{i}"))).collect::<Result<_, _>>()?,
-        last("head.1")?,
-        layer("belief")?,
-    )?;
-    net.set_oracle(layer("oracle_head.fc0")?, norm("oracle_head.ln0")?, layer("oracle_head.fc1")?, norm("oracle_head.ln1")?, last("oracle_head.fc2")?)?;
+    }
+    fn layer(t: &mut HashMap<Vec<u8>, Tensor>, file: &File, name: &str) -> Result<FastLin, String> {
+        layer_of(t, file, &format!("{name}.weight"), &format!("{name}.bias"))
+    }
+    fn last(t: &mut HashMap<Vec<u8>, Tensor>, name: &str) -> Result<Last, String> {
+        match list(t, &format!("{name}.bias"))?[..] {
+            [b] => Ok(Last { w: list(t, &format!("{name}.weight"))?, b }),
+            _ => Err(format!("{name} has more than one output")),
+        }
+    }
+    fn norm(t: &mut HashMap<Vec<u8>, Tensor>, name: &str) -> Result<(Vec<f32>, Vec<f32>), String> {
+        Ok((list(t, &format!("{name}.weight"))?, list(t, &format!("{name}.bias"))?))
+    }
+    let w_ih = layer_of(&mut t, &file, "lstm.weight_ih_l0", "lstm.bias_ih_l0")?;
+    let w_hh = layer_of(&mut t, &file, "lstm.weight_hh_l0", "lstm.bias_hh_l0")?;
+    let state_mlp = vec![layer(&mut t, &file, "state_mlp.0")?, layer(&mut t, &file, "state_mlp.2")?];
+    let head = [0, 2, 4, 6].iter().map(|i| layer(&mut t, &file, &format!("head.0.{i}"))).collect::<Result<_, _>>()?;
+    let head_last = last(&mut t, "head.1")?;
+    let belief = layer(&mut t, &file, "belief")?;
+    let ora_fc0 = layer(&mut t, &file, "oracle_head.fc0")?;
+    let ora_ln0 = norm(&mut t, "oracle_head.ln0")?;
+    let ora_fc1 = layer(&mut t, &file, "oracle_head.fc1")?;
+    let ora_ln1 = norm(&mut t, "oracle_head.ln1")?;
+    let ora_fc2 = last(&mut t, "oracle_head.fc2")?;
+    drop(t);
+    let mut net = FastNet::new(HISTORY, w_ih, w_hh, state_mlp, head, head_last, belief)?;
+    net.set_oracle(ora_fc0, ora_ln0, ora_fc1, ora_ln1, ora_fc2)?;
     Ok(net)
 }
 

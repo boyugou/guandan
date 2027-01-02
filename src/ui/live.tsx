@@ -252,7 +252,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const handAt = at ? at.raisedTop - 4 : 0;
   const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
   const clearTo = Math.min(handAt, discsAt);
-  const begin = look.leads.at(-1) ?? 0;
+  const begin = look.leads[look.leads.length - 1] ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
   const score = (s: 0 | 1, name: string) => (

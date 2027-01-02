@@ -161,7 +161,7 @@ export function Waiting() {
   const w = wait.value;
   const who = w && scene.value!.seats[w.seat];
   if (who?.kind !== 'person') return null;
-  const again = w!.knocks.length < NUDGE.most && now.value - (w!.knocks.at(-1) ?? 0) > NUDGE.pause + 500;
+  const again = w!.knocks.length < NUDGE.most && now.value - (w!.knocks[w!.knocks.length - 1] ?? 0) > NUDGE.pause + 500;
   return (
     <p class="waits" role="status">{out.value.has(who.id) ? t('{name}暂时离开', { name: who.name }) : t('等 {names}', { names: who.name })}
       {again && <button type="button" onClick={() => (play('tap'), session.peek()?.link.ask({ do: 'nudge' }))}>{t('提醒')}</button>}

@@ -179,6 +179,96 @@ void main() {
 }`;
 
 /**
+ * Desktop GPUs (Windows D3D11, Linux, x86 Mac) pack 4x4 RGBA blocks into 128-bit BC7 Mode 6 instead of ASTC:
+ * full 7-bit + shared P-bit RGBA endpoints and 16 steps (4-bit indices) for every channel including alpha.
+ */
+const COLOURS_BPTC = /* glsl */ `
+uniform bool srgb;
+
+vec4 at(ivec2 p) {
+  p = min(p, size - 1);
+  vec4 c = texelFetch(from, p, level);
+  if (srgb) c.rgb = mix(c.rgb * 12.92, 1.055 * pow(max(c.rgb, 1e-6), vec3(1. / 2.4)) - 0.055, step(0.0031308, c.rgb));
+  return c * 255.;
+}
+void put(inout uvec4 b, int from_, uint v, int n) {
+  int i = from_ >> 5, s = from_ & 31;
+  b[i] |= v << s;
+  if (s + n > 32) b[i + 1] |= v >> (32 - s);
+}
+vec4 snapP(vec4 c, float p) {
+  return clamp(round((c - p) * .5), 0., 127.) * 2. + p;
+}
+vec4 whole(vec4 c, out uint pbit) {
+  c = clamp(c, 0., 255.);
+  vec4 a = snapP(c, 0.), b = snapP(c, 1.);
+  vec4 da = c - a, db = c - b;
+  if (dot(db, db) < dot(da, da)) { pbit = 1u; return b; }
+  pbit = 0u;
+  return a;
+}
+
+void main() {
+  ivec2 o = (ivec2(gl_FragCoord.xy) - corner) * 4;
+  vec4 c[16];
+  vec4 mean = vec4(0.);
+  for (int i = 0; i < 16; i++) mean += c[i] = at(o + ivec2(i & 3, i >> 2));
+  mean /= 16.;
+  if (mean.a >= 254.9) { mean.a = 255.; for (int i = 0; i < 16; i++) c[i].a = 255.; }
+  mat4 m = mat4(0.);
+  for (int i = 0; i < 16; i++) { vec4 d = c[i] - mean; m += outerProduct(d, d); }
+  int k = 0;
+  for (int i = 1; i < 4; i++) if (m[i][i] > m[k][k]) k = i;
+  vec4 axis = m[k];
+  float l = length(axis);
+  axis = l > 1e-3 ? axis / l : vec4(0.5);
+  for (int i = 0; i < 6; i++) { vec4 v = m * axis; l = length(v); if (l > 1e-3) axis = v / l; }
+  float a = 1e9, z = -1e9;
+  for (int i = 0; i < 16; i++) { float t = dot(c[i] - mean, axis); a = min(a, t); z = max(z, t); }
+  vec4 e = mean + axis * a, f = mean + axis * z;
+  float best = 1e12;
+  vec4 E = vec4(0.), F = vec4(0.);
+  uint P0 = 0u, P1 = 0u;
+  float S[16];
+  for (int round_ = 0; round_ < 3; round_++) {
+    uint p0, p1;
+    vec4 p = whole(e, p0), q = whole(f, p1), d = q - p;
+    float long_ = dot(d, d), err = 0., s[16];
+    float aa = 0., ab = 0., bb = 0.;
+    vec4 ac = vec4(0.), bc = vec4(0.);
+    for (int i = 0; i < 16; i++) {
+      s[i] = long_ > 0. ? round(clamp(dot(c[i] - p, d) / long_, 0., 1.) * 15.) : 0.;
+      float w = s[i] / 15., v = 1. - w;
+      vec4 g = c[i] - mix(p, q, w);
+      err += dot(g, g);
+      aa += v * v; ab += v * w; bb += w * w;
+      ac += v * c[i]; bc += w * c[i];
+    }
+    if (err < best) { best = err; E = p; F = q; P0 = p0; P1 = p1; S = s; }
+    float det = aa * bb - ab * ab;
+    if (abs(det) < 1e-4) break;
+    e = (ac * bb - bc * ab) / det;
+    f = (bc * aa - ac * ab) / det;
+  }
+  if (S[0] > 7.5) {
+    vec4 g = E; E = F; F = g;
+    uint gp = P0; P0 = P1; P1 = gp;
+    for (int i = 0; i < 16; i++) S[i] = 15. - S[i];
+  }
+  uvec4 b = uvec4(0u);
+  put(b, 0, 0x40u, 7);
+  for (int ch = 0; ch < 4; ch++) {
+    put(b, 7 + ch * 14, uint(E[ch]) >> 1, 7);
+    put(b, 14 + ch * 14, uint(F[ch]) >> 1, 7);
+  }
+  put(b, 63, P0, 1);
+  put(b, 64, P1, 1);
+  put(b, 65, uint(S[0]), 3);
+  for (int i = 1; i < 16; i++) put(b, 68 + (i - 1) * 4, uint(S[i]), 4);
+  block = b;
+}`;
+
+/**
  * Which way a surface looks, as RG11 EAC: two of the three numbers, for the third follows from them. One line of colours
  * would not do for that. Each number for itself has a middle, a step and sixteen sets of eight places around it.
  */
@@ -228,7 +318,51 @@ void main() {
   block = uvec4(side(x), side(y));
 }`;
 
-interface Press { scene: THREE.Scene; material: THREE.RawShaderMaterial }
+/** Two-channel BC5 (RGTC2) normal-map packing for desktop GPUs without EAC. */
+const SLOPES_RGTC = /* glsl */ `
+uvec2 side(float c[16]) {
+  float low = 1e9, high = -1e9;
+  for (int i = 0; i < 16; i++) { low = min(low, c[i]); high = max(high, c[i]); }
+  float e = low, f = high;
+  uint E0 = uint(clamp(round(high), 0., 255.)), E1 = uint(clamp(round(low), 0., 255.));
+  for (int round_ = 0; round_ < 2; round_++) {
+    float p = clamp(round(e), 0., 255.), q = clamp(round(f), 0., 255.);
+    if (q - p < 1.) { E0 = uint(q); E1 = uint(p); break; }
+    float aa = 0., ab = 0., bb = 0., ac = 0., bc = 0.;
+    for (int i = 0; i < 16; i++) {
+      float w = round(clamp((c[i] - p) / (q - p), 0., 1.) * 7.) / 7., v = 1. - w;
+      aa += v * v; ab += v * w; bb += w * w;
+      ac += v * c[i]; bc += w * c[i];
+    }
+    E0 = uint(q); E1 = uint(p);
+    float det = aa * bb - ab * ab;
+    if (abs(det) < 1e-4) break;
+    e = clamp((ac * bb - bc * ab) / det, 0., 255.);
+    f = clamp((bc * aa - ac * ab) / det, 0., 255.);
+  }
+  if (E0 < E1) { uint t = E0; E0 = E1; E1 = t; }
+  if (E0 == E1) return uvec2(E0 | (E1 << 8), 0u);
+  uvec2 o = uvec2(E0 | (E1 << 8), 0u);
+  float span = float(E0 - E1);
+  for (int i = 0; i < 16; i++) {
+    uint s = uint(round(clamp((c[i] - float(E1)) / span, 0., 1.) * 7.));
+    uint code = s == 7u ? 0u : s == 0u ? 1u : 8u - s;
+    int bit = 16 + i * 3;
+    if (bit < 32) {
+      o.x |= code << bit;
+      if (bit > 29) o.y |= code >> (32 - bit);
+    } else o.y |= code << (bit - 32);
+  }
+  return o;
+}
+void main() {
+  ivec2 o = (ivec2(gl_FragCoord.xy) - corner) * 4;
+  float x[16], y[16];
+  for (int i = 0; i < 16; i++) { vec4 c = texelFetch(from, min(o + ivec2(i & 3, i >> 2), size - 1), level) * 255.; x[i] = c.r; y[i] = c.g; }
+  block = uvec4(side(x), side(y));
+}`;
+
+interface Press { scene: THREE.Scene; material: THREE.RawShaderMaterial; format: THREE.CompressedPixelFormat }
 const camera = new THREE.Camera();
 
 /** Some devices accept a packed picture but put its smaller copies in the wrong place. On the iOS simulator
@@ -236,20 +370,28 @@ const camera = new THREE.Camera();
 function readable(renderer: THREE.WebGLRenderer) {
   const astc = renderer.extensions.has('WEBGL_compressed_texture_astc');
   const etc = renderer.extensions.has('WEBGL_compressed_texture_etc');
-  if (!astc && !etc) return { linear: false, srgb: false, slopes: false };
-  // One constant block from each shader above, for (225, 138, 63). EAC holds the first two channels.
-  const sample = (slopes: boolean, srgb = false) => {
+  const bptc = !astc && renderer.extensions.has('EXT_texture_compression_bptc');
+  const rgtc = !etc && renderer.extensions.has('EXT_texture_compression_rgtc');
+  if (!astc && !etc && !bptc && !rgtc) return { colourFormat: null, slopeFormat: null, linear: false, srgb: false, slopes: false };
+  const colourFormat = astc ? THREE.RGBA_ASTC_4x4_Format : bptc ? THREE.RGBA_BPTC_Format : null;
+  const slopeFormat = etc ? THREE.RG11_EAC_Format : rgtc ? THREE.RED_GREEN_RGTC2_Format : null;
+  // One constant block from each shader above, for (225, 138, 63). EAC and RGTC2 hold the first two channels.
+  const sample = (format: THREE.CompressedPixelFormat, bytes: number[], srgb = false) => {
     const block = new Uint8Array(16);
-    block.set(slopes ? [0xe2, 0x1d, 0, 0, 0, 0, 0, 0, 0x8b, 0x1d] : [0x51, 0x02, 0xc3, 0xc3, 0x15, 0x15, 0x7f, 0x7e]);
+    block.set(bytes);
     const base = new Uint8Array(64);
     for (let i = 0; i < 4; i++) base.set(block, 16 * i);
     const mips = [8, 4, 2, 1].map((width) => ({ data: width === 8 ? base : block, width, height: width }));
-    const t = new THREE.CompressedTexture(mips, 8, 8, slopes ? THREE.RG11_EAC_Format : THREE.RGBA_ASTC_4x4_Format);
+    const t = new THREE.CompressedTexture(mips, 8, 8, format);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     return t;
   };
-  const linear = astc ? sample(false) : null, srgb = astc ? sample(false, true) : null, slopes = etc ? sample(true) : null;
+  const colourBytes = astc ? [0x51, 0x02, 0xc3, 0xc3, 0x15, 0x15, 0x7f, 0x7e] : [0x40, 0x38, 0xbc, 0x58, 0xfc, 0x7c, 0xfe, 0xff, 0x01];
+  const slopeBytes = etc ? [0xe2, 0x1d, 0, 0, 0, 0, 0, 0, 0x8b, 0x1d] : [0xe1, 0xe1, 0, 0, 0, 0, 0, 0, 0x8a, 0x8a];
+  const linear = colourFormat ? sample(colourFormat, colourBytes) : null;
+  const srgb = colourFormat ? sample(colourFormat, colourBytes, true) : null;
+  const slopes = slopeFormat ? sample(slopeFormat, slopeBytes) : null;
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: { a: { value: linear }, b: { value: srgb }, c: { value: slopes } },
@@ -273,7 +415,13 @@ function readable(renderer: THREE.WebGLRenderer) {
     renderer.setRenderTarget(was);
   }
   // The same red is 192 after conversion from sRGB.
-  return { linear: astc && Math.abs(px[0] - 225) < 4, srgb: astc && Math.abs(px[1] - 192) < 4, slopes: etc && Math.abs(px[2] - 225) < 4 };
+  return {
+    colourFormat,
+    slopeFormat,
+    linear: !!colourFormat && Math.abs(px[0] - 225) < 4,
+    srgb: !!colourFormat && Math.abs(px[1] - 192) < 4,
+    slopes: !!slopeFormat && Math.abs(px[2] - 225) < 4,
+  };
 }
 
 const presses = new WeakMap<THREE.WebGLRenderer, Record<'linear' | 'srgb' | 'slopes', Press | null>>();
@@ -281,7 +429,7 @@ const presses = new WeakMap<THREE.WebGLRenderer, Record<'linear' | 'srgb' | 'slo
 export function press(renderer: THREE.WebGLRenderer) {
   let all = presses.get(renderer);
   if (!all) {
-    const make = (shader: string, more: Record<string, THREE.IUniform>): Press => {
+    const make = (shader: string, format: THREE.CompressedPixelFormat, more: Record<string, THREE.IUniform>): Press => {
       const material = new THREE.RawShaderMaterial({
         glslVersion: THREE.GLSL3,
         uniforms: { from: { value: null }, size: { value: new THREE.Vector2() }, corner: { value: new THREE.Vector2() }, level: { value: 0 }, srgb: { value: false }, ...more },
@@ -295,11 +443,15 @@ export function press(renderer: THREE.WebGLRenderer) {
       quad.frustumCulled = false;
       const scene = new THREE.Scene();
       scene.add(quad);
-      return { scene, material };
+      return { scene, material, format };
     };
     const reads = readable(renderer);
-    const colours = reads.linear || reads.srgb ? make(COLOURS, { tables: { value: tables() } }) : null;
-    const slopes = reads.slopes ? make(SLOPES, {}) : null;
+    const colours = (reads.linear || reads.srgb) && reads.colourFormat
+      ? (reads.colourFormat === THREE.RGBA_ASTC_4x4_Format ? make(COLOURS, reads.colourFormat, { tables: { value: tables() } }) : make(COLOURS_BPTC, reads.colourFormat, {}))
+      : null;
+    const slopes = reads.slopes && reads.slopeFormat
+      ? make(reads.slopeFormat === THREE.RG11_EAC_Format ? SLOPES : SLOPES_RGTC, reads.slopeFormat, {})
+      : null;
     all = { linear: reads.linear ? colours : null, srgb: reads.srgb ? colours : null, slopes };
     presses.set(renderer, all);
     // in the background, while the pictures are on their way
@@ -366,7 +518,7 @@ export async function pack(renderer: THREE.WebGLRenderer, map: THREE.Texture, { 
     return { data: new Uint8Array(data.buffer), width: l.w, height: l.h };
   });
   drop(all);
-  const out = new THREE.CompressedTexture(mips, w, h, slopes ? THREE.RG11_EAC_Format : THREE.RGBA_ASTC_4x4_Format, THREE.UnsignedByteType, THREE.UVMapping, map.wrapS, map.wrapT, map.magFilter, THREE.LinearMipmapLinearFilter, map.anisotropy, map.colorSpace);
+  const out = new THREE.CompressedTexture(mips, w, h, p.format, THREE.UnsignedByteType, THREE.UVMapping, map.wrapS, map.wrapT, map.magFilter, THREE.LinearMipmapLinearFilter, map.anisotropy, map.colorSpace);
   out.name = map.name;
   out.needsUpdate = true;
   if (!again) out.onUpdate = () => (mips.forEach((m) => drop(m.data)), (out.mipmaps = []));

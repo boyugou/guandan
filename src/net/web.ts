@@ -38,7 +38,13 @@ export const roomIn = (hash: string): string | null => /^#r=([\w-]{22})$/.exec(h
 
 interface Guest { no: number; pair: Pair; who: string; frames: number; via: Broker | null; welcome: Bytes; since: number }
 
+/** The key or mark of a room to be restored cannot be used. A new link is a separate, explicit choice. */
+export class RoomUnusable extends Error {
+  override name = 'RoomUnusable';
+}
+
 export class WebRoom implements Lan {
+  readonly kind = 'web' as const;
   onguest: Lan['onguest'] = () => {};
   onlinks?: (links: string[]) => void;
   /** About voices, from one guest. */
@@ -60,26 +66,44 @@ export class WebRoom implements Lan {
   private count = 0;
   private lonely = 0;
   private clock: ReturnType<typeof setInterval> | undefined;
+  /** The mark in its links and the key that makes them, once open. */
+  mark: string | null = null;
+  kept: Kept | null = null;
+  /** Whether this entrance restored the room it was given, or made a new one. */
+  restored: boolean | null = null;
 
-  /** `kept` is the key of a room that was open before: its links go on leading here. */
+  /** `previous` is the key of a room that was open before: its links go on leading here. `expected` is the mark
+   * that those links had; a key that makes another mark is not that room. */
   constructor(
     private readonly page: string,
-    private kept: Kept | null,
+    private readonly previous: Kept | null,
     private readonly onkept: (k: Kept) => void,
+    private readonly expected: string | null = null,
     readonly allowDirect = false,
   ) {}
 
   async open(): Promise<{ links: string[] }> {
-    this.keys = (this.kept && (await restore(this.kept))) || (await newKeys());
+    if (this.previous) {
+      const back = await restore(this.previous).catch(() => null);
+      if (!back) throw new RoomUnusable('room key cannot be restored');
+      this.keys = back;
+      this.restored = true;
+    } else {
+      this.keys = await newKeys();
+      this.restored = false;
+    }
     const kept = await keep(this.keys);
     const mark = await markOf(this.keys.open);
+    this.mark = toText(mark);
+    if (this.expected !== null && this.mark !== this.expected) throw new RoomUnusable('room mark does not match');
     this.room = await roomOf(mark);
     const { topic, key } = this.room;
     const all = `${topic}/a`;
     const body = await seal(key, all, 'gone');
     // No saved invitation or outgoing connections if the host closed during setup.
     if (this.closed) return { links: [] };
-    this.onkept((this.kept = kept));
+    this.kept = kept;
+    this.onkept(kept);
     const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body }));
     hub.onhear = (_, body, from) => void this.hear(body, from);
     hub.onbarred = (barred) => (this.barred.value = barred);

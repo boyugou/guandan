@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { each, t } from '../lang';
 import { shaded } from './light';
+import { pack } from './pack';
 
 export type DiscId = 'play' | 'pass' | 'hint' | 'sort' | 'group' | 'ways' | 'talk';
 
@@ -76,7 +77,15 @@ function grain(text: string, ink: string, wood: [string, string]): [THREE.Textur
   const map = new THREE.CanvasTexture(color);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const bump = new THREE.CanvasTexture(height);
+  const raw = k.getImageData(0, 0, n, n).data;
+  const red = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) red[i] = raw[i * 4];
+  height.width = height.height = 0;
+  const bump = new THREE.DataTexture(red, n, n, THREE.RedFormat);
+  bump.generateMipmaps = true;
+  bump.minFilter = THREE.LinearMipmapLinearFilter;
+  bump.magFilter = THREE.LinearFilter;
+  bump.needsUpdate = true;
   return [map, bump];
 }
 
@@ -93,8 +102,9 @@ export class Disc {
   private size = 0;
   private press = 0;
   private ink: string;
+  private seq = 0;
 
-  constructor(readonly id: DiscId, private text: string, readonly strong: boolean) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, readonly id: DiscId, private text: string, readonly strong: boolean) {
     const g = new THREE.LatheGeometry(TURNED.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 64);
     // the character lies on the top: projected from above
     const [p, uv] = [g.getAttribute('position'), g.getAttribute('uv')];
@@ -109,10 +119,18 @@ export class Disc {
     const m = this.mesh.material as THREE.MeshPhysicalMaterial;
     m.map?.dispose();
     m.bumpMap?.dispose();
-    [m.map, m.bumpMap] = grain(CARVED[text] ?? text, this.ink, this.strong ? ['#c33422', '#96200f'] : ['#dcae74', '#b67c42']);
+    const [map, bump] = grain(CARVED[text] ?? text, this.ink, this.strong ? ['#c33422', '#96200f'] : ['#dcae74', '#b67c42']);
+    [m.map, m.bumpMap] = [map, bump];
     m.bumpScale = 3.2;
     m.needsUpdate = true;
     this.text = text;
+    const seq = ++this.seq;
+    void pack(this.renderer, map).then((packed) => {
+      if (packed === map) return;
+      if (this.seq !== seq) return packed.dispose();
+      m.map = packed;
+      m.needsUpdate = true;
+    }, () => {});
   }
   get word() {
     return this.text;
@@ -125,7 +143,8 @@ export class Disc {
     this.mesh.scale.setScalar(size * this.size * (1 - 0.07 * Math.max(0, this.press)));
     const m = this.mesh.material as THREE.MeshPhysicalMaterial;
     const c = this.ready ? 1 : 0.5;
-    m.color.lerp(new THREE.Color(c, c, c), k);
+    const g = m.color.r + (c - m.color.r) * k;
+    if (Math.abs(g - m.color.r) > 1e-5) m.color.setRGB(g, g, g);
     return this.press;
   }
 }

@@ -16,6 +16,6 @@ export function wayFrom(engine: Engine, position: Uint8Array, seat: Seat): Move[
   }
   g.close();
   // nothing depends on those any more
-  while (way.length > 1 && way.at(-1)!.kind === Kind.Pass) way.pop();
+  while (way.length > 1 && way[way.length - 1].kind === Kind.Pass) way.pop();
   return way;
 }

@@ -137,6 +137,8 @@ interface Exports {
   gd_reply(id: number): number;
 }
 
+const utf8 = new TextDecoder();
+
 export class Engine {
   private constructor(private readonly x: Exports) {}
 
@@ -153,7 +155,7 @@ export class Engine {
     return new Uint8Array(this.x.memory.buffer, this.x.gd_answer(), n).slice();
   }
   private json<T>(n: number): T {
-    return JSON.parse(new TextDecoder().decode(this.bytes(n)));
+    return JSON.parse(utf8.decode(new Uint8Array(this.x.memory.buffer, this.x.gd_answer(), n)));
   }
 
   /** What `cards` can be played as on top of `last`, or by whoever leads. */

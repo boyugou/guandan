@@ -95,7 +95,7 @@ export function Pile({ scene, look, plan: bare }: { scene: Scene; look: Look; pl
   const now = played(look);
   const old = look.last === null && look.phase <= Phase.Play;
   const trick = lay(look, bare);
-  const top = trick.at(-1);
+  const top = trick[trick.length - 1];
   // before the page is drawn anew one's own cards are still where they were
   if (seen.current !== now) {
     hand.current = null;
@@ -142,7 +142,7 @@ function useReaction(look: Look, seat: Seat) {
   useEffect(() => {
     const [fresh, first] = [now > seen.current, out && !done.current];
     [seen.current, done.current] = [now, out];
-    const last = look.log.at(-1);
+    const last = look.log[look.log.length - 1];
     if (!fresh || !last || !body.current?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const i = around(seat, look.me, look.left.length);
     // towards the middle
@@ -174,7 +174,7 @@ export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; 
   const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
   const tag = alone && who.auto ? t('托管') : who.kind === 'person' ? tagOf(who) : null;
   const said = playing && look.last ? null : bubbleAt(scene, seat);
-  const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
+  const done = look.log.slice(look.leads[look.leads.length - 1] ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
   const rest = open ? [...open].sort((a, b) => strength(b, look.level) - strength(a, look.level)) : look.rest && !playing ? [...look.rest[seat]].reverse() : [];
   const dealt = playing && !look.log.length && !look.tribute.length && !look.anti;
@@ -359,14 +359,15 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
 }
 
 /** Everybody in the order in which they were out, each as large as the place. */
-export function Podium({ look, seats }: { look: Look; seats: Scene['seats'] }) {
+export function Podium({ look, seats, seat = look.me }: { look: Look; seats: Scene['seats']; seat?: Seat | null }) {
   const { over, order, team: first } = look.result!;
+  const me = seat ?? look.me;
   return (
     <ol class="order">
       {order.map((s, i) => (
-        <li class={`o${i} ${team(s) === team(look.me) ? 'ours' : ''} ${team(s) === (over ? look.winner : first) ? 'glad' : 'sad'}`}>
+        <li class={`o${i} ${team(s) === team(me) ? 'ours' : ''} ${team(s) === (over ? look.winner : first) ? 'glad' : 'sad'}`}>
           <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-          <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空座位') : seats[s].name}</span>
+          <small>{placeOf(i, look.left.length)}</small><span>{s === me ? t('你') : seats[s].kind === 'empty' ? t('空座位') : seats[s].name}</span>
         </li>
       ))}
     </ol>
@@ -374,9 +375,9 @@ export function Podium({ look, seats }: { look: Look; seats: Scene['seats'] }) {
 }
 
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, mine, ready, waiting, eager, goOn, title, gain, over } = resultOf(scene, look);
+  const { us, won, mine, ready, waiting, eager, goOn, title, gain, over, seat } = resultOf(scene, look);
   // the last cards are still coming down; whoever comes back from looking at the rest does not wait again
-  const wait = useRef(look.log.at(-1) && isBomb(look.log.at(-1)!.m) ? 1.3 : 0.6);
+  const wait = useRef(look.log[look.log.length - 1] && isBomb(look.log[look.log.length - 1].m) ? 1.3 : 0.6);
   if (hidden) wait.current = 0;
   const { w, h } = stage.value;
   if (hidden) return <Button class="peek" onClick={onHide}>{t('看结果')}</Button>;
@@ -388,8 +389,8 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2><p class="gain">{gain}</p></header>
-        {mine && <Podium look={look} seats={seats} />}
-        {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
+        {mine && <Podium look={look} seats={seats} seat={seat} />}
+        {mine && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>

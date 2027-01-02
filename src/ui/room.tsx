@@ -5,14 +5,14 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { People, Seat } from '../engine/engine';
 import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
-import { Invitation } from './invite';
+import { Invitation, RecoveryNotice } from './invite';
 import { company } from './together';
 import { Ear, MicButton, speaks } from './voice';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
-import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, sheet, SIX_ALONE } from './state';
+import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, recovery, roomFailed, session, sheet, SIX_ALONE } from './state';
 import './six.css';
 import { ABOUT, around, LEVELS, seatsOf, team } from './words';
 
@@ -160,7 +160,8 @@ export function Room({ scene }: { scene: Scene }) {
         {!door && rules}
         {door ? <Invitation title={<b class="vs" aria-hidden="true">{t('好友对战')}</b>} /> : coming ? <div class="invitation"><p role="status">{t('正在开房间，请稍等。')}</p></div> : table && canHost() ? (
           <div class="offer">
-            <p>{t('好友用浏览器就能加入，不用安装应用。')}</p>
+            <RecoveryNotice />
+            {!recovery.value && <p>{t('好友用浏览器就能加入，不用安装应用。')}</p>}
             <Button onClick={openRoom}>{t('邀请好友')}</Button>
             {roomFailed.value && <p class="lost-net">{failed()}</p>}
           </div>

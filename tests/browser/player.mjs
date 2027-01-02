@@ -9,7 +9,26 @@ export const say = (text) => (locale.startsWith('en') ? en[text] ?? Object.entri
 
 let place;
 /** One of the few that may run on this machine at a time; a test that opens several has one place for all. */
-export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 18)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
+export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 18)), playwright[name].launch(name === 'chromium' ? { args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
+
+/** What the page shows of the match, for telling real progress from mere clicks or heartbeats. */
+export const visibleState = (page) => page.evaluate(() => {
+  const text = (q) => document.querySelector(q)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const hand = document.querySelectorAll('.hand .card').length;
+  const pile = [...document.querySelectorAll('.pile .laid')].map((x) => x.textContent?.replace(/\s+/g, ' ').trim() ?? '').join('|');
+  const result = text('.result');
+  const sig = [text('.nth'), hand, pile, result].join('::');
+  return { sig, round: text('.nth'), hand, pile: document.querySelectorAll('.pile .laid').length, phase: result ? 'over' : text('.playing'), result };
+});
+/** The WebGL renderer that is really in use, or plain / no canvas. */
+export const rendererOf = (page) => page.evaluate(() => {
+  const canvas = document.querySelector('canvas.world');
+  if (!canvas) return document.querySelector('#stage.plain') ? 'plain' : 'no canvas';
+  const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+  if (!gl) return 'no webgl';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+});
 
 export const errors = [];
 /** A page that keeps its errors. `pace` is how much of the usual pauses the robots take, `kept` what the device remembers. */
@@ -113,17 +132,21 @@ async function pass(page) {
   return !!where;
 }
 
-/** Plays until the match is over, or `until` is true. */
+/** Plays until the match is over, or `until` is true. Progress means the shown game moved, not a repeated click. */
 export async function play(page, { until = () => false, minutes = 10 } = {}) {
   const end = Date.now() + minutes * 60e3;
   const did = {};
   let idle = Date.now();
+  let last = '';
+  const stall = Number(process.env.PLAY_STALL_MS ?? 60e3);
   while (Date.now() < end) {
     const what = await act(page);
-    if (what) {
-      did[what] = (did[what] ?? 0) + 1;
+    if (what) did[what] = (did[what] ?? 0) + 1;
+    const state = await visibleState(page).catch(() => null);
+    if (state && state.sig !== last) {
+      last = state.sig;
       idle = Date.now();
-    } else if (Date.now() - idle > 60e3) throw new Error('nothing has happened for a minute');
+    } else if (Date.now() - idle > stall) throw new Error(`nothing has happened for ${Math.round(stall / 1000)} s: ${JSON.stringify(did)}`);
     if (what === 'match over' || (await until(did))) return did;
     await page.waitForTimeout(what ? 15 : 30);
   }

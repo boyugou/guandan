@@ -43,7 +43,7 @@ const count = () => {
     const o = texture(t);
     let size = 0;
     for (let i = 0; i < n; i++) size += Math.max(1, w >> i) * Math.max(1, h >> i) * d;
-    const packed = { 0x9272: 1, 0x93b0: 1, 0x9278: 1, 0x9279: 1, 0x93d0: 1, 0x8e8c: 1, 0x8e8d: 1, 0x83f3: 1, 0x8c4f: 1, 0x9274: 0.5, 0x9275: 0.5, 0x83f0: 0.5, 0x8c4c: 0.5 }[f];
+    const packed = { 0x9272: 1, 0x93b0: 1, 0x9278: 1, 0x9279: 1, 0x93d0: 1, 0x8e8c: 1, 0x8e8d: 1, 0x8dbd: 1, 0x8dbe: 1, 0x83f3: 1, 0x8c4f: 1, 0x9274: 0.5, 0x9275: 0.5, 0x8dbb: 0.5, 0x8dbc: 0.5, 0x83f0: 0.5, 0x8c4c: 0.5 }[f];
     if (!(f in BYTES) && !packed) console.warn('no size known for format 0x' + f.toString(16));
     put(o, 'texture', size * (packed ?? BYTES[f] ?? 4) * (t === 0x8513 ? 6 : 1), `${w}x${h}${packed ? ' packed' : ''}`);
   };

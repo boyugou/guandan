@@ -14,6 +14,7 @@ use crate::cards::*;
 use crate::game::*;
 use crate::moves::*;
 use crate::search::Search;
+use std::sync::Mutex;
 
 /// Stack-allocated move (every legal Guandan move has at most 10 cards).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1002,10 +1003,22 @@ const TT_MASK: usize = TT_SIZE - 1;
 
 #[derive(Clone, Copy)]
 struct TTEntry {
-    key: u64,
+    key_lo: u32,
+    key_hi: u32,
     gen: u16,
     lo: i8,
     hi: i8,
+}
+
+impl TTEntry {
+    #[inline]
+    fn key(self) -> u64 {
+        (self.key_hi as u64) << 32 | self.key_lo as u64
+    }
+    #[inline]
+    fn new(key: u64, gen: u16, lo: i8, hi: i8) -> Self {
+        TTEntry { key_lo: key as u32, key_hi: (key >> 32) as u32, gen, lo, hi }
+    }
 }
 
 pub struct Solver {
@@ -1027,7 +1040,7 @@ impl Solver {
             bufs.push(Vec::with_capacity(64));
         }
         Solver {
-            tt: vec![TTEntry { key: 0, gen: 0, lo: -3, hi: 3 }; TT_SIZE],
+            tt: vec![TTEntry::new(0, 0, -3, 3); TT_SIZE],
             gen: 1,
             sf: [[true; 54]; 4],
             bufs,
@@ -1117,7 +1130,7 @@ impl Solver {
         let mut hi = max_b;
         let idx = (s.hash as usize) & TT_MASK;
         let entry = self.tt[idx];
-        if entry.gen == self.gen && entry.key == s.hash {
+        if entry.gen == self.gen && entry.key() == s.hash {
             lo = lo.max(entry.lo);
             hi = hi.min(entry.hi);
         }
@@ -1190,7 +1203,7 @@ impl Solver {
             lo = best;
             hi = best;
         }
-        self.tt[idx] = TTEntry { key: s.hash, gen: self.gen, lo, hi };
+        self.tt[idx] = TTEntry::new(s.hash, self.gen, lo, hi);
         best
     }
 
@@ -1229,10 +1242,56 @@ impl Solver {
     }
 }
 
+static SOLVER_POOL: Mutex<Option<Solver>> = Mutex::new(None);
+
+/// Borrows the shared 2 MB transposition-table solver across moves, returning it on drop so it is not reallocated.
+pub struct PooledSolver(Option<Solver>);
+
+impl PooledSolver {
+    pub fn checkout(max_nodes: u64, deadline: f64) -> Self {
+        let mut s = SOLVER_POOL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_else(|| Solver::new(max_nodes));
+        s.max_nodes = max_nodes;
+        s.deadline = deadline;
+        s.aborted = false;
+        PooledSolver(Some(s))
+    }
+}
+
+impl std::ops::Deref for PooledSolver {
+    type Target = Solver;
+    #[inline]
+    fn deref(&self) -> &Solver {
+        self.0.as_ref().unwrap()
+    }
+}
+
+impl std::ops::DerefMut for PooledSolver {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut Solver {
+        self.0.as_mut().unwrap()
+    }
+}
+
+impl Drop for PooledSolver {
+    fn drop(&mut self) {
+        if let Some(mut s) = self.0.take() {
+            s.deadline = f64::INFINITY;
+            let mut slot = SOLVER_POOL.lock().unwrap_or_else(|e| e.into_inner());
+            if slot.is_none() {
+                *slot = Some(s);
+            }
+        }
+    }
+}
+
 /// Exact level change for the team of the player to move after each of `moves`, with all hands
 /// visible and perfect play to the end of the round; None when `max_nodes` was exceeded.
 pub fn solve_moves(g: &Game, moves: &[Move], max_nodes: u64) -> Vec<Option<f32>> {
-    let mut solver = Solver::new(max_nodes);
+    let mut solver = PooledSolver::checkout(max_nodes, f64::INFINITY);
     let root = solver.enter(g, max_nodes);
     moves.iter().map(|m| solver.after(&root, m)).collect()
 }
@@ -1241,8 +1300,7 @@ pub fn solve_moves(g: &Game, moves: &[Move], max_nodes: u64) -> Vec<Option<f32>>
 /// `nodes` is the limit for one world; a world that needs more is left out.
 #[allow(clippy::too_many_arguments)]
 pub fn endgame_choose(worlds: &[(Game, u32)], moves: &[Move], cands: &[usize], q: &[f32], cfg: &Search, nodes: u64, deadline: f64) -> Option<usize> {
-    let mut solver = Solver::new(nodes);
-    solver.deadline = deadline;
+    let mut solver = PooledSolver::checkout(nodes, deadline);
     cfg.compare(worlds, cands, q, deadline, |world, tried| {
         let root = solver.enter(world, nodes);
         tried.iter().map(|&i| solver.after(&root, &moves[i])).collect()

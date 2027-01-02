@@ -44,6 +44,11 @@ const STILL = 6000;
 /** ms until somebody is told that a voice has broken off: most of the time it is back by then. */
 const CUT = 2500;
 const shunned = tabMutes('guandan.muted');
+const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) => {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+};
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -87,7 +92,9 @@ export class Voice {
   /** Since when voices are blocked, or broken off; 0 while all is well. */
   private blocked = 0;
   private cut = 0;
-  private readonly watch = setInterval(() => this.listen(), 120);
+  private watch: ReturnType<typeof setInterval> | undefined;
+  private wave: Float32Array<ArrayBuffer> | null = null;
+  private closed = false;
   private readonly stop: () => void;
 
   constructor(private readonly name: (seat: number) => string, make: (v: Voice) => Side, private readonly sits?: Sits) {
@@ -112,7 +119,16 @@ export class Voice {
     for (const e of this.ears.values()) if (e.sound.paused) this.play(e.sound);
   };
   private play(sound: HTMLAudioElement) {
-    sound.play().then(() => (this.blocked = 0), (e: Error) => e.name === 'NotAllowedError' && (this.blocked ||= performance.now()));
+    sound.play().then(() => (this.blocked = 0), (e: Error) => e.name === 'NotAllowedError' && ((this.blocked ||= performance.now()), this.arm()));
+  }
+  private arm() {
+    if (!this.closed && this.watch === undefined) this.watch = setInterval(() => this.listen(), 120);
+  }
+  private disarmIfIdle() {
+    if (this.mic.peek() === 'off' && !this.ears.size && !this.blocked && (!this.cut || this.cut === Infinity) && !this.speaking.peek().size && this.watch !== undefined) {
+      clearInterval(this.watch);
+      this.watch = undefined;
+    }
   }
   /** The page is seen again. Meanwhile the system may have stopped the voices, and taken the microphone. */
   private readonly back = () => {
@@ -189,6 +205,7 @@ export class Voice {
       new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }).connect(node);
       this.meter = { ctx, node };
     } catch { /* then one does not see oneself speak */ }
+    this.arm();
   }
   /**
    * The microphone that was open is gone, and its owner has not closed it: with the headphones, or to another program.
@@ -263,7 +280,10 @@ export class Voice {
       this.play(sound);
       this.ears.set(seat, { track: receiver.track, receiver, sound, loud: 0 });
     }
-    if ([...lines.keys()].sort().join() !== [...this.open.value].sort().join()) this.open.value = new Set(lines.keys());
+    const nextOpen = new Set(lines.keys());
+    if (!sameSet(nextOpen, this.open.value)) this.open.value = nextOpen;
+    if (this.ears.size || (this.cut && this.cut !== Infinity)) this.arm();
+    else this.disarmIfIdle();
   }
   private listen() {
     const now = performance.now();
@@ -290,9 +310,17 @@ export class Voice {
       if (now - e.loud < PAUSE && !this.muted.value.has(seat)) loud.add(seat);
     }
     if (this.meter) {
-      const wave = new Float32Array(this.meter.node.fftSize);
+      const n = this.meter.node.fftSize;
+      const wave = this.wave?.length === n ? this.wave : (this.wave = new Float32Array(n));
       this.meter.node.getFloatTimeDomainData(wave);
-      if (wave.some((x) => Math.abs(x) > 1e-5)) {
+      let anyNoise = false;
+      let sumSq = 0;
+      for (let i = 0; i < n; i++) {
+        const x = wave[i];
+        if (x > 1e-5 || x < -1e-5) anyNoise = true;
+        sumSq += x * x;
+      }
+      if (anyNoise) {
         if (!this.track()?.muted) this.held.value = false;
         this.stir = Infinity;
       } else if (this.stir !== Infinity && (this.meter.ctx.state !== 'running' || this.mic.value !== 'on')) this.stir = now;
@@ -300,15 +328,18 @@ export class Voice {
         this.held.value = true;
         this.fail('still');
       }
-      if (Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length) > LOUD) this.own = now;
+      if (Math.sqrt(sumSq / n) > LOUD) this.own = now;
       if (now - this.own < PAUSE) loud.add(-1);
     }
-    if ([...loud].sort().join() !== [...this.speaking.value].sort().join()) this.speaking.value = loud;
+    if (!sameSet(loud, this.speaking.value)) this.speaking.value = loud;
+    this.disarmIfIdle();
   }
   close() {
+    this.closed = true;
     this.hush();
     this.hear(new Map());
     clearInterval(this.watch);
+    this.watch = undefined;
     this.stop();
     removeEventListener('pointerup', this.wake);
     removeEventListener('keyup', this.wake);

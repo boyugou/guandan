@@ -70,7 +70,7 @@ export class Review {
     if (outcome) return { game: this.positions[at], round: { start, moves: moves.slice(0, at) } };
     // what is not one's own turn nobody may choose: the blind game keeps the hand of the one to move
     while (at < this.end && moves[at][0] !== seat) at++;
-    const own = this.look(at).current === seat ? at : (this.steps.at(-1) ?? 0);
+    const own = this.look(at).current === seat ? at : (this.steps[this.steps.length - 1] ?? 0);
     const game = this.blind(own);
     return { game, round: { start: text(game), moves: [] } };
   }

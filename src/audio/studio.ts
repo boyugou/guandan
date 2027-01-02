@@ -47,12 +47,17 @@ export function room(rate: number): AudioBuffer {
       low += 0.02 * (dull - low);
       out[i] = (dull - low) * 10 ** (-3 * (t / 0.42)) * Math.min(1, t / 0.02);
     }
+    let energy = 0;
     for (let k = 0; k < 6; k++) {
       const at = Math.round(0.005 * 1.45 ** (k + r() * 0.6) * rate);
       for (let i = 0, n = Math.round(rate * 0.0005); i < n; i++) out[at + i] += ((k % 2 ? -1 : 1) * 0.5 * Math.sin((Math.PI * (i + 0.5)) / n)) / (1 + k * 0.5);
     }
-    const energy = Math.sqrt(out.reduce((s, x) => s + x * x, 0));
-    return out.map((x) => x / energy);
+    for (let i = 0; i < out.length; i++) {
+      energy += out[i] * out[i];
+    }
+    const inv = 1 / Math.sqrt(energy);
+    for (let i = 0; i < out.length; i++) out[i] *= inv;
+    return out;
   }), rate);
   rooms.set(rate, b);
   return b;
@@ -63,24 +68,32 @@ export function noise(rate: number): AudioBuffer {
   let b = noises.get(rate);
   if (!b) {
     const r = dice(11);
-    noises.set(rate, (b = buffer([new Float32Array(3 * rate).map(() => r() * 2 - 1)], rate)));
+    const out = new Float32Array(3 * rate);
+    for (let i = 0; i < out.length; i++) out[i] = r() * 2 - 1;
+    noises.set(rate, (b = buffer([out], rate)));
   }
   return b;
 }
+
+const HOT_CURVE = (() => {
+  const c = new Float32Array(1025);
+  for (let i = 0; i < 1025; i++) c[i] = Math.tanh(((i - 512) / 512) * 3);
+  return c;
+})();
 
 export class Studio {
   private readonly ctx: OfflineAudioContext;
   private readonly out: GainNode;
   /** Whatever goes through here is driven like a full drumhead. The overtones let a phone tell that there is a bass. */
   private readonly hot: WaveShaperNode;
-  /** Strings are worked out here and not by the browser, so they are done one at a time, with room for a frame between them. */
+  /** Strings are worked out here and not by the browser, so they are done with room for frames between slices. */
   private strings: (() => void)[] = [];
 
   constructor(readonly rate: number, readonly seconds: number, readonly r: Random, echo = 0.16) {
     const ctx = (this.ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate));
     this.out = new GainNode(ctx);
     this.out.connect(ctx.destination);
-    this.hot = new WaveShaperNode(ctx, { curve: new Float32Array(1025).map((_, i) => Math.tanh(((i - 512) / 512) * 3)) });
+    this.hot = new WaveShaperNode(ctx, { curve: HOT_CURVE });
     this.hot.connect(this.out);
     if (echo) {
       const wall = new ConvolverNode(ctx, { buffer: room(rate), disableNormalization: true });
@@ -179,9 +192,13 @@ export class Studio {
   }
 
   async finish(db: number): Promise<AudioBuffer> {
+    let slice = performance.now();
     for (const string of this.strings) {
       string();
-      await new Promise((done) => setTimeout(done));
+      if (performance.now() - slice > 4) {
+        await new Promise((done) => setTimeout(done));
+        slice = performance.now();
+      }
     }
     return level(await this.ctx.startRendering(), db);
   }
@@ -216,9 +233,27 @@ function level(b: AudioBuffer, db: number): AudioBuffer {
   let heard = 0, loudest = 1e-12;
   for (const p of power) loudest = Math.max(loudest, (heard += ear * (p - heard)));
   const gain = Math.min(10 ** (db / 20) / Math.sqrt(loudest), (CEILING * PUSH) / (peak || 1));
-  const bend = gain * peak > CEILING * 0.9 ? (x: number) => CEILING * Math.tanh(x / CEILING) : (x: number) => x;
   let end = length;
   while (end > 1 && data.every((d) => Math.abs(d[end - 1]) * gain < SILENT * 5)) end--;
   const close = Math.min(end, Math.round(0.02 * rate));
-  return buffer(data.map((d) => d.slice(0, end).map((x, i) => bend(x * gain) * Math.min(1, (end - 1 - i) / close))), rate);
+  const soft = gain * peak > CEILING * 0.9;
+  const out = new AudioBuffer({ numberOfChannels: data.length, length: end, sampleRate: rate });
+  for (let c = 0; c < data.length; c++) {
+    const src = data[c];
+    const dst = new Float32Array(end);
+    const fadeFrom = end - close;
+    if (soft) {
+      for (let i = 0; i < end; i++) {
+        const v = CEILING * Math.tanh((src[i] * gain) / CEILING);
+        dst[i] = i >= fadeFrom ? v * ((end - 1 - i) / close) : v;
+      }
+    } else {
+      for (let i = 0; i < end; i++) {
+        const v = src[i] * gain;
+        dst[i] = i >= fadeFrom ? v * ((end - 1 - i) / close) : v;
+      }
+    }
+    out.copyToChannel(dst, c);
+  }
+  return out;
 }

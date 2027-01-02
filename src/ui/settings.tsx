@@ -13,7 +13,7 @@ import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
-import { RoomSheet } from './invite';
+import { RecoveryNotice, RoomSheet } from './invite';
 import { Safety } from './safety';
 import { excluded } from '../mutes';
 import { Privacy } from './privacy';
@@ -180,6 +180,7 @@ export function Settings() {
         <Group class="menu">
           {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
           {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
+          <RecoveryNotice />
           {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
           {safety}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>

@@ -120,7 +120,7 @@ export function reviewNow() {
   const review = Review.of(engine, round.outcome ? (rounds.peek().find((r) => r.start === round.start) ?? round) : round);
   if (!review) return;
   const from = putAway();
-  look(review, round.outcome ? (review.steps[0] ?? 0) : (review.steps.at(-1) ?? 0), from);
+  look(review, round.outcome ? (review.steps[0] ?? 0) : (review.steps[review.steps.length - 1] ?? 0), from);
 }
 
 // ---- playing it again ----
@@ -186,7 +186,8 @@ export function takeBack() {
 export function rewind(p: Playing | Solving, at: number) {
   const save = p.table.saved();
   const { start, moves } = save.round!;
-  const before = replay(engine, { start, moves: moves.slice(0, at) })?.at(-1);
+  const played = replay(engine, { start, moves: moves.slice(0, at) });
+  const before = played?.[played.length - 1];
   if (!before) return;
   const seat = save.chairs.findIndex((c) => c.person) as Seat;
   const thinker = p.kind === 'again' ? robots : perfect();

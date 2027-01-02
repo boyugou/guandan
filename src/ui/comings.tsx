@@ -45,7 +45,7 @@ effect(() => {
 let waited: string[] = [];
 effect(() => {
   const now = queue.value;
-  const more = now.length > waited.length ? now.at(-1)! : '';
+  const more = now.length > waited.length ? now[now.length - 1] : '';
   waited = now;
   if (more) say(t('{names}正在排队', { names: more }));
 });

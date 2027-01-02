@@ -8,6 +8,16 @@ const ROOM = 4;
 /** How much of a voice comes back from the walls. */
 const WALLS = 0.16;
 
+// Straight up to 0.6, then bending towards TOP: nothing can get past it.
+const LIMIT_CURVE = (() => {
+  const c = new Float32Array(4097);
+  for (let i = 0; i < 4097; i++) {
+    const x = ((i - 2048) / 2048) * ROOM, a = Math.abs(x);
+    c[i] = a < 0.6 ? x : Math.sign(x) * (0.6 + (TOP - 0.6) * Math.tanh((a - 0.6) / (TOP - 0.6)));
+  }
+  return c;
+})();
+
 /** Where everything that is heard comes together. */
 export class Desk {
   readonly effects: GainNode;
@@ -19,11 +29,6 @@ export class Desk {
     const limit = new DynamicsCompressorNode(ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0.003, release: 0.16 });
     // The specification has the compressor make up for 0.6 of what it takes away at full scale; here that is unwanted.
     const undo = new GainNode(ctx, { gain: 10 ** ((-0.6 * 3 * (1 - 1 / 20)) / 20) / ROOM });
-    // Straight up to 0.6, then bending towards TOP: nothing can get past it.
-    const curve = new Float32Array(4097).map((_, i) => {
-      const x = ((i - 2048) / 2048) * ROOM, a = Math.abs(x);
-      return a < 0.6 ? x : Math.sign(x) * (0.6 + (TOP - 0.6) * Math.tanh((a - 0.6) / (TOP - 0.6)));
-    });
     this.effects = new GainNode(ctx);
     this.music = new GainNode(ctx, { gain: 0 });
     this.voice = new GainNode(ctx);
@@ -36,7 +41,7 @@ export class Desk {
     primer.connect(limit);
     primer.start();
     primer.stop(ctx.currentTime + 1);
-    limit.connect(undo).connect(new WaveShaperNode(ctx, { curve })).connect(ctx.destination);
+    limit.connect(undo).connect(new WaveShaperNode(ctx, { curve: LIMIT_CURVE })).connect(ctx.destination);
   }
 
   start(buffer: AudioBuffer, at: number, o: { pan?: number; gain?: number; rate?: number; bus?: AudioNode; /** seconds into the buffer */ from?: number; length?: number } = {}) {

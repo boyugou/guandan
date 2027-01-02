@@ -17,10 +17,10 @@ import { PracticeLayer, PracticeSheet } from './practice';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
-import './record';
+import { recordFailed } from './record';
 import { Settings } from './settings';
 import { OnlineNotice } from './privacy';
-import { decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, recovery, saveFailed, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -258,6 +258,8 @@ export function App() {
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
       {s && <Line />}
+      {recovery.value && <div class="slow" role="status"><i class="wait" />{recovery.value === 'waiting' ? t('还在等原来的朋友回来看看上次的房间。也可以叫朋友重新进来。') : t('上次的牌还在，原链接没能找回来。请朋友重新进来。')}</div>}
+      {(saveFailed.value || recordFailed.value) && <div class="slow" role="alert"><i class="wait" />{t('这一局还没存上。')}</div>}
     </div>
   );
 }

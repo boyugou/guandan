@@ -123,19 +123,20 @@ pub fn choose(net: Option<&FastNet>, real: &Game, level: Level, effort: Effort, 
     let deadline = now_ms() + effort.budget;
     let mut rng = Rng::new(seed);
     let g = &blind(real, &mut rng);
-    let n = g.legal_moves().len();
+    let moves = g.legal_moves();
+    let n = moves.len();
     if n < 2 {
         return 0;
     }
     if let Some(habits) = &level.habits {
-        return casual_choose(g, &g.legal_moves(), habits, &mut rng);
+        return casual_choose(g, &moves, habits, &mut rng);
     }
-    let Some(net) = net else { return rule_choose(g, &g.legal_moves()) };
+    let Some(net) = net else { return rule_choose(g, &moves) };
     let mut known = g.clone();
     if let Some(memory) = level.memory {
         forget(&mut known, memory);
     }
-    let (moves, q, belief) = net.evaluate_game(&known, level.search);
+    let (moves, q, belief) = net.evaluate_moves(&known, moves, level.search);
     // the network counts in three levels
     let q: Vec<f32> = q.iter().map(|v| v * 3.0).collect();
     let top = best(&q);

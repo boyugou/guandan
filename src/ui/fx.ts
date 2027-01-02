@@ -9,6 +9,7 @@ import type { Scene } from '../table/protocol';
 import { since } from '../table/settings';
 import { live } from './live';
 import { prefs, session } from './state';
+import { resultSeat } from './record';
 import { around, FACES, isBomb, panOf, PHRASES, seatsOf, team } from './words';
 
 const SOUNDS: Partial<Record<Kind, Sound>> = {
@@ -107,12 +108,12 @@ export function react(before: Scene | null, now: Scene) {
       const [x, y] = [a!.left[s], b.left[s]];
       if (y === null || y === 0 || x === y) continue;
       // when somebody comes down to where it is told, and once more for the last two
-      if (voice && b.log.at(-1)?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
+      if (voice && b.log[b.log.length - 1]?.p === s && (x === null || y <= 2 || (x ?? 27) > b.rules[2])) tell(s, `left${y}`);
     }
     if (b.finished.length > a!.finished.length) {
-      const late = !!b.log.length && isBomb(b.log.at(-1)!.m);
+      const late = !!b.log.length && isBomb(b.log[b.log.length - 1]!.m);
       play('out', { delay: late ? 1.1 : 0.4 });
-      gone.value = { seat: b.finished.at(-1)!, place: b.finished.length - 1, late, key: ++count };
+      gone.value = { seat: b.finished[b.finished.length - 1], place: b.finished.length - 1, late, key: ++count };
     }
     if (b.relay && !a!.relay) gone.value = null;
     if (voice && b.relay && !a!.relay) tell(b.current, 'wind');
@@ -120,17 +121,19 @@ export function react(before: Scene | null, now: Scene) {
     if (mine) play('turn', { delay: 0.1 });
   } else if (fresh && b.current === b.me) play('turn', { delay: 1.1 });
   if (voice && b.anti && !a?.anti && !b.log.length) tell((b.current + 1) % n, 'resist');
-  if (voice && a && b.tribute.length > a.tribute.length && b.tribute.at(-1)!.back) tell(b.tribute.at(-1)!.from, 'tribute');
+  if (voice && a && b.tribute.length > a.tribute.length && b.tribute[b.tribute.length - 1]!.back) tell(b.tribute[b.tribute.length - 1]!.from, 'tribute');
   if (b.result && !wasOver) {
-    const won = (b.result.over ? b.winner : b.result.team) === team(b.me);
-    play(b.result.over ? (won ? 'match' : 'lose') : won ? 'win' : 'lose', { delay: 0.5 });
+    // the settlement belongs to the seat that played it, not to a seat taken afterwards
+    const seat = resultSeat(now);
+    const won = seat !== null && (b.result.over ? b.winner : b.result.team) === team(seat);
+    if (seat !== null) play(b.result.over ? (won ? 'match' : 'lose') : won ? 'win' : 'lose', { delay: 0.5 });
     if (b.result.over && live.peek()) play('crack', { delay: 1.2 });
-    if (voice) {
-      const [first, last] = [b.result.order[0], b.result.order.at(-1)!];
+    if (voice && seat === b.me) {
+      const [first, last] = [b.result.order[0], b.result.order[b.result.order.length - 1]];
       const here = session.peek();
-      const then = (seat: number, line: Line, ms: number) => setTimeout(() => session.peek() === here && tell(seat, line), ms);
-      then(first === b.me ? (b.me + 2) % n : first, 'won', 900);
-      if (voice === 2 && last !== b.me) then(last, 'lost', 1000);
+      const then = (s: number, line: Line, ms: number) => setTimeout(() => session.peek() === here && tell(s, line), ms);
+      then(first === seat ? (seat + 2) % n : first, 'won', 900);
+      if (voice === 2 && last !== seat) then(last, 'lost', 1000);
     }
   }
 }

@@ -30,6 +30,19 @@ export interface Habits {
 }
 
 const rankOf = (c: Card) => (c < 52 ? c >> 2 : c - 39);
+const strengthTables = new WeakMap<Pick<Engine, 'read'>, Map<number, Uint8Array>>();
+/** Single-card strength table `0..53` at `level`, asked once per `(engine, level)` and reused across arrangements. */
+export function strengthsOf(engine: Pick<Engine, 'read'>, level: number): Uint8Array {
+  let byLevel = strengthTables.get(engine);
+  if (!byLevel) strengthTables.set(engine, (byLevel = new Map()));
+  let table = byLevel.get(level);
+  if (!table) {
+    table = new Uint8Array(54);
+    for (let c = 0; c < 54; c++) table[c] = engine.read([c], level, null)[0].key;
+    byLevel.set(level, table);
+  }
+  return table;
+}
 
 const ROWS: Partial<Record<Kind, [width: number, each: number]>> = { [Kind.Straight]: [5, 1], [Kind.StraightFlush]: [5, 1], [Kind.Tube]: [3, 2], [Kind.Plate]: [2, 3] };
 /** The rank of each place in a combination where that is not one and the same, as one reads it. */
@@ -61,12 +74,8 @@ function reading(m: Move, level: number): Card[] {
 /** Every card once, in columns from left to right. */
 export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, engine: Pick<Engine, 'read' | 'sort'>): Column[] {
   const { arrange: way, rising, levels, front } = habits;
-  const strength = new Map<Card, number>();
-  const strong = (id: Id) => {
-    const c = cardOf(id);
-    if (!strength.has(c)) strength.set(c, engine.read([c], level, null)[0].key);
-    return strength.get(c)!;
-  };
+  const table = strengthsOf(engine, level);
+  const strong = (id: Id) => table[cardOf(id)];
   const wild = (id: Id) => cardOf(id) === level * 4 + 1;
   const byStrength = (a: Id, b: Id) => strong(b) - strong(a) || (cardOf(a) & 3) - (cardOf(b) & 3) || cardOf(a) - cardOf(b) || a - b;
   const byRank = (a: Id, b: Id) => rankOf(cardOf(b)) - rankOf(cardOf(a)) || cardOf(a) - cardOf(b) || a - b;
@@ -123,7 +132,7 @@ export interface Zone { from: number; to: number; /** the play that it is, or a 
 export function zones(cols: Column[], level: number, engine: Pick<Engine, 'read'>): Zone[] {
   const out: Zone[] = [];
   cols.forEach((c, i) => {
-    if (i && !parted(cols[i - 1], c)) return void (out.at(-1)!.to = i);
+    if (i && !parted(cols[i - 1], c)) return void (out[out.length - 1].to = i);
     const zone: Zone = { from: i, to: i, move: null, stands: [] };
     out.push(zone);
     if (!c.whole) return;
@@ -360,7 +369,7 @@ export function join(cols: Column[], fresh: Id[], strong: (c: Card) => number): 
     const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => rankOfId(x))).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
     if (suit >= 0) {
       const { ids } = next[suit];
-      const up = rankOfId(ids[0]) < rankOfId(ids.at(-1)!);
+      const up = rankOfId(ids[0]) < rankOfId(ids[ids.length - 1]);
       const i = ids.findIndex((x) => (up ? rankOfId(x) > rankOfId(id) : rankOfId(x) < rankOfId(id)));
       const at = i < 0 ? ids.length : i;
       next = next.map((c, n) => (n === suit ? { ...c, ids: [...ids.slice(0, at), id, ...ids.slice(at)] } : c));
@@ -370,7 +379,7 @@ export function join(cols: Column[], fresh: Id[], strong: (c: Card) => number): 
     if (same >= 0) next = next.map((c, i) => (i === same ? { ...c, ids: [...c.ids, id] } : c));
     else {
       const loose = next.map((c, i) => [c, i] as const).filter(([c]) => free(c));
-      const rising = loose.length > 1 && strong(cardOf(loose[0][0].ids[0])) < strong(cardOf(loose.at(-1)![0].ids[0]));
+      const rising = loose.length > 1 && strong(cardOf(loose[0][0].ids[0])) < strong(cardOf(loose[loose.length - 1][0].ids[0]));
       const before = loose.find(([c]) => (strong(cardOf(c.ids[0])) > k) === rising)?.[1] ?? next.length;
       next = [...next.slice(0, before), { ids: [id], own: false, whole: false }, ...next.slice(before)];
     }
@@ -419,7 +428,8 @@ export function layRows(cols: Column[], o: { room: number; most: number; least: 
   let col = 0;
   rows.forEach((row, r) => {
     const step = steps[r];
-    const last = row.at(-1)?.ids.at(-1);
+    const lastColumn = row[row.length - 1];
+    const last = lastColumn?.ids[lastColumn.ids.length - 1];
     let x = -(step * (rowUnits(row) - (last === undefined ? 0 : broad(last))) + gaps(row)) / 2;
     row.forEach((c, i) => {
       if (i) x += o.gap(row[i - 1], c);
@@ -486,5 +496,5 @@ export function aim(laid: Laid, x: number, row: number, width: number): { at: nu
     const share = (x - left) / (right - left);
     return share < 0.27 ? { at: col, into: false } : share > 0.73 ? { at: col + 1, into: false } : { at: col, into: true };
   }
-  return { at: cols.at(-1)![0] + 1, into: false };
+  return { at: cols[cols.length - 1][0] + 1, into: false };
 }

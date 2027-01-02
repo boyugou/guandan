@@ -42,6 +42,7 @@ window.fetch = async (what, options) => {
 };
 
 void unpack('program').then((bytes) => {
+  document.querySelector('[data-file="program"]')?.remove();
   const program = document.createElement('script');
   program.type = 'module';
   program.textContent = new TextDecoder().decode(bytes);

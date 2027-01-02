@@ -7,7 +7,23 @@ import { t } from '../lang';
 import { qr } from '../net/qr';
 import { play } from '../audio';
 import { Button, IconButton, Sheet } from './kit';
-import { canOpenWeb, openWeb, queue, session } from './state';
+import { canOpenWeb, confirmationPending, openWeb, queue, recovery, renewRoom, session } from './state';
+
+/** What the host reads when an old room could not be opened again, or is still waiting for its original guests. */
+export function RecoveryNotice() {
+  const why = recovery.value;
+  if (!why) return null;
+  const waiting = why === 'waiting';
+  return (
+    <div class="lost-net recovery" role="status">
+      <p>{waiting ? t('还在等原来的朋友回来看看上次的房间。也可以叫朋友重新进来。') : t('上次的牌还在，原链接没能找回来。请朋友重新进来。')}</p>
+      <span>
+        {waiting && <Button kind="quiet" onClick={() => (recovery.value = null)}>{t('接着等')}</Button>}
+        <Button kind={waiting ? 'plain' : 'main'} onClick={() => ((confirmationPending.value = false), void renewRoom())}>{t('再请朋友')}</Button>
+      </span>
+    </div>
+  );
+}
 
 export function Code({ text, off }: { text: string; off?: boolean }) {
   const { n, path } = useMemo(() => {
@@ -42,8 +58,9 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
   const names: Record<Way, string> = { wifi: 'Wi-Fi', web: t('互联网'), tailscale: 'Tailscale' };
   const all = door.links.value;
   const ways = (['wifi', 'web', 'tailscale'] as Way[]).filter((w) => all.some((l) => wayOf(l) === w));
-  const offer = canOpenWeb() && !door.web.value && <Button class="open-web" onClick={() => (openWeb(), (chosen.value = 'web'))}>{t('通过互联网邀请好友')}</Button>;
-  if (!ways.length) return <div class="invitation none"><p class="lost-net">{t('没有网络。请连接 Wi-Fi 或打开个人热点。')}</p>{offer}</div>;
+  const broken = !!recovery.value && (recovery.value !== 'waiting' || door.web.value !== null);
+  const offer = canOpenWeb() && !door.web.value && !broken && <Button class="open-web" onClick={() => (openWeb(), (chosen.value = 'web'))}>{t('通过互联网邀请好友')}</Button>;
+  if (!ways.length) return <div class="invitation none"><RecoveryNotice /><p class="lost-net">{t('没有网络。请连接 Wi-Fi 或打开个人热点。')}</p>{offer}</div>;
   // one more way, for friends elsewhere: it is opened only when asked for
   if (!ways.includes('web') && (offer || door.web.value)) ways.splice(1, 0, 'web');
   const way = chosen.value && ways.includes(chosen.value) ? chosen.value : ways[0];
@@ -63,6 +80,7 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
   const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}正在排队', { names: queue.value.join(t('、')) })}{t('。')}{t('有空座位后自动入座。')}</p>;
   return (
     <div class={`invitation ${web ? 'far' : ''}`}>
+      <RecoveryNotice />
       {link && <Code text={link} off={web && !up} />}
       <div>
         {ways.length > 1 && (

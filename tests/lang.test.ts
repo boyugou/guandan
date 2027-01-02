@@ -14,7 +14,7 @@ const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续�
 const keys = new Map<string, string>();
 const loose: string[] = [];
 type Node = { type: string; start: number; [key: string]: unknown };
-for (const file of readdirSync(src, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f) && !f.startsWith('lang/'))) {
+for (const file of readdirSync(src, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.tsx?$/.test(f) && !f.startsWith('lang/'))) {
   const code = readFileSync(new URL(file, src), 'utf8');
   const where = (n: Node) => `${file}:${code.slice(0, n.start).split('\n').length}`;
   const walk = (n: unknown, key = false, name = false): void => {

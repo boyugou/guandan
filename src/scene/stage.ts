@@ -223,7 +223,7 @@ export class Stage {
     this.canvas.className = 'world';
     // a phone: its picture is some 2100 pixels wide, and its memory is short
     this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
-    this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
+    this.discs = { play: new Disc(this.renderer, 'play', '出', true), pass: new Disc(this.renderer, 'pass', '过', false), hint: new Disc(this.renderer, 'hint', '帮', false), sort: new Disc(this.renderer, 'sort', '理', false), group: new Disc(this.renderer, 'group', '组', false), ways: new Disc(this.renderer, 'ways', '摆', false), talk: new Disc(this.renderer, 'talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.mats.group, this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
@@ -406,6 +406,16 @@ export class Stage {
   private get tall() {
     return this.size.w / this.size.h < 1.4;
   }
+  private readonly fromInv = new THREE.Matrix4();
+  private readonly lookAtV = new THREE.Vector3();
+  private readonly lookToV = new THREE.Vector3();
+  private readonly lookSpin = new THREE.Quaternion();
+  private readonly lookMove = new THREE.Matrix4();
+  private readonly qA = new THREE.Quaternion();
+  private readonly qB = new THREE.Quaternion();
+  private readonly qC = new THREE.Quaternion();
+  private readonly vScratch = new THREE.Vector3();
+  private readonly pScratch: Pose = pose();
   /** How much the page is higher than wide, from none to all that matters. Then the plays lie larger and further apart, and the hand in two rows. */
   private get upright() {
     return this.view === 'table' && !this.over_ ? this.narrow : 0;
@@ -413,20 +423,26 @@ export class Stage {
   private get narrow() {
     return THREE.MathUtils.clamp((1 - this.size.w / this.size.h) / 0.2, 0, 1);
   }
+  private spotZ(at: number): number {
+    const [, z] = this.sits.spots[at];
+    return z + (atEnd(at, this.sits.n) ? 5.4 : this.sits.n > 4 ? 1.2 : 0) * this.upright;
+  }
   /** Where the play of a seat lies. */
   private spot(at: number): [number, number, number] {
     const [x, z, a] = this.sits.spots[at];
     return [x, z + (atEnd(at, this.sits.n) ? 5.4 : this.sits.n > 4 ? 1.2 : 0) * this.upright, a];
   }
   private look(now: boolean, dt = 0) {
-    const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
+    const hasHand = this.hand.size > 0;
+    if (hasHand) this.fromInv.copy(this.camera.matrixWorldInverse);
     const t = this.target();
     const k = now ? 1 : 1 - Math.exp(-dt * 2.6);
-    this.shot.at.lerp(new THREE.Vector3(...t.at), k);
-    this.shot.to.lerp(new THREE.Vector3(...t.to), k);
+    this.shot.at.lerp(this.lookAtV.set(...t.at), k);
+    this.shot.to.lerp(this.lookToV.set(...t.to), k);
     this.shot.fov += (t.fov - this.shot.fov) * k;
     this.shift += ((t.shift ?? 0) - this.shift) * k;
-    for (const c of [this.base, this.camera]) {
+    for (let ci = 0; ci < 2; ci++) {
+      const c = ci ? this.camera : this.base;
       c.fov = this.shot.fov;
       c.aspect = this.size.w / this.size.h;
       c.position.copy(this.shot.at);
@@ -458,14 +474,15 @@ export class Stage {
     this.camera.updateMatrixWorld();
     // Follow the camera straight away, even when a bomb shakes the table.
     // Only the movement within the hand should ease towards its goal.
-    if (from) {
+    if (hasHand) {
       const less = this.leant / before;
-      const spin = new THREE.Quaternion().setFromRotationMatrix(from).premultiply(this.camera.quaternion);
-      const move = new THREE.Matrix4().makeScale(less, less, 1).multiply(from).premultiply(this.camera.matrixWorld);
-      for (const { now, flight } of this.hand.values()) if (!flight) {
-        now.at.applyMatrix4(move);
-        now.turn.premultiply(spin);
-        now.size *= less;
+      const spin = this.lookSpin.setFromRotationMatrix(this.fromInv).premultiply(this.camera.quaternion);
+      const move = this.lookMove.makeScale(less, less, 1).multiply(this.fromInv).premultiply(this.camera.matrixWorld);
+      for (const c of this.hand.values()) if (!c.flight) {
+        c.now.at.applyMatrix4(move);
+        c.now.turn.premultiply(spin);
+        c.now.size *= less;
+        c._dirty = true;
       }
     }
   }
@@ -627,6 +644,12 @@ export class Stage {
     p.turn.premultiply(frame.quaternion);
     return p;
   }
+  private heldInto(out: Pose, x: number, y: number, z: number, q: THREE.Quaternion, size = 1, frame = this.base): Pose {
+    out.at.set(x * this.leant, y * this.leant, z).applyMatrix4(frame.matrixWorld);
+    out.turn.copy(frame.quaternion).multiply(q);
+    out.size = size * this.leant;
+    return out;
+  }
   private frame_ = (far: number) => {
     const high = Math.tan(THREE.MathUtils.degToRad(this.base.fov / 2)) * far;
     return { high, wide: high * this.base.aspect, px: this.size.h / (2 * high) };
@@ -715,16 +738,25 @@ export class Stage {
   }
   /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
   private rows: 1 | 2 = 1;
+  private laidCache: { cols: Column[]; shape: Shape; gap: Gap; room: number; px: number; lookedAt: boolean; laid: Laid } | null = null;
   /** Where the cards lie, in cm before the camera, from the middle of the hand. */
   private lay(cols: Column[], room: number, px: number): Laid {
+    if (!this.carried && this.laidCache && this.laidCache.cols === cols && this.laidCache.shape === this.shape && this.laidCache.gap === this.gap && this.laidCache.room === room && this.laidCache.px === px && this.laidCache.lookedAt === this.lookedAt) {
+      return this.laidCache.laid;
+    }
     const whole = cols.some((c) => c.whole);
-    if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
-    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [this.apart(cols, room), W * (APART + 0.2)] });
-    const gap = this.rowGap(whole);
-    return layRows(cols, {
-      room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
-      gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
-    });
+    let laid: Laid;
+    if (this.lookedAt) laid = layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
+    else if (this.shape === 'columns') laid = layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [this.apart(cols, room), W * (APART + 0.2)] });
+    else {
+      const gap = this.rowGap(whole);
+      laid = layRows(cols, {
+        room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
+        gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
+      });
+    }
+    if (!this.carried && !this.lookedAt) this.laidCache = { cols, shape: this.shape, gap: this.gap, room, px, lookedAt: this.lookedAt, laid };
+    return laid;
   }
   /** Some of the cards are held as a play. */
   private get banded() {
@@ -761,6 +793,8 @@ export class Stage {
       const rise = H / 2 + Math.max(1.25, end * end * 0.0105 + Math.sin(end * 0.021) * (W / 2) + 0.6);
       const scale = beside ? 1 : THREE.MathUtils.clamp((high * 2 / 3 - bottom) / (rise + H / 2), 0.5, 1);
       const mid = beside ? (this.shift + 0.235) * 2 * wide : 0;
+      const { qA, qB, pScratch } = this;
+      qB.setFromAxisAngle(Y, 0.05);
       this.menu.forEach(({ cell, card }, i) => {
         const x = (i - (n - 1) / 2) * step;
         const a = -x * 0.021;
@@ -769,7 +803,8 @@ export class Stage {
         const k = 0.3 * (1 - i * 0.07 / far);
         const cx = mid + (x + Math.sin(-a) * up) * scale;
         const cy = -high + bottom + (rise - x * x * 0.0105 + up) * scale;
-        card.to(this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)), scale * k, this.camera));
+        qA.setFromAxisAngle(Z, a).multiply(qB);
+        card.to(this.heldInto(pScratch, cx * k, cy * k, -far * k, qA, scale * k, this.camera));
       });
       return;
     }
@@ -786,18 +821,23 @@ export class Stage {
     const lift = this.lookedAt ? 0.6 : stacked ? 0.85 : two ? 0.55 : 1.55;
     const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
+    const { qA, qB, qC, pScratch, vScratch } = this;
+    qB.setFromAxisAngle(Y, 0.05);
+    qC.setFromAxisAngle(X, stacked ? 0.03 : -0.04);
+    qB.multiply(qC);
     let order = 0;
     const page = (x: number, y: number): [number, number] => [Math.round(this.size.w / 2 + x * px), Math.round(this.size.h / 2 - y * px)];
     const stop = this.size.h - Math.round(Math.max(0, this.handInset - EDGE));
     this.marks = c_ || this.view !== 'table' || this.lookedAt ? null : { cols: cols.map(() => null), top: Math.min(stop - 15, Math.max(page(0, -high + seen - 3.1)[1], stop - Math.max(18, this.size.h / 34))), bottom: stop, wild: [], cm: Math.round(px * 10) / 10 };
     for (const part of laid.parts) {
       if (this.marks && !part.row) {
-        const [l, r] = [page(mid + part.cards[0].x - W / 2, 0)[0], page(mid + part.cards.at(-1)!.x + W / 2, 0)[0]];
+        const [l, r] = [page(mid + part.cards[0].x - W / 2, 0)[0], page(mid + part.cards[part.cards.length - 1].x + W / 2, 0)[0]];
         const was = this.marks.cols[part.col];
         this.marks.cols[part.col] = was ? [Math.min(was[0], l), Math.max(was[1], r)] : [l, r];
       }
       const c = cols[part.col];
-      const raised = c.ids.every((id) => this.chosen.has(id));
+      let raised = true;
+      for (let ci = 0; ci < c.ids.length; ci++) if (!this.chosen.has(c.ids[ci])) { raised = false; break; }
       const back = part.row > 0;
       for (const { id, x, y } of part.cards) {
         const card = this.hand.get(id);
@@ -806,7 +846,7 @@ export class Stage {
           const word = (cardOf(id) === 52 || cardOf(id) === 53) && jokers.value !== 'zh';
           const free = (laid.step / W) * 384 - 5;
           card.corner = word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free);
-          card.besideTo = stacked && id !== part.cards.at(-1)!.id ? 1 : 0;
+          card.besideTo = stacked && id !== part.cards[part.cards.length - 1].id ? 1 : 0;
         }
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
@@ -819,7 +859,9 @@ export class Stage {
           const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
           const n = i - (c_!.ids.length - 1) / 2;
           const k = less * (1 - (3 + i * 0.07) / far);
-          card.to(this.held((fx + n * 1.3) * k, (fy + 1.4 - n * n * 0.03) * k, -far * k, turn(Z, -n * 0.05 - 0.04).multiply(turn(X, -0.1)), less * 0.86, this.camera));
+          qA.setFromAxisAngle(Z, -n * 0.05 - 0.04).multiply(qC.setFromAxisAngle(X, -0.1));
+          card.to(this.heldInto(pScratch, (fx + n * 1.3) * k, (fy + 1.4 - n * n * 0.03) * k, -far * k, qA, less * 0.86, this.camera));
+          qC.setFromAxisAngle(X, stacked ? 0.03 : -0.04);
           card.glowTo = 1;
           card.swift = 30;
         } else if (card) {
@@ -829,7 +871,8 @@ export class Stage {
           const cx = mid + x + Math.sin(-a) * up;
           const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
           if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2), Math.round(Math.min(W, shown(laid, id)) * 10) / 10]);
-          const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
+          qA.setFromAxisAngle(Z, a).multiply(qB);
+          const p = this.heldInto(pScratch, cx * k, cy * k, -far * k, qA, k, this.camera);
           if (resized && !card.flight) card.put(p);
           else card.to(p);
           card.glowTo = on ? 1 : 0;
@@ -850,10 +893,11 @@ export class Stage {
       const count = laid.parts.reduce((n, p) => (mid + p.cards[0].x) * side + W / 2 > edge ? Math.max(n, p.cards.length) : n, 1);
       return -high + seen + (count - 1) * STRIP;
     };
-    this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
+    this.ends[0] = end(-1, this.margins.left);
+    this.ends[1] = end(1, this.margins.right);
     // what is said about a play stands above the hand, and the cards that one has played above that
     const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
-    const edge = new THREE.Vector3(0, (strip ? this.raisedTop : seenTop) + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    const edge = vScratch.set(0, (strip ? this.raisedTop : seenTop) + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.settle(near, far, (from, to) => {
       // only what stands right below them can hide them: a tall column at the side does not
@@ -939,14 +983,18 @@ export class Stage {
     // above the ends of the fan, where it hangs lower
     const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, ways, talk } = this.discs;
+    const { qA, qB, vScratch } = this;
+    qA.setFromAxisAngle(X, -0.3);
     // `near`: as large in the picture, but at a part of the distance
     const put = (d: Disc, x: number, y: number, size: number, near = 1) => {
       const k = this.leant * near;
       const press = d.step(dt, size * k);
       d.mesh.position.set(x * k, y * k, -far * near - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
-      d.mesh.quaternion.copy(this.camera.quaternion).multiply(turn(X, -0.3)).multiply(turn(Y, x > 0 ? -0.16 : 0.16));
-      const p = d.mesh.position.clone().project(this.camera);
-      Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
+      d.mesh.quaternion.copy(this.camera.quaternion).multiply(qA).multiply(qB.setFromAxisAngle(Y, x > 0 ? -0.16 : 0.16));
+      const p = vScratch.copy(d.mesh.position).project(this.camera);
+      d.seen.x = ((p.x + 1) / 2) * this.size.w;
+      d.seen.y = ((1 - p.y) / 2) * this.size.h;
+      d.seen.r = size * px;
     };
     if (this.view === 'room' || this.over_) {
       // here the big one is for going on
@@ -957,10 +1005,11 @@ export class Stage {
       const lift = size * Math.max(1.25, Math.hypot(1, high / far));
       const y = -high + (this.margins.bottom + EDGE) / px + lift;
       // where its lower edge would still lie in the table, it comes nearer
-      const low = new THREE.Vector3(x, y - size * 1.15, -far).applyMatrix4(this.base.matrixWorld).y;
+      const low = vScratch.set(x, y - size * 1.15, -far).applyMatrix4(this.base.matrixWorld).y;
       const eye = this.base.position.y;
       put(play, x + this.shift * 2 * wide, y, size, Math.min(1, (eye - 1.5) / (eye - low)));
-      for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
+      pass.shown = hint.shown = sort.shown = group.shown = ways.shown = talk.shown = false;
+      pass.step(dt, 1); hint.step(dt, 1); sort.step(dt, 1); group.step(dt, 1); ways.step(dt, 1); talk.step(dt, 1);
       return;
     }
     const g = r * 2.16;
@@ -1090,7 +1139,7 @@ export class Stage {
       const all = cards.map((c) => flat(c.goal));
       const under = lain.filter((x) => x.all.some((a) => all.some((b) => touch(a, b))));
       const from = under.length ? Math.max(...under.map((x) => x.top)) + 2 * LAYER : LAYER;
-      cards.forEach((c, i) => (c.goal.at.y = from + i * LAYER));
+      cards.forEach((c, i) => { c.goal.at.y = from + i * LAYER; c._dirty = true; });
       lain.push({ all, top: from + (cards.length - 1) * LAYER });
     }
   }
@@ -1101,7 +1150,9 @@ export class Stage {
   private playX(x: number) {
     return this.playCenter + this.playWidth * Math.sign(x);
   }
-  private followed = '';
+  private hasFollowed = false;
+  private readonly followedNums = new Int32Array(5);
+  /** The rows follow when the discs or the window have moved. */
   private follow() {
     if (this.over_ || this.view !== 'table') return;
     const { hint, group } = this.discs;
@@ -1109,21 +1160,29 @@ export class Stage {
     // At the near edge of the side plays a centimetre is widest on screen. The camera can
     // still be moving into place after the first deal, without a change of window or hand.
     const z = (this.sits.n > 4 ? 3 : 0) + 5.4 * this.upright;
-    const edge = new THREE.Vector3(0, 0, z).project(this.base);
-    const bottom = (1 - edge.y) * this.size.h / 2;
-    const px = w * (new THREE.Vector3(1, 1, z).project(this.base).x - edge.x);
+    const { vScratch } = this;
+    vScratch.set(0, 0, z).project(this.base);
+    const [edgeX, edgeY] = [vScratch.x, vScratch.y];
+    const bottom = (1 - edgeY) * this.size.h / 2;
+    const px = w * (vScratch.set(1, 1, z).project(this.base).x - edgeX);
     const limit = (sign: number) => {
       const d = (sign > 0 !== this.lefty ? hint : group).seen;
       if (!d.r || d.y - d.r > bottom + 5) return PLAY_EDGE;
       return THREE.MathUtils.clamp((sign * (d.x - w) - d.r - 9) / px, 8, PLAY_EDGE);
     };
     const left = limit(-1), right = limit(1);
-    const now = [left, right, this.mine, this.playedSize, this.upright].map((x) => x.toFixed(2)).join();
-    if (now === this.followed) return;
-    this.followed = now;
+    const f = this.followedNums;
+    const l0 = Math.round(left * 100), r0 = Math.round(right * 100), m0 = Math.round(this.mine * 100), p0 = Math.round(this.playedSize * 100), u0 = Math.round(this.upright * 100);
+    if (this.hasFollowed && f[0] === l0 && f[1] === r0 && f[2] === m0 && f[3] === p0 && f[4] === u0) return;
+    this.hasFollowed = true;
+    f[0] = l0; f[1] = r0; f[2] = m0; f[3] = p0; f[4] = u0;
     this.playCenter = (right - left) / 2;
     this.playWidth = (left + right) / 3;
-    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => c.to(this.laid(at, cards.length, n, i * 13)));
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
+      const p = this.laid(at, cards.length, n, i * 13);
+      if (c.flight) { c.goal.at.copy(p.at); c._dirty = true; }
+      else c.to(p);
+    });
     this.pileUp();
   }
 
@@ -1218,12 +1277,7 @@ export class Stage {
       c.fly(c.now, { seconds: 0.45, wait, arc: 5 });
       fan.push(c);
     }
-    fan.forEach((c, i) => {
-      const p = this.fan(at, n, i);
-      c.goal.at.copy(p.at);
-      c.goal.turn.copy(p.turn);
-      c.goal.size = p.size;
-    });
+    fan.forEach((c, i) => c.to(this.fan(at, n, i)));
     this.fans.set(at, fan);
   }
 
@@ -1313,7 +1367,7 @@ export class Stage {
     if (over !== this.over_) this.gather(scene);
     // plays are counted from the beginning of the round, whether or not all of them are still told
     const gone = look.gone ?? 0;
-    const begin = gone + (look.leads.at(-1) ?? 0);
+    const begin = gone + (look.leads[look.leads.length - 1] ?? 0);
     const now = rel(look.current);
     if (over) this.lamp.shown = false;
     else if (now) this.lamp.light(seats[now][0] * 0.94, seats[now][1] + 2, 9.5, 7.5);
@@ -1363,7 +1417,8 @@ export class Stage {
       const strong = isStrong(m);
       const way = throwOf(m);
       // whose cards these beat: the last that were played in this trick
-      const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
+      const earlier = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass);
+      const beaten = earlier[earlier.length - 1];
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
       if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
       const own: Card[] = [];
@@ -1396,13 +1451,13 @@ export class Stage {
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
     // A new play or a pass may change how many cards lie behind another row.
-    this.followed = '';
+    this.hasFollowed = false;
     const pile = look.last ? this.spots.get(rel(look.lastPlayer))?.cards[0]?.goal.at : null;
     this.minds.set({ turn: over ? null : now, pile: pile?.clone() ?? null, short: all.filter((s) => look.left[s] && look.left[s]! <= 4).map(rel), playing: all.map((at) => look.left[(at + look.me) % n] !== 0) });
     // what is to be beaten lies in the light, what has been beaten in the shade
     const old = look.last === null && !over;
     for (const [at, s] of this.spots) for (const c of s.cards) c.dimTo = old ? 1 : over || at === rel(look.lastPlayer) ? 0 : 1;
-    if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
+    if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished[look.finished.length - 1]), fresh);
     if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands
     if (look.log.length || over) this.rites.away();
@@ -1420,7 +1475,7 @@ export class Stage {
         const first = order?.[0] ?? look.current;
         const losers = all.filter((s) => (s ^ first) & 1);
         const swept = !order || order.slice(0, n / 2).every((s) => !((s ^ first) & 1));
-        this.rites.defy((swept ? losers : [order!.at(-1)!]).map(rel), 53, n / 2);
+        this.rites.defy((swept ? losers : [order![order!.length - 1]]).map(rel), 53, n / 2);
       }
     }
 
@@ -1504,7 +1559,7 @@ export class Stage {
   }
   private where(at: number): [number, number] {
     const cards = this.spots.get(at)?.cards;
-    const p = cards?.[0].goal.at, q = cards?.at(-1)?.goal.at;
+    const p = cards?.[0].goal.at, q = cards?.[cards.length - 1]?.goal.at;
     if (p && q) return [(p.x + q.x) / 2, (p.z + q.z) / 2];
     return [this.sits.spots[at][0], at ? this.spot(at)[1] : this.mine];
   }
@@ -1548,27 +1603,33 @@ export class Stage {
     this.above = null;
     if (!n) return;
     if (!this.room) {
-      for (const c of this.prize) c.goal.size = c.now.size = 0.001;
+      for (const c of this.prize) {
+        if (c.now.size !== 0.001) c._dirty = true;
+        c.goal.size = c.now.size = 0.001;
+      }
       return;
     }
     const [from, to, low] = this.room;
     const eye = this.base.position;
-    const ray = new THREE.Vector3(from + to - 1, 1 - low * 2, 0.5).unproject(this.base).sub(eye).normalize();
+    const ray = this.vScratch.set(from + to - 1, 1 - low * 2, 0.5).unproject(this.base).sub(eye).normalize().clone();
     const at = (high: number) => eye.clone().addScaledVector(ray, (high - eye.y) / ray.y);
-    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(this.base.quaternion);
+    const ahead = this.vScratch.set(0, 0, -1).applyQuaternion(this.base.quaternion);
     const far = this.frame_(at(1.5).sub(eye).dot(ahead));
     const wide = far.wide * 2 * (to - from);
     const size = Math.min((far.high * 2 * PRIZE.high) / H, wide / (W * (1 + (n - 1) * 0.5)));
     const step = W * size * 0.5;
     const rise = 0.25 + (H / 2) * size * Math.sin(PRIZE.lean);
     const mid = at(rise);
-    const up = new THREE.Vector3(0, 0, 1).applyQuaternion(turn(X, PRIZE.lean - Math.PI / 2));
+    const { qA, qB, pScratch, vScratch } = this;
+    qB.setFromAxisAngle(X, PRIZE.lean - Math.PI / 2);
+    const up = vScratch.set(0, 0, 1).applyQuaternion(qB);
     this.prize.forEach((c, i) => {
       const d = i - (n - 1) / 2;
       // each lies on the one before it, by more than the cards are bent
-      c.goal.at.set(mid.x + d * step, rise, mid.z + d * d * step * 0.015).addScaledVector(up, i * 0.11 * size);
-      c.goal.turn.copy(turn(Y, -d * 0.03)).multiply(turn(X, PRIZE.lean - Math.PI / 2));
-      c.goal.size = size;
+      pScratch.at.set(mid.x + d * step, rise, mid.z + d * d * step * 0.015).addScaledVector(up, i * 0.11 * size);
+      pScratch.turn.copy(qA.setFromAxisAngle(Y, -d * 0.03)).multiply(qB);
+      pScratch.size = size;
+      c.to(pScratch);
     });
     const tops = [0, n >> 1, n - 1].map((i) => new THREE.Vector3(0, H / 2, 0).applyQuaternion(this.prize[i].goal.turn).multiplyScalar(size).add(this.prize[i].goal.at).project(this.base));
     this.above = [Math.round(((from + to) / 2) * this.size.w), Math.round(((1 - Math.max(...tops.map((v) => v.y))) / 2) * this.size.h)];
@@ -1873,41 +1934,157 @@ export class Stage {
 
   // ---- for what the page writes beside things ----
 
-  private told = '';
-  private tell() {
-    const see = (v: THREE.Vector3): [number, number] => {
-      v.project(this.base);
-      return [Math.round(((v.x + 1) / 2) * this.size.w), Math.round(((1 - v.y) / 2) * this.size.h)];
+  private readonly tellBuf = new Int32Array(128);
+  private readonly toldBuf = new Int32Array(128);
+  private toldLen = -1;
+  private toldHand: Places['hand'] = null;
+  private sameHand(a: Places['hand'], b: Places['hand']): boolean {
+    if (a === b) return true;
+    if (!a || !b || a.top !== b.top || a.bottom !== b.bottom || a.cm !== b.cm || a.cols.length !== b.cols.length || a.wild.length !== b.wild.length) return false;
+    for (let i = 0; i < a.cols.length; i++) {
+      const x = a.cols[i], y = b.cols[i];
+      if (x === y) continue;
+      if (!x || !y || x[0] !== y[0] || x[1] !== y[1]) return false;
+    }
+    for (let i = 0; i < a.wild.length; i++) {
+      const x = a.wild[i], y = b.wild[i];
+      if (x[0] !== y[0] || x[1] !== y[1] || x[2] !== y[2] || x[3] !== y[3]) return false;
+    }
+    return true;
+  }
+  private copyHand(h: Places['hand']): Places['hand'] {
+    if (!h) return null;
+    return {
+      cols: h.cols.map((x) => (x ? [x[0], x[1]] as [number, number] : null)),
+      top: h.top,
+      bottom: h.bottom,
+      wild: h.wild.map((x) => [x[0], x[1], x[2], x[3]] as [number, number, number, number]),
+      cm: h.cm,
     };
-    const { n, spots: lie } = this.sits;
-    const eggs = this.eggs.slice(0, n).map((e, i) => {
+  }
+  private tell() {
+    const { n, spots: lie, feet } = this.sits;
+    const { w, h } = this.size;
+    const { vScratch, tellBuf, toldBuf } = this;
+    let k = 0;
+    const putPt = (x: number, y: number, z: number) => {
+      vScratch.set(x, y, z).project(this.base);
+      tellBuf[k++] = Math.round(((vScratch.x + 1) / 2) * w);
+      tellBuf[k++] = Math.round(((1 - vScratch.y) / 2) * h);
+    };
+    for (let i = 0; i < n; i++) {
+      const e = this.eggs[i];
       const p = e.root.position;
-      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
-        // before the cards that it holds
-        plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
-    });
-    const spots = lie.map(([x], i) => {
+      const sy = e.root.scale.y;
+      putPt(p.x + 2.6 * sy, 0.5 * TALL * sy, p.z);
+      putPt(p.x, (e.tall + 0.4) * sy, p.z);
+      putPt(p.x, 0, p.z + 2);
+      putPt(feet[i][0], 1.7, feet[i][1] + 1);
+    }
+    for (let i = 0; i < lie.length; i++) {
+      const x = lie[i][0];
       // A pass on the far side belongs in the gap left by those cards. The controls
       // can push the next player's cards into the gap's original position.
-      const pass = n > 4 && i > 1 && i < n - 1 && !this.over_ && this.shown?.look?.last && !this.spots.has(i);
-      return see(new THREE.Vector3(pass ? this.playX(x) : x, 0, i ? this.spot(i)[1] : 0));
-    });
-    const { px } = this.frame_(this.reach);
-    const top = Math.round(this.size.h / 2 - this.top * px);
-    const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
-    // left of what the partner plays, and beyond what the one at the left plays
-    const [mate, left] = [lie[n - 2], this.spot(n - 1)];
-    const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6 - 1.6 * this.upright))[1]];
-    // what lies there of one's own, from the upper left to the lower right: words keep clear of it
-    const own = (this.spots.get(0)?.cards ?? []).map((c) => c.goal);
-    const ends = own.length > 0 && !this.over_ ? own.flatMap(({ at: p, size }) => [-1, 1].map((k) => see(new THREE.Vector3(p.x + (k * W * size) / 2, 0, p.z + (k * H * size) / 2)))) : null;
-    const mine = ends && [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))];
-    const at = { eggs, spots, mine, free, hand: this.dealing ? null : this.marks, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
-    const s = JSON.stringify(at);
-    if (s !== this.told) {
-      this.told = s;
-      this.onplace(at as Places);
+      const pass = n > 4 && i > 1 && i < n - 1 && !this.over_ && !!this.shown?.look?.last && !this.spots.has(i);
+      putPt(pass ? this.playX(x) : x, 0, i ? this.spotZ(i) : 0);
     }
+    const { px } = this.frame_(this.reach);
+    const top = Math.round(h / 2 - this.top * px);
+    const raisedTop = Math.round(h / 2 - this.raisedTop * px);
+    tellBuf[k++] = top;
+    tellBuf[k++] = raisedTop;
+    const mate = lie[n - 2];
+    const leftX = lie[n - 1][0], leftZ = this.spotZ(n - 1);
+    vScratch.set(mate[0] - 7.4, 0, mate[1]).project(this.base);
+    const freeX = Math.round(((vScratch.x + 1) / 2) * w);
+    vScratch.set(leftX, 0, leftZ - 5.6 - 1.6 * this.upright).project(this.base);
+    const freeY = Math.round(((1 - vScratch.y) / 2) * h);
+    tellBuf[k++] = freeX;
+    tellBuf[k++] = freeY;
+    if (this.above) {
+      tellBuf[k++] = 1;
+      tellBuf[k++] = this.above[0];
+      tellBuf[k++] = this.above[1];
+    } else {
+      tellBuf[k++] = 0;
+    }
+    const { play, pass, hint, sort, group, ways, talk } = this.discs;
+    const discList = [play, pass, hint, sort, group, ways, talk];
+    for (let i = 0; i < 7; i++) {
+      const s = discList[i].seen;
+      tellBuf[k++] = Math.round(s.x);
+      tellBuf[k++] = Math.round(s.y);
+      tellBuf[k++] = Math.round(s.r);
+    }
+    // what lies there of one's own, from the upper left to the lower right: words keep clear of it
+    const own = this.spots.get(0)?.cards;
+    let hasMine = 0;
+    let minX = 0, minY = 0, maxX = 0, maxY = 0;
+    if (own?.length && !this.over_) {
+      hasMine = 1;
+      minX = minY = Infinity;
+      maxX = maxY = -Infinity;
+      for (const c of own) {
+        const { at: p, size } = c.goal;
+        for (let s = -1; s <= 1; s += 2) {
+          vScratch.set(p.x + (s * W * size) / 2, 0, p.z + (s * H * size) / 2).project(this.base);
+          const x = Math.round(((vScratch.x + 1) / 2) * w);
+          const y = Math.round(((1 - vScratch.y) / 2) * h);
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    tellBuf[k++] = hasMine;
+    if (hasMine) {
+      tellBuf[k++] = minX;
+      tellBuf[k++] = minY;
+      tellBuf[k++] = maxX;
+      tellBuf[k++] = maxY;
+    }
+    const hand = this.dealing ? null : this.marks;
+    let changed = !this.sameHand(this.toldHand, hand);
+    if (!changed) {
+      if (k !== this.toldLen) changed = true;
+      else {
+        for (let i = 0; i < k; i++) {
+          if (tellBuf[i] !== toldBuf[i]) {
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!changed) return;
+    this.toldLen = k;
+    for (let i = 0; i < k; i++) toldBuf[i] = tellBuf[i];
+    this.toldHand = this.copyHand(hand);
+    let o = 0;
+    const rd = (): [number, number] => [tellBuf[o++], tellBuf[o++]];
+    const eggs = Array.from({ length: n }, () => ({ side: rd(), head: rd(), foot: rd(), plate: rd() }));
+    const spots = Array.from({ length: lie.length }, () => rd());
+    const topV = tellBuf[o++];
+    const raisedTopV = tellBuf[o++];
+    const free: [number, number] = [tellBuf[o++], tellBuf[o++]];
+    const hasPrize = tellBuf[o++];
+    const prize: [number, number] | null = hasPrize ? [tellBuf[o++], tellBuf[o++]] : null;
+    const rdDisc = (): [number, number, number] => [tellBuf[o++], tellBuf[o++], tellBuf[o++]];
+    const discs = { play: rdDisc(), pass: rdDisc(), hint: rdDisc(), sort: rdDisc(), group: rdDisc(), ways: rdDisc(), talk: rdDisc() };
+    const mineFlag = tellBuf[o++];
+    const mine: [number, number, number, number] | null = mineFlag ? [tellBuf[o++], tellBuf[o++], tellBuf[o++], tellBuf[o++]] : null;
+    this.onplace({
+      eggs,
+      spots,
+      mine,
+      hand: this.toldHand,
+      free,
+      top: topV,
+      raisedTop: raisedTopV,
+      prize,
+      discs,
+    });
   }
   /** Where a card of the hand can be touched. For tests and for those who do not see the picture. */
   cardOn(id: number): [number, number] | null {

@@ -58,7 +58,7 @@ export interface Lying { p: Seat; m: Move; n: number; deep: number; /** the widt
  * to the other one where somebody else's lies there; upright it lies in a row above. Beside it the top one has what is left.
  */
 export function lay(look: Look, { pile, cw, at, u, wall, inner, small, tall, from, to, below, n: people }: Plan, w = stage.value.w): Lying[] {
-  const begin = look.leads.at(-1) ?? 0, first = played(look) - look.log.length;
+  const begin = look.leads[look.leads.length - 1] ?? 0, first = played(look) - look.log.length;
   const trick = look.log.slice(begin).map((x, i) => ({ ...x, n: first + begin + i })).filter((x) => x.m.kind !== Kind.Pass);
   // half of each card shows, even on a long play
   const units = (m: Move) => 1 + (m.cards.length - 1) * 0.5;

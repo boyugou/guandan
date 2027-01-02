@@ -88,10 +88,10 @@ impl<'a> W<'a> {
     /// natural one (one-hot 10) and of the highest one the wild cards can complete (one-hot 10).
     /// The counting / ranking features above do not show suits, so without these the network
     /// barely sees a straight flush that is still in the hand.
-    fn sf(&mut self, h: &Hand, level: u8) {
+    fn sf(&mut self, h: &Hand, level: u8) -> (u8, u8) {
         let s = SfScan::new(h, level);
         let (mut nat, mut one, mut two) = (0u8, 0u8, 0u8);
-        let (mut best_nat, mut best_any) = (None, None);
+        let (mut reach, mut best_nat, mut best_any) = (0u8, None, None);
         for p in 0..10 {
             for suit in 0..4 {
                 let m = s.missing[suit][p];
@@ -104,6 +104,7 @@ impl<'a> W<'a> {
                     two += 1;
                 }
                 if m <= s.w {
+                    reach += 1;
                     best_any = Some(p);
                 }
             }
@@ -116,6 +117,7 @@ impl<'a> W<'a> {
         self.flag(two >= 1);
         self.onehot(10, best_nat.unwrap_or(10));
         self.onehot(10, best_any.unwrap_or(10));
+        (nat, reach)
     }
 }
 
@@ -123,7 +125,7 @@ impl<'a> W<'a> {
 pub fn sf_bits(h: &Hand, level: u8, out: &mut [u8]) {
     out[..SF_DIM].fill(0);
     let mut w = W { v: &mut out[..SF_DIM], o: 0 };
-    w.sf(h, level);
+    let _ = w.sf(h, level);
 }
 
 /// `strength_thermo` of a hand (122 bits) followed, with `sf`, by its straight-flush summary;
@@ -134,7 +136,7 @@ pub fn hand_bits(h: &Hand, level: u8, sf: bool, out: &mut [u8]) -> usize {
     let mut w = W { v: &mut out[..n], o: 0 };
     w.strength_thermo(h, level);
     if sf {
-        w.sf(h, level);
+        let _ = w.sf(h, level);
     }
     n
 }
@@ -264,11 +266,36 @@ pub fn encode_state(g: &Game, me: u8, out: &mut [u8]) {
     w.onehot(3, g.a_fail[1 - my_team].min(2) as usize);
     debug_assert_eq!(w.o, STATE_DIM_V1);
     // v1.16: straight flushes still in the hand (private, like the hand bits at the start)
-    w.sf(hand, lv);
+    let _ = w.sf(hand, lv);
+    debug_assert_eq!(w.o, STATE_DIM);
+}
+
+/// Encodes only the world-private slices (`0..460` and `STATE_DIM_V1..STATE_DIM`) used by `smc_log_weights`,
+/// skipping the 1,090 public bytes that were already precomputed once per history snapshot.
+pub fn encode_state_private(g: &Game, me: u8, out: &mut [u8]) {
+    debug_assert_eq!(out.len(), STATE_DIM);
+    out[..460].fill(0);
+    out[STATE_DIM_V1..STATE_DIM].fill(0);
+    let lv = g.level;
+    let hand = &g.hands[me as usize];
+    let mut w = W { v: out, o: 0 };
+    w.cards108(hand);
+    w.strength_thermo(hand, lv);
+    let u = unseen(g, me);
+    w.cards108(&u);
+    w.strength_thermo(&u, lv);
+    debug_assert_eq!(w.o, 460);
+    w.o = STATE_DIM_V1;
+    let _ = w.sf(hand, lv);
     debug_assert_eq!(w.o, STATE_DIM);
 }
 
 pub fn encode_action(g: &Game, me: u8, m: &Move, out: &mut [u8]) {
+    encode_action_cached(g, me, m, None, out);
+}
+
+/// Like `encode_action`, with `(hand_sf_counts, has_small_bomb)` precomputed once across all legal moves of `hand`.
+pub fn encode_action_cached(g: &Game, me: u8, m: &Move, hand_ctx: Option<((u8, u8), bool)>, out: &mut [u8]) {
     debug_assert_eq!(out.len(), ACTION_DIM);
     out.fill(0);
     let lv = g.level;
@@ -316,16 +343,23 @@ pub fn encode_action(g: &Game, me: u8, m: &Move, out: &mut [u8]) {
     // v1.16: straight flushes left after the move, and how many it breaks: windows that were
     // complete with natural cards and are not any more, and windows the wild cards could
     // complete before and cannot after (the bomb-breaking bits above only see 4+ of a rank)
-    w.sf(&after, lv);
-    let (nat0, reach0) = if m.is_pass() { (0, 0) } else { SfScan::new(hand, lv).counts() };
-    let (nat1, reach1) = if m.is_pass() { (0, 0) } else { SfScan::new(&after, lv).counts() };
+    let (nat1, reach1) = w.sf(&after, lv);
+    let (nat0, reach0) = if m.is_pass() {
+        (nat1, reach1)
+    } else if let Some((counts, _)) = hand_ctx {
+        counts
+    } else {
+        SfScan::new(hand, lv).counts()
+    };
     w.onehot(3, nat0.saturating_sub(nat1).min(2) as usize);
     w.onehot(3, reach0.saturating_sub(reach1).min(2) as usize);
     // the move is a straight flush although a 4- or 5-card bomb is legal too (and would leave
     // the straight flush, which beats those, in the hand)
-    w.flag(m.kind == Kind::StraightFlush
-        && g.phase == Phase::Play
-        && legal_moves(hand, lv, g.last_move.as_ref()).iter().any(|b| b.kind == Kind::Bomb && b.cards.len() <= 5));
+    let small_bomb = match hand_ctx {
+        Some((_, b)) => b,
+        None => g.phase == Phase::Play && legal_moves(hand, lv, g.last_move.as_ref()).iter().any(|b| b.kind == Kind::Bomb && b.cards.len() <= 5),
+    };
+    w.flag(m.kind == Kind::StraightFlush && g.phase == Phase::Play && small_bomb);
     debug_assert_eq!(w.o, ACTION_DIM);
 }
 

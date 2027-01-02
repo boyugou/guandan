@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Engine, type Move, type People } from '../engine/engine';
 import { t } from '../lang';
-import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, shown, tallest, tap, WAYS, without, zones, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, shown, strengthsOf, tallest, tap, WAYS, without, zones, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard, Suit } from './card';
 import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
 import { plainRoom, stage } from './stage';
@@ -96,10 +96,7 @@ effect(() => {
 });
 
 /** How strong each rank is at this level, asked from the engine. */
-const order = computed(() => {
-  const level = levelNow.value;
-  return Array.from({ length: 54 }, (_, c) => engine.read([c], level, null)[0].key);
-});
+const order = computed(() => strengthsOf(rules, levelNow.value));
 
 /** Everything about the order of the cards, and nothing else of the preferences. */
 const habits = computed<Habits>(() => {
@@ -124,7 +121,8 @@ export const canUndo = computed(() => past.value.length > 0);
 const remember = () => (arranging.value = true, past.value = [...past.peek().slice(-30), { own: own.peek(), fixed: fixed.peek(), habits: habits.peek() }]);
 /** Takes the last change back. What has been played meanwhile stays played. */
 export function undo() {
-  const was = past.peek().at(-1);
+  const seen = past.peek();
+  const was = seen[seen.length - 1];
   if (!was) return;
   past.value = past.peek().slice(0, -1);
   const here = ids.peek();
@@ -420,7 +418,7 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
   const bands = marks.map(({ from, to, move }) => {
     const parts = laid.parts.filter((p) => p.col >= from && p.col <= to && !p.row);
     if (!move || !parts.length) return null;
-    const [left, right] = [parts[0].cards[0].x, parts.at(-1)!.cards.at(-1)!.x];
+    const [left, right] = [parts[0].cards[0].x, parts[parts.length - 1].cards[parts[parts.length - 1].cards.length - 1].x];
     const after = laid.parts.find((p) => p.col === to + 1 && !p.row)?.cards[0].x ?? Infinity;
     const wide = Math.min(right + cw, after - 1) - left;
     const up = cols.slice(from, to + 1).every((c) => c.ids.every((id) => sel.has(id)));
@@ -436,7 +434,7 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
   });
   return (
     <div ref={box} class={`hand ${laid.strip ? 'stacks' : 'lined'} ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, '--step': `${laid.step}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
-      {laid.parts.map((p, n) => cols[p.col].own && !marks.find((m) => m.from <= p.col && m.to >= p.col)?.move && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards.at(-1)!.x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
+      {laid.parts.map((p, n) => cols[p.col].own && !marks.find((m) => m.from <= p.col && m.to >= p.col)?.move && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards[p.cards.length - 1].x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
       {/* always in the same order on the page, so that each card glides to its new place */}
       {[...at.keys()].sort((a, b) => b - a).map((id) => {
         const card = cardOf(id);

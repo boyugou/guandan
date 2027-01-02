@@ -169,7 +169,7 @@ export const en: Words = {
   '正在重新连接。你的座位和手牌会保留。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。': 'Their screen may be locked, or they are in another app. The match is paused and goes on when they are back.',
   '机器人水平': 'Robot skill',
   '{names}正在排队': '{names} waiting for a seat', '有空座位后自动入座。': 'They get the next free seat.',
- 
+
   '本机电量只剩 {n}%。关机后牌局会中断，请及时充电。': '{n}% battery left. The match stops if this device turns off. Please charge it.',
   '掉线了': 'Offline',
 
@@ -248,4 +248,8 @@ export const en: Words = {
   '不等待，直接开始': 'Start without waiting', '通用规则': 'Usual rules', '比赛规则': 'Tournament rules',
   '与通用规则不同：{rules}': 'Different from the usual rules: {rules}', '更多规则': 'More rules', '收起': 'Fewer rules', '过 A 的条件': 'To pass the ace', '队友不是末游': 'Partner not last', '队友是二游': 'Partner 2nd', '队友是二游才过 A': 'Ace needs partner 2nd',
   '打完了，我们赢了': 'All rounds played. We win!', '打完了，他们赢了': 'All rounds played. They win', '加赛由头游决定胜负，': 'The extra round decides. ', '级数高的队获胜，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
+  // ---- rooms restored after a reload or an update ----
+  '上次的牌还在，原链接没能找回来。请朋友重新进来。': 'The game is still here, but the old link could not be brought back. Please have your friends come in again.',
+  '还在等原来的朋友回来看看上次的房间。也可以叫朋友重新进来。': 'Still waiting for one of the original friends to confirm the old room. You can also ask friends to come in again.',
+  '再请朋友': 'Invite again', '接着等': 'Keep waiting', '这一局还没存上。': 'This game has not been saved yet.',
 };

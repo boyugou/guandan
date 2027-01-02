@@ -65,7 +65,7 @@ const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null)
 
 export function near(table: Table, me: Me): Link {
   const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask(hello(me)), close() {} };
-  const say = table.enter(hearer(link), true);
+  const say = table.enter(hearer(link), true, 'host');
   link.ask = say;
   link.meet(me);
   return link;
@@ -164,8 +164,9 @@ export class Door {
   readonly links = signal<string[]>([]);
   /** The room on the web, if there is one. */
   readonly web = signal<WebRoom | null>(null);
-  private readonly lans: { lan: Lan; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null }> }[] = [];
+  private readonly lans: { lan: Lan; kind: 'lan' | 'web'; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null }> }[] = [];
   private readonly opening = new Set<Lan>();
+  private closed = false;
   /** A guest sits, moves or goes. */
   onseats: () => void = () => {};
   private readonly beat = setInterval(() => {
@@ -185,18 +186,23 @@ export class Door {
   }
   /** One more way in. */
   async also(lan: Lan) {
-    const way = { lan, links: [] as string[], guests: new Map() };
+    if (this.closed) throw new Error('door closed');
+    const kind = lan.kind ?? 'lan';
+    const way = { lan, kind, links: [] as string[], guests: new Map() };
     const tell = (links: string[]) => {
       way.links = links;
       this.links.value = this.lans.flatMap((l) => l.links);
     };
     lan.onguest = (guest, event, text) => this.guest(way, guest, event, text);
     lan.onlinks = tell;
-    // The host can close the Wi-Fi room while its online invitation is still being made.
+    // The host can close the room while its invitation is still being made.
     this.opening.add(lan);
     try {
       const { links } = await lan.open();
-      if (!this.opening.has(lan)) return;
+      if (!this.opening.has(lan) || this.closed) {
+        lan.close();
+        return;
+      }
       this.lans.push(way);
       tell(links);
     } finally {
@@ -204,7 +210,7 @@ export class Door {
     }
   }
 
-  private guest({ lan, guests }: Door['lans'][number], id: number, event: 'open' | 'text' | 'gone', text?: string) {
+  private guest({ lan, kind, guests }: Door['lans'][number], id: number, event: 'open' | 'text' | 'gone', text?: string) {
     if (event === 'open') {
       const table = this.table();
       if (!table) return lan.drop(id);
@@ -217,7 +223,7 @@ export class Door {
         if (seat === guest.seat && host === guest.host) return;
         Object.assign(guest, { seat, host });
         this.onseats();
-      });
+      }, false, kind, kind === 'web' ? lan.mark ?? undefined : undefined);
     } else if (event === 'gone') {
       guests.get(id)?.say(null);
       if (guests.delete(id)) this.onseats();
@@ -228,10 +234,25 @@ export class Door {
   }
   /** Who of the web guests sits where. */
   seats(): Map<number, number> {
-    const web = this.lans.find((l) => l.lan === this.web.peek());
+    const web = this.lans.find((l) => l.kind === 'web' && (!this.web.peek() || l.lan === this.web.peek()));
     return new Map([...(web?.guests ?? [])].flatMap(([id, g]) => (g.seat === null ? [] : [[id, g.seat]])));
   }
+  /** Closes one entrance and leaves the others in place (for a new web link while the local room stays open). */
+  closeOne(lan: Lan) {
+    const i = this.lans.findIndex((l) => l.lan === lan);
+    if (i < 0) {
+      if (this.opening.delete(lan)) lan.close();
+      return;
+    }
+    const [way] = this.lans.splice(i, 1);
+    for (const g of way.guests.values()) g.say(null);
+    way.guests.clear();
+    this.links.value = this.lans.flatMap((l) => l.links);
+    lan.close();
+    if (this.web.peek() === lan) this.web.value = null;
+  }
   close() {
+    this.closed = true;
     clearInterval(this.beat);
     for (const lan of this.opening) lan.close();
     this.opening.clear();

@@ -43,6 +43,8 @@ export interface Scene {
   /** Your seat; null while you have none and only the room can be seen. */
   me: Seat | null;
   host: boolean;
+  /** Tells one match from another of the same host. Missing from a table of an older version. */
+  match?: string;
   /** null before the match begins. */
   look: Look | null;
   /** Milliseconds left for this turn when the scene was sent, null without a clock. */
@@ -119,6 +121,10 @@ export type Tell =
  * frames with one JSON value each, to the page and back.
  */
 export interface Lan {
+  /** Which way guests come in: the local network (also the app bridge), or a web room. */
+  readonly kind?: 'lan' | 'web';
+  /** The web room mark, once it is open. */
+  readonly mark?: string | null;
   /** Begins to serve. The links are where guests find the room, the likeliest first. */
   open(): Promise<{ links: string[] }>;
   close(): void;

@@ -856,6 +856,96 @@ test('a short match ends after its rounds, and the next one begins', async () =>
   expect(tribute).toEqual([]);
 }, 40_000);
 
+test('F01/F03: a new match frees old round limits, while the same round still refuses another hand, also after restore', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const host = new Guest(table, '甲', true);
+  const b = new Guest(table, '乙');
+  const c = new Guest(table, '丙');
+  const d = new Guest(table, '丁');
+  table.begin();
+  const firstMatch = host.scene.match!;
+  expect([host.scene.me, c.scene.me, b.scene.me, d.scene.me]).toEqual([0, 1, 2, 3]);
+  // 2号位离开，替补顶上；3号位离开
+  b.say({ do: 'bye' });
+  const sub = new Guest(table, '替');
+  expect(sub.scene.me).toBe(2);
+  d.say({ do: 'bye' });
+  // the original player cannot come back to another seat in the same round
+  const again = new Guest(table, '乙', false, b.key);
+  expect(again.scene).toBeUndefined();
+  expect(again.no).toContain('full');
+  // the same is true after the host loads the saved match anew
+  const saved = JSON.parse(JSON.stringify(table.saved()));
+  table.close();
+  table = Table.restore(saved, engine, quick, FAST)!;
+  const afterLoad = new Guest(table, '乙', false, b.key);
+  expect(afterLoad.scene).toBeUndefined();
+  expect(afterLoad.no).toContain('full');
+  const [h2, c2, s2] = [new Guest(table, '甲', true, host.key), new Guest(table, '丙', false, c.key), new Guest(table, '替', false, sub.key)];
+  for (const g of [h2, c2, s2]) plays(g);
+  await until(() => h2.scene.look?.phase === Phase.MatchOver, 30_000);
+  // stop playing so the new match can be observed in its first round
+  for (const g of [h2, c2, s2]) g.on = () => {};
+  for (const g of [h2, c2, s2]) g.say({ do: 'ready' });
+  await until(() => h2.scene.match !== firstMatch && h2.scene.look!.round === 1 && h2.scene.look!.phase < Phase.RoundOver, 10_000);
+  expect(table.saved().story).toEqual({ rounds: [], bomb: null });
+  // in the new match's first round the old player can take the free seat
+  const back = new Guest(table, '乙', false, b.key);
+  expect(back.no).toEqual([]);
+  expect(back.scene.me).toBe(3);
+  expect(back.scene.look!.round).toBe(1);
+});
+
+test('F02: a forced new match also forgets old limits, and its story and mark survive a save and reload', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const host = new Guest(table, '甲', true);
+  const b = new Guest(table, '乙');
+  const c = new Guest(table, '丙');
+  const d = new Guest(table, '丁');
+  table.begin();
+  const firstMatch = host.scene.match!;
+  b.say({ do: 'bye' });
+  const sub = new Guest(table, '替');
+  expect(sub.scene.me).toBe(2);
+  d.say({ do: 'bye' });
+  for (const g of [host, c, sub]) plays(g);
+  await until(() => host.scene.look?.phase === Phase.MatchOver, 30_000);
+  expect(table.saved().story!.rounds.length).toBe(host.scene.look!.round);
+  // the host does not wait for anybody
+  table.goOn();
+  expect(host.scene.match).not.toBe(firstMatch);
+  expect(host.scene.look).toMatchObject({ round: 1 });
+  expect(table.saved().story).toEqual({ rounds: [], bomb: null });
+  const second = host.scene.match!;
+  const saved = JSON.parse(JSON.stringify(table.saved()));
+  table.close();
+  table = Table.restore(saved, engine, quick, FAST)!;
+  const h2 = new Guest(table, '甲', true, host.key);
+  const back = new Guest(table, '乙', false, b.key);
+  expect(back.no).toEqual([]);
+  expect(back.scene.me).toBe(3);
+  expect(h2.scene.match).toBe(second);
+  const c2 = new Guest(table, '丙', false, c.key), s2 = new Guest(table, '替', false, sub.key);
+  for (const g of [h2, c2, s2, back]) plays(g);
+  await until(() => h2.scene.look?.phase === Phase.MatchOver, 30_000);
+  expect(h2.scene.story!.rounds.length).toBe(h2.scene.look!.round);
+});
+
+test('F04: an ordinary next round keeps the match mark, counting the story and continuing limits', async () => {
+  open({ ...SETTINGS, rules: { ...RULES, rounds: 4, tribute: false, bunched: true } });
+  const host = new Guest(table, '甲', true);
+  table.begin();
+  const first = host.scene.match!;
+  plays(host);
+  await until(() => host.scene.look?.phase === Phase.RoundOver, 30_000);
+  const after = host.scene.look!.result!.after;
+  table.goOn();
+  expect(host.scene.match).toBe(first);
+  expect(host.scene.look!.round).toBe(2);
+  expect(host.scene.look!.levels).toEqual(after);
+  expect(table.saved().story!.rounds.length).toBe(1);
+});
+
 test('a bomb is taken apart by less than all of it', () => {
   // four fives, three of them kept: 5 is rank 3
   const hand = [12, 13, 14, 15, 0, 1];

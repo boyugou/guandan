@@ -369,7 +369,8 @@ pub fn gen_straight_flushes(info: &Info, out: &mut Vec<Move>) {
 
 pub fn gen_full_houses(info: &Info, out: &mut Vec<Move>) {
     // triple options: (rank, natural used, wilds)
-    let mut triples: Vec<(u8, u8, u8)> = Vec::new();
+    let mut triples = [(0u8, 0u8, 0u8); 13];
+    let mut nt = 0usize;
     for r in 0..13u8 {
         let c = info.cnt[r as usize];
         // three wild cards are three level cards
@@ -379,30 +380,40 @@ pub fn gen_full_houses(info: &Info, out: &mut Vec<Move>) {
         let nat = c.min(3);
         let need = 3 - nat;
         if need <= info.w {
-            triples.push((r, nat, need));
+            triples[nt] = (r, nat, need);
+            nt += 1;
         }
     }
+    if nt == 0 {
+        return;
+    }
     // pair options: (rank or 13/14 for jokers or 255 for wild pair, natural used, wilds)
-    let mut pairs: Vec<(u8, u8, u8)> = Vec::new();
+    let mut pairs = [(0u8, 0u8, 0u8); 16];
+    let mut np = 0usize;
     for r in 0..13u8 {
         let c = info.cnt[r as usize];
         if c >= 2 {
-            pairs.push((r, 2, 0));
+            pairs[np] = (r, 2, 0);
+            np += 1;
         } else if c == 1 && info.w >= 1 {
-            pairs.push((r, 1, 1));
+            pairs[np] = (r, 1, 1);
+            np += 1;
         }
     }
     if info.w >= 2 {
-        pairs.push((255, 0, 2));
+        pairs[np] = (255, 0, 2);
+        np += 1;
     }
     if info.sj >= 2 {
-        pairs.push((13, 2, 0));
+        pairs[np] = (13, 2, 0);
+        np += 1;
     }
     if info.bj >= 2 {
-        pairs.push((14, 2, 0));
+        pairs[np] = (14, 2, 0);
+        np += 1;
     }
-    for &(tr, tn, tw) in &triples {
-        for &(pr, pn, pw) in &pairs {
+    for &(tr, tn, tw) in &triples[..nt] {
+        for &(pr, pn, pw) in &pairs[..np] {
             if pr == tr || tw + pw > info.w {
                 continue;
             }
@@ -499,7 +510,7 @@ pub fn legal_moves(hand: &Hand, level: u8, prev: Option<&Move>) -> Vec<Move> {
 /// `decks`: 2 for four people, 3 for six.
 pub fn legal_moves_for(hand: &Hand, level: u8, prev: Option<&Move>, decks: u8) -> Vec<Move> {
     let info = Info::new(hand, level);
-    let mut out = Vec::with_capacity(256);
+    let mut out = Vec::with_capacity(if prev.is_some() { 64 } else { 192 });
     match prev {
         None => {
             gen_singles(&info, &mut out);
@@ -513,34 +524,37 @@ pub fn legal_moves_for(hand: &Hand, level: u8, prev: Option<&Move>, decks: u8) -
         }
         Some(pm) => {
             out.push(Move::pass());
-            let mut tmp = Vec::with_capacity(128);
             if !pm.is_bomb() {
                 match pm.kind {
-                    Kind::Single => gen_singles(&info, &mut tmp),
-                    Kind::Pair => gen_pairs(&info, &mut tmp),
-                    Kind::Triple => gen_triples(&info, &mut tmp),
-                    Kind::FullHouse => gen_full_houses(&info, &mut tmp),
-                    Kind::Straight => gen_straights(&info, &mut tmp),
-                    Kind::Tube => gen_tubes(&info, &mut tmp),
-                    Kind::Plate => gen_plates(&info, &mut tmp),
+                    Kind::Single => gen_singles(&info, &mut out),
+                    Kind::Pair => gen_pairs(&info, &mut out),
+                    Kind::Triple => gen_triples(&info, &mut out),
+                    Kind::FullHouse => gen_full_houses(&info, &mut out),
+                    Kind::Straight => gen_straights(&info, &mut out),
+                    Kind::Tube => gen_tubes(&info, &mut out),
+                    Kind::Plate => gen_plates(&info, &mut out),
                     _ => {}
                 }
             }
-            gen_bombs_for(&info, decks, &mut tmp);
-            for m in tmp {
-                if m.beats(pm) {
-                    out.push(m);
-                }
-            }
+            gen_bombs_for(&info, decks, &mut out);
+            out.retain(|m| m.is_pass() || m.beats(pm));
         }
     }
     // dedupe (identical card sets with identical meaning)
-    let first_pass = !out.is_empty() && out[0].is_pass();
-    let start = if first_pass { 1 } else { 0 };
-    let mut rest: Vec<Move> = out.split_off(start);
-    rest.sort();
-    rest.dedup();
-    out.extend(rest);
+    let start = usize::from(!out.is_empty() && out[0].is_pass());
+    if out.len() > start + 1 {
+        out[start..].sort_unstable();
+        let mut w = start + 1;
+        for r in (start + 1)..out.len() {
+            if out[r] != out[w - 1] {
+                if r != w {
+                    out.swap(w, r);
+                }
+                w += 1;
+            }
+        }
+        out.truncate(w);
+    }
     out
 }
 

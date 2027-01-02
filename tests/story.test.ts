@@ -66,6 +66,49 @@ test('a match is told at its end, also after it was put away, and not before', a
   table.close();
 }, 130_000);
 
+test('when the host starts another match at once, its story and mark are fresh and survive being put away', async () => {
+  let table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, rounds: 4, tribute: false, bunched: true } }, [1, 1, 1, 1], FAST);
+  const play = (g: Guest) => {
+    g.on = () => {
+      const { look, me, turn, ready } = g.scene;
+      if (!look || me === null) return;
+      if (look.phase === Phase.RoundOver && !ready.includes(me)) return g.say({ do: 'ready' });
+      if (look.phase > Phase.Play || look.current !== me) return;
+      g.say({ do: 'play', turn, move: table.game!.legal()[0] });
+    };
+    g.on(g);
+  };
+  const host = new Guest(table, '甲', true), guest = new Guest(table, '乙');
+  table.begin();
+  const first = host.scene.match!;
+  expect(first).toMatch(/^[a-f0-9]{16}$/);
+  play(host);
+  play(guest);
+  await until(() => host.scene.look?.phase === Phase.MatchOver && guest.scene.look?.phase === Phase.MatchOver, 30_000);
+  expect(host.scene.story!.rounds.length).toBe(host.scene.look!.round);
+  host.say({ do: 'ready' });
+  table.goOn();
+  expect(host.scene.look!.phase).toBeLessThan(Phase.RoundOver);
+  expect(host.scene.look!.round).toBe(1);
+  const second = host.scene.match!;
+  expect(second).not.toBe(first);
+  expect(table.saved().story).toEqual({ rounds: [], bomb: null });
+  // put away in the middle of the new match: the story belongs to it, not to the one before
+  const kept = JSON.parse(JSON.stringify(table.saved()));
+  expect(kept.match).toBe(second);
+  expect(kept.story.rounds).toEqual([]);
+  table.close();
+  table = Table.restore(kept, engine, quick, FAST)!;
+  const backHost = new Guest(table, '甲', true, host.key), backGuest = new Guest(table, '乙', false, guest.key);
+  play(backHost);
+  play(backGuest);
+  expect(backHost.scene.match).toBe(second);
+  expect(table.saved().story).toBeTruthy();
+  await until(() => backHost.scene.look?.phase === Phase.MatchOver, 30_000);
+  expect(backHost.scene.story!.rounds.length).toBe(backHost.scene.look!.round);
+  table.close();
+}, 60_000);
+
 test('what the end of a round would bring is what it brings', { timeout: 130_000 }, () => {
   const seen = new Set<string>();
   const kinds = [{}, { ace: 1 }, { ace: 2, streak: true, double: 4 }, { aceDouble: true }, { rounds: 4 }] as Partial<Rules>[];

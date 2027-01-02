@@ -97,6 +97,12 @@ export class Card {
   /** Seconds left before it is gone. */
   fade = Infinity;
   swift = 13;
+  /** @internal */ _dirty = true;
+  /** @internal */ _cell = -1;
+  /** @internal */ _warm = -1;
+  /** @internal */ _curl = -1;
+  /** @internal */ _besideTo = -1;
+  /** @internal */ _corner = [-1, -1, -1];
   /** The suit beside the rank: how large both are and where, and how far the corner has changed to that, 0 to 1. */
   corner: [rank: number, suit: number, x: number] = [0.83, 1, 101];
   beside = 0;
@@ -109,9 +115,13 @@ export class Card {
     copy(this.now, p);
     copy(this.goal, p);
     this.flight = null;
+    this._dirty = true;
     return this;
   }
   to(p: Pose) {
+    if (!this._dirty && (this.goal.size !== p.size || this.goal.at.distanceToSquared(p.at) > 1e-8 || 1 - Math.abs(this.goal.turn.dot(p.turn)) > 1e-7)) {
+      this._dirty = true;
+    }
     copy(this.goal, p);
     return this;
   }
@@ -119,37 +129,63 @@ export class Card {
   fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; /** how much the air bends it */ flex?: number; /** the part of the way after which it lies as it will */ turned?: number; landed?: () => void; by?: { at: Pose; seconds: number } } = {}) {
     copy(this.goal, p);
     this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, flex: o.flex ?? 0.028, turned: o.turned ?? 0.95, landed: o.landed, by: o.by && { ...o.by, t: 0 } };
+    this._dirty = true;
     return this;
   }
-  step(dt: number) {
+  step(dt: number): boolean {
+    const f = this.flight;
+    const cornerChanged = this._corner[0] !== this.corner[0] || this._corner[1] !== this.corner[1] || this._corner[2] !== this.corner[2];
+    if (!f && this.fade === Infinity && !this._dirty && this._cell === this.cell && this._warm === this.warm
+      && this._curl === this.curl && this._besideTo === this.besideTo && !cornerChanged
+      && Math.abs(this.dim - this.dimTo) < 1e-4 && Math.abs(this.glow - this.glowTo) < 1e-4
+      && Math.abs(this.beside - this.besideTo) < 1e-4 && Math.abs(this.bend - this.curl) < 1e-4) {
+      return false;
+    }
+    this._cell = this.cell;
+    this._warm = this.warm;
+    this._curl = this.curl;
+    this._besideTo = this.besideTo;
+    this._corner[0] = this.corner[0];
+    this._corner[1] = this.corner[1];
+    this._corner[2] = this.corner[2];
     const k = 1 - Math.exp(-dt * this.swift);
     this.dim += (this.dimTo - this.dim) * k;
     this.beside += (this.besideTo - this.beside) * Math.min(1, k * 1.6);
     this.glow += (this.glowTo - this.glow) * Math.min(1, k * 1.6);
-    const f = this.flight;
     if (!f) {
       this.now.at.lerp(this.goal.at, k);
       this.now.turn.slerp(this.goal.turn, k);
       this.now.size += (this.goal.size - this.now.size) * k;
       this.bend += (this.curl - this.bend) * k;
-      return;
+      if (this.fade === Infinity && Math.abs(this.dim - this.dimTo) < 1e-4 && Math.abs(this.glow - this.glowTo) < 1e-4
+        && Math.abs(this.beside - this.besideTo) < 1e-4 && Math.abs(this.now.size - this.goal.size) < 1e-5 && Math.abs(this.bend - this.curl) < 1e-5
+        && this.now.at.distanceToSquared(this.goal.at) < 1e-8 && 1 - Math.abs(this.now.turn.dot(this.goal.turn)) < 1e-7) {
+        copy(this.now, this.goal);
+        this.dim = this.dimTo;
+        this.glow = this.glowTo;
+        this.beside = this.besideTo;
+        this.bend = this.curl;
+        this._dirty = false;
+      }
+      return true;
     }
+    this._dirty = true;
     if (f.by) {
       f.by.t += dt;
       const s = 1 - (1 - Math.min(1, f.by.t / f.by.seconds)) ** 3;
       this.now.at.lerpVectors(f.from.at, f.by.at.at, s);
       this.now.turn.slerpQuaternions(f.from.turn, f.by.at.turn, s);
       this.now.size = f.from.size + (f.by.at.size - f.from.size) * s;
-      if (f.by.t < f.by.seconds + f.wait) return;
+      if (f.by.t < f.by.seconds + f.wait) return true;
       f.seconds -= f.by.seconds;
       f.wait = 0;
       f.from = copy(pose(), this.now);
       f.by = undefined;
-      return;
+      return true;
     }
     if (f.wait > 0) {
       f.wait -= dt;
-      return;
+      return true;
     }
     f.t = Math.min(1, f.t + dt / f.seconds);
     // thrown: it goes off fast, hangs a moment, and comes down hard
@@ -164,6 +200,7 @@ export class Card {
       this.flight = null;
       f.landed?.();
     }
+    return true;
   }
 }
 const Q = new THREE.Quaternion();
@@ -260,27 +297,36 @@ ${CORNER}`)
     const c = new Card(cell);
     if (at) c.put(at);
     this.cards.add(c);
+    this.orderDirty = true;
     return c;
   }
   drop(c: Card) {
-    this.cards.delete(c);
+    if (this.cards.delete(c)) this.orderDirty = true;
   }
 
   /** Whether a card is on its way. */
   busy = false;
+  private orderDirty = true;
+  private readonly M = new THREE.Matrix4();
+  private readonly S = new THREE.Vector3();
   step(dt: number) {
     this.busy = false;
-    const M = new THREE.Matrix4();
-    const S = new THREE.Vector3();
+    let changed = this.orderDirty;
+    this.orderDirty = false;
+    for (const c of this.cards) {
+      if (c.step(dt)) changed = true;
+      if (c.flight || c.now.at.distanceToSquared(c.goal.at) > 0.0004) this.busy = true;
+      if (c.fade !== Infinity) {
+        c.fade -= dt;
+        changed = true;
+        if (c.fade <= 0) this.cards.delete(c);
+      }
+    }
+    const count = Math.min(MOST, this.cards.size);
+    if (!changed && count === this.mesh.count) return;
+    const { M, S } = this;
     let i = 0;
     for (const c of this.cards) {
-      c.step(dt);
-      if (c.flight || c.now.at.distanceToSquared(c.goal.at) > 0.0004) this.busy = true;
-      c.fade -= dt;
-      if (c.fade <= 0) {
-        this.cards.delete(c);
-        continue;
-      }
       if (i >= MOST) break;
       const size = c.now.size * Math.min(1, c.fade * 4);
       M.compose(c.now.at, c.now.turn, S.setScalar(size));
@@ -291,6 +337,6 @@ ${CORNER}`)
       i++;
     }
     this.mesh.count = i;
-    this.mesh.instanceMatrix.needsUpdate = this.look.needsUpdate = this.cell.needsUpdate = this.corner.needsUpdate = true;
+    if (i > 0) this.mesh.instanceMatrix.needsUpdate = this.look.needsUpdate = this.cell.needsUpdate = this.corner.needsUpdate = true;
   }
 }

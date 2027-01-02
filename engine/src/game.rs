@@ -422,6 +422,64 @@ impl<const N: usize> Table<N> {
             .collect()
     }
 
+    /// Apply a move known to be legal (from `legal_moves`) without re-classifying or recording `history` / `leads`:
+    /// used inside internal search rollouts and belief replay where `history` is never read.
+    #[inline]
+    pub(crate) fn apply_fast(&mut self, mv: Move) -> bool {
+        match self.phase {
+            Phase::Return => {
+                if self.pending_returns.is_empty() || mv.cards.len() != 1 {
+                    return false;
+                }
+                let (r, p) = self.pending_returns.remove(0);
+                let c = mv.cards[0];
+                self.hands[r as usize][c as usize] -= 1;
+                self.hands[p as usize][c as usize] += 1;
+                self.tribute.push(TributeRec { from: r, to: p, card: c, is_return: true });
+                if let Some(&(nr, _)) = self.pending_returns.first() {
+                    self.current = nr;
+                } else {
+                    self.phase = Phase::Play;
+                    self.current = self.lead_after_tribute;
+                    self.dealt = self.hands;
+                }
+                true
+            }
+            Phase::Play => {
+                let p = self.current;
+                self.jiefeng = false;
+                if mv.is_pass() {
+                    if self.is_leading() {
+                        return false;
+                    }
+                    self.passes += 1;
+                    self.advance(p);
+                    return true;
+                }
+                for &c in &mv.cards {
+                    self.hands[p as usize][c as usize] -= 1;
+                    self.played[p as usize][c as usize] += 1;
+                }
+                if let Some(k) = bomb_category(&mv) {
+                    self.bombs[k] = self.bombs[k].saturating_add(1);
+                }
+                self.last_move = Some(mv);
+                self.last_player = p;
+                self.passes = 0;
+                if hand_count(&self.hands[p as usize]) == 0 {
+                    self.finished.push(p);
+                    if self.finished.len() == N - 1 || Self::swept(&self.finished) {
+                        self.finish_round();
+                        return true;
+                    }
+                }
+                self.advance(p);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Apply a move for the current player. Validates legality.
     pub fn apply(&mut self, mv: &Move) -> Result<(), String> {
         match self.phase {

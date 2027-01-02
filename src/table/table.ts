@@ -1,7 +1,7 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, type Engine, type Game, type Look, type Move, type People, type Seat } from '../engine/engine';
 import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
@@ -18,12 +18,19 @@ export interface Thinker {
 /** The way to one person. */
 export type Port = (tell: Tell) => void;
 
+/** How a person reached the table. Local to the host; never sent in a scene. */
+export type SeatSource = 'host' | 'lan' | 'web' | 'unknown';
+
 interface Person {
   key: string;
   name: string;
   face: number;
   look?: string;
   host: boolean;
+  /** The entrance that holds this person's current line. */
+  source: SeatSource;
+  /** The web room mark through which a web guest came. */
+  via?: string;
   port: Port | null;
   auto: boolean;
   /** Turns in a row that the clock ended. */
@@ -50,8 +57,10 @@ export interface Saved {
   hostBadge?: string;
   settings: Settings;
   /** Four, or six where the rules say so. */
-  chairs: { robot: Level; face?: number; stand?: boolean; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
+  chairs: { robot: Level; face?: number; stand?: boolean; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean; source?: SeatSource; via?: string } }[];
   game: string | null;
+  /** Tells one match from another of the same host. Missing in what an older version kept. */
+  match?: string;
   /** Missing in what an older version kept. */
   story?: Story | null;
   /** Who has gone, and where they sat. */
@@ -89,6 +98,16 @@ export const NAMES = [zh('老秦'), zh('三姐'), zh('豆豆'), zh('小满'), zh
 
 export const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 export const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const matchId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+const isMatch = (x: unknown): x is string => typeof x === 'string' && /^[\w-]{1,64}$/.test(x);
+const SOURCES: SeatSource[] = ['host', 'lan', 'web', 'unknown'];
+const isSource = (x: unknown): x is SeatSource => SOURCES.includes(x as SeatSource);
+/** A mark that stays the same when an old match is restored again before it could be saved with one. */
+const oldMatch = (game: string): string => {
+  let h = 2166136261;
+  for (let i = 0; i < game.length; i++) h = Math.imul(h ^ game.charCodeAt(i), 16777619) >>> 0;
+  return `old-${h.toString(16).padStart(8, '0')}`;
+};
 
 /** As long as eight Chinese characters or sixteen letters. */
 export const cleanName = (name: string) => {
@@ -109,6 +128,8 @@ const alone = (f: () => void) => {
 export class Table {
   settings: Settings;
   game: Game | null = null;
+  /** Tells this match from another of the same host; empty for a match saved by an older version. */
+  private match = '';
   /** null where the beginning of the match is not known. */
   private story: Story | null = null;
   /** The round that goes on, to look back at. */
@@ -138,6 +159,10 @@ export class Table {
   onsave: (saved: Saved) => void = () => {};
   /** Called when who sits where has changed. */
   onroom: () => void = () => {};
+  /** An old save has no room binding of its own: only an identity that was already at the table may confirm its candidate room. */
+  private gate: Set<string> | null = null;
+  /** Called once when an old save's candidate room is confirmed by an original guest. */
+  onconfirmed: () => void = () => {};
 
   /** Called with the names of those who wait for a seat, when they have changed. Only the host is told. */
   onqueue: (names: string[]) => void = () => {};
@@ -211,7 +236,7 @@ export class Table {
   }
 
   /** Somebody at the door. What they say goes into the function that comes back; `null` means their line is dead. */
-  enter(port: Port, host = false): (ask: Ask | null) => void {
+  enter(port: Port, host = false, source: SeatSource = host ? 'host' : 'unknown', via?: string): (ask: Ask | null) => void {
     let me: Person | null = null;
     return (ask) => {
       if (this.shut) return;
@@ -225,7 +250,7 @@ export class Table {
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
         const sit = () => {
-          me = this.hello(port, ask.key, ask.name, ask, host, sit);
+          me = this.hello(port, ask.key, ask.name, ask, host, source, via, sit);
           if (me) me.seats = ask.seats ?? 4;
         };
         sit();
@@ -233,7 +258,7 @@ export class Table {
     };
   }
 
-  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean, sit?: () => void): Person | null {
+  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean, source: SeatSource, via?: string, sit?: () => void): Person | null {
     if (!host && this.excluded(badge(key))) {
       this.waits(port, null);
       port({ at: 'no', why: 'closed', by: 'host', refused: true });
@@ -241,10 +266,16 @@ export class Table {
     }
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
+    // While an old save's room is only a candidate, a stranger learns nothing: no seat, no scene, no queue name.
+    if (!p && this.gate && !this.gate.has(key)) {
+      port({ at: 'no', why: 'full' });
+      return null;
+    }
     if (!p) {
       const known = cleanName(name);
       // who comes into a new room with another key is known by the name, as long as the seat is free
       const old = this.sat.get(key) ?? [...this.sat.values()].find((x) => x.name && x.name === known && this.chairs[x.seat] && !this.chairs[x.seat].person);
+
       const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.nth();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
@@ -258,34 +289,48 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [], named: [] };
+      p = { key, name: '', face: 0, host, source, ...(via && { via }), port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [], named: [] };
       this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
       this.chairs[seat].offer = false;
+    } else if (this.gate && !p.host && source === 'web' && p.port !== port) {
+      // an original guest has come with the same identity through the web room: the old room is the right one
+      this.gate = null;
+      this.onconfirmed();
     }
     // the same person on another tab or device: the old one is shown out
     const was = p.port;
     if (was && was !== port) alone(() => was({ at: 'no', why: 'closed', by: 'elsewhere' }));
-    // whoever has just come back is given their time; who was never seen to go is not, for the others count on
-    if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
-      this.since = Date.now();
-      this.knocks = [];
-      // six have waited for them, and the clock has not
-      if (this.six) this.clockAt = null;
-    }
+    const seat = this.seatOf(p)!;
+    const came = !was;
     // whoever sits here may take another name, but not one after the other: everybody is told of each
     const called = cleanName(name) || GUEST;
-    if (p.name !== called && (p.port !== port || maySpeak(p.named, Date.now()))) p.name = called;
+    if (p.name !== called && (was !== port || maySpeak(p.named, Date.now()))) p.name = called;
     p.port = port;
-    this.chairs[this.seatOf(p)!].stand = false;
+    // where the current line entered follows this person when they move seats
+    p.source = source;
+    if (via) p.via = via;
+    else if (source !== 'web') delete p.via;
+    // whoever has just come back is given their whole time; who was never seen to go is not, for the others count on
+    if (came && this.game && !this.over()) {
+      const look = this.game.look(0);
+      if (look.phase < Phase.RoundOver && look.current === seat) {
+        const now = Date.now();
+        this.since = now;
+        this.knocks = [];
+        if (this.six) this.clockAt = null;
+        else if (this.settings.clock && !p.auto) this.clockAt = now + this.settings.clock * 1000 + this.waitOf(look);
+      }
+    }
+    this.chairs[seat].stand = false;
     this.waits(port, null);
     p.missed = false;
     p.away = false;
     Object.assign(p, { face, look });
     this.room();
     this.tell();
-    this.stir(this.seatOf(p));
+    this.stir(seat);
     return p;
   }
 
@@ -311,6 +356,11 @@ export class Table {
       const sat = this.sat.get(p.key);
       if (sat) sat.held = Date.now() + HOLD;
     }
+    // among six nobody is played for while away, so their clock stops too
+    if (seat !== null && this.game && this.six && !this.over()) {
+      const look = this.game.look(0);
+      if (look.phase < Phase.RoundOver && look.current === seat && !this.chairs[seat].stand && !p.auto) this.clockAt = null;
+    }
     this.room();
     this.tell();
     this.stir(seat);
@@ -321,7 +371,7 @@ export class Table {
     if (seat !== null) {
       this.chairs[seat].person = null;
       this.ready.delete(seat);
-      this.sat.set(p.key, { key: p.key, seat, place: p.place, round: this.nth() });
+      this.sat.set(p.key, { key: p.key, seat, place: p.place, round: this.nth(), ...(p.name && p.name !== GUEST && { name: p.name }) });
       // the oldest is forgotten first
       if (this.sat.size > 24) this.sat.delete(this.sat.keys().next().value!);
     }
@@ -423,7 +473,7 @@ export class Table {
     const p = this.chairs[current].person;
     const now = Date.now();
     if (current === from || !p?.port || p.auto || now - this.since < NUDGE.after) return;
-    if (this.knocks.length >= NUDGE.most || now - (this.knocks.at(-1) ?? -Infinity) < NUDGE.pause) return;
+    if (this.knocks.length >= NUDGE.most || now - (this.knocks[this.knocks.length - 1] ?? -Infinity) < NUDGE.pause) return;
     this.knocks.push(now);
     for (const q of this.people.values()) q.port?.({ at: 'nudge', seat: from });
   }
@@ -527,16 +577,22 @@ export class Table {
     this.stir(seat);
     this.next();
   }
-  /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
-  anew() {
+  /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free.
+   * With a target, only offline seats that came through that old entrance are released. Their anti-swap record stays. */
+  anew(release: { source?: SeatSource; via?: string; all?: boolean } = { all: true }) {
     for (const seat of this.seats) {
-      const { person } = this.chairs[seat];
-      if (!person || person.port) continue;
+      const p = this.chairs[seat].person;
+      if (!p || p.port || p.host) continue;
+      if (!(release.all || (release.source === p.source && (release.via === undefined || p.via === release.via)))) continue;
       this.dismiss(seat);
-      const sat = this.sat.get(person.key);
-      if (sat && person.name !== GUEST) sat.name = person.name;
+      const sat = this.sat.get(p.key);
+      if (sat && p.name !== GUEST) sat.name = p.name;
     }
     this.room();
+  }
+  /** A new invitation replaces an old candidate room: strangers may come in again by the new link. */
+  openGate() {
+    this.gate = null;
   }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
@@ -577,6 +633,12 @@ export class Table {
     this.tell();
     this.stir(seat);
   }
+  /** A fresh match: a mark of its own, an empty story, and nobody bound to a round of the match before. */
+  private startMatch() {
+    this.match = matchId();
+    this.story = begun();
+    for (const x of this.sat.values()) x.round = 0;
+  }
   /** False, and nothing happens, if six are to play and not all of them are here. */
   begin(): boolean {
     if (this.six && !this.chairs.every((c) => c.person?.port)) return false;
@@ -584,9 +646,9 @@ export class Table {
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.settings = onward(this.settings);
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
-    this.story = begun();
-    // what was seen in the match before is over
-    for (const x of this.sat.values()) x.round = 0, delete x.name;
+    this.startMatch();
+    // what was seen in the match before is over, and names are only worth anything in the room they were given in
+    for (const x of this.sat.values()) delete x.name;
     this.record();
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
@@ -603,9 +665,13 @@ export class Table {
     this.another();
     this.changed();
   }
+  /** One round further; after the last round of a match begins another, with its own story and mark. */
   private another() {
+    // after the last round of a match comes the first of another
+    if (this.game!.look(0).phase === Phase.MatchOver) this.startMatch();
     this.settings = onward(this.settings);
     this.game!.next();
+    this.record();
   }
   /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
   rise() {
@@ -693,10 +759,7 @@ export class Table {
         return !this.ready.has(s) && !person?.auto && !stand && (this.six || person?.port);
       });
       const next = () => {
-        // after the last round of a match comes the first of another
-        if (look.phase === Phase.MatchOver) this.story = begun();
         this.another();
-        this.record();
         this.changed();
       };
       // nobody here at all: the match waits for somebody to come back
@@ -706,12 +769,10 @@ export class Table {
     }
     const seat = look.current;
     const { person, robot, stand } = this.chairs[seat];
-    const fresh = look.last === null && look.log.length > 0;
-    const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
     // the cards have to be dealt first, and a bomb gets its moment
-    const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? (look.anti ? 2.7 : 1.8) : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
+    const wait = this.waitOf(look);
     // six wait for whoever is not here, until the host does not want to any more
-    if (this.six && !stand && !person?.port && !person?.auto) return;
+    if (this.six && !stand && !person?.port && !person?.auto) return void (this.clockAt = null);
     if (!person || person.auto || stand) return void this.robotMove(epoch, person ? 3 : robot, wait);
     if (!person.port) {
       if (person.missed) return void this.robotMove(epoch, 3, wait);
@@ -733,6 +794,13 @@ export class Table {
         void this.robotMove(epoch, 2, 0);
       });
     }
+  }
+
+  /** How long after a turn begins its clock starts: the cards have to come down first. */
+  private waitOf(look: Look): number {
+    const fresh = look.last === null && look.log.length > 0;
+    const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
+    return this.pace.trick * (fresh ? 1 : !look.log.length ? (look.anti ? 2.7 : 1.8) : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
   }
 
   private async robotMove(epoch: number, level: Level, wait: number) {
@@ -803,6 +871,7 @@ export class Table {
           settings: this.settings,
           me,
           host: p.host,
+          ...(this.game && this.match && { match: this.match }),
           look: this.game && me !== null ? recalled(this.game.look(me), this.settings) : null,
           left: this.clockLeft(left),
           turn: this.turn,
@@ -825,8 +894,9 @@ export class Table {
       v: 1,
       ...(this.hostBadge && { hostBadge: this.hostBadge }),
       settings: this.settings,
-      chairs: this.chairs.map(({ robot, face, person: p, stand }) => ({ robot, face, ...(stand && { stand }), ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
+      chairs: this.chairs.map(({ robot, face, person: p, stand }) => ({ robot, face, ...(stand && { stand }), ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud, source: p.source, ...(p.via && { via: p.via }) } }) })),
       game: this.game && text(this.game.save()),
+      ...(this.game && this.match && { match: this.match }),
       story: this.game && this.story,
       sat: [...this.sat.values()],
       round: this.game && this.round,
@@ -834,7 +904,7 @@ export class Table {
   }
 
   /** A match that was put away. People find their seats again by their keys. null if it cannot be read. */
-  static restore(saved: Saved, engine: Engine, thinker: Thinker, pace: Pace = PACE): Table | null {
+  static restore(saved: Saved, engine: Engine, thinker: Thinker, pace: Pace = PACE, options: { legacyGate?: boolean } = {}): Table | null {
     try {
       const settings = settle(saved.settings);
       if (saved.v !== 1 || saved.chairs.length !== settings.rules.people) return null;
@@ -843,6 +913,7 @@ export class Table {
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game || t.game.look(0).left.length !== settings.rules.people) return null;
+        t.match = isMatch(saved.match) ? saved.match : oldMatch(saved.game);
         // one round is told when it is over, so that there is one less than are played
         const { story } = saved, look = t.game.look(0);
         if (isStory(story) && story.rounds.length === look.round - (look.phase < Phase.RoundOver ? 1 : 0)) t.story = story;
@@ -856,7 +927,8 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
+        const source: SeatSource = c.person.host || !isSource(c.person.source) ? (c.person.host ? 'host' : 'unknown') : c.person.source;
+        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, source, ...(c.person.via && { via: c.person.via }), port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
@@ -864,6 +936,12 @@ export class Table {
         if (!t.chairs[x.seat]) continue;
         t.sat.set(x.key, x.name ? { ...x, name: cleanName(x.name) } : x);
         t.places = Math.max(t.places, x.place);
+      }
+      if (options.legacyGate && saved.game) {
+        const known = new Set<string>();
+        for (const c of saved.chairs) if (c.person && !c.person.host) known.add(c.person.key);
+        for (const x of saved.sat ?? []) known.add(x.key);
+        t.gate = known;
       }
       return t;
     } catch {

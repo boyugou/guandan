@@ -10,11 +10,12 @@
 //!    only when it has a choice, and a forced play needs no network at all.
 
 use crate::cards::*;
-use crate::endgame::Solver;
+use crate::endgame::PooledSolver;
 use crate::features::*;
 use crate::game::*;
 use crate::moves::*;
 use crate::search::Search;
+use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 /// The file of the network, which stays in memory as it came. The weights are read where they lie in it.
@@ -48,29 +49,53 @@ impl FastLin {
     #[inline(always)]
     fn add(&self, inputs: impl Iterator<Item = (usize, f32)>, y: &mut [f32]) {
         let (n_out, w) = (self.n_out, self.weights());
-        let (mut at, mut by) = ([0u16; WIDEST], [0f32; WIDEST]);
+        let mut at = [MaybeUninit::<u16>::uninit(); WIDEST];
+        let mut by = [MaybeUninit::<f32>::uninit(); WIDEST];
         let (mut n, mut most) = (0, 0f32);
         for (i, x) in inputs {
             let x = x * self.scale[i];
-            at[n] = i as u16;
-            by[n] = x;
-            n += (x != 0.0) as usize;
-            most = if x.abs() > most { x.abs() } else { most };
+            if x != 0.0 {
+                at[n].write(i as u16);
+                by[n].write(x);
+                n += 1;
+                let ax = x.abs();
+                if ax > most {
+                    most = ax;
+                }
+            }
         }
         if n == 0 {
             return;
         }
+        let at = unsafe { std::slice::from_raw_parts(at.as_ptr() as *const u16, n) };
+        let by = unsafe { std::slice::from_raw_parts(by.as_ptr() as *const f32, n) };
         let whole = FACTOR / most;
-        let mut room = [0i32; WIDEST];
-        let sum = &mut room[..n_out];
-        for (at, by) in at[..n].chunks(8).zip(by[..n].chunks(8)) {
+        let mut room = [MaybeUninit::<i32>::uninit(); WIDEST];
+        let sum = unsafe {
+            std::ptr::write_bytes(room.as_mut_ptr(), 0, n_out);
+            std::slice::from_raw_parts_mut(room.as_mut_ptr() as *mut i32, n_out)
+        };
+        let mut at_chunks = at.chunks_exact(8);
+        let mut by_chunks = by.chunks_exact(8);
+        for (at_c, by_c) in (&mut at_chunks).zip(&mut by_chunks) {
             let (mut a, mut x) = ([0i16; 8], [&w[..n_out]; 8]);
-            for (k, (&i, &v)) in at.iter().zip(by).enumerate() {
+            for (k, (&i, &v)) in at_c.iter().zip(by_c).enumerate() {
                 let v = v * whole;
                 a[k] = (v + if v < 0.0 { -0.5 } else { 0.5 }) as i32 as i16;
                 x[k] = &w[i as usize * n_out..][..n_out];
             }
-            add_rows(a, x, sum);
+            add_rows_8(a, x, sum);
+        }
+        let rem_at = at_chunks.remainder();
+        let rem_by = by_chunks.remainder();
+        if !rem_at.is_empty() {
+            let (mut a, mut x) = ([0i16; 8], [&w[..n_out]; 8]);
+            for (k, (&i, &v)) in rem_at.iter().zip(rem_by).enumerate() {
+                let v = v * whole;
+                a[k] = (v + if v < 0.0 { -0.5 } else { 0.5 }) as i32 as i16;
+                x[k] = &w[i as usize * n_out..][..n_out];
+            }
+            add_rows_tail(&a[..rem_at.len()], &x[..rem_at.len()], sum);
         }
         // a product has lost seven bits
         let unit = 128.0 / whole;
@@ -133,10 +158,10 @@ fn ones(bits: &[u8]) -> impl Iterator<Item = usize> + '_ {
 /// `y += (a[0] * x[0] + 64 >> 7) + (a[1] * x[1] + 64 >> 7) + …`. The product of a number of 13 bits and one of 8 is cut to 16
 /// bits, so that one instruction makes eight of them.
 #[inline(always)]
-fn add_rows(a: [i16; 8], x: [&[u8]; 8], y: &mut [i32]) {
+fn add_rows_8(a: [i16; 8], x: [&[u8]; 8], y: &mut [i32]) {
     let n = y.len();
     let x: [&[u8]; 8] = x.map(|r| &r[..n]);
-    #[allow(unused_mut)] // where there is neither kind of SIMD
+    #[allow(unused_mut)]
     let mut k = 0;
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
     unsafe {
@@ -147,7 +172,6 @@ fn add_rows(a: [i16; 8], x: [&[u8]; 8], y: &mut [i32]) {
             let (mut low, mut high) = (zero, zero);
             for i in 0..8 {
                 let w = v128_load(x[i].as_ptr().add(k) as *const v128);
-                // the weight in the upper half of sixteen bits is the weight times 256
                 let (l, h) = (
                     i8x16_shuffle::<16, 0, 17, 1, 18, 2, 19, 3, 20, 4, 21, 5, 22, 6, 23, 7>(w, zero),
                     i8x16_shuffle::<16, 8, 17, 9, 18, 10, 19, 11, 20, 12, 21, 13, 22, 14, 23, 15>(w, zero),
@@ -184,6 +208,66 @@ fn add_rows(a: [i16; 8], x: [&[u8]; 8], y: &mut [i32]) {
     }
     for k in k..n {
         for i in 0..8 {
+            y[k] += (a[i] as i32 * x[i][k] as i8 as i32 + 64) >> 7;
+        }
+    }
+}
+
+#[inline(always)]
+fn add_rows_tail(a: &[i16], x: &[&[u8]], y: &mut [i32]) {
+    let n = y.len();
+    let m = a.len();
+    debug_assert!(m < 8 && x.len() == m);
+    #[allow(unused_mut)]
+    let mut k = 0;
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    unsafe {
+        use core::arch::wasm32::*;
+        let mut av = [i16x8_splat(0); 8];
+        for i in 0..m {
+            av[i] = i16x8_splat(a[i]);
+        }
+        let zero = i8x16_splat(0);
+        while k + 16 <= n {
+            let (mut low, mut high) = (zero, zero);
+            for i in 0..m {
+                let w = v128_load(x[i].as_ptr().add(k) as *const v128);
+                let (l, h) = (
+                    i8x16_shuffle::<16, 0, 17, 1, 18, 2, 19, 3, 20, 4, 21, 5, 22, 6, 23, 7>(w, zero),
+                    i8x16_shuffle::<16, 8, 17, 9, 18, 10, 19, 11, 20, 12, 21, 13, 22, 14, 23, 15>(w, zero),
+                );
+                low = i16x8_add(low, i16x8_q15mulr_sat(l, av[i]));
+                high = i16x8_add(high, i16x8_q15mulr_sat(h, av[i]));
+            }
+            let at = y.as_mut_ptr().add(k) as *mut v128;
+            v128_store(at, i32x4_add(v128_load(at), i32x4_extend_low_i16x8(low)));
+            v128_store(at.add(1), i32x4_add(v128_load(at.add(1)), i32x4_extend_high_i16x8(low)));
+            v128_store(at.add(2), i32x4_add(v128_load(at.add(2)), i32x4_extend_low_i16x8(high)));
+            v128_store(at.add(3), i32x4_add(v128_load(at.add(3)), i32x4_extend_high_i16x8(high)));
+            k += 16;
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        use core::arch::aarch64::*;
+        let zero = vdupq_n_s8(0);
+        while k + 16 <= n {
+            let (mut low, mut high) = (vdupq_n_s16(0), vdupq_n_s16(0));
+            for i in 0..m {
+                let w = vld1q_s8(x[i].as_ptr().add(k) as *const i8);
+                low = vaddq_s16(low, vqrdmulhq_n_s16(vreinterpretq_s16_s8(vzip1q_s8(zero, w)), a[i]));
+                high = vaddq_s16(high, vqrdmulhq_n_s16(vreinterpretq_s16_s8(vzip2q_s8(zero, w)), a[i]));
+            }
+            let at = y.as_mut_ptr().add(k);
+            vst1q_s32(at, vaddw_s16(vld1q_s32(at), vget_low_s16(low)));
+            vst1q_s32(at.add(4), vaddw_high_s16(vld1q_s32(at.add(4)), low));
+            vst1q_s32(at.add(8), vaddw_s16(vld1q_s32(at.add(8)), vget_low_s16(high)));
+            vst1q_s32(at.add(12), vaddw_high_s16(vld1q_s32(at.add(12)), high));
+            k += 16;
+        }
+    }
+    for k in k..n {
+        for i in 0..m {
             y[k] += (a[i] as i32 * x[i][k] as i8 as i32 + 64) >> 7;
         }
     }
@@ -720,9 +804,14 @@ impl FastNet {
         sc.q_buf.clear();
         let mut best_i = 0usize;
         let mut best_q = f32::NEG_INFINITY;
+        let hand_ctx = (self.a_in == ACTION_DIM).then(|| {
+            let counts = SfScan::new(&g.hands[me as usize], g.level).counts();
+            let small_bomb = g.phase == Phase::Play && moves.iter().any(|b| b.kind == Kind::Bomb && b.cards.len() <= 5);
+            (counts, small_bomb)
+        });
 
         for (mi, mv) in moves.iter().enumerate() {
-            encode_action(g, me, mv, &mut sc.a_buf);
+            encode_action_cached(g, me, mv, hand_ctx, &mut sc.a_buf);
             sc.head_a[..n0].copy_from_slice(&sc.head_base[..n0]);
             h0.add_bits(&sc.a_buf[..self.a_in], self.z_dim, &mut sc.head_a[..n0]);
             relu_inplace(&mut sc.head_a[..n0]);
@@ -785,7 +874,7 @@ impl FastNet {
     /// that sees all hands. `past` is what the four seats remember of the plays so far; what comes after, a seat only
     /// catches up with when it has a choice.
     #[allow(clippy::too_many_arguments)]
-    fn play_on(&self, world: &Game, first: &Move, me: u8, past: &[Memory; 4], cfg: &Search, solver: &mut Option<Solver>, sc: &mut FastScratch) -> f32 {
+    fn play_on(&self, world: &Game, first: &Move, me: u8, past: &[Memory; 4], cfg: &Search, solver: &mut Option<PooledSolver>, sc: &mut FastScratch) -> f32 {
         for (seat, past) in sc.seats.iter_mut().zip(past) {
             seat.h.copy_from_slice(&past.h);
             seat.c.copy_from_slice(&past.c);
@@ -801,13 +890,14 @@ impl FastNet {
             if g.phase == Phase::Play {
                 sc.plays.push(CompactHistMove::from_move(g.current, &next));
             }
-            if g.apply(&next).is_err() || !matches!(g.phase, Phase::Play | Phase::Return) {
+            if !g.apply_fast(next) || !matches!(g.phase, Phase::Play | Phase::Return) {
                 break;
             }
             let p = g.current;
             let sign = if team(p) == me { 1.0 } else { -1.0 };
-            if let Some(solver) = solver.as_mut().filter(|_| g.phase == Phase::Play && g.hands.iter().map(hand_count).sum::<u32>() <= cfg.leaf_cards) {
-                if let Some(v) = solver.leaf_value(&g, 60_000) {
+            if cfg.leaf_cards > 0 && g.phase == Phase::Play && g.hands.iter().map(hand_count).sum::<u32>() <= cfg.leaf_cards {
+                let s = solver.get_or_insert_with(|| PooledSolver::checkout(60_000, f64::INFINITY));
+                if let Some(v) = s.leaf_value(&g, 60_000) {
                     return judged.unwrap_or(v * sign);
                 }
             }
@@ -861,6 +951,9 @@ impl FastNet {
         let Some(mut skel) = root.play_start() else {
             return vec![0.0; m_cnt];
         };
+        skel.history.shrink_to_fit();
+        skel.leads.clear();
+        skel.leads.shrink_to_fit();
         let n = root.history.len();
         let mut keep = vec![false; n];
         let mut kept = 0usize;
@@ -899,9 +992,7 @@ impl FastNet {
                 for t in 0..54 {
                     ps[t] = root.played[p as usize][t].saturating_sub(skel.played[p as usize][t]);
                 }
-                let mut clean_skel = skel.clone();
-                clean_skel.history.clear();
-                clean_skel.history.shrink_to_fit();
+                let clean_skel = skel.clone();
                 encode_state(&clean_skel, p, &mut s_pub);
                 let mut mlp0_pub = first.b.clone();
                 // Bytes 460..1550 (played, counts, levels, finished, trick, tribute) are invariant across worlds!
@@ -916,7 +1007,7 @@ impl FastNet {
                     mlp0_public: mlp0_pub,
                 });
             }
-            if skel.current != p || skel.apply(mv).is_err() {
+            if skel.current != p || !skel.apply_fast(mv.clone()) {
                 break;
             }
         }
@@ -952,7 +1043,7 @@ impl FastNet {
                 };
                 let g_tmp = &mut skel_local[si];
                 g_tmp.hands[pu] = hand_then;
-                encode_state(g_tmp, p, &mut sc.s_buf);
+                encode_state_private(g_tmp, p, &mut sc.s_buf);
                 // Start from precomputed public + h_lstm base, add ONLY private bytes 0..460!
                 let n0 = first.n_out;
                 sc.mlp_a[..n0].copy_from_slice(&sn.mlp0_public);
@@ -1020,7 +1111,16 @@ impl FastNet {
         let weigh = recall > 0 && g.phase == Phase::Play && !g.history.is_empty();
         let drawn: Vec<Game> = (0..if weigh { 2 * n } else { n }).map(|_| g.determinize_belief(g.current, belief, rng)).collect();
         let times = if weigh { Self::resample(&self.smc_log_weights(g, &drawn, g.current, recall, 0.40, 0.04), n, rng) } else { vec![1; n] };
-        let mut worlds: Vec<(Game, u32)> = drawn.into_iter().zip(times).filter(|w| w.1 > 0).collect();
+        let mut worlds: Vec<(Game, u32)> = drawn
+            .into_iter()
+            .zip(times)
+            .filter(|w| w.1 > 0)
+            .map(|(mut w, t)| {
+                w.history = Vec::new();
+                w.leads = Vec::new();
+                (w, t)
+            })
+            .collect();
         rng.shuffle(&mut worlds);
         worlds
     }
@@ -1034,7 +1134,7 @@ impl FastNet {
             Memory { gates: Sum::new(&self.b_lstm, &self.w_hh, 0, &h), first: Sum::new(&first.b, first, self.s_in, &h), h, c }
         });
         sc.seats = past.clone();
-        let mut solver = (cfg.leaf_cards > 0).then(|| Solver::new(60_000));
+        let mut solver: Option<PooledSolver> = None;
         let me = team(g.current);
         move |world, tried| tried.iter().map(|&i| self.play_on(world, &moves[i], me, &past, cfg, &mut solver, &mut sc)).collect()
     }

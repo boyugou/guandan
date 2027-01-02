@@ -1781,6 +1781,115 @@ const T = {
       await r.close();
     }
   },
+  /** Opening another room for a moment does not take the link that belongs to the match that is put away. */
+  async temporary() {
+    const r = await room({ flat: true, init: SIX, view: { width: 844, height: 390 } });
+    for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
+    await r.begin();
+    await pause(500);
+    const seats = await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me));
+    await press(r.host, '菜单');
+    await press(r.host, '保存并离开');
+    await press(r.host, '暂停并离开');
+    for (const p of r.people.slice(1)) await sees(p, '房主已离开');
+    for (const p of r.people.slice(1)) await press(p, '等待房主');
+    // Another room is opened, nobody deals, and the host leaves it again.
+    await press(r.host, '好友对战');
+    await r.host.page.waitForSelector('.invitation .code:not(.off)');
+    await r.host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+    await press(r.host, '复制链接');
+    const temporary = await until(() => r.host.page.evaluate(() => window.copied), 'the temporary link');
+    say(temporary !== r.link, 'the temporary room has a link of its own');
+    await press(r.host, '离开');
+    await r.host.page.waitForSelector('.home .ways, .front');
+    // The kept match comes back with its own room and the link everyone already has.
+    await press(r.host, '继续牌局');
+    await r.host.page.waitForSelector('.player.six');
+    for (const [i, p] of r.people.slice(1).entries()) {
+      await until(async () => (await scene(p).catch(() => null))?.look, `${p.name} is back at the table`);
+      await p.page.waitForFunction(() => !document.querySelector('.line') && !!document.querySelector('.table, .live:not(.front)'), null, { timeout: 30_000 });
+      say((await scene(p)).me === seats[i], `${p.name} is back on the same seat through the old link`);
+    }
+    await press(r.host, '菜单');
+    await press(r.host, '邀请好友');
+    await r.host.page.waitForSelector('.invitation .code:not(.off)');
+    await r.host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+    await press(r.host, '复制链接');
+    const again = await until(() => r.host.page.evaluate(() => window.copied), 'the restored link');
+    say(again === r.link, 'the old room and its link are back, not the temporary one');
+    await r.close();
+  },
+  /** C04: after the host closes the room on purpose, the old link stays dead and a new invitation fills the kept match. */
+  async closedRoom() {
+    const r = await room({ flat: true, view: { width: 844, height: 390 } });
+    const b = await r.join('小丁');
+    await r.begin();
+    await pause(400);
+    // pause the match for later
+    await press(r.host, '菜单');
+    await press(r.host, '保存并离开');
+    await press(r.host, '暂停并离开');
+    await sees(b, '房主已离开');
+    await press(b, '等待房主');
+    // come back once, then give up the seat and close the room on purpose
+    await press(r.host, '继续牌局');
+    await r.host.page.waitForSelector('.table, .live:not(.front)');
+    await pause(400);
+    await press(r.host, '菜单');
+    await ends(r.host);
+    await r.host.page.waitForSelector('.room');
+    await press(r.host, '关闭房间');
+    // a refresh still offers the kept match, without opening the closed link again
+    await r.host.page.reload();
+    await ready(r.host.page);
+    await press(r.host, '继续牌局');
+    await r.host.page.waitForSelector('.table, .live:not(.front)');
+    await pause(500);
+    await press(r.host, '菜单');
+    await press(r.host, '邀请好友');
+    await r.host.page.waitForSelector('.invitation .code:not(.off)');
+    await r.host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+    await press(r.host, '复制链接');
+    const fresh = await until(() => r.host.page.evaluate(() => window.copied), 'the new invitation link');
+    say(fresh !== r.link && !fresh.includes(r.link.split('#r=')[1]), 'a closed room gets a new link and does not reuse the old mark');
+    // the old link cannot get in
+    const oldTry = await person('旧朋友', r.link, r.brokers, { face: 2 });
+    await press(oldTry, '进房间');
+    await pause(3500);
+    say(!(await scene(oldTry)), 'the old link does not lead into the closed room');
+    await oldTry.context.close();
+    // a new friend can sit through the new link
+    const friend = await person('新朋友', fresh, r.brokers, { face: 3 });
+    await press(friend, '进房间');
+    await until(() => scene(friend), 'the new friend comes in through the new link', 30_000);
+    say(!!(await scene(friend))?.look, 'a new friend can sit in the kept match through the new link');
+    r.people.push(friend);
+    await r.close();
+  },
+  /** C01: with no friend yet, a host refresh still restores the room and its link, and a friend can take a robot seat. */
+  async roomRefresh() {
+    const r = await room({ flat: true, view: { width: 844, height: 390 } });
+    await r.begin();
+    await pause(500);
+    // only robots and the host are here when the page is loaded anew
+    await r.host.page.reload();
+    await ready(r.host.page);
+    await r.host.page.waitForSelector('.table, .live:not(.front)', { timeout: 30_000 });
+    const saved = await kept(r);
+    const linkMark = r.link.split('#r=')[1];
+    say(saved?.room?.mark === linkMark && saved?.roomState === 'valid', 'the room binding and its mark are kept through a host refresh without guests');
+    // an old link still leads to the restored table
+    const friend = await person('新朋友', r.link, r.brokers, { face: 1 });
+    await press(friend, '进房间');
+    await until(() => scene(friend), 'the friend comes in through the old link', 30_000);
+    const inside = await scene(friend);
+    say(!!inside?.look, 'the friend sits at the table of the restored room');
+    await until(async () => (await scene(friend)).seats.some((s) => s.kind === 'person' && s.name === '新朋友'), 'the friend appears at a robot seat', 20_000);
+    await until(async () => (await kept(r)).chairs.some((c) => c.person?.name === '新朋友'), 'the host keeps the friend in a chair', 20_000);
+    say(true, 'a friend takes the place that was a robot seat');
+    r.people.push(friend);
+    await r.close();
+  },
   async six() {
     const r = await room({ flat: process.env.REAL !== '1', init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
@@ -3022,8 +3131,11 @@ const T = {
     say(true, 'pictures taken');
   },
 };
+for (const name of only.filter((n) => !(n in T))) say(false, `unknown test: ${name}`);
+let ran = 0;
 for (const [name, run] of Object.entries(T)) {
   if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole'].includes(name)) continue;
+  ran++;
   console.log(name);
   const began = Date.now();
   const r = await run();
@@ -3033,6 +3145,7 @@ for (const [name, run] of Object.entries(T)) {
   }
   console.log(`  ${Math.round((Date.now() - began) / 1000)} s`);
 }
+if (only.length && !ran) say(false, `no tests selected: ${only.join(', ')}`);
 await where.close();
 server.close();
 done('rooms on the web');

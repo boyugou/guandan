@@ -21,10 +21,12 @@ const WOKEN = 2500, DOUBT = 5000;
 /** ms without any broker until the page asks whether there is a network at all, and until it asks again. */
 const WITHOUT = 9000, ASK = 30_000;
 const utf8 = new TextEncoder();
+const plain = new TextDecoder();
 const text = (s: string): number[] => {
   const b = utf8.encode(s);
   return [b.length >> 8, b.length & 255, ...b];
 };
+
 
 export interface Will { topic: string; body: Bytes }
 
@@ -95,7 +97,7 @@ export class Broker {
       const size = (body[0] << 8) | body[1];
       // nothing was asked for that comes with a receipt
       if (head & 6 || body.length < 2 + size) return;
-      this.hub.hear(new TextDecoder().decode(body.subarray(2, 2 + size)), body.slice(2 + size), this);
+      this.hub.hear(plain.decode(body.subarray(2, 2 + size)), body.slice(2 + size), this);
     }
   }
 

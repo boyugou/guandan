@@ -44,8 +44,8 @@ const record = () => (fetching ??= unwrap(soundsUrl, 2, 44100).then((r) => void 
   setTimeout(() => (fetching = null), 5000);
 }));
 
-/** The first of each in the order in which a game needs them, then the other kinds. */
-const ORDER: Sound[] = ['turn', 'straight', 'out', 'flush', 'say', 'kings', 'levelup', 'win', 'lose', 'heart', 'gift', 'defy', 'join', 'leave', 'match'];
+/** Short cues that have no lead-in delay and should have a first copy ready; long fanfares and extra variants are made on demand. */
+const EAGER: Sound[] = ['turn', 'straight', 'out', 'say', 'heart', 'gift', 'join', 'leave'];
 
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -63,12 +63,11 @@ async function stock() {
   if (stocking) return;
   stocking = true;
   await record();
-  for (let round = 0; round < 6; round++)
-    for (const s of ORDER)
-      if (SOUNDS[s]!.kinds > round && (shelf.get(s)?.length ?? 0) <= round) {
-        await provide(s);
-        await nap(round ? 60 : 8);
-      }
+  for (const s of EAGER)
+    if (!(shelf.get(s)?.length)) {
+      await provide(s);
+      await nap(12);
+    }
 }
 
 const quiet = () => !volume.effects && !volume.voice && !volume.music;
@@ -103,6 +102,7 @@ export const wake = quietly(() => {
   }
   resume();
   if (volume.effects) void stock();
+  if (volume.voice && !apart && seated.length) voices.prepare(seated);
 });
 
 function resume() {
@@ -148,11 +148,14 @@ function strike(sound: Sound, { buffer, zero }: Sprite, cuts: readonly Cut[], at
 /** One that was computed. */
 function ring(sound: Sound, at: number, o: How) {
   const all = shelf.get(sound);
-  if (!desk || !all) return;
-  const others = all.length > 1 ? all.filter((b) => b !== last.get(sound)) : all;
-  const buffer = others[Math.floor(Math.random() * others.length)];
+  if (!desk || !all?.length) return;
+  let k = Math.floor(Math.random() * all.length);
+  if (all.length > 1 && all[k] === last.get(sound)) k = (k + 1) % all.length;
+  const buffer = all[k];
   last.set(sound, buffer);
-  const loose = SOUNDS[sound]!.tuned ? 0.002 : 0.045;
+  const recipe = SOUNDS[sound]!;
+  if (all.length < recipe.kinds) void provide(sound);
+  const loose = recipe.tuned ? 0.002 : 0.045;
   desk.start(buffer, Math.max(at, desk.ctx.currentTime), { pan: o.pan, gain: (o.gain ?? 1) * (1 - 0.12 * Math.random()), rate: 1 + loose * (Math.random() * 2 - 1) });
 }
 
@@ -202,15 +205,20 @@ function settle() {
   else {
     resume();
     if (volume.effects) void stock();
+    if (volume.voice && !apart && seated.length) voices.prepare(seated);
   }
 }
 
+let seated: readonly number[] = [];
 /** One of the eggs says something: a line by its name, as in src/assets/voices/index.json, or the call for a move. */
 export const say = quietly((face: number, line: Line | Move, o: Say & { /** the level, for a move */ level?: number } = {}) => {
   if (volume.voice && !apart) voices.say(face, typeof line === 'string' ? line : lineOf(line, o.level ?? 0), o);
 });
 /** Who sits at the table, so that the first word does not come late. */
-export const prepare = quietly((faces: readonly number[]) => voices.prepare(faces));
+export const prepare = quietly((faces: readonly number[]) => {
+  seated = faces;
+  if (ctx && volume.voice && !apart) voices.prepare(faces);
+});
 
 let place = '';
 /** What is heard around the table, without an end, and no words in it. It goes with the volume of the effects. '' is silence. */

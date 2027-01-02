@@ -35,7 +35,7 @@ export function cleanWords(text: string): string {
 /** Whether somebody may speak now, given when they spoke lately. Keeps the list short. */
 export function maySpeak(times: number[], now: number): boolean {
   while (times.length && now - times[0] > RATE.within) times.shift();
-  if (times.length >= RATE.many || now - (times.at(-1) ?? -Infinity) < RATE.pause) return false;
+  if (times.length >= RATE.many || now - (times[times.length - 1] ?? -Infinity) < RATE.pause) return false;
   times.push(now);
   return true;
 }

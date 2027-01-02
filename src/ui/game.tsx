@@ -17,7 +17,7 @@ import { PracticeTools, Trying } from './practice';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
-import { tookPart } from './record';
+import { resultSeat } from './record';
 import { prefer, prefs, session, sheet } from './state';
 import { putAway, Way } from './way';
 import { plan } from './lay';
@@ -129,10 +129,14 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
   );
 }
 
-/** What is said when a round is over. */
+/** What is said when a round is over. A settlement belongs to the seat that played it, not to one taken afterwards. */
 export function resultOf(scene: Scene, look: Look) {
   const r = look.result!;
-  const us = team(look.me);
+  const seat = resultSeat(scene);
+  const mine = seat !== null;
+  // without participation evidence speak only of the finished round, from nobody's side
+  const at = seat ?? look.me;
+  const us = team(at);
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
@@ -142,7 +146,6 @@ export function resultOf(scene: Scene, look: Look) {
     .map((s) => (s.kind === 'empty' ? t('空座位') : s.kind === 'person' && !s.here ? `${s.name} (${t('掉线了')})` : s.name));
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
-  const mine = tookPart(scene);
   // with six it is the whole order that counts, and has no name
   const double = r.order.length < 5 && team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
@@ -164,8 +167,8 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order };
-  return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
+  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order, seat: null as Seat | null };
+  return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order, seat: at };
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */

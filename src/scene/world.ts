@@ -154,7 +154,7 @@ function compares(renderer: THREE.WebGLRenderer): boolean {
     g.bindTexture(g.TEXTURE_2D, t);
     g.texStorage2D(g.TEXTURE_2D, 1, format, 4, 4);
     buffers.push(g.createFramebuffer()!);
-    g.bindFramebuffer(g.FRAMEBUFFER, buffers.at(-1)!);
+    g.bindFramebuffer(g.FRAMEBUFFER, buffers[buffers.length - 1]);
     g.framebufferTexture2D(g.FRAMEBUFFER, at, g.TEXTURE_2D, t, 0);
     return t;
   };

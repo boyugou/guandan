@@ -1,6 +1,7 @@
 // What a person does to their own cards, with real touches where the browser has them, in both pictures of the table; and
 // matches that stand at a certain point, made by the engine.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 import { open } from './player.mjs';
 
@@ -69,7 +70,7 @@ export async function fingers(page, name = '') {
   return { sheet, hand, touch, tap, drag, chosen, prefs, order, middle, at };
 }
 
-const from = (path) => new URL(`../../${path}`, import.meta.url).pathname;
+const from = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const E = (await runnerImport(from('src/engine/engine.ts'))).module;
 export const arranging = (await runnerImport(from('src/ui/arrange.ts'))).module;
 export const engine = await E.Engine.start(readFileSync(from('src/engine/rules.wasm')));

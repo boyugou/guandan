@@ -39,7 +39,12 @@ fn desk() -> std::sync::MutexGuard<'static, Desk> {
 #[no_mangle]
 pub extern "C" fn gd_room(n: usize) -> *mut u8 {
     let mut d = desk();
-    d.buffer = vec![0; n];
+    if d.buffer.capacity() > 65_536 && n < 16_384 {
+        d.buffer = vec![0; n];
+    } else {
+        d.buffer.clear();
+        d.buffer.resize(n, 0);
+    }
     d.buffer.as_mut_ptr()
 }
 #[no_mangle]
@@ -49,8 +54,14 @@ pub extern "C" fn gd_answer() -> *const u8 {
 
 impl Desk {
     fn say(&mut self, bytes: Vec<u8>) -> usize {
-        self.buffer = bytes;
-        self.buffer.len()
+        let len = bytes.len();
+        if self.buffer.capacity() >= len && self.buffer.capacity() <= 65_536 {
+            self.buffer.clear();
+            self.buffer.extend_from_slice(&bytes);
+        } else {
+            self.buffer = bytes;
+        }
+        len
     }
     fn keep(&mut self, g: Match) -> usize {
         let at = self.games.iter().position(Option::is_none).unwrap_or(self.games.len());

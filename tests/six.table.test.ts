@@ -204,6 +204,60 @@ test('the clock ends a turn of six with the simplest move, and never that of som
   table.close();
 });
 
+test('who comes back to six gets their whole turn, not an immediate automatic move after a short or long absence', async () => {
+  for (const absent of [80, 300]) {
+    const { table, all } = full({ ...SIX, clock: 0.25 as 15 });
+    table.begin();
+    while (turn(all) === all[0]) simple(table, all);
+    const gone = turn(all), seat = gone.scene.me as Seat;
+    const then = gone.scene.turn, played = gone.scene.look!.log.length;
+    leaves(gone);
+    await wait(absent);
+    // nobody plays for them while they are away
+    expect(all[0].scene.turn).toBe(then);
+    expect(all[0].scene.look!.log.length).toBe(played);
+    const back = new Guest(table, gone.name, false, gone.key);
+    expect(back.scene.me).toBe(seat);
+    expect(back.scene.turn).toBe(then);
+    expect(back.scene.look!.log.length).toBe(played);
+    // the first scene is sent with the fresh deadline, not with what was left of the old one
+    expect(back.scene.left).toBeGreaterThan(180);
+    await wait(40);
+    expect(back.scene.turn).toBe(then);
+    await until(() => back.scene.turn > then);
+    table.close();
+  }
+});
+
+test('a repeated hello, as when one changes one\'s look, does not give more time', async () => {
+  const { table, all } = full({ ...SIX, clock: 0.25 as 15 });
+  table.begin();
+  while (turn(all) === all[0]) simple(table, all);
+  const g = turn(all), then = g.scene.turn;
+  await wait(80);
+  const before = g.scene.left!;
+  g.say({ do: 'hello', v: 1, key: g.key, name: g.name, face: 1, seats: 6 });
+  expect(g.scene.turn).toBe(then);
+  expect(g.scene.left!).toBeLessThanOrEqual(before);
+  await until(() => g.scene.turn > then);
+  table.close();
+});
+
+test('when the host lets a robot play for somebody who is away, it moves at once', async () => {
+  const { table, all } = full({ ...SIX, clock: 0.2 as 15 });
+  table.begin();
+  while (turn(all) === all[0]) simple(table, all);
+  const gone = turn(all), seat = gone.scene.me as Seat, then = gone.scene.turn;
+  const led = !gone.scene.look!.last;
+  leaves(gone);
+  await wait(260);
+  expect(all[0].scene.turn).toBe(then);
+  table.stand(seat, true);
+  await until(() => all[0].scene.turn > then);
+  expect(all[0].scene.look!.log.at(-1)).toMatchObject({ p: seat, m: { kind: led ? Kind.Single : Kind.Pass } });
+  table.close();
+});
+
 test('a scene says the same number of people everywhere', () => {
   const table = new Table(engine, quick, SETTINGS, undefined, FAST);
   const host = new Guest(table, 'host', true);

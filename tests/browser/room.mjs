@@ -151,7 +151,7 @@ const roundOf = async (r) => {
 
 // ---- nobody is told what they must not know ----
 
-const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn', 'rounds', 'waited'];
+const SCENE = ['host', 'left', 'look', 'match', 'me', 'ready', 'rounds', 'seats', 'settings', 'turn', 'waited'];
 const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
 const SITTER = ['auto', 'away', 'face', 'here', 'host', 'id', 'kind', 'level', 'look', 'loud', 'name', 'place'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
@@ -494,8 +494,11 @@ const T = {
   },
 };
 
+for (const name of only.filter((n) => !(n in T))) say(false, `unknown test: ${name}`);
+let ran = 0;
 for (const [name, run] of Object.entries(T)) {
   if (only.length && !only.includes(name)) continue;
+  ran++;
   console.log(name);
   const began = Date.now();
   const r = await run();
@@ -504,6 +507,7 @@ for (const [name, run] of Object.entries(T)) {
   await r.close();
   console.log(`  ${Math.round((Date.now() - began) / 1000)} s`);
 }
+if (only.length && !ran) say(false, `no tests selected: ${only.join(', ')}`);
 await fast.close();
 await other?.close();
 done('rooms');

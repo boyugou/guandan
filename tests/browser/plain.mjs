@@ -252,5 +252,25 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
   }
   await page.context().close();
 }
+{
+  // A WebView of Chrome 90 has no Array.prototype.at: the plain table still deals a whole hand.
+  const context = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, locale: 'zh-CN' });
+  await context.addInitScript(() => {
+    localStorage.setItem('guandan.prefs', JSON.stringify({ flat: true, sound: 0, air: false }));
+    delete Array.prototype.at;
+  });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(url);
+  await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
+  await page.evaluate(() => [...document.querySelectorAll('.home button')].find((x) => x.textContent.includes('人机对战')).click());
+  await page.waitForSelector('.begin');
+  await page.evaluate(() => [...document.querySelectorAll('.begin')].find((x) => !x.disabled).click());
+  await page.waitForSelector('.hand .card');
+  const dealt = await page.locator('.hand .card').count();
+  if (dealt !== 27) errors.push(`${dealt} cards dealt without Array.prototype.at`);
+  await context.close();
+}
 await b.close();
 done('plain');

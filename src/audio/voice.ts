@@ -26,8 +26,49 @@ const variants = (face: number, line: Line) => {
   return all.filter((id) => id in mine);
 };
 
+interface Packed {
+  pcm: Int16Array;
+  scale: number;
+  rate: number;
+  clips: Map<string, readonly [offset: number, length: number]>;
+}
+type Loaded = { sprite: Sprite; packed: Packed | null };
+
+function packVoice(face: number, sprite: Sprite): Loaded {
+  const { buffer, zero } = sprite;
+  if (typeof AudioBuffer === 'undefined' || typeof buffer?.getChannelData !== 'function') return { sprite, packed: null };
+  const raw = buffer.getChannelData(0);
+  const rate = buffer.sampleRate;
+  const entries = Object.entries(INDEX[face] ?? {});
+  let total = 0;
+  let peak = 1;
+  const spans: [string, number, number][] = [];
+  for (const [id, [start, length]] of entries) {
+    const from = Math.max(0, Math.min(raw.length, Math.round((zero + start) * rate)));
+    const to = Math.max(from, Math.min(raw.length, Math.round((zero + start + length) * rate)));
+    const len = to - from;
+    spans.push([id, from, len]);
+    total += len;
+    for (let i = from; i < to; i++) {
+      const a = Math.abs(raw[i]);
+      if (a > peak) peak = a;
+    }
+  }
+  const pcm = new Int16Array(total);
+  const clips = new Map<string, readonly [number, number]>();
+  const inv = 32767 / peak;
+  let at = 0;
+  for (const [id, from, len] of spans) {
+    clips.set(id, [at, len]);
+    for (let i = 0; i < len; i++) pcm[at + i] = Math.round(raw[from + i] * inv);
+    at += len;
+  }
+  // Drop the large Float32 AudioBuffer reference once packed into 16-bit clips.
+  return { sprite: { buffer: null as unknown as AudioBuffer, zero }, packed: { pcm, scale: peak / 32767, rate, clips } };
+}
+
 export class Voices {
-  private readonly files = new Map<number, Promise<Sprite | null>>();
+  private readonly files = new Map<number, Promise<Loaded | null>>();
   private readonly last = new Map<string, string>();
   private kept = KEPT;
   private waiting: Word[] = [];
@@ -41,10 +82,11 @@ export class Voices {
 
   /** Has the voices of these faces at hand before they are needed. */
   prepare(faces: readonly number[]) {
-    const many = Math.max(KEPT, new Set(faces).size);
+    const unique = [...new Set(faces)];
+    const many = Math.max(KEPT, Math.min(6, unique.length));
     // not fewer before all of them are found, or one would push out the next
     this.kept = Math.max(this.kept, many);
-    for (const f of faces) void this.file(f);
+    for (const f of unique) void this.file(f);
     this.kept = many;
     this.tidy();
   }
@@ -67,11 +109,11 @@ export class Voices {
     this.busy?.stop();
   }
 
-  private file(face: number): Promise<Sprite | null> {
+  private file(face: number): Promise<Loaded | null> {
     let f = this.files.get(face);
     // now it is the last one heard
     this.files.delete(face);
-    f ??= this.fetch(face).catch(() => {
+    f ??= this.fetch(face).then((s) => packVoice(face, s)).catch(() => {
       // perhaps only the connection: the next time may do
       setTimeout(() => this.files.delete(face), 5000);
       return null;
@@ -88,15 +130,15 @@ export class Voices {
     if (!word) return;
     let gone = false;
     const mine = (this.busy = { stop: () => { gone = true; this.next(); } });
-    void this.file(word.face).then((sprite) => {
+    void this.file(word.face).then((loaded) => {
       if (gone || this.busy !== mine) return;
       const desk = this.desk();
-      if (!sprite || !desk || Date.now() - word.since > STALE) return this.next();
-      this.play(desk, sprite, word);
+      if (!loaded || !desk || Date.now() - word.since > STALE) return this.next();
+      this.play(desk, loaded, word);
     }).catch(() => { if (this.busy === mine) this.next(); });
   }
 
-  private play(desk: Desk, sprite: Sprite, { face, line, pan }: Word) {
+  private play(desk: Desk, { sprite, packed }: Loaded, { face, line, pan }: Word) {
     const all = variants(face, line), who = `${face} ${line}`;
     const others = all.length > 1 ? all.filter((id) => id !== this.last.get(who)) : all;
     const id = others[Math.floor(Math.random() * others.length)];
@@ -106,7 +148,20 @@ export class Voices {
     const at = ctx.currentTime + BREATH;
     // A hair higher or lower, so that the same clip is not quite the same again.
     const rate = 1 + 0.012 * (Math.random() * 2 - 1);
-    const { src, gain } = desk.start(sprite.buffer, at, { pan, rate, bus: desk.voice, from: sprite.zero + start, length });
+    let started: ReturnType<Desk['start']>;
+    if (packed) {
+      const span = packed.clips.get(id);
+      if (!span || span[1] <= 0) return this.next();
+      const [off, len] = span;
+      const clip = new AudioBuffer({ numberOfChannels: 1, length: len, sampleRate: packed.rate });
+      const out = clip.getChannelData(0);
+      const { pcm, scale } = packed;
+      for (let i = 0; i < len; i++) out[i] = pcm[off + i] * scale;
+      started = desk.start(clip, at, { pan, rate, bus: desk.voice });
+    } else {
+      started = desk.start(sprite.buffer, at, { pan, rate, bus: desk.voice, from: sprite.zero + start, length });
+    }
+    const { src, gain } = started;
     let over = false;
     const done = () => {
       if (over) return;
