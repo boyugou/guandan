@@ -152,13 +152,15 @@ for (let seed = 1; seed < 400 && !wide.length; seed++) {
   game.close();
 }
 if (!wide.length) errors.push('no wide play was found');
-for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [390, 844]]) {
-  const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true } });
+for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [760, 320], [667, 375], [844, 390], [1180, 820], [390, 844]]) {
+  const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true, ...(width === 760 && { big: true, shape: 'rows' }) } });
   await page.waitForSelector('.deep0 .fan');
   await page.waitForTimeout(1500);
   const checks = await page.evaluate(() => {
-    const q = document.querySelector('.deep0 .fan').getBoundingClientRect();
-    return [...document.querySelectorAll('.counter, .player .pass')].map((label) => {
+    const row = document.querySelector('.deep0 .fan').getBoundingClientRect();
+    const kind = document.querySelector('.deep0 .kind').getBoundingClientRect();
+    return [...document.querySelectorAll('.counter, .player .pass, .player:not(.at0) .about, .playing button')].map((label) => {
+      const q = label.closest('.playing') ? kind : row;
       const p = label.getBoundingClientRect();
       const by = [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
       return { name: label.className, by };
