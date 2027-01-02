@@ -21,7 +21,7 @@ const breaks = (page) => page.evaluate(async () => {
   button('出牌').click();
   return true;
 });
-const RULES = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
+const RULES = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true, lefty: true } });
