@@ -626,9 +626,8 @@ export class Stage {
     this.follow();
     this.renderer.toneMapping = this.world.tone;
     this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * (this.bursts ? this.hush.now : 0)) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
-    // breathing moves a shadow by less than one can see
-    // and on a screen of 120 the shadow of what flies may be that of the picture before
-    const due = Math.abs(this.clock - this.cast) > (moving || hops ? 0.0105 : resting ? 0.09 : 0.03);
+    // breathing moves a shadow by less than one can see, but what flies would be dark in every second picture under its own
+    const due = moving || hops || Math.abs(this.clock - this.cast) > (resting ? 0.09 : 0.03);
     // but no head may leave its own behind, or its hat is dark in every second picture
     const outran = this.eggs.filter((e) => e.outran(due)).length > 0;
     if (due || outran) {
