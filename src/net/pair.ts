@@ -176,6 +176,15 @@ export class Pair {
 
   private tick() {
     const now = Date.now();
+    // the clock of the device was set back: what has passed by then has still passed
+    const back = this.ticked - now;
+    if (back > 0) {
+      for (const item of this.waiting.values()) item.at -= back, item.since -= back, item.spread -= back;
+      this.heard -= back;
+      this.straight -= back;
+      this.shaky -= back;
+      this.limit -= back;
+    }
     // the page has slept, and may have missed the answers
     if (now - this.ticked > 5000) this.heard = Math.max(this.heard, now - SILENCE + ANSWER);
     this.ticked = now;

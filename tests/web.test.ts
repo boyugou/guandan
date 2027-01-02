@@ -92,6 +92,35 @@ test('one that is missing is sent again as soon as a later one has come', async 
   }
 });
 
+test('what is missing is sent again, and who is gone is found out, also when the clock of the device has been set back', async () => {
+  const [h, g] = [await newKeys(), await newKeys()];
+  const mark = await markOf(h.open);
+  const [hk, gk] = [await between(h, g.open, mark, false), await between(g, h.open, mark, true)];
+  const got: string[] = [];
+  let lose = 1, set = 0, cut = false;
+  const now = Date.now.bind(Date);
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + set);
+  const a: Pair = new Pair('x', hk, (f) => cut || lose-- > 0 || setTimeout(() => void b.hear(f), 20), false);
+  const b: Pair = new Pair('x', gk, (f) => cut || setTimeout(() => void a.hear(f), 20), true);
+  b.ontext = (t) => got.push(t);
+  const over = vi.fn();
+  a.onover = over;
+  try {
+    a.send('t', '1');
+    await new Promise((r) => setTimeout(r, 300));
+    set = -3600_000;
+    await vi.waitFor(() => expect(got).toEqual(['1']), { timeout: 4000, interval: 20 });
+    cut = true;
+    a.check(500);
+    set = -7200_000;
+    await vi.waitFor(() => expect(over).toHaveBeenCalledTimes(1), 9000);
+  } finally {
+    a.end();
+    b.end();
+    vi.restoreAllMocks();
+  }
+}, 15_000);
+
 test('a line on which answers take long is not given up because the table asks for a quick one', async () => {
   const [h, g] = [await newKeys(), await newKeys()];
   const mark = await markOf(h.open);
