@@ -1,5 +1,6 @@
 // The end of a match, as a guest sees it while others wait or are waited for: nothing that is written lies under the
 // cards of the biggest bomb or the disc, at any size and for either hand. The table is made up: node tests/browser/end.mjs [address]
+import { writeFile } from 'node:fs/promises';
 import { browser, done, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -18,7 +19,7 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
   let line, turn = 100;
   /** Before the end the last round is played, and this page sees it: only then the result is its own. */
   const tell = (ready, names, over = true) => line.send(JSON.stringify({ at: 'scene', scene: {
-    ...SCENE, ...(!over && { story: undefined }), me: 0, turn: ++turn, ready,
+    ...SCENE, ...(!over ? { story: undefined } : { evening: { matches: 3, people: ['我', ...names].map((name, i) => ({ id: `p${i}`, name, won: [2, 1, 2, 1][i] })) } }), me: 0, turn: ++turn, ready,
     seats: [0, 1, 2, 3].map((i) => ({ kind: 'person', id: `p${i}`, name: i ? names[i - 1] : '我', face: i * 2, here: true, host: i === 1, auto: false, place: i, loud: true })),
     look: { ...SCENE.look, me: 0, ...(over ? { winner: 0, result: { ...SCENE.look.result, passed, ...(passed && { after: [12, 3] }) } } : { phase: 1, winner: -1, levels: SCENE.look.result.before, result: undefined, rest: undefined }) },
   } }));
@@ -73,14 +74,17 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
           return [((v.x + 1) / 2) * s.size.w, ((1 - v.y) / 2) * s.size.h];
         }));
         const { play } = s.discs, { x, y, r } = play.seen;
-        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
+        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ...boxes('.finale .changes > *').map((r) => ['level', r]), ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
           ['cards', cards.length ? box(cards) : null], ['disc', play.shown ? [x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9] : null]].filter(([, r]) => r);
         const over = [];
         // the title and its lines are one text, whose letters have empty space around them
         things.forEach(([a, p], i) => {
           if (p[0] < 0 || p[1] < 0 || p[2] > s.size.w || p[3] > s.size.h) over.push(`${a} leaves the page`);
-          for (const [b, q] of things.slice(i + 1)) if (a !== b && !(a === 'title' && b === 'line') && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2) over.push(`${a} and ${b}`);
+          for (const [b, q] of things.slice(i + 1)) if (a !== b && !(a === 'title' && /line|level/.test(b)) && !(a === 'line' && b === 'level') && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2) over.push(`${a} and ${b}`);
         });
+        // every name has its number
+        const gain = document.querySelector('.finale .gain'), [g] = gain ? boxes('.finale .gain') : [];
+        if (g && words('.finale .gain span').some((w) => w[0] < g[0] - 1 || w[2] > g[2] + 1)) over.push('a line is cut off');
         // the lower edge of the disc is above the table, or it is not seen whole
         const low = play.shown ? play.mesh.localToWorld(new V(0, -1, 0)).y : 1;
         return { over, prize: cards.length, low };
@@ -92,6 +96,20 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
       console.log(`${over.length ? '  BAD' : '  ok '} ${where}${prize ? '' : ' (no room for the bomb)'} ${over.join('; ')}`);
       if (shots) await page.screenshot({ path: `${shots}/end-${width}-${lefty ? 'left' : 'right'}-${passed ? 'ace' : 'rounds'}-${Object.keys(STATES).indexOf(state)}${names === LONG ? 'l' : 's'}.png` });
     }
+  }
+  // the picture to send into a chat, with names that are long
+  await page.setViewportSize({ width: 568, height: 320 });
+  tell([], LONG);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => [...document.querySelectorAll('.finale button')].find((x) => x.textContent === '结果图片').click());
+  const made = await page.waitForFunction(() => { const i = document.querySelector('.picture img'); return i?.complete && i.naturalWidth && [i.naturalWidth, i.naturalHeight].join(); }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => 'none');
+  if (made !== '1080,1350') bad++;
+  console.log(`${made === '1080,1350' ? '  ok ' : '  BAD'} the picture of the result: ${made}`);
+  if (shots) {
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${shots}/end-picture-${lefty}-${passed}.png` });
+    const data = await page.evaluate(async () => { const b = await (await fetch(document.querySelector('.picture img').src)).arrayBuffer(); return btoa([...new Uint8Array(b)].map((x) => String.fromCharCode(x)).join('')); });
+    await writeFile(`${shots}/result-${lefty}-${passed}.png`, Buffer.from(data, 'base64'));
   }
   await page.context().close();
 }

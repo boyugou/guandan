@@ -10,7 +10,7 @@ import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
-import { beside, Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
+import { beside, Card, CELL, Deck, H, LAYER, large, LYING, POINTS, pose, W, type Corner, type Pose } from './card';
 import { Disc, discWords, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
@@ -46,6 +46,10 @@ const HOME: [number, number][] = [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -
 const SIZE = 1.62;
 /** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
+/** On a phone suits in so long a row would be too narrow to tell a heart from a diamond. */
+const ROW_SMALL = 6;
+/** So small its cards may get there before those of five or six lie closer together, for the same reason. */
+const SMALL = 0.6;
 /** What is left free between one's own cards and those of the one opposite, which both lie a little askew. */
 const CLEAR = 0.45;
 /** Allow for the suit 3 cm below the top and for the height of the row in front. */
@@ -801,14 +805,15 @@ export class Stage {
       const c = cols[part.col];
       const raised = c.ids.every((id) => this.chosen.has(id));
       const back = part.row > 0;
+      const next = stacked ? laid.parts[laid.parts.indexOf(part) + 1]?.cards[0].x : undefined;
       for (const { id, x, y } of part.cards) {
         const card = this.hand.get(id);
         // above another card only the strip at its top is seen
         if (card) {
           const word = (cardOf(id) === 52 || cardOf(id) === 53) && jokers.value !== 'zh';
-          const free = (laid.step / W) * 384 - 5;
-          card.corner = word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free);
-          card.besideTo = stacked && id !== part.cards.at(-1)!.id ? 1 : 0;
+          // as far as the next column: where a play stands in one of its own, the whole card is seen
+          const free = Math.min(W, (next ?? Infinity) - x) * POINTS - 5;
+          card.print(!stacked || id === part.cards.at(-1)!.id ? null : word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free));
         }
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
@@ -1134,7 +1139,10 @@ export class Stage {
     this.followed = now;
     this.playCenter = (right - left) / 2;
     this.playWidth = (left + right) / 3;
-    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => c.to(this.laid(at, cards.length, n, i * 13)));
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
+      const p = this.laid(at, cards.length, n, i * 13);
+      c.to(p).print(p.corner);
+    });
     this.pileUp();
   }
 
@@ -1160,15 +1168,25 @@ export class Stage {
       c.flight!.by = { at: p, seconds, t: 0 };
     });
   }
-  private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
+  private get row() {
+    // where the hand leaves room for two such plays, one before the other
+    const deep = 2 * (H + ROW_STEP) * 0.72 + CLEAR + 0.3;
+    return this.size.h < 460 && this.playedSize < 1 && this.hand_ + 15.3 >= deep ? ROW_SMALL : ROW;
+  }
+  private laid(at: number, n: number, i: number, seed: number, size = 1): Pose & { corner: Corner } {
     const { n: people, shown, broad } = this.sits;
     const [x, far, a] = this.spot(at);
     const many = people > 4;
     const end = atEnd(at, people);
-    const two = n > ROW && (many || !this.over_);
+    const two = n > this.row && (many || !this.over_);
     const count = two ? Math.ceil(n / 2) : n;
     const back = i < count;
     const [k, of] = back ? [i, count] : [i - count, n - count];
+    // in two rows the one in front covers all but the upper half
+    const corner = (step: number): Corner => {
+      const [rank, suit, tall] = large(count > 1 ? (step / size) * POINTS - 4 : 125, two ? 0.95 : 1.7);
+      return [two ? Math.min(0.96, rank) : rank, suit, tall];
+    };
     // At the end the path to the ace occupies the near half and everyone shows their cards beyond it.
     if (this.over_) {
       const [dx, z] = shown[at];
@@ -1176,7 +1194,7 @@ export class Stage {
       const step = Math.min(two ? 1.5 : 2.25, broad * (two ? 1.35 : 1) / Math.max(1, count - 1)) * size;
       const q = turn(Y, a + noise(seed) * (two ? 0.04 : 0.05) + noise(seed + i) * (two ? 0.01 : 0.014));
       const d = new THREE.Vector3((k - (of - 1) / 2) * step + dx, 0, two ? (back ? -1.5 : 1.1) * size : noise(seed + i * 3) * 0.12).applyQuaternion(q);
-      return pose(x + d.x + (two ? 0 : noise(seed + 5) * 0.5), LAYER * (i + 1), z + d.z, q.multiply(FLAT), size);
+      return { ...pose(x + d.x + (two ? 0 : noise(seed + 5) * 0.5), LAYER * (i + 1), z + d.z, q.multiply(FLAT), size), corner: corner(step) };
     }
 
     // Let the cards come closer together before making them smaller. Leave space for the
@@ -1184,6 +1202,7 @@ export class Stage {
     const mid = this.playX(x);
     const room = this.playWidth - 0.98;
     size *= Math.min(this.playedSize, room / (W + (INDEX + 0.2) * (count - 1)), two ? 0.72 : many ? 0.82 : this.playedSize);
+    if (!two && this.playedSize < 1) size = Math.min(size, Math.max(SMALL, room / (W + 1.86 * (count - 1))));
     const step = Math.min((this.playedSize < 1 ? 1.86 : 2.24) * size, (room - W * size) / Math.max(1, count - 1));
     const shift = Math.max(0, room - W * size - (count - 1) * step) / 2;
     const cx = mid + THREE.MathUtils.clamp(x - mid + noise(seed + 5) * 0.5, -shift, shift);
@@ -1195,14 +1214,14 @@ export class Stage {
     const away = many ? -14.3 : -15.3;
     const top = (at ? far : this.mine) - (H + (two ? ROW_STEP : 0)) * size / 2;
     const behind = front ? this.spots.get(at ? at + Math.sign(x) : people / 2)?.cards.length ?? 0 : 0;
-    const start = !many ? -8.6 : two || behind > ROW ? -7.65 : -6.55;
+    const start = !many ? -8.6 : two || behind > this.row ? -7.65 : -6.55;
     // one's own lie clear of those behind them as long as the hand leaves room for that
-    const clear = away + (behind > ROW ? (H + ROW_STEP) * Math.min(this.playedSize, 0.72) : H * Math.min(this.playedSize, many ? 0.82 : 2)) + CLEAR;
+    const clear = away + (behind > this.row ? (H + ROW_STEP) * Math.min(this.playedSize, 0.72) : H * Math.min(this.playedSize, many ? 0.82 : 2)) + CLEAR;
     const free = at ? start : Math.min(this.hand_ - 0.3 - (H + (two ? ROW_STEP : 0)) * size, clear);
     // smaller cards behind leave room further back
     const depth = front ? Math.max(top, at ? start : Math.min(start, clear), free) : Math.max(top, away);
     const d = new THREE.Vector3((k - (of - 1) / 2) * step, 0, (back ? 0 : ROW_STEP) * size + noise(seed + i * 3) * 0.07).applyQuaternion(q);
-    return pose(cx + d.x, LAYER * (i + 1), depth + H * size / 2 + d.z, q.multiply(FLAT), size);
+    return { ...pose(cx + d.x, LAYER * (i + 1), depth + H * size / 2 + d.z, q.multiply(FLAT), size), corner: corner(step) };
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1412,7 +1431,7 @@ export class Stage {
         c.curl = LYING;
         const last = k === order.length - 1;
         const lies = this.laid(at, order.length, k, i * 13);
-        c.fly(lies, { seconds: way.seconds, pack: at ? packed(this.laid(at, order.length, (order.length - 1) >> 1, i * 13), k) : undefined, wait: at ? 0 : way.waits[k], hover: at ? way.waits[k] : 0,
+        c.print(lies.corner).fly(lies, { seconds: way.seconds, pack: at ? packed(this.laid(at, order.length, (order.length - 1) >> 1, i * 13), k) : undefined, wait: at ? 0 : way.waits[k], hover: at ? way.waits[k] : 0,
           // bent by the air they would cut through each other, so each flies a little above the one before
           arc: way.arc + (at && old && !strong ? 4 : 0) + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
         return c;
@@ -1470,7 +1489,8 @@ export class Stage {
           const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.drawn(at, rest.length, n, true) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
           c.glowTo = c.dimTo = 0;
           c.curl = LYING;
-          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + (at ? 0 : n * 0.03), arc: 4 + n * 0.1, flex: 0.006, pack: at ? packed(this.laid(at, rest.length, (rest.length - 1) >> 1, 77 + s, 0.9), n) : undefined });
+          const lies = this.laid(at, rest.length, n, 77 + s, 0.9);
+          c.print(lies.corner).fly(lies, { seconds: 0.5, wait: 0.9 + (at ? 0 : n * 0.03), arc: 4 + n * 0.1, flex: 0.006, pack: at ? packed(this.laid(at, rest.length, (rest.length - 1) >> 1, 77 + s, 0.9), n) : undefined });
           return c;
         });
         this.spots.set(at, { i: played(look), cards });

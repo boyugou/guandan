@@ -1,6 +1,9 @@
 // The plain table. It is printed like the deck: one flat colour, the blow of eggs from the back of the cards, big letters,
 // and one yolk, which lies with whoever is to play. Nothing here is an imitation of the table in three dimensions.
 
+import { MoveSeats } from './seats';
+import { ShareResult } from './share';
+import { evening } from './moments';
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
@@ -23,7 +26,7 @@ import { prefs } from './state';
 import { insets, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
-import { around, isBomb, nameOf, placeOf, RANKS, team } from './words';
+import { around, isBomb, nameOf, placeOf, RANKS, team, isMe } from './words';
 import './plain.css';
 
 /** What lies under everything. It stands still: a phone draws it once. */
@@ -123,8 +126,8 @@ export function Pile({ scene, look, plan: bare }: { scene: Scene; look: Look; pl
         return (
           <div key={n} class={`laid from${sideOf(i, people)} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--k': k, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': sx, '--sy': sy, '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={size} />
-            <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
-            {moved && deep < 3 && <small class="whose">{p === look.me ? t('你') : scene.seats[p].name}</small>}
+            <span class="kind"><small>{isMe(scene, p) ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
+            {moved && deep < 3 && <small class="whose">{isMe(scene, p) ? t('你') : scene.seats[p].name}</small>}
           </div>
         );
       })}
@@ -274,7 +277,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   const now = kept.current;
   if (!now || now.round !== look.round) return begun || look.anti || look.phase !== Phase.Play ? null : <Opening key={look.round} look={look} plan={all} />;
   if (begun && (look.leads.length > 1 || look.phase > Phase.Play)) return null;
-  const name = (s: Seat) => (s === look.me ? t('你') : scene.seats[s].name);
+  const name = (s: Seat) => (isMe(scene, s) ? t('你') : scene.seats[s].name);
   const gifts = now.gifts.filter((g) => !g.back);
   const back = gifts.map((g) => now.gifts.find((x) => x.back && x.from === g.to) ?? { from: g.to, to: g.from, card: undefined, back: true });
   const wide = Math.min(cw * 0.8, 74 * u + Math.max(0, stage.value.h - 390 * u) * 0.06);
@@ -387,13 +390,15 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       <i class="flood" aria-hidden="true" />
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
-        <header><h2>{title}</h2><p class="gain">{gain}</p></header>
+        <header><h2>{title}</h2><p class="gain">{gain}{over && evening(scene) && <><br />{evening(scene)}</>}</p></header>
         {mine && <Podium look={look} seats={seats} />}
         {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
           <LookBack />
+          <MoveSeats scene={scene} />
+          <ShareResult scene={scene} />
           {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('正在发牌')}{goOn && <Button onClick={goOn}>{t('不等待，直接开始')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你准备', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>

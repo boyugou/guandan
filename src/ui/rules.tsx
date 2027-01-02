@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { ONLY_FOUR, RULES, type Rules } from '../engine/engine';
 import { t } from '../lang';
 import type { Lookup, Settings } from '../table/protocol';
-import { SETTINGS, wanted } from '../table/settings';
+import { mayUndo, SETTINGS, wanted } from '../table/settings';
 import { play } from '../audio';
 import { Button, Choice, Group, Switch } from './kit';
 import { mayCount, mayRecall } from './words';
@@ -45,7 +45,7 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
         <Group title={t('规则方案')} class="sets">
           {(Object.keys(SETS) as (keyof typeof SETS)[]).map((k) => {
             const on = same(SETS[k], settings);
-            return <button type="button" role="radio" aria-checked={on} class={on ? 'on' : ''} onClick={() => (play('tap'), onChange({ ...settings, ...SETS[k], rules: { ...SETS[k].rules, people: rules.people } }))}><span class="label">{names[k]}<small class="note-of">{ABOUT()[k]}</small></span></button>;
+            return <button type="button" role="radio" aria-checked={on} class={on ? 'on' : ''} onClick={() => (play('tap'), onChange({ ...settings, ...SETS[k], undo: k !== 'contest', rules: { ...SETS[k].rules, people: rules.people } }))}><span class="label">{names[k]}<small class="note-of">{ABOUT()[k]}</small></span></button>;
           })}
         </Group>
       )}
@@ -61,6 +61,7 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
       </Group>
       <Group title={t('聊天和机器人')}>
         <Switch label={t('打字聊天')} disabled={!onChange} value={settings.chat} onChange={(chat) => onChange?.({ ...settings, chat })} />
+        <Switch label={t('允许收回刚出的牌')} disabled={!onChange} value={mayUndo(settings)} onChange={(undo) => onChange?.({ ...settings, undo })} note={t('10 秒内，对手都同意才能收回，每人每副一次')} />
         {children}
       </Group>
       <Group>

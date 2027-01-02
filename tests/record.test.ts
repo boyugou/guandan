@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { Phase } from '../src/engine/engine';
 import { blank, reads, roundOf, written, type Book } from '../src/record';
-import type { Scene } from '../src/table/protocol';
+import { GUEST, named, type Scene } from '../src/table/protocol';
 import { SETTINGS } from '../src/table/settings';
 import { Table } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
@@ -54,6 +54,29 @@ test('the record of a whole match, as each of two people and two robots sees it'
   expect(written(blank(), auto, 1, roundOf(auto)).rounds).toEqual([0, 0]);
   expect(reads(JSON.parse(JSON.stringify(a)))).toEqual(a);
   for (const bad of [null, {}, { ...a, rounds: 'x' }, { ...a, people: [{}] }]) expect(reads(bad as Book)).toEqual(blank());
+}, 90_000);
+
+test('two who gave no name are not one person in the record', async () => {
+  table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, rounds: 4 } }, [1, 1, 1, 1], FAST);
+  const guests = [new Guest(table, '甲', true), new Guest(table, GUEST), new Guest(table, '乙'), new Guest(table, GUEST, false, 'another'.padEnd(16, 'x'))];
+  let over: Scene | null = null;
+  guests.forEach((g, i) => {
+    let done = -1;
+    g.on = () => {
+      const { look, me, turn } = g.scene;
+      if (!look || me === null) return;
+      if (look.result) return void (i || (over ??= g.scene));
+      if (look.phase > Phase.Play || look.current !== me || done === turn) return;
+      done = turn;
+      g.say({ do: 'play', turn, move: table.game!.legal().at(1) ?? table.game!.legal()[0] });
+    };
+  });
+  table.begin();
+  await until(() => !!over, 60_000);
+  const scene = named(over!);
+  const r = written(blank(), scene, 1, roundOf(scene));
+  expect(r.rounds[0]).toBe(1);
+  expect(r.people.map((p) => p.name)).toEqual(['乙']);
 }, 90_000);
 
 test('a round counts once for who has played in it, also after a lost line or a new page, and not for who gets a seat at its end', async () => {
@@ -112,3 +135,34 @@ test('a round counts once for who has played in it, also after a lost line or a 
   await until(() => [host, second, third, fifth].every((g) => g.scene.look!.round === 2 && g.scene.look!.result));
   expect(rounds()).toEqual([2, 2, 2, 1]);
 }, 60_000);
+
+test('seats changed while the result is shown: the round is not written down a second time', async () => {
+  table = new Table(engine, quick, SETTINGS, [1, 1, 1, 1], FAST);
+  const guests = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  const [a, b] = guests;
+  let book = blank(), playing = '';
+  a.on = () => {
+    if (a.scene.look && !a.scene.look.result) playing = roundOf(a.scene);
+    book = written(book, a.scene, 1, playing);
+  };
+  guests.forEach((g) => g.say({ do: 'auto', on: false }));
+  let done = -1;
+  const plays = (g: Guest) => {
+    const { look, me, turn } = g.scene;
+    if (!look || look.result || look.current !== me || done === turn) return;
+    done = turn;
+    g.say({ do: 'play', turn, move: table.game!.legal().at(1) ?? table.game!.legal()[0] });
+  };
+  const noted = a.on;
+  a.on = (g) => (noted(g), plays(g));
+  b.on = plays;
+  table.begin();
+  await until(() => !!a.scene.look?.result, 60_000);
+  await new Promise((r) => setTimeout(r));
+  expect(book.rounds[0]).toBe(1);
+  const once = book;
+  table.swap(0, 1);
+  await new Promise((r) => setTimeout(r));
+  expect(a.scene.me).toBe(1);
+  expect(book).toEqual(once);
+}, 90_000);
