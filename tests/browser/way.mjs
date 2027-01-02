@@ -10,17 +10,17 @@ const rounds = [[3, 0], [3, 2], [6, 2], [6, 5], [8, 5], [8, 8], [8, 11], [10, 11
   return { order: [team, team ^ 1, team + 2, (team ^ 1) + 2], levels, team };
 });
 /** The third try at one's own ace, with the longest notes there are; seat `current` is to play. */
-const scene = (turn, current) => ({
-  seats: [0, 1, 2, 3].map((i) => ({ kind: 'person', id: `p${i}`, name: ['我', '欧阳小铁匠八个', '上官大掌柜八个', '诸葛老先生八个'][i], face: i * 2, here: true, host: i === 1, auto: false, place: i, loud: true })),
-  settings: { rules: RULES, clock: 0, recall: 'all', chat: true }, me: 0, host: false, left: null, turn, ready: [], rounds,
-  look: { me: 0, rules: [0, 0, 6, 3, 0, 1, 0, 0, 0], levels: [12, 12], fails: [2, 0], banker: 0, level: 12, round: 13, phase: 1, current, hand: [1, 5, 9, 13, 17, 21, 22, 23, 30, 31, 32, 40, 41, 52], left: [14, null, null, null], finished: [], last: null, lastPlayer: 3, anti: false, relay: false, winner: -1, log: [], leads: [], tribute: [], can: true, out: null },
+const scene = (turn, current, n = 4) => ({
+  seats: Array.from({ length: n }, (_, i) => i).map((i) => ({ kind: 'person', id: `p${i}`, name: ['我', '欧阳小铁匠八个', '上官大掌柜八个', '诸葛老先生八个', '司马小账房八个', '东方老寿星八个'][i], face: i * 2, here: true, host: i === 1, auto: false, place: i, loud: true })),
+  settings: { rules: n === 4 ? RULES : { ...RULES, people: 6 }, clock: 0, recall: 'all', chat: true }, me: 0, host: false, left: null, turn, ready: [], rounds: n === 4 ? rounds : rounds.map((r, i) => (i % 2 ? r : { ...r, order: [r.team, r.team + 2, 1 - r.team, 3 - r.team, 5 - r.team, r.team + 4] })),
+  look: { me: 0, rules: [0, 0, 6, 3, 0, 1, 0, 0, 0, n], levels: [12, 12], fails: [2, 0], banker: 0, level: 12, round: 13, phase: 1, current, hand: [1, 5, 9, 13, 17, 21, 22, 23, 30, 31, 32, 40, 41, 52], left: [14, ...Array(n - 1).fill(null)], finished: [], last: null, lastPlayer: 3, anti: false, relay: false, winner: -1, log: [], leads: [], tribute: [], can: true, out: null },
 });
 
 const b = await browser();
 const wrong = [];
-for (const flat of [false, true]) for (const lefty of [false, true]) {
+for (const n of [4, 6]) for (const flat of [false, true]) for (const lefty of [false, true]) {
   let line, turn = 100;
-  const tell = (current) => line.send(JSON.stringify({ at: 'scene', scene: scene(++turn, current) }));
+  const tell = (current) => line.send(JSON.stringify({ at: 'scene', scene: scene(++turn, current, n) }));
   const page = await open(b, `${url}#join`, { deviceScaleFactor: 1, prefs: { lefty, flat, name: '我', sound: 0 } });
   // the page dials when it is told to go in
   await page.routeWebSocket(/\/ws$/, (ws) => {
@@ -30,6 +30,8 @@ for (const flat of [false, true]) for (const lefty of [false, true]) {
   await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('进房间')).click());
   await page.waitForSelector('.way-button');
   await page.waitForTimeout(3500);
+  const dark = await page.evaluate(() => getComputedStyle(document.querySelector('.way-button')).color.match(/\d+/g).slice(0, 3).every((x) => x < 120));
+  if (dark) wrong.push(`${flat ? 'plain' : 'real'} table: the score is dark on dark`);
   const there = () => page.evaluate(() => !!document.querySelector('.way-panel'));
   const tap = async (what) => {
     const { x, y, width, height } = await page.locator(what).boundingBox();
@@ -38,7 +40,7 @@ for (const flat of [false, true]) for (const lefty of [false, true]) {
   };
   for (const [width, height] of lefty ? [[568, 320]] : [[568, 320], [844, 390], [1180, 820], [820, 1180], [320, 568]]) {
     await page.setViewportSize({ width, height });
-    const where = `${flat ? 'plain' : 'real'} table, ${width} x ${height}${lefty ? ', left hand' : ''}`;
+    const where = `${n} people, ${flat ? 'plain' : 'real'} table, ${width} x ${height}${lefty ? ', left hand' : ''}`;
     const need = (ok, what) => ok || wrong.push(`${where}: ${what}`);
     tell(1);
     await page.waitForTimeout(900);
@@ -71,8 +73,8 @@ for (const flat of [false, true]) for (const lefty of [false, true]) {
     });
     faults.forEach((f) => need(false, f));
     const words = await page.locator('.way-panel').innerText();
-    for (const w of ['过 A', '退回 2', '我们第 3 次打 A，这次不过就退回 2', '他们到 A 了，赢一副才轮到打 A']) need(words.includes(w), `it does not say “${w}”`);
-    if (shots) await page.screenshot({ path: `${shots}/way-${flat ? 'plain' : 'real'}-${width}${lefty ? '-left' : ''}.png` });
+    for (const w of [...(n === 4 ? ['过 A', '退回 2'] : ['头游那队升 0 到 3 级']), '我们第 3 次打 A，这次不过就退回 2', '他们到 A 了，赢一副才轮到打 A']) need(words.includes(w), `it does not say “${w}”`);
+    if (shots) await page.screenshot({ path: `${shots}/way-${n}-${flat ? 'plain' : 'real'}-${width}${lefty ? '-left' : ''}.png` });
     await page.mouse.click(width > height || height > 600 ? width * 0.8 : width * 0.5, height * 0.52);
     await page.waitForTimeout(250);
     need(!(await there()), 'a touch beside it leaves it open');

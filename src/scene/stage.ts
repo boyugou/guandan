@@ -386,7 +386,7 @@ export class Stage {
   /** Where the play of a seat lies. */
   private spot(at: number): [number, number, number] {
     const [x, z, a] = this.sits.spots[at];
-    return [x, z + (atEnd(at, this.sits.n) ? 5.4 : 0) * this.upright, a];
+    return [x, z + (atEnd(at, this.sits.n) ? 5.4 : this.sits.n > 4 ? 1.2 : 0) * this.upright, a];
   }
   private look(now: boolean, dt = 0) {
     const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
@@ -770,7 +770,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3 + 7 * this.upright);
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
