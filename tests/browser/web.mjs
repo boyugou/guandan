@@ -1925,8 +1925,8 @@ const T = {
       });
       say(!on.length, `${p.name}: what is said of taking back lies on nothing ${on}`);
     };
-    for (const flat of [true, false]) {
-      const r = await room({ flat, skip: true, tempo: 0.45, view: { width: 568, height: 320 } });
+    for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) for (const flat of [true, false]) {
+      const r = await room({ flat, ...(n === 6 && { init: SIX }), skip: true, tempo: 0.45, view: { width: 568, height: 320 } });
       await r.join('小丁丁');
       await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
       const b = r.people[1];
@@ -1937,8 +1937,8 @@ const T = {
       const mine = async () => { const { look, me } = await scene(b); return look?.phase === 1 && look.current === me; };
       let before = 0;
       // the host may have nothing to play and pass by themselves: then it is too late, and the next turn will do
-      for (let n = 0; ; n++) {
-        if (n > 30) throw new Error('never: a play that can be taken back');
+      for (let k = 0; ; k++) {
+        if (k > 30) throw new Error('never: a play that can be taken back');
         await play(r.people, mine);
         before = (await scene(b)).look.hand.length;
         for (let i = 0; i < 40 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
@@ -1947,19 +1947,19 @@ const T = {
         if (await b.page.evaluate(() => !!document.querySelector('.undo.may'))) break;
       }
       await clear(b);
-      await shot(b, `undo-offer-${flat ? 'plain' : 'real'}`);
+      await shot(b, `undo-offer-${n}-${flat ? 'plain' : 'real'}`);
       await press(b, '收回这手牌');
       await sees(r.host, '小丁丁想收回刚才出的牌');
       // longer than it takes to pass by oneself when nothing can be played
       await pause(1500);
       await clear(r.host);
-      await shot(r.host, `undo-asked-${flat ? 'plain' : 'real'}`);
-      say(await r.host.page.evaluate(() => document.body.innerText.includes('小丁丁想收回刚才出的牌')), `${flat ? 'plain' : 'real'}: the question stays until it is answered`);
+      await shot(r.host, `undo-asked-${n}-${flat ? 'plain' : 'real'}`);
+      say(await r.host.page.evaluate(() => document.body.innerText.includes('小丁丁想收回刚才出的牌')), `${n}-${flat ? 'plain' : 'real'}: the question stays until it is answered`);
       await press(r.host, '同意', '.undo button');
       await until(async () => (await scene(b)).look.hand.length === before, 'the cards are back');
       await sees(r.host, '小丁丁收回了刚才出的牌');
       await pause(900);
-      say((await b.page.evaluate(() => document.querySelectorAll('.hand .card').length)) === before, `${flat ? 'plain' : 'real'}: the cards are in the hand again`);
+      say((await b.page.evaluate(() => document.querySelectorAll('.hand .card').length)) === before, `${n}-${flat ? 'plain' : 'real'}: the cards are in the hand again`);
       await agrees(r, b);
       await play(r.people);
       await r.close();
@@ -1967,35 +1967,35 @@ const T = {
   },
   /** Alone against robots: they have played, and one still takes back what one played before. */
   async solo() {
-    for (const flat of [true, false]) {
-      const p = await person('阿庄', AT, [], { flat, view: { width: 568, height: 320 } });
+    for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) for (const flat of [true, false]) {
+      const p = await person('阿庄', AT, [], { flat, ...(n === 6 && { init: SIX }), view: { width: 568, height: 320 } });
       await press(p, '人机对战');
       await press(p, '开始', '.begin');
       // who deals is sent no scenes: the match as it is kept says the same
       const now = async () => { const s = await kept({ host: p }); return s?.game ? looks(s)[0] : null; };
       const mine = async () => { const l = await now(); return l?.phase === 1 && l.current === 0; };
       let was, at;
-      for (let n = 0; ; n++) {
-        if (n > 30) throw new Error('never: cards of one\'s own');
+      for (let k = 0; ; k++) {
+        if (k > 30) throw new Error('never: cards of one\'s own');
         await until(mine, 'my turn');
         was = (await now());
         for (let i = 0; i < 40 && (await now()).log.length === was.log.length; i++) await act(p.page, { next: false }), await pause(60);
         await until(mine, 'my turn again').catch(async (e) => {
           await shot(p, 'solo-stuck');
           const l = await now();
-          throw new Error(`${e.message}: ${JSON.stringify({ n, phase: l?.phase, current: l?.current, log: l?.log.length, was: was.log.length, hand: l?.hand.length, left: l?.counts })}`);
+          throw new Error(`${e.message}: ${JSON.stringify({ k, phase: l?.phase, current: l?.current, log: l?.log.length, was: was.log.length, hand: l?.hand.length, left: l?.counts })}`);
         });
         at = (await now());
         if (at.hand.length < was.hand.length) break;
       }
       // a bomb has its moment first
       await pause(2800);
-      await shot(p, `solo-${flat ? 'plain' : 'real'}`);
+      await shot(p, `solo-${n}-${flat ? 'plain' : 'real'}`);
       await press(p, '收回这手牌', flat ? '.take-back' : '.undo button');
       await until(async () => { const l = (await now()); return l.hand.length === was.hand.length && l.log.length === was.log.length; }, 'the cards are back, and the plays of the robots gone');
       await pause(900);
-      await shot(p, `solo-back-${flat ? 'plain' : 'real'}`);
-      say(await p.page.evaluate(() => !document.querySelector('.take-back, .undo.may')), `${flat ? 'plain' : 'real'}: back, and not a second time in this round`);
+      await shot(p, `solo-back-${n}-${flat ? 'plain' : 'real'}`);
+      say(await p.page.evaluate(() => !document.querySelector('.take-back, .undo.may')), `${n}-${flat ? 'plain' : 'real'}: back, and not a second time in this round`);
       await p.context.close();
     }
   },
