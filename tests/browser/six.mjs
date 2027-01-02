@@ -170,10 +170,11 @@ const alone = await play(solo, { minutes: 8, until: async (did) => {
   if (!shown++) await shoot('table');
   return did.next >= 2 && (await solo.locator('.hand .card').count()) > 0;
 } });
-must('rounds are played against robots, with hints', alone.hint > 5 && alone.next >= 2);
+must(`rounds are played against robots, with hints: ${JSON.stringify(alone)}`, alone.hint > 5 && alone.next >= 2);
 // a robot plays for oneself, from the menu, until one takes the cards back
 await press('菜单');
-await solo.waitForSelector('.sheet');
+// what is in the menu is loaded when it is opened for the first time
+await solo.waitForFunction(() => [...document.querySelectorAll('.sheet button')].some((x) => x.textContent.startsWith('托管')));
 await press('托管', '.sheet button');
 await solo.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => /取消托管/.test(x.textContent + x.ariaLabel)));
 await solo.waitForTimeout(400);

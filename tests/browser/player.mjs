@@ -96,8 +96,8 @@ export async function act(page, { next: goOn = true } = {}) {
   else if (p) await page.mouse.click(...p);
   else if (q) await at(page, ...q);
   if (what !== 'hint') return what;
-  // the advice comes from another thread
-  const got = await page.waitForFunction(() => (document.querySelector('.hand .card.chosen') ? 'cards' : document.querySelector('.note, .speaks p') ? 'pass' : ''), null, { timeout: 2500, polling: 10 }).then((x) => x.jsonValue(), () => null);
+  // the advice comes from another thread; that a play can be taken back is said in the same place and is no advice
+  const got = await page.waitForFunction(() => (document.querySelector('.hand .card.chosen') ? 'cards' : document.querySelector('.note, .speaks p:not(.waits)') ? 'pass' : ''), null, { timeout: 2500, polling: 10 }).then((x) => x.jsonValue(), () => null);
   // where it is to pass, one passes if one may; else the next hint says what could be played
   if (got === 'pass' && (await pass(page))) return 'pass';
   return what;
