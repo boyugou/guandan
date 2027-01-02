@@ -125,6 +125,7 @@ const readableMenu = (page) => stage(page, (s) => {
   await mine(page);
   const n = await held(page);
   await press(page, '菜单');
+  await press(page, '个人设置');
   await press(page, '简洁');
   await page.waitForSelector('main.table');
   await page.waitForTimeout(300);
@@ -410,6 +411,7 @@ if (!single) {
   if (!single) {
     await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
     await press(page, '菜单');
+    await press(page, '个人设置');
     await press(page, '湖边');
     await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
     must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
@@ -538,6 +540,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   const wide = () => stage(page, (s) => s.canvas.width);
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');
+  await press(page, '个人设置');
   const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');

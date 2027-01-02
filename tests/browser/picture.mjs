@@ -19,7 +19,12 @@ const style = (page, name) => click(page, '.styles button', name);
 const quality = (page, name) => click(page, '[aria-label="画质"] button', name);
 const turn = (page, name) => click(page, '[data-part=view] .switch', name);
 const has = (page, name) => page.evaluate((name) => [...document.querySelectorAll('[data-part=view] .switch')].find((x) => x.textContent.startsWith(name)).ariaChecked === 'true', name);
-const menu = (page) => page.evaluate(() => document.querySelector('.tools > button:last-child').click());
+const menu = async (page) => {
+  await page.evaluate(() => document.querySelector('.tools > button:last-child').click());
+  await page.waitForSelector('.sides-of');
+  await click(page, '.sides-of button', '个人设置');
+  await page.waitForSelector('.styles');
+};
 const kept = (page) => page.evaluate(() => { const { flat, drive, own } = JSON.parse(localStorage.getItem('guandan.prefs')); return { flat, drive, own }; });
 const chosen = (page) => page.evaluate(() => document.querySelector('[aria-label="画质"] .on')?.textContent);
 const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => `${c.dataset.id}${c.classList.contains('chosen') ? '+' : ''}`).sort().join());

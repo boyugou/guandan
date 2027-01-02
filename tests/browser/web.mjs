@@ -1205,6 +1205,7 @@ const T = {
     say(same((await scene(b)).look.hand, hand) || (await scene(b)).look.log.length > 0, 'and the cards are the same');
     // going home
     await press(h, '菜单');
+    await press(h, '牌局', '.sides-of button');
     await press(h, '保存并离开');
     await sees(h, '离开后牌局会暂停');
     await pause(500);

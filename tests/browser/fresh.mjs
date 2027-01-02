@@ -137,6 +137,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   const had = await hand();
   Object.assign(site, { files: 'new', page: 'new' });
   await page.getByLabel('菜单').click();
+  await page.getByRole('tab', { name: '个人设置' }).click();
   await page.getByRole('radiogroup', { name: '牌桌样式' }).getByRole('radio', { name: '实景' }).click();
   must(await page.waitForFunction(() => document.querySelector('canvas.world') && document.querySelector('.live .hand .card'), null, { timeout: 60_000 }).then(() => true, () => false), 'the picture that is gone comes with the new version');
   const has = await hand();
@@ -157,6 +158,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await page.waitForSelector('.hand .card', { state: 'attached' });
   site.stop = () => 'broken';
   await page.getByLabel('菜单').click();
+  await page.getByRole('tab', { name: '个人设置' }).click();
   await page.waitForSelector('.where img');
   const previews = await page.locator('.where img').evaluateAll((all) => Promise.all(all.map((image) => image.decode())).then(() => true, () => false));
   must(previews, 'all places have a picture on the first offline visit to the menu');
