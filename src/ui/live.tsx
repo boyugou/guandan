@@ -229,7 +229,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
   };
   // A stack between the discs can reach above both of them when selected.
   const handAt = at ? at.raisedTop - 4 : 0;
-  const clearTo = at ? Math.min(handAt, ...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
+  const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
+  const clearTo = Math.min(handAt, discsAt);
   const begin = look.leads.at(-1) ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
