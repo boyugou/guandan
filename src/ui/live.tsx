@@ -23,6 +23,8 @@ import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
+import { MoveSeats } from './seats';
+import { ShareResult } from './share';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
@@ -95,7 +97,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 830 ? 'tight' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><div class="under"><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /></div></div>
+        <div><h2>{r.title}</h2><div class="under"><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><div class="ends"><LookBack /><MoveSeats scene={scene} /><ShareResult scene={scene} /></div></div></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
@@ -140,7 +142,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
   useEffect(() => stage.setShape(shape, gap), [stage, shape, gap]);
 
   const { discs } = stage;
-  const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
+  const { taking } = turn;
+  // who is asked to agree to something answers that first
+  const plays = acting && !taking?.asks;
+  const can = { play: plays && (look.can !== false || giving), pass: plays && !giving && !!look.last, hint: plays && !giving && look.can !== false };
   useEffect(() => {
     if (!over && !scene.watch) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
     discs.pass.shown = can.pass;
@@ -173,7 +178,20 @@ export function LiveTable({ scene }: { scene: Scene }) {
   now.current = { act, giving, playChosen: turn.playChosen };
   const { swipe } = prefs.value;
   useEffect(() => {
-    stage.touches = scene.watch ? {} : {
+    const sounds: Partial<typeof stage.touches> = {
+      hopped: (last) => play(last ? 'levelup' : 'hop'),
+      cue: (what, pan) => play(what, { pan }),
+      landed: (strength, pan) => {
+        if (strength < 0.5) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
+        play('slam', { pan });
+        if (strength < 0.9) return;
+        play('bomb', { pan });
+        play('seeds', { delay: 0.12 });
+        play('cups', { delay: 0.05 });
+      },
+    };
+    // who looks on hears the table too, and touches nothing
+    stage.touches = scene.watch ? (practice ? {} : sounds) : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
       picked: (id) => chosen.peek().has(id),
@@ -189,16 +207,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       drop,
       miss: () => putAway() || (sorting.peek() ? void (sorting.value = false) : clear()),
       egg: () => play('hop'),
-      hopped: (last) => play(last ? 'levelup' : 'hop'),
-      cue: (what, pan) => play(what, { pan }),
-      landed: (strength, pan) => {
-        if (strength < 0.5) return play(strength > 0.11 ? 'play-many' : 'play', { pan });
-        play('slam', { pan });
-        if (strength < 0.9) return;
-        play('bomb', { pan });
-        play('seeds', { delay: 0.12 });
-        play('cups', { delay: 0.05 });
-      },
+      ...sounds,
     };
     return () => {
       stage.touches = {};
@@ -226,7 +235,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   // what the chosen cards are together, before they are played
   const reads = acting && !giving && !turn.asking.value && !turn.note.value && turn.cards.length > 1 && turn.readings.length === 1 ? turn.readings[0] : null;
   // what is said about a move stands beside the discs, so that the cards on the table are seen
-  const beside = acting && !giving && !turn.asking.value && (reads || (look.last && (turn.note.value || (look.can === false && !chosen.value.size)))) ? (can.hint ? 'hint' : 'pass') : null;
+  const beside = acting && !giving && !taking?.asks && !turn.asking.value && (reads || (look.last && (turn.note.value || (look.can === false && !chosen.value.size)))) ? (can.hint ? 'hint' : 'pass') : null;
   // A high hand puts the buttons next to the printed corners of a neighbour's play.
   const above = at && beside && !auto && (at.discs[beside][1] < at.spots[1][1] + 28 * unit() || at.discs[beside][1] + 18 * unit() > at.raisedTop);
   const speaksAt = (at: Places) => {
@@ -234,7 +243,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
     if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
     // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
-    const side = at.mine && !acting && !giving && waits.value && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
+    const side = at.mine && !acting && !giving && (waits.value || taking) && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
     if (side > 150) return { top: `${at.top - 6}px`, translate: '0 -100%', maxWidth: `${side}px`, ...(prefs.value.lefty ? { left: 'auto', right: `${w - at.mine![0] + 8}px` } : { left: `${at.mine![2] + 8}px` }) };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
@@ -336,10 +345,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && !scene.watch && (
         <div class={`speaks ${auto && !over ? 'aside' : above ? 'above' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
-          {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样出会拆开炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('取消')}</Button></div>
+          {taking?.asks ? taking.words : turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样出会拆开炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('取消')}</Button></div>
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
+            : taking ? taking.words
             : !over && waits.value ? <Waiting />
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
             : acting && look.can === false && !chosen.value.size ? <p>{t('没有能压过的牌')}</p>

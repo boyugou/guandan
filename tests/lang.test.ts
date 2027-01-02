@@ -79,3 +79,9 @@ test('words follow the language', () => {
   lang.value = 'zh';
   expect([wanted(['fr', 'en-GB', 'zh']), wanted(['zh-Hant-TW']), wanted(['ja']), wanted([])]).toEqual(['en', 'zh', 'en', 'en']);
 });
+
+test('a translator of the browser leaves the page alone', () => {
+  const page = readFileSync(new URL('../index.html', src), 'utf8');
+  expect(page).toMatch(/<html [^>]*translate="no"/);
+  expect(page).toContain('<meta name="google" content="notranslate" />');
+});
