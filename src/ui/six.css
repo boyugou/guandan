@@ -108,9 +108,10 @@
 .self-tag { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 1; max-width: 90%; display: flex; align-items: center; gap: .5em; min-height: calc(40px * var(--u)); padding: 0 calc(16px * var(--u)); border-radius: 30px; background: #24140ce6; color: #fff1d8; box-shadow: 0 0 0 1px #fff1d830; pointer-events: auto; }
 .self-tag b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.15em/1.2 var(--display); } .self-tag .icon { flex: none; width: 1em; height: 1em; opacity: .7; }
 
-/* Long languages on the smallest screens: the two ways to send the link share a line, and the heading, which the chosen side says as well, goes. */
+/* On low screens the buttons below the code share a line. In long languages the heading, which the chosen side says as well, goes. */
 @media (max-height: 480px), (max-width: 480px) {
-  .room:not(:lang(zh)) .invitation .send { flex-wrap: nowrap; width: 100%; }
+  .room .invitation .send { flex-wrap: nowrap; width: 100%; gap: calc(5px * var(--u)); }
+  .room .invitation .send .button { flex: 0 1 auto; min-width: 0; padding-inline: .45em; font-size: 1.1em; white-space: nowrap; } .room .invitation .send .renew { font-size: .92em; }
   .room:not(:lang(zh)) .invitation .send .button { flex: 0 1 auto; min-width: 0; padding-inline: .8em; font-size: 1.08em; line-height: 1.05; white-space: normal; text-wrap: balance; }
   .room:not(:lang(zh)) .invitation .vs { display: none; }
   /* who waits is a long sentence: the rules, which stand whole in the panel, have a line less for it */

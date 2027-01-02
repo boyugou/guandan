@@ -32,6 +32,9 @@ const wrong = () => {
   for (const e of all) {
     const r = box(e);
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(`${name(e)} is not on the page`);
+    const column = e.closest('.invitation')?.getBoundingClientRect();
+    if (column && (r.left < column.left - 1 || r.right > column.right + 1)) bad.push(`${name(e)} is cut off by the column`);
+    if (e.matches('.send button') && e.scrollWidth > e.clientWidth + 1) bad.push(`${name(e)} is wider than its button`);
     if (e.tagName === 'BUTTON' && !e.disabled) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!e.contains(hit)) bad.push(`${name(e)} cannot be pressed`);
@@ -137,8 +140,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
     }
     await leave.click({ timeout: 3000 });
     await page.locator('.sheet.instead .button.main').click({ timeout: 3000 });
-    // These test guests never send another hello. The selected seat stays empty.
-    await page.locator(people === 6 ? '.room .at1.empty' : '.room .at1 .skill').waitFor({ timeout: 3000 });
+    // these test guests never send another hello: a robot takes the seat
+    await page.locator('.room .at1 .skill').waitFor({ timeout: 3000 });
   }
   for (const line of lines) line.terminate();
   await context.close();
