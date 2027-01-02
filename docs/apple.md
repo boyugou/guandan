@@ -68,6 +68,8 @@ Keep them in a file outside the repository and load it for one command:
 (set -a; . <file>; npm run mac)
 ```
 
+Keep the build directory private and allow ordinary users to read files inside the exported app. A restrictive build mask such as `077` can make `_CodeSignature/CodeResources` readable only by root after installation. If Mac validation reports 90255, check the expanded package with `pkgutil --expand-full`, re-export with normal file permissions inside a private directory and validate the new package before uploading.
+
 For the store: validate the `.ipa` and `.pkg` with `xcrun altool --validate-app`, upload them with `--upload-package`, and fill in the texts from `apple/store/zh.md` and `apple/store/review.md`.
 
 **Countries: all except mainland China and Vietnam**, where a game needs a licence from the authorities first. Whoever lives there can play the web version.
@@ -179,7 +181,7 @@ Tap Hint to select a suggested play. Ambiguous combinations open a list of readi
 list and keeps your selection. Classic table
 restores the complete interface, including settings and the play history. Switching views keeps
 the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
-Six-player games use the simple table in the window. The spatial table accepts four seats and two decks.
+Six-player games stay in the window in either picture mode. The spatial table accepts four seats and two decks.
 
 The bridge in `src/ui/spatial.ts` projects only the current seat's hand and public table information.
 Distinct IDs preserve both copies of a card. The revision, current connection and turn are checked
