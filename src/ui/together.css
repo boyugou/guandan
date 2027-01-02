@@ -1,0 +1,16 @@
+/* Who is in one room: one question with big answers, and below it what comes of it. */
+.sheet.together { width: max(calc(560px * var(--u)), 520px); }
+.answers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); }
+.answers button { display: grid; align-content: center; gap: calc(3px * var(--u)); min-height: max(60px, calc(66px * var(--u))); padding: calc(8px * var(--u)) calc(6px * var(--u)); border-radius: calc(12px * var(--u)); background: #fff1d812; color: inherit; text-align: center; transition: background .2s, color .2s; }
+.answers b { font: 400 1.3em/1.15 var(--display); } .answers small { font-size: .86em; line-height: 1.25; color: var(--soft); }
+.answers .on { background: #fff1d8; color: #24140c; } .answers .on small { color: #24140cb8; }
+.together p { margin: calc(13px * var(--u)) 0 0; line-height: 1.5; }
+.together h3 { margin: calc(13px * var(--u)) 0 calc(7px * var(--u)); font: 400 1.1em/1.3 var(--display); color: var(--soft); }
+.chips { display: flex; flex-wrap: wrap; gap: max(8px, calc(8px * var(--u))); }
+.chip { display: flex; align-items: center; gap: .45em; min-height: max(44px, calc(42px * var(--u))); max-width: 100%; padding: 0 calc(13px * var(--u)) 0 calc(6px * var(--u)); border-radius: 99px; background: #fff1d812; color: inherit; transition: background .2s, color .2s; }
+.chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .chip small { flex: none; font-size: .82em; opacity: .7; }
+.chip .egg { flex: none; width: calc(32px * var(--u)); height: calc(32px * var(--u)); } .chip .icon { flex: none; width: 1.2em; height: 1.2em; }
+.chip.on { background: #fff1d8; color: #24140c; }
+.together .body > .button { width: 100%; margin-top: calc(14px * var(--u)); }
+.mic button.news { pointer-events: auto; text-align: left; } .mic button.news b { color: #ffd76e; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .answers button, .chip { transition: none; } }

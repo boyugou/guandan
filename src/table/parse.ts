@@ -41,7 +41,9 @@ export function parseAsk(text: string): Ask | null {
     case 'write':
       return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
     case 'place':
-      return a.with === null || whole(a.with, SEATS) ? { do: 'place', with: a.with as Seat | null } : null;
+      return a.with === null || whole(a.with, SEATS) ? { do: 'place', with: a.with as Seat | null, ...(list(a.among, SEATS, seat) && { among: [...new Set(a.among as Seat[])] }) } : null;
+    case 'sound':
+      return whole(a.from, SEATS) ? { do: 'sound', from: a.from as Seat } : null;
     case 'away':
       return typeof a.on === 'boolean' ? { do: 'away', on: a.on } : null;
     case 'hint':

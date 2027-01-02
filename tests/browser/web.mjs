@@ -542,7 +542,7 @@ const T = {
     const e = await person('老五', r.link, r.brokers);
     await press(e, '进房间');
     await sees(e, '坐满了', 20_000);
-    await press(c, '坐在一起');
+    await press(c, '同一个屋里？');
     await c.page.waitForSelector('.together');
     await press(r.host, '关掉房间');
     await sees(c, '房间关了', 10_000);
@@ -660,14 +660,14 @@ const T = {
       say(true, `${what} ${want}`);
     };
     // the guest says that they sit with the host: it is their own device that falls silent
-    await press(b, '坐在一起');
+    await press(b, '同一个屋里？');
     await b.page.waitForSelector('.together');
-    await b.page.evaluate(() => [...document.querySelectorAll('.together .choice')].find((x) => x.textContent.includes('阿庄')).querySelector('button:last-child').setAttribute('data-it', ''));
-    await press(b, '在一起', '[data-it]');
+    await press(b, '有几个在一起', '.answers button');
+    await press(b, '阿庄', '.chip');
     await until(() => hushed(b), 'silent');
-    await sees(b, '现在声音从阿庄那台出来');
+    await sees(b, '这屋只有阿庄那台出声');
     await pause(300);
-    await readable(r.host, '你和小丁坐在一起');
+    await readable(r.host, '你和小丁在一个屋里');
     await shot(b, 'together-sheet');
     await b.page.locator('.together header button').click();
     await pause(300);
@@ -681,7 +681,7 @@ const T = {
     await becomes('[[1,1,true],[0,0,false],[1,1,true]]', 'the far one answers: heard once in the room');
     await until(() => c.page.evaluate(() => ['阿庄', '小丁'].every((n) => [...document.querySelectorAll('.chats')].some((e) => e.textContent.includes(n)))), 'both are seen to speak');
     say(true, 'from afar the whole room is seen to speak');
-    await press(b, '点一下换成这台');
+    await press(b, '换这台出声');
     // what the host sends now is only the voice from afar, passed on to the device beside it
     await becomes('[[0,1,false],[1,0,false],[0,1,true]]', 'the other device takes over: the microphone of the first is closed');
     await press(b, '开话筒');
@@ -705,6 +705,71 @@ const T = {
     await r.close();
     for (const p of [b, c]) await p.context.close();
     await loud.close();
+  },
+  /** Everybody in one room, said once, by a guest or on the device of the host alone: one device is heard, and the others say why they are not. */
+  async oneroom() {
+    const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
+    const file = (n, what) => `oneroom-${n}-${view.width}-${what}`;
+    for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) {
+      const r = await room({ view, flat: !process.env.REAL, ...(n === 6 && { init: SIX }) });
+      const quiet = (p) => p.page.evaluate(() => !!document.querySelector('.mic.quiet') && !!document.querySelector('.mic [aria-label^="这台静音"]'));
+      const mute = async () => (await Promise.all(r.people.map(quiet))).map(Number).join('');
+      const becomes = (want, what) => until(async () => (await mute()) === want, `${n}: ${what} (${want})`).then(() => say(true, `${n}: ${what}`), async (e) => { throw new Error(`${e.message}, is ${await mute()}`); });
+      say(!(await r.host.page.evaluate(() => document.body.innerText.includes('同一个屋里'))), `${n}: alone at the table there is nothing to ask`);
+      const b = await r.join('小丁');
+      for (const name of ['阿梅', '大刘', '小周', '老魏'].slice(0, n - 2)) await r.join(name);
+      const ones = '1'.repeat(n - 1);
+      // one tap of a guest, for everybody
+      await press(b, '同一个屋里？');
+      await pause(500);
+      await shot(b, file(n, 'apart'));
+      await press(b, '都在一个屋里', '.answers button');
+      await becomes(`0${ones}`, 'one tap of a guest, and only the device of the host is heard');
+      await sees(b, '现在只有阿庄那台出声，别的都静音。不用开话筒，直接说话就行。');
+      await pause(300);
+      await shot(b, file(n, 'all'));
+      // another device, by name
+      await press(b, '阿梅', '.chip');
+      await becomes(`11${'0'}${'1'.repeat(n - 3)}`, 'and any other device, by the name of whose it is');
+      await b.page.locator('.together header button').click();
+      await pause(300);
+      await shot(b, file(n, 'guest'));
+      // the sign on a device that is silent
+      await press(b, '换这台出声');
+      await becomes(`10${'1'.repeat(n - 2)}`, 'one tap on the sign, and this one is heard instead');
+      await r.begin();
+      // the rest on the device of the host, during the match
+      await press(r.host, '菜单');
+      await pause(400);
+      await shot(r.host, file(n, 'menu'));
+      await press(r.host, '同一个屋里？', '.go');
+      await press(r.host, '有几个在一起', '.answers button');
+      await press(r.host, '阿梅', '.chip');
+      await becomes(`100${'1'.repeat(n - 3)}`, 'the host takes one out: they are somewhere else, and heard there');
+      await press(r.host, '大刘', '.chip');
+      await becomes(`1000${'1'.repeat(n - 4)}`, 'and another one');
+      await r.host.page.evaluate(() => document.querySelector('.together .body > .button').scrollIntoView());
+      await press(r.host, '还有几个在另一个屋', '.together .button');
+      const second = async (name) => {
+        await r.host.page.evaluate((name) => [...document.querySelectorAll('.together section')].at(-1).querySelectorAll('.chips[role=group] .chip').forEach((x) => x.textContent.includes(name) && x.click()), name);
+        await pause(300);
+      };
+      await second('阿梅');
+      await second('大刘');
+      await becomes(`1001${'1'.repeat(n - 4)}`, 'these two share another room, and one of them is heard');
+      await shot(r.host, file(n, 'some'));
+      await r.host.page.evaluate(() => document.querySelector('.together .body').scrollTo(0, 9999));
+      await pause(200);
+      await shot(r.host, file(n, 'some-below'));
+      const wide = await r.host.page.evaluate(() => [...document.querySelectorAll('.together, .together .body, .answers, .chips')].every((e) => e.scrollWidth <= e.clientWidth + 1) && [...document.querySelectorAll('.chip, .answers button')].every((e) => e.getBoundingClientRect().height >= 43));
+      say(wide, `${n}: nothing is wider than the sheet, and everything is as high as a finger`);
+      await r.host.page.evaluate(() => document.querySelector('.together .body').scrollTo(0, 0));
+      await press(r.host, '各在各的地方', '.answers button');
+      await becomes('0'.repeat(n), 'each somewhere else: every device is heard');
+      await sees(r.host, '每台都放声音');
+      await secrets(r);
+      await r.close();
+    }
   },
   /** What happens to a microphone and to voices on real devices, played by the page: a call, headphones, a lock screen. */
   async mishaps() {
@@ -2297,8 +2362,8 @@ const T = {
       const r = await room({ at: loud, flat, view });
       const b = await r.join('一二三四五六七八', { at: loud });
       await until(() => open(b), 'directly');
-      await press(b, '坐在一起');
-      await press(b, '在一起', '.together .options button:last-child');
+      await press(b, '同一个屋里？');
+      await press(b, '都在一个屋里', '.answers button');
       await until(() => b.page.evaluate(() => !!document.querySelector('.mic.quiet')), 'silent');
       await pause(400);
       await shot(b, `small-${flat ? 'plain' : 'real'}-sheet`);
@@ -2307,7 +2372,7 @@ const T = {
       await shot(b, `small-${flat ? 'plain' : 'real'}-room-guest`);
       await shot(r.host, `small-${flat ? 'plain' : 'real'}-room-host`);
       await b.page.evaluate(() => document.querySelector('.close-room, .same-room').click());
-      await press(b, '不在一处', '.together .options button');
+      await press(b, '各在各的地方', '.answers button');
       await until(() => b.page.evaluate(() => !document.querySelector('.mic.quiet')), 'apart');
       await b.page.reload();
       await ready(b.page);

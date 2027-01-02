@@ -358,6 +358,7 @@ export class Table {
         return;
       }
       case 'place': {
+        if (ask.among) return this.settle(ask.among, p);
         const other = ask.with === null ? null : this.chairs[ask.with]?.person;
         if (ask.with === null ? !this.mates(p).length : !other || other.place === p.place) return;
         p.place = other?.place ?? ++this.places;
@@ -373,9 +374,13 @@ export class Table {
       case 'nudge':
         return this.nudge(seat);
       case 'loud':
-        for (const q of this.mates(p)) q.loud = false;
-        p.loud = true;
+      case 'sound': {
+        const one = ask.do === 'loud' ? p : this.chairs[ask.from]?.person;
+        if (!one) return;
+        for (const q of this.mates(one)) q.loud = false;
+        one.loud = true;
         return this.tell();
+      }
       case 'bye':
         p.port = null;
         this.leave(p);
@@ -398,6 +403,26 @@ export class Table {
 
   private mates(p: Person) {
     return [...this.people.values()].filter((q) => q !== p && q.place === p.place);
+  }
+  /** These are in one room, and nobody else is in it. One alone is with nobody; none at all: everybody is alone. */
+  private settle(seats: Seat[], by: Person) {
+    const all = [...this.people.values()];
+    const own = seats.flatMap((s) => this.chairs[s]?.person ?? []);
+    if (own.length < seats.length) return;
+    if (own.length < 2) {
+      const parted = (own.length ? own : all).filter((p) => this.mates(p).length);
+      if (!parted.length) return;
+      // the last one of a room stays where they are
+      for (const p of parted) if (this.mates(p).length) p.place = ++this.places;
+      return this.tell();
+    }
+    if (own.every((p) => p.place === own[0].place) && this.mates(own[0]).length === own.length - 1) return;
+    // who was heard in the largest room so far still is. Else it is the device that deals, or the one that says it
+    const crowd = (p: Person) => own.filter((q) => q.place === p.place).length;
+    const heard = own.filter((p) => p.loud && crowd(p) > 1).sort((a, b) => crowd(b) - crowd(a))[0] ?? own.find((p) => p.host) ?? (own.includes(by) ? by : own[0]);
+    const place = ++this.places;
+    for (const p of own) [p.place, p.loud] = [place, p === heard];
+    this.tell();
   }
   /** One device is heard in each room. When it is gone another one there takes over, and keeps that. */
   private gather() {

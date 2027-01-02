@@ -109,7 +109,7 @@ export function Room({ scene }: { scene: Scene }) {
         </div>}
         <IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} />
         <MicButton />
-        {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</button>}
+        {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('同一个屋里？')}</button>}
         {door && real && <button type="button" class="close-room" onClick={closeRoom}>{t('关掉房间')}</button>}
       </header>
       <section class="places" aria-label={t('座位')} style={real && !spots ? { visibility: 'hidden' } : undefined}>
@@ -169,7 +169,7 @@ export function Room({ scene }: { scene: Scene }) {
         <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" disabled={!can} onClick={begin}>{waits || (people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打'))}</Button>}
         {!real && (company.value || door) && <div class="pair">
-          {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
+          {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('同一个屋里？')}</Button>}
           {door && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
         </div>}
       </aside>
