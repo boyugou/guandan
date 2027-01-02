@@ -102,14 +102,22 @@ def table(mat, cloth=False, straight=False):
         return ob
     s, k = SIDE, 2600 / 4096
     low = 1 - k - 0.004
-    front = sheet("Front", mat, 1, 1, lambda u, v: P(-s + 2 * s * u, zf + (FRONT - zf) * v))
-    for loop in front.data.loops:
-        uv = front.data.uv_layers[0].data[loop.index].uv
-        uv.x, uv.y = 0.702 + uv.x * 0.296, low - uv.y * 0.12
-    flip(front)
+
+    def patch(xa, xb, za, zb, box):
+        ob = sheet("Front", mat, 1, 1, lambda u, v: P(xa + (xb - xa) * u, za + (zb - za) * v))
+        for loop in ob.data.loops:
+            uv = ob.data.uv_layers[0].data[loop.index].uv
+            uv.x, uv.y = box[0] + uv.x * (box[2] - box[0]), box[3] - uv.y * (box[3] - box[1])
+        flip(ob)
+        return ob
+    # in front of that: fine where a tablet held upright shows it, coarse for the rest, which hardly anybody sees
+    m, z = 25, 42
+    front = [patch(-m, m, zf, z, (0.702, low - 0.095, 0.998, low)),
+             patch(-s, -m, zf, FRONT, (0.702, low - 0.145, 0.848, low - 0.100)), patch(m, s, zf, FRONT, (0.852, low - 0.145, 0.998, low - 0.100)),
+             patch(-m, m, z, FRONT, (0.702, low - 0.180, 0.848, low - 0.150))]
     return [strip("Table", x0, x1, 200, (0.0005, 1 - k, 0.9995, 0.9995)),
             strip("Left", -s, x0, 70, (0.002, 0.002, 0.348, low)),
-            strip("Right", x1, s, 70, (0.352, 0.002, 0.698, low)), front]
+            strip("Right", x1, s, 70, (0.352, 0.002, 0.698, low)), *front]
 
 
 def flip(ob):
@@ -431,7 +439,7 @@ def slab():
         v = n.vmath("DOT_PRODUCT", c, (0.33, 0.34, 0.33))
         cloud = n.noise(p, 3.0, 6, 0.6, 0.7)
         t = n.math("ADD", n.smooth(v, 0.035, 0.20, 0, 0.7), n.smooth(cloud, 0.3, 0.7, 0, 0.3))
-        c = n.mix(t, (0.050, 0.072, 0.070), (0.150, 0.196, 0.184))
+        c = n.mix(t, (0.072, 0.098, 0.090), (0.205, 0.248, 0.222))
         vein = n.smooth(n.math("ABSOLUTE", n.math("SUBTRACT", n.noise(p, 2.1, 7, 0.62, 1.8), 0.5)), 0.012, 0.001)
         c = n.mix(n.math("MULTIPLY", vein, 0.15), c, (0.30, 0.35, 0.32))
         grit = n.noise(p, 950, 2)
@@ -448,11 +456,14 @@ def slab():
 
 
 def lake():
-    """Morning by the water: cool shade with a little sun in it."""
-    light = dict(azimuth=78, elevation=44, strength=5.2, color=(1.0, 0.90, 0.74), angle=0.7,
-                 sky=dict(blur=20, gain=0.5, bright=2.7, tint=(1.0, 1.0, 0.90), saturation=1.15, top=2.0, floor=0.6))
-    world_hdri("chinese_garden", "4k", 1.6, turn=325, clamp=6.0, saturation=0.75, tint=(0.93, 1.0, 1.06))
-    sun(**{k: v for k, v in light.items() if k != "sky"})
+    """Early on a summer morning. The water is made by behind.py: `lake` and `fleet`."""
+    import behind
+    back, mask, fleet = (np.load(os.path.join(kit.OUT, "lake-%s.npy" % k)).astype(np.float32) for k in ("back", "mask", "fleet"))
+    mask = np.concatenate([mask, np.zeros_like(mask[..., :1]), np.ones_like(mask[..., :1])], -1)
+    light = dict(azimuth=82, elevation=40, strength=8.8, color=(1.0, 0.87, 0.73), angle=0.7, leaves=0.45,
+                 sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask, "fleet": fleet}))
+    world_hdri("chinese_garden", "4k", 1.45, turn=325, clamp=6.0, saturation=0.32, tint=(1.05, 1.0, 1.10))
+    sun(**{k: v for k, v in light.items() if k not in ("sky", "leaves")})
     groups = {"table": table(slab())}
 
     def group(name, make):

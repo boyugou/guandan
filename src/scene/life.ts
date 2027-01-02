@@ -335,8 +335,11 @@ function flock({ map, light }: Layer): THREE.Mesh {
   return mesh;
 }
 
-/** The picture behind a place, in which the wind moves what `mask` says in red, and the shade of leaves plays on what it says in green. */
-function breeze(sky: THREE.Mesh, mask: THREE.Texture, scale: number, sway: number) {
+/**
+ * The picture behind a place, in which the wind moves what `mask` says in red. What it says in green is where the sun
+ * lies, with the shade of leaves going over it, or else water.
+ */
+function breeze(sky: THREE.Mesh, mask: THREE.Texture, scale: number, sway: number, water = false) {
   const old = sky.material as THREE.MeshBasicMaterial;
   for (const t of [mask, old.map!]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   sky.material = new THREE.ShaderMaterial({
@@ -348,13 +351,28 @@ function breeze(sky: THREE.Mesh, mask: THREE.Texture, scale: number, sway: numbe
         vec2 p = v * vec2(2.5, 1.);
         float gust = .45 + .9 * noise(vec2(p.x * 1.3 - time * .35, 2.));
         vec2 by = vec2(sin(time * 1.15 + p.x * 9. + p.y * 5.) + .5 * sin(time * 2.7 + p.x * 31.), .45 * sin(time * 1.7 + p.x * 17.));
-        vec3 c = texture2D(map, v + m.r * sway * gust * by * vec2(.4, 1.)).rgb * light;
+        vec2 to = v + m.r * sway * gust * by * vec2(.4, 1.);
+        #ifdef WATER
+          // ripples lie closer together the further away they are
+          float wet = m.g * (1. - m.r), near = max(.004, v.y - .683);
+          vec2 w = vec2(p.x * 9., 1.9 / (near + .045));
+          float a = noise(w * vec2(1., 2.2) + vec2(time * .25, time * .9)) - .5, b = noise(w * vec2(2.3, 5.) + vec2(-time * .4, time * 1.3)) - .5;
+          vec3 c = texture2D(map, to + wet * vec2(.0032, .030) * vec2(1., .55) * (a + .6 * b) * smoothstep(0., .12, near)).rgb * light;
+          // the low sun, on the edge of a wave here and there
+          float line = exp(-pow((p.x - 1.36) * 1.9, 2.));
+          c += wet * vec3(1., .74, .46) * (.25 + .75 * line) * smoothstep(.02, .42, a * .7 + b * .75) * smoothstep(.01, .12, near) * .42;
+          c *= 1. + wet * .10 * a;
+          gl_FragColor = vec4(c, 1.);
+        #else
+        vec3 c = texture2D(map, to).rgb * light;
         vec2 q = p * 13. + vec2(time * .05, 0.) + .35 * gust * vec2(sin(time * .9 + p.y * 6.), cos(time * .7 + p.x * 4.));
         float leaf = smoothstep(.34, .66, noise(q) * .65 + .35 * noise(q * 2.3 + 7.));
         // what hangs in the light turns in it, what stands has shade going over it
         c *= 1. - m.g * (1. - leaf) * mix(.27, .2, m.r);
-        gl_FragColor = vec4(c, 1.);${END}}`,
+        gl_FragColor = vec4(c, 1.);
+        #endif${END}}`,
   });
+  (sky.material as THREE.ShaderMaterial).defines = water ? { WATER: 1 } : {};
   old.dispose();
 }
 
@@ -371,7 +389,70 @@ function yard(model: THREE.Object3D, scale: number): Life {
   return follow(model, -49, 0.5);
 }
 
-const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, train, stove, market };
+/** A boat, ducks and an egret, each with its picture in the water: one draw call. */
+function fleet({ map, light }: Layer): THREE.Mesh {
+  // where the water touches it, how wide; its place in the picture; 0 stands, 1 crosses the lake, 2 swims; whose time, and how late
+  const BOAT = [0, 0, 0.75, 0.5], EGRET = [0.75, 0, 0.25, 0.5], DRAKE = [0, 0.5, 0.25, 0.5], DUCK = [0.25, 0.5, 0.25, 0.5], SMALL = [0.75, 0.5, 0.25, 0.5];
+  const all: [[number, number, number], number[], [number, number, number]][] = [
+    [[0, -58, 47], BOAT, [1, 0, 0]],
+    [[42.5, -55.6, 8.5], EGRET, [0, 0, 0]], [[97, -56.4, 7.5], EGRET, [0, 1, 0]],
+    [[-4, -68, 9], DRAKE, [2, 1, 0]], [[9, -70, 9], DUCK, [2, 1, 1.5]], [[17, -71, 6], SMALL, [2, 1, 3]], [[22, -69.5, 6], SMALL, [2, 1, 4]], [[25, -72, 6], SMALL, [2, 1, 5.2]],
+    [[-38, -64, 7.5], DUCK, [2, 4, 0]], [[-46, -63, 7.5], DRAKE, [2, 4, 2]],
+  ];
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -0.7, 0, 1, -0.7, 0, 1, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b[0])), 3));
+  g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b[1])), 4));
+  g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b[2])), 3));
+  g.instanceCount = all.length;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { time, map: { value: map }, light: { value: light } },
+    vertexShader: /* glsl */ `attribute vec3 spot, kind; attribute vec4 cell; uniform float time; varying vec2 v; varying vec4 c; varying float seed;
+      void main() {
+        v = position.xy; c = cell; seed = kind.y * 3. + kind.z;
+        float crosses = step(.5, kind.x) * step(kind.x, 1.5), swims = step(1.5, kind.x);
+        // the boat is in the middle of its way when one comes, and out of sight for a while at the end of it
+        float t = time * .052 + kind.y * 2.1 - kind.z * .045;
+        vec3 at = vec3(spot.x + swims * (26. * sin(t) + 9. * sin(t * 2.3)), spot.y + swims * (.9 * sin(t * 1.7) + .07 * sin(time * 1.9 + seed)), 0.);
+        at.x += crosses * (300. - mod(time * 2.3 + 222., 600.));
+        at.y += crosses * .12 * sin(time * .9);
+        if (swims * (26. * cos(t) + 20.7 * cos(t * 2.3)) > 0.) v.x = 1. - v.x;
+        float tilt = crosses * .008 * sin(time * .8);
+        vec2 p = vec2(position.x - .5, position.y * cell.w / cell.z * .5) * spot.z;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(at.xy + p + vec2(0., p.x * tilt), 0., 1.);
+      }`,
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float light, time; varying vec2 v; varying vec4 c; varying float seed; ${NOISE}
+      void main() {
+        float under = step(v.y, 0.), deep = max(0., -v.y);
+        vec2 p = vec2(v.x, abs(v.y));
+        p.x += under * (noise(vec2(deep * 26. + time * 1.6, seed)) - .5) * (.03 + .10 * deep) * .25 / c.z;
+        p = clamp(p, .012, .988);
+        vec4 b = texture2D(map, c.xy + vec2(p.x, 1. - p.y) * c.zw);
+        b.a *= mix(1., .62 * smoothstep(.7, .1, deep), under);
+        vec3 k = b.rgb * light * mix(1., .55, under);
+        // a bright line where it parts the water
+        float ring = smoothstep(.045, .0, abs(v.y + .01)) * smoothstep(.5, .32, abs(v.x - .5)) * .5;
+        gl_FragColor = vec4(mix(k, vec3(1., .86, .7), ring * (1. - b.a * (1. - under))), max(b.a, ring * .6));${END}}`,
+    transparent: true, depthWrite: false,
+  }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** A lake on a summer morning: willows, lotus, a boat that crosses, ducks. */
+function lake(model: THREE.Object3D, scale: number): Life {
+  const { mask, fleet: boats } = layers(model, scale);
+  const sky = model.getObjectByName('sky') as THREE.Mesh;
+  breeze(sky, mask.map, scale, 0.0075, true);
+  const them = fleet(boats);
+  them.position.z = -149;
+  them.renderOrder = 1;
+  sky.add(them);
+  return follow(model, -50, 0.5);
+}
+
+const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lake, train, stove, market };
 /** Gives a place what moves in it. */
 export function enliven(place: string, model: THREE.Object3D, scale: number): Life | null {
   leaves.uDrift.value.set(0, 0, 0);

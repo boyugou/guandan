@@ -119,7 +119,7 @@ def lattice(x0, x1, z0, z1, y, wood, paper, panes=4):
         box(x0, x1, y - .05, y, z - w / 2, z + w / 2, wood)
 
 
-def red_lantern(x, y, z, r, strength=3.2):
+def red_lantern(x, y, z, r, strength=3.2, snowy=False):
     def paper(n):
         p = n.coord()
         a, b, c = n.split(p)
@@ -132,8 +132,9 @@ def red_lantern(x, y, z, r, strength=3.2):
         q = lathe("Ring", [(0, 0), (r * .42, 0), (r * .42, .08), (0, .08)], gold, sharp=True, turns=20)
         q.location = (x, y, z + s * r * .80 - .04)
     tube("Tassel", [(x, y, z - r * .8), (x, y, z - r * 1.9)], .035, glow("Tassel", (.7, .04, .015), 1.0), 2, 6)
-    snow = kit.ball("Cap", snow_white(), lambda v: Vector((v.x * r * .62, v.y * r * .62, max(0, v.z) * r * .20 + r * .80)), 20, 12)
-    snow.location = (x, y, z)
+    if snowy:
+        snow = kit.ball("Cap", snow_white(), lambda v: Vector((v.x * r * .62, v.y * r * .62, max(0, v.z) * r * .20 + r * .80)), 20, 12)
+        snow.location = (x, y, z)
 
 
 def bare_tree(rng, x, y, h, bark, snow):
@@ -187,7 +188,7 @@ def stove(samples):
     box(c - 9, c + 9, Y + .15, Y + .5, 3.75, 4.25, wood)
     roof(c, Y + 4.6, 21.5, 11.5, 4.3, 3.6, tiles, snow)
     for k in (0, 1, 3, 4):
-        red_lantern(c - 6.8 + k * 3.4, Y - .1, 3.15, .36)
+        red_lantern(c - 6.8 + k * 3.4, Y - .1, 3.15, .36, snowy=True)
     # a wall with a round gate to the next yard, where there is light as well
     wx, wy, gx, gr = 6.2, 24.0, 11.2, 1.45
     pts, n = [], 48
@@ -201,8 +202,8 @@ def stove(samples):
     sheet("Coping", snow, 60, 8, lambda u, v: (wx + 20 * u, wy + (v - .5) * 1.1, 3.5 + .38 * math.sin(v * math.pi) + .05 * noise.noise(Vector((u * 30, v, 0)))), thickness=.1)
     kit.area((gx + 2.5, wy + 5, 3), (gx, wy + 1, .4), 1.5, 260, (1.0, .55, .22))
     lattice(gx - 3, gx + 4, .9, 3.0, wy + 9, wood, paper, 6)
-    red_lantern(gx - 2.35, wy - .35, 2.55, .30)
-    red_lantern(gx + 2.35, wy - .35, 2.55, .30)
+    red_lantern(gx - 2.35, wy - .35, 2.55, .30, snowy=True)
+    red_lantern(gx + 2.35, wy - .35, 2.55, .30, snowy=True)
     bark = material("Bark", color=(.030, .024, .022), rough=.9)
     bare_tree(rng, 5.6, 15.5, 8.5, bark, snow)
     bare_tree(rng, -15.5, 15, 8, bark, snow)
@@ -1074,6 +1075,263 @@ def fleet(samples):
     a = np.concatenate([np.concatenate(cells[2:], 1), np.concatenate(cells[:2], 1)], 0)
     np.save(os.path.join(OUT, "lake-fleet.npy"), a.astype(np.float16))
     return a[..., :3] * a[..., 3:4] + .25 * (1 - a[..., 3:4])
+
+
+
+# ---------------------------------------------------------------- a town on a canal, at night
+
+def town():
+    """Houses on the other bank with people still up, a bridge, the moon; Water is the canal."""
+    from outside import crown, leaves_of
+    rng = random.Random(17)
+    sky = lambda n: n.ramp(n.smooth(n.split(n.coord())[2], 0, 110), [(0, (.085, .100, .165)), (.3, (.030, .050, .115)), (1, (.007, .014, .045))])
+    mesh("Sky", [(-400, 130, -5), (400, 130, -5), (400, 130, 160), (-400, 130, 160)], [(0, 1, 2, 3)], glow("Sky", sky, 1.0), smooth=False)
+    moon = glow("Moon", lambda n: n.mix(n.smooth(n.noise(n.coord(), .55, 4), .42, .66), (1.0, .88, .66), (.62, .52, .40)), 1.9)
+    kit.ball("Moon", moon, lambda v: v * 3.1, 40, 26).location = (-9, 120, 47)
+    stars = [glow("Star", (.92, .94, 1.0), k) for k in (1.2, 2.2, 4.5)]
+    for _ in range(64):
+        kit.ball("Star", rng.choice(stars), lambda v, r=rng.uniform(.04, .09): v * r, 6, 4).location = (rng.uniform(-130, 130), 125, rng.uniform(28, 95))
+    lime = material("Lime", lambda n: dict(color=n.mix(n.smooth(n.noise(n.vmath("MULTIPLY", n.coord(), (1, 1, .4)), .9, 6, .62), .38, .74), (.60, .60, .58), (.24, .24, .24)), rough=.9))
+    tiles = material("Tiles", lambda n: dict(color=n.mix(n.wave(n.coord(), 1.3, direction="X"), (.020, .021, .025), (.070, .070, .075)), rough=.7))
+    wood = material("Beam", lambda n: dict(color=n.mix(n.noise(n.coord(), 3, 4), (.070, .028, .014), (.13, .055, .026)), rough=.6))
+    stone = material("Stone", lambda n: dict(color=n.mix(n.noise(n.coord(), 1.4, 6), (.12, .12, .115), (.26, .25, .23)), rough=.85))
+    dark = material("Under", color=(.05, .05, .05), rough=.9)
+    asleep = glow("Asleep", (.030, .036, .060), 1.0)
+    awake = [glow("Awake", lambda n, c=c: n.mix(n.smooth(n.noise(n.coord(), .8, 2), .3, .7), c, tuple(k * .62 for k in c)), s) for c, s in (((1.0, .50, .16), 1.9), ((1.0, .58, .24), 1.5), ((1.0, .42, .11), 1.6))]
+
+    def water(n):
+        p = n.vmath("MULTIPLY", n.coord(), (.7, 1.7, 1))
+        h = n.math("ADD", n.noise(p, 2.2, 4, .55), n.math("MULTIPLY", n.noise(p, .5, 2), 1.3))
+        return dict(color=(.006, .010, .016), rough=.05, spec=.7, normal=n.bump(h, .016, .55))
+    sheet("Water", material("Water", water), 1, 1, lambda u, v: ((u - .5) * 300, 1.5 + 75 * v, 0))
+
+    Y = 19.0
+    box(-60, 60, Y - 1.5, Y + 40, -.5, .75, stone)
+    for x in (-15.5, -2.2, 9.5, 20.5):          # steps down to the water
+        for k in range(5):
+            box(x - .9, x + .9, Y - 1.5 - .28 * (k + 1), Y - 1.5 - .28 * k, -.5, .62 - .14 * k, stone)
+    x = -38.0
+    while x < 36:
+        w, two = rng.uniform(4.2, 6.6), rng.random() < .62
+        h = rng.uniform(5.0, 5.7) if two else rng.uniform(3.0, 3.4)
+        y = Y + rng.uniform(0, .7)
+        mid = x + w / 2
+        box(x, x + w, y, y + 7, .7, .7 + h, lime)
+        # the roof, with its front side to the water
+        sheet("Tiles", tiles, 30, 8, lambda u, v: (x - .25 + (w + .5) * u, y - .75 + 4.2 * v, .7 + h - .08 + 1.9 * v ** 1.15), thickness=.14)
+        tube("Ridge", [(x - .3, y + 3.45, h + 2.68), (mid, y + 3.45, h + 2.60), (x + w + .3, y + 3.45, h + 2.68)], .13, tiles, 4, 8)
+        for s in (x, x + w):                    # walls that stand above the roof like the head of a horse
+            if rng.random() < .55:
+                for j, (a, b, t) in enumerate(((-.5, .9, .55), (.9, 2.4, 1.35), (2.4, 4.4, 2.1))):
+                    box(s - .11, s + .11, y + a, y + b, .7, .7 + h + t, lime)
+                    box(s - .24, s + .24, y + a - .1, y + b + .1, .7 + h + t, .7 + h + t + .12, tiles)
+        # below: a shop of wooden boards, or a door and a window; above: a row of windows
+        lit = rng.random() < .74
+        n = max(2, int(w / 1.25))
+        for floor in range(2 if two else 1):
+            z = .7 + floor * 2.55
+            box(x + .1, x + w - .1, y - .06, y, z + .02, z + 2.35, wood)
+            for i in range(n):
+                a = x + .25 + (w - .5) * i / n
+                b = a + (w - .5) / n
+                on = lit and rng.random() < (.82 if floor == 0 else .6)
+                m = rng.choice(awake) if on else asleep
+                lattice(a + .08, b - .08, z + (.75 if floor or i % 3 else .15), z + 2.0, y - .10, wood, m, 2)
+            if lit:
+                kit.area((mid, y - .5, z + 1.5), (mid, y - 4, -.5), w * .5, 62, (1.0, .55, .22), 1.0)
+        if two:
+            sheet("Tiles", tiles, 24, 4, lambda u, v: (x + w * u, y - .95 + .95 * v, 3.02 + .42 * v), thickness=.08)
+        if lit:
+            for q in ((x + .55, x + w - .55) if w > 5 else (mid,)):
+                red_lantern(q, y - 1.05, 2.45, .24, 4.2)
+                kit.area((q, y - 1.35, 2.3), (q, y - 3, .2), .3, 9, (1.0, .20, .06))
+        x += w + (rng.uniform(.0, .25) if rng.random() < .8 else 1.5)
+    for x in np.linspace(-40, 40, 24):           # roofs behind, and a few lights far up
+        h = rng.uniform(6, 9)
+        sheet("Tiles", tiles, 10, 4, lambda u, v: (x + 4 * (u - .5) * 1.1, Y + 12 + 4 * v, h + 1.8 * v), thickness=.12)
+        box(x - 2, x + 2, Y + 13, Y + 16, 0, h + .4, lime)
+        if rng.random() < .5:
+            box(x - .4, x + .4, Y + 12.9, Y + 13, h - 1.6, h - .5, rng.choice(awake))
+    # a bridge at the left, another boatman's light under it, trees between the houses
+    bridge(-13.5, 13.0, 11.5, 2.5, stone, dark)
+    kit.area((-13.5, 11.2, 3.2), (-13.5, 13, .8), 1.6, 75, (1.0, .62, .32))
+    for a in (-17.6, -9.4):
+        red_lantern(a, 12.7, 2.35, .20, 4.2)
+        tube("Post", [(a, 12.85, .6), (a, 12.85, 2.75), (a, 12.6, 2.72)], .035, wood, 2, 6)
+    leaf = leaves_of("Night", (.050, .085, .030))
+    willow(rng, 5.8, 17.0, 6.0, leaf, dark, .85, 1.2)
+    willow(rng, 17.5, 17.1, 6.4, leaf, dark, .9, 1.2)
+    willow(rng, -22.5, 17.2, 6.6, leaf, dark, .9, 1.2)
+    kit.area((5.0, 15.0, .9), (5.8, 17, 4), .8, 42, (1.0, .60, .28))
+    kit.area((16.5, 15.0, .9), (17.5, 17, 4), .8, 42, (1.0, .60, .28))
+
+
+def lamp(samples):
+    from outside import soften
+    import bake
+    town()
+    for o in bpy.data.objects:          # the water is to show windows, not our lamps
+        if o.type == "LIGHT":
+            o.visible_glossy = False
+    kit.world_color((.10, .16, .34), .42)
+    kit.sun(azimuth=-20, elevation=35, strength=.16, color=(.55, .70, 1.0), angle=3)
+    eye = 2.4
+    full = shot(samples, 0, eye)
+    full = bake.lens_blur(full, 5)
+    kit.world_color((0, 0, 0), 0)
+    only(lambda name: name.startswith("Crown"))
+    moves = shot(16, 0, eye)
+    only(lambda name: name.startswith("Water"))
+    wet = shot(16, 0, eye)
+    grey = lambda a: np.clip(a[..., :1], 0, 1).repeat(3, -1)
+    mask = np.concatenate([bake.lens_blur(grey(moves), 8)[..., :1], bake.lens_blur(grey(wet), 4)[..., :1]], -1)
+    np.save(os.path.join(OUT, "lamp-mask.npy"), mask[::4, ::4].astype(np.float16))
+    return full + .16 * soften(np.minimum(full, 4), 40)       # a little mist over the water
+
+
+
+# ---------------------------------------------------------------- New Year's Eve: the doors stand open to the yard
+
+def child(x, y, h, coat, arm):
+    """A child in a padded coat, one arm stretched out with a sparkler in it."""
+    cloth, skin, hair = material("Coat", color=coat, rough=.9), material("Skin", color=(.62, .36, .24), rough=.6), material("Hair", color=(.012, .010, .010), rough=.6)
+    kit.ball("Coat", cloth, lambda v: Vector((v.x * .24 * h, v.y * .20 * h, v.z * .27 * h))).location = (x, y, .46 * h)
+    for s in (-1, 1):
+        tube("Leg", [(x + s * .09 * h, y, .26 * h), (x + s * .10 * h, y, 0)], .075 * h, hair, 2, 10)
+        a = (x + s * .20 * h, y, .60 * h)
+        b = (x + arm * .52 * h, y - .1, .78 * h) if s == arm else (x + s * .30 * h, y - .1, .36 * h)
+        tube("Arm", [a, b], .068 * h, cloth, 2, 10)
+    kit.ball("Head", skin, lambda v: v * .150 * h).location = (x, y, .86 * h)
+    kit.ball("Cap", cloth, lambda v: Vector((v.x * .165 * h, v.y * .17 * h, max(-.1, v.z) * .17 * h))).location = (x, y + .01, .90 * h)
+    kit.ball("Ball", material("Wool", color=(.9, .86, .78), rough=.95), lambda v: v * .05 * h).location = (x, y, 1.08 * h)
+    at = (x + arm * .74 * h, y - .14, .98 * h)
+    tube("Wire", [(x + arm * .52 * h, y - .1, .78 * h), at], .008, hair, 1, 5)
+    kit.ball("Spark", glow("Spark", (1.0, .70, .32), 24), lambda v: v * .045, 10, 8).location = at
+    kit.area((at[0], at[1] - .1, at[2]), (x, y, .7 * h), .2, 9, (1.0, .66, .30))
+
+
+def eve():
+    from outside import crown
+    rng = random.Random(23)
+    sky = lambda n: n.ramp(n.smooth(n.split(n.coord())[2], 0, 110), [(0, (.120, .070, .120)), (.25, (.050, .045, .115)), (1, (.008, .012, .045))])
+    mesh("Sky", [(-400, 130, -5), (400, 130, -5), (400, 130, 160), (-400, 130, 160)], [(0, 1, 2, 3)], glow("Sky", sky, 1.0), smooth=False)
+    red = material("Lacquer", lambda n: dict(color=n.mix(n.noise(n.coord(), 1.5, 4), (.24, .020, .012), (.36, .040, .020)), rough=.32, spec=.5))
+    wood = material("Beam", lambda n: dict(color=n.mix(n.noise(n.vmath("MULTIPLY", n.coord(), (8, 1, 1)), 2, 4), (.085, .026, .013), (.15, .052, .026)), rough=.45))
+    paper = material("Paper", color=(.62, .024, .014), rough=.75)
+    gold = material("Gold", color=(.95, .58, .13), rough=.35, metal=.6)
+    warm = material("Plaster", lambda n: dict(color=n.mix(n.noise(n.coord(), .9, 4), (.52, .32, .19), (.62, .41, .25)), rough=.9))
+    tiles = material("Tiles", lambda n: dict(color=n.mix(n.wave(n.coord(), 1.3, direction="X"), (.020, .020, .024), (.075, .070, .072)), rough=.7))
+    stone = material("Stone", lambda n: dict(color=n.mix(n.noise(n.coord(), 1.5, 5), (.20, .17, .15), (.32, .28, .24)), rough=.45))
+    sheet("Floor", stone, 1, 1, lambda u, v: ((u - .5) * 80, 1 + 40 * v, 0))
+
+    # the wall of the room: in the middle six doors stand open, beside them lattice windows and what hangs there
+    Y = 9.0
+    for s in (-1, 1):
+        a, b = sorted((s * 6.1, s * 24))
+        box(a, b, Y, Y + .3, 0, 5.2, warm)
+        box(a, b, Y - .06, Y, 0, 1.0, wood)
+        box(a, b, Y - .10, Y, .98, 1.08, wood)
+        for x in (6.1, 11.4, 16.7):
+            lathe("Column", [(0, 0), (.24, 0), (.20, .1), (.20, 5.2), (0, 5.2)], red, sharp=True, turns=24).location = (s * x, Y - .12, 0)
+        x = s * 6.1
+        box(x - .17, x + .17, Y - .40, Y - .35, 1.05, 3.45, paper)
+        written("一夜连双岁" if s < 0 else "五更分二年", .40, (x, Y - .42, 2.25), gold, True)
+        # a scroll with the one character, and a cabinet with a clock, oranges and a vase
+        x = s * 8.75
+        mesh("Fu", [(x + q * .86, Y - .07, 2.55 + r * .86) for q, r in ((0, -1), (1, 0), (0, 1), (-1, 0))], [(0, 1, 2, 3)], paper, smooth=False)
+        written("福", .98, (x, Y - .09, 2.55), gold)
+        box(x - 1.45, x + 1.45, Y - .75, Y - .1, 0, 1.02, wood)
+        for k in range(3):
+            box(x - 1.36 + k * .93, x - .50 + k * .93, Y - .78, Y - .74, .16, .88, red)
+            kit.ball("Knob", gold, lambda v: v * .035, 10, 8).location = (x - .58 + k * .93, Y - .80, .55)
+        orange = material("Orange", color=(.90, .30, .03), rough=.45)
+        for p in ((-.17, 0, .09), (0, 0, .09), (.17, 0, .09), (-.085, 0, .23), (.085, 0, .23), (0, 0, .37)):
+            kit.ball("Orange", orange, lambda v: v * .092, 16, 10).location = (x + s * .8 + p[0], Y - .45, 1.02 + p[2])
+        vase = material("Vase", color=(.70, .71, .74), rough=.15)
+        lathe("Vase", [(0, 0), (.09, 0), (.15, .18), (.13, .32), (.05, .44), (.07, .50), (0, .5)], vase, turns=24).location = (x - s * .85, Y - .45, 1.02)
+        for _ in range(7):
+            q = Vector((x - s * .85, Y - .45, 1.5))
+            e = q + Vector((rng.gauss(0, .30), rng.gauss(0, .1), rng.uniform(.45, .85)))
+            tube("Twig", [q, q.lerp(e, .5) + Vector((rng.gauss(0, .05), 0, 0)), e], .012, wood, 3, 5)
+            crown("Bud", rng, material("Plum", color=(.85, .06, .10), rough=.7), [(tuple(q.lerp(e, t)), (.05, .05, .05)) for t in (.5, .7, .85, 1)], 9, .030)
+        kit.area((x, Y - 1.6, 4.6), (x, Y, 1.9), 1.0, 78, (1.0, .66, .34))
+    box(-24, 24, Y - .1, Y + .3, 4.15, 4.55, red)
+    box(-24, 24, Y - .05, Y + .25, 4.55, 9, warm)
+    box(-1.65, 1.65, Y - .16, Y - .11, 4.18, 4.52, paper)
+    written("阖家团圆", .36, (0, Y - .18, 4.35), gold)
+    for s in (-1, 1):                 # the leaves of the door, folded back
+        for k in range(3):
+            g = kit.empty((s * (5.75 - k * .10), Y + .25 + k * .05, 0), (0, 0, s * math.radians(-58 + k * 7)))
+            before = set(bpy.data.objects)
+            lattice(0, 1.35, 1.25, 3.95, 0, red, material("Silk", color=(.75, .62, .45), rough=.9), 3)
+            box(-.03, 1.38, -.06, .02, .0, 1.22, red)
+            for o in set(bpy.data.objects) - before:
+                o.parent = g
+                if s > 0:
+                    o.scale.x = -1
+    # the veranda with its lanterns, and the yard with its people
+    for x in (-5.0, -3.0, -1.0, 1.0, 3.0, 5.0):
+        red_lantern(x, Y + 1.5, 3.42, .36, 3.6)
+        tube("Cord", [(x, Y + 1.5, 3.7), (x, Y + 1.5, 4.6)], .02, gold, 1, 5)
+        kit.area((x, Y + 1.4, 3.0), (x, Y + 2.4, 0), .5, 20, (1.0, .24, .07))
+    kit.area((0, Y + 1.2, 4.0), (0, Y + 7, 0), 7, 330, (1.0, .60, .28), 1.0)
+    child(-3.55, 14.2, 1.16, (.62, .035, .030), 1)
+    child(3.1, 13.4, 1.02, (.82, .42, .05), -1)
+    child(4.25, 14.6, 1.24, (.05, .16, .40), -1)
+    person(rng, -4.6, 15.4, (.10, .11, .16), 1.66)
+    person(rng, 5.4, 15.8, (.34, .05, .07), 1.58)
+    # a plum tree in flower, houses around the yard with lights in them
+    bark = material("Bark", color=(.045, .030, .022), rough=.9)
+    flower = kit.through(material("Plum", lambda n: dict(color=n.mix(n.random(), (.62, .035, .075), (.92, .16, .22)), rough=.7)), (.9, .1, .15), .3)
+    for x, y, h in ((-7.4, 16.5, 4.6), (1.0, 19.0, 4.0), (8.0, 17.5, 4.8)):
+        tips = []
+
+        def grow(p, d, length, r, depth):
+            q, v, pts = Vector(p), Vector(d), [Vector(p)]
+            for _ in range(4):
+                v = (v + Vector((rng.gauss(0, .24), rng.gauss(0, .24), rng.gauss(.05, .15)))).normalized()
+                q = q + v * length / 4
+                pts.append(q.copy())
+            tube("Branch", pts, lambda t: r * (1 - .45 * t), bark, 2, 6)
+            if depth < 3:
+                tips.extend(pts[1:])
+            if depth:
+                for _ in range(3):
+                    side = Vector((rng.gauss(0, 1), rng.gauss(0, .7), rng.uniform(.0, .8))).normalized()
+                    grow(pts[rng.randrange(1, 5)], (v * .5 + side * .8).normalized(), length * rng.uniform(.55, .78), r * .58, depth - 1)
+        grow((x, y, 0), (.05, 0, 1), h * .44, h * .024, 4)
+        crown("Crown", rng, flower, [(tuple(p), (.10, .10, .09)) for p in tips], 6, .050)
+        kit.area((x - .5, y - 2.0, .4), (x, y, h * .7), .8, 95, (1.0, .66, .38))
+    lit = glow("Awake", lambda n: n.mix(n.smooth(n.noise(n.coord(), .7, 2), .3, .7), (1.0, .50, .16), (1.0, .66, .30)), 1.7)
+    for c, y, w in ((-15, 23, 15), (0, 26, 17), (16, 23, 15)):
+        box(c - w * .45, c + w * .45, y, y + 6, 0, 3.3, material("Brick", color=(.11, .10, .10), rough=.9))
+        roof(c, y + 2.5, w, 8, 3.1, 2.3, tiles, None)
+        for k in range(4):
+            a = c - w * .40 + k * w * .205
+            lattice(a, a + w * .17, 1.0, 2.6, y - .05, wood, lit, 3)
+        for k in (-1, 0, 1):
+            red_lantern(c + k * w * .30, y - 1.3, 2.75, .28, 3.6)
+
+
+def feast(samples):
+    from outside import soften
+    import bake
+    eve()
+    for o in bpy.data.objects:
+        if o.type == "LIGHT":
+            o.visible_glossy = False
+    kit.world_color((.10, .13, .30), .45)
+    eye = 1.9
+    full = bake.lens_blur(shot(samples, 0, eye), 5)
+    kit.world_color((0, 0, 0), 0)
+    only(lambda name: name.startswith(("Lantern", "Ring", "Tassel", "Crown")))
+    moves = shot(16, 0, eye)
+    only(lambda name: name.startswith("Sky"))
+    open_ = shot(16, 0, eye)
+    grey = lambda a: np.clip(a[..., :1], 0, 1).repeat(3, -1)
+    mask = np.concatenate([bake.lens_blur(grey(moves), 9)[..., :1], bake.lens_blur(grey(open_), 5)[..., :1]], -1)
+    np.save(os.path.join(OUT, "feast-mask.npy"), mask[::4, ::4].astype(np.float16))
+    return full + .10 * soften(np.minimum(full, 4), 40)
 
 
 
