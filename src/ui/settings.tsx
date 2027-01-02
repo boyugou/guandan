@@ -20,7 +20,8 @@ import { RoomSheet } from './invite';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
-import { LEVELS } from './words';
+import { endsAfter, mayGoOn } from '../table/settings';
+import { LEVELS, team } from './words';
 import { HandChoices } from './sorter';
 import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
@@ -127,6 +128,8 @@ function Match({ close }: { close: () => void }) {
         <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
       </Group>
       <Group class="menu">
+        {s.table && endsAfter(scene.settings, look) !== null && <Go still onClick={() => (s.table!.finish(true), close())}>{look.phase === Phase.RoundOver ? t('再打一副就结束') : t('打完这一副就结束')}</Go>}
+        {s.table && mayGoOn(scene.settings, look) && <Go still onClick={() => (s.table!.finish(false), close())}>{t('不提前结束，继续打')}</Go>}
         {s.table && <Go onClick={() => (look.phase === Phase.MatchOver ? (giveUp(s.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{look.phase === Phase.MatchOver ? (s.door ? t('返回好友对战') : t('返回人机对战')) : s.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
         <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
@@ -145,7 +148,7 @@ function Common() {
   const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: { ...x, rules: { ...x.rules, people: next.rules.people } } }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
   const levels = s?.table ? scene!.seats.flatMap((x) => (x.kind === 'robot' ? [x.level] : [])) : [];
   return (
-    <RulesForm key={`${!!s}`} settings={settings} fixed={!!scene?.look} onChange={change} robots={change && (levels.length > 0 || settings.rules.people === 4) && (
+    <RulesForm key={`${!!s}`} settings={settings} look={scene?.look} us={team(scene?.me ?? 0)} onChange={change} robots={change && (levels.length > 0 || settings.rules.people === 4) && (
       <>
         {levels.length > 0 && <Go onClick={() => (sheet.value = 'skill')} value={levels.every((l) => l === levels[0]) ? LEVELS[levels[0]] : t('各不相同')}>{t('水平')}</Go>}
         {/* they think on the device that deals */}

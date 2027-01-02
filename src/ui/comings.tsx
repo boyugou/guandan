@@ -2,9 +2,11 @@
 
 import { computed, effect, signal } from '@preact/signals';
 import { asSeated, changes } from '../comings';
+import { Phase } from '../engine/engine';
 import { t } from '../lang';
-import type { Lookup, Scene, Sitter } from '../table/protocol';
+import type { Scene, Sitter } from '../table/protocol';
 import { wanted } from '../table/settings';
+import { changed } from './rules';
 import { mayCount, mayHint, mayRecall } from './words';
 import { left, queue, session, unheard } from './state';
 
@@ -17,16 +19,25 @@ effect(() => {
   const was = last?.session === s?.link ? last?.scene : null;
   last = s && now ? { session: s.link, scene: now } : null;
   const text = was && now ? changes(was, now) : '';
-  if (text) say(text);
+  const end = was && now ? early(was, now) : '';
+  if (end) say(end, 9000);
+  else if (text) say(text);
   else if (!s) told.value = null;
 });
+/** The host has said that the match ends soon, or that it does not. */
+function early({ settings: a, look: was }: Scene, { settings: b, look }: Scene): string {
+  if (!was || !look || (a.early === undefined) === (b.early === undefined)) return '';
+  if (b.early !== undefined) return look.round === b.rules.rounds ? t('房主决定：打完这一副就结束，级数高的队获胜') : t('房主决定：再打一副就结束，级数高的队获胜');
+  // a match that is over has nothing to take back
+  return was.round === look.round && was.phase !== Phase.MatchOver && look.phase !== Phase.MatchOver ? t('房主决定：不提前结束，继续打') : '';
+}
 function say(text: string, ms = 6000) {
   told.value = { text, at: Date.now() };
   clearTimeout(later);
   later = setTimeout(() => (told.value = null), ms);
 }
-/** What may be looked up, before the host began to change it in this match. Whoever changes it knows it already. */
-let before: { link: unknown; may: Lookup } | null = null;
+/** The rules and what may be looked up, before the host began to change it in this match. Whoever changes it knows it already. */
+let before: { link: unknown; may: ReturnType<typeof wanted> } | null = null;
 let settled: ReturnType<typeof setTimeout> | undefined;
 effect(() => {
   const now = scene.value, link = session.value?.link;
@@ -34,12 +45,13 @@ effect(() => {
   const may = wanted(now.settings);
   if (before?.link !== link) before = { link, may };
   clearTimeout(settled);
-  const { recall, counter, hint } = before!.may;
-  if (may.recall === recall && may.counter === counter && may.hint === hint) return;
+  const { recall, counter, hint, rules } = before!.may;
+  const others = changed(rules, may.rules);
+  if (may.recall === recall && may.counter === counter && may.hint === hint && !others.length) return;
   // until they have made up their mind
   settled = setTimeout(() => {
     before = { link, may };
-    say(t('房主修改了设置，下一副生效：{what}', { what: [may.counter !== counter && mayCount(may.counter), may.recall !== recall && mayRecall(may.recall), may.hint !== hint && mayHint(may.hint)].filter(Boolean).join(t('，')) }), 9000);
+    say(t('房主修改了设置，下一副生效：{what}', { what: [may.counter !== counter && mayCount(may.counter), may.recall !== recall && mayRecall(may.recall), may.hint !== hint && mayHint(may.hint), ...others].filter(Boolean).join(t('，')) }), 9000);
   }, 1200);
 });
 let waited: string[] = [];
