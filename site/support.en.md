@@ -1,8 +1,10 @@
 # Guandan support
 
-[Contact the developer](https://guandan-support.boyugou.workers.dev/en/) · [Report a player](https://guandan-support.boyugou.workers.dev/en/#conduct) · [Privacy or deletion request](https://guandan-support.boyugou.workers.dev/en/#privacy)
+I’m Boyu Gou, the developer of Guandan. You can reach me privately without an account or email address. Leave out personal details, invitations and chat transcripts.
 
-I’m Boyu Gou, the developer of Guandan. The form sends your message privately to me. You don’t need an account or email address. Describe the problem, your device and the steps to reproduce it. Leave out invitation links, chat transcripts, receipts and personal details. You can preview the message before sending it.
+- [Contact the developer](https://guandan-support.boyugou.workers.dev/en/)
+- [Report a player](https://guandan-support.boyugou.workers.dev/en/#conduct)
+- [Privacy or deletion request](https://guandan-support.boyugou.workers.dev/en/#privacy)
 
 ## Check or delete a report
 
