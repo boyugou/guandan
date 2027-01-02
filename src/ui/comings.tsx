@@ -1,6 +1,7 @@
 // Who comes and who goes: said for a moment, as there is a robot on the seat right away and the table looks as full as before.
 
 import { computed, effect, signal } from '@preact/signals';
+import type { Seat } from '../engine/engine';
 import { asSeated, changes } from '../comings';
 import { t } from '../lang';
 import type { Lookup, Scene, Sitter } from '../table/protocol';
@@ -69,14 +70,19 @@ void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then(
 }, () => {});
 
 /** Who played a round, for as long as its result is shown: whoever leaves then still has the place they came in at. */
-let round: { link: unknown; result: string; seats: Sitter[] } | null = null;
+let round: { link: unknown; result: string; seats: Sitter[]; me: Seat } | null = null;
 export function asPlayed(now: Scene): Scene {
   const { look } = now;
   if (!look?.result) return now;
   const link = session.peek()?.link;
   const result = `${look.round} ${look.result.order} ${look.result.after}`;
-  if (round?.link !== link || round?.result !== result) round = { link, result, seats: [...now.seats] };
-  return { ...now, seats: asSeated(round.seats, now.seats) };
+  if (round?.link !== link || round?.result !== result) round = { link, result, seats: [...now.seats], me: look.me };
+  return { ...now, look: { ...look, me: round.me }, seats: asSeated(round.seats, now.seats) };
 }
+/** The result is told from where one sat, also after the host has changed the seats: who is there now, and ready, stays as it is. */
+export const fromSeat = (now: Scene): Scene => {
+  const { look } = asPlayed(now);
+  return look?.me === now.look?.me ? now : { ...now, look };
+};
 
 export const Comings = () => told.value && <p class="comings" role="status" key={told.value.at}>{told.value.text}</p>;

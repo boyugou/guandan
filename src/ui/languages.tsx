@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { find, LANGS, t, type Lang } from '../lang';
 import { arrows, Sheet } from './kit';
-import { prefer, prefs, settings } from './state';
+import { prefer, prefs, settings, unlearnt } from './state';
 
 /** Up to here one sees them all at a glance. */
 const FEW = 8;
@@ -23,11 +23,12 @@ export function Languages() {
       <div class="group sets">
         <div class="rows-of" role="radiogroup" aria-label={t('语言')} ref={list} onKeyDown={arrows}>
           {shown.map((id, i) => (
-            <button type="button" role="radio" lang={LANGS[id].html} aria-checked={id === now} tabIndex={id === now || (!shown.includes(now) && !i) ? 0 : -1} class={id === now ? 'on' : ''} onClick={() => (play('tap'), prefer({ lang: id }))}><span class="label">{LANGS[id].name}</span></button>
+            <button type="button" role="radio" lang={LANGS[id].html} aria-checked={id === now} tabIndex={id === now || (!shown.includes(now) && !i) ? 0 : -1} class={id === now ? 'on' : ''} onClick={() => (play('tap'), (unlearnt.value = false), prefer({ lang: id }))}><span class="label">{LANGS[id].name}</span></button>
           ))}
         </div>
       </div>
       {!shown.length && <p class="fine" role="status">{t('没有找到“{text}”。', { text: said.value })}</p>}
+      {unlearnt.value && <p class="fine" role="alert">{t('下载没有完成。请检查网络，然后重试。')}</p>}
     </Sheet>
   );
 }

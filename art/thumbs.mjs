@@ -16,6 +16,7 @@ const SHOTS = {
   train: { at: [10, 12, 24], to: [-5, 11, -30], fov: 36 },
   stove: { at: [8, 12, 22], to: [19, 9, -30], fov: 36, after: 0.7 },
   market: { at: [-8, 9, 24], to: [3, 11, -30], fov: 36 },
+  desk: { at: [-4, 10, 20], to: [-3, 10, -30], fov: 36, after: 1.2 },
 };
 const to = process.env.TO ?? mkdtempSync(join(tmpdir(), 'thumbs-'));
 mkdirSync(to, { recursive: true });

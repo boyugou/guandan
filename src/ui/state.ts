@@ -1,12 +1,12 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
-import { computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { Engine, Phase, Taste } from '../engine/engine';
-import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
+import { jokers, lang, LANGS, learn, learnt, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
-import { before } from '../fresh';
-import { keep, shutIn, withFriends, type Kept as Match } from './kept';
-import { rules } from '../load';
+import { before, renewed } from '../fresh';
+import { keep, loses, shutIn, withFriends, type Kept as Match } from './kept';
+import { Missed, rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, markIn, nameAt } from '../net/seal';
@@ -102,9 +102,25 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
 effect(() => put('prefs', prefs.value));
+/** The language that was chosen, and the one on the jokers. */
+const spoken = (p: Prefs): [Lang, Lang] => {
+  const l = p.lang in LANGS ? p.lang : 'en';
+  return [l, p.jokers ?? l];
+};
+const learned = signal(0);
+/** The words of a language that was chosen did not come. */
+export const unlearnt = signal(false);
+let started = false;
+const words = () => Promise.all(spoken(prefs.peek()).map(learn)).then(() => void learned.value++);
 effect(() => {
-  lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
-  jokers.value = prefs.value.jokers ?? lang.value;
+  void learned.value;
+  const both = spoken(prefs.value);
+  // until the words are here, the language stays as it was
+  if (!both.every(learnt)) return void words().then(() => (unlearnt.value = false), async () => {
+    // and if they do not come, it is the one that is chosen as well
+    if (started && !(await renewed())) batch(() => ((unlearnt.value = true), prefer({ lang: lang.peek(), jokers: prefs.peek().jokers && jokers.peek() })));
+  });
+  [lang.value, jokers.value] = both;
   four.value = prefs.value.four;
   document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
@@ -183,7 +199,12 @@ export function rename(text: string) {
 export let engine: Engine;
 export let robots: Robots;
 export async function start() {
-  engine = await Engine.start(await rules());
+  const [wasm] = await Promise.all([rules(), words().catch(async (e) => {
+    if (await renewed()) return new Promise<void>(() => {});
+    throw new Missed(`words: ${e?.message ?? e}`);
+  })]);
+  started = true;
+  engine = await Engine.start(wasm);
   robots = new Robots(engine);
   resume();
 }
@@ -466,8 +487,8 @@ export function beginning(go: () => void) {
   if (session.value?.table && session.value.table === given) return go();
   const friends = left().length > 0;
   // only one in which something has happened
-  const lost = matches().find((m) => {
-    const look = withFriends(m) === friends ? lookInto(m) : null;
+  const lost = loses([saved.value, other.value], friends).find((m) => {
+    const look = lookInto(m);
     return !!look && (look.round > 1 || look.log.length > 0);
   });
   if (!lost) return go();
@@ -507,9 +528,11 @@ function sitAgain(m = saved.value) {
   if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
 
+/** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
+let back: Table | null = null;
 export const openRoom = async () => {
   if (!session.peek() && !(await claim())) return void (busy.value = true);
-  await roomOpens(false);
+  await roomOpens(!!back && back === session.peek()?.table && !!get('room'));
   // who would rather not go online deals nothing, and keeps no other page from it
   if (!session.peek()) leaveOff();
 };
@@ -522,6 +545,7 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
+  if (again) back = s?.table ?? null;
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {

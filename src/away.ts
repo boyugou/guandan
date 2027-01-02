@@ -9,8 +9,9 @@ import { played, since } from './table/settings';
 export const patience = (clock: number): number => (clock === 0 || clock >= 60 ? 20 : clock >= 30 ? 12 : 0);
 
 /** What the table waits for from this seat, and other people with it. null: nothing. */
-export function waitsFor({ look, seats, ready }: Scene): 'play' | 'ready' | null {
-  if (!look) return null;
+export function waitsFor({ look, seats, ready, me }: Scene): 'play' | 'ready' | null {
+  // whoever only looks on is waited for by nobody
+  if (!look || me === null) return null;
   const self = seats[look.me];
   if (self.kind === 'person' && self.auto) return null;
   if (look.phase <= Phase.Play) return look.current === look.me ? 'play' : null;
