@@ -24,11 +24,11 @@ export function NameField({ onEnter, still }: { onEnter?: () => void; still?: bo
   return (
     <div class="name-field">
       {still ? <Avatar who={{ kind: 'person', ...me(), id: '', here: true, host: false, auto: false, place: 0, loud: false }} /> : <OwnEgg />}
-      <input aria-invalid={invalid} value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
+      <input aria-invalid={invalid} value={name} maxLength={16} placeholder={t('游戏昵称')} aria-label={t('游戏昵称')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={done}
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
-      {invalid && <small role="status">{t('请换个名字')}</small>}
+      {invalid && <small role="status">{t('请换个昵称')}</small>}
     </div>
   );
 }

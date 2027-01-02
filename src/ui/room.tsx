@@ -96,7 +96,7 @@ export function Room({ scene }: { scene: Scene }) {
   const typed = prefs.value.name;
   const asks = !typed.trim() && (!!door || !table);
   const now = scene.seats[me].name;
-  const own = naming.value && typed.trim() ? typed : asks ? t('起个名字') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
+  const own = naming.value && typed.trim() ? typed : asks ? t('起个昵称') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
   const begin = () => table && beginning(() => table.begin());
   return (
     <main class={`room ${real ? 'real' : ''} ${n === 6 ? 'six' : ''}`}>

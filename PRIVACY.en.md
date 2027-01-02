@@ -5,7 +5,7 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 ## Privacy choices
 
 - **Decline online play.** In recent versions you can decline and still play solo or use local invitations. Previewing an invitation, playing alone or using only a local invitation does not contact the online room services.
-- **Disconnect.** Leave or close the room. Closing it revokes the link. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
+- **Disconnect.** Leave to stop connections. Resuming a paused web game may reactivate its link. To revoke it, the host can close the room at the seats. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
 - **Clear local game data.** Close other Guandan tabs. On the home screen in recent versions choose Settings → Privacy Policy → Clear local game data and confirm. This clears names, settings, local and seat IDs, saves and records in this app or site, including the Apple app’s copy. A new local ID is generated on restart. You can also erase just your match record.
 - **Manage access.** Revoke local network access in system settings or microphone access in your browser. Choose Block players in Settings or Menu during play.
 

@@ -22,7 +22,7 @@ export function Namer() {
   return (
     <div {...place}>
       <form class="namer" onSubmit={(e) => (e.preventDefault(), !invalid && close())}>
-        <input ref={field} value={prefs.value.name} maxLength={16} aria-label={t('你的名字')} placeholder={t('怎么称呼你')} enterkeyhint="done" autocomplete="off" spellcheck={false}
+        <input ref={field} value={prefs.value.name} maxLength={16} aria-label={t('游戏昵称')} placeholder={t('游戏昵称')} enterkeyhint="done" autocomplete="off" spellcheck={false}
           onInput={(e) => prefer({ name: e.currentTarget.value })}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -34,7 +34,7 @@ export function Namer() {
         <button type="submit" class="send" disabled={invalid} onPointerDown={(e) => e.preventDefault()}>{cleanName(prefs.value.name) ? t('就叫这个') : t('好了')}</button>
         <IconButton name="close" label={t('不改了')} onPointerDown={(e) => e.preventDefault()} onClick={() => (prefer({ name: before.current }), close())} />
       </form>
-      {invalid && <p class="beside" role="status"><em>{t('请换个名字')}</em></p>}
+      {invalid && <p class="beside" role="status"><em>{t('请换个昵称')}</em></p>}
     </div>
   );
 }
