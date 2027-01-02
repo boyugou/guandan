@@ -473,8 +473,12 @@ export class Stage {
     const ask = () => {
       this.sleep = undefined;
       this.asked = requestAnimationFrame((t) => {
-        this.frame(t);
-        this.next(this.every() - (performance.now() - this.last) / 1000);
+        try {
+          this.frame(t);
+        } finally {
+          // whatever goes wrong in one picture, the table does not stand still from then on
+          this.next(this.every() - (performance.now() - this.last) / 1000);
+        }
       });
     };
     if (wait > 0.02) this.sleep = setTimeout(ask, wait * 1000 - 12);
@@ -1263,7 +1267,8 @@ export class Stage {
     else this.eggs[at].hop(1.1);
   }
   private boasted() {
-    if (!this.room) return;
+    // another match may have begun while it was in the air
+    if (!this.room || !this.prize.length) return;
     const { x, z } = this.prize[this.prize.length >> 1].goal.at;
     this.burst.at(x, z, 1, 'gold');
     this.flare = 0.2;
