@@ -554,7 +554,9 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');
   await press(page, '个人设置');
-  const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
+  // 自动 where every picture comes in time: beside other work it may have given way already, and then it draws less than any fixed share
+  const auto = await stage(page, (s) => (s.pace.reset(), s.fit(), s.canvas.width));
+  const [save, full] = [await choose('省电'), await choose('高清')];
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');
   await shoot(page, 'picture');
