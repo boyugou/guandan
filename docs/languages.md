@@ -17,6 +17,8 @@
 
 ## 英文用词
 
+中文怎么写见 [words.md](words.md)，英文照同样的规则：直接、清楚，不说笑话，不拟人。
+
 照英文世界打掼蛋的人的说法，主要依据 [pagat.com](https://www.pagat.com/climbing/guan_dan.html)。短，平常，不逐字翻。
 
 | 中文 | 英文 | |
@@ -33,7 +35,7 @@
 | 接风 | take the lead | |
 | 一副、一局（整场） | round, match | |
 | 打 A 不过 | miss (the ace) | 网站上“过 A”是 past the ace |
-| 出、过、帮、理、组、拆 | PLAY, PASS, HINT, SORT, GROUP, SPLIT | 木饼上的字 |
-| 入门、新手、常客、熟手、老手、高手、大师 | Beginner, Novice, Regular, Skilled, Veteran, Expert, Master | |
+| 出牌、不出、提示、理牌、成组、拆开 | PLAY, PASS, HINT, SORT, GROUP, SPLIT | 木饼上的字 |
+| 入门、新手、普通、熟练、资深、高手、大师 | Beginner, Novice, Regular, Skilled, Veteran, Expert, Master | |
 
 机器人的名字：叫得出意思的翻，叫不出的用拼音。老秦 Old Qin，三姐 Sister San，豆豆 Doudou，小满 Manman，小周 Little Zhou，大刘 Big Liu，九爷 Grandpa Jiu，梅姨 Auntie Mei。
