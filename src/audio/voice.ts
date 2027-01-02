@@ -10,12 +10,23 @@ const INDEX = index as unknown as Record<Line, Cut>[];
 const RATE = 32000;
 /** Whoever had to wait longer would be talking about another trick. */
 const STALE = 4000;
-/** One takes 15 MB once it is unpacked. Whoever sits at the table is kept, also when that is more. */
+/** One takes 6 MB. Whoever sits at the table is kept, also when that is more. */
 const KEPT = 4;
 /** Seconds between two who speak one after the other. */
 const BREATH = 0.05;
 
 export interface Say { /** -1 left … 1 right */ pan?: number; /** before all others, and whoever is speaking stops */ urgent?: boolean }
+/** The clips of a face, in 16 bits: as the browser unpacks them, in 32, a table of six would take 75 MB. */
+export interface Clips { rate: number; clips: Map<string, Int16Array<ArrayBuffer>> }
+/** What is not said, as the pauses between the clips, is not kept. */
+export function cut(face: number, { buffer, zero }: Sprite): Clips {
+  const all = buffer.getChannelData(0), rate = buffer.sampleRate;
+  return { rate, clips: new Map(Object.entries(INDEX[face]).map(([id, [start, length]]) => {
+    const from = Math.round((zero + start) * rate);
+    // a loud place may lie a little above 1
+    return [id, Int16Array.from(all.subarray(from, from + Math.round(length * rate)), (x) => Math.max(-32767, Math.min(32767, Math.round(x * 32767))))];
+  })) };
+}
 interface Word extends Say { face: number; line: Line; since: number }
 
 /** All clips of a face for a line. */
@@ -27,7 +38,7 @@ const variants = (face: number, line: Line) => {
 };
 
 export class Voices {
-  private readonly files = new Map<number, Promise<Sprite | null>>();
+  private readonly files = new Map<number, Promise<Clips | null>>();
   private readonly last = new Map<string, string>();
   private kept = KEPT;
   private waiting: Word[] = [];
@@ -36,7 +47,7 @@ export class Voices {
   constructor(private readonly desk: () => Desk | null, private readonly fetch = async (face: number) => {
     const url = FILES[`../assets/voices/${face}.m4a`];
     if (!url) throw new Error('no voice');
-    return unwrap(url, 1, RATE);
+    return cut(face, await unwrap(url, 1, RATE));
   }) {}
 
   /** Has the voices of these faces at hand before they are needed. */
@@ -67,7 +78,7 @@ export class Voices {
     this.busy?.stop();
   }
 
-  private file(face: number): Promise<Sprite | null> {
+  private file(face: number): Promise<Clips | null> {
     let f = this.files.get(face);
     // now it is the last one heard
     this.files.delete(face);
@@ -88,25 +99,29 @@ export class Voices {
     if (!word) return;
     let gone = false;
     const mine = (this.busy = { stop: () => { gone = true; this.next(); } });
-    void this.file(word.face).then((sprite) => {
+    void this.file(word.face).then((of) => {
       if (gone || this.busy !== mine) return;
       const desk = this.desk();
-      if (!sprite || !desk || Date.now() - word.since > STALE) return this.next();
-      this.play(desk, sprite, word);
+      if (!of || !desk || Date.now() - word.since > STALE) return this.next();
+      this.play(desk, of, word);
     }).catch(() => { if (this.busy === mine) this.next(); });
   }
 
-  private play(desk: Desk, sprite: Sprite, { face, line, pan }: Word) {
+  private play(desk: Desk, { rate: of, clips }: Clips, { face, line, pan }: Word) {
     const all = variants(face, line), who = `${face} ${line}`;
     const others = all.length > 1 ? all.filter((id) => id !== this.last.get(who)) : all;
     const id = others[Math.floor(Math.random() * others.length)];
     this.last.set(who, id);
-    const [start, length] = INDEX[face][id];
+    const [, length] = INDEX[face][id];
+    const clip = clips.get(id)!;
+    const buffer = new AudioBuffer({ length: Math.max(1, clip.length), sampleRate: of });
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < clip.length; i++) samples[i] = clip[i] / 32767;
     const { ctx } = desk;
     const at = ctx.currentTime + BREATH;
     // A hair higher or lower, so that the same clip is not quite the same again.
     const rate = 1 + 0.012 * (Math.random() * 2 - 1);
-    const { src, gain } = desk.start(sprite.buffer, at, { pan, rate, bus: desk.voice, from: sprite.zero + start, length });
+    const { src, gain } = desk.start(buffer, at, { pan, rate, bus: desk.voice });
     let over = false;
     const done = () => {
       if (over) return;

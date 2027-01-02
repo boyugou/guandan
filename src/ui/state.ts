@@ -82,12 +82,15 @@ export const get = <T,>(key: string): T | null => {
     return null;
   }
 };
-export const put = (key: string, value: unknown) => {
+/** False if it could not be kept. */
+export const put = (key: string, value: unknown): boolean => {
   try {
     if (value === null) localStorage.removeItem(`guandan.${key}`);
     else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
+    return true;
   } catch {
     // no room, or not allowed: the game goes on without being kept
+    return false;
   }
 };
 
@@ -102,7 +105,7 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   const { face, look, name } = prefs.peek();
   prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
-effect(() => put('prefs', prefs.value));
+effect(() => void put('prefs', prefs.value));
 /** The language that was chosen, and the one on the jokers. */
 const spoken = (p: Prefs): [Lang, Lang] => {
   const l = p.lang in LANGS ? p.lang : 'en';
@@ -136,7 +139,7 @@ const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 const OF = 7;
 const setups = get<Setup & { of?: number }>('setup');
 export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: chosen(setups.settings) } : SETUP);
-effect(() => put('setup', { ...setup.value, of: OF }));
+effect(() => void put('setup', { ...setup.value, of: OF }));
 
 export const pace = { ...PACE };
 effect(() => {
@@ -237,8 +240,10 @@ effect(() => void (side.value = playing.value ? 'match' : 'own'));
 /** The match that was played last, and the one of the other kind, with friends or alone: see kept.ts. */
 export const saved = signal<Match | null>(get<Match>('table'));
 export const other = signal<Match | null>(get<Match>('other'));
-effect(() => put('table', saved.value));
-effect(() => put('other', other.value));
+/** The match that is being played could not be written down. */
+export const unkept = signal(false);
+effect(() => void (unkept.value = !put('table', saved.value)));
+effect(() => void put('other', other.value));
 /** All that one can go on with, the last one first. */
 export const matches = () => [saved.value, other.value].filter((m) => m !== null);
 /** The table whose match is the last one. */

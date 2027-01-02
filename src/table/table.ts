@@ -7,7 +7,7 @@ import { phrase, zh } from '../lang';
 import { FIRST, FIRST_COUNT } from '../lang/phrases';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
-import { isStory } from './parse';
+import { isStory, MATCH } from './parse';
 import { badge, cleanWords, maySpeak, objectionable } from './say';
 import { anew, atEnd, endsAfter, mayGoOn, mayUndo, onward, open, planned, recalled, settle, wanted } from './settings';
 import { begun, count, isTally, moved, tell, type Story, type Tally } from './story';
@@ -58,6 +58,7 @@ export interface Saved {
   chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
   game: string | null;
   /** Missing in what an older version kept. */
+  match?: string;
   story?: Story | null;
   /** Who has gone, and where they sat. */
   sat?: Sat[];
@@ -71,6 +72,8 @@ export interface Saved {
 export interface Gone { key: string; name: string; face: number; look?: string }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
 type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
+/** A name for a match that no other one has. */
+const fresh = () => Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
 const BADGE = /^(h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-)?[0-9a-z]{1,7}$/;
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
@@ -129,6 +132,8 @@ export class Table {
   game: Game | null = null;
   /** null where the beginning of the match is not known. */
   private story: Story | null = null;
+  /** Which match this is: one's own record counts each round of it once. */
+  private match = '';
   private evening: Tally | null = null;
   /** How it was before the last play of a person, and from when that is. */
   private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number; pass: boolean; /** a robot has played since */ seen: boolean } | null = null;
@@ -187,7 +192,7 @@ export class Table {
   /** The same invitation survives a reload. A new room gets a fresh alias even on the same device. */
   invite(resume: boolean, was?: string): string {
     if (resume && this.hostBadge) return this.hostBadge;
-    this.hostBadge = was && BADGE.test(was) ? was : 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+    this.hostBadge = was && BADGE.test(was) ? was : 'h-' + fresh();
     return this.hostBadge;
   }
 
@@ -785,9 +790,8 @@ export class Table {
     const { start, ...settings } = anew(this.settings);
     this.settings = settings;
     this.game = this.engine.open(settings.rules, [seed[0], seed[1]], start);
-    this.story = begun();
-    // what was seen in the match before is over
-    for (const x of this.sat.values()) x.round = 0, delete x.name;
+    this.starts();
+    for (const x of this.sat.values()) delete x.name;
     this.record();
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
@@ -797,6 +801,13 @@ export class Table {
     for (const c of this.chairs) c.offer = false;
     this.changed();
     return true;
+  }
+  /** The first round of a match is about to be dealt. */
+  private starts() {
+    this.match = fresh();
+    this.story = begun();
+    // what was seen in the match before is over
+    for (const x of this.sat.values()) x.round = 0;
   }
   /** The host does not wait any longer for those who have not said that they are ready. */
   goOn() {
@@ -808,9 +819,10 @@ export class Table {
     this.forget();
     const game = this.game!;
     // after the last round of a match comes the first of another
-    if (game.look(0).phase === Phase.MatchOver) this.settings = anew(this.settings);
+    if (game.look(0).phase === Phase.MatchOver) this.settings = anew(this.settings), this.starts();
     this.settled();
     game.next();
+    this.record();
   }
   /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
   rise() {
@@ -956,10 +968,7 @@ export class Table {
         return !this.ready.has(s) && !person?.auto && person?.port;
       });
       const next = () => {
-        // after the last round of a match comes the first of another
-        if (look.phase === Phase.MatchOver) this.story = begun();
         this.another();
-        this.record();
         this.changed();
       };
       // nobody here at all: the match waits for somebody to come back
@@ -1062,6 +1071,7 @@ export class Table {
       alone(() => port?.({
         at: 'scene',
         scene: {
+          ...(this.game && { match: this.match }),
           seats,
           settings: this.settings,
           me,
@@ -1104,6 +1114,7 @@ export class Table {
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
+      ...(this.game && { match: this.match }),
       story: this.game && this.story,
       sat: [...this.sat.values()],
       round: this.game && this.round,
@@ -1126,6 +1137,7 @@ export class Table {
         const { story } = saved, look = t.game.look(0);
         if (isStory(story) && story.rounds.length === look.round - (look.phase < Phase.RoundOver ? 1 : 0)) t.story = story;
         t.round = saved.round ?? null;
+        t.match = typeof saved.match === 'string' && MATCH.test(saved.match) ? saved.match : fresh();
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;

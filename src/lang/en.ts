@@ -210,7 +210,8 @@ export const en: Words = {
   '慢': 'Slow', '快': 'Fast', '自动不出': 'Auto-pass',
   '画面': 'Picture', '省电': 'Battery', '高清': 'Sharp', '简洁': 'Simple', '语言': 'Language',
   '实景': 'Scenic',
-  '更新到新版本': 'Update to the new version', '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
+  '更新到新版本': 'Update to the new version', '牌局没有保存成功，本机空间可能已满。关闭页面后，这场牌局无法继续。': 'The match could not be saved. This device may be out of storage. If you close the page, you cannot continue this match.',
+  '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
   '开源许可与致谢': 'Licenses and credits', '作品与来源': 'Works and sources',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
   // ---- practising ----
