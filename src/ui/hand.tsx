@@ -3,11 +3,11 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, Taste, type Card, type Move } from '../engine/engine';
+import { Kind, Taste, type Card, type Engine, type Move, type People } from '../engine/engine';
 import { t } from '../lang';
 import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
-import { engine, get, prefer, prefs, put, type Prefs } from './state';
+import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
 import { RANKS } from './words';
 
@@ -17,6 +17,14 @@ const own = signal<Id[][]>([]);
 /** The cards stay as they are: the player has moved them by hand, or wants it that way. Else they are arranged. */
 const fixed = signal<Column[] | null>(null);
 const levelNow = signal(0);
+/** How many play: with three decks there are more bombs. */
+export const people = signal<People>(4);
+/** What the cards mean at this table. */
+export const engine: Pick<Engine, 'read' | 'answers' | 'sort'> = {
+  read: (cards, level, last) => rules.read(cards, level, last, people.value),
+  answers: (cards, level, last) => rules.answers(cards, level, last, people.value),
+  sort: (cards, level, taste) => rules.sort(cards, level, taste, people.value),
+};
 /** Which hand this is, so that it is found again when the page is loaded anew. */
 let round = '';
 export const chosen = signal<ReadonlySet<Id>>(new Set());

@@ -55,7 +55,7 @@ export function asPlayed(now: Scene): Scene {
   const link = session.peek()?.link;
   const result = `${look.round} ${look.result.order} ${look.result.after}`;
   if (round?.link !== link || round?.result !== result) round = { link, result, seats: [...now.seats] };
-  return { ...now, seats: asSeated(round.seats, now.seats) as Scene['seats'] };
+  return { ...now, seats: asSeated(round.seats, now.seats) };
 }
 
 export const Comings = () => told.value && <p class="comings" role="status" key={told.value.at}>{told.value.text}</p>;

@@ -41,7 +41,7 @@ function reading(m: Move, level: number): Card[] {
 }
 
 /** Every card once, in columns from left to right. */
-export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, engine: Engine): Column[] {
+export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, engine: Pick<Engine, 'read' | 'sort'>): Column[] {
   const { arrange: way, rising, levels, front } = habits;
   const strength = new Map<Card, number>();
   const strong = (id: Id) => {

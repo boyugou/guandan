@@ -19,7 +19,7 @@ const person = (s: Scene | null, seat: number | null): Person | null => {
 export const beside = (s: Scene | null, seat: number | null): Seat[] => {
   const me = person(s, seat);
   // a table of an older version says nothing about it
-  return me && me.place !== undefined ? ([0, 1, 2, 3] as Seat[]).filter((i) => i !== seat && person(s, i)?.place === me.place) : [];
+  return me && me.place !== undefined ? s!.seats.map((_, i) => i as Seat).filter((i) => i !== seat && person(s, i)?.place === me.place) : [];
 };
 const mates = computed(() => beside(scene.value, scene.value?.me ?? null));
 /** The sound comes from another device in the room. */

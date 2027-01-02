@@ -21,11 +21,12 @@ import { Button, IconButton, tagOf } from './kit';
 import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
+import { cardOf } from './arrange';
 import { nameOfCard } from './card';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
-import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
+import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
@@ -112,6 +113,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const { seats } = asPlayed(scene);
+  const n = seats.length;
   const took = over && tookPart(scene);
 
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
@@ -252,8 +254,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
       </nav>
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
-      {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
-        const i = around(seat, look.me);
+      {at && seatsOf(n).map((seat) => {
+        const i = around(seat, look.me, n);
         const who = seats[seat];
         const place = over && look.result ? (took ? look.result.order.indexOf(seat) : -1) : look.finished.indexOf(seat);
         const left = look.left[seat];
@@ -272,7 +274,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             {(i > 0 || over) && (
               <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
-                {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
+                {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
               </span>
