@@ -34,12 +34,12 @@ function room(): { at: [number, number, number] | null; over: number; edge?: num
       : [{ from: (left - all.left) / all.width, to: (right - all.left) / all.width, top: (top - all.top) / all.height, low: (bottom - all.top) / all.height }];
   });
   const [title] = seen('.finale h2');
+  // the levels stand above the title
+  const top = Math.min(title?.top ?? 1, ...seen('.finale .changes', true).map((x) => x.top));
   // a page that is not much wider than high has the most room between the eggs and the title, whose lines may push it up
-  if (w / h < 1.2) return { at: [0.26, 0.74, Math.min(0.735, (title?.top ?? 1) - 0.1)], over: 1 };
+  if (w / h < 1.2) return { at: [0.26, 0.74, Math.min(0.735, top - 0.1)], over: 1 };
   if (!title) return { at: null, over: 1 };
   const words = [title, ...seen('.finale .gain')];
-  // the levels stand above the title
-  const top = Math.min(title.top, ...seen('.finale .changes', true).map((x) => x.top));
   const others = seen('.over-disc span, .finale-wait', true);
   // for the left hand the title is on the right
   const left = prefs.peek().lefty;
