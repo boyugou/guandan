@@ -37,8 +37,9 @@ const addresses = (port) =>
     .sort(([a], [b]) => a - b)
     .map(([, address]) => `http://${address}:${port}/`);
 
-/** @param {{ port?: number, root?: string }} [o] Port 0 takes any that is free. */
-export async function start({ port = 8899, root = join(dirname(fileURLToPath(import.meta.url)), '../dist') } = {}) {
+/** @param {{ port?: number, root?: string, links?: string[] }} [o] Port 0 takes any that is free. `links`: for tests, instead of the addresses of this machine. */
+export async function start({ port = 8899, root = join(dirname(fileURLToPath(import.meta.url)), '../dist'), links: fixed } = {}) {
+  const found = () => fixed ?? addresses(server.address().port);
   let host = null, open = false, count = 0, links = [];
   const guests = new Map();
   const tell = (what) => host?.readyState === 1 && host.send(JSON.stringify(what));
@@ -101,7 +102,7 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
       if (host !== line) return;
       if (say.do === 'open') {
         open = true;
-        links = addresses(server.address().port);
+        links = found();
         tell({ at: 'open', links });
       } else if (say.do === 'close') shut();
       else if (say.do === 'send') guests.get(say.guest)?.send(say.text);
@@ -148,7 +149,7 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
       if (Date.now() - line.heard > 14_500) line.terminate();
       else if (line.readyState === 1) line.ping();
     }
-    const now = open ? addresses(server.address().port) : links;
+    const now = open ? found() : links;
     if (now.join() !== links.join()) tell({ at: 'links', links: (links = now) });
   }, BEAT);
   clock.unref();
@@ -160,7 +161,7 @@ export async function start({ port = 8899, root = join(dirname(fileURLToPath(imp
     server.closeAllConnections();
     return new Promise((done) => server.close(() => done()));
   };
-  return { port: server.address().port, links: addresses(server.address().port), close };
+  return { port: server.address().port, links: found(), close };
 }
 
 /** For a page before it loads, in Playwright with addInitScript: gives it the `guandanLan` that the app would give it. */

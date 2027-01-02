@@ -1,6 +1,6 @@
 // Arranging one's own cards with a finger, in both pictures of the table: the ways, the panel, dragging, undoing, loading
 // the page anew. node tests/browser/sort.mjs [address]
-import { fingers } from './fingers.mjs';
+import { E, engine, fingers, save, sit } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -9,7 +9,7 @@ const SIZES = [[568, 320], [390, 844], [1180, 820]];
 for (const flat of [true, false]) for (const [width, height] of SIZES) {
   const name = `${flat ? 'plain' : 'real'} ${width}x${height}`;
   const must = (ok, what) => ok || (console.log(`  BAD ${what}`), errors.push(`${name}: ${what}`));
-  const page = await open(b, url, { pace: 40, viewport: { width, height }, hasTouch: true, prefs: { flat } });
+  const page = await open(b, url, { pace: 40, viewport: { width, height }, hasTouch: true, prefs: { flat, big: !flat && width === 1180 } });
   const sheet = await page.context().newCDPSession(page).catch(() => null);
   const turned = height > width;
   const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
@@ -39,11 +39,18 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
         const { at, size, turn } = stage.hand.get(id).now;
         const { w, h } = stage.size;
         const { left, right, bottom } = stage.margins;
-        for (const x of [-2.78, -1.76]) for (const y of [4, 1.32]) {
+        const project = (x, y) => {
           const v = at.clone().set(x, y, 0.006 * x * x).applyQuaternion(turn).multiplyScalar(size).add(at).project(stage.camera);
-          const u = (1 + v.x) * w / 2, down = (1 - v.y) * h / 2;
+          return [(1 + v.x) * w / 2, (1 - v.y) * h / 2];
+        };
+        for (const x of [-2.78, -1.76]) for (const y of [4, 1.32]) {
+          const [u, down] = project(x, y);
           if (u < left || u > w - right || down < 0 || down > h - Math.max(bottom, stage.turned ? 24 : 0)) return `index outside at ${u},${down}`;
         }
+        // Even when there are 20 pixels between ranks, the next card can cover the right of the suit.
+        if (stage.shape !== 'columns' && stage.rows === 1 && stage.cardAt(...project(-1.84, 1.8)) !== id) return 'suit under its neighbour';
+        const [x, y] = project(-2.25, 3.9);
+        if (document.elementFromPoint(...(stage.turned ? [innerWidth - y, x] : [x, y]))?.closest('.sorter')) return 'rank behind the sorting panel';
         if (stage.discAt(...q)) return 'under a disc';
         return el !== stage.canvas ? `${el?.className}` : stage.cardAt(...q) === id ? '' : `card ${stage.cardAt(...q)}, over ${stage.over}`;
       }, [c.id, c.p]);
@@ -117,6 +124,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   for (const [shape, text] of [['fan', '一排'], ['rows', '两排'], ['columns', '竖排']]) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);
+    if (!flat && shape === 'fan') must(await page.evaluate(() => document.querySelector('canvas.world').stage.rows === 1), 'one row split in two');
     await hits(`rank ${shape}`);
     if (!flat && turned && shape === 'fan') {
       // Pass isn't visible on every deal. Test its hit area even when we're leading.
@@ -215,6 +223,27 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   must((await order()).fixed?.map((c) => c.ids).join('|') === before, 'it cannot be taken back');
   await page.context().close();
   console.log(name);
+}
+// Four tens in the middle, with short stacks under both sets of buttons. The panel must
+// leave room to tap the top ten a second time, even after the whole stack has risen.
+{
+  const game = engine.open(E.RULES, [24605, 77]);
+  const page = await sit(b, url, { game: save(game), me: game.look(0).current, size: [667, 375], prefs: { big: true, shape: 'columns' } });
+  game.close();
+  const { hand, at, tap, chosen } = await fingers(page);
+  await page.waitForFunction(() => {
+    const s = document.querySelector('canvas.world')?.stage;
+    return s && !s.busy && !s.dealing && s.discs.ways.shown;
+  });
+  const tens = async () => (await hand()).filter((c) => c.id >> 3 === 8).sort((a, b) => a.y - b.y);
+  await tap(await at('ways'));
+  await page.waitForSelector('.sorter');
+  for (const c of await tens()) await tap(c.p), await page.waitForTimeout(400);
+  if ((await chosen()) !== 4) errors.push('could not raise the four tens');
+  await tap((await tens())[0].p);
+  await page.waitForTimeout(400);
+  if ((await chosen()) !== 3 || !(await page.locator('.sorter').isVisible())) errors.push('the sorting panel caught the tap on the top ten');
+  await page.context().close();
 }
 done('sort');
 await b.close();
