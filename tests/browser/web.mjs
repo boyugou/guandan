@@ -1777,9 +1777,13 @@ const T = {
       await press(r.host, '小丁丁', '.teams-of button');
       await press(r.host, other, '.teams-of button');
       await until(async () => (await scene(b)).me === (was ^ 1), 'the guest sits on the other side');
+      const told = async (p) => [await p.page.evaluate(() => document.querySelector('.result h2').textContent), await p.page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('guandan.record')).rounds))].join(' ');
+      const first = await told(b);
       await press(r.host, '完成');
       await press(r.host, '下一副');
       await press(b, '下一副');
+      await pause(300);
+      say((await told(b)) === first, `${flat ? 'plain' : 'real'}: the result is still that of who played it, and counts once: ${first}, ${await told(b)}`);
       await until(async () => (await scene(b)).look.round === 2 && !(await over(b)), 'the next round');
       await agrees(r, b);
       say((await scene(b)).me === (was ^ 1), `${flat ? 'plain' : 'real'}: the next round is played in the new teams`);

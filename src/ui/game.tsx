@@ -137,7 +137,7 @@ export function resultOf(scene: Scene, look: Look) {
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   // whoever only looks on has nothing to be ready for
-  const ready = !!scene.watch || scene.ready.includes(look.me);
+  const ready = !!scene.watch || scene.ready.includes(scene.me ?? look.me);
   // six wait for everybody, also for whoever is not there
   const all = scene.seats.length > 4;
   const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
