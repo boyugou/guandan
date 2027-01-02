@@ -37,8 +37,8 @@
 | 只放行网页的网络 | `node tests/browser/web.mjs 构建的目录 barred` | 中转的端口连不上、网页连得上时，约 10 秒后告诉客人或房主换手机流量或热点；换好不用再点，1 到 5 秒自己进来。网是模拟的，真的公司网络没试过。三家中转都不在 443 端口上，见 [online.md](online.md) |
 | 麦克风和声音出岔子 | `node tests/browser/web.mjs 构建的目录 mishaps` | 没权限、来电话、拔耳机、麦克风是静音的、网页到过后台、刷新后还没碰屏幕、连连接已断开：能自己接上的自己接上，接不上的说清楚。这些事都是网页里演的，不是真的 |
 | 房主的一晚 | `node tests/browser/web.mjs 构建的目录 host`、`tests/table.test.ts` | 568 × 320，实景和简洁：坐满了还有人在等，房主看得到是谁；朋友走了，提示里写着来替的机器人是哪一档，打到一半也能换一档；房主离开前先问一句，可以让机器人替打；离开以后客人在原来的链接等，房主回来接着打，座位和牌都对；房主锁屏约 21 秒后客人看到“连接已断开”，再过 6 秒看到“房主不在线”。锁屏是让页面停住 34 秒假装的。电量低的提醒用的是假电池，只有 Chromium 一类的浏览器报电量，iPhone 上没有 |
-| 两个标签页、返回手势、两场牌局 | `node tests/browser/web.mjs 构建的目录 tabs back slots again`、`tests/kept.test.ts` | 只有一个标签页发牌，另一个可以点「改在这里继续」，被浏览器停住的标签页醒来后也不再发；返回先关面板，再问一句，第二次才离开，客人也一样；和好友的牌局、自己的牌局各留一场，关闭房间以后接着打不会再用旧链接。Chromium，房间用的是假的中转 |
-| 邀请和座位 | `node tests/browser/web.mjs 构建的目录 ownlink chat paste lots teams`、`tests/chat.test.ts`、`tests/paste.test.ts` | 房主点自己的链接会回到自己的房间；在微信、QQ、微博里会提示换浏览器开房间（浏览器名字是假装的）；首页能粘贴邀请链接；随机分队；两副之间换座位。568 × 320，实景和简洁，Chromium |
+| 两个标签页、返回手势、两场牌局 | `node tests/browser/web.mjs 构建的目录 tabs back slots again`、`tests/kept.test.ts` | 只有一个标签页发牌，另一个可以点「改在这里继续」，被浏览器停住的标签页醒来后也不再发；返回先关面板，再问一句，第二次才离开，客人也一样；和好友的牌局、自己的牌局各留一场，关闭房间以后接着打不会再用旧链接。Chromium 和 WebKit，房间用的是假的中转 |
+| 邀请和座位 | `node tests/browser/web.mjs 构建的目录 ownlink chat paste asked lots teams`、`tests/chat.test.ts`、`tests/paste.test.ts` | 房主点自己的链接会回到自己的房间；在微信、QQ、微博里会提示换浏览器开房间（浏览器名字是假装的）；首页能粘贴邀请链接（WebKit 也过），联网前的问题在粘贴和入座之间只出现一次，重新打开、再粘贴一次都不再问；随机分队；两副之间换座位。568 × 320，实景和简洁，Chromium |
 | 收回刚出的牌 | `node tests/browser/web.mjs 构建的目录 undo`、`tests/undo.test.ts` | 对手都同意才收回；一人不同意、没人回答、有别人出了牌、过了 10 秒、这一副已经收回过一次，都不行；对手全是机器人时直接收回，机器人接着出的牌也退回。568 × 320，实景和简洁，Chromium |
 | 座位已满时观看 | `node tests/browser/web.mjs 构建的目录 watch`、`tests/watch.test.ts` | 第五个人看得到大家都看得到的，收到的每一份牌局里都没有手牌；有人离开就入座，能接着打。一场打完由输方让座，只在 `tests/watch.test.ts` 里试过 |
 | 记牌器和回看 | `node tests/browser/web.mjs 构建的目录 lookup`、`tests/table.test.ts` | 两条的六种组合，每个座位收到的牌局一份份看：不许有的不发。四人（桌上有一台旧版网页）和六人：房间里选，客人看得到；打到一半改，所有人看到通知，这一副不变，下一副生效 |
