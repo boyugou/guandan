@@ -1634,6 +1634,53 @@ const T = {
     await r.close();
     await loud.close();
   },
+  /** Six, and four of them speak: whoever deals has no microphone open and still passes the voices on. One speaker loads anew, one falls silent, one goes. */
+  async four() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud, init: SIX });
+    for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
+    await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
+    await r.begin();
+    const ears = (p) => p.page.evaluate(() => [...document.querySelectorAll('.ear')].map((e) => [e.closest('.player').querySelector('.name').textContent, e.classList.contains('loud')]));
+    /** Everybody sees and hears exactly the others who speak. */
+    const hears = async (speakers, what) => {
+      for (const p of r.people) {
+        const want = String(speakers.filter((q) => q !== p).map((q) => q.name).sort());
+        let all = [], heard = new Set();
+        await until(async () => {
+          all = await ears(p);
+          for (const [name, on] of all) if (on) heard.add(name);
+          return String(all.map((e) => e[0]).sort()) === want && String([...heard].sort()) === want;
+        }, what, 30_000).catch(() => say(false, `${what}: ${p.name} should hear ${want}, sees ${all.map((e) => e[0])}, has heard ${[...heard]}`));
+      }
+      say(true, `${what}: ${speakers.map((p) => p.name)} speak, and everybody has been looked at`);
+    };
+    const [host, a, b, c, d, e] = r.people;
+    for (const p of [a, b, c, d]) await press(p, '开话筒');
+    await hears([a, b, c, d], 'four microphones');
+    await shot(host, 'four-host');
+    await shot(e, 'four-silent');
+    await press(b, '关话筒');
+    await hears([a, c, d], 'one is silent');
+    await press(b, '开话筒');
+    await hears([a, b, c, d], 'and speaks again');
+    await c.page.reload();
+    await until(async () => (await scene(c).catch(() => null))?.look, 'back');
+    // after loading anew a microphone is only open when it is asked for
+    if (await c.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.ariaLabel?.includes('开话筒')))) await press(c, '开话筒');
+    await hears([a, b, c, d], 'one has loaded anew');
+    await host.page.reload();
+    await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections again');
+    // a page that has just been loaded makes no sound before it is touched
+    await host.page.mouse.click(422, 130);
+    await hears([a, b, c, d], 'the host has loaded anew');
+    await d.context.close();
+    await until(async () => (await scene(a)).seats.some((x) => x.kind === 'person' && !x.here), 'one is gone');
+    r.people.splice(4, 1);
+    await hears([a, b, c], 'one has gone');
+    await r.close();
+    await loud.close();
+  },
   /** A page of an older version opens the link of a room of six: it reads that the versions do not match, and is not stuck. */
   async older() {
     for (const [i, dir] of OLD.entries()) {
