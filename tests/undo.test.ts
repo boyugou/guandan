@@ -1,7 +1,7 @@
 // A misclick is taken back only if every opponent agrees, before anybody else has played, and once a round.
 import { afterEach, expect, test, vi } from 'vitest';
 import { Kind, Phase, type Seat } from '../src/engine/engine';
-import { mayUndo, settle, SETTINGS } from '../src/table/settings';
+import { mayUndo, same, SETS, settle, SETTINGS } from '../src/table/settings';
 import { Table } from '../src/table/table';
 import { engine, FAST, Guest, quick } from './kit';
 
@@ -125,4 +125,10 @@ test('a robot that is next leaves two seconds, and its play ends the chance', as
 test('whether it is allowed: as at tournaments it is not, unless somebody chose', () => {
   expect([mayUndo(SETTINGS), mayUndo({ ...SETTINGS, recall: 'none' }), mayUndo({ ...SETTINGS, recall: 'none', undo: true })]).toEqual([true, false, true]);
   expect(settle({ ...SETTINGS, undo: false }).undo).toBe(false);
+});
+
+test('a set of rules says whether plays may be taken back, and is no longer that set with the other answer', () => {
+  expect([SETS.usual, SETS.contest, SETS.short].map(mayUndo)).toEqual([true, false, true]);
+  expect([same(SETS.usual, SETTINGS), same(SETS.usual, { ...SETTINGS, undo: true }), same(SETS.usual, { ...SETTINGS, undo: false })]).toEqual([true, true, false]);
+  expect([same(SETS.contest, { ...SETS.contest, undo: false }), same(SETS.contest, { ...SETS.contest, undo: true })]).toEqual([true, false]);
 });

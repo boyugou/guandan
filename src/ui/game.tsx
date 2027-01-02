@@ -19,7 +19,7 @@ import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { useUndo } from './undo';
-import { prefer, prefs, session, sheet } from './state';
+import { prefer, prefs, session, settings } from './state';
 import { putAway, Way } from './way';
 import { plan } from './lay';
 import { insets, stage, unit } from './stage';
@@ -250,7 +250,7 @@ export function useTurn(scene: Scene) {
     play('pick');
   };
   const hint = () => {
-    if (!acting) return;
+    if (!acting || !scene.settings.hint) return;
     if (hints.current?.turn === scene.turn) return showHint();
     // who would think of something better plays with four only
     if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
@@ -369,7 +369,7 @@ export function Table({ scene }: { scene: Scene }) {
             <>
               {/* robots play with four only */}
               {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+              <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
         </nav>
@@ -399,7 +399,7 @@ export function Table({ scene }: { scene: Scene }) {
             : acting ? (
               <>
                 {look.last && <Button onClick={pass}>{look.can === false ? t('要不起') : t('不出')}</Button>}
-                {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
+                {look.can !== false && scene.settings.hint && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
             ) : taking ? taking.words

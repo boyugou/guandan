@@ -130,7 +130,7 @@ const person = () => ({ ...me(), host: true });
 /** A table of one's own for a while, which writes nothing down. */
 function sit(chairs: { robot: Level; face: number }[], seat: Seat, settings: Settings, game: Uint8Array, thinker: Thinker, round: Saved['round'] = null): Table {
   const at = chairs.map((c, i) => ({ ...c, ...(i === seat && { person: person() }) }));
-  return Table.restore({ v: 1, settings, chairs: at, game: text(game), round }, engine, thinker, pace)!;
+  return Table.restore({ v: 1, settings: { ...settings, /* one is alone here */ hint: true }, chairs: at, game: text(game), round }, engine, thinker, pace)!;
 }
 
 /** The same cards again from the play `from` on, at any seat. */

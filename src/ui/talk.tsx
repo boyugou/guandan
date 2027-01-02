@@ -9,8 +9,9 @@ import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
-import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
-import { blocked } from '../mutes';
+import { bubbleAt, lately, tell, write, writing } from './said';
+import { block, blocked } from '../mutes';
+import { REPORT_TO } from './report';
 import { session, sheet } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
@@ -58,7 +59,6 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
       {people.length > 0 && (
         <div class="own-words">
           {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('输入文字…')}</button> : <p>{t('房主已关闭打字聊天')}</p>}
-          {list.value && <button type="button" class="lately" onClick={() => (play('tap'), onClose(), (sheet.value = 'safety'))}>{t('屏蔽玩家')}</button>}
           <button type="button" class="lately" aria-pressed={list.value} onClick={() => (play('tap'), (list.value = !list.value))}>{list.value ? t('表情和短句') : t('聊天记录')}</button>
         </div>
       )}
@@ -74,15 +74,16 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
 
 function Lately({ scene }: { scene: Scene }) {
   const box = useRef<HTMLOListElement>(null);
-  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id));
+  const said = lately.value.filter((s) => s.mine || !blocked.value.has(s.id));
   useLayoutEffect(() => void (box.current!.scrollTop = box.current!.scrollHeight), [said.length]);
   return (
     <div class="lately-list">
       <div class="silence">
         {others(scene).map((p) => {
-          const off = silenced.value.has(p.id);
-          return <button type="button" key={p.id} disabled={blocked.value.has(p.id)} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
+          const off = blocked.value.has(p.id);
+          return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), block(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
         })}
+        {REPORT_TO && <button type="button" onClick={() => (play('tap'), (sheet.value = 'report'))}>{t('举报玩家')}</button>}
       </div>
       <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('暂无消息')}</li>}</ol>
     </div>
@@ -147,7 +148,7 @@ export function Writer({ scene }: { scene: Scene }) {
   };
   const length = [...words.value].length;
   const mine = look && look.current === look.me && look.phase <= Phase.Play;
-  const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id)).slice(-2);
+  const said = lately.value.filter((s) => s.mine || !blocked.value.has(s.id)).slice(-2);
   return (
     <div {...place}>
       <form onSubmit={(e) => (e.preventDefault(), send())}>

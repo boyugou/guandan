@@ -3,7 +3,7 @@ import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { asPlayed } from './comings';
 import { Button, Sheet } from './kit';
-import { picture } from './picture';
+import { picture } from './result';
 import { session, sheet } from './state';
 import './share.css';
 

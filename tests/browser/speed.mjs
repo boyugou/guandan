@@ -158,7 +158,7 @@ for (const [size, options] of Object.entries(SIZES)) {
   const info = await page.evaluate(() => {
     const s = document.querySelector('canvas.world').stage;
     const { textures, geometries } = s.renderer.info.memory;
-    return `${s.canvas.width} × ${s.canvas.height}, ${textures} textures, ${geometries} geometries, ${s.renderer.info.programs.length} programs, sharp ${s.sharp}`;
+    return `${s.canvas.width} × ${s.canvas.height}, ${textures} textures, ${geometries} geometries, ${s.renderer.info.programs.length} programs, sharp ${s.pace.sharp}`;
   });
   console.log(`${size}: ${info}, there after ${start} ms`);
   await page.context().close();

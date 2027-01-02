@@ -68,4 +68,5 @@ export function breaks(cards: readonly Card[], hand: readonly Card[], level: num
 
 /** What the host allows, in a few words: on the card of the rules, and when it is changed. */
 export const mayCount = (on: boolean) => (on ? t('有记牌器') : t('没有记牌器'));
+export const mayHint = (on: boolean) => (on ? t('可以用提示') : t('不能用提示'));
 export const mayRecall = (r: Recall) => ({ all: t('能回看每一轮'), last: t('只能回看上一轮'), none: t('不能回看出牌') })[r];

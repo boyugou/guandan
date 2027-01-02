@@ -84,7 +84,7 @@ The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The apps a
 
 - **Your hand.** On the 3D web table, hold **SORT** to arrange cards by rank, combination, or suit. Try **By combination** and **Keep bombs**, or hold a card to drag it into a group. [Hand layout](src/ui/arrange.ts)
 - **The bots.** Beginner and Novice follow hand-written rules. Regular and above use a neural network trained through self-play by [guandan-rl](https://github.com/wlx7/guandan-rl). Master also plays out possible deals. The bots run on your device and never see another player's hand. [How the levels compare](docs/ai.md) (Chinese)
-- **The table.** Blender bakes the light in the courtyard. Three.js draws the eggs, cards, and wooden buttons as you play. For a flat table, set **Picture** to **Simple**. [Art and sound](docs/look.md) (Chinese) · [Vision Pro spatial table preview](docs/apple.md#vision-pro-preview)
+- **The table.** Blender bakes the light in the courtyard. Three.js draws the eggs, cards, and wooden buttons as you play. For a flat table, set **Table style** to **Simple**. [Art and sound](docs/look.md) (Chinese) · [Vision Pro spatial table preview](docs/apple.md#vision-pro-preview)
 
 ### Run locally
 

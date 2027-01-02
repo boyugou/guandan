@@ -1,5 +1,6 @@
 // Brokers for tests: as much of MQTT 3.1.1 over WebSocket as the game uses, in this process. They keep all that goes
 // through them, and can be switched off one by one.
+import { createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
 const cut = (b) => {
@@ -146,6 +147,37 @@ export class Broker {
   }
 }
 
+/** A relay of Nostr, as much of one as the game uses. */
+export class Relay {
+  log = [];
+  async start() {
+    this.server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    const asks = new Map();
+    this.server.on('connection', (s) => {
+      s.on('close', () => asks.delete(s));
+      s.on('message', (data) => {
+        const [what, x, filter] = JSON.parse(data);
+        if (what === 'REQ') {
+          asks.set(s, filter);
+          s.send(JSON.stringify(['EOSE', x]));
+        } else if (what === 'EVENT') {
+          const id = createHash('sha256').update(JSON.stringify([0, x.pubkey, x.created_at, x.kind, x.tags, x.content])).digest('hex');
+          s.send(JSON.stringify(['OK', x.id, id === x.id && x.sig.length === 128, '']));
+          this.log.push([x.tags[0][1], Buffer.from(x.content, 'base64')]);
+          for (const [c, f] of asks) if (f.kinds.includes(x.kind) && f['#t'].includes(x.tags[0][1])) c.send(JSON.stringify(['EVENT', 'r', x]));
+        }
+      });
+    });
+    await new Promise((ok) => this.server.once('listening', ok));
+    this.url = `ws://127.0.0.1:${this.server.address().port}/`;
+    return this;
+  }
+  async close() {
+    for (const c of this.server.clients) c.terminate();
+    await new Promise((ok) => this.server.close(ok));
+  }
+}
+
 /** For a page before it loads: the addresses of the public brokers lead to these. `direct` false: WebRTC comes to nothing. Without `urls` the public ones are used. */
 export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, direct, consent) => {
   // The long network scenarios include the same explicit action on each new room.
@@ -155,7 +187,7 @@ export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, di
   const sent = (window.relayed = { frames: 0 });
   if (urls) window.WebSocket = class extends Real {
     constructor(url, kinds) {
-      const i = ['emqx.io:8084', 'cn.emqx', 'hivemq', 'mosquitto'].findLastIndex((n) => String(url).includes(n));
+      const i = ['emqx.io:8084', 'cn.emqx', 'mosquitto', 'hivemq', 'nos.lol', 'nostr.mom'].findLastIndex((n) => String(url).includes(n));
       if (i >= 0 && !urls[i]) throw new Error('no such broker');
       super(i < 0 ? url : urls[i], i < 0 ? kinds : undefined);
     }

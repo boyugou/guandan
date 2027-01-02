@@ -5,7 +5,7 @@ import { asSeated, changes } from '../comings';
 import { t } from '../lang';
 import type { Lookup, Scene, Sitter } from '../table/protocol';
 import { wanted } from '../table/settings';
-import { mayCount, mayRecall } from './words';
+import { mayCount, mayHint, mayRecall } from './words';
 import { left, queue, session, unheard } from './state';
 
 const told = signal<{ text: string; at: number } | null>(null);
@@ -34,12 +34,12 @@ effect(() => {
   const may = wanted(now.settings);
   if (before?.link !== link) before = { link, may };
   clearTimeout(settled);
-  const { recall, counter } = before!.may;
-  if (may.recall === recall && may.counter === counter) return;
+  const { recall, counter, hint } = before!.may;
+  if (may.recall === recall && may.counter === counter && may.hint === hint) return;
   // until they have made up their mind
   settled = setTimeout(() => {
     before = { link, may };
-    say(t('房主修改了设置，下一副生效：{what}', { what: [may.counter !== counter && mayCount(may.counter), may.recall !== recall && mayRecall(may.recall)].filter(Boolean).join(t('，')) }), 9000);
+    say(t('房主修改了设置，下一副生效：{what}', { what: [may.counter !== counter && mayCount(may.counter), may.recall !== recall && mayRecall(may.recall), may.hint !== hint && mayHint(may.hint)].filter(Boolean).join(t('，')) }), 9000);
   }, 1200);
 });
 let waited: string[] = [];

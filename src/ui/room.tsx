@@ -12,7 +12,7 @@ import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
-import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, sheet, SIX_ALONE } from './state';
+import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, settings, sheet, SIX_ALONE } from './state';
 import './six.css';
 import { ABOUT, around, LEVELS, seatsOf, team } from './words';
 
@@ -114,7 +114,7 @@ export function Room({ scene }: { scene: Scene }) {
   const lots = table && people > 2 && (drawn.value ? t('已随机分队') : t('随机分队'));
   const begin = () => table && beginning(() => table.begin());
   const rules = (
-    <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => (sheet.value = 'rules')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
+    <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => settings('room')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
   );
   return (
     <main class={`room ${real ? 'real' : ''} ${n === 6 ? 'six' : ''}`}>
@@ -125,7 +125,7 @@ export function Room({ scene }: { scene: Scene }) {
         {table && (door || SIX_ALONE) && <div class="how-many" role="radiogroup" aria-label={t('人数')}>
           {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={`many-of ${n === k ? 'on' : ''}`} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
         </div>}
-        <IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} />
+        <IconButton name="gear" label={t('设置')} onClick={() => settings('own')} />
         <MicButton />
         {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('避免回声')}</button>}
         {lots && real && <button type="button" class="close-room" onClick={mix}><span role="status">{lots}</span></button>}
@@ -168,6 +168,7 @@ export function Room({ scene }: { scene: Scene }) {
             <b>{guest.name}</b> {t('移出房间')}
           </Button>
         )}
+        {table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
       </section>
       <aside>
         {/* against robots it is what one came for; with friends first of all they have to get in */}
@@ -196,7 +197,7 @@ export function Room({ scene }: { scene: Scene }) {
       )}
       {table && going?.kind === 'person' && going.id === out.value!.id && (
         <Sheet title={t('把{name}移出房间？', { name: going.name })} onClose={() => (out.value = null)} class="instead">
-          <p>{n === 6 ? t('座位会空出来。对方可以用同一个链接重新加入。') : t('空座位由机器人补上。对方可以用同一个链接重新加入。')}</p>
+          <p>{n === 6 ? t('座位会空出来。') : t('空座位由机器人补上。')}{t('对方不能再加入这个房间，除非你允许。')}</p>
           <Button kind="main" onClick={() => { const { seat } = out.value!; out.value = null; table.dismiss(seat); }}>{t('移出房间')}</Button>
           <Button onClick={() => (out.value = null)}>{t('取消')}</Button>
         </Sheet>
