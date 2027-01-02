@@ -3316,7 +3316,8 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
     say(true, 'whoever lent the room is told that the friend has it, and joins');
     // ---- the friend's phone sleeps ----
     const cdp = await b.context.newCDPSession(b.page);
-    // not a line of the program runs
+    // not a line of the program runs. Only Chromium can be stopped like that
+    if (process.env.BROWSER === 'webkit') return console.log('  --  the rest needs Chromium'), r.close();
     await cdp.send('Debugger.enable');
     await cdp.send('Debugger.pause');
     await goes();
