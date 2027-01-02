@@ -273,6 +273,7 @@ export class World {
       if (seed) this.strew(seed);
       this.group.add(model.scene);
       if (this.cleared) this.clear(true);
+      if (!this.lives) this.lives = true, this.live(false);
     } else this.group.add(planks());
     const sky = this.around;
     if (env) {
@@ -347,6 +348,17 @@ export class World {
     }
   }
   private cleared = false;
+  /** Shadows of what moves; those of the place itself are painted on. */
+  shade(on: boolean) {
+    this.sun.castShadow = this.catcher.visible = on;
+  }
+  /** What is in the air for a moment is not left hanging there when nothing moves. */
+  live(on: boolean) {
+    if (this.lives === on) return;
+    this.lives = on;
+    this.group.traverse((o) => o.userData.passing && (o.visible = on));
+  }
+  private lives = true;
   jolt(strength: number) {
     for (const s of this.seeds) {
       s.speed.set((Math.random() - 0.5) * 9, (11 + Math.random() * 17) * strength, (Math.random() - 0.5) * 9);

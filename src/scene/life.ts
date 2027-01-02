@@ -50,6 +50,7 @@ export function steam(at: [number, number, number], wide: number, high: number, 
     transparent: true, depthWrite: false,
   }));
   mesh.position.set(...at);
+  mesh.userData.passing = true;
   mesh.renderOrder = 5;
   return mesh;
 }
@@ -189,6 +190,7 @@ function snow(count: number): THREE.Points {
     transparent: true, depthWrite: false,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;
@@ -295,6 +297,7 @@ function falling(count: number): THREE.Points {
     transparent: true, depthWrite: false,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;
@@ -496,6 +499,7 @@ function sparks(count: number, place: string, blur: number, more: Record<string,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;

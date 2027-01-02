@@ -34,7 +34,7 @@ dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(
 .sheet .rows-of > button:active:not(:disabled) { background-color: #fff1d814; color: inherit; }
 
 .sheet .own-line .name-field { height: auto; margin: 0; background-color: transparent; border-radius: 0; box-shadow: none; } .own-line .name-field .egg { width: calc(54px * var(--u)); height: calc(54px * var(--u)); }
-.places-of .rows-of { background: none; } .rows-of > .where { width: auto; } .group .where { margin: 0 calc(-20px * var(--u)); } .settings #side > :is(.fine, .hint, .lost-net) { padding-inline: calc(14px * var(--u)); } .settings .hint { color: var(--soft); }
+.group .where { margin: 0 calc(-20px * var(--u)); } .settings #side > :is(.fine, .hint, .lost-net) { padding-inline: calc(14px * var(--u)); } .settings .hint { color: var(--soft); }
 .sheet .sides-of { max-width: calc(390px * var(--u)); margin-left: calc(16px * var(--u)); } .settings > header { justify-content: flex-start; } .settings > header h2 { flex: none; margin-right: auto; }
 .settings .licenses summary { color: var(--soft); font-weight: 400; }
 .settings #side > .button { width: 100%; margin-top: calc(14px * var(--u)); }

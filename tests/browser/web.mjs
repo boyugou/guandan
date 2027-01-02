@@ -860,7 +860,7 @@ const T = {
       await press(b, '菜单');
       await press(b, '房间设置', '.sides-of button');
       await pause(300);
-      say(await b.page.evaluate(() => [...document.querySelectorAll('.choice')].filter((x) => ['记牌器', '回看出牌'].includes(x.ariaLabel)).every((x) => x.textContent.includes('下一副生效') && [...x.querySelectorAll('button')].every((y) => y.disabled))), `${n}: a guest reads in the menu what holds, and changes nothing`);
+      say(await b.page.evaluate(() => ((all) => all.length === 2 && all.every((x) => x.textContent.includes('下一副生效') && !x.querySelector('button')))([...document.querySelectorAll('.fact')].filter((x) => /^(记牌器|回看出牌)/.test(x.textContent)))), `${n}: a guest reads in the menu what holds, and changes nothing`);
       await shot(b, file(n, 'match-guest'));
       await shut(b);
       await play(r.people, watch);
@@ -1180,11 +1180,14 @@ const T = {
     await press(h, '菜单');
     await pause(500);
     await shot(h, 'host-menu');
-    await press(h, '机器人水平');
+    await press(h, '房间设置', '.sides-of button');
+    await press(h, '水平', '.sheet .go');
     await press(h, '资深');
     await until(async () => (await scene(b)).seats[at].level === 5, 'another level in the middle of a round');
     await pause(500);
     await shot(h, 'host-skill');
+    // back to where the robots are set, and then to the table
+    await press(h, '关闭');
     await press(h, '关闭');
     await h.page.evaluate(() => { window.power.level = 0.12; window.power.dispatchEvent(new Event('levelchange')); });
     await sees(h, '只剩 12%');
@@ -1286,8 +1289,8 @@ const T = {
       await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
       await p.page.evaluate(() => (window.old = true));
       await press(p, '菜单');
-      await p.page.locator('[aria-label="画面"]').scrollIntoViewIfNeeded();
-      await press(p, '自动', '[aria-label="画面"] button');
+      await p.page.locator('[aria-label="牌桌样式"]').scrollIntoViewIfNeeded();
+      await press(p, '实景', '[aria-label="牌桌样式"] button');
       await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')).catch(() => false), `${p.name} is back on the new version`);
       await agrees(r, b);
       say(before && (await scene(b)).me === seat && (await hand()) === held, `${p === b ? 'the guest' : 'the host'} finds the same seat and hand on the new version`);

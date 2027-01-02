@@ -5,16 +5,16 @@ import { Phase } from '../engine/engine';
 import { update } from '../pwa';
 import { each, LANGS, t } from '../lang';
 import { buzz, canBuzz } from './buzz';
-import { habit } from './hand';
 import { arrows, Button, Choice, Go, Group, Sheet, Switch } from './kit';
 import { Languages } from './languages';
 import { play } from '../audio';
-import { onWay, missed, PLACES_, thumb } from './place';
+import { PictureChoices } from './picture';
 import { NameField } from './home';
 import { Ending } from './ending';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
+import { ORDER, Reset } from './reset';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
 import { RulesForm } from './rules';
@@ -22,32 +22,9 @@ import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { LEVELS } from './words';
 import { HandChoices } from './sorter';
-import { canHost, DEFAULTS, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Prefs, type Side } from './state';
+import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
 import './settings.css';
-
-/** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
-function Places() {
-  const row = useRef<HTMLDivElement>(null);
-  const { place } = prefs.value;
-  useLayoutEffect(() => {
-    const on = row.current!.querySelector<HTMLElement>('.on');
-    if (on) row.current!.scrollLeft = on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2;
-  }, []);
-  return (
-    <>
-      <div class="choice where" role="radiogroup" aria-label={t('场景')} ref={row}>
-        {PLACES_.map(([id, name]) => (
-          <button type="button" role="radio" aria-checked={place === id} class={place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
-            <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
-            {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在加载场景')} />}
-          </button>
-        ))}
-      </div>
-      {missed.value && <p class="not-there" role="status">{t('场景“{name}”还没有下载。请连接网络后再选。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
-    </>
-  );
-}
 
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
 const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面') }));
@@ -84,34 +61,6 @@ function Parts() {
     e.classList.add('here');
   };
   return <nav class="parts" ref={bar} aria-label={t('设置')}>{all.map((id) => <button type="button" aria-current={at.value === id} class={at.value === id ? 'on' : ''} onClick={() => go(id)}>{PARTS[id]}</button>)}</nav>;
-}
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** How the cards are arranged: what is done to the hand at once, and is taken back there like everything else. */
-const ORDER: (keyof Prefs)[] = ['arrange', 'taste', 'rising', 'levels', 'front'];
-function put(to: Partial<Prefs>) {
-  const all = Object.entries(to) as [keyof Prefs, unknown][];
-  const order = all.filter(([k]) => ORDER.includes(k));
-  prefer(Object.fromEntries(all.filter(([k]) => !ORDER.includes(k))));
-  if (order.some(([k, v]) => !same(v, prefs.peek()[k]))) habit(Object.fromEntries(order));
-}
-const some = (of: (keyof Prefs)[], from: Prefs) => Object.fromEntries(of.map((k) => [k, from[k]])) as Partial<Prefs>;
-/** At the end of a part, where anything in it is not as it was at first. What it did can be taken back while one is still there. */
-function Reset({ of, part }: { of: (keyof Prefs)[]; part: string }) {
-  const was = useSignal<Partial<Prefs> | null>(null);
-  const changed = of.some((k) => !same(prefs.value[k], DEFAULTS[k]));
-  if (!changed && !was.value) return null;
-  // one button for both: whoever pressed it stays on it
-  return (
-    <Go still aria-label={changed ? t('{part}：恢复默认设置', { part }) : t('{part}：撤销恢复默认设置', { part })} value={changed ? undefined : t('撤销')}
-      onClick={() => {
-        if (!changed) return put(was.value!), void (was.value = null);
-        was.value = some(of, prefs.peek());
-        put(some(of, DEFAULTS));
-      }}>
-      {changed ? t('恢复默认设置') : t('已恢复默认设置')}
-    </Go>
-  );
 }
 
 /** What is one's own. In a match the sound comes first: one wants it at once then, and a name hardly ever. */
@@ -153,12 +102,7 @@ function Own({ playing }: { playing: boolean }) {
           <HandChoices />
           <Reset part={t('手牌')} of={['big', 'four', 'jokers', ...ORDER, 'shape', 'gap', 'stay', 'begin']} />
         </Group>
-        <Group part="view" title={t('画面')}>
-          <Choice label={t('画面')} value={p.flat ? 'flat' : p.drive} options={[['auto', t('自动')], ['save', t('省电')], ['full', t('高清')], ['flat', t('简洁')]]} onChange={(x) => prefer(x === 'flat' ? { flat: true } : { flat: false, drive: x })}
-            note={p.flat ? t('平面牌桌，适合较旧的手机') : { auto: '', save: t('降低画质，减少耗电'), full: t('画质最高，耗电较多') }[p.drive]} />
-          <Reset part={t('画面')} of={['flat', 'drive', 'place']} />
-        </Group>
-        {!p.flat && <Group title={t('场景')} class="places-of"><Places /></Group>}
+        <PictureChoices />
       </div>
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}

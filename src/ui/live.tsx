@@ -33,6 +33,8 @@ import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words
 export const live = signal<Stage | null | false>(null);
 /** Somebody on a slow line would rather begin at the plain table than wait. The real one comes with the next hand. */
 export const early = signal(false);
+/** How often somebody asked for the scenic table again after it had failed. */
+export const again = signal(0);
 // the egg of whoever speaks moves
 effect(() => {
   if (live.value) live.value.speaking = talking.value;

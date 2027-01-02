@@ -12,7 +12,7 @@ import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, HOST, ME, type Level, type Settings } from '../table/protocol';
 import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
-import type { Drive } from '../scene/stage';
+import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
 import { onward, SETTINGS, settle } from '../table/settings';
 import { cleanName, NAMES, PACE, Table, type Saved } from '../table/table';
@@ -64,8 +64,11 @@ export interface Prefs extends Habits {
   jokers: Lang | null;
   /** The plain picture of the table, for old machines. */
   flat: boolean;
-  /** What the real picture may cost. */
+  /** What the scenic picture may cost: a name, or `own` with what was changed. */
   drive: Drive;
+  own: Partial<Picture> | null;
+  /** A small counter of the pictures a second. */
+  fps: boolean;
 }
 export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
 
@@ -86,7 +89,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 /** As everything is until somebody changes it. */
-export const DEFAULTS: Prefs = { name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, phrases: true, buzz: true, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, swipe: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), jokers: null, flat: false, drive: 'auto' };
+export const DEFAULTS: Prefs = { name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, phrases: true, buzz: true, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, swipe: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), jokers: null, flat: false, drive: 'auto', own: null, fps: false };
 export const prefs = signal<Prefs>({ ...DEFAULTS, ...get<Partial<Prefs>>('prefs') });
 // whoever wanted no voices had none for the phrases either
 if (prefs.peek().voice === 0 && get<Partial<Prefs>>('prefs')?.phrases === undefined) prefs.value = { ...prefs.peek(), phrases: false };
