@@ -10,7 +10,7 @@ const LONG = ['欧阳小铁匠八个', '上官大掌柜八个', '诸葛老先生
 const SHORT = ['阿庄', '小丁', '大伟'];
 /** Who has said that they are ready; seat 0 is this page. */
 const STATES = { 'nobody waits': [], 'one waits': [1], 'two wait': [1, 2], 'three wait': [1, 2, 3], 'three are waited for': [0] };
-const SIZES = [[568, 320], [667, 375], [844, 390], [1180, 820], [820, 1180], [320, 568]];
+const SIZES = [[568, 320], [667, 375], [844, 390], [1180, 820], [820, 1180], [320, 568], [678, 466], [951, 669], [669, 951]];
 
 const b = await browser();
 let bad = 0;

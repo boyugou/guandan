@@ -449,7 +449,9 @@ export function layColumns(cols: Column[], o: { room: number; most: number; stri
   const ends = o.apart ? breaksIn(cols) : 0;
   const gap = ends ? 0 : o.gap;
   const near = n - 1 - ends;
-  const step = Math.min(o.most, (o.room - gap * (cols.length - 1) - ends * (o.apart?.[0] ?? 0)) / Math.max(1, near));
+  // many plays on a narrow page stand closer, or nothing would be left for the places within them, and they ran off the page
+  const least = ends ? Math.min(o.apart![0], o.room / (ends + 0.3 * near)) : 0;
+  const step = Math.min(o.most, (o.room - gap * (cols.length - 1) - ends * least) / Math.max(1, near));
   const far = ends && Math.min(o.apart![1], (o.room - step * near) / ends);
   let x = -(step * near + far * ends + gap * (cols.length - 1)) / 2;
   const parts: Part[] = [];

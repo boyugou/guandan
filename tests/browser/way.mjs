@@ -38,7 +38,7 @@ for (const n of [4, 6]) for (const flat of [false, true]) for (const lefty of [f
     await page.mouse.click(x + width / 2, y + height / 2);
     await page.waitForTimeout(350);
   };
-  for (const [width, height] of lefty ? [[568, 320]] : [[568, 320], [844, 390], [1180, 820], [820, 1180], [320, 568]]) {
+  for (const [width, height] of lefty ? [[568, 320]] : [[568, 320], [844, 390], [1180, 820], [820, 1180], [320, 568], [678, 466], [951, 669], [669, 951]]) {
     await page.setViewportSize({ width, height });
     const where = `${n} people, ${flat ? 'plain' : 'real'} table, ${width} x ${height}${lefty ? ', left hand' : ''}`;
     const need = (ok, what) => ok || wrong.push(`${where}: ${what}`);
