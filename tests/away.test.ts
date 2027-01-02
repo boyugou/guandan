@@ -88,6 +88,22 @@ test('a knock counts whenever the others are offered one: also after another loo
   expect(knocks(a)).toHaveLength(3);
 });
 
+test('a page that is loaded anew learns how long somebody is waited for, and who has knocked', async () => {
+  const { others: [a, b], pass } = await four();
+  pass(NUDGE.after + 1000);
+  b.say({ do: 'nudge' });
+  pass(3000);
+  a.say(null);
+  const again = new Guest(table, a.name, a.scene.host, a.key);
+  const { ms, knocks } = again.scene.waited!;
+  expect(Math.round(ms / 1000)).toBe((NUDGE.after + 4000) / 1000);
+  expect(knocks.map((k) => Math.round(k / 1000))).toEqual([3]);
+  expect(parseTell(JSON.stringify({ at: 'scene', scene: again.scene }))).not.toBeNull();
+  for (const waited of [5, { ms: 'x', knocks: [] }, { ms: 1, knocks: 'x' }]) expect(parseTell(JSON.stringify({ at: 'scene', scene: { ...again.scene, waited } }))).toBeNull();
+  table.end();
+  expect(again.scene.waited).toBeUndefined();
+});
+
 test('who is away is told to all, changes nothing in the play, and is over with the next card', async () => {
   const { turn, others: [a, b], pass } = await four(30);
   const is = (g: Guest, who: Guest) => { const s = g.scene.seats[who.scene.me!]; return s.kind === 'person' && s.away; };

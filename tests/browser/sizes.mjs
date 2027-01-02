@@ -33,7 +33,8 @@ const must = (ok, what) => {
   console.log(`${ok ? '  ok  ' : '  BAD '}${what}`);
   if (!ok) errors.push(what);
 };
-const PAIR = /(faces|yard)(-phone)?-[\w-]{8}\.(webp|glb)$/;
+// not thumb-yard, the little picture in the menu
+const PAIR = /\/(faces|yard)(-phone)?-[\w-]{8}\.(webp|glb)$/;
 const sizes = (files) => [...new Set(files.filter((f) => PAIR.test(f)).map((f) => (/-phone-/.test(f) ? 'phone ' : 'large ') + PAIR.exec(f)[1]))].sort().join(', ');
 const PHONE = 'phone faces, phone yard';
 const LARGE = 'large faces, large yard';
