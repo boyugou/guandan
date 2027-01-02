@@ -196,17 +196,17 @@ export interface Laid { parts: Part[]; /** how far the cards of a row are from o
 
 /** What is seen of a 10 has to be wider. */
 export const broad = (id: Id) => (id >> 3 === 8 ? 1.22 : 1);
+export const rowUnits = (row: Column[]) => row.reduce((n, c) => n + c.ids.reduce((m, id) => m + broad(id), 0), 0);
 
 /** Side by side: in one row, or in two where less than `least` of a card would be seen. */
 export function layRows(cols: Column[], o: { room: number; most: number; least: number; gap: (a: Column, b: Column) => number; rows?: 1 | 2 }): Laid {
-  const count = (row: Column[]) => row.reduce((n, c) => n + c.ids.reduce((m, id) => m + broad(id), 0), 0);
   const gaps = (row: Column[]) => row.slice(1).reduce((n, c, i) => n + o.gap(row[i], c), 0);
-  const fit = (row: Column[]) => Math.min(o.most, (o.room - gaps(row)) / Math.max(1, count(row) - 1));
+  const fit = (row: Column[]) => Math.min(o.most, (o.room - gaps(row)) / Math.max(1, rowUnits(row) - 1));
   let rows = [cols];
   if (cols.length > 1 && (o.rows === 2 || (o.rows !== 1 && fit(cols) < o.least))) {
     // where the longer of the two is the shortest
     let best = 1;
-    const worse = (at: number) => Math.max(count(cols.slice(0, at)), count(cols.slice(at)));
+    const worse = (at: number) => Math.max(rowUnits(cols.slice(0, at)), rowUnits(cols.slice(at)));
     for (let at = 2; at < cols.length; at++) if (worse(at) < worse(best)) best = at;
     rows = [cols.slice(0, best), cols.slice(best)];
   }
@@ -216,7 +216,7 @@ export function layRows(cols: Column[], o: { room: number; most: number; least: 
   rows.forEach((row, r) => {
     const step = steps[r];
     const last = row.at(-1)?.ids.at(-1);
-    let x = -(step * (count(row) - (last === undefined ? 0 : broad(last))) + gaps(row)) / 2;
+    let x = -(step * (rowUnits(row) - (last === undefined ? 0 : broad(last))) + gaps(row)) / 2;
     row.forEach((c, i) => {
       if (i) x += o.gap(row[i - 1], c);
       parts.push({ col: col++, row: rows.length - 1 - r, cards: c.ids.map((id) => {

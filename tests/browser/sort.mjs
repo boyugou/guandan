@@ -8,7 +8,7 @@ const SIZES = [[568, 320], [390, 844], [1180, 820]];
 for (const flat of [true, false]) for (const [width, height] of SIZES) {
   const name = `${flat ? 'plain' : 'real'} ${width}x${height}`;
   const must = (ok, what) => ok || (console.log(`  BAD ${what}`), errors.push(`${name}: ${what}`));
-  const page = await open(b, url, { pace: 40, viewport: { width, height }, hasTouch: true, prefs: { flat } });
+  const page = await open(b, url, { pace: 40, viewport: { width, height }, hasTouch: true, prefs: { flat, big: !flat && width === 1180 } });
   const sheet = await page.context().newCDPSession(page).catch(() => null);
   const turned = height > width;
   const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
@@ -89,11 +89,16 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
         const { at, size, turn } = stage.hand.get(id).now;
         const { w, h } = stage.size;
         const { left, right, bottom } = stage.margins;
-        for (const x of [-2.78, -1.76]) for (const y of [4, 1.32]) {
+        const project = (x, y) => {
           const v = at.clone().set(x, y, 0.006 * x * x).applyQuaternion(turn).multiplyScalar(size).add(at).project(stage.camera);
-          const u = (1 + v.x) * w / 2, down = (1 - v.y) * h / 2;
+          return [(1 + v.x) * w / 2, (1 - v.y) * h / 2];
+        };
+        for (const x of [-2.78, -1.76]) for (const y of [4, 1.32]) {
+          const [u, down] = project(x, y);
           if (u < left || u > w - right || down < 0 || down > h - Math.max(bottom, stage.turned ? 24 : 0)) return `index outside at ${u},${down}`;
         }
+        // Even when there are 20 pixels between ranks, the next card can cover the right of the suit.
+        if (stage.shape !== 'columns' && stage.rows === 1 && stage.cardAt(...project(-1.84, 1.8)) !== id) return 'suit under its neighbour';
         if (stage.discAt(...q)) return 'under a disc';
         return el !== stage.canvas ? `${el?.className}` : stage.cardAt(...q) === id ? '' : `card ${stage.cardAt(...q)}, over ${stage.over}`;
       }, [c.id, c.p]);
@@ -167,6 +172,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   for (const [shape, text] of [['fan', '一排'], ['rows', '两排'], ['columns', '竖排']]) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);
+    if (!flat && shape === 'fan') must(await page.evaluate(() => document.querySelector('canvas.world').stage.rows === 1), 'one row split in two');
     await hits(`rank ${shape}`);
     if (!flat && turned && shape === 'fan') {
       // Pass isn't visible on every deal. Test its hit area even when we're leading.

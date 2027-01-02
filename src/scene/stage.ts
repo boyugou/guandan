@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, layColumns, layRows, move, places, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -44,6 +44,9 @@ const STRIP = 1.72;
 /** How much of each row is visible, down past the suit. */
 const FRONT = 3.6;
 const RISE = 3.7;
+/** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
+const INDEX = W / 5;
+const TAP = 20;
 const DISC_DEPTH = 25;
 /** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
 const EDGE = 6;
@@ -540,6 +543,9 @@ export class Stage {
   private get handInset() {
     return Math.max(this.margins.bottom + EDGE, this.turned ? 26 : 0);
   }
+  private rowGap(whole: boolean) {
+    return (whole ? 0.75 : 0.28) * [0.25, 1, 1.7][this.gap];
+  }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
     const near = this.big ? 24 : 27.5;
@@ -555,18 +561,27 @@ export class Stage {
     const broad = ((this.big ? 0.135 : 0.16) * W) / step;
     // On a short phone the two rows and the insets still need to leave room for the trick.
     const tall = this.view === 'table' && this.shape !== 'fan' ? (FRONT + RISE) / (high * (this.big ? 0.9 : 0.8) - this.handInset / px) : 0;
-    return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
+    const far = near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
+    // One row must show the whole index, even for pairs with no gap between them.
+    // In Auto keep large cards large, and only move a normal hand back if it stays easy to tap.
+    const cols = this.columns;
+    const single = this.shape === 'fan' || cols.length === 1;
+    if (!cols.length || (!single && (this.shape !== 'auto' || this.big))) return far;
+    const gaps = this.rowGap(cols.some((c) => c.whole)) * (cols.length - 1);
+    const span = 2.25 + W + gaps + INDEX * (rowUnits(cols) - 1);
+    const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
+    return single || INDEX * px >= TAP * fit ? Math.max(far, near * fit) : far;
   }
   /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
   private rows: 1 | 2 = 1;
   /** Where the cards lie, in cm before the camera, from the middle of the hand. */
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
-    const wide = this.gap === 2 ? 1.7 : this.gap ? 1 : 0.25;
     if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
+    const gap = this.rowGap(whole);
     return layRows(cols, {
-      room, most: whole ? 1.5 : 2.3, least: 20 / px, rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
-      gap: () => (whole ? 0.75 : 0.28) * wide,
+      room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
+      gap: () => gap,
     });
   }
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
