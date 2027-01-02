@@ -1,5 +1,6 @@
 // A short match without tribute, hardly mixed cards, four colours, and a question before a bomb is taken apart:
 // node tests/browser/options.mjs [address]. SHOTS=<folder> for pictures.
+import { isDeepStrictEqual } from 'node:util';
 import { act, browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -21,7 +22,7 @@ const breaks = (page) => page.evaluate(async () => {
   button('出牌').click();
   return true;
 });
-const RULES = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
+const RULES = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: false, aceDouble: false, rounds: 4, bunched: true };
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true, lefty: true } });
@@ -34,7 +35,7 @@ for (const flat of [false, true]) {
   await press('不洗牌，炸弹多');
   await page.evaluate(() => document.querySelector('[aria-label="进贡"]').querySelectorAll('button')[1].click());
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.rules);
-  must(JSON.stringify(kept) === JSON.stringify(RULES), 'the next table plays by what was chosen');
+  must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
   await press('和机器人打');
   await page.waitForSelector('.hand .card');
