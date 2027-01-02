@@ -22,13 +22,17 @@ import { Room } from './room';
 import './record';
 import { Settings } from './settings';
 import { OnlineNotice } from './privacy';
-import { decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { busy, choosing, dealHere, decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
+import { Spoken } from './spoken';
+import { Paste, pasting } from './paste';
+import { Choosing } from './choosing';
+import { withFriends } from './kept';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
@@ -57,6 +61,10 @@ function Line() {
     const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
+  if (state === 'full' && s.link.scene.value?.watch) {
+    const { seats, look } = s.link.scene.value;
+    return <div class="slow looks-on" role="status"><span>{t('正在观看，画面以{name}的座位为准。有人离开后，你会自动入座。', { name: seats[look!.me].name })}</span><button type="button" onClick={leave}>{t('离开')}</button></div>;
+  }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
@@ -75,16 +83,42 @@ function Instead() {
   const close = () => (instead.value = null);
   // friends who have come to the seats are not left behind for a match of before
   const back = !session.value?.door;
+  const { go, lost } = instead.value!;
   const another = () => {
-    const go = instead.value!;
     close();
     go();
   };
   return (
     <Sheet title={t('上次的牌局还没打完')} onClose={close} class="instead">
-      <p>{t('开始新牌局后，上次的牌局会被删除。')}</p>
-      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('继续牌局')}</Button>}
+      <p>{withFriends(lost) ? t('开始新牌局后，上次和好友的牌局会被删除。') : t('开始新牌局后，上次的人机对战会被删除。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn(lost))}>{t('继续牌局')}</Button>}
       <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开始新牌局')}</Button>
+    </Sheet>
+  );
+}
+
+/** One match is dealt by one page only. The other one may be a tab that was forgotten, or a copy of this one. */
+function Busy() {
+  const close = () => (busy.value = false);
+  return (
+    <Sheet title={t('牌局正在另一个页面进行')} onClose={close} class="instead">
+      <p>{t('一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。')}</p>
+      <Button kind="main" onClick={() => void dealHere()}>{t('改在这里继续')}</Button>
+      <Button onClick={close}>{t('取消')}</Button>
+    </Sheet>
+  );
+}
+
+/** A guest who goes back in the browser may not have meant to leave. */
+function Going() {
+  const scene = session.value!.link.scene.value;
+  const close = () => (sheet.value = null);
+  const on = !!scene?.look && scene.look.phase !== Phase.MatchOver;
+  return (
+    <Sheet title={t('离开房间？')} onClose={close} class="instead">
+      <p>{on && scene!.seats.length <= 4 && t('离开后，你的牌由机器人代打。')}{t('打开同一个链接可以重新加入。')}</p>
+      <Button kind="main" onClick={close}>{t('不离开')}</Button>
+      <Button onClick={leave}>{t('离开')}</Button>
     </Sheet>
   );
 }
@@ -219,6 +253,8 @@ export function App() {
   if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
+  const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
   useEffect(() => {
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
@@ -254,15 +290,19 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={scene} /> : on === false ? <Table key={sits} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
-      {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
+      {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
       {instead.value && <Instead />}
+      {busy.value && !s && <Busy />}
+      {choosing.value && !s && <Choosing />}
+      {pasting.value && !s && <Paste />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
+      {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
       {s && <Line />}

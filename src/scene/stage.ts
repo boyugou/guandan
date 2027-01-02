@@ -20,7 +20,7 @@ import { atEnd, mates, others, seating, type Seating } from './seating';
 import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
-import { HOP, Path } from './path';
+import { HOP, Path, WAY } from './path';
 import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
@@ -42,6 +42,8 @@ const SHOTS: Record<View, Shot> = {
 };
 /** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
 const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -12], [-22, 4]];
+/** On the front page, one's own first. */
+const HOME: [number, number][] = [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]];
 const SIZE = 1.62;
 /** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
@@ -979,7 +981,16 @@ export class Stage {
   }
   private seat() {
     const six = this.view === 'room' && this.sits.n > 4;
-    this.world.clear(this.view === 'table' && this.sits.n > 4);
+    const s = this.sits;
+    // wherever somebody sits, holds cards or plays them, before, during and after a round
+    this.world.keep([
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 6.6]),
+      ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
+      [...s.pile, 5.2],
+      ...WAY,
+    ]);
+    this.world.clear(this.view === 'table' || (this.view === 'room' && s.n > 4) ? s.n : 0);
+    this.eggs.forEach((e, i) => (e.most = this.view === 'table' && i && i < this.sits.n && !atEnd(i, this.sits.n) ? this.sits.lean : 0.35));
     this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
       const own = this.eggs[0];
@@ -991,7 +1002,7 @@ export class Stage {
       return;
     }
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
+    const at: [number, number][] = home ? HOME : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
     this.eggs.forEach((e, i) => {
       if (!at[i]) return void (e.root.visible = false);
       e.sit(...at[i], home ? 1.5 : SIZE);
@@ -1195,13 +1206,21 @@ export class Stage {
     // lean in, and mirror the spread so the near edge clears both faces as the camera sways.
     const side = atEnd(at, this.sits.n) ? Math.sign(x) : 0;
     const yaw = turn(Y, side ? side * (Math.PI / 2 + 0.34) : Math.PI - x * 0.02);
-    const foot = new THREE.Vector3(fx, side ? 0.65 : 0.35, fz);
+    const foot = new THREE.Vector3(fx, side ? 0.65 : 0.7, fz);
     foot.addScaledVector(Z.clone().applyQuaternion(yaw), -i * 0.07);
     const spread = ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / n);
-    const q = yaw.multiply(turn(X, side ? 0.06 : 0.24)).multiply(turn(Z, side < 0 ? -spread : spread));
+    const q = yaw.multiply(turn(X, side ? 0.06 : 0.04)).multiply(turn(Z, side < 0 ? -spread : spread));
     const size = 0.52;
     const p = new THREE.Vector3(0, H * size * 0.78, 0).applyQuaternion(q);
     return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
+  }
+  /** Cards that somebody takes out of the hand, the last one behind the others as it will lie on them; where the egg has gone elsewhere, before it. */
+  private pulled(at: number, n: number, i: number, moved = false): Pose {
+    const held = moved ? 0 : this.fans.get(at)?.length || 9;
+    const p = this.fan(at, 9, 4);
+    p.at.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(p.turn), (held - 4 + n - i) * LAYER);
+    if (moved) p.at.add(this.eggs[at].root.position).sub(new THREE.Vector3(this.sits.seats[at][0], 0, this.sits.seats[at][1]));
+    return p;
   }
   private setFan(at: number, n: number) {
     const fan = this.fans.get(at) ?? [];
@@ -1210,7 +1229,8 @@ export class Stage {
       const i = fan.length;
       const { wait, from } = this.dealing_(at, i);
       const c = this.deck.add(CELL.back, this.stack(from));
-      c.fly(c.now, { seconds: 0.45, wait, arc: 5 });
+      // those of two neighbours one above the other
+      c.fly(c.now, { seconds: 0.45, wait, arc: at % 2 ? 4.5 : 8.5 });
       fan.push(c);
     }
     fan.forEach((c, i) => {
@@ -1225,10 +1245,12 @@ export class Stage {
   private discard(cards: Card[]) {
     // They are swept up together and turned over as one. So the last of them comes to lie lowest, and none passes through another.
     const s = cards[0].cell * 7 + this.pile.length + (this.swept_ = (this.swept_ + 1) % 97);
-    const all = turn(Y, noise(s + 4) * 1.2);
+    const all = turn(Y, 0.2 + noise(s + 4) * 0.5);
+    // with six the heap lies behind those who hold their cards
+    const many = this.sits.n > 4;
     [...cards].reverse().forEach((c, k) => {
-      const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.3, 0, noise(s + k) * 0.2).applyQuaternion(all);
-      c.fly(pose(this.sits.pile[0] + noise(s) * 2 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 1.4 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.86), { seconds: 0.5, arc: 2.5 + k * 0.45, flex: 0, turned: 0.7 });
+      const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.16, 0, noise(s + k) * 0.15).applyQuaternion(all);
+      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 10 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
       c.dimTo = c.curl = 0;
       this.pile.push(c);
     });
@@ -1236,8 +1258,13 @@ export class Stage {
     // the heap sinks by those that go, and they with it
     this.pile.forEach((c, k) => (c.goal.at.y = LAYER * (k - over + 1)));
     for (const c of this.pile.splice(0, over)) c.fade = 0.2;
+    if (this.over_) this.clearAway(0.28);
   }
   private swept_ = 0;
+  private clearAway(seconds: number) {
+    for (const c of this.pile) c.fade = Math.min(c.fade, seconds);
+    this.pile = [];
+  }
   private sweepTable() {
     for (const c of [...this.pile, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
     this.pile = [];
@@ -1349,14 +1376,18 @@ export class Stage {
       const i = from + k;
       const at = rel(p);
       const old = this.spots.get(at);
-      if (old) this.discard(old.cards), this.spots.delete(at);
+      if (old) {
+        this.discard(old.cards), this.spots.delete(at);
+        // told together with what came after it, it was never seen to lie there
+        if (old.i >= from) for (const c of old.cards) c.put(c.goal);
+      }
       if (m.kind === Kind.Pass) {
         if (at && !fresh) this.eggs[at].shake(1);
         return;
       }
       const order = spread(m, look.level);
       const strong = isStrong(m);
-      const way = throwOf(m);
+      const way = throwOf(m, !at);
       // whose cards these beat: the last that were played in this trick
       const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
@@ -1369,14 +1400,15 @@ export class Stage {
           const o = this.orphans.findIndex((x) => x.cell === cell);
           if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
-        c ??= this.deck.add(cell, at ? this.fan(at, this.fans.get(at)?.length || 9, k + 0.5) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
+        c ??= this.deck.add(cell, at ? this.pulled(at, order.length, k) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
         c.curl = LYING;
         const last = k === order.length - 1;
-        c.fly(this.laid(at, order.length, k, i * 13), { seconds: way.seconds, wait: way.waits[k],
+        const lies = this.laid(at, order.length, k, i * 13);
+        c.fly(lies, { seconds: way.seconds, pack: at ? packed(this.laid(at, order.length, (order.length - 1) >> 1, i * 13), k) : undefined, wait: at ? 0 : way.waits[k], hover: at ? way.waits[k] : 0,
           // bent by the air they would cut through each other, so each flies a little above the one before
-          arc: way.arc + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
+          arc: way.arc + (at && old && !strong ? 4 : 0) + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
         return c;
       });
       if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
@@ -1400,7 +1432,7 @@ export class Stage {
     if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
     if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands
-    if (look.log.length || over) this.rites.away();
+    if (look.log.length || over) this.rites.away(look.log.length ? rel(look.log[0].p) : -1);
     else {
       const face = (t: number) => (t === look.level * 4 + 1 ? CELL.wild + look.level : t);
       const paid = look.tribute.filter((g) => !g.back).length;
@@ -1429,10 +1461,10 @@ export class Stage {
         const rest = [...look.rest[s]].sort((x, y) => y - x);
         const cards = rest.map((t, n) => {
           const o = at ? -1 : this.orphans.findIndex((x) => x.cell === t || x.cell === CELL.wild + look.level && t === look.level * 4 + 1);
-          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.fan(at, rest.length, n) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
+          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.pulled(at, rest.length, n, true) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
           c.glowTo = c.dimTo = 0;
           c.curl = LYING;
-          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 + n * 0.1, flex: 0.006 });
+          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + (at ? 0 : n * 0.03), arc: 4 + n * 0.1, flex: 0.006, pack: at ? packed(this.laid(at, rest.length, (rest.length - 1) >> 1, 77 + s, 0.9), n) : undefined });
           return c;
         });
         this.spots.set(at, { i: played(look), cards });
@@ -1609,6 +1641,8 @@ export class Stage {
       const to = this.sits.moved.find((m) => m[0] === i);
       return to ? [to[1], to[2]] : at;
     }));
+    // the cards that are left are shown there, and with six or at the very end somebody sits down there
+    this.clearAway(this.final || this.sits.n > 4 ? 0.06 : 0.3);
     const wait = 0.35;
     // beside the partner, so that one sees its face
     for (const [at, x, z, home] of this.sits.moved) {
@@ -1633,13 +1667,13 @@ export class Stage {
       if (!this.still) for (const at of this.side(side)) this.later(0.7, () => this.eggs[at].hop(1.1));
       return;
     }
-    this.path.lay(this.deck, Math.max(...from), this.still);
+    this.path.lay(this.deck, Math.max(...from), this.still, this.sits.n > 4 ? [12, -10.5] : this.sits.pile);
     if (this.still) return this.path.stand(to);
-    this.later(0.75, () => this.path.stand(from));
+    this.later(1, () => this.path.stand(from));
     for (const side of [0, 1] as const) {
       const way = to[side] - from[side];
-      if (way < 0) this.later(1.5, () => this.path.hop(side, to[side], 0.9, 9, () => this.touches.hopped?.(true)));
-      for (let k = 1; k <= way; k++) this.later(1.3 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
+      if (way < 0) this.later(1.75, () => this.path.hop(side, to[side], 0.9, 9, () => this.touches.hopped?.(true)));
+      for (let k = 1; k <= way; k++) this.later(1.55 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
     }
   }
   /** Ours are 0, theirs are 1, each from the left to the right where they stand in a row. */
@@ -1875,7 +1909,7 @@ export class Stage {
     const { n, spots: lie } = this.sits;
     const eggs = this.eggs.slice(0, n).map((e, i) => {
       const p = e.root.position;
-      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
+      return { left: see(new THREE.Vector3(p.x - 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
         // before the cards that it holds
         plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
@@ -1913,12 +1947,14 @@ export class Stage {
     return [...this.hand.values()].some((c) => c.flight);
   }
 }
+/** Where the card at this place of a play is while they lie one on the other. */
+const packed = (middle: Pose, i: number) => middle.at.setY(LAYER * (i + 1));
 const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
 
 export interface Places {
   /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
   free: [number, number];
-  eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
+  eggs: { head: [number, number]; /** its right edge */ side: [number, number]; left: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;

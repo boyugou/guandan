@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { ONLY_FOUR, RULES, type Rules } from '../engine/engine';
 import { t } from '../lang';
 import type { Lookup, Settings } from '../table/protocol';
-import { type Plan, same, SETS, wanted } from '../table/settings';
+import { mayUndo, type Plan, same, SETS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
 import { mayCount, mayHint, mayRecall } from './words';
 import './rules.css';
@@ -32,7 +32,7 @@ export function RulesForm({ settings, onChange, fixed, robots }: { settings: Set
   const plan = inSet(settings);
   const one = <T extends string | number | boolean>(open: boolean, label: string, value: T, options: [T, string][], onChange: (v: T) => void, note?: string) =>
     open ? <Choice label={label} value={value} options={options} onChange={onChange} note={note} /> : <Fact label={label} value={options.find(([v]) => v === value)?.[1] ?? String(value)} note={note} />;
-  const yes = (open: boolean, label: string, value: boolean, onChange: (v: boolean) => void) => (open ? <Switch label={label} value={value} onChange={onChange} /> : <Fact label={label} value={value ? t('开') : t('关')} />);
+  const yes = (open: boolean, label: string, value: boolean, onChange: (v: boolean) => void, note?: string) => (open ? <Switch label={label} value={value} onChange={onChange} note={note} /> : <Fact label={label} value={value ? t('开') : t('关')} note={note} />);
   const clock = one(host, t('出牌时限'), settings.clock, [[0, t('不限')], [60, t('{n} 秒', { n: 60 })], [30, t('{n} 秒', { n: 30 })], [15, t('{n} 秒', { n: 15 })]], (clock) => onChange?.({ ...settings, clock }));
   const match = (
     <>
@@ -53,13 +53,13 @@ export function RulesForm({ settings, onChange, fixed, robots }: { settings: Set
   );
   return (
     <>
-      {free && <Group><Choice<string> label={t('规则方案')} value={plan ?? ''} options={(Object.keys(SETS) as Plan[]).map((k): [string, string] => [k, names[k]])} onChange={(k) => onChange({ ...settings, ...SETS[k as Plan], rules: { ...SETS[k as Plan].rules, people: rules.people } })} note={plan ? ABOUT()[plan] : t('已自定义。选择一种方案会替换下面的规则')} /></Group>}
+      {free && <Group><Choice<string> label={t('规则方案')} value={plan ?? ''} options={(Object.keys(SETS) as Plan[]).map((k): [string, string] => [k, names[k]])} onChange={(k) => onChange({ ...settings, ...SETS[k as Plan], undo: mayUndo(SETS[k as Plan]), rules: { ...SETS[k as Plan].rules, people: rules.people } })} note={plan ? ABOUT()[plan] : t('已自定义。选择一种方案会替换下面的规则')} /></Group>}
       <Group title={t('记牌器、回看和提示')} facts={!host}>
         {one(host, t('记牌器'), may.counter, [[true, t('允许')], [false, t('不允许')]], (counter) => look({ counter }), settings.next && settings.next.counter !== settings.counter ? t('下一副生效') : t('显示外面每种牌还剩几张'))}
         {one(host, t('回看出牌'), may.recall, [['all', t('所有轮')], ['last', t('只看上一轮')], ['none', t('不能回看')]], (recall) => look({ recall }), settings.next && settings.next.recall !== settings.recall ? t('下一副生效') : t('这一副里出过的牌'))}
         {one(host, t('提示'), may.hint, [[true, t('允许')], [false, t('不允许')]], (hint) => look({ hint }), settings.next && settings.next.hint !== settings.hint ? t('下一副生效') : t('点“提示”，显示推荐的出法'))}
       </Group>
-      <Group title={t('对局')} facts={!host}>{clock}{!(host && fixed) && match}</Group>
+      <Group title={t('对局')} facts={!host}>{clock}{yes(host, t('允许收回刚出的牌'), mayUndo(settings), (undo) => onChange?.({ ...settings, undo }), t('10 秒内，对手都同意才能收回，每人每副一次'))}{!(host && fixed) && match}</Group>
       <Group title={t('聊天')} facts={!host}>{yes(host, t('打字聊天'), settings.chat, (chat) => onChange?.({ ...settings, chat }))}</Group>
       {robots && <Group title={t('机器人')}>{robots}</Group>}
       {free ? (
@@ -73,8 +73,8 @@ export function RulesForm({ settings, onChange, fixed, robots }: { settings: Set
 }
 
 /** What changes a whole match, where it is not as usual: nobody should find it out while playing. */
-export const unusual = ({ rules, recall, counter, hint }: Settings): string =>
-  [rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall), !hint && mayHint(false)].filter(Boolean).join(' · ');
+export const unusual = ({ rules, recall, counter, hint, undo }: Settings): string =>
+  [rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall), !hint && mayHint(false), mayUndo({ recall, undo }) !== (recall !== 'none') && (undo ? t('可以收回刚出的牌') : t('不能收回刚出的牌'))].filter(Boolean).join(' · ');
 
 /** The rules in a few words: what people ask first, and whatever differs from the usual; or only what `unusual` has not said. */
 export function gist(settings: Settings, rest = false): string {

@@ -87,3 +87,9 @@ test('a language is found by its own name, by the one in the language that is on
   expect(find(' ', 'en', some)).toEqual(some);
   expect(find('klingon', 'en', some)).toEqual([]);
 });
+
+test('a translator of the browser leaves the page alone', () => {
+  const page = readFileSync(new URL('../index.html', src), 'utf8');
+  expect(page).toMatch(/<html [^>]*translate="no"/);
+  expect(page).toContain('<meta name="google" content="notranslate" />');
+});

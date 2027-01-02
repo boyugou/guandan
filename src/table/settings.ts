@@ -20,6 +20,9 @@ export const wanted = ({ recall, counter, hint, next }: Settings): Lookup => nex
 /** As it is from the next round on. */
 export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
 
+/** Whether a misclick may be taken back. Where nobody chose: unless it is played as at tournaments, where nothing may be looked up. */
+export const mayUndo = ({ undo, recall }: Pick<Settings, 'undo' | 'recall'>) => undo ?? recall !== 'none';
+
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
@@ -27,6 +30,7 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     clock: kept?.clock ?? SETTINGS.clock,
     ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
+    ...(typeof kept?.undo === 'boolean' && { undo: kept.undo }),
     ...(kept?.next && { next: lookup(kept.next) }),
   };
 }
@@ -40,7 +44,7 @@ export const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
   short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
 };
 export const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
-  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
+  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && mayUndo(a) === mayUndo(b) && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
 
 /**
  * What was chosen for the next table. Tournament rules that were kept before hints could be forbidden are still those rules,
@@ -69,6 +73,12 @@ export function recalled(look: Look, { recall: may, counter }: Pick<Lookup, 'rec
     // who gave what is seen until the first card is played
     tribute: look.log.length ? [] : look.tribute,
   };
+}
+
+/** What everybody sees, made out of what seat 0 is shown. `other` is what somebody else is shown, for whom seat 0 is one of the others. */
+export function open(look: Look, other: Look): Look {
+  const { can, give, out, hand, ...rest } = look;
+  return { ...rest, hand: [], left: look.left.map((n, i) => (i === look.me ? other.left[i] : n)) };
 }
 
 /** How many plays there have been, with those that are not told any more. */

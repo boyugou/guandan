@@ -16,6 +16,7 @@ export class Egg {
   private body = new THREE.Group();
   private eyes: { mesh: THREE.Object3D; at: THREE.Vector3; size: THREE.Vector3 }[] = [];
   private cracks: THREE.Object3D | null = null;
+  private stand: THREE.Object3D[] = [];
   private shell: THREE.Mesh | null = null;
   private fate: 'gold' | 'cracked' | null = null;
   /** What it is to wear. What it wears may be behind, until everything has been fetched. */
@@ -33,6 +34,8 @@ export class Egg {
   /** How much hangs on its cards: it sits up, and trembles now and then. */
   nerve = 0;
   private tight = 0;
+  /** How far it may lean forwards before it is in the cards that it holds. */
+  most = 0.35;
   private yaw = 0;
   private glance = 0;
   /** Its eyes are on their way to something else, or it fidgets: seen well enough at the middle rate. */
@@ -78,6 +81,8 @@ export class Egg {
     this.tall = new THREE.Box3().setFromObject(all).max.y;
     this.body.add(all, cracks);
     if (base.length) this.root.add(...base);
+    for (const o of base) o.userData = { ...o.userData, low: o.position.y };
+    this.stand = base;
     this.end(this.fate);
     this.changed();
   }
@@ -149,8 +154,7 @@ export class Egg {
     this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
     const lean = felt === 'startled' ? -0.3 : felt === 'nod' ? 0.05 + 0.24 * Math.max(0, Math.sin(part * 4 * Math.PI)) : felt === 'sour' ? 0.12 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
     const roll = felt === 'sour' ? 0.13 : felt === 'fidget' ? Math.sin(part * 4 * Math.PI) * 0.15 : mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
-    // Further down than in a bow the glasses would be in the cards.
-    this.lean = ease(this.lean, felt === 'bow' ? 0.35 : Math.min(0.35, lean + this.tight * 0.09 + this.sleep * (0.24 + Math.sin(s * 1.1) * 0.06)), dt, felt === 'nod' ? 16 : 6);
+    this.lean = ease(this.lean, Math.min(this.most, felt === 'bow' ? 0.35 : lean + this.tight * 0.09 + this.sleep * (0.24 + Math.sin(s * 1.1) * 0.06)), dt, felt === 'nod' ? 16 : 6);
     this.roll = ease(this.roll, roll + this.sleep * 0.1, dt, mood === 'glad' || felt === 'fidget' ? 18 : 6);
     // up to what is in the air, down to what lies there
     const far = Math.hypot(on.x - at.x, on.z - at.z);
@@ -181,6 +185,8 @@ export class Egg {
     this.chat = ease(this.chat, this.speaking ? 1 : 0, dt, 9);
     const q = 1 - this.squash * 0.11 + this.chat * (Math.sin(s * 17) * 0.022 + Math.sin(s * 27.3) * 0.016);
     this.body.position.y = this.up;
+    // what it stands in stays where it is when it hops, but goes along to another seat
+    for (const o of this.stand) o.position.y = o.userData.low + (this.way ? this.up : Math.max(0, Math.min(this.up, o.position.y - o.userData.low)));
     this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     this.blink -= dt;

@@ -8,7 +8,7 @@ import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
 import { recalled, settle, SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
-import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, saved, session } from '../ui/state';
+import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, session, store } from '../ui/state';
 import { t } from '../lang';
 import { needed, wayFrom } from './endgame';
 import PROBLEMS from './problems.json';
@@ -59,7 +59,7 @@ function putAway(): Back {
   if (s.practice) return close(), 'home';
   const save = s.table!.saved();
   const over = s.table!.game?.look(0).phase === Phase.MatchOver;
-  saved.value = over ? null : save;
+  store(s.table!, over ? null : save);
   s.table!.close();
   s.link.close();
   return over ? 'home' : 'match';
