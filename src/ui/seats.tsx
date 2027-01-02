@@ -7,7 +7,6 @@ import type { Scene } from '../table/protocol';
 import { Avatar, Button, Sheet } from './kit';
 import { session, sheet } from './state';
 import { team } from './words';
-import './seats.css';
 
 /** Two robots that change places change nothing for anybody. */
 export const canMove = (scene: Scene) => !!session.value?.table && !session.value.practice && scene.look!.phase >= Phase.RoundOver && scene.seats.filter((s) => s.kind === 'person').length > 1;

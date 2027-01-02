@@ -44,7 +44,8 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   await page.waitForSelector('.styles');
   must(!(await page.$('.more[aria-expanded=true]')) && (await chosen(page)) === '自动', 'one sees the names first, and the rest is folded away');
   const wide = () => S(page, '(s) => s.canvas.width');
-  const auto = await wide();
+  // where every picture comes in time: beside other work 自动 may have given way already, and then it draws less than any fixed share
+  const auto = await S(page, '(s) => { s.pace.reset(); s.fit(); return s.canvas.width; }');
   await quality(page, '省电');
   await page.waitForTimeout(300);
   const save = await wide(), slow = await rate(page);

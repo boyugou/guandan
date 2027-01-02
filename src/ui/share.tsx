@@ -5,7 +5,6 @@ import { asPlayed } from './comings';
 import { Button, Sheet } from './kit';
 import { picture } from './result';
 import { session, sheet } from './state';
-import './share.css';
 
 /** Once a match is over that was played with others: alone there is nobody to send it to. */
 export const ShareResult = ({ scene }: { scene: Scene }) => (scene.look?.result?.over && !session.value?.practice && scene.seats.filter((s) => s.kind === 'person').length > 1 ? <Button kind="quiet" class="review-now" onClick={() => (sheet.value = 'picture')}>{t('结果图片')}</Button> : null);

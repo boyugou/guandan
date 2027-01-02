@@ -3,7 +3,6 @@
 import { useSignal } from '@preact/signals';
 import { lang, t } from '../lang';
 import { Button, Sheet } from './kit';
-import './replace.css';
 
 declare const __REPORT_TO__: string;
 /** Empty where the build was given none: then there is no way to report, and nothing says so. */

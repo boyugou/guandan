@@ -13,7 +13,6 @@ import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, settings, sheet, SIX_ALONE } from './state';
-import './six.css';
 import { ABOUT, around, LEVELS, seatsOf, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];

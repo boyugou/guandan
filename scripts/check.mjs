@@ -42,6 +42,7 @@ if (await built) {
   const jobs = [
     page('again'),
     page('front'),
+    page('words'),
     page('after'),
     page('slip'),
     page('end'),
@@ -66,6 +67,7 @@ if (await built) {
     job('fresh', 'node', ['tests/browser/fresh.mjs', dist]),
     job('fresh webkit', 'node', ['tests/browser/fresh.mjs', dist], { BROWSER: 'webkit' }),
     job('sizes', 'node', ['tests/browser/sizes.mjs', dist]),
+    job('styles', 'node', ['tests/browser/styles.mjs', dist], quick ? { WIDTH: '568' } : {}),
     job('newer', 'node', ['tests/browser/newer.mjs', dist]),
     job('offline', 'node', ['tests/browser/offline.mjs', dist]),
     job('invite', 'node', ['tests/browser/invite.mjs', dist], quick ? { WIDTH: '844' } : {}),
