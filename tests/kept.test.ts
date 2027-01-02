@@ -1,6 +1,6 @@
 // A match with friends and one alone do not take each other's place.
 import { expect, test } from 'vitest';
-import { keep, shutIn, withFriends, type Kept } from '../src/ui/kept';
+import { keep, loses, shutIn, withFriends, type Kept } from '../src/ui/kept';
 
 const match = (at: number, friends: boolean) => ({ v: 1, at, friends, chairs: [] }) as unknown as Kept;
 const F = match(1, true), A = match(2, false);
@@ -30,4 +30,14 @@ test('a room that was closed is forgotten by its match, and by no other', () => 
   expect(shutIn([at('a'), A], { d: 'a', kty: 'EC' })).toEqual([{ ...F, room: null }, A]);
   expect(shutIn([A, at('b')], { d: 'a' })).toEqual([A, at('b')]);
   expect(shutIn([at('a'), null], null)).toEqual([at('a'), null]);
+});
+test('a match that would be lost by another one is known before it begins', () => {
+  const F2 = match(4, true);
+  // a friend came to the match alone: now there are two with friends
+  const both = keep([A, F], F2, true);
+  expect(both).toEqual([F2, F]);
+  // one of them goes when one alone is begun
+  expect(loses(both, false)).toEqual([F]);
+  expect(loses([A, F], false)).toEqual([A]);
+  expect(loses([A, null], true)).toEqual([]);
 });

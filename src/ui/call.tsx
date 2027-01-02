@@ -106,7 +106,7 @@ const now = signal(0);
 effect(() => {
   const s = scene.value;
   const look = s?.look;
-  const who = look && look.phase <= Phase.Play && look.current !== look.me ? s!.seats[look.current] : null;
+  const who = look && s.me !== null && look.phase <= Phase.Play && look.current !== look.me ? s!.seats[look.current] : null;
   const old = wait.peek();
   if (!who || who.kind !== 'person' || !who.here || who.auto || !canKnock(s)) return void (old && (wait.value = null));
   const turn = `${look!.round} ${s!.turn}`;
@@ -186,7 +186,7 @@ effect(() => {
   const now = scene.peek();
   clearTimeout(later);
   if (gone) {
-    left = s && now?.look && hasPeople(now) ? { scene: now, link: s.link, at: Date.now() } : null;
+    left = s && now?.look && now.me !== null && hasPeople(now) ? { scene: now, link: s.link, at: Date.now() } : null;
     back.value = null;
     return;
   }

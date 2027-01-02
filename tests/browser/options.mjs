@@ -13,8 +13,12 @@ const breaks = (page) => page.evaluate(async () => {
   const rank = (c) => Number(c.dataset.id) >> 3;
   const alike = (c) => cards.filter((x) => rank(x) === rank(c));
   // one of four, two of five, or three of six
-  const one = cards.find((c) => rank(c) > 0 && rank(c) < 13 && alike(c).length >= 4 && alike(c).length <= 6);
+  // the level stands apart: its hearts are wild and count for no bomb
+  const level = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].indexOf(/打 (\S+?)，/.exec(document.querySelector('.scores').ariaLabel)[1]);
+  const one = cards.find((c) => rank(c) !== level && rank(c) < 13 && alike(c).length >= 4 && alike(c).length <= 6);
   if (!one || !button('提示') || button('不出')) return false;
+  // while the cards are dealt nothing is said yet, and a finger cannot press either: the discs wait
+  if (!document.querySelector('.speaks') || document.querySelector('canvas.world').stage.discs.play.wait) return false;
   document.querySelectorAll('.card.chosen').forEach((c) => c.click());
   const ids = alike(one).slice(3).map((c) => c.dataset.id);
   for (const id of ids) document.querySelector(`.hand [data-id="${id}"]`).click();

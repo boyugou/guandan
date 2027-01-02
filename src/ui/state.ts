@@ -5,7 +5,7 @@ import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, learn, learnt, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
 import { before, renewed } from '../fresh';
-import { keep, shutIn, withFriends, type Kept as Match } from './kept';
+import { keep, loses, shutIn, withFriends, type Kept as Match } from './kept';
 import { Missed, rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -487,8 +487,8 @@ export function beginning(go: () => void) {
   if (session.value?.table && session.value.table === given) return go();
   const friends = left().length > 0;
   // only one in which something has happened
-  const lost = matches().find((m) => {
-    const look = withFriends(m) === friends ? lookInto(m) : null;
+  const lost = loses([saved.value, other.value], friends).find((m) => {
+    const look = lookInto(m);
     return !!look && (look.round > 1 || look.log.length > 0);
   });
   if (!lost) return go();
@@ -528,9 +528,11 @@ function sitAgain(m = saved.value) {
   if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
 
+/** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
+let back: Table | null = null;
 export const openRoom = async () => {
   if (!session.peek() && !(await claim())) return void (busy.value = true);
-  await roomOpens(false);
+  await roomOpens(!!back && back === session.peek()?.table && !!get('room'));
   // who would rather not go online deals nothing, and keeps no other page from it
   if (!session.peek()) leaveOff();
 };
@@ -543,6 +545,7 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
+  if (again) back = s?.table ?? null;
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {
