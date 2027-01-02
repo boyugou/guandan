@@ -22,6 +22,7 @@ let own = false;
 
 function ready() {
   if (own) return;
+  page = location.hash;
   const want = wanted();
   if (at() > want) {
     own = true;

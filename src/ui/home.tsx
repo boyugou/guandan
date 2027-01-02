@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
 import { cleanName } from '../table/table';
@@ -11,7 +11,7 @@ import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
 import { Last } from './choosing';
-import { busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, prefer, prefs, rename, sheet, sitAlone, warm, webRoom } from './state';
+import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -114,7 +114,18 @@ export function Home() {
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
   const room = webRoom();
-  useEffect(warm, [room]);
+  // undefined until it is known whose room that is
+  const [own, setOwn] = useState<Awaited<ReturnType<typeof ownRoom>> | undefined>(undefined);
+  useEffect(() => {
+    let gone = false;
+    setOwn(undefined);
+    void (room ? ownRoom(room) : Promise.resolve(null)).then((o) => {
+      if (gone) return;
+      setOwn(o);
+      if (!o) warm();
+    });
+    return () => void (gone = true);
+  }, [room]);
   const go = () => {
     prefer({ name: cleanName(prefs.value.name) });
     join();
@@ -123,7 +134,8 @@ export function Guest() {
     <main class="home guest">
       <Newer />
       {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
-      <div class="ways"><p class="slip">{t('好友邀请你加入房间')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('返回首页')}</Button>}</div>
+      {own ? <div class="ways"><p class="slip">{t('这是你开的房间')}</p><Button kind="main" onClick={() => backToRoom(own)}>{t('回到房间')}</Button><Button kind="quiet" onClick={decline}>{t('返回首页')}</Button></div>
+      : own === null && <div class="ways"><p class="slip">{t('好友邀请你加入房间')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('返回首页')}</Button>}</div>}
     </main>
   );
 }

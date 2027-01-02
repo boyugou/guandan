@@ -9,7 +9,7 @@ import { keep, withFriends, type Kept as Match } from './kept';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
-import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
+import { canSeal, fromText, type Kept, markIn, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, HOST, ME, type Level, type Settings } from '../table/protocol';
 import type { Practice } from '../practice/session';
@@ -499,6 +499,23 @@ export function closeRoom() {
   tab.set(null);
   session.value = { ...s, door: null };
   s.table!.size(4);
+}
+
+interface Own { room: Kept; match: Match | null }
+/** What is kept here of the room behind a link, if it is one's own: whoever opened it must not sit down in it a second time. */
+export async function ownRoom(mark: string): Promise<Own | null> {
+  const all = [...matches().map((match) => ({ room: match.room as Kept | null | undefined, match })), { room: get<Kept>('room'), match: null }];
+  for (const { room, match } of all) if (room && (await markIn(room)) === mark) return { room, match };
+  return null;
+}
+/** To one's own table, by the link that was meant for others. */
+export function backToRoom({ room, match }: Own) {
+  decline();
+  void deal(() => {
+    if (match) return sitAgain(match);
+    put('room', room);
+    takeUp('seats');
+  });
 }
 
 export function join() {

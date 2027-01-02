@@ -1360,6 +1360,37 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** Whoever opened the room opens its link as well: they are led back, and do not sit down a second time. */
+  async ownlink() {
+    const r = await room();
+    const b = await r.join('小丁丁');
+    const people = async () => (await scene(b)).seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
+    const page = await r.host.context.newPage();
+    await page.goto(r.link);
+    await ready(page);
+    const own = { ...r.host, name: '阿庄, by the link', page };
+    await sees(own, '这是你开的房间', 10_000);
+    await shot(own, 'ownlink');
+    say(!(await page.evaluate(() => document.body.innerText.includes('进房间'))), 'the link of the own room does not offer a second seat');
+    // the room is open in the other tab
+    await press(own, '回到房间');
+    await press(own, '改在这里继续');
+    await until(() => page.evaluate(() => !!document.querySelector('.room .begin')), 'the host is at the seats again');
+    await until(async () => (await people()) === '阿庄,小丁丁', 'both sit there once');
+    say(true, 'the room goes on in the other tab');
+    r.host = r.people[0] = own;
+    // in the middle of a match, and nothing else is open
+    await r.begin();
+    await play(r.people, async () => (await scene(b)).look?.log.length > 3);
+    await page.goto('about:blank');
+    await page.goto(r.link);
+    await ready(page);
+    await press(own, '回到房间');
+    await until(() => page.evaluate(() => !!document.querySelector('.hand .card')), 'the match goes on');
+    await agrees(r, b);
+    say((await people()) === '阿庄,小丁丁', `the match goes on with the same people: ${await people()}`);
+    await r.close();
+  },
   /** A match with friends and one alone are kept side by side, and friends find theirs by the link that they have. */
   async slots() {
     const r = await room();
