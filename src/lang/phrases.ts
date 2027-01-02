@@ -2,7 +2,7 @@
 // No language translates another one's line. Each says it as friends there would, and everybody reads and hears their own.
 
 /** A number never gets another meaning and is never taken away: older pages still send it. New ones come at the end. */
-export const COUNT = 36;
+export const COUNT = 37;
 /** So many a page knows that does not say how many. */
 export const FIRST_COUNT = 12;
 /** Numbers on the line below this are faces, the phrases come after them. */

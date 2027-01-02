@@ -28,6 +28,7 @@ Write from the intent, the moment and the tone below. **Do not translate the Chi
 | 14 | Leave me alone, I am thinking | The answer to 12, 1 and 13 | Mock important | Tell what the problem is | 别催，在算牌呢 | Claims to count cards, which hardly anybody believes |
 | 13 | This takes absurdly long | The third nudge | Teasing | Call the person slow or stupid | 你在绣花吗？ | “Are you embroidering?”, said to somebody big and loud |
 | 15 | I am away for a moment | Phone, door, kettle | Plain | | 等我一下，马上回来 | No joke: the others must know |
+| 36 | Where are you all? | Before a match, while friends are still missing; or nobody answers | Impatient, looking forward to it | | 人呢？ | Two syllables, as one writes it into the group chat |
 | **Bluff** | | | | | | |
 | 17 | My hand is terrible | Any time, true or not | Full of self-pity | Name cards | 我这牌烂到家了 | The commonest complaint, and the commonest lie |
 | 16 | Do I still have a bomb? | With few cards left, before a play, or after a bomb of one's own; it must fit without a bomb before it | Sly | | 你猜我还有没有炸 | Tells nothing and makes everybody think |
