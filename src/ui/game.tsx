@@ -25,7 +25,7 @@ import { plan } from './lay';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { TableMessages, Talk } from './talk';
-import { breaks, fullName, isBomb, nameOf, placeOf, RANKS, seatsOf, team } from './words';
+import { breaks, fullName, isBomb, nameOf, placeOf, RANKS, seatsOf, team, isMe } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Card[] {
@@ -117,7 +117,7 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
       <ol>
         {trick.map(({ p, m }) => (
           <li>
-            <span class={team(p) === team(look.me) ? 'ours' : ''}>{p === look.me ? t('你') : scene.seats[p].name}</span>
+            <span class={team(p) === team(look.me) ? 'ours' : ''}>{isMe(scene, p) ? t('你') : scene.seats[p].name}</span>
             {m.kind === Kind.Pass ? <em>{t('不出')}</em> : <Cards cards={spread(m, look.level)} level={look.level} />}
           </li>
         ))}
@@ -137,7 +137,7 @@ export function resultOf(scene: Scene, look: Look) {
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   // whoever only looks on has nothing to be ready for
-  const ready = !!scene.watch || scene.ready.includes(look.me);
+  const ready = !!scene.watch || scene.ready.includes(scene.me ?? look.me);
   // six wait for everybody, also for whoever is not there
   const all = scene.seats.length > 4;
   const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
@@ -368,7 +368,7 @@ export function Table({ scene }: { scene: Scene }) {
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
               {/* robots play with four only */}
-              {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              {scene.me !== null && seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
             </>
           )}
@@ -381,7 +381,7 @@ export function Table({ scene }: { scene: Scene }) {
       <Pile key={`${look.round} ${look.me}`} scene={scene} look={look} plan={at} />
       <Tribute scene={scene} look={look} plan={at} />
       <Burst plan={at} />
-      {look.relay && look.last === null && !over && look.current === look.me && <p class="relay" key={played(look)} style={{ left: `${at.pile[0]}px`, top: `${at.pile[1]}px` }}>{t('你接风')}</p>}
+      {look.relay && look.last === null && !over && isMe(scene, look.current) && <p class="relay" key={played(look)} style={{ left: `${at.pile[0]}px`, top: `${at.pile[1]}px` }}>{t('你接风')}</p>}
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}
@@ -404,10 +404,10 @@ export function Table({ scene }: { scene: Scene }) {
               </>
             ) : taking ? taking.words
             : !over && waits.value ? <Waiting />
-            : !over && look.finished.includes(look.me) ? <p class="note">{t('你已出完，请等这一副结束')}</p> : null}
+            : !over && !scene.watch && look.finished.includes(look.me) ? <p class="note">{t('你已出完，请等这一副结束')}</p> : null}
           </div>
           <div class="talking">
-            {practice ? <Trying practice={practice} over={over} /> : <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />}
+            {practice ? <Trying practice={practice} over={over} /> : scene.me !== null && <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />}
           </div>
         </div>}
         <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0 && !scene.watch} looked={scene.watch} />

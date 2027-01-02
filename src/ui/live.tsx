@@ -29,7 +29,7 @@ import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { TableMessages, Talk } from './talk';
-import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
+import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team, isMe } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
@@ -251,7 +251,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   };
   const gift = ({ from, card, back }: (typeof look.tribute)[number]) => {
     const put = { name: scene.seats[from].name, card: nameOfCard(card) };
-    if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
+    if (isMe(scene, from)) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
     return back ? t('{name}还 {card}', put) : t('{name}进贡 {card}', put);
   };
   // three gifts and what is given back for them are too much to read: then one's own, if there are any
@@ -282,8 +282,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
-              <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
-              {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              {scene.me !== null && <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />}
+              {scene.me !== null && scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
             </>
           )}
@@ -326,7 +326,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
               <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || (back && i > 2)) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
-                <b>{!i ? t('你') : who.kind === 'empty' ? t('空座位') : who.name}</b>
+                <b>{isMe(scene, seat) ? t('你') : who.kind === 'empty' ? t('空座位') : who.name}</b>
                 {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
@@ -337,7 +337,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           </div>
         );
       })}
-      {look.relay && look.last === null && !over && <p class="calls" key={played(look)}>{look.current === look.me ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
+      {look.relay && look.last === null && !over && <p class="calls" key={played(look)}>{isMe(scene, look.current) ? t('你接风') : t('{name}接风', { name: scene.seats[look.current].name })}</p>}
       {look.anti && !look.log.length && !over && <p class="calls later">{t('抗贡')}</p>}
       {at && <Climax at={at} />}
       {!over && <Gone scene={scene} />}
