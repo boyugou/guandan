@@ -1993,13 +1993,13 @@ const T = {
       const file = (what) => `names-${n}-${view.width}${process.env.REAL === '1' ? '-real' : ''}-${what}`;
       const reads = (p, text, no) => until(async () => { const names = (await scene(p))?.seats.map((x) => x.name) ?? []; return names.includes(text) && !names.includes(no); }, `${p.name} is told of ${text}`);
       await sees(b, '房主');
-      await sees(r.host, '起个名字');
+      await sees(r.host, '起个昵称');
       await pause(900);
       await shot(r.host, file('asked'));
       await press(b, '', '.self-name');
-      await b.page.locator('.namer input').fill('去 死 吧');
+      await b.page.getByRole('textbox', { name: '游戏昵称' }).fill('去 死 吧');
       await b.page.keyboard.press('Enter');
-      await sees(b, '请换个名字', 5000);
+      await sees(b, '请换个昵称', 5000);
       say(await b.page.locator('.namer .send').isDisabled(), 'a filtered name cannot be submitted');
       await b.page.keyboard.press('Escape');
       await b.page.waitForSelector('.namer', { state: 'detached' });
@@ -2042,8 +2042,14 @@ const T = {
         await p.page.waitForSelector('.sheet.settings .name-field input');
         await pause(500);
         await shot(p, file(`menu-${text}`));
-        const leaves = await p.page.evaluate(() => { const body = document.querySelector('.settings .body').getBoundingClientRect(); const e = [...document.querySelectorAll('.settings button')].find((x) => x.textContent.startsWith('离开')).getBoundingClientRect(); return e.top >= body.top && (e.top + e.bottom) / 2 + 8 <= body.bottom; });
-        say(leaves, `${n}: 离开 is in sight in the menu of ${p.name}`);
+        for (const label of ['屏蔽玩家', '离开']) {
+          const inView = await p.page.evaluate((label) => {
+            const body = document.querySelector('.settings .body').getBoundingClientRect();
+            const e = [...document.querySelectorAll('.settings button')].find((x) => x.textContent.startsWith(label)).getBoundingClientRect();
+            return e.top >= body.top && (e.top + e.bottom) / 2 + 8 <= body.bottom;
+          }, label);
+          say(inView, `${n}: ${label} is in sight in the menu of ${p.name}`);
+        }
         await p.page.locator('.sheet.settings .name-field input').fill(text);
         await shot(p, file(`menu-written-${text}`));
         // the panel is closed without leaving the field first
