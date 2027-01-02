@@ -185,7 +185,9 @@ export const en: Words = {
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
-  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
+  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，大家都一样': 'You decide for everyone', '房主定的，大家都一样': 'Set by the host for everyone',
+  '几个人打': 'How many play', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打掼蛋，六个人一桌，三副牌。': 'Come and play Guandan: six players, three decks.',
+  '队友': 'Partner', '等人来': 'Open seat', '空位子': 'Open seat', '谁坐这里？': 'Who sits here?', '坐过去': 'Move here', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人齐了，{name}就开局。': '{name} starts once everyone is here.',
   '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
   '打牌': 'Play', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
