@@ -79,6 +79,7 @@ export const en: Words = {
   // ---- at home ----
   '{name}：{what}': '{name}: {what}',
   '随机分队': 'Random teams', '已随机分队': 'Teams drawn',
+  '结果图片': 'Result picture', '图片生成失败': 'The picture could not be made', '这一场的结果': 'The result of this match', '分享': 'Share', '图片在本机生成，不会上传。': 'Made on this device, not uploaded. ', '也可以长按图片保存。': 'You can also hold the picture to save it.', '获胜': 'Winners', '王': 'JK',
   '{names} {n} 胜': '{names} won {n}', '共 {n} 场：': '{n} matches: ',
   '依次点两个人，互换座位。': 'Tap two people to swap their seats.', '级数不变：换到哪一方，就接着打哪一方的级数。': 'Levels stay: whoever changes sides plays on at the level of the new side.',
   '上次：{match}': 'Last: {match}', '粘贴邀请链接': 'Paste invitation link', '邀请链接': 'Invitation link', '打开链接': 'Open link', '这不是有效的邀请链接。请复制好友发来的完整链接。': 'This is not a valid invitation link. Copy the whole link from your friend.', '请点右上角“…”，选择在浏览器中打开，再开房间。': 'Tap “…” at the top right, open this page in your browser, then open a room.',

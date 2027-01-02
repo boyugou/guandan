@@ -49,10 +49,10 @@ function room(): { at: [number, number, number] | null; over: number } {
 }
 
 /** How the matches of this room have gone so far, for each person: teams change. Those who won as many are named together. */
-export function evening({ evening: e, seats, look }: Scene): string {
+export function evening({ evening: e, seats, look }: Scene, toMe = true): string {
   if (!e || e.people.length < 2) return '';
   const me = seats[look!.me];
-  const own = me.kind === 'person' ? me.id : '';
+  const own = toMe && me.kind === 'person' ? me.id : '';
   const all = e.people.map((p) => { const c = [...p.name]; return { won: p.won, own: p.id === own, name: p.id === own ? t('你') : c.length > 6 ? `${c.slice(0, 5).join('')}…` : p.name }; }).sort((a, b) => b.won - a.won || +b.own - +a.own);
   const sets = [...new Set(all.map((p) => p.won))].map((won) => t('{names} {n} 胜', { names: all.filter((p) => p.won === won).map((p) => p.name).join(t('、')), n: won }));
   return t('共 {n} 场：', { n: e.matches }) + sets.join(t('，'));

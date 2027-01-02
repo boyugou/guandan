@@ -1,5 +1,6 @@
 // The end of a match, as a guest sees it while others wait or are waited for: nothing that is written lies under the
 // cards of the biggest bomb or the disc, at any size and for either hand. The table is made up: node tests/browser/end.mjs [address]
+import { writeFile } from 'node:fs/promises';
 import { browser, done, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -92,6 +93,20 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
       console.log(`${over.length ? '  BAD' : '  ok '} ${where}${prize ? '' : ' (no room for the bomb)'} ${over.join('; ')}`);
       if (shots) await page.screenshot({ path: `${shots}/end-${width}-${lefty ? 'left' : 'right'}-${passed ? 'ace' : 'rounds'}-${Object.keys(STATES).indexOf(state)}${names === LONG ? 'l' : 's'}.png` });
     }
+  }
+  // the picture to send into a chat, with names that are long
+  await page.setViewportSize({ width: 568, height: 320 });
+  tell([], LONG);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => [...document.querySelectorAll('.finale button')].find((x) => x.textContent === '结果图片').click());
+  const made = await page.waitForFunction(() => { const i = document.querySelector('.picture img'); return i?.complete && i.naturalWidth && [i.naturalWidth, i.naturalHeight].join(); }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => 'none');
+  if (made !== '1080,1350') bad++;
+  console.log(`${made === '1080,1350' ? '  ok ' : '  BAD'} the picture of the result: ${made}`);
+  if (shots) {
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${shots}/end-picture-${lefty}-${passed}.png` });
+    const data = await page.evaluate(async () => { const b = await (await fetch(document.querySelector('.picture img').src)).arrayBuffer(); return btoa([...new Uint8Array(b)].map((x) => String.fromCharCode(x)).join('')); });
+    await writeFile(`${shots}/result-${lefty}-${passed}.png`, Buffer.from(data, 'base64'));
   }
   await page.context().close();
 }

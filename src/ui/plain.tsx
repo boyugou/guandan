@@ -2,6 +2,7 @@
 // and one yolk, which lies with whoever is to play. Nothing here is an imitation of the table in three dimensions.
 
 import { MoveSeats } from './seats';
+import { ShareResult } from './share';
 import { evening } from './moments';
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -397,6 +398,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
           <LookBack />
           <MoveSeats scene={scene} />
+          <ShareResult scene={scene} />
           {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('正在发牌')}{goOn && <Button onClick={goOn}>{t('不等待，直接开始')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你准备', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>

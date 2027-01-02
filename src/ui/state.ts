@@ -191,7 +191,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | 'seats' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | 'seats' | 'picture' | null>(null);
 /** The match that was played last, and the one of the other kind, with friends or alone: see kept.ts. */
 export const saved = signal<Match | null>(get<Match>('table'));
 export const other = signal<Match | null>(get<Match>('other'));

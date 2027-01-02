@@ -11,6 +11,7 @@ import { NameField } from './home';
 import { Ending } from './ending';
 import { canReplace, Replace } from './replace';
 import { canMove, Seats } from './seats';
+import { Shared } from './share';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
@@ -143,6 +144,7 @@ export function Settings() {
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'picture' && scene?.look) return <Shared scene={scene} onClose={close} />;
   if (sheet.value === 'seats') {
     if (playing && canMove(scene!)) return <Seats scene={scene!} onClose={close} />;
     // the next round has begun

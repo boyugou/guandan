@@ -24,6 +24,7 @@ import { tookPart } from './record';
 import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
 import { MoveSeats } from './seats';
+import { ShareResult } from './share';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
@@ -96,7 +97,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 830 ? 'tight' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /><MoveSeats scene={scene} /></div>
+        <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><div class="ends"><LookBack /><MoveSeats scene={scene} /><ShareResult scene={scene} /></div></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
