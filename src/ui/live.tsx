@@ -226,8 +226,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
     return back ? t('{name}还 {card}', put) : t('{name}进贡 {card}', put);
   };
-  // the upper edge of the highest discs
-  const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
+  // A stack between the discs can reach above both of them when selected.
+  const handAt = at ? at.raisedTop - 4 : 0;
+  const clearTo = at ? Math.min(handAt, ...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
   const begin = look.leads.at(-1) ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
@@ -308,7 +309,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter buttons={discsAt} hand={at.top - 4} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
+      {sorting.value && at && !over && <Sorter buttons={clearTo} hand={handAt} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
