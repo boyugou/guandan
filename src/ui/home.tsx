@@ -85,16 +85,16 @@ export function Home() {
       <main class="live front">
         <h1 class="sr">{t('掼蛋')}</h1>
         <Newer />
-        <div class="corner">
-          {all.length === 1 && <p><Last m={all[0]} alone /></p>}
-          {canSeal() && <button type="button" onClick={() => (play('tap'), (pasting.value = true))}>{t('粘贴邀请链接')}</button>}
-        </div>
         <div class="unseen">
           {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('继续牌局')}</button>}
           <button type="button" onClick={() => pick(CELL.start)}>{t('人机对战')}</button>
           {canHost() && <button type="button" onClick={() => pick(CELL.room)}>{t('好友对战')}</button>}
           <button type="button" onClick={() => pick(CELL.practice)}>{t('练牌')}</button>
           <button type="button" onClick={() => pick(CELL.settings)}>{t('设置')}</button>
+        </div>
+        <div class="corner">
+          {all.length === 1 && <p><Last m={all[0]} alone /></p>}
+          {canSeal() && <button type="button" onClick={() => (play('tap'), (pasting.value = true))}>{t('粘贴邀请链接')}</button>}
         </div>
       </main>
     );
