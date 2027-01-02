@@ -1,7 +1,7 @@
 // A short match without tribute, hardly mixed cards, four colours, and a question before a bomb is taken apart:
 // node tests/browser/options.mjs [address]. SHOTS=<folder> for pictures.
 import { isDeepStrictEqual } from 'node:util';
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -38,6 +38,7 @@ for (const flat of [false, true]) {
   must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
   await press('人机对战');
+  await start(page);
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(3000);
   must((await page.textContent('.nth')) === '第 1/4 副', 'one sees which round it is');
@@ -64,7 +65,7 @@ for (const flat of [false, true]) {
   }
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
-  must(/已打满副数|过 A|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  must(/打完了|过 A|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
   const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')));
   const r = await book();
   must(r.matches[0] === 1 && r.rounds[0] >= 1 && r.places.reduce((a, b) => a + b) === r.rounds[0] && !r.people.length, `it is in one's own record: ${JSON.stringify(r)}`);

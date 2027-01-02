@@ -121,6 +121,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
       if (at !== 1) await seat.click();
     }
     await leave.click({ timeout: 3000 });
+    await page.locator('.sheet.instead .button.main').click({ timeout: 3000 });
     // These test guests never send another hello. The selected seat stays empty.
     await page.locator('.room .at1.empty').waitFor({ timeout: 3000 });
   }

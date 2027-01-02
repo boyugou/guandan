@@ -1,5 +1,6 @@
 // How friends get into the room: a link as a picture and to send, for those on the web, on this Wi-Fi or on Tailscale.
 
+import type { ComponentChildren } from 'preact';
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { t } from '../lang';
@@ -23,7 +24,8 @@ export const wayOf = (link: string): Way => (link.startsWith('https:') || link.i
 /** The one link to send where there is no room to choose: over the web, which works from everywhere, if there is one. */
 export const sendable = (links: string[]) => links.find((l) => wayOf(l) === 'web') ?? (links[0] && `${links[0]}#join`);
 
-export function Invitation() {
+/** `title`: what it is for, where nothing above says it. */
+export function Invitation({ title }: { title?: ComponentChildren }) {
   const { door } = session.value!;
   const chosen = useSignal<Way | null>(null);
   const at = useSignal(0);
@@ -68,9 +70,9 @@ export function Invitation() {
             {ways.map((w) => <button type="button" role="tab" aria-selected={w === way} class={w === way ? 'on' : ''} onClick={() => (chosen.value = w)}>{names[w]}</button>)}
           </div>
         )}
-        {web && !link ? offer || <p role="status">{t('正在开房间，请稍等。')}</p> : web ? (
+        {web && !link ? offer || <p role="status">{title}{t('正在开房间，请稍等。')}</p> : web ? (
           <>
-            {full || <p role="status">{up ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
+            {full || <p role="status">{title}{up ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('邀请好友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('已复制') : t('复制链接')}</Button>
@@ -78,7 +80,7 @@ export function Invitation() {
           </>
         ) : (
           <>
-            {full || <p>{way === 'wifi' ? t('请好友连接同一个 Wi-Fi，然后用相机扫码加入。') : t('好友的设备需要连接同一个 Tailscale 网络。')}</p>}
+            {full || <p>{title}{way === 'wifi' ? t('请好友连接同一个 Wi-Fi，然后用相机扫码加入。') : t('好友的设备需要连接同一个 Tailscale 网络。')}</p>}
             <div class="address">
               <button type="button" class="link" onClick={copy}><b>{copied.value ? t('已复制') : link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}</b><small>{t('复制')}</small></button>
               {links.length > 1 && <IconButton name="swap" label={t('无法加入？换一个地址')} onClick={() => (play('tap'), at.value++)} />}

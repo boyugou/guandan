@@ -40,7 +40,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note, off = false }: { word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label, off = false }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -83,7 +83,7 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => off || (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
+      onClick={() => off || (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
   );
 }
 
