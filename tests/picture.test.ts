@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { changed, clean, early, Pace, pictureOf, PRESETS, ratesFor, ratio, screenOf, shareOf, shownAt, tickOf } from '../src/picture';
+import { changed, clean, early, Pace, pictureOf, PRESETS, ratesFor, ratio, recall, screenOf, shareOf, shownAt, tickOf } from '../src/picture';
 
 test('a name sets everything, one change makes it one\'s own, and changing it back gives the name again', () => {
   for (const drive of ['auto', 'save', 'full'] as const) expect(pictureOf({ drive })).toEqual(PRESETS[drive]);
@@ -148,6 +148,22 @@ test('省电 begins where 自动 had to go, gives way at 30 pictures too, and ne
   // and back to its share, not beyond it, when the machine is faster again
   machine({ rate: 30, pace, seconds: 300 });
   expect(pace.sharp).toBe(share);
+});
+
+test('what was found is there again after the page has been loaded, for the same picture and version, and tried higher after a day', () => {
+  const day = 86_400_000, kept = { sharp: 0.55, pixels: 2_000_000, version: 'a', at: 5 * day };
+  const back = (by: object = {}, pixels = 2_000_000, now = 5.5 * day) => recall({ ...kept, ...by }, pixels, 'a', now);
+  expect([back(), back({}, 2_100_000), back({}, 3_000_000), back({ version: 'b' })]).toEqual([0.55, 0.55, 1, 1]);
+  expect(back({}, 2_000_000, 6.5 * day)).toBeCloseTo(0.6875);
+  expect(back({ at: 9 * day })).toBeCloseTo(0.6875);
+  for (const bad of [null, {}, { ...kept, sharp: 0 }, { ...kept, sharp: '0.6' }, { ...kept, at: null }, { ...kept, pixels: undefined }]) expect(recall(bad as never, 2_000_000, 'a', 5.5 * day)).toBe(1);
+  const pace = new Pace();
+  pace.begin(0.55);
+  const m = machine({ pace, cost: () => 0.05, seconds: 18 });
+  expect([pace.sharp, m.sizes]).toEqual([0.55, []]);
+  // and a machine that can do more has it back soon
+  machine({ pace, seconds: 120 });
+  expect([pace.sharp, pace.known, pace.times > 0]).toEqual([1, 1, true]);
 });
 
 test('the screen is told from the times between its turns, whatever was late', () => {

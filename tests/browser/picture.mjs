@@ -60,6 +60,27 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   const turns = [];
   for (const name of ['省电', '高清', '省电']) await quality(page, name), await page.waitForTimeout(300), turns.push(await wide());
   must(found < auto && turns[0] <= found && turns[1] > auto && turns[2] <= found, `自动 had to go down to ${found}: then 省电, 高清, 省电 are ${turns.join(', ')}`);
+  // and it is there again after the page has been loaded anew
+  const begins = async (kept) => {
+    const other = await page.context().newPage();
+    await other.goto(url);
+    await other.evaluate((kept) => localStorage.setItem('guandan.pace', JSON.stringify(kept)), { ...was, ...kept });
+    await other.reload();
+    await other.waitForFunction(() => document.querySelector('canvas.world')?.stage.size.w > 1, null, { timeout: 60000 });
+    const sharp = await S(other, '(s) => s.pace.known');
+    await other.close();
+    return sharp;
+  };
+  await quality(page, '自动');
+  await page.waitForTimeout(300);
+  await S(page, '(s) => { s.pace.reset(); s.fit(); }').then(() => late(0.045, 300));
+  await page.waitForFunction(() => localStorage.getItem('guandan.pace'), null, { timeout: 5000 });
+  // the page that stays open goes on trying
+  const was = await S(page, "(s) => { s.onfound = () => {}; return JSON.parse(localStorage.getItem('guandan.pace')); }");
+  const [same, older, aged] = [await begins({}), await begins({ version: '0' }), await begins({ at: 1 })];
+  must(same < 1 && older === 1 && aged > same, `after a reload it begins with ${same}, in another version with ${older}, after a day with ${aged}`);
+  await quality(page, '省电');
+  await page.waitForTimeout(300);
   await click(page, '[data-part=view] .more', '更多画面设置');
   must((await page.$$eval('[data-part=view] .go', (x) => x.map((e) => e.textContent).join())) === '恢复默认设置', 'one row leads back to how it was at first');
   await turn(page, '阴影');

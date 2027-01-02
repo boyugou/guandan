@@ -61,6 +61,18 @@ export function ratio({ sharp, gives }: Picture, w: number, h: number, dpr: numb
 /** The most that `Pace` may find out for it: the side of its share, as a part of what 自动 draws at the most. */
 export const shareOf = ({ sharp, gives }: Picture, w: number, h: number, dpr: number) => (sharp && gives ? Math.min(1, fixed(sharp, w, h, dpr) / automatic(w, h, dpr)) : 1);
 
+/** What `Pace` has found out, as the device keeps it: for a picture of so many pixels, in this version, at this time. */
+export interface Found { sharp: number; pixels: number; version: string; at: number }
+export const pixelsOf = (w: number, h: number, dpr: number) => Math.round(w * h * automatic(w, h, dpr) ** 2);
+const DAY = 86_400_000;
+/** What to begin with. Another version or another picture may need more or less; after a day it is tried one step higher. */
+export function recall(kept: Partial<Found> | null | undefined, pixels: number, version: string, now: number): number {
+  const { sharp, at } = kept ?? {};
+  if (typeof sharp !== 'number' || typeof at !== 'number' || !(sharp >= LEAST && sharp < 1) || kept!.version !== version || !(Math.abs(kept!.pixels! / pixels - 1) < 0.1)) return 1;
+  // a clock that was set back says nothing about the time
+  return now - at < DAY && now >= at ? sharp : Math.min(1, sharp / 0.8);
+}
+
 /** Times between two turns of the screen, in seconds: how long one of them takes. What was late is left out. */
 export const tickOf = (gaps: number[]) => gaps.slice().sort((a, b) => a - b)[gaps.length >> 2];
 const SCREENS = [30, 48, 50, 60, 72, 75, 80, 90, 100, 120, 144, 165, 180, 240, 360];
@@ -89,7 +101,9 @@ export class Pace {
   /** The most of it, see `shareOf`. */
   private share = 1;
   /** What was found without a limit to the pictures, that is by 自动. */
-  private known = 1;
+  known = 1;
+  /** How often that was concluded. */
+  times = 0;
   /** On a fast screen that is missed now and then, 60 even pictures are calmer than sometimes 120 and sometimes 60. */
   even = false;
   private slow = 0;
@@ -111,8 +125,13 @@ export class Pace {
   }
   /** Another choice: it begins with what this machine was found to need. */
   again() {
-    const { known, share } = this;
-    Object.assign(this, new Pace(), { known, share, sharp: known });
+    const { known, times, share } = this;
+    Object.assign(this, new Pace(), { known, times, share, sharp: known });
+  }
+  /** What this device was found to need the last time. */
+  begin(known: number) {
+    this.known = known;
+    this.sharp = Math.min(known, this.share);
   }
   /** No more than this part, from now on. */
   hold(share: number) {
@@ -150,7 +169,7 @@ export class Pace {
         this.retry.wait = Math.min(600, this.retry.wait * 2);
         this.retry.up = clock + this.retry.wait;
       }
-      if (!rate) this.known = this.sharp;
+      if (!rate) this.known = this.sharp, this.times++;
       return this.sharp !== was;
     }
     if (this.even && clock > this.retry.even) this.even = false, (this.seen = 1), (this.slow = tick);
