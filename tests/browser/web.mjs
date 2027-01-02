@@ -92,6 +92,8 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
       return stringify(x, ...a);
     };
   }, { name: called, face, flat, tempo, sound, voice, skip, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  // WebKit has none, and the page asks only once whether there is one
+  await context.addInitScript(() => void (navigator.vibrate ||= () => true));
     if (init) await context.addInitScript(init);
   if (recall) await context.addInitScript((may) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: may })), typeof recall === 'string' ? { recall } : recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
