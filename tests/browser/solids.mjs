@@ -121,7 +121,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     while (todo.length) {
       const q = t.nodes[todo.pop()];
       if (gap(q.box) >= best) continue;
-      if (q.l < 0) for (let i = q.a; i < q.z; i++) { const e = sub(p, closest(p, tri(t.T, t.order[i]))); best = Math.min(best, dot(e, e)); }
+      if (q.l < 0) for (let i = q.a; i < q.z; i++) { const e = sub(p, closest(p, tri(t.T, t.order[i]))); const d = dot(e, e); /* not a number: a triangle that is no more than a line */ if (d < best) best = d; }
       else if (gap(t.nodes[q.l].box) < gap(t.nodes[q.r].box)) todo.push(q.r, q.l);
       else todo.push(q.l, q.r);
     }
