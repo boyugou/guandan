@@ -9,7 +9,7 @@ import { findBlip, type Cut, type Sprite } from '../src/audio/sprite';
 import { compose, NAMES, program } from '../src/audio/tune';
 import { Voices } from '../src/audio/voice';
 import { Kind, PASS, type Move } from '../src/engine/engine';
-import { PHRASES } from '../src/ui/words';
+import { PHRASES } from '../src/table/say';
 
 const lineFor = (kind: Kind, key: number, n: number, level = 0) => lineOf({ kind, key, cards: Array(n).fill(0) } as Move, level);
 

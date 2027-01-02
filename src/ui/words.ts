@@ -1,6 +1,6 @@
-import { Kind, type Card, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Card, type Move, type Seat } from '../engine/engine';
 import { each, t } from '../lang';
-import type { Level, Recall } from '../table/protocol';
+import type { Level, Recall, Scene } from '../table/protocol';
 
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 export const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('普通'), 4: t('熟练'), 5: t('资深'), 6: t('高手'), 7: t('大师') }));
@@ -42,9 +42,20 @@ export function fullName(m: Move, level: number): string {
 }
 export const isBomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
-/** Spoken as well, word for word: PHRASES in art/voices.py. */
-export const PHRASES = each(() => [t('来来来，坐下打一局'), t('快点呀，茶都凉了'), t('这牌打得漂亮！'), t('你先走，我来挡着'), t('这把可就靠你了'), t('哎，别拆我的台呀'), t('手气真好呀'), t('哎呀，出错了！'), t('等我想想'), t('炸得好！'), t('再来一局，不许走'), t('承让，承让')]);
+/** In the order of `FIRST` in src/table/say.ts. */
 export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '🥚'];
+
+/** So many cards left are few. */
+const FEW = 6;
+/** What one would say just now. It goes only by what the whole table sees: by one's own cards it would tell what they are. */
+export function fitting({ look, me }: Pick<Scene, 'look' | 'me'>): number[] {
+  if (!look || look.phase >= Phase.RoundOver) return [10, 11, 21];
+  if (look.last && isBomb(look.last) && look.lastPlayer !== me) return [9, 15, 16];
+  const mine = look.current === me;
+  if (look.left.some((n, s) => s !== me && n && n <= FEW)) return [mine ? 8 : 12, 28, 25];
+  if (mine) return [8, 14, 22];
+  return look.log.filter((x) => x.p === me).at(-1)?.m.kind === Kind.Pass ? [12, 24, 27] : [12, 1, 13];
+}
 
 export const team = (s: number) => (s & 1) as 0 | 1;
 /** Where a seat is seen from another one: 0 oneself at the bottom, then to the right, as the turn goes. */

@@ -76,7 +76,7 @@ export const named = (scene: Scene): Scene => ({
 
 /** From a seat to the table. */
 export type Ask =
-  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string; /** At how large a table this page can show its person; missing where it is 4. */ seats?: number }
+  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string; /** At how large a table this page can show its person; missing where it is 4. */ seats?: number; /** How many phrases it knows; missing where it is 12. */ phrases?: number }
   | { do: 'sit'; seat: Seat }
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }

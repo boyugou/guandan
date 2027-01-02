@@ -184,7 +184,10 @@ main { position: absolute; inset: 0; }
 .talk { position: absolute; z-index: 40; right: calc(12px * var(--u) + var(--right)); width: calc(330px * var(--u)); padding: calc(8px * var(--u)); box-shadow: var(--lift); animation: rise .3s var(--spring); transform-origin: 100% 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 .faces { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 1.75em; padding-bottom: calc(5px * var(--u)); margin-bottom: calc(5px * var(--u)); border-bottom: 1px solid var(--rule); } .faces button { min-height: calc(36px * var(--u)); transition: transform .3s var(--spring); } .faces button:active { transform: scale(1.35); }
-.phrases { display: grid; grid-template-columns: 1fr 1fr; } .phrases button { min-height: calc(31px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: 4px; text-align: left; white-space: nowrap; } .phrases button:active { background: var(--ink); color: var(--stock); }
+.phrases { display: grid; grid-template-columns: 1fr 1fr; } .phrases.all { min-height: calc(124px * var(--u)); align-content: start; }
+.phrases.usual { display: flex; align-items: center; gap: calc(5px * var(--u)); } .usual b { color: var(--soft); font-size: .8em; line-height: 1.2; } .phrases.usual button { flex: 1 1 auto; padding: 0 calc(5px * var(--u)); text-align: center; border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; }
+.purposes { display: flex; margin: calc(3px * var(--u)) 0 calc(2px * var(--u)); border-bottom: 1px solid var(--rule); } .purposes button { flex: 1 1 auto; min-height: calc(30px * var(--u)); padding: 0 calc(4px * var(--u)); color: var(--soft); white-space: nowrap; } .purposes [aria-pressed='true'] { color: var(--ink); font-weight: 700; box-shadow: 0 -2px 0 var(--red) inset; }
+.phrases button { min-height: calc(31px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: 4px; text-align: left; white-space: nowrap; } .phrases button:active { background: var(--ink); color: var(--stock); }
 
 /* ---- sheets ---- */
 .shade { position: absolute; inset: 0; z-index: 50; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(8px + var(--top)) calc(10px + var(--right)) calc(8px + var(--bottom)) calc(10px + var(--left)); background: #140a0480; animation: fade .18s; }

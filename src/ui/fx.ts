@@ -6,10 +6,11 @@ import { Kind, Phase, type Move } from '../engine/engine';
 import { t } from '../lang';
 import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
+import { FIRST, PHRASES } from '../table/say';
 import { since } from '../table/settings';
 import { live } from './live';
 import { prefs, session } from './state';
-import { around, FACES, isBomb, panOf, PHRASES, seatsOf, team } from './words';
+import { around, FACES, isBomb, panOf, seatsOf, team } from './words';
 
 const SOUNDS: Partial<Record<Kind, Sound>> = {
   [Kind.Pass]: 'pass', [Kind.Straight]: 'straight', [Kind.Tube]: 'play-many', [Kind.FullHouse]: 'play-many', [Kind.Plate]: 'plate', [Kind.Bomb]: 'bomb', [Kind.StraightFlush]: 'flush', [Kind.JokerBomb]: 'kings',
@@ -42,11 +43,11 @@ function show(id: string, text: string, face = false, stay?: number) {
 }
 
 export function bubble(id: string, what: number, face_ = -1, pan = 0) {
-  const face = what < FACES.length;
-  const text = face ? FACES[what] : PHRASES[what - FACES.length];
+  const face = what < FIRST;
+  const text = face ? FACES[what] : PHRASES[what - FIRST];
   if (!text) return;
   show(id, text, face);
-  if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FACES.length}`, { pan });
+  if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FIRST}`, { pan });
   else play('say');
 }
 

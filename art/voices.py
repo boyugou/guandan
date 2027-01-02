@@ -4,6 +4,8 @@
     uv pip install -p env/bin/python mlx-audio mlx-whisper soundfile librosa pyloudnorm pypinyin speechbrain
     env/bin/python art/voices.py cast tempers takes judge third again third pack   # all eight
     env/bin/python art/voices.py takes judge pack --faces 0,2    # only some
+    env/bin/python art/voices.py recall                          # on another computer: what is in the files, made again
+    env/bin/python art/voices.py takes --lines say12,say13 --count 6   # lines that are new, then judge third pack
 
 Needs a Mac with Apple silicon and ffmpeg. Work in progress lies in $GUANDAN_VOICES; only
 src/assets/voices/ goes into the repository.
@@ -12,10 +14,11 @@ No person was recorded or imitated. `cast` lets a model invent a voice from a de
 speak in that voice, excited, glad and rueful, and `takes` goes on from there with every line, several times. `judge` has
 two recognisers write down what they hear and measures the rest, `third` asks another one about the best takes, and
 `again` tries more often where none is good enough. `pack` cuts, levels and joins the best; art/voices.json tells
-which they were, and with seed() each of them can be made again.
+which they were, and with seed() each of them can be made again: `recall` does, and compares it with what is in the files.
 """
 import argparse
 import functools
+import gc
 import json
 import os
 import re
@@ -75,7 +78,7 @@ TEMPERS = {
 # Where slamming would be out of character.
 HOT = {4: "鼓起勇气，激动，声音提高", 6: "突然提高嗓门，中气十足，得意", 7: "提高声音，干脆有力，得意，不失风度"}
 TEMPER = {"card": "calm", "pair": "calm", "pass": "calm", "left": "calm", "think": "calm", "chat": "calm", "combo": "glad", "glad": "glad", "praise": "glad",
-          "bomb": "hot", "huge": "hot", "alert": "glad", "sad": "low", "sigh": "low", "cross": "low"}
+          "bomb": "hot", "huge": "hot", "dare": "hot", "alert": "glad", "sad": "low", "sigh": "low", "cross": "low"}
 # How far a line may lie from the middle of the voice, in semitones.
 REACH = {"calm": (-4, 5), "glad": (-2, 9), "hot": (2, 13), "low": (-5, 5)}
 
@@ -87,11 +90,18 @@ SINGLE = ["一个{}", "一张{}", "一个{}", "来个{}", "一个{}", "一个{}"
 PAIR = ["一对{}", "对{}", "对{}", "对{}", "对{}", "一对{}", "对{}", "一对{}"]
 TRIPLE = ["三个{}", "三张{}", "三个{}", "三个{}", "三个{}", "三个{}", "三个{}", "三张{}"]
 
-# The same words that the bubbles show: PHRASES in src/ui/words.ts.
+# The same words that the bubbles show: PHRASES in src/table/say.ts.
 PHRASES = [
     ("来来来，坐下打一局", "chat"), ("快点呀，茶都凉了", "cross"), ("这牌打得漂亮！", "praise"), ("你先走，我来挡着", "chat"),
     ("这把可就靠你了", "chat"), ("哎，别拆我的台呀", "cross"), ("手气真好呀", "glad"), ("哎呀，出错了！", "sad"),
     ("等我想想", "think"), ("炸得好！", "praise"), ("再来一局，不许走", "chat"), ("承让，承让", "glad"),
+    ("快点出牌呀！", "alert"), ("我都等睡着了", "cross"), ("别催，马上就出", "chat"), ("又炸？家里有矿啊", "praise"),
+    ("手下留情啊", "cross"), ("这手气，借我点", "glad"), ("谢啦，好搭档！", "praise"), ("怪我，怪我", "sad"),
+    ("听得见我说话吗？", "chat"), ("今天手气真背", "sad"), ("等我一下，马上回来", "chat"), ("先走啦，下次再约", "glad"),
+    # bluffs, which may be laid on a little
+    ("我这牌烂到家了", "sad"), ("完了，一个炸都没有", "sad"), ("我躺平了，你们打", "cross"), ("这把等我 carry", "glad"),
+    ("你敢出，我就敢炸", "dare"), ("稳稳拿捏", "glad"), ("哎哟，你骗我！", "cross"), ("逗逗你的呀", "glad"), ("就这？", "chat"),
+    ("carry 不动了", "sad"), ("没事，问题不大", "chat"),
 ]
 
 OWN = [
@@ -244,7 +254,7 @@ def sound_of(text):
     """Pinyin without tones, so that 勾 and 钩 are the same, and letters as they are pronounced."""
     from pypinyin import lazy_pinyin
     digits = dict(zip("0123456789", "零一二三四五六七八九"))
-    text = text.upper().replace("10", "十")
+    text = re.sub("CARRY|[凯开][瑞锐]", "凯瑞", text.upper()).replace("10", "十")
     text = "".join(digits.get(c, c) for c in text)
     text = re.sub(r"[^\u4e00-\u9fffA-Z]", "", text)
     # a little tail on a word, or a click of the tongue, that recognisers write down or not
@@ -269,7 +279,97 @@ def match(said, heard):
 
 # ---------------------------------------------------------------- the steps
 
+def recall(faces):
+    """Makes again what art/voices.json names, where the work of that time is gone, and tells how alike it is to the files."""
+    import soundfile as sf
+    used = {f: json.loads(USED.read_text())[str(f)] for f in faces}
+    def cast_of(f): return WORK / "cast" / str(f) / ("%d.wav" % used[f]["cast"])
+    def temper_of(f, name): return WORK / "tempers" / str(f) / name / ("%d.wav" % used[f][name])
+    if not all(cast_of(f).exists() for f in faces):
+        m = model(CASTING)
+        for f in faces:
+            if not cast_of(f).exists():
+                speak(m, CAST[f][2], seed(f, "cast", used[f]["cast"]), cast_of(f), instruct=CAST[f][1], lang_code="chinese")
+        del m
+    for f in faces:
+        save(WORK / "cast" / ("%d.json" % f), [dict(take=used[f]["cast"])])
+    if not all(temper_of(f, name).exists() for f in faces for name in TEMPERS):
+        m = model(ACTING)
+        for f in faces:
+            for name, (how, text, _) in TEMPERS.items():
+                if not temper_of(f, name).exists():
+                    speak(m, text, seed(f, name, used[f][name]), temper_of(f, name), instruct=HOT.get(f, how) if name == "hot" else how, ref_audio=str(reference(f)), inference_timesteps=12, max_tokens=90)
+        del m
+    for f in faces:
+        for name in TEMPERS:
+            w, r = load(temper_of(f, name))
+            sf.write(WORK / "tempers" / str(f) / (name + ".wav"), trim(w, r), r, subtype="FLOAT")
+        save(WORK / "tempers" / ("%d.json" % f), dict(hz=float(np.median(pitch(*load(reference(f), RATE)))), **{name: used[f][name] for name in TEMPERS}))
+    act(faces, lambda f, line: [used[f]["lines"][line]], {(f, line) for f in faces for line in used[f]["lines"] if line in script(f)})
+    alike(faces)
+
+
+def alike(faces):
+    """The same take, from the file and made again: 1 where they are the same wave, but for what the encoder lost."""
+    from scipy.signal import correlate
+    import tempfile
+    index, used = json.loads((OUT / "index.json").read_text()), json.loads(USED.read_text())
+    for f in faces:
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEF32", str(OUT / ("%d.m4a" % f)), tmp + "/all.wav"], check=True)
+            full, r = load(tmp + "/all.wav", RATE)
+        blip = int(np.argmax(np.abs(full[: int(0.24 * r)]) > 0.4))
+        rows = []
+        for line, take in used[str(f)]["lines"].items():
+            path = where(f, line, take)
+            if not path.exists():
+                continue
+            w = trim(*load(path, RATE))
+            start, length = index[f][line]
+            old = full[max(0, blip + int((start - 0.02) * r)):blip + int((start + length + 0.02) * r)]
+            best = np.abs(correlate(old, w, method="fft")).max() / (np.linalg.norm(old) * np.linalg.norm(w) + 1e-9)
+            rows.append((float(best), line, len(w) / r - length))
+        rows.sort()
+        print("%s  %d lines; alike %.3f in the middle, least %s; length off by %.3f s at most" % (
+            CAST[f][0], len(rows), np.median([x[0] for x in rows]), " ".join("%s %.2f" % (x[1], x[0]) for x in rows[:4]), max(abs(x[2]) for x in rows)), flush=True)
+
+
+# How many clips a process makes or hears before it begins afresh.
+LIFE = 150
+lived = 0
+
+
+def narrow():
+    """MLX keeps the memory of every clip for the next one, which never has the same size: two processes grew to 205 GB."""
+    import mlx.core as mx
+    mx.set_cache_limit(1 << 30)
+    # more than that is a fault, and should end this process and not the machine
+    mx.set_memory_limit(24 << 30)
+
+
+def rest():
+    """After every clip, when all that is known is on the disk: gives the memory back, and now and then starts again with
+    the same command, which goes on where it was."""
+    import mlx.core as mx
+    global lived
+    lived += 1
+    gc.collect()
+    mx.clear_cache()
+    if lived % 25 == 0:
+        print("%d clips, %.1f GB in use, %.1f at most" % (lived, mx.get_active_memory() / 2 ** 30, mx.get_peak_memory() / 2 ** 30), flush=True)
+    if lived >= LIFE:
+        sys.stdout.flush()
+        os.execv(sys.executable, [sys.executable, "-u", *sys.argv])
+
+
+def save(file, what):
+    half = file.with_suffix(".half")
+    half.write_text(json.dumps(what, ensure_ascii=False))
+    half.rename(file)
+
+
 def model(what):
+    narrow()
     from mlx_audio.tts.utils import load_model
     return load_model(what[0], revision=what[1])
 
@@ -280,10 +380,16 @@ def speak(m, text, seed, path, **how):
     mx.random.seed(seed)
     w = np.concatenate([np.array(x.audio, dtype=np.float32) for x in m.generate(text=text, **how)])
     path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, w, m.sample_rate, subtype="FLOAT", format="WAV")
+    # a file that is there is whole, however this ends
+    half = path.with_suffix(".half")
+    sf.write(half, w, m.sample_rate, subtype="FLOAT", format="WAV")
+    half.rename(path)
+    del w
+    rest()
 
 
 def ears():
+    narrow()
     from mlx_audio.stt.utils import load_model
     import librosa
     a, b = (load_model(x) for x in HEARING)
@@ -392,7 +498,8 @@ def where(face, line, take="*"):
     return WORK / "takes" / str(face) / ("%s-%08x" % (line, zlib.crc32(script(face)[line][0].encode()))) / ("%s.wav" % take)
 
 
-def act(faces, first, count, only=None):
+def act(faces, takes, only=None):
+    """`takes`: which ones, for a voice and a line."""
     m = model(ACTING)
     # The same few clips come before every line: read them once.
     read = m._encode_wav
@@ -406,7 +513,7 @@ def act(faces, first, count, only=None):
             words = text if text[-1] in "！？……" else text + "。"
             temper = TEMPER[mood]
             before = (ref, CAST[f][2]) if temper == "calm" else (str(WORK / "tempers" / str(f) / (temper + ".wav")), TEMPERS[temper][1])
-            for t in range(first, first + count):
+            for t in takes(f, line):
                 path = where(f, line, t)
                 if not path.exists():
                     speak(m, words, seed(f, line, t), path, ref_audio=ref, prompt_audio=before[0], prompt_text=before[1], inference_timesteps=12, max_tokens=12 + 3 * len(text))
@@ -434,7 +541,8 @@ def judge(faces):
                     text=text, heard=heard, mood=mood, said=[match(text, h) for h in heard], seconds=len(w) / r, clip=clip,
                     hz=float(np.median(p)) if len(p) > 3 else 0, spread=spread(p) if len(p) > 3 else 0,
                     swing=float(np.percentile(db, 95) - np.percentile(db, 20)), voice=[round(float(x), 4) for x in know(w, r)])
-            file.write_text(json.dumps(done, ensure_ascii=False))
+                save(file, done)
+                rest()
         print("judged", CAST[f][0], flush=True)
 
 
@@ -449,7 +557,7 @@ def ranking(face):
     usual = json.loads((WORK / "tempers" / ("%d.json" % face)).read_text())["hz"]
     ranks = {}
     for line, (text, mood) in lines.items():
-        n = len(re.sub(r"[^\u4e00-\u9fffA-Z]", "", text))
+        n = len(re.sub(r"[^\u4e00-\u9fffA-Z]", "", text.replace("carry", "凯瑞")))
         low, high = 0.1 * n + 0.08, (0.36 if face == 6 else 0.3) * n + 0.45 + 0.12 * (len(re.findall("[，！……]", text)))
         hum = mood == "think" and n == 1
         rows = []
@@ -492,6 +600,7 @@ def third(faces, few=6):
     """A recogniser that knows nothing of cards listens to the best few takes of every line."""
     import librosa
     import mlx_whisper
+    narrow()
     for f in faces:
         file = WORK / "judged" / ("%d.json" % f)
         facts = json.loads(file.read_text())
@@ -503,11 +612,12 @@ def third(faces, few=6):
                     w = np.concatenate([np.zeros(4800, np.float32), trim(w, r), np.zeros(8000, np.float32)])
                     heard = mlx_whisper.transcribe(w, path_or_hf_repo=CHECKING, language="zh", temperature=0, condition_on_previous_text=False, sample_len=int(6 + 2.5 * len(text)))["text"]
                     facts["%s/%d" % (line, take)].update(third=match(text, heard), third_heard=heard)
-        file.write_text(json.dumps(facts, ensure_ascii=False))
+                    save(file, facts)
+                    rest()
         print("checked", CAST[f][0], flush=True)
 
 
-LEVEL = {"bomb": -15.5, "huge": -15, "alert": -17.5, "praise": -18, "think": -23, "pass": -20.5, "sigh": -21, "card": -19.5, "pair": -19.5}
+LEVEL = {"bomb": -15.5, "huge": -15, "alert": -17.5, "dare": -18, "praise": -18, "think": -23, "pass": -20.5, "sigh": -21, "card": -19.5, "pair": -19.5}
 CEILING = 10 ** (-1.5 / 20)
 
 
@@ -578,24 +688,31 @@ def pack(faces):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("steps", nargs="+", choices=["cast", "tempers", "takes", "judge", "third", "again", "pack"])
+    p.add_argument("steps", nargs="+", choices=["recall", "alike", "cast", "tempers", "takes", "judge", "third", "again", "pack"])
     p.add_argument("--faces", default="0,1,2,3,4,5,6,7")
     p.add_argument("--count", type=int, default=4)
     p.add_argument("--first", type=int, default=0)
+    p.add_argument("--lines", help="takes for these only, as say12,say13")
     p.add_argument("--tempers", default="calm,glad,hot,low", help="more takes for some tempers only")
     a = p.parse_args()
     faces = [int(x) for x in a.faces.split(",")]
+    some = a.lines and a.lines.split(",")
+    def takes(f, line): return range(a.first, a.first + a.count)
     for step in a.steps:
-        if step == "cast":
+        if step == "recall":
+            recall(faces)
+        elif step == "alike":
+            alike(faces)
+        elif step == "cast":
             cast(faces)
         elif step == "tempers":
             tempers(faces)
         elif step == "takes":
-            act(faces, a.first, a.count, {(f, line) for f in faces for line, (_, mood) in script(f).items() if TEMPER[mood] in a.tempers.split(",")})
+            act(faces, takes, {(f, line) for f in faces for line, (_, mood) in script(f).items() if TEMPER[mood] in a.tempers.split(",") and (not some or line in some)})
         elif step == "judge":
             judge(faces)
         elif step == "again":  # more takes of the lines without a good one
-            act(faces, a.first, a.count, {(f, line) for f in faces for line in choose(f)[1]})
+            act(faces, takes, {(f, line) for f in faces for line in choose(f)[1] if not some or line in some})
             judge(faces)
         elif step == "third":
             third(faces)

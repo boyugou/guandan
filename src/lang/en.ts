@@ -67,6 +67,11 @@ export const en: Words = {
   '来来来，坐下打一局': 'Sit down, let’s play!', '快点呀，茶都凉了': 'The tea’s getting cold!', '这牌打得漂亮！': 'Beautifully played!', '你先走，我来挡着': 'Go on, I’ll cover you',
   '这把可就靠你了': 'It’s all up to you', '哎，别拆我的台呀': 'Whose side are you on?', '手气真好呀': 'What luck you have!', '哎呀，出错了！': 'Oops, wrong card!',
   '等我想想': 'Let me think…', '炸得好！': 'Nice bomb!', '再来一局，不许走': 'One more, nobody leaves!', '承让，承让': 'You were too kind',
+  '快点出牌呀！': 'Come on, play!', '我都等睡着了': 'I fell asleep waiting', '别催，马上就出': 'Don’t rush me!', '又炸？家里有矿啊': 'Another bomb? Really?', '手下留情啊': 'Go easy on us!', '这手气，借我点': 'Lend me some luck!',
+  '谢啦，好搭档！': 'Thanks, partner!', '怪我，怪我': 'Sorry, my fault', '听得见我说话吗？': 'Can you hear me?', '今天手气真背': 'No luck today', '等我一下，马上回来': 'Back in a moment', '先走啦，下次再约': 'Got to go, see you!',
+  '我这牌烂到家了': 'My hand is a disaster', '完了，一个炸都没有': 'Oh no, not one bomb', '我躺平了，你们打': 'I give up, you play', '这把等我 carry': 'I’ll carry this one', '你敢出，我就敢炸': 'Play it and I’ll bomb it',
+  '稳稳拿捏': 'Easy win', '哎哟，你骗我！': 'Hey, you fooled me!', '逗逗你的呀': 'Just teasing you!', '就这？': 'Is that all?', 'carry 不动了': 'Too heavy to carry', '没事，问题不大': 'No worries, we’re fine',
+  '催牌': 'Hurry', '虚张声势': 'Bluff', '夸牌和玩笑': 'Jokes', '对队友': 'Partner', '牌局前后': 'Match', '现在常用': 'Now',
 
   // ---- a round is over ----
   '过 A，我们赢了': 'We pass the ace and win!', '过 A，他们赢了': 'They pass the ace and win', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
