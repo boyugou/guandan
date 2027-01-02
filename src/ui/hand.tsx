@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Move } from '../engine/engine';
 import { t } from '../lang';
-import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, arrange, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
@@ -203,13 +203,13 @@ let facing: { last: Move | null; answers: Move[] | null } | null = null;
 export const face = (last: Move | null, turn: boolean) => void (facing = turn ? { last, answers: null } : null);
 let choice: Choice = NONE;
 /** As it was left by the last tap, or what has been chosen otherwise since. */
-const before = (): Choice => (choice.chosen === chosen.peek() ? choice : { ...NONE, chosen: chosen.peek() });
+const before = (): Choice => (choice.chosen === chosen.peek() ? choice : just(chosen.peek()));
 function held(): Held {
   const level = levelNow.peek();
   if (facing) facing.answers ??= engine.answers(ids.peek().map(cardOf), level, facing.last);
   // among the cards of a suit one looks for straight flushes
   const flush = (id: Id) => otherwise({ arrange: 'type', taste: Taste.Flushes }).find((c) => !c.own && c.ids.includes(id) && engine.read(c.ids.map(cardOf), level, null).some((m) => m.kind === Kind.StraightFlush))?.ids;
-  return { cols: columns.peek(), level, answers: facing?.answers ?? null, plays: (ids) => engine.read(ids.map(cardOf), level, facing?.last ?? null).length > 0, flush: prefs.peek().arrange === 'suit' ? flush : null };
+  return { cols: columns.peek(), level, answers: facing?.answers ?? null, beats: !!facing?.last, plays: (ids) => engine.read(ids.map(cardOf), level, facing?.last ?? null).length > 0, flush: prefs.peek().arrange === 'suit' ? flush : null };
 }
 const lastTap = { id: -1, at: 0 };
 /** A card was touched. `one` allows only a single card. */
@@ -218,7 +218,7 @@ export function touch(id: Id, one: boolean) {
   const now = performance.now();
   const twice = lastTap.id === id && now - lastTap.at < 350;
   Object.assign(lastTap, { id, at: now });
-  choice = one ? { ...NONE, chosen: new Set(chosen.peek().has(id) ? [] : [id]) } : tap(before(), id, twice, held());
+  choice = one ? just(new Set(chosen.peek().has(id) ? [] : [id])) : tap(before(), id, twice, held());
   chosen.value = choice.chosen;
   play(choice.chosen.has(id) ? 'pick' : 'drop');
 }
@@ -241,11 +241,12 @@ export function byRank(key: string, one: boolean): boolean {
   // the wild card is the last that one means by its rank
   const wild = (id: Id) => +(cardOf(id) === levelNow.peek() * 4 + 1);
   const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank).sort((a, b) => wild(a) - wild(b));
-  const came = one ? undefined : all.find((id) => before().came.has(id));
-  const next = came ?? all.find((id) => !chosen.peek().has(id));
+  // first what has come along, and now is meant
+  const { tapped } = one ? just(chosen.peek()) : before();
+  const next = all.find((id) => chosen.peek().has(id) && !tapped.has(id)) ?? all.find((id) => !chosen.peek().has(id));
   if (next !== undefined && one) touch(next, one);
   else if (next !== undefined) {
-    choice = another(before(), next, held());
+    choice = more(before(), [next], held());
     chosen.value = choice.chosen;
     play('pick');
   }

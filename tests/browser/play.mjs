@@ -86,7 +86,7 @@ const USUAL = { arrange: 'rank', taste: 0, rising: false, levels: 'strength', fr
 /** What is chosen when these cards are tapped one after the other; the same twice in a row means two quick taps. */
 const tapped = (look, ids, way = 'rank') => {
   const cols = arranging.arrange(idsOf(look.hand), [], look.level, { ...USUAL, arrange: way }, engine);
-  const h = { cols, level: look.level, answers: engine.answers(look.hand, look.level, look.last), plays: (c) => engine.read(c.map(arranging.cardOf), look.level, look.last).length > 0, flush: null };
+  const h = { cols, level: look.level, beats: !!look.last, answers: engine.answers(look.hand, look.level, look.last), plays: (c) => engine.read(c.map(arranging.cardOf), look.level, look.last).length > 0, flush: null };
   return [...ids.reduce(([now, was], id) => [arranging.tap(now, id, id === was, h), id], [arranging.NONE, -1])[0].chosen];
 };
 const is = (look, ids, kind) => { const all = engine.read(ids.map(arranging.cardOf), look.level, look.last); return all.length === 1 && all[0].kind === kind; };
@@ -112,6 +112,10 @@ const PART = find({ name: 'a card out of a straight', leads: Kind.Single }, (loo
 const WHOLE = find({ name: 'a straight that stands together' }, (look) => {
   const ids = !look.last && five(look);
   return ids ? { id: ids[2] } : null;
+});
+const PAIR = find({ name: 'a pair out of a triple that stands together' }, (look) => {
+  const three = !look.last && look.hand.length > 20 && arranging.arrange(idsOf(look.hand), [], look.level, { ...USUAL, arrange: 'type' }, engine).find((c) => is(look, c.ids, Kind.Triple));
+  return three ? { ids: three.ids } : null;
 });
 /** After a round: whoever gives a tribute, and whoever has got one. */
 const TRIBUTE = (() => {
@@ -211,21 +215,31 @@ for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820]]) 
   }
 
   // ---- combinations that stand together: whole for whoever leads, and a single card on top of a single card ----
-  {
-    const a = await start(PART, { arrange: 'type' });
+  for (const lefty of [false, true]) {
+    const hand = lefty ? ', with the left hand' : '';
+    const a = await start(PART, { arrange: 'type', lefty });
     await a.tap(await a.point(PART.id));
-    must((await a.sel()).join() === `${PART.id}`, 'a card out of a straight does not come alone on top of a single card');
-    await shot(a.page, 'part');
+    must((await a.sel()).join() === `${PART.id}`, `a card out of a straight does not come alone on top of a single card${hand}`);
     await a.tap(await a.at('play', '.playing .main'));
-    must(await a.left(PART.look.hand.length - 1), 'the card out of the straight is not played');
+    must(await a.left(PART.look.hand.length - 1), `the card out of the straight is not played${hand}`);
     await a.page.context().close();
-    const w = await start(WHOLE, { arrange: 'type' });
-    for (const n of [5, 0, 1]) {
+    const w = await start(WHOLE, { arrange: 'type', lefty });
+    for (const n of [5, 1, 0, 5, 1]) {
       await w.tap(await w.point(WHOLE.id));
       const got = (await w.sel()).length;
-      must(got === n, `tapped again and again, a straight that stands together has ${got} cards chosen, not ${n}`);
+      must(got === n, `tapped again and again, a straight that stands together has ${got} cards chosen, not ${n}${hand}`);
     }
+    await shot(w.page, `one-of-five${lefty ? '-left' : ''}`);
+    await w.tap(await w.at('play', '.playing .main'));
+    must(await w.left(WHOLE.look.hand.length - 1), `one card out of a straight is not led${hand}`);
     await w.page.context().close();
+    const p = await start(PAIR, { arrange: 'type', lefty });
+    for (const [i, id] of PAIR.ids.entries()) {
+      await p.tap(await p.point(id));
+      const got = (await p.sel()).length;
+      must(got === [3, 2, 3][i], `${i + 1} cards of a triple tapped: ${got} are chosen${hand}`);
+    }
+    await p.page.context().close();
   }
 
   // ---- sliding over five ranks, in one row ----
