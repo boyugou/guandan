@@ -153,6 +153,9 @@ for (let i = 0; i < 400 && !(await has(OVER)); i++) {
 }
 await shot('wrong', 2500);
 check((await text()).includes('没有达成目标'), 'the lowest card first does not solve it');
+await press('显示正确出法');
+check((await page.$$eval('.plays .fan', (x) => x.length)) >= 2, 'the wrong play and the right ones are shown');
+await shot('right', 600);
 await press('回到出错的一手');
 await page.waitForFunction(() => !document.querySelector('.practice-end, .practice-layer.result'));
 await until(OVER);
