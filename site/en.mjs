@@ -8,7 +8,8 @@ export const en = {
   '掼蛋': 'Guandan', '直接玩': 'Play now', '规则': 'Rules', '隐私': 'Privacy', '目录': 'Contents',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="../notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="../notices/">here</a>.',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="./notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="./notices/">here</a>.',
-  '源代码': 'Source code', '问题反馈': 'Report a problem',
+  '源代码': 'Source code', '帮助与联系': 'Support',
+  '帮助与联系 · 掼蛋': 'Support · Guandan', '掼蛋：帮助与联系': 'Guandan support',
   // only where the build was told where to
   ...(reportTo() && { '举报玩家': 'Report a player' }),
   '规则 · 掼蛋': 'Rules · Guandan', '隐私 · 掼蛋': 'Privacy · Guandan', '第三方作品 · 掼蛋': 'Work of others · Guandan',
@@ -34,7 +35,7 @@ export const en = {
   '房主打开网页版，点「好友对战」，在左上角选「四人」或「六人」。': 'The host opens the web game, taps FRIENDS and choose 4 players or 6 players at the top left.',
   '把链接发给好友，或让好友扫码。好友用浏览器就能加入。房主需要保持网页打开。': 'Share the link privately or let friends scan the QR code. Everyone joins in a browser. Keep the host’s tab open.',
   '四人桌的空座位由机器人补上。六人桌用三副牌，要六位玩家到齐才能开始，队友隔一个座位坐。': 'Bots can fill empty seats at a table of four. For six, deal three decks once everyone joins. Teammates take alternating seats.',
-  '牌局由房主的设备运行。设备之间无法直接连接时，由公共服务器转发加密的牌局消息。': 'The host’s device runs the game. If players can’t connect directly, public servers relay encrypted moves.',
+  '房主设备主持牌局。网上邀请可只用加密中转，双方都同意才尝试直连。': 'The host’s device runs the game. You can use the encrypted relay alone. A direct connection requires both players to agree.',
   '一副打完：梅姨头游，老秦二游，我们从 2 升到 5': 'A round is over: Auntie Mei is first, Old Qin second, and we go up from 2 to 5',
   '规则可以调整': 'Set your own rules',
   '默认规则：四人桌双下升三级，打 A 三次没过退回 2。各地打法不同，开始前可以修改下面这些规则。': 'At a four-player table, a 1–2 finish takes your team up three levels. Miss the ace three times and you go back to 2. Before the match you can change these rules.',

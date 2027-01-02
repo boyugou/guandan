@@ -29,9 +29,18 @@ class Inventory(unittest.TestCase):
             folder.mkdir()
             (folder/'InfoPlist.strings').write_bytes(plistlib.dumps(dict(NSLocalNetworkUsageDescription=warning)))
         (root/'bridge.js').write_text("tell('erase')")
-        (root/'web/index.html').write_text('隐私选项 Privacy choices 清除本机数据 Clear local game data')
+        (root/'web/index.html').write_text('隐私选项 Privacy choices 清除本机数据 Clear local game data '+privacy.SUPPORT+' '+privacy.SUPPORT+'en/')
         (root/'web/game.js').write_text(str(sorted(privacy.RELAYS | privacy.STUN))+"; const action = {turn:move}")
+        with (root/'web/game.js').open('a') as f:
+            f.write(f"; const form = '{privacy.SUPPORT}', report = '#conduct', link = 'contact-developer'")
         return root
+
+    def test_policy_link_alone_cannot_activate_support(self):
+        root = self.fixture()
+        js = root/'web/game.js'
+        js.write_text(js.read_text().replace(privacy.SUPPORT, 'https://different.example.org/'))
+        with self.assertRaisesRegex(ValueError, 'support'):
+            privacy.inspect_app(self.app)
 
     def test_phone_and_extra_route(self):
         root = self.fixture()

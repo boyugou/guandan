@@ -6,11 +6,10 @@ import subprocess
 import sys
 
 KIND = 'NSPrivacyCollectedDataType'
-DATA = {'GameplayContent', 'EmailsOrTextMessages', 'UserID', 'OtherDiagnosticData'}
+DATA = {'GameplayContent', 'EmailsOrTextMessages', 'UserID', 'OtherDiagnosticData', 'DeviceID', 'CustomerSupport'}
 STUN = {'stun:stun.cloudflare.com:3478'}
-# This inventory describes the current public test routes. Replace with the verified production origin on migration.
-RELAYS = {'wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt',
-          'wss://test.mosquitto.org:8081/mqtt'}
+RELAYS = {'wss://guandan-rooms.boyugou.workers.dev'}
+SUPPORT = 'https://guandan-support.boyugou.workers.dev/'
 # Literal online room addresses only. A LAN guest builds its ws:// address from its own page.
 ADDRESS = re.compile(r"""["'`]((?:wss?://|stuns?:|turns?:)[\w.:\[\]-]+(?:/[\w./-]*)?)""")
 
@@ -59,6 +58,9 @@ def inspect_app(app):
     scripts = '\n'.join(f.read_text() for f in web.rglob('*') if f.suffix in ('.js', '.mjs', '.html'))
     for label in ('隐私选项', 'Privacy choices', '清除本机数据', 'Clear local game data'):
         require(label in scripts, 'Missing local policy or control for '+label)
+    # The policies also mention the form. A link in prose alone cannot prove the game can open it.
+    require(any(q + SUPPORT + q in scripts for q in ("'", '"', '`')) and '#conduct' in scripts
+            and SUPPORT+'en/' in scripts and 'contact-developer' in scripts, 'Review private support URLs')
     found = set(ADDRESS.findall(scripts))
     require(found == STUN | RELAYS, 'Review online endpoints. Difference '+str(sorted(found ^ (STUN | RELAYS))))
     return info.get('CFBundleVersion'), sorted(found)
@@ -73,4 +75,4 @@ if __name__ == '__main__':
         except (OSError, KeyError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError) as e:
             raise SystemExit(f'{path} failed the privacy check. {e}') from None
         print(path, build, *addresses, sep='\n  ')
-    print('Public test relays are still present. Hold App Review pending service verification.')
+    print('Check actual provider configuration and data practices against the submitted privacy label.')

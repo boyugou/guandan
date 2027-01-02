@@ -13,7 +13,7 @@ import { NameField } from './home';
 import { Ending } from './ending';
 import { connected, Lines } from './lines';
 import { Removed } from './removed';
-import { Report, REPORT_TO } from './report';
+import { Contact, Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
 import { canMove, Seats } from './seats';
 import { Shared } from './share';
@@ -127,6 +127,7 @@ function Own({ playing }: { playing: boolean }) {
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
       <Group title={t('关于')}>
         <Privacy controls={!session.value} />
+        <Contact />
         <Licenses />
       </Group>
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>

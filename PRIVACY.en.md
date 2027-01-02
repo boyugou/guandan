@@ -7,7 +7,7 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 - **Decline online play.** In recent versions you can decline and still play solo or use local invitations. Previewing an invitation, playing alone or using only a local invitation does not contact the online room services.
 - **Disconnect.** Leave to stop connections. Resuming a paused web game may reactivate its link. To revoke it, the host can close the room at the seats. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
 - **Clear local game data.** Close other Guandan tabs. On the home screen in recent versions choose Settings → Privacy Policy → Clear local game data and confirm. This clears names, settings, local and seat IDs, saves and records in this app or site, including the Apple app’s copy. A new local ID is generated on restart. You can also erase just your match record.
-- **Manage access.** Revoke local network access in system settings or microphone access in your browser. Choose Block players in Settings or Menu during play.
+- **Manage access.** Revoke local network access in system settings or microphone access in your browser. Choose Block players in Settings or Menu during play. To require consent again, select Ask first under Settings → My settings → Online play.
 
 ## Saves and records
 
@@ -24,11 +24,11 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 
 ## Online invitations
 
-- Three public MQTT relays are run by EMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use HiveMQ’s relay and Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable.
-- If none of the three relays can be reached and the devices are not connected directly, two public Nostr relays are used instead, nos.lol and nostr.mom, run by one operator. The operator says that IP addresses are used for limits and bans, that such encrypted messages stay in memory for about 5 minutes, and that IP addresses may one day leak to AI companies.
-- The invitation key after `#` is absent from the page request.
-- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. An attempt to connect directly can reveal IP addresses to peers. We have not verified all providers’ retention periods for connection logs.
-- In recent versions, if the host or a guest chooses Relay only, that pair will not attempt a direct connection or use voice. The choice is saved on this device. Change it under Settings → My settings → Online play. It applies from the next room on. Choose Ask first to be asked again. Update everyone’s game first. Older versions lack this option.
+- This version uses a dedicated Guandan relay hosted on Cloudflare. Your device encrypts messages before sending them. The invitation key after `#` stays out of page requests. Only if both players agree do they use Cloudflare STUN for address discovery. Even an unsuccessful direct attempt can reveal your IP address to the other player.
+- In recent versions, if the host or a guest chooses Relay only, that pair will not attempt a direct connection or use voice. The choice is saved on this device. Change it under Settings → My settings → Online play. It applies from the next room on. Leave to disconnect.
+- The relay keeps routing IDs, rate limits and encrypted departure notices for live connections. It has no application logs or database of games or chats. The relay and support service use IP addresses for per-minute abuse limits.
+- Cloudflare processes IP addresses, connection times and traffic volumes to operate and protect its network. Retention depends on operational and legal needs under its [privacy policy](https://www.cloudflare.com/privacypolicy/). We could not verify a fixed retention period for STUN logs.
+- **Older builds and some betas** use public MQTT relays from EMQ, Eclipse Mosquitto or HiveMQ. Some also use Xiaomi STUN or fall back to nos.lol and nostr.mom. Public relays see IPs, routing IDs and encrypted traffic. Their retention periods are not fully verified. This version never falls back to them. Update everyone’s game and start a new room.
 
 ## Voice and local invitations
 
@@ -37,6 +37,9 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 - **Local invitations** use Wi-Fi or a supported private VPN. Apple apps may request local network access to host. Guests connect directly to the host without encryption. Others on the network may see the traffic. Use a trusted network. You can decline and play solo.
 - Android uses internet access for rooms and vibration for turn reminders and nudges.
 
-## Website and contact
+## Providers and contact
 
-GitHub Pages hosts the site and web game. GitHub logs IP addresses for security when you load pages or check for updates. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Versions with “Report a player” open a separate report page in the browser, hosted by Cloudflare. You write the report and confirm it before it is sent; the game adds nothing. Reports and replies expire after 14 days and can be deleted earlier. Ask general questions on the [public issue tracker](https://github.com/boyugou/guandan/issues). Keep personal details, chats and invitations private.
+- We require providers handling data for us to protect it at least as described here. Where applicable, [Cloudflare’s processing agreement](https://www.cloudflare.com/cloudflare-customer-dpa/) requires security safeguards, equivalent terms for subcontractors and deletion or return when service ends, subject to law. Providers may process data abroad and handle their own security logs under their policies.
+
+- [Private reports, questions or deletion requests](https://guandan-support.boyugou.workers.dev/en/#privacy) use Cloudflare. Confirm to send the category, language and your summary to the developer. Keep identifying details out. No chat, audio or save is attached. Keep the receipt to read a reply or delete the case. Cases and replies expire 14 days after submission. Deletion can take time to propagate.
+- GitHub Pages hosts the site and web game. GitHub logs IP addresses for security on page loads and update checks. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).

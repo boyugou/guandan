@@ -270,7 +270,7 @@ const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp &&
 /** How this device goes online: straight to the others too, who may then see its address, or by the relays alone. */
 export type Online = 'direct' | 'relay';
 /** Counts up when the services named in the question change: then everybody is asked anew. */
-const SERVICES = 3;
+const SERVICES = 4;
 const answered = () => {
   const a = get<{ services: number; way: Online }>('online');
   return a?.services === SERVICES && (a.way === 'direct' || a.way === 'relay') ? a.way : null;

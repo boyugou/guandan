@@ -42,7 +42,7 @@ Play by your house rules
 · At level 2, the two of hearts is wild. Add it to five fours to make a six-card bomb that beats a straight flush.
 · Decide how far to climb when your team takes first and second, whether to play with tribute, and what it takes to get past the ace. Short on time? Play four or eight rounds.
 
-Local rooms connect devices directly. Web invitations use public test services to connect players and may relay encrypted moves. See the privacy policy for details.
+Local rooms connect devices directly. Online invitations use an encrypted relay hosted on Cloudflare. Choose Relay only or allow a direct connection. See the privacy policy for details.
 
 Free and open source. No account, ads, in-app purchases, virtual currency, or gambling.
 ```
@@ -61,7 +61,7 @@ The first version.
 
 ## URLs
 
-- Support: `https://github.com/boyugou/guandan/issues`
+- Support: `https://boyugou.github.io/guandan/en/support/`
 - Privacy policy: `https://boyugou.github.io/guandan/en/privacy/`
 
 截图用 `npm run pictures -- store --lang en` 拍，放在 `release/store/en/`。类别、分级、价格和隐私问卷不分语言，见 zh.md。

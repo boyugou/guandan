@@ -4,10 +4,10 @@ import type { Words } from './index';
 export const en: Words = {
   '隐私政策': 'Privacy Policy',
   '网上联机': 'Online play',
-  '消息加密后，由 EMQ 和 Mosquitto 的服务器中转，Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接时，同桌也可能看到。': 'EMQ and Mosquitto relay encrypted messages. Cloudflare helps you connect directly. These services see your IP address and connection times. With a direct connection, other players may see it too.',
-  '如果连不上这些服务器，改用 nos.lol 和 nostr.mom 中转。': ' If neither can be reached, nos.lol and nostr.mom are used instead.',
+  '专用中转由 Cloudflare 托管，传输加密消息，能看到 IP 和连接时间。双方同意才尝试直连，尝试时对方就可能看到你的 IP。': 'Cloudflare hosts the relay. It sees your IP, connection times and encrypted traffic. A direct attempt requires both players to agree and may reveal your IP to the other player.',
+  '联系开发者': 'Contact the developer',
   '请只把链接发给信任的人。同桌能看到你的昵称和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。本机会记住你的选择，可以在“个人设置”中更改。': 'Share the link only with people you trust. Players see your nickname and chat. The host saves seats locally. Leave or close the room to disconnect. Your choice is remembered here. Change it in My settings.',
-  '暂不连接': 'Stay offline', '同意并连接': 'Agree and connect', '只用中转': 'Relay only', '不能语音，可能慢一些': 'No voice, may be slower',
+  '暂不连接': 'Stay offline', '允许直连': 'Allow direct', '只用中转': 'Relay only', '不能语音，可能慢一些': 'No voice, may be slower',
   '连接方式': 'Connection', '直接连接': 'Direct', '先询问': 'Ask first', '可以语音，同桌可能看到你的 IP 地址': 'Voice works. Other players may see your IP address', '下次进入房间时生效': 'From the next room on',
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',

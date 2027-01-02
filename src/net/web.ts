@@ -1,4 +1,4 @@
-// A room that a plain web page opens: no server of ours, guests from any network. `WebRoom` is the side of the table
+// A web room hosted on a player’s device, with a dedicated relay for online invitations. `WebRoom` is the side of the table
 // and does what `Lan` asks for, as the app does for the local network. `WebLine` is the side of a guest. docs/online.md
 // tells how it works and who sees what.
 
@@ -320,7 +320,6 @@ export class WebWay {
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
       // on a direct connection the match needs nobody in between
-      hub.wanted = () => !this.line?.pair?.direct?.open;
       return { hub, room };
     })();
   }
