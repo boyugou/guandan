@@ -43,7 +43,7 @@ dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(
 .group .where { margin: 0 calc(-20px * var(--u)); } .settings #side > :is(.fine, .hint, .lost-net) { padding-inline: calc(14px * var(--u)); } .settings .hint { color: var(--soft); }
 .sheet .sides-of { max-width: calc(390px * var(--u)); margin-left: calc(16px * var(--u)); } .settings > header { justify-content: flex-start; } .settings > header h2 { flex: none; margin-right: auto; }
 /* the policy and the licences open in their own row */
-.rows-of > details { padding-block: 0; }
+.rows-of > details { padding-block: 0; font-size: 1em; } .rows-of > details > :not(summary) { font-size: max(14px, 1em); }
 .rows-of > details > summary { display: flex; align-items: center; justify-content: space-between; min-height: max(48px, calc(46px * var(--u))); padding: calc(6px * var(--u)) 0; box-sizing: border-box; list-style: none; font-weight: 500; font-size: 1.05em; line-height: 1.3; color: inherit; } .rows-of > details > summary::-webkit-details-marker { display: none; }
 .rows-of > details > summary::after { content: ''; flex: none; width: .5em; height: .5em; margin-right: .2em; border: solid var(--soft); border-width: 1.8px 1.8px 0 0; rotate: 135deg; transition: rotate .2s; } .rows-of > details[open] > summary::after { rotate: -45deg; }
 .settings #side > .button { width: 100%; margin-top: calc(14px * var(--u)); }
