@@ -13,7 +13,10 @@ export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.
 
 /** Seconds after which the broker takes a silent client for dead; we say something twice as often. */
 const ALIVE = 20;
-const PATIENCE = 15_000;
+/** ms for a broker to be ready: the first time, and at most. On a bad line it takes one of them longer than another. */
+const PATIENCE = [7000, 15_000];
+/** ms in which a broker has to answer when a line may be dead: after a sleep, and when something is not confirmed. */
+const WOKEN = 2500, DOUBT = 5000;
 const LARGEST = 2 ** 17;
 
 const utf8 = new TextEncoder();
@@ -62,6 +65,8 @@ export interface Will { topic: string; body: Bytes }
 
 export class Broker {
   up = false;
+  /** Something may be said already, though nothing was answered yet: that saves two times there and back. */
+  private spoken = false;
   private socket: WebSocket | null = null;
   private over = false;
   private tries = 0;
@@ -74,7 +79,7 @@ export class Broker {
     readonly url: string,
     private readonly topics: () => Iterable<string>,
     private readonly will: Will | null,
-    private readonly hub: Pick<Hub, 'change' | 'hear'>,
+    private readonly hub: Pick<Hub, 'change' | 'hear' | 'up'>,
   ) {
     this.dial();
   }
@@ -90,12 +95,15 @@ export class Broker {
     }
     s.binaryType = 'arraybuffer';
     const cutter = new Cutter();
-    this.late = setTimeout(() => this.again(), PATIENCE);
+    this.late = setTimeout(() => this.again(), this.hub.up ? Math.min(PATIENCE[1], PATIENCE[0] * 1.5 ** this.tries) : PATIENCE[0]);
     s.onopen = () => {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
       const start = [...text('MQTT'), 4, this.will ? 6 : 2, 0, ALIVE, ...text(id)];
       if (this.will) start.push(...text(this.will.topic), this.will.body.length >> 8, this.will.body.length & 255);
       s.send(packet(0x10, start, this.will?.body));
+      this.spoken = true;
+      this.subscribe(this.topics());
+      this.hub.change(this);
     };
     s.onmessage = (e) => {
       if (s !== this.socket || !(e.data instanceof ArrayBuffer)) return;
@@ -113,12 +121,11 @@ export class Broker {
     const kind = head >> 4;
     if (kind === 2) {
       if (body[1] !== 0) return this.again();
-      this.subscribe(this.topics());
     } else if (kind === 9 && !this.up) {
       clearTimeout(this.late);
       this.up = true;
       this.tries = 0;
-      this.hub.change();
+      this.hub.change(this);
     } else if (kind === 3) {
       const size = (body[0] << 8) | body[1];
       // nothing was asked for that comes with a receipt
@@ -135,10 +142,10 @@ export class Broker {
     if (all.length) this.put(packet(0x82, [0, 1, ...all.flatMap((t) => [...text(t), 0])]));
   }
   unsubscribe(topic: string) {
-    if (this.up) this.put(packet(0xa2, [0, 2, ...text(topic)]));
+    if (this.spoken) this.put(packet(0xa2, [0, 2, ...text(topic)]));
   }
   publish(topic: string, body: Uint8Array) {
-    if (this.up) this.put(packet(0x30, text(topic), body));
+    if (this.spoken) this.put(packet(0x30, text(topic), body));
   }
 
   private beat() {
@@ -147,15 +154,16 @@ export class Broker {
     this.put(packet(0xc0, []));
   }
   /** The device was asleep, or is on another network: the line may be dead without having said so. */
-  check() {
+  check(woken = true) {
     if (this.over) return;
     if (!this.up) {
+      if (!woken) return;
       this.tries = 0;
-      return this.dial();
+      return this.again(true);
     }
     const [s, asked] = [this.socket, Date.now()];
     this.put(packet(0xc0, []));
-    setTimeout(() => s === this.socket && this.heard < asked && this.again(true), 2500);
+    setTimeout(() => s === this.socket && this.heard < asked && this.again(true), woken ? WOKEN : DOUBT);
   }
 
   private again(now = false) {
@@ -163,13 +171,14 @@ export class Broker {
     clearTimeout(this.timer);
     const [old, was] = [this.socket, this.up];
     this.socket = null;
-    this.up = false;
+    this.up = this.spoken = false;
     if (old) {
       old.onopen = old.onmessage = old.onclose = old.onerror = null;
       old.close();
     }
-    if (was) this.hub.change();
-    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : Math.min(30_000, 800 * 2 ** this.tries++));
+    if (was) this.hub.change(this);
+    // not all at the same moment: the first one that gets through is enough
+    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
   /** Takes its leave, so that the last will is not read out. */
   close() {
@@ -184,29 +193,39 @@ export class Hub {
   /** Something has come, on a topic that was subscribed to. */
   onhear: (topic: string, body: Bytes, from: Broker) => void = () => {};
   /** A broker has come or gone. */
-  onchange: () => void = () => {};
+  onchange: (which: Broker) => void = () => {};
   private readonly topics: Set<string>;
-  private readonly brokers: Broker[];
+  private brokers: Broker[] = [];
   private readonly wake = () => document.visibilityState === 'visible' && this.brokers.forEach((b) => b.check());
+  private doubted = 0;
+  /** From Wi-Fi to mobile, where a browser tells. */
+  private readonly net = (navigator as { connection?: EventTarget }).connection;
 
   constructor(topics: string[], will: Will | null = null, urls = BROKERS) {
     this.topics = new Set(topics);
     this.brokers = urls.map((url) => new Broker(url, () => this.topics, will, this));
     addEventListener('online', this.wake);
+    this.net?.addEventListener?.('change', this.wake);
     document.addEventListener('visibilitychange', this.wake);
   }
   get up() {
     return this.brokers.filter((b) => b.up).length;
   }
-  change() {
-    this.onchange();
+  /** Something got no answer. It may be the other side, or one's own lines, which may be dead without having said so. */
+  doubt() {
+    if (Date.now() - this.doubted < 2 * DOUBT) return;
+    this.doubted = Date.now();
+    for (const b of this.brokers) b.check(false);
+  }
+  change(which: Broker) {
+    this.onchange(which);
   }
   hear(topic: string, body: Bytes, from: Broker) {
     if (this.topics.has(topic)) this.onhear(topic, body, from);
   }
   subscribe(topic: string) {
     this.topics.add(topic);
-    for (const b of this.brokers) if (b.up) b.subscribe([topic]);
+    for (const b of this.brokers) b.subscribe([topic]);
   }
   unsubscribe(topic: string) {
     this.topics.delete(topic);
@@ -219,6 +238,7 @@ export class Hub {
   }
   close() {
     removeEventListener('online', this.wake);
+    this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
     this.onhear = this.onchange = () => {};
     for (const b of this.brokers) b.close();

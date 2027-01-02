@@ -17,9 +17,12 @@ export interface Link {
   onhint: (moves: Extract<Tell, { at: 'hint' }>['moves'], turn: number) => void;
   onsay: (seat: number, what: number) => void;
   onwrite: (seat: number, text: string) => void;
+  onnudge: (seat: number) => void;
   onno: (why: 'turn' | 'move' | 'slow') => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
+  /** What was said last has no answer yet. */
+  slow?: Signal<boolean>;
   close(): void;
 }
 
@@ -39,6 +42,7 @@ function hearer(link: Link) {
     } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
+    else if (t.at === 'nudge') link.onnudge(t.seat);
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
@@ -54,7 +58,7 @@ const ASK = 8000;
 /** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
 const BEAT = 5000;
 
-const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onwrite() {}, onno() {} });
+const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onwrite() {}, onnudge() {}, onno() {} });
 
 export function near(table: Table, me: Me): Link {
   const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask({ do: 'hello', v: 1, ...me }), close() {} };
@@ -73,6 +77,8 @@ export function far(where: string | WebWay, me: Me): Link {
   let tries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let heard = Date.now();
+  /** Scenes in a row that could not be read. */
+  let odd = 0;
   const link: Link = {
     ...blank(),
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
@@ -91,7 +97,7 @@ export function far(where: string | WebWay, me: Me): Link {
       socket?.close();
       if (!local) where.close();
     },
-    ...(!local && { trouble: where.trouble }),
+    ...(!local && { trouble: where.trouble, slow: where.slow }),
   };
   const hear = hearer(link);
   function dial() {
@@ -111,9 +117,11 @@ export function far(where: string | WebWay, me: Me): Link {
     s.onmessage = (e: { data: string }) => {
       heard = Date.now();
       const t = s === socket && !over && parseTell(e.data);
-      if (t) hear(t);
-      // a table whose scenes make no sense here: nothing would ever be seen of it
-      else if (s === socket && !over && !link.scene.value && /^\{"at":"scene"/.test(e.data)) hear({ at: 'no', why: 'version' });
+      if (t) {
+        if (t.at === 'scene') odd = 0;
+        hear(t);
+        // A table whose scenes make no sense here, perhaps since its page was loaded anew: nothing more would be seen of it.
+      } else if (s === socket && !over && /^\{"at":"scene"/.test(e.data) && (link.state.value !== 'open' || ++odd > 2)) hear({ at: 'no', why: 'version' });
     };
     s.onclose = () => {
       clearTimeout(late);

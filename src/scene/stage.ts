@@ -19,6 +19,7 @@ import { leaves } from './light';
 import { Minds } from './minds';
 import { press } from './pack';
 import { HOP, Path } from './path';
+import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
@@ -102,9 +103,6 @@ const LOOKING = 1 / 30;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
 
-/** A phone: its picture is some 2100 pixels wide, and its memory is short. */
-const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
-
 /** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
 const PRIZE = { high: 0.21, lean: 0.85 };
 /** The system has taken the graphics chip away. */
@@ -180,7 +178,8 @@ export class Stage {
     this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
     press(this.renderer);
     this.canvas.className = 'world';
-    this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
+    // a phone: its picture is some 2100 pixels wide, and its memory is short
+    this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
@@ -255,7 +254,7 @@ export class Stage {
     for (const e of this.eggs) e.end(null);
   }
   /** How wide the picture with the faces may be. */
-  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
+  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, PHONE ? 2880 : 3840);
   close() {
     cancelAnimationFrame(this.asked);
     clearTimeout(this.sleep);
@@ -928,6 +927,21 @@ export class Stage {
     // On phones all four plays must share the strip between the controls.
     return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1;
   }
+  /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
+  private fist(cards: Card[], seconds: number, strong: boolean) {
+    const at = cards.map((c) => this.base.worldToLocal(c.now.at.clone()));
+    const mean = (of: (v: THREE.Vector3) => number) => at.reduce((sum, v) => sum + of(v), 0) / at.length;
+    const size = cards[0].now.size;
+    const [x, y, z] = [mean((v) => v.x), mean((v) => v.y), Math.max(...at.map((v) => v.z))];
+    const step = Math.min(strong ? 0.6 : 0.95, 4.2 / cards.length);
+    cards.forEach((c, i) => {
+      const n = i - (cards.length - 1) / 2;
+      const p = pose(x * 0.94 + n * step * size, y + (strong ? -0.5 : 0.3) * size, z + (1.2 + i * 0.07) * size, turn(Z, -n * 0.045).multiply(turn(X, strong ? -0.3 : -0.2)), size);
+      p.at.applyMatrix4(this.base.matrixWorld);
+      p.turn.premultiply(this.base.quaternion);
+      c.flight!.by = { at: p, seconds, t: 0 };
+    });
+  }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
@@ -1087,12 +1101,13 @@ export class Stage {
       const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
       if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
+      const own: Card[] = [];
       const cards = order.map((t, n) => {
         const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
         let c: Card | undefined;
         if (!at) {
           const o = this.orphans.findIndex((x) => x.cell === cell);
-          if (o >= 0) c = this.orphans.splice(o, 1)[0];
+          if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
         c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (n % 5)) : this.held(0, -12, -26, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
@@ -1101,6 +1116,7 @@ export class Stage {
         c.fly(this.laid(at, order.length, n, i * 13), { seconds: way.seconds, wait: way.waits[n], arc: way.arc, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, n) : undefined });
         return c;
       });
+      if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
       this.spots.set(at, { i, cards });
       if (!fresh) {
         this.minds.watch(cards[cards.length >> 1], way.last);

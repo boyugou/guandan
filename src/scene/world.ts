@@ -8,6 +8,7 @@ import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
 import { enliven, type Life } from './life';
 import { pack } from './pack';
+import { sized } from './sized';
 import { leaves, painted, shaded, sunFrom, white } from './light';
 
 const files = import.meta.glob<string>('../assets/world/*.{glb,hdr}', { eager: true, query: '?url', import: 'default' });
@@ -30,7 +31,7 @@ export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
   const l = new GLTFLoader();
   l.setMeshoptDecoder(MeshoptDecoder);
-  const model = await l.loadAsync(file(name), (e) => (arriving('place')(e), e.total > 0 && tell?.(e.loaded / e.total)));
+  const model = await sized(name, file(name), (url) => l.loadAsync(url, (e) => (arriving('place')(e), e.total > 0 && tell?.(e.loaded / e.total))));
   arrive('place');
   model.scene.updateMatrixWorld();
   model.scene.traverse((o) => (o as THREE.Mesh).isMesh && unpacked(o as THREE.Mesh));
@@ -165,7 +166,7 @@ function compares(renderer: THREE.WebGLRenderer): boolean {
 }
 
 /** Places where the wind does no more than play: they need no more pictures than leaves do. */
-const QUIET = /^(yard|lake)$/;
+const QUIET = /^(yard|lamp|feast|lake)$/;
 
 export class World {
   readonly group = new THREE.Group();

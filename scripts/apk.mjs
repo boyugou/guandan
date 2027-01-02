@@ -59,7 +59,7 @@ rmSync(work(), { recursive: true, force: true });
 for (const d of ['assets/web', 'classes', 'dex', 'java', 'res/mipmap-xxxhdpi']) mkdirSync(work(d), { recursive: true });
 for (const name of readdirSync(dist)) {
   if (name === 'assets' || /\.(png|svg|webmanifest)$/.test(name)) {
-    cpSync(join(dist, name), work('assets/web', name), { recursive: true, filter: (f) => !f.endsWith('.map') });
+    cpSync(join(dist, name), work('assets/web', name), { recursive: true, filter: (f) => !f.endsWith('.map') && !/-phone-[\w-]{8}\.\w+$/.test(f) });
   }
 }
 for (const name of ['LICENSE', 'NOTICE', 'licenses', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.en.md', 'PRIVACY.md', 'PRIVACY.en.md']) {

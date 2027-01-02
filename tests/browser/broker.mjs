@@ -25,30 +25,81 @@ const wrap = (head, body) => {
   return Buffer.concat([Buffer.from([head, ...size]), body]);
 };
 
+/**
+ * The network of one person, as their lines to the brokers feel it. They are TCP: nothing gets lost, but what was lost
+ * on the way comes later, after longer and longer waits, and everything behind it waits too.
+ */
+export class Weather {
+  /** There and back, in ms; how much of 100 packets gets lost; no network at all. */
+  constructor(delay = 0, loss = 0) {
+    Object.assign(this, { delay, loss, out: false });
+  }
+  /** Until `size` bytes have arrived over there. */
+  async carry(size = 1) {
+    for (let n = Math.ceil(size / 1300); n; n--) {
+      for (let wait = this.delay + 200; this.out || Math.random() * 100 < this.loss; wait *= 2) await pause(wait);
+    }
+    await pause(this.delay / 2);
+  }
+}
+/** Pages put their name behind the address. */
+const nameIn = (req) => decodeURIComponent(req.url.slice(2));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** One after the other, in order, at the speed of the weather. */
+const stream = (weather, gone, put) => {
+  if (!weather) return put;
+  let last = Promise.resolve();
+  return (x) => {
+    const here = weather.carry(x.length);
+    last = Promise.all([last, here]).then(() => gone() || put(x));
+  };
+};
+
 export class Broker {
   on = true;
+  /** It takes every connection, and then says nothing: 'mute' from the first word on, 'deaf' only to what is published. */
+  silent = '';
   /** Whose lines are cut: of pages that have put their name behind the address. */
   away = new Set();
   /** Everything that was published: [topic, body]. */
   log = [];
   clients = new Set();
   async start() {
-    this.server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-    this.server.on('connection', (s, q) => this.enter(s, decodeURIComponent(q.url.slice(2))));
+    this.server = new WebSocketServer({
+      port: 0,
+      host: '127.0.0.1',
+      // TCP, TLS and the upgrade: three times there and back
+      verifyClient: async ({ req }, ok) => {
+        const w = this.weather(req);
+        for (let i = 0; w && i < 6; i++) await w.carry();
+        ok(true);
+      },
+    });
+    this.server.on('connection', (s, req) => this.enter(s, req));
     await new Promise((ok) => this.server.once('listening', ok));
     this.url = `ws://127.0.0.1:${this.server.address().port}/`;
     return this;
   }
-  enter(s, who) {
+  /** By the name of whoever has one: how their network is. */
+  weathers = {};
+  weather(req) {
+    return this.weathers[nameIn(req)];
+  }
+  enter(s, req) {
+    const who = nameIn(req);
     if (!this.on || this.away.has(who)) return s.terminate();
-    const c = { s, who, topics: new Set(), will: null };
+    const weather = this.weather(req);
+    // `lost`: the network that it was made on is not there any more, and nobody is told
+    const c = { s, who, weather, topics: new Set(), will: null, lost: false };
+    c.send = stream(weather, () => c.lost || s.readyState !== 1, (x) => s.send(x));
     this.clients.add(c);
     s.on('error', () => {});
     s.on('close', () => {
       this.clients.delete(c);
       if (c.will) this.publish(...c.will);
     });
-    s.on('message', (data) => {
+    s.on('message', stream(weather, () => c.lost, (data) => {
+      if (this.silent === 'mute') return;
       for (const [head, b] of cut(data)) {
         const text = (at) => b.subarray(at + 2, at + 2 + b.readUInt16BE(at)).toString();
         const kind = head >> 4;
@@ -59,23 +110,24 @@ export class Broker {
             at += 2 + b.readUInt16BE(at);
             c.will = [topic, b.subarray(at + 2, at + 2 + b.readUInt16BE(at))];
           }
-          s.send(Buffer.from([0x20, 2, 0, 0]));
+          c.send(Buffer.from([0x20, 2, 0, 0]));
         } else if (kind === 8) {
           let n = 0;
           for (let at = 2; at < b.length; at += 3 + b.readUInt16BE(at), n++) c.topics.add(text(at));
-          s.send(wrap(0x90, Buffer.from([b[0], b[1], ...Array(n).fill(0)])));
+          c.send(wrap(0x90, Buffer.from([b[0], b[1], ...Array(n).fill(0)])));
         } else if (kind === 10) c.topics.delete(text(2));
         else if (kind === 3) this.publish(text(0), b.subarray(2 + b.readUInt16BE(0)));
-        else if (kind === 12) s.send(Buffer.from([0xd0, 0]));
+        else if (kind === 12) c.send(Buffer.from([0xd0, 0]));
         else if (kind === 14) c.will = null;
       }
-    });
+    }));
   }
   publish(topic, body) {
+    if (this.silent) return;
     this.log.push([topic, Buffer.from(body)]);
     const t = Buffer.from(topic);
     const out = wrap(0x30, Buffer.concat([Buffer.from([t.length >> 8, t.length & 255]), t, body]));
-    for (const c of this.clients) if (c.topics.has(topic) && c.s.readyState === 1) c.s.send(out);
+    for (const c of this.clients) if (c.topics.has(topic) && c.s.readyState === 1) c.send(out);
   }
   /** The network of one of them is gone, or there again. */
   cut(who, gone) {
@@ -116,6 +168,7 @@ export const detour = ({ urls, direct = true }) => `(${(urls, direct) => {
       // nothing leaves this computer in a test
       super({ ...o, ...(urls && { iceServers: [] }), ...(!direct && { iceTransportPolicy: 'relay' }) });
       window.calls.push(this);
+      window.calling?.();
     }
     // Two pages of Playwright's WebKit do not find each other by the .local names that it gives out, as two Safaris do.
     addIceCandidate(c) {

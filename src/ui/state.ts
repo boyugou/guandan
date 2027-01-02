@@ -44,6 +44,8 @@ export interface Prefs extends Habits {
   counter: boolean;
   /** Passes by itself where nothing can be played. */
   skip: boolean;
+  /** Calls a second time when it is one's turn and nothing happens. */
+  recall: boolean;
   big: boolean;
   /** What one plays with lies under the left thumb. */
   lefty: boolean;
@@ -77,7 +79,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -93,7 +95,6 @@ effect(() => {
   four.value = prefs.value.four;
   document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
-  document.title = t('掼蛋');
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));
   // what is installed has the name and the words of the language it was installed in
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', lang.value === 'zh' ? './manifest.webmanifest' : `./manifest.${lang.value}.webmanifest`);
@@ -181,7 +182,23 @@ const hash = signal(location.hash);
 addEventListener('hashchange', () => (hash.value = location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
+/** The way to that room. It is looked for as soon as the invitation is read: on a slow network that is half of the time it takes to get in. */
+let ahead: WebWay | null = null;
+export function warm() {
+  const mark = webRoom();
+  if (ahead?.mark === mark) return;
+  cool();
+  if (!mark) return;
+  const way = (ahead = new WebWay(mark));
+  // nobody has come in: no need to keep the lines
+  setTimeout(() => ahead === way && cool(), 180_000);
+}
+function cool() {
+  ahead?.close();
+  ahead = null;
+}
 export const decline = () => {
+  cool();
   history.replaceState(null, '', location.pathname + location.search);
   hash.value = '';
 };
@@ -329,8 +346,10 @@ export function join() {
   if (mark) {
     const who = { ...me(), name: prefs.value.name || GUEST };
     tab.set(mark);
-    const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    const way = new WebWay(mark, named);
+    warm();
+    const way = ahead!;
+    ahead = null;
+    way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }

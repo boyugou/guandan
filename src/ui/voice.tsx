@@ -62,6 +62,11 @@ const NEWS: Record<Trouble, () => string> = {
   app: () => t('应用里还开不了话筒，只能听朋友说。'),
   soon: () => t('正在和朋友直接连线，一通话筒就自己打开。'),
   never: () => t('没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。'),
+  taken: () => t('话筒被电话或别的程序占着，它一放开就接着用。'),
+  gone: () => t('话筒断开了，已经关上。再点一下重新打开。'),
+  still: () => t('话筒开着，但没有声音进来。看看它是不是被关了静音。'),
+  touch: () => t('朋友在说话。点一下屏幕就能听到。'),
+  cut: () => t('和朋友的连线断了，暂时听不到说话，正在重新连。'),
   far: () => t('还没和朋友直接连上，话传不过去。牌照常打。'),
 };
 /** Talking on and off. Not there while nobody is there to talk to. */
@@ -84,8 +89,8 @@ export function MicButton() {
   const why = v.trouble.value;
   const news = why ? NEWS[why]() : rooms.value;
   return (
-    <span class={`mic ${mic} ${v.lost.value ? 'lost' : v.speaking.value.has(-1) ? 'loud' : ''}`}>
-      <IconButton name={on || mic === 'waiting' ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : mic === 'waiting' ? t('正在连线，再点一下就不开了') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />
+    <span class={`mic ${mic} ${v.lost.value || v.held.value ? 'lost' : v.speaking.value.has(-1) ? 'loud' : ''}`}>
+      <IconButton name={(on && !v.held.value) || mic === 'waiting' ? 'mic' : 'micOff'} on={on} label={on ? t('关话筒') : mic === 'waiting' ? t('正在连线，再点一下就不开了') : t('开话筒，和朋友说话')} onClick={() => void v.toggle()} />
       {news && <span class="news" role="alert">{news}</span>}
     </span>
   );

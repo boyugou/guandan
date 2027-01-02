@@ -33,6 +33,8 @@ interface Person {
   /** People with the same number sit in the same room, and one of them has the device that is heard there. */
   place: number;
   loud: boolean;
+  /** The page is not to be seen. */
+  away: boolean;
   /** When they spoke lately. */
   said: number[];
 }
@@ -63,6 +65,8 @@ export interface Pace {
   /** Until the next round begins by itself where there is a clock. */
   round: number;
 }
+/** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
+export const NUDGE = { after: 15_000, pause: 20_000, most: 2 };
 export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000 };
 
 const SEATS: Seat[] = [0, 1, 2, 3];
@@ -96,6 +100,9 @@ export class Table {
   private turn = 0;
   private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
   private clockAt: number | null = null;
+  /** Since when somebody is waited for, and the knocks for them in this turn. */
+  private since = 0;
+  private knocks: number[] = [];
   private epoch = 0;
   /** The epoch in which a robot is at work. */
   private busy = -1;
@@ -159,15 +166,21 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, said: [] };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, said: [] };
       this.sat.delete(key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
     }
     // the same person on another tab or device: the old one is shown out
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
+    // whoever has just come back is given their time; who was never seen to go is not, for the others count on
+    if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
+      this.since = Date.now();
+      this.knocks = [];
+    }
     p.port = port;
     p.missed = false;
+    p.away = false;
     p.name = cleanName(name) || GUEST;
     Object.assign(p, { face, look });
     this.room();
@@ -225,6 +238,7 @@ export class Table {
         const was = p.auto;
         p.slept = 0;
         p.auto = false;
+        p.away = false;
         if (this.play(seat, ask.move)) return;
         p.port?.({ at: 'no', why: 'move' });
         if (was) this.go();
@@ -264,6 +278,13 @@ export class Table {
         p.loud = false;
         return this.tell();
       }
+      // both change nothing in the play: no robot, no clock
+      case 'away':
+        if (p.away === ask.on) return;
+        p.away = ask.on;
+        return this.tell();
+      case 'nudge':
+        return this.nudge(seat);
       case 'loud':
         for (const q of this.mates(p)) q.loud = false;
         p.loud = true;
@@ -275,6 +296,17 @@ export class Table {
         this.tell();
         return this.stir(seat);
     }
+  }
+
+  private nudge(from: Seat) {
+    if (!this.game || this.over()) return;
+    const { current } = this.game.look(0);
+    const p = this.chairs[current].person;
+    const now = Date.now();
+    if (current === from || !p?.port || p.auto || now - this.since < NUDGE.after) return;
+    if (this.knocks.length >= NUDGE.most || now - (this.knocks.at(-1) ?? -Infinity) < NUDGE.pause) return;
+    this.knocks.push(now);
+    for (const q of this.people.values()) q.port?.({ at: 'nudge', seat: from });
   }
 
   private mates(p: Person) {
@@ -395,6 +427,8 @@ export class Table {
 
   private changed() {
     this.turn++;
+    this.since = Date.now();
+    this.knocks = [];
     this.ready.clear();
     this.clockAt = null;
     this.room();
@@ -412,7 +446,10 @@ export class Table {
   /** Sets what comes next: a robot's move, the end of somebody's time, the next round. */
   private go() {
     // A timer that is long overdue has slept with the device: nobody's time was running.
-    if (this.due && Date.now() - this.due.at > 2000) this.clockAt = null;
+    if (this.due && Date.now() - this.due.at > 2000) {
+      this.clockAt = null;
+      this.since = Date.now();
+    }
     if (this.due) clearTimeout(this.due.timer);
     this.due = null;
     const epoch = ++this.epoch;
@@ -506,7 +543,7 @@ export class Table {
     // two whom one could not tell apart get a number
     const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face, person }, i): Sitter => {
-      if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud };
+      if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     }) as Scene['seats'];
   }
@@ -570,7 +607,7 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, said: [] };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

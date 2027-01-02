@@ -81,8 +81,8 @@ const mb = (file) => `${relative(root, file)}  ${(statSync(file).size / 1024 / 1
 
 for (const d of [work, join(build, 'web')]) rmSync(d, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
-// After npm run site, dist also contains the entire game again as a standalone download.
-const surplus = (f) => f === '掼蛋.html' || f === 'sw.js' || f.endsWith('.map');
+// After npm run site, dist also contains the entire game again as a standalone download. An app has the large pictures only.
+const surplus = (f) => f === '掼蛋.html' || f === 'sw.js' || f.endsWith('.map') || /-phone-[\w-]{8}\.\w+$/.test(f);
 cpSync(web, join(build, 'web'), { recursive: true, filter: (f) => !surplus(relative(web, f)) });
 writeFileSync(join(build, 'settings.xcconfig'), [`MARKETING_VERSION = ${version}`, `CURRENT_PROJECT_VERSION = ${number}`, ...(team ? [`DEVELOPMENT_TEAM = ${team}`] : []), ''].join('\n'));
 

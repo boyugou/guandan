@@ -43,6 +43,68 @@ test('the link is the hash of a key, and only its owner can answer for it', asyn
   expect((await seal(hostA.out, 'a', [1])).length).toBe((await seal(hostA.out, 'a', Array(27).fill(53))).length);
 });
 
+test('a long message is made smaller for whoever can read that, and nothing can blow it up', async () => {
+  const key = (await roomOf(new Uint8Array(16))).key;
+  const table = { log: Array.from({ length: 60 }, (_, i) => ({ p: i % 4, m: { kind: 1, key: i % 15, cards: [i] } })), name: '小丁' };
+  const [long, small] = [await seal(key, 'x', table), await seal(key, 'x', table, true)];
+  expect(small.length).toBeLessThan(long.length / 2);
+  expect((small.length - 28) % 512).toBe(0);
+  for (const b of [long, small]) expect(await unseal(key, 'x', b)).toEqual(table);
+  expect(await unseal(key, 'x', await seal(key, 'x', 'a'.repeat(3e6), true))).toBeNull();
+});
+
+test('one that is missing is sent again as soon as a later one has come', async () => {
+  const [h, g] = [await newKeys(), await newKeys()];
+  const mark = await markOf(h.open);
+  const [hk, gk] = [await between(h, g.open, mark, false), await between(g, h.open, mark, true)];
+  const got: string[] = [];
+  let lose = 0;
+  // 20 ms each way
+  const a: Pair = new Pair('x', hk, (f) => lose-- > 0 || setTimeout(() => void b.hear(f), 20), false, true);
+  const b: Pair = new Pair('x', gk, (f) => setTimeout(() => void a.hear(f), 20), true, true);
+  b.ontext = (t) => got.push(t);
+  try {
+    for (const t of ['1', '2', '3']) a.send('t', t), await new Promise((r) => setTimeout(r, 250));
+    lose = 1;
+    a.send('t', '4');
+    await new Promise((r) => setTimeout(r, 120));
+    const began = Date.now();
+    a.send('t', '5');
+    await vi.waitFor(() => expect(got).toEqual(['1', '2', '3', '4', '5']), { interval: 10 });
+    expect(Date.now() - began).toBeLessThan(300);
+  } finally {
+    a.end();
+    b.end();
+  }
+});
+
+test('a line on which answers take long is not given up because the table asks for a quick one', async () => {
+  const [h, g] = [await newKeys(), await newKeys()];
+  const mark = await markOf(h.open);
+  const [hk, gk] = [await between(h, g.open, mark, false), await between(g, h.open, mark, true)];
+  let cut = false;
+  // 400 ms each way
+  const a: Pair = new Pair('x', hk, (f) => setTimeout(() => cut || void b.hear(f), 400), false);
+  const b: Pair = new Pair('x', gk, (f) => setTimeout(() => cut || void a.hear(f), 400), true);
+  const over = vi.fn();
+  b.onover = over;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    b.send('t', '1');
+    await pause(1200);
+    b.check(500);
+    await pause(1300);
+    expect(over).not.toHaveBeenCalled();
+    // who is really gone is still found out soon
+    cut = true;
+    b.check(500);
+    await vi.waitFor(() => expect(over).toHaveBeenCalledTimes(1), 9000);
+  } finally {
+    a.end();
+    b.end();
+  }
+}, 15_000);
+
 test('everything arrives once and in order over a line that loses, doubles and mixes up', async () => {
   const [h, g] = [await newKeys(), await newKeys()];
   const mark = await markOf(h.open);
@@ -69,6 +131,9 @@ test('everything arrives once and in order over a line that loses, doubles and m
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(retries).toHaveLength(messages.length);
+    // that something was missing it has said already
+    expect(receipts.length).toBeGreaterThan(0);
+    receipts.length = 0;
     for (const f of retries) await b.hear(f);
     expect(got).toEqual(messages);
     await vi.advanceTimersByTimeAsync(250);

@@ -6,6 +6,7 @@ import type { Lang } from '../lang';
 import { CELL, COLS, ROWS } from './card';
 import { four } from '../suits';
 import { pack } from './pack';
+import { sized } from './sized';
 
 const files = import.meta.glob<string>('../assets/world/*.webp', { eager: true, query: '?url', import: 'default' });
 export const picture = (name: string) => files[`../assets/world/${name}.webp`];
@@ -130,9 +131,12 @@ export async function faces(renderer: THREE.WebGLRenderer, size: number, lang: L
   const url = picture('faces');
   let image: HTMLCanvasElement | HTMLImageElement;
   if (url) {
-    image = new Image();
-    image.src = url;
-    await image.decode();
+    image = await sized('faces.webp', url, async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    });
     arrive('faces');
   } else {
     await Promise.all([document.fonts.load('78px "GD Index"', 'Q'), document.fonts.load('62px "GD Display"', '掼')]);
