@@ -66,12 +66,15 @@
  */
 .six .about { background: #1d1a17; } .six.ours .about { background: #c8321f; }
 .six.at2 .about { max-width: min(calc(150px * var(--u)), calc(var(--row) - 6px * var(--u))); } .six.at2 .about:has(.pass) { min-width: 0; }
-.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 0; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
+.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 12%; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
 .six.at2 .wind { background: var(--ivory); }
 .six.at2 .shout { right: auto; left: 50%; top: 100%; }
 .six.at2 .bubble { right: auto; left: 50%; top: calc(100% + 18px * var(--u)); translate: -50%; }
 
 .absent .egg { opacity: .3; }
+/* below the names of those at the top */ .plain .table:has(.six) .counter { top: calc(68px * var(--u) + var(--top)); }
+.six.at1 .rest, .six.at3 .rest { top: 36%; }
+/* five or six cards in a row: whom one goes to stands below whom it is from */ .tribute.many figcaption { flex-wrap: wrap; line-height: 1.15; } .tribute.many figcaption span:first-child { width: 100%; text-align: center; }
 
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
@@ -139,6 +142,8 @@
 .begins { position: absolute; z-index: 5; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; animation: begins 2.2s .15s both; } .begins b { font: 400 calc(74px * var(--u) + var(--x) * .06)/1.1 var(--display); } .begins span { font: 400 calc(21px * var(--u))/1.3 var(--display); opacity: .85; } .begins.ace b { color: var(--yolk); font-size: calc(96px * var(--u) + var(--x) * .08); }
 @keyframes begins { from { opacity: 0; transform: scale(1.5); animation-timing-function: cubic-bezier(.2, 1, .3, 1); } 16%, 78% { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94); } }
 .tribute { position: absolute; z-index: 9; inset: 0; pointer-events: none; }
+/* its cards lie where the counter is, which has nothing to count yet */
+.plain:has(.tribute:not(.anti)) .counter { visibility: hidden; }
 .tribute figure { position: absolute; translate: -50% -50%; margin: 0; display: grid; justify-items: center; gap: calc(5px * var(--u)); }
 .tribute figure { grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); } .tribute figure > div { position: relative; transition: none; animation: paid .62s var(--after) both; } .tribute .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 5px 14px #2a070359; }
 @keyframes paid { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-16deg) scale(.4); animation-timing-function: cubic-bezier(.3, .2, .3, 1); } 18% { opacity: 1; } 64% { transform: translateY(-9%) scale(1.14); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } to { transform: none; } }
