@@ -1,7 +1,7 @@
 // Keeps the web edition for times without a connection, and tells when there is a new version of it. Importing this is
 // enough. The apps and the single file have everything with them, and guests on the local network come over plain http.
-import { signal, type Signal } from '@preact/signals';
-import { lang } from './lang';
+import { effect, signal, type Signal } from '@preact/signals';
+import { jokers, lang } from './lang';
 import { SMALLER } from './scene/sized';
 import { live } from './ui/live';
 
@@ -36,6 +36,7 @@ async function keep() {
   reg.addEventListener('updatefound', look);
   look();
   void here.ready.then(({ active }) => active?.postMessage({ size: SMALLER ? 'phone' : 'large' }));
+  void here.ready.then(({ active }) => effect(() => active?.postMessage({ spoken: [lang.value, jokers.value] })));
   // What the first match did without comes when it is quiet.
   void here.ready.then(({ active }) => setTimeout(() => active?.postMessage({ rest: lang.peek() }), 20_000));
   // An installed game can stay open for days.

@@ -8,7 +8,7 @@ import { fullName } from './words';
 /** How far a round has been told. */
 export interface Told { round: number; plays: number; turn: number }
 /** What is new at the table since `before`; nothing of what was there when one came. Also how far that is. */
-export function spoken(before: Told | null, { look, seats, turn }: Scene): { now: Told; words: string[] } {
+export function spoken(before: Told | null, { look, seats, turn, me }: Scene): { now: Told; words: string[] } {
   if (!look) return { now: { round: 0, plays: 0, turn }, words: [] };
   const gone = look.gone ?? 0;
   const plays = gone + look.log.length;
@@ -18,13 +18,13 @@ export function spoken(before: Told | null, { look, seats, turn }: Scene): { now
   const words = look.log.slice(Math.max(0, from - gone)).flatMap(({ p, m }, i, all) => {
     const who = seats[p];
     // what one has played oneself one knows, unless a robot did it
-    if (p === look.me && !(who.kind === 'person' && who.auto)) return [];
+    if (p === me && !(who.kind === 'person' && who.auto)) return [];
     const left = look.left[p];
     // how many are left now says nothing about an earlier play
     const last = !all.slice(i + 1).some((x) => x.p === p);
-    return [t('{name}：{what}', { name: who.name, what: fullName(m, look.level) }) + (p !== look.me && m.kind !== Kind.Pass && last && left ? t('，') + t('剩 {n} 张', { n: left }) : '')];
+    return [t('{name}：{what}', { name: who.name, what: fullName(m, look.level) }) + (p !== me && m.kind !== Kind.Pass && last && left ? t('，') + t('剩 {n} 张', { n: left }) : '')];
   });
-  if (look.phase === Phase.Play && look.current === look.me && (turn !== before.turn || before.round !== look.round)) words.push(t('轮到你出牌了'));
+  if (look.phase === Phase.Play && look.current === me && (turn !== before.turn || before.round !== look.round)) words.push(t('轮到你出牌了'));
   return { now, words };
 }
 

@@ -198,5 +198,7 @@ test('who is waited for', async () => {
   const over = { ...a.scene, ready: [turn.scene.me!], look: { ...a.scene.look!, phase: Phase.RoundOver } } as Scene;
   expect(waitsFor(over)).toBe('ready');
   expect(waitsFor({ ...over, ready: [] })).toBeNull();
+  // whoever looks on sees the table from this seat, and it is not theirs
+  expect([turn.scene, over].map((s) => waitsFor({ ...s, me: null, watch: true }))).toEqual([null, null]);
   expect([0, 15, 30, 60].map(patience)).toEqual([20, 0, 12, 20]);
 });

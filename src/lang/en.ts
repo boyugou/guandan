@@ -12,7 +12,7 @@ export const en: Words = {
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',
   '{suit}{rank}': '{rank} of {suit}',
-  '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': 'W',
+  '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': '★',
   '不出': 'Pass', '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full House', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '炸弹': 'Bomb',
   '同花顺': 'Straight Flush', '四大天王': 'Joker Bomb', '还贡': 'Give back',
   '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb', '十一张炸': '11-Card Bomb', '十二张炸': '12-Card Bomb', '十三张炸': '13-Card Bomb', '十四张炸': '14-Card Bomb', '十五张炸': '15-Card Bomb', '六大天王': 'Six Jokers',
@@ -196,7 +196,7 @@ export const en: Words = {
   // ---- settings ----
   '更换座位、机器人和规则': 'Change seats, robots or rules', '返回人机对战': 'Back to playing the robots', '返回好友对战': 'Back to playing with friends', '结束牌局，返回人机对战': 'End the match, back to playing the robots', '结束牌局，返回好友对战': 'End the match, back to playing with friends',
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '保存并离开': 'Save and leave',
-  '场景': 'Scene', '车上': 'Train', '围炉': 'Snowy evening', '夜市': 'Night market',
+  '场景': 'Scene', '车上': 'Train', '围炉': 'Snowy evening', '夜市': 'Night market', '书桌': 'Desk',
   '正在加载场景': 'Loading the scene', '场景“{name}”还没有下载。请连接网络后再选。': 'The scene “{name}” isn’t downloaded yet. Connect to the internet and choose it again.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '出牌语音': 'Spoken plays', '只报剩余张数': 'Cards left', '报每手牌': 'Every play', '环境音': 'Ambience', '背景音乐': 'Music',

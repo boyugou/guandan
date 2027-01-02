@@ -83,7 +83,8 @@ const NEWS: Record<Trouble, () => string> = {
 export function MicButton() {
   const v = voice.value;
   const scene = session.value?.link.scene.value;
-  if (!scene || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
+  // the table hears nobody who has no seat
+  if (!scene || scene.me === null || scene.seats.filter((s) => s.kind === 'person').length < 2) return null;
   if (silent.value || !v) {
     // without voices there is only something to say to people who sit together
     if (!silent.value && !rooms.value) return null;

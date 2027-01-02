@@ -46,7 +46,9 @@ export function written(r: Book, scene: Scene, now: number, played: string): Boo
   if (!look || !result || look.phase < Phase.RoundOver || played !== roundOf(scene)) return r;
   const self = scene.seats[look.me];
   const last = [look.round, look.me, ...result.order, ...result.before, ...result.after, look.log.length, ...look.log.slice(-3).flatMap((x) => x.m.cards)].join();
-  if (last === r.last) return r;
+  // whoever changes seats while the result is shown has played it where they sat then
+  const but = (x: string) => x.split(',').filter((_, i) => i !== 1).join();
+  if (but(last) === but(r.last)) return r;
   // a round that a robot brought to its end for somebody is not theirs
   if (self.kind === 'person' && self.auto) return { ...r, last };
   const us = team(look.me);

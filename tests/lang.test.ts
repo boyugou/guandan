@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseAst } from 'vite';
-import { each, find, lang, LANGS, t, wanted, type Lang, type Word } from '../src/lang';
+import { each, find, lang, LANGS, learn, t, wanted, type Lang, type Word } from '../src/lang';
 
 const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
@@ -46,6 +46,7 @@ for (const file of readdirSync(src, { recursive: true }).map(String).filter((f) 
 }
 
 const others = (Object.keys(LANGS) as Lang[]).filter((l) => l !== 'zh');
+await Promise.all(others.map(learn));
 const forms = (w: Word) => (typeof w === 'string' ? [w] : Object.values(w));
 const holes = (s: string) => [...new Set(s.match(/\{\w+\}/g))].sort().join();
 

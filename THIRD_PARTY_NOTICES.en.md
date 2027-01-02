@@ -51,8 +51,11 @@ Guandan is released under Apache-2.0. The parts below come from others, each und
 ## Recordings from Freesound
 
 - Source: <https://freesound.org>, with numbers and authors one by one in [art/sounds.py](art/sounds.py) and [art/air.py](art/air.py)
-- Licence: CC0 1.0 (public domain)
+- Licence: all 36 are CC0 1.0 (public domain); the licence of each was read on its own page on 2027-01-02, and [art/freesound.py](art/freesound.py) does it again
 - What is used: the sounds of cards, wood, tea cups, sunflower seeds and eggshells and the ambience of the courtyard (`src/assets/sounds.m4a`, `src/assets/courtyard.m4a`), and of the other places (`src/assets/air/`), cut and mixed
+- The rain at the window of the desk (`src/assets/air/desk.m4a`) uses two of them:
+  - timothyd4y, Light Rain Recorded from Inside a Shut Window 2: <https://freesound.org/people/timothyd4y/sounds/473555/>
+  - silencyo, Silencyo_CC_Rain on Window_Reverberant room_Large Perspective.aif: <https://freesound.org/people/silencyo/sounds/81818/>
 
 ## ZCOOL QingKe HuangYou
 
