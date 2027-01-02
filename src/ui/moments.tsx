@@ -114,11 +114,12 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const lines = told || sum ? [
     sum,
     told?.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
-    told?.ahead && t('级数从未落后'),
+    // who has won how many may need two lines, and this one says least
+    told?.ahead && !sum && t('级数从未落后'),
     told?.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {
-    lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
+    lines: on && lines.map((l, i) => <span key={i} class={`moment ${l === sum ? 'sum' : ''} ${shown.value}`} style={{ '--i': i }}>{l}</span>),
     bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: brief(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
   };
 }

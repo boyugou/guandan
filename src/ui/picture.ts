@@ -29,44 +29,64 @@ export async function picture(scene: Scene): Promise<Blob | null> {
     g.textAlign = align;
     g.fillText(text, x, y, width);
   };
-  g.fillStyle = '#7c1a12';
+  const ground = g.createRadialGradient(540, 420, 100, 540, 560, 950);
+  ground.addColorStop(0, '#982a19');
+  ground.addColorStop(1, '#5c130b');
+  g.fillStyle = ground;
   g.fillRect(0, 0, SIZE.w, SIZE.h);
   g.fillStyle = '#ffc533';
   g.beginPath();
-  g.arc(540, 330, 250, 0, 7);
+  g.arc(540, 380, 285, 0, 7);
   g.fill();
-  write(t('掼蛋'), 60, 110, '64px "GD Display"', '#fff3dd', 400, 'left');
-  write(new Date().toLocaleDateString(LANGS[lang.value].html, { year: 'numeric', month: 'long', day: 'numeric' }), 1020, 104, `32px ${TEXT}`, '#fff3ddcc', 500, 'right');
+  write(t('掼蛋'), 60, 118, '72px "GD Display"', '#fff3dd', 400, 'left');
+  write(new Date().toLocaleDateString(LANGS[lang.value].html, { year: 'numeric', month: 'long', day: 'numeric' }), 1020, 108, `32px ${TEXT}`, '#fff3ddcc', 300, 'right');
   const winner = look.winner as 0 | 1;
   const seats = scene.seats.map((s, i) => ({ s, i })).filter(({ s }) => s.kind !== 'empty');
-  const row = async (side: number, y: number, size: number) => {
+  const row = async (side: number, at: number, y: number, size: number, step: number, font: number) => {
     const all = seats.filter(({ i }) => team(i) === side);
-    const wide = Math.min(300, 960 / all.length);
     for (const [n, { s }] of all.entries()) {
-      const x = 540 + (n - (all.length - 1) / 2) * wide;
-      for (const i of await Promise.all(portrait(s, side === winner ? 'gold' : undefined).map(image))) if (i) g.drawImage(i, x - size / 2, y, size, size);
-      write(s.name, x, y + size + 44, `600 36px ${TEXT}`, '#fff3dd', wide - 24);
+      const x = at + (n - (all.length - 1) / 2) * step;
+      for (const i of await Promise.all(portrait(s).map(image))) if (i) g.drawImage(i, x - size / 2, y, size, size);
+      write(s.name, x, y + size + font * 1.3, `600 ${font}px ${TEXT}`, '#fff3dd', step - 20);
     }
   };
-  await row(winner, 190, 220);
-  write(t('获胜'), 540, 620, '120px "GD Display"', '#ffd76e');
-  write(`${RANKS[look.result.after[winner]]} : ${RANKS[look.result.after[1 - winner]]}`, 540, 745, '600 96px "GD Index"', '#fff3dd');
-  await row(1 - winner, 780, 130);
+  const six = scene.seats.length > 4;
+  const level = (side: number) => side === winner && look.result!.passed ? t('过 A') : t('打到 {rank}', { rank: RANKS[look.result!.after[side]] });
+  await row(winner, 540, six ? 330 : 270, six ? 330 : 390, six ? 300 : 330, 42);
+  write(t('获胜'), 540, 850, '128px "GD Display"', '#ffd76e', 900);
+  write(level(winner), 540, 910, `40px ${TEXT}`, '#fff3dd', 900);
+  const rule = (y: number) => {
+    g.fillStyle = '#fff3dd33';
+    g.fillRect(60, y, 960, 2);
+  };
+  rule(945);
+  // the other side, and beside it the biggest bomb if there was one
   const bomb = scene.story?.bomb;
+  const mid = bomb ? 290 : 540;
+  await row(1 - winner, mid, 960, 140, six ? 155 : 225, six ? 28 : 32);
+  write(level(1 - winner), mid, 1190, `34px ${TEXT}`, '#fff3ddcc', 450);
   if (bomb) {
     const { cards } = bomb.move;
-    const w = 92, h = 128, step = Math.min(w + 8, (900 - w) / Math.max(1, cards.length - 1));
-    const from = 540 - ((cards.length - 1) * step + w) / 2;
-    write(`${t('最大的炸弹')}${t('，')}${t('{name}的{bomb}', { name: scene.seats[bomb.seat].name, bomb: nameOf(bomb.move) })}`, 540, 1040, `34px ${TEXT}`, '#fff3ddcc', 960);
-    cards.forEach((card, i) => draw(g, card, from + i * step, 1065, w, h));
+    const w = 88, h = 124, step = Math.min(w + 8, (450 - w) / Math.max(1, cards.length - 1));
+    const from = 790 - ((cards.length - 1) * step + w) / 2;
+    write(t('最大的炸弹'), 790, 992, `32px ${TEXT}`, '#fff3ddcc', 450);
+    cards.forEach((card, i) => draw(g, card, from + i * step, 1012, w, h, card === bomb.level * 4 + 1));
+    write(t('{name}的{bomb}', { name: scene.seats[bomb.seat].name, bomb: nameOf(bomb.move) }), 790, 1190, `34px ${TEXT}`, '#fff3dd', 450);
   }
   const sum = evening(scene, false);
-  if (sum) write(sum, 540, 1275, `34px ${TEXT}`, '#fff3dd', 980);
+  if (sum) {
+    rule(1222);
+    g.font = `34px ${TEXT}`;
+    // one line for those who won most, and one for the others, if it is too much for one
+    const cut = g.measureText(sum).width > 960 ? sum.indexOf(t('，')) + t('，').length : 0;
+    const lines = cut ? [sum.slice(0, cut), sum.slice(cut)] : [sum];
+    lines.forEach((l, i) => write(l.trim(), 540, (cut ? 1268 : 1290) + i * 46, `34px ${TEXT}`, '#fff3dd', 960));
+  }
   return new Promise((done) => c.toBlob(done, 'image/png'));
 }
 
 /** A card with its index only. */
-function draw(g: CanvasRenderingContext2D, card: Card, x: number, y: number, w: number, h: number) {
+function draw(g: CanvasRenderingContext2D, card: Card, x: number, y: number, w: number, h: number, wild: boolean) {
   g.fillStyle = '#fffaf0';
   g.strokeStyle = '#24140c55';
   g.beginPath();
@@ -88,4 +108,14 @@ function draw(g: CanvasRenderingContext2D, card: Card, x: number, y: number, w: 
   g.scale(0.46, 0.46);
   g.fill(new Path2D(PATHS[card & 3]));
   g.restore();
+  if (!wild) return;
+  // the seal says that it stands for another card
+  g.fillStyle = '#c8321f';
+  g.beginPath();
+  g.roundRect(x + w - 36, y + h - 36, 30, 30, 6);
+  g.fill();
+  g.fillStyle = '#ffd76e';
+  g.textAlign = 'center';
+  g.font = `600 22px ${TEXT}`;
+  g.fillText(t('配'), x + w - 21, y + h - 13);
 }

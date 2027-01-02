@@ -82,6 +82,9 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
           if (p[0] < 0 || p[1] < 0 || p[2] > s.size.w || p[3] > s.size.h) over.push(`${a} leaves the page`);
           for (const [b, q] of things.slice(i + 1)) if (a !== b && !(a === 'title' && b === 'line') && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2) over.push(`${a} and ${b}`);
         });
+        // every name has its number
+        const gain = document.querySelector('.finale .gain'), [g] = gain ? boxes('.finale .gain') : [];
+        if (g && words('.finale .gain span').some((w) => w[0] < g[0] - 1 || w[2] > g[2] + 1)) over.push('a line is cut off');
         // the lower edge of the disc is above the table, or it is not seen whole
         const low = play.shown ? play.mesh.localToWorld(new V(0, -1, 0)).y : 1;
         return { over, prize: cards.length, low };
