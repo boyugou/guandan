@@ -148,7 +148,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -251,7 +251,11 @@ function resume() {
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
 export const invited = () => !!webRoom() || !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
 
+/** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
+export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
+  queue.value = [];
+  table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
@@ -335,6 +339,7 @@ export function closeRoom() {
   if (!s?.door) return;
   for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
   s.door.close();
+  queue.value = [];
   // nobody comes back by the old link
   put('room', null);
   tab.set(null);
@@ -358,20 +363,34 @@ export function join() {
   session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
 }
 
+/** Friends who would be left without a table. */
+export const left = () => {
+  const s = session.value;
+  return s?.table ? (s.link.scene.value?.seats ?? []).flatMap((x) => (x.kind === 'person' && !x.host && x.here ? [x.name] : [])) : [];
+};
+/** One tap does not end the evening of others. */
+export const mayLeave = () => (left().length ? void (sheet.value = 'leave') : leave());
+/** The host has gone and will be back: waits under the same link. */
+export function waitForHost() {
+  leave();
+  join();
+}
 export function leave() {
   const s = session.value;
   if (!s) return;
   if (s.table) {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
-    if (game) saved.value = game.look(0).phase === Phase.MatchOver ? null : s.table.saved();
-    s.table.close();
+    const later = !!game && game.look(0).phase !== Phase.MatchOver;
+    if (game) saved.value = later ? s.table.saved() : null;
+    s.table.close(later);
     s.door?.close();
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   tab.set(null);
   // what was open may be about the people who were here
   sheet.value = null;
+  queue.value = [];
   instead.value = null;
   session.value = null;
 }
