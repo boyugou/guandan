@@ -1,7 +1,7 @@
 // A whole match of six at the plain table, or with REAL=1 at the real one, played with the mouse: the table is dealt
 // here, five play from here, and the page is the sixth. Then one against five robots, from the first page on: node tests/browser/six.mjs [address]
 import { createServer } from 'vite';
-import { browser, done, errors, open, play } from './player.mjs';
+import { browser, done, errors, open, play, ready } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -169,8 +169,11 @@ const alone = await play(solo, { minutes: 8, until: async (did) => {
   return did.next >= 2 && (await solo.locator('.hand .card').count()) > 0;
 } });
 must('rounds are played against robots, with hints', alone.hint > 5 && alone.next >= 2);
-// loaded anew the match goes on
+// the match is kept, and goes on from the first page
 await solo.reload();
+await ready(solo);
+await solo.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent.trim().startsWith('继续牌局')));
+await press('继续牌局');
 await solo.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
 await play(solo, { minutes: 8, until: (did) => (did.play ?? 0) + (did.pass ?? 0) > 2 });
 await shoot('again');
