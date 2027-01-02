@@ -60,7 +60,8 @@ export function Room({ scene }: { scene: Scene }) {
   const stage = live.value;
   // In the real place the labels stand under the eggs, and wait until it is known where those are.
   const real = !!stage;
-  const spots = stage && places.value;
+  // the stage takes a moment until two more sit there
+  const spots = stage && places.value && places.value.eggs.length >= scene.seats.length && places.value;
   const act = useRef<(i: number) => void>(() => {});
   act.current = (i) => pick(((me + i) % scene.seats.length) as Seat);
   useEffect(() => {
@@ -126,7 +127,7 @@ export function Room({ scene }: { scene: Scene }) {
         })}
       </section>
       <aside>
-        {table && (canHost() || door) ? <div class="many" role="radiogroup" aria-label={t('几个人打')}>
+        {table && door ? <div class="many" role="radiogroup" aria-label={t('几个人打')}>
           {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={n === k ? 'on' : ''} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
         </div> : null}
         {door ? <Invitation /> : table && canHost() ? (

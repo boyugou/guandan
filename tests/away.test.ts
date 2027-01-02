@@ -133,7 +133,7 @@ test('only what is exactly right of it gets through the door', () => {
   expect(parseAsk('{"do":"nudge","seat":2}')).toEqual({ do: 'nudge' });
   for (const bad of ['{"do":"away"}', '{"do":"away","on":1}']) expect(parseAsk(bad)).toBeNull();
   expect(parseTell('{"at":"nudge","seat":2}')).toEqual({ at: 'nudge', seat: 2 });
-  for (const bad of ['{"at":"nudge"}', '{"at":"nudge","seat":4}']) expect(parseTell(bad)).toBeNull();
+  for (const bad of ['{"at":"nudge"}', '{"at":"nudge","seat":6}']) expect(parseTell(bad)).toBeNull();
 });
 
 test('what one has missed: how many plays, those of the robot, and where to look back from', async () => {
