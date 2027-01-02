@@ -247,3 +247,15 @@ test('another clock in the middle of a match does not take back that it goes on 
   expect(table.sitters()[seat]).toMatchObject({ here: false, auto: true });
   table.close();
 });
+
+test('robots play as well as before when four play again, whoever changed places among six', () => {
+  const table = new Table(engine, quick, SETTINGS, [1, 5, 6, 7], FAST);
+  new Guest(table, 'host', true);
+  table.size(6);
+  table.swap(1, 4);
+  table.swap(3, 5);
+  table.swap(0, 2);
+  table.size(4);
+  expect(table.saved().chairs.map((c) => c.robot)).toEqual([1, 5, 6, 7]);
+  table.close();
+});
