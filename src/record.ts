@@ -53,12 +53,14 @@ export function written(r: Book, scene: Scene, now: number, played: string): Boo
   const win = result.team === us;
   const double = team(result.order[0]) === team(result.order[1]);
   const places = [...r.places] as Book['places'];
-  places[result.order.indexOf(look.me)]++;
+  // among six, whoever is neither one of the first two nor the last counts as third
+  const place = result.order.indexOf(look.me);
+  places[place === result.order.length - 1 ? 3 : Math.min(2, place)]++;
   const robots = { ...r.robots };
   const people = [...r.people];
   // several robots on one side are one opponent
   const done = new Set<string>();
-  for (const seat of [0, 1, 2, 3] as Seat[]) {
+  for (const seat of scene.seats.map((_, i) => i as Seat)) {
     if (seat === look.me) continue;
     const who = scene.seats[seat];
     const side = team(seat) === us ? 'with' : 'against';

@@ -118,7 +118,9 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { flat, drive, place, big, lefty } = prefs.value;
+  const { drive, place, big, lefty } = prefs.value;
+  // for six there is the plain table only: to be taken out once the other one knows six
+  const flat = prefs.value.flat || (scene?.seats.length ?? 4) > 4;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -234,7 +236,7 @@ export function App() {
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && on.setLefty(lefty)), [on, lefty]);
   useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
-  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
+  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || (x.kind === 'person' && x.here) })), scene.me ?? 0)), [on, scene, dress]);
   return (
     <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />

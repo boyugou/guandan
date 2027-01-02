@@ -315,7 +315,7 @@ test('only what is exactly right gets through the door', () => {
   expect(parseAsk(JSON.stringify({ do: 'hello', v: 1, key, name: 'x', face: 3, host: true }))).toEqual({ do: 'hello', v: 1, key, name: 'x', face: 3 });
   expect(parseAsk('{"do":"play","turn":3,"move":{"kind":1,"key":2,"cards":[4],"x":1}}')).toEqual({ do: 'play', turn: 3, move: { kind: 1, key: 2, cards: [4] } });
   for (const bad of [
-    '', 'null', '[]', '1', '{"do":"begin"}', '{"do":"sit","seat":4}', '{"do":"sit","seat":"0"}', '{"do":"say","what":-1}', '{"do":"play","turn":1}',
+    '', 'null', '[]', '1', '{"do":"begin"}', '{"do":"sit","seat":6}', '{"do":"sit","seat":"0"}', '{"do":"say","what":-1}', '{"do":"play","turn":1}',
     '{"do":"play","turn":1,"move":{"kind":1,"key":2,"cards":[54]}}', '{"do":"play","turn":1,"move":{"kind":99,"key":2,"cards":[]}}',
     '{"do":"play","turn":1,"move":{"kind":1,"key":2,"cards":{"length":1,"0":1}}}', '{"do":"hello","v":1,"key":"short","name":"","face":0}', `{"do":"say","what":1,"x":"${'y'.repeat(3000)}"}`,
   ]) expect(parseAsk(bad), bad).toBeNull();
@@ -653,7 +653,7 @@ test('one device is heard in each room, and another takes over when it goes', ()
   const back = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
   expect(back.sitters().map((s) => s.kind === 'person' && s.place)).toEqual([0, false, 2, 2]);
   back.close();
-  expect(parseAsk('{"do":"place","with":4}')).toBeNull();
+  expect(parseAsk('{"do":"place","with":6}')).toBeNull();
   expect(parseAsk('{"do":"place"}')).toBeNull();
   expect(parseAsk('{"do":"place","with":null,"who":1}')).toEqual({ do: 'place', with: null });
   expect(parseAsk('{"do":"loud"}')).toEqual({ do: 'loud' });

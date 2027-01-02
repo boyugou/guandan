@@ -62,7 +62,7 @@ export interface Result {
 export interface Look {
   me: Seat;
   rules: number[];
-  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of seats 0 and 2, and 1 and 3. */
+  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of the even seats and of the odd ones. */
   levels: [number, number];
   fails: [number, number];
   /** The team whose level is played, -1 in the first round. */

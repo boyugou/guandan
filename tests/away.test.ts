@@ -124,7 +124,7 @@ test('who is away is told to all, changes nothing in the play, and is over with 
   b.say({ do: 'away', on: true });
   expect(JSON.stringify(table.saved())).not.toContain('"away":true');
   const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
-  expect(again.sitters().every((s) => s.kind === 'robot' || s.away === false)).toBe(true);
+  expect(again.sitters().every((s) => s.kind !== 'person' || s.away === false)).toBe(true);
   again.close();
 });
 
@@ -133,7 +133,7 @@ test('only what is exactly right of it gets through the door', () => {
   expect(parseAsk('{"do":"nudge","seat":2}')).toEqual({ do: 'nudge' });
   for (const bad of ['{"do":"away"}', '{"do":"away","on":1}']) expect(parseAsk(bad)).toBeNull();
   expect(parseTell('{"at":"nudge","seat":2}')).toEqual({ at: 'nudge', seat: 2 });
-  for (const bad of ['{"at":"nudge"}', '{"at":"nudge","seat":4}']) expect(parseTell(bad)).toBeNull();
+  for (const bad of ['{"at":"nudge"}', '{"at":"nudge","seat":6}']) expect(parseTell(bad)).toBeNull();
 });
 
 test('what one has missed: how many plays, those of the robot, and where to look back from', async () => {

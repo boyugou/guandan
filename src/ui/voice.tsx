@@ -53,7 +53,7 @@ effect(() => {
   else later = setTimeout(() => duck(false), 1200);
 });
 /** The same, counted from one's own seat to the right. */
-export const talking = computed(() => new Set([...speakers.value].map((s) => around(s as Seat, session.value?.link.scene.value?.me ?? 0))));
+export const talking = computed(() => new Set([...speakers.value].map((s) => around(s, session.value?.link.scene.value?.me ?? 0, session.value?.link.scene.value?.seats.length ?? 4))));
 export const speaks = (seat: Seat) => speakers.value.has(seat);
 
 const NEWS: Record<Trouble, () => string> = {
