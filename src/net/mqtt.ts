@@ -2,6 +2,8 @@
 // will. `Hub` holds lines to several brokers at once, so that it does not matter when one of them is gone.
 // https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 
+import { every, once, stop } from '../beat';
+
 export type Bytes = Uint8Array<ArrayBuffer>;
 
 /**
@@ -72,10 +74,10 @@ export class Broker {
   private socket: WebSocket | null = null;
   private over = false;
   private tries = 0;
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private late: ReturnType<typeof setTimeout> | undefined;
+  private timer: number | undefined;
+  private late: number | undefined;
   private heard = 0;
-  private readonly pulse = setInterval(() => this.beat(), (ALIVE * 1000) / 2);
+  private readonly pulse = every(() => this.beat(), (ALIVE * 1000) / 2);
 
   constructor(
     readonly url: string,
@@ -87,8 +89,8 @@ export class Broker {
   }
 
   private dial() {
-    clearTimeout(this.timer);
-    clearTimeout(this.late);
+    stop(this.timer);
+    stop(this.late);
     let s: WebSocket;
     try {
       s = this.socket = new WebSocket(this.url, 'mqtt');
@@ -97,7 +99,7 @@ export class Broker {
     }
     s.binaryType = 'arraybuffer';
     const cutter = new Cutter();
-    this.late = setTimeout(() => this.again(), Math.min(PATIENCE[1], PATIENCE[0] * 1.5 ** this.tries));
+    this.late = once(() => this.again(), Math.min(PATIENCE[1], PATIENCE[0] * 1.5 ** this.tries));
     s.onopen = () => {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
       const start = [...text('MQTT'), 4, this.will ? 6 : 2, 0, ALIVE, ...text(id)];
@@ -124,7 +126,7 @@ export class Broker {
     if (kind === 2) {
       if (body[1] !== 0) return this.again();
     } else if (kind === 9 && !this.up) {
-      clearTimeout(this.late);
+      stop(this.late);
       this.up = true;
       this.tries = 0;
       this.hub.change(this);
@@ -167,12 +169,12 @@ export class Broker {
     }
     const [s, asked] = [this.socket, Date.now()];
     this.put(packet(0xc0, []));
-    setTimeout(() => s === this.socket && this.heard < asked && this.again(true), woken ? WOKEN : DOUBT);
+    once(() => s === this.socket && this.heard < asked && this.again(true), woken ? WOKEN : DOUBT);
   }
 
   private again(now = false) {
-    clearTimeout(this.late);
-    clearTimeout(this.timer);
+    stop(this.late);
+    stop(this.timer);
     const [old, was] = [this.socket, this.up];
     this.socket = null;
     this.up = this.spoken = false;
@@ -182,12 +184,12 @@ export class Broker {
     }
     if (was) this.hub.change(this);
     // not all at the same moment: the first one that gets through is enough
-    if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
+    if (!this.over) this.timer = once(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
   /** Takes its leave, so that the last will is not read out. */
   close() {
     this.over = true;
-    clearInterval(this.pulse);
+    stop(this.pulse);
     if (this.up) this.put(packet(0xe0, []));
     this.again();
   }
@@ -229,7 +231,7 @@ export class Hub {
   onbarred: (barred: boolean) => void = () => {};
   private since = Date.now();
   private asked = 0;
-  private readonly watch = setInterval(() => void this.look(), 1000);
+  private readonly watch = every(() => void this.look(), 1000);
   /** From Wi-Fi to mobile, where a browser tells. */
   private readonly net = (navigator as { connection?: EventTarget }).connection;
 
@@ -286,7 +288,7 @@ export class Hub {
     removeEventListener('online', this.wake);
     this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
-    clearInterval(this.watch);
+    stop(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
     for (const b of this.brokers) b.close();
   }

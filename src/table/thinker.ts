@@ -1,5 +1,6 @@
 // Asks the thread for moves. Until it has the network, and if it ever fails, the hand-written player of the engine steps in.
 
+import { once, stop } from '../beat';
 import { signal } from '@preact/signals';
 import type { Engine, Judgement, Move } from '../engine/engine';
 import { brain, brainWorker } from '../load';
@@ -67,13 +68,13 @@ export class Robots implements Thinker {
   }
   private ask(t: Task, patience = PATIENCE): Promise<Done> {
     return new Promise((done, no) => {
-      const timer = setTimeout(() => {
+      const timer = once(() => {
         no(new Error('late'));
         if (t.id) this.restart();
       }, patience);
       this.waiting.set(t.id, {
-        done: (d) => (clearTimeout(timer), done(d)),
-        no: (e) => (clearTimeout(timer), no(e)),
+        done: (d) => (stop(timer), done(d)),
+        no: (e) => (stop(timer), no(e)),
       });
       // what is large is handed over, not copied
       this.worker!.postMessage(t, 'net' in t ? [t.net] : []);
@@ -85,7 +86,7 @@ export class Robots implements Thinker {
     this.patient ||= Date.now() + 15_000;
     const coming = this.call();
     while (Date.now() < this.patient && arrived.peek() !== 1) {
-      await Promise.race([coming, new Promise((r) => setTimeout(r, 500))]);
+      await Promise.race([coming, new Promise<void>((r) => once(r, 500))]);
       const [share, gone] = [arrived.peek(), Date.now() - this.called];
       // on a slow line it would be a long silence for nothing
       if (share < 0 || (gone > 1500 && gone * (1 / Math.max(0.01, share) - 1) > 6000)) break;

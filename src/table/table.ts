@@ -1,6 +1,7 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
+import { once, stop } from '../beat';
 import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Rules, type Seat } from '../engine/engine';
 import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
@@ -123,7 +124,7 @@ export class Table {
   private readonly hinting = new Map<Person, boolean>();
   private turn = 0;
   private broadcast = 0;
-  private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
+  private due: { timer: number; at: number } | null = null;
   private clockAt: number | null = null;
   /** Since when somebody is waited for, and the knocks for them in this turn. */
   private since = 0;
@@ -651,7 +652,7 @@ export class Table {
     this.refuse(later);
     this.shut = true;
     this.epoch++;
-    if (this.due) clearTimeout(this.due.timer);
+    if (this.due) stop(this.due.timer);
     this.game?.close();
     this.game = null;
   }
@@ -701,14 +702,14 @@ export class Table {
       this.clockAt = null;
       this.since = Date.now();
     }
-    if (this.due) clearTimeout(this.due.timer);
+    if (this.due) stop(this.due.timer);
     this.due = null;
     const epoch = ++this.epoch;
     const { game } = this;
     if (!game || this.shut) return;
     const look = game.look(0);
     const after = (ms: number, f: () => void) => {
-      this.due = { at: Date.now() + ms, timer: setTimeout(() => epoch === this.epoch && f(), ms) };
+      this.due = { at: Date.now() + ms, timer: once(() => epoch === this.epoch && f(), ms) };
     };
     if (look.phase === Phase.RoundOver || look.phase === Phase.MatchOver) {
       // whoever lets a robot play for them does not keep the others waiting
@@ -779,7 +780,7 @@ export class Table {
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
-    if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+    if (pause > 0) await new Promise<void>((r) => once(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
     if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);

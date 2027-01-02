@@ -1,5 +1,6 @@
 // A seat's line to the table: in this page, or on another device.
 
+import { every, once, stop } from '../beat';
 import { signal, type Signal } from '@preact/signals';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import { parseAsk, parseTell, SEATS } from '../table/parse';
@@ -78,7 +79,7 @@ export function far(where: string | WebWay, me: Me): Link {
   let socket: Line | null = null;
   let over = false;
   let tries = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: number | undefined;
   let heard = Date.now();
   /** Scenes in a row that could not be read. */
   let odd = 0;
@@ -92,9 +93,9 @@ export function far(where: string | WebWay, me: Me): Link {
     },
     close() {
       over = true;
-      clearTimeout(timer);
-      clearInterval(pulse);
-      clearInterval(waiting);
+      stop(timer);
+      stop(pulse);
+      stop(waiting);
       removeEventListener('online', again);
       document.removeEventListener('visibilitychange', again);
       socket?.close();
@@ -105,12 +106,12 @@ export function far(where: string | WebWay, me: Me): Link {
   const hear = hearer(link);
   function dial() {
     if (over) return;
-    clearTimeout(timer);
+    stop(timer);
     const s: Line = (socket = local ? new WebSocket(where) : where.dial());
     // a line over the web goes on knocking by itself
-    const late = local ? setTimeout(() => s.close(), 5000) : undefined;
+    const late = local ? once(() => s.close(), 5000) : undefined;
     s.onopen = () => {
-      clearTimeout(late);
+      stop(late);
       tries = 0;
       heard = Date.now();
       s.send(JSON.stringify(hello(me) satisfies Ask));
@@ -127,12 +128,12 @@ export function far(where: string | WebWay, me: Me): Link {
       } else if (s === socket && !over && /^\{"at":"scene"/.test(e.data) && (link.state.value !== 'open' || ++odd > 2)) hear({ at: 'no', why: 'version' });
     };
     s.onclose = () => {
-      clearTimeout(late);
+      stop(late);
       if (s !== socket || over) return;
       if (link.state.value === 'open') link.state.value = 'lost';
       // nobody knows whether the table is still full, or there at all
       if (link.state.value === 'full') link.state.value = 'joining';
-      timer = setTimeout(dial, Math.min(4000, 300 * 1.6 ** tries++));
+      timer = once(dial, Math.min(4000, 300 * 1.6 ** tries++));
     };
   }
   /** A phone that wakes up may hold a line that is long dead. */
@@ -147,12 +148,12 @@ export function far(where: string | WebWay, me: Me): Link {
     dial();
     old?.close();
   }
-  const pulse = setInterval(() => {
+  const pulse = every(() => {
     // the clock of the device may have been set back
     heard = Math.min(heard, Date.now());
     if (socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT) anew();
   }, BEAT / 2);
-  const waiting = setInterval(() => link.state.value === 'full' && link.ask(hello(me)), ASK);
+  const waiting = every(() => link.state.value === 'full' && link.ask(hello(me)), ASK);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);
   dial();
@@ -168,7 +169,7 @@ export class Door {
   private readonly opening = new Set<Lan>();
   /** A guest sits, moves or goes. */
   onseats: () => void = () => {};
-  private readonly beat = setInterval(() => {
+  private readonly beat = every(() => {
     for (const { lan, guests } of this.lans) for (const id of guests.keys()) lan.send(id, '{"at":"here"}');
   }, BEAT);
   private constructor(private readonly table: () => Table | null) {}
@@ -178,7 +179,7 @@ export class Door {
     try {
       await door.also(lan);
     } catch (e) {
-      clearInterval(door.beat);
+      stop(door.beat);
       throw e;
     }
     return door;
@@ -232,7 +233,7 @@ export class Door {
     return new Map([...(web?.guests ?? [])].flatMap(([id, g]) => (g.seat === null ? [] : [[id, g.seat]])));
   }
   close() {
-    clearInterval(this.beat);
+    stop(this.beat);
     for (const lan of this.opening) lan.close();
     this.opening.clear();
     for (const { lan, guests } of this.lans.splice(0)) {
