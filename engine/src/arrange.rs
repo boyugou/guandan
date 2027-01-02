@@ -117,6 +117,11 @@ pub fn arrange(hand: &Hand, level: u8) -> Vec<Move> {
 }
 
 pub fn arrange_by(hand: &Hand, level: u8, taste: Taste) -> Vec<Move> {
+    arrange_for(hand, level, taste, 2)
+}
+
+/// `decks`: 2 for four people, 3 for six. It says how many jokers make the joker bomb.
+pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, _decks: u8) -> Vec<Move> {
     let finish = |hand: &Hand, taken: &[Move]| {
         let of = |thrifty| {
             let r = rest(hand, level, thrifty);
