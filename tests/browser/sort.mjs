@@ -5,13 +5,14 @@ import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
-const SIZES = [[568, 320], [390, 844], [1180, 820]];
+const SIZES = [[568, 320], [390, 844], [1180, 820], [678, 466], [951, 669], [669, 951]];
 for (const flat of [true, false]) for (const [width, height] of SIZES) {
   const name = `${flat ? 'plain' : 'real'} ${width}x${height}`;
   const must = (ok, what) => ok || (console.log(`  BAD ${what}`), errors.push(`${name}: ${what}`));
   const page = await open(b, url, { pace: 40, viewport: { width, height }, hasTouch: true, prefs: { flat, big: !flat && width === 1180 } });
   const sheet = await page.context().newCDPSession(page).catch(() => null);
-  const turned = height > width;
+  // only a phone held upright has the table on its side
+  const turned = height > width && width < 600;
   const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
   await begin();
   const ready = async () => {

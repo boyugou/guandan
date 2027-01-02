@@ -8,7 +8,7 @@ const settle = (page) => page.waitForFunction(() => document.getAnimations().eve
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [390, 844]]) {
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [390, 844], [678, 466], [951, 669], [669, 951]]) {
   const page = await open(b, url, { pace: 0.1, viewport: { width, height }, prefs: { flat: true, sound: 0, air: false, counter: width === 844 || width === 568 } });
   const say = (ok, what) => void (ok || errors.push(`${width}x${height}: ${what}`));
   // the first time it was not known yet that it would be the plain one
@@ -152,7 +152,7 @@ for (let seed = 1; seed < 400 && !wide.length; seed++) {
   game.close();
 }
 if (!wide.length) errors.push('no wide play was found');
-for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [390, 844]]) {
+for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [390, 844], [678, 466], [951, 669], [669, 951]]) {
   const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true } });
   await page.waitForSelector('.deep0 .fan');
   await page.waitForTimeout(1500);
@@ -177,7 +177,7 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
   for (let i = 0; i < 6000 && !(await page.$('.verdict')); i++) if (!(await act(page, { next: false }))) await page.waitForTimeout(30);
   await page.waitForTimeout(2500);
   const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['打满了，他们赢了', '加赛的头游定胜负，一共打了 12 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
-  for (const [width, height] of [[568, 320], [844, 390], [932, 430], [390, 844], [320, 568], [820, 1180], [768, 1024], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024], [1440, 900]]) {
+  for (const [width, height] of [[568, 320], [844, 390], [932, 430], [390, 844], [320, 568], [820, 1180], [768, 1024], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024], [1440, 900], [678, 466], [951, 669], [669, 951]]) {
     await page.setViewportSize({ width, height });
     for (const [title, gain, over] of LONG) {
       await page.evaluate(([title, gain, over]) => {

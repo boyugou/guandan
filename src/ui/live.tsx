@@ -94,7 +94,7 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const { w } = size.value;
   return (
     <>
-      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 810 ? 'tight' : ''}`} aria-live="polite">
+      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 830 ? 'tight' : ''}`} aria-live="polite">
         <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><LookBack /></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>

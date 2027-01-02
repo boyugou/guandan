@@ -3,7 +3,7 @@ import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900]]) {
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [678, 466], [951, 669], [669, 951], [466, 678]]) {
   const page = await open(b, url, { pace: 0.1, viewport: { width, height } });
   const say = (ok, what) => {
     if (!ok) errors.push(`${width}x${height}: ${what}`);
@@ -18,8 +18,12 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   }, null, { timeout: 60000, polling: 300 });
   await page.waitForTimeout(2500);
   const ids = await page.$$eval('.unseen .card', (all) => all.map((x) => +x.dataset.id));
+  // the table as the stage has it, which lies on its side on a phone held upright, and where that is on the page
+  const turned = await page.evaluate(() => !!document.querySelector('.turned'));
+  const [w, h] = turned ? [height, width] : [width, height];
+  const to = ([x, y]) => (turned ? [width - y, x] : [x, y]);
   const on = (id) => page.evaluate((id) => document.querySelector('.world').stage.cardOn(id), id);
-  const empty = [width / 2, height * 0.42];
+  const empty = to([w / 2, h * 0.42]);
   const chosen = async () => (await page.waitForTimeout(40), page.$$eval('.unseen .card.chosen', (all) => all.map((x) => +x.dataset.id)));
   let missed = 0;
   let narrow = 1e9;
@@ -28,7 +32,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     const at = await on(id);
     if (last && Math.abs(at[1] - last[1]) < 30) narrow = Math.min(narrow, at[0] - last[0]);
     last = at;
-    await page.mouse.click(...at);
+    await page.mouse.click(...to(at));
     const now = await chosen();
     // on top of a pair a card brings the other one along
     if (!now.includes(id) || await page.evaluate((at) => document.querySelector('.world').stage.cardAt(...at), at) !== id && now.length > 1) missed++;
@@ -38,16 +42,16 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(missed === 0, `${missed} of ${ids.length} cards were not hit`);
   // over several cards
   const [p, q] = [await on(ids[1]), await on(ids[5])];
-  await page.mouse.move(...p);
+  await page.mouse.move(...to(p));
   await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(p[0] + ((q[0] - p[0]) * i) / 12, p[1] + ((q[1] - p[1]) * i) / 12);
+  for (let i = 1; i <= 12; i++) await page.mouse.move(...to([p[0] + ((q[0] - p[0]) * i) / 12, p[1] + ((q[1] - p[1]) * i) / 12]));
   await page.mouse.up();
   const many = await chosen();
   say(many.length === 5, `swept ${many.length} instead of 5`);
   await page.mouse.click(...empty);
   say((await chosen()).length === 0, 'a touch of the table does not put the cards down');
   // the discs
-  const disc = (name) => page.evaluate((name) => { const { x, y } = document.querySelector('.world').stage.discs[name].seen; return [x, y]; }, name);
+  const disc = async (name) => to(await page.evaluate((name) => { const { x, y } = document.querySelector('.world').stage.discs[name].seen; return [x, y]; }, name));
   await page.mouse.click(...(await disc('hint')));
   await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p'), null, { timeout: 8000 });
   const hinted = (await chosen()).length;

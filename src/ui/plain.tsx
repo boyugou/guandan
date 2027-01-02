@@ -16,9 +16,10 @@ import { blast, bubbles } from './fx';
 import { asPlayed } from './comings';
 import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
+import { lay, sideOf, TO, type Plan } from './lay';
 import { LookBack, strength } from './practice';
 import { prefs } from './state';
-import { insets, stage, unit } from './stage';
+import { insets, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
 import { around, isBomb, nameOf, placeOf, RANKS, team } from './words';
@@ -51,53 +52,11 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** the upper edge of the counter, with six */ count: number; /** and how far down it covers what the one on the right has played, or 0 */ below: number; /** of the one on the right */ small: number; /** of those at the top */ upper: number; /** how far these are from one another */ row: number; /** how many play */ n: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the seats above the middle end */ free: number; /** the lower edge of a panel, so that it covers neither the buttons nor, where it is as high as that, what is played */ panels: number; /** the three others sit above what is played */ tall: boolean; /** between what what is played lies while a panel is open beside it */ from: number; to: number }
-export function plan(hand: number, counter: boolean, panel?: { width: number; right: boolean } | null, n = 4): Plan {
-  const { w, h } = stage.value;
-  const six = n > 4;
-  const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
-  const acts = h - hand - Math.max(38, 38 * u) - 14 * u - more * 0.05;
-  // held upright there is more height than width: the three others sit in an arc above, and what is played has the whole width below them
-  const tall = acts > w * 0.82;
-  // with six three of them sit at the top: wide as it is between the score and the buttons, held upright in an arc
-  const left = side + 168 * u, band = w - 2 * left;
-  const size = Math.min(58 * u + more * (six ? 0.3 : 0.42), 240, w * (tall ? (six ? 0.19 : 0.24) : 0.19));
-  const upper = six ? Math.min(size * 0.84, tall ? size : band / 3 - 32 * u) : size * 0.84;
-  // the two at the sides sit close to the edge with six, and so are larger without taking room from the cards
-  const near = six && !tall, egg = near ? size + 14 * u : size;
-  const top = 3 * u + (six ? upper / 2 : egg * 0.42) + (tall ? acts * 0.045 : 0);
-  // the name of the partner stands under the egg, lower than the buttons and the score on both sides
-  const free = top + upper / 2 + 18 * u;
-  const sides = top + egg * (six ? 1.95 : 1.02);
-  const under = tall ? sides + egg * 0.42 + 24 * u : free;
-  const cw = Math.max(40, Math.min((acts - under - 10 * u) / 1.5, 62 * u + more * 0.2, w / (tall ? 5.2 : 7.5)));
-  const middle = under + (acts - under) / 2 - 3 * u;
-  const y = tall ? sides : Math.max(54 * u + egg / 2, middle - 10 * u);
-  const x = near ? side + 6 * u + egg / 2 : side + 16 * u + egg * 0.62;
-  const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - under) / 2 - cw * 0.45));
-  // the counter lies over the one on the right, who makes room for it; with six it lies below the names of those at the top
-  const name = Math.max(14, 17 * u), count = near ? top + upper / 2 + name + 1 : (six ? 68 : 56) * u;
-  const clear = near ? count + Math.max(30, 35 * u) + 2 : (six ? 105 : 93) * u;
-  const small = counter ? Math.max(36 * u, Math.min(egg, near ? acts - name - 2 - clear : acts - clear - 21 * u)) : egg;
-  const right: [number, number] = counter ? [w - x - (small < egg && !near ? 32 * u : 0), Math.max(near ? Math.min(y, acts - name - 2 - small / 2) : y, clear + small / 2)] : [w - x, y];
-  // 15 ranks, and only where the cards are as high up as it is
-  const wall = counter && middle - cw * 0.72 < (near ? clear + 1 : six ? 108 * u : 96 * u) ? w - insets.value / 2 - 271 * u : w;
-  // a panel at one side: what is played goes as far to the other as it must
-  const beside = panel && !tall ? panel.width : 0;
-  const from = panel?.right ? 0 : beside, to = panel?.right ? w - beside : w;
-  return { from, to, u, count, below: near && counter ? clear : 0, egg, small, cw, off, acts, wall, free: under, tall, panels: tall ? middle - cw * 0.72 - 14 * u : acts - 2, inner: tall ? side + 14 * u : x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], upper, row: six ? (tall ? egg * 1.5 : band / 3) : w, n,
-    at: [[w / 2, acts + 20 * u], right, ...(six ? [[w / 2 + (tall ? w * 0.29 : band / 3), tall ? top + egg * 0.62 : top], [w / 2, top], [w / 2 - (tall ? w * 0.29 : band / 3), tall ? top + egg * 0.62 : top]] as [number, number][] : [[w / 2, top]] as [number, number][]), [x, y]] };
-}
-
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
   <div class="fan" style={width && cards.length > 1 ? { '--over': Math.min(0.5, (width - 1) / (cards.length - 1)) } : undefined}>
     {cards.map((c, i) => <Face key={`${c}-${i}`} card={c} level={level} style={{ zIndex: i }} />)}
   </div>
 );
-
-/** On which side of the page somebody sits: 0 oneself, 1 right, 2 at the top, 3 left. With six three of them are at the top. */
-export const sideOf = (at: number, n: number) => (n > 4 ? [0, 1, 2, 2, 2, 3][at] : at);
-const TO = (at: number, n: number): [number, number] => (n > 4 ? [[0, 1], [1, 0], [0.5, -1], [0, -1], [-0.5, -1], [-1, 0]] : [[0, 1], [1, 0], [0, -1], [-1, 0]])[at] as [number, number];
 
 /** A point of the page as the stage has it, which lies on its side on a phone held upright. */
 const middleOf = (el: Element): [number, number, number] => {
@@ -127,15 +86,14 @@ function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number]
   return <div ref={box} class={`throw ${from ? 'mine' : ''}`}><Cards cards={spread(m, level)} level={level} /></div>;
 }
 
-/** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, small, tall, from, to, below, n: people } }: { scene: Scene; look: Look; plan: Plan }) {
+/** What has been played, in the middle: on top what has to be beaten; what was beaten lies beside it. */
+export function Pile({ scene, look, plan: bare }: { scene: Scene; look: Look; plan: Plan }) {
+  const { pile, at, u, n: people } = bare;
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
-  const first = now - look.log.length;
-  const begin = look.leads.at(-1) ?? 0;
   const old = look.last === null && look.phase <= Phase.Play;
-  const trick = look.log.slice(begin).map((x, i) => ({ ...x, n: first + begin + i })).filter((x) => x.m.kind !== Kind.Pass);
+  const trick = lay(look, bare);
   const top = trick.at(-1);
   // before the page is drawn anew one's own cards are still where they were
   if (seen.current !== now) {
@@ -154,30 +112,18 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, s
     seen.current = now;
   }
   const over = look.phase >= Phase.RoundOver;
-  // Leave room for “Pass” beside both counts before anyone passes, so the cards stay still. On an upright screen those two sit
-  // higher up. A panel at one side takes its part.
-  const pass = 58 * u;
-  const left = Math.max(from, tall ? inner + 12 * u : inner + pass);
-  const right = Math.min(wall, to, tall ? stage.value.w - inner - 12 * u : at[1][0] - small / 2 - 39 * u - pass);
   const won = TO(top ? around(top.p, look.me, people) : 0, people);
   return (
-    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
-      {trick.slice(-4).map(({ p, m, n }) => {
+    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
+      {trick.map(({ p, m, n, deep, size, k, x: dx, y: dy, moved }) => {
         const i = around(p, look.me, people);
         const [sx, sy] = TO(i, people);
-        const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
-        // Half of each card shows, even on a long play. Scale the row only when it would run into a label or the counter.
-        const units = 1 + (m.cards.length - 1) * 0.5;
-        const size = Math.min(cw, Math.max(1, right - left) / units);
-        const span = size * units;
-        const aside = Math.max(left + span / 2, Math.min(pile[0], right - span / 2)) - pile[0];
-        // what was beaten lies before whoever played it
-        const back = Math.max(size * 0.9, stage.value.w / 2 - inner - 8 * u - span * 0.28);
-        const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
+        const [x, y] = [at[i][0] - pile[0] - dx, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${sideOf(i, people)} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': sx, '--sy': sy, '--tilt': `${((n * 37) % 5) - 2}deg`, '--down': `${i === 1 && below ? Math.max(0, below + 2 - pile[1] + size * 0.42) : 0}px` }}>
+          <div key={n} class={`laid from${sideOf(i, people)} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--k': k, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': sx, '--sy': sy, '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={size} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
+            {moved && deep < 3 && <small class="whose">{p === look.me ? t('你') : scene.seats[p].name}</small>}
           </div>
         );
       })}
@@ -215,7 +161,8 @@ function useReaction(look: Look, seat: Seat) {
   return body;
 }
 
-export function Player({ scene, look, seat, open, plan: { at: spots, egg, small, upper, row, pile, u, n } }: { scene: Scene; look: Look; seat: Seat; plan: Plan; /** the hand, where all lie open */ open?: Card[] }) {
+export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; look: Look; seat: Seat; plan: Plan; /** the hand, where all lie open */ open?: Card[] }) {
+  const { at: spots, egg, small, upper, row, pile, u, n, acts, tall } = bare;
   const who = scene.seats[seat];
   const spot = around(seat, look.me, n), at = sideOf(spot, n);
   const place = look.finished.indexOf(seat);
@@ -231,9 +178,12 @@ export function Player({ scene, look, seat, open, plan: { at: spots, egg, small,
   const rest = open ? [...open].sort((a, b) => strength(b, look.level) - strength(a, look.level)) : look.rest && !playing ? [...look.rest[seat]].reverse() : [];
   const dealt = playing && !look.log.length && !look.tribute.length && !look.anti;
   // what they did last; the one of the partner stands beside the name, where there is room in the top row
+  // beside the egg, and below the cards that lie there
+  const cards = passed && !tall && at % 2 ? lay(look, bare).find((x) => x.deep < 3 && x.slot === (at === 1 ? 'right' : 'left')) : null;
+  const lower = cards && { top: `${Math.min(acts - 11 * u, pile[1] + cards.y + cards.size * cards.k * 0.75 + 13 * u) - spots[spot][1] + (at === 1 ? small : egg) / 2}px` };
   const did = said || at === 0 ? null
     : look.relay && look.last === null && active ? <span class="pass wind">{t('接风')}</span>
-    : passed ? <span key={played(look)} class="pass">{t('不出')}</span> : null;
+    : passed ? <span key={played(look)} class="pass" style={lower ?? undefined}>{t('不出')}</span> : null;
   const body = useReaction(look, seat);
   // a long name reaches towards the middle once it has come to the edge
   const room = Math.min(spots[spot][0], stage.value.w - spots[spot][0]) - insets.value / 2 - 5 * u;
