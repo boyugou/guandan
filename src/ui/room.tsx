@@ -71,6 +71,9 @@ export function Room({ scene }: { scene: Scene }) {
   }, [stage]);
   const people = scene.seats.filter((s) => s.kind === 'person').length;
   const n = scene.seats.length;
+  const ring = real && n === 6;
+  const selected = moving.value;
+  const guest = selected === null ? null : scene.seats[selected];
   // no robot plays among six: everybody has to be there
   const missing = scene.seats.filter((s) => s.kind === 'empty').length;
   const gone = n === 6 ? scene.seats.filter((s) => s.kind === 'person' && !s.here).map((s) => s.name) : [];
@@ -111,7 +114,7 @@ export function Room({ scene }: { scene: Scene }) {
           const at = around(seat, me, n);
           const ours = team(seat) === team(me);
           const empty = s.kind === 'empty';
-          const from = moving.value === null ? null : scene.seats[moving.value].kind;
+          const from = guest?.kind;
           return (
             <div class={`seat at${at} ${ours ? 'ours' : 'theirs'} ${empty ? 'empty' : ''} ${speaks(seat) ? 'chats' : ''} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { '--foot-x': `${spots.eggs[at].foot[0]}px`, '--foot-y': `${spots.eggs[at].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空位子') : s.name}${t('，')}${team(seat) === team(me) ? t('我们一队') : t('对家一队')}${t('，')}${seat === scene.me && moving.value === null ? t('换个样子') : table ? t('换座位') : t('坐这里')}`}>
@@ -125,10 +128,15 @@ export function Room({ scene }: { scene: Scene }) {
                 </button>
               )}
               {s.kind === 'robot' && !table && <span class="skill">{LEVELS[s.level]}<i aria-hidden="true">{SKILLS.map((l) => <u class={l <= s.level ? 'on' : ''} />)}</i></span>}
-              {s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>{t('请离座')}</Button>}
+              {!ring && s.kind === 'person' && table && !s.host && <Button kind="quiet" class="dismiss" onClick={() => table.dismiss(seat)}>{t('请离座')}</Button>}
             </div>
           );
         })}
+        {ring && table && selected !== null && guest?.kind === 'person' && !guest.host && (
+          <Button kind="quiet" class="dismiss" onClick={() => { moving.value = null; table.dismiss(selected); }}>
+            <b>{guest.name}</b> {t('请离座')}
+          </Button>
+        )}
       </section>
       <aside>
         {door ? <Invitation /> : table && canHost() ? (

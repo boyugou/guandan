@@ -44,6 +44,33 @@
 .missing { gap: calc(2px * var(--u)); } .missing b { font: 400 1.7em/1.2 var(--display); color: #ffd76e; } .plain .missing b { color: var(--yolk); }
 .plain .room .begin:disabled { opacity: 1; background: #4b110a; color: #f8f3e6b3; box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .room.six .moving .sitter > span:last-child b { color: inherit; }
-/* On the real table they sit in a ring, and there is no room for a button under each: it comes with a tap on the egg. */
-.room.real.six .seat:not(.moving) .dismiss { display: none; } .room.real.six .moving { z-index: 2; } .room.real.six .sitter { white-space: nowrap; } .room.real.six .sitter b { max-width: 5.1em; } .room.real.six .target .sitter small { display: none; }
+/* The six sit in a ring. Put the selected guest's action in the gap beside the host,
+   clear of the other names and the deal button. Keep the disc's accessible label. */
+.room.real.six .dismiss {
+  position: absolute; pointer-events: auto; bottom: 0; right: 0; margin: 0;
+  display: grid; gap: .1em; width: min(35%, 138px * var(--u)); min-height: 42px; padding: .35em .6em; line-height: 1.2;
+}
+.room.real.six .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
+.room.real.six .over-disc.off span { max-width: 175%; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; line-height: 1.2; }
+.room.real.six:has(.moving) .over-disc span { display: none; }
+.room.real.six .sitter { padding-inline: .5em; white-space: nowrap; }
+.room.real.six .sitter b { max-width: 5.1em; }
+.room.real.six .target .sitter small, .room.real.six .moving .sitter b { display: none; }
+.room.real.six .moving .sitter { transform: none; }
+.room.real.six .moving small { overflow: hidden; text-overflow: ellipsis; }
+/* A voice control beside a name leaves the row below available for its own players. */
+.room.real.six .seat:is(.at2, .at3, .at4) { max-width: calc(24% - 4px); }
+.room.real.six .seat:has(.ear) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
+.room.real.six .ear { min-width: 32px; width: 2.15em; min-height: 32px; }
+.room.real.six .seat:has(.ear) .sitter::after { right: 0; }
+.room.real.six .seat:has(.ear):not(.moving) small { display: none; }
+.room.real.six aside { gap: calc(5px * var(--u)); }
+.room.real.six aside .gist { padding-block: calc(2px * var(--u)); }
+.room.real.six .invitation { row-gap: calc(3px * var(--u)); }
+.room.real.six .address .link { font-size: 1em; }
+#stage:has(.room.real.six) .comings {
+  max-width: calc((100% - var(--left) - var(--right)) * .18);
+  padding: calc(4px * var(--u)) calc(10px * var(--u)); line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
