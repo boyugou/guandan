@@ -1,6 +1,6 @@
 // Arranging one's own cards with a finger, in both pictures of the table: the ways, the panel, dragging, undoing, loading
 // the page anew. node tests/browser/sort.mjs [address]
-import { fingers } from './fingers.mjs';
+import { E, engine, fingers, save, sit } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -221,6 +221,27 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   must((await order()).fixed?.map((c) => c.ids).join('|') === before, 'it cannot be taken back');
   await page.context().close();
   console.log(name);
+}
+// Four tens in the middle, with short stacks under both sets of buttons. The panel must
+// leave room to tap the top ten a second time, even after the whole stack has risen.
+{
+  const game = engine.open(E.RULES, [24605, 77]);
+  const page = await sit(b, url, { game: save(game), me: game.look(0).current, size: [667, 375], prefs: { big: true, shape: 'columns' } });
+  game.close();
+  const { hand, at, tap, chosen } = await fingers(page);
+  await page.waitForFunction(() => {
+    const s = document.querySelector('canvas.world')?.stage;
+    return s && !s.busy && !s.dealing && s.discs.ways.shown;
+  });
+  const tens = async () => (await hand()).filter((c) => c.id >> 3 === 8).sort((a, b) => a.y - b.y);
+  await tap(await at('ways'));
+  await page.waitForSelector('.sorter');
+  for (const c of await tens()) await tap(c.p), await page.waitForTimeout(400);
+  if ((await chosen()) !== 4) errors.push('could not raise the four tens');
+  await tap((await tens())[0].p);
+  await page.waitForTimeout(400);
+  if ((await chosen()) !== 3 || !(await page.locator('.sorter').isVisible())) errors.push('the sorting panel caught the tap on the top ten');
+  await page.context().close();
 }
 done('sort');
 await b.close();
