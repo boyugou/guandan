@@ -23,7 +23,7 @@ import { putAway, Way } from './way';
 import { plan } from './lay';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
-import { Remark, Talk } from './talk';
+import { TableMessages, Talk } from './talk';
 import { breaks, fullName, isBomb, nameOf, placeOf, RANKS, seatsOf, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
@@ -355,9 +355,9 @@ export function Table({ scene }: { scene: Scene }) {
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--count': `${at.count}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
       onPointerDown={(e) => scene.watch || e.button > 0 || showTalk || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
-      <header class="table-head">
+      <header class={`table-head ${stage.value.w - insets.value < 600 ? 'tight' : ''}`}>
         {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
-        {!practice && !over && look.last && !showTalk && <Remark scene={scene} onRead={() => (open.value = 'lately')} />}
+        {!over && <TableMessages scene={scene} onRead={practice || showTalk ? undefined : () => (open.value = 'lately')} />}
         <nav class="tools">
           <MicButton />
           <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />

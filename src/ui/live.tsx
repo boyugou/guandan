@@ -26,7 +26,7 @@ import { nameOfCard } from './card';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
-import { Remark, Talk } from './talk';
+import { TableMessages, Talk } from './talk';
 import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
@@ -264,7 +264,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
       <header class="table-head">
         {practice ? practice.kind !== 'problem' && <div class="scores" aria-label={scores}>{both}</div> : <WayButton class="scores" off={over} label={scores}>{both}</WayButton>}
-        {!practice && !over && look.last && !showTalk && <Remark scene={scene} onRead={() => (open.value = 'lately')} />}
+        {!over && <TableMessages scene={scene} onRead={practice || showTalk ? undefined : () => (open.value = 'lately')} />}
         <nav class="tools">
           <MicButton />
           <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />

@@ -349,9 +349,9 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 #stage .waits { display: flex; align-items: center; gap: calc(10px * var(--u)); margin: 0; padding: calc(4px * var(--u)) calc(5px * var(--u)) calc(4px * var(--u)) calc(15px * var(--u)); min-height: 36px; border-radius: 40px; background: #1a0c05b3; color: #fff3dd; text-align: left; line-height: 1.2; max-width: none; } #stage .waits:not(:has(button)) { padding-right: calc(15px * var(--u)); } .waits button { flex: none; white-space: nowrap; min-height: max(36px, calc(32px * var(--u))); padding: 0 calc(16px * var(--u)); border-radius: 40px; background: #fff1d8; color: #47140a; font-weight: 600; }
 .look-back { position: relative; display: grid; } .look-back .news { min-height: 0; } .look-back button.news { pointer-events: auto; padding: calc(10px * var(--u)) calc(14px * var(--u)); } .look-back .news b { margin-left: .8em; color: #ffd76e; white-space: nowrap; } .plain:has(.verdict) .look-back { display: none; }
 /* between the levels and the buttons */
-#stage:has(.tools) .comings { left: 47%; max-width: 33%; text-wrap: balance; text-align: center; border-radius: calc(20px * var(--u)); }
+#stage:has(.tools) > .comings { left: 47%; max-width: 33%; text-wrap: balance; text-align: center; border-radius: calc(20px * var(--u)); }
 /* one button more there, and the levels take less room */
-#stage:has(.live .tools) .comings { left: 37%; }
+#stage:has(.live .tools) > .comings { left: 37%; }
 /* beside the seats, on none of their buttons */
 #stage:has(.room) .comings { top: auto; bottom: calc(14px * var(--u) + var(--bottom)); left: calc(14px * var(--u) + var(--left)); translate: none; max-width: 23%; }
 #stage:has(.verdict) .comings { top: auto; bottom: calc(22px * var(--u) + var(--bottom)); left: calc(26px * var(--u) + var(--left)); translate: none; max-width: 34%; } #stage.lefty:has(.verdict) .comings { left: auto; right: calc(26px * var(--u) + var(--right)); }
