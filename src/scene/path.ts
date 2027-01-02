@@ -21,6 +21,9 @@ const on = (rank: number) => {
   return { x: AT.x + d * STEP, z: AT.z - 1.6 + d * d * 0.045, turn: -d * 0.022 };
 };
 
+/** The places that its cards take, and how far round each. */
+export const WAY = Array.from({ length: 13 }, (_, rank): [number, number, number] => [on(rank).x, on(rank).z, 4]);
+
 class Pawn {
   readonly mesh: THREE.Group;
   private from = new THREE.Vector3();
@@ -41,7 +44,7 @@ class Pawn {
   /** Side by side on the lower half of a card, so that its rank is seen. */
   spot(rank: number) {
     const c = on(rank);
-    return new THREE.Vector3(c.x + (this.side ? 0.85 : -0.85), 0.12, c.z + 1.25);
+    return new THREE.Vector3(c.x + (this.side ? 1.02 : -1.02), 0.12, c.z + 1.25);
   }
   put(rank: number) {
     this.to.copy(this.spot(rank));
@@ -106,14 +109,15 @@ export class Path {
     this.group.add(...this.pawns.map((p) => p.mesh));
   }
   /** `far` is the highest rank that anybody has reached: what lies beyond is still in the shade. */
-  lay(deck: Deck, far: number, still: boolean) {
+  /** They come from `from`, once what was swept up has got there. */
+  lay(deck: Deck, far: number, still: boolean, from: readonly [number, number]) {
     this.clear();
     for (let r = 0; r < 13; r++) {
       const c = on(r);
       const to = pose(c.x, 0.08 + r * 0.004, c.z, new THREE.Quaternion().setFromAxisAngle(Y, c.turn).multiply(FLAT), SIZE);
       // black and red by turns, and the ace of hearts at the end
-      const card = deck.add(r * 4 + (r % 2 ? 0 : 1), still ? to : pose(12.5, 2.6 + (12 - r) * 0.06, -18.5, new THREE.Quaternion().setFromAxisAngle(Y, 2).multiply(FLAT), SIZE));
-      if (!still) card.fly(to, { seconds: 0.5, wait: r * 0.045, arc: 4 });
+      const card = deck.add(r * 4 + (r % 2 ? 0 : 1), still ? to : pose(from[0], 2.6 + (12 - r) * 0.06, from[1], new THREE.Quaternion().setFromAxisAngle(Y, 2).multiply(FLAT), SIZE));
+      if (!still) card.fly(to, { seconds: 0.5, wait: 0.25 + r * 0.045, arc: 4 });
       card.dimTo = r > far ? 1.15 : 0;
       card.warm = r === 12 ? 1 : 0;
       this.cards.push(card);
@@ -131,7 +135,7 @@ export class Path {
       if (c) {
         c.dimTo = 0;
         // the card feels it
-        if (!c.flight) c.fly(pose(c.goal.at.x, c.goal.at.y, c.goal.at.z, c.goal.turn.clone(), c.goal.size), { seconds: 0.2, arc: 0.35 });
+        if (!c.flight) c.fly(pose(c.goal.at.x, c.goal.at.y, c.goal.at.z, c.goal.turn.clone(), c.goal.size), { seconds: 0.2, arc: 0.03 });
       }
       landed();
     };

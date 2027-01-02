@@ -188,12 +188,13 @@ export class Rites {
     this.home_(0.2);
   }
   /** The first card has been played: what was given goes to the rest of each hand. */
-  away() {
+  away(first = -1) {
     this.hurry();
     for (const g of this.gifts) {
       if (g.lent) continue;
-      if (g.to) g.card.fly(this.o.held(g.to), { seconds: 0.34, arc: 2 });
-      g.card.fade = 0.36;
+      if (g.to) g.card.fly(this.o.held(g.to), g.to === first ? { seconds: 0.1, arc: 0, spin: 0 } : { seconds: 0.34, arc: 2 });
+      // whoever plays first has it in hand before that play comes out
+      g.card.fade = g.to === first ? 0.11 : 0.36;
     }
     this.gifts = [];
   }
