@@ -1231,11 +1231,12 @@ export class Stage {
         this.rites.give({ from: rel(g.from), to: rel(g.to), cell: face(g.card), back: g.back, aside: n > 4 && paid > 1 ? ((given + k) % paid) - (paid - 1) / 2 : undefined }, fresh, o < 0 ? undefined : this.orphans.splice(o, 1)[0]);
       });
       if (look.anti && fresh) {
-        // both would have paid where the same side took the first two places; who it was, the round before tells
+        // the whole side would have paid where the other one took all the first places; who it was, the round before tells
         const order = before?.result?.order;
-        const losers = all.filter((s) => (s ^ look.current) & 1);
-        const paying = order ? order.slice(1 + Math.max(...order.flatMap((s, i) => ((s ^ order[0]) & 1 ? [] : i)))) : losers;
-        this.rites.defy((paying.length ? paying : [order!.at(-1)!]).map(rel), 53, n / 2);
+        const first = order?.[0] ?? look.current;
+        const losers = all.filter((s) => (s ^ first) & 1);
+        const swept = !order || order.slice(0, n / 2).every((s) => !((s ^ first) & 1));
+        this.rites.defy((swept ? losers : [order!.at(-1)!]).map(rel), 53, n / 2);
       }
     }
 

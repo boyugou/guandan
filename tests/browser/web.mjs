@@ -1140,7 +1140,7 @@ const T = {
   },
   /** Six people, three decks: a round and the next one with tribute, a page loaded anew, somebody who stays away, and a seventh at the door. */
   async six() {
-    const r = await room({ init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
+    const r = await room({ flat: process.env.REAL !== '1', init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
     for (const n of names.slice(0, 4)) await r.join(n);
     // the page that deals is told nothing over a line
