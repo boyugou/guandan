@@ -13,7 +13,7 @@ export const en: Words = {
   '{name} {rank}': '{name}, {rank}s',
 
   // ---- carved on the wooden discs ----
-  '出牌|木饼': 'PLAY', '不出|木饼': 'PASS', '提示|木饼': 'HINT', '理牌|木饼': 'SORT', '成组|木饼': 'GROUP', '拆开|木饼': 'SPLIT', '聊天|木饼': 'CHAT', '排列|木饼': 'WAYS', '开始|木饼': 'DEAL', '继续|木饼': 'NEXT', '再来|木饼': 'AGAIN',
+  '出牌|木饼': 'PLAY', '不出|木饼': 'PASS', '提示|木饼': 'HINT', '理牌|木饼': 'SORT', '成组|木饼': 'GROUP', '拆开|木饼': 'SPLIT', '聊天|木饼': 'CHAT', '排列|木饼': 'WAYS', '开始|木饼': 'DEAL', '继续|木饼': 'NEXT', '再来|木饼': 'AGAIN', '重打|木饼': 'REPLAY',
 
   // ---- who plays ----
   '掼蛋': 'Guandan',
@@ -190,7 +190,7 @@ export const en: Words = {
   // ---- practising ----
   '练牌': 'Practice', '复盘': 'Review', '逐手查看打过的牌，可以从任意一手重新打。': 'Go through a round play by play, and replay it from any point.',
   '暂无记录。单独和机器人打完一副后，会保存在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
-  '残局': 'Endgames', '四家手牌全部公开，只有一种出法能达成目标。其他三家不会出错。': 'All hands are open, and only one play reaches the goal. The other three make no mistakes.',
+  '残局': 'Endgames', '四家手牌全部公开。第一手只有一种正确出法，其他三家不会出错。': 'All hands are open. Only one first play is right, and the other three make no mistakes.',
   '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
   '他们升 {n} 级': 'they go up {n}', '你{mine}，队友{partner}': 'You: {mine}, partner: {partner}', '{mine}，队友{partner}': '{mine}, partner: {partner}',
   '{n} 手与 AI 建议不同': { one: '{n} play differs from the AI’s advice', other: '{n} plays differ from the AI’s advice' }, '与 AI 建议基本一致': 'close to the AI’s advice',
@@ -198,7 +198,7 @@ export const en: Words = {
   '当时各家手牌': 'All hands at this moment', '显示各家手牌': 'Show all hands', '{n} 张': { one: '{n} card', other: '{n} cards' }, '出完了': 'Out',
   'AI 加载失败，只能查看出牌记录': 'The AI could not be loaded. You can still see the plays', 'AI 正在分析': 'The AI is analyzing',
   '这一副有 {n} 手与 AI 建议不同': { one: 'In this round {n} of your plays differs from the AI’s advice', other: 'In this round {n} of your plays differ from the AI’s advice' }, '这一副与 AI 建议基本一致': 'This round is close to the AI’s advice', 'AI': 'AI',
-  '与 AI 建议相同': 'Same as the AI’s advice', '两种出法差不多': 'About as good', 'AI 建议这样出，预计多得 {n} 级': 'The AI would play this, for about {n} more levels',
+  '与 AI 建议相同': 'Same as the AI’s advice', '两种出法差不多': 'About as good', 'AI 建议不出，预计多得 {n} 级': 'The AI would pass, for about {n} more levels', 'AI 建议这样出，预计多得 {n} 级': 'The AI would play this, for about {n} more levels',
   '上一手': 'Previous play', '下一手': 'Next play', '你的每一手': 'Each of your plays', '结果': 'Result', '第 {n} 手': 'Play {n}', '查看第一处': 'Show the first',
   '从这里重新打': 'Replay from here', '重新打': 'Play it again', '从这一手开始': 'From this play on', '前面不变，从这一手起重新出牌': 'The same up to here, then play on differently',
   '从第一手开始': 'From the first play', '四家手牌不变，从第一手重新打': 'The same cards, played again from the start',
@@ -208,9 +208,9 @@ export const en: Words = {
   '这样打赢了': 'You win this way', '这样打没有赢': 'You don’t win this way either', '结果比原来好': 'Better than before', '结果比原来差': 'Worse than before', '结果和原来一样': 'Same as before', '再打一次': 'Once more',
   '复盘这一次': 'Review this try', '这次': 'This time', '原来': 'Before', '原来这手牌': 'These cards before',
   '复盘这一副': 'Review this round', '暂停并复盘这一副': 'Pause and review this round',
-  '目标：你和队友拿头游、二游': 'Goal: you and your partner finish 1st and 2nd', '目标：我们拿头游': 'Goal: our team finishes 1st', '打 {rank}': 'level {rank}',
-  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '已全部完成': 'All solved', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '退出': 'Leave',
-  '第 {n} 手出{move}后，已无法达成目标': 'After your play {n}, {move}, the goal was out of reach',
+  '目标：你和队友拿头游、二游': 'Goal: you and your partner finish 1st and 2nd', '目标：你或队友拿头游': 'Goal: you or your partner finishes 1st', '打 {rank}': 'level {rank}',
+  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '全部残局已完成': 'All endgames are solved', '显示正确出法': 'Show the right plays', '正确出法：': 'Right plays:', '连续 {n} 次不出': 'pass {n} times', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '返回练牌': 'Back to practice',
+  '第 {n} 手出错：': 'Play {n} was wrong:',
   '这一轮队友的牌已经最大': 'Your partner was already winning this trick', '你用了炸弹，AI 没有用': 'You used a bomb, the AI did not', '这一手拆开了一个炸弹': 'This play broke up a bomb', '你多用了一张逢人配': 'You spent one more wild card',
   '这样出之后，你还需要出 {a} 手，AI 只需要 {b} 手': 'After this you need {a} more plays, the AI only {b}', '同样是{kind}，AI 出的点数更小': 'Also {kind}, but the AI plays a lower one', '别人手里没有更大的{kind}': 'Nobody holds a higher {kind}', '{name}只剩 {n} 张': 'only {n} left: {name}', '；': '; ',
 
