@@ -47,6 +47,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
+  await host.getByRole('radiogroup', { name: '记牌器' }).getByRole('radio', { name: '不允许', exact: true }).click();
   await press(host, '不洗牌，炸弹多');
   await host.waitForTimeout(600);
   await shoot(host, 'rules');
@@ -55,7 +56,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await press(guest, '进房间');
   await guest.waitForSelector('.gist');
   must((await guest.locator('.gist').textContent()).includes('只能回看上一轮'), 'the guest reads that only the last trick can be looked up');
-  must((await guest.locator('.gist b').textContent()).includes('不洗牌') && (await host.locator('.gist b').count()) === 0, 'the guest reads first what is not as usual');
+  must((await guest.locator('.gist b').textContent()).includes('不洗牌') && !(await host.locator('.gist b').allTextContents()).join().includes('不洗牌'), 'the guest reads first what is not as usual');
   await guest.waitForTimeout(600);
   await shoot(guest, 'room');
   await host.evaluate(() => document.querySelector('.begin').click());
