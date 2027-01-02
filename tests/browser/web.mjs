@@ -551,7 +551,7 @@ const T = {
       await press(host, '关闭房间');
       await until(() => !brokers[0].clients.size, 'close disconnects the host');
       // one question on one device: the answer is kept, and can be changed
-      await press(host, '好友对战');
+      await press(host, '邀请好友');
       await host.page.waitForSelector('.invitation .code:not(.off)');
       say(!await host.page.locator('.online-notice').count(), 'who has agreed is not asked again');
       await press(host, '关闭房间');
@@ -572,7 +572,7 @@ const T = {
       await row.getByRole('radio', { name: '直接连接' }).click();
       await host.page.waitForSelector('.online-notice');
       await press(host, '暂不连接');
-      say(!await host.page.evaluate(() => localStorage.getItem('guandan.online')) && await quiet(host), 'who wants to be asked is asked before anything goes online');
+      say(!await host.page.evaluate(() => localStorage.getItem('guandan.online')) && !brokers[0].clients.size, 'who wants to be asked is asked before anything goes online');
       await host.page.keyboard.press('Escape');
       await host.page.reload();
       await ready(host.page);
