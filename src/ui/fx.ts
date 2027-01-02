@@ -1,6 +1,6 @@
 // What is heard when something happens, found by comparing one scene with the next.
 
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
 import { t } from '../lang';
@@ -8,7 +8,7 @@ import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
 import { since } from '../table/settings';
 import { live } from './live';
-import { prefs } from './state';
+import { prefs, session } from './state';
 import { around, FACES, isBomb, panOf, PHRASES, seatsOf, team } from './words';
 
 const SOUNDS: Partial<Record<Kind, Sound>> = {
@@ -20,6 +20,12 @@ export const blast = signal<{ move: Move; at: number; key: number } | null>(null
 /** Who has just played the last card, and as which of them. */
 export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
 export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
+// what is in the air belongs to the table that one leaves, and not to the next one
+effect(() => {
+  session.value;
+  blast.value = gone.value = null;
+  bubbles.value = {};
+});
 
 let count = 0;
 export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
