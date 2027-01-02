@@ -341,9 +341,9 @@ export function Table({ scene }: { scene: Scene }) {
   // the look-back stands where the buttons are else, and is higher
   const top = steady.current.high + (scene.watch ? 42 * u : 0);
   const bare = plan(top, counting, null, seats.length);
-  const low = bare.acts < 290 * u;
   // no larger than it must be, so that what was played is seen beside it
   const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
+  const low = bare.acts < 290 * talk;
   // the arranging panel is that narrow where it stands beside the plays (`Sorter`)
   const sorter = bare.acts >= 222 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
   const arranging = sorting.value && !over;
