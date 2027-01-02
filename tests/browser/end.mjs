@@ -74,13 +74,13 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
           return [((v.x + 1) / 2) * s.size.w, ((1 - v.y) / 2) * s.size.h];
         }));
         const { play } = s.discs, { x, y, r } = play.seen;
-        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
+        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ...boxes('.finale .changes > *').map((r) => ['level', r]), ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
           ['cards', cards.length ? box(cards) : null], ['disc', play.shown ? [x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9] : null]].filter(([, r]) => r);
         const over = [];
         // the title and its lines are one text, whose letters have empty space around them
         things.forEach(([a, p], i) => {
           if (p[0] < 0 || p[1] < 0 || p[2] > s.size.w || p[3] > s.size.h) over.push(`${a} leaves the page`);
-          for (const [b, q] of things.slice(i + 1)) if (a !== b && !(a === 'title' && b === 'line') && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2) over.push(`${a} and ${b}`);
+          for (const [b, q] of things.slice(i + 1)) if (a !== b && !(a === 'title' && /line|level/.test(b)) && !(a === 'line' && b === 'level') && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2) over.push(`${a} and ${b}`);
         });
         // every name has its number
         const gain = document.querySelector('.finale .gain'), [g] = gain ? boxes('.finale .gain') : [];

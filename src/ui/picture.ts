@@ -36,7 +36,7 @@ export async function picture(scene: Scene): Promise<Blob | null> {
   g.fillRect(0, 0, SIZE.w, SIZE.h);
   g.fillStyle = '#ffc533';
   g.beginPath();
-  g.arc(540, 380, 285, 0, 7);
+  g.arc(540, 368, 285, 0, 7);
   g.fill();
   write(t('掼蛋'), 60, 118, '72px "GD Display"', '#fff3dd', 400, 'left');
   write(new Date().toLocaleDateString(LANGS[lang.value].html, { year: 'numeric', month: 'long', day: 'numeric' }), 1020, 108, `32px ${TEXT}`, '#fff3ddcc', 300, 'right');
@@ -52,8 +52,8 @@ export async function picture(scene: Scene): Promise<Blob | null> {
   };
   const six = scene.seats.length > 4;
   const level = (side: number) => side === winner && look.result!.passed ? t('过 A') : t('打到 {rank}', { rank: RANKS[look.result!.after[side]] });
-  await row(winner, 540, six ? 330 : 270, six ? 330 : 390, six ? 300 : 330, 42);
-  write(t('获胜'), 540, 850, '128px "GD Display"', '#ffd76e', 900);
+  await row(winner, 540, six ? 315 : 255, six ? 330 : 390, six ? 300 : 330, 42);
+  write(t('获胜'), 540, 852, '128px "GD Display"', '#ffd76e', 900);
   write(level(winner), 540, 910, `40px ${TEXT}`, '#fff3dd', 900);
   const rule = (y: number) => {
     g.fillStyle = '#fff3dd33';
@@ -66,11 +66,13 @@ export async function picture(scene: Scene): Promise<Blob | null> {
   await row(1 - winner, mid, 960, 140, six ? 155 : 225, six ? 28 : 32);
   write(level(1 - winner), mid, 1190, `34px ${TEXT}`, '#fff3ddcc', 450);
   if (bomb) {
-    const { cards } = bomb.move;
+    const wild = (card: Card) => card === bomb.level * 4 + 1;
+    // the last one is seen whole, and with it its seal
+    const cards = [...bomb.move.cards].sort((a, b) => +wild(a) - +wild(b));
     const w = 88, h = 124, step = Math.min(w + 8, (450 - w) / Math.max(1, cards.length - 1));
     const from = 790 - ((cards.length - 1) * step + w) / 2;
     write(t('最大的炸弹'), 790, 992, `32px ${TEXT}`, '#fff3ddcc', 450);
-    cards.forEach((card, i) => draw(g, card, from + i * step, 1012, w, h, card === bomb.level * 4 + 1));
+    cards.forEach((card, i) => draw(g, card, from + i * step, 1012, w, h, wild(card)));
     write(t('{name}的{bomb}', { name: scene.seats[bomb.seat].name, bomb: nameOf(bomb.move) }), 790, 1190, `34px ${TEXT}`, '#fff3dd', 450);
   }
   const sum = evening(scene, false);
