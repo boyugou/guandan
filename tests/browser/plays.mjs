@@ -1,7 +1,7 @@
 // Runs of three pairs all the way around the table. Check the printed corners after the last
 // throw lands and when the browser changes the room it gives the table. node tests/browser/plays.mjs [address]
 import assert from 'node:assert/strict';
-import { E, engine, fingers } from './fingers.mjs';
+import { E, engine, fingers, save, sit } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -158,5 +158,33 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     tell(moves.at(-1));
   }
 }
+// Lead with four 4s. After two passes and four jacks, a tall column at the edge of
+// the first play used to make those 4s move back and forth on every frame.
+{
+  const g = engine.open(E.RULES, [1, 77]);
+  const me = g.look(0).current;
+  for (const key of [2, null, null, 9]) {
+    const move = key === null ? E.PASS : g.legal().find((m) => m.kind === E.Kind.Bomb && m.key === key && m.cards.length === 4);
+    assert.ok(move && g.play(g.look(0).current, move));
+  }
+  const page = await sit(b, url, { game: save(g), me, size: [402, 714], prefs: { big: true, shape: 'columns', lefty: true, counter: true } });
+  g.close();
+  await page.waitForFunction(() => {
+    const s = document.querySelector('canvas.world')?.stage;
+    return s?.spots.get(0)?.cards.length === 4 && s.clock > s.dealt + 1;
+  });
+  const drift = await page.evaluate(async () => {
+    const card = document.querySelector('canvas.world').stage.spots.get(0).cards[0];
+    const depths = [];
+    for (let i = 0; i < 20; i++) {
+      await new Promise(requestAnimationFrame);
+      depths.push(card.now.at.z);
+    }
+    return Math.max(...depths) - Math.min(...depths);
+  });
+  assert.ok(drift < 0.1, `four 4s moved ${drift} cm after landing`);
+  await page.context().close();
+}
+
 await b.close();
 done('plays');

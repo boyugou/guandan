@@ -870,8 +870,10 @@ export class Stage {
   private settle(whole: number, far: number, hand: (from: number, to: number) => number) {
     const many = this.sits.n > 4;
     const most = Math.min(this.playedMost, many ? 0.82 : 2);
-    // from the table to where the hand is held
-    const k = far / Math.abs(new THREE.Vector3(0, 0, this.mine).applyMatrix4(this.base.matrixWorldInverse).z);
+    // Project the widest the play can be. Using its previous depth can put a tall column
+    // inside this span on one frame and outside it on the next, moving the play forever.
+    const closest = 3 + (many ? 11.5 : 7) * this.upright;
+    const k = far / Math.abs(new THREE.Vector3(0, 0, closest).applyMatrix4(this.base.matrixWorldInverse).z);
     const near = this.lookedAt ? whole : hand((this.playCenter - this.playWidth / 2) * k, (this.playCenter + this.playWidth / 2) * k);
     // one card before the other, with a little between them
     const back = many ? -14.3 : -15.3;
@@ -879,7 +881,7 @@ export class Stage {
     // a hand that takes half of the page: one looks at the table from a little lower, and more of it comes out above the hand
     this.lack = this.over_ || this.lookedAt ? 0 : THREE.MathUtils.clamp(this.lack + (back + CLEAR + (2 * H + 0.5) * most * 0.84 - near) * 0.1, 0, 4.5);
     this.hand_ = near;
-    this.mine = Math.min(3 + (many ? 11.5 : 7) * this.upright, near - (H / 2 + 0.9) * this.scaled);
+    this.mine = Math.min(closest, near - (H / 2 + 0.9) * this.scaled);
   }
   /** How near the table is seen above the hand. */
   private hand_ = 9;
