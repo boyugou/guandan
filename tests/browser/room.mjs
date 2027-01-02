@@ -382,7 +382,7 @@ const T = {
     await e.context.close();
     await begin(r);
     // everybody hears everybody
-    for (const [p, face, phrase] of [[host, '👍', '来来来'], [b, '🎉', '快点呀'], [c, '🥚', '手气真好'], [d, '😴', '承让']]) for (const what of [face, phrase]) {
+    for (const [p, face, phrase] of [[host, '👍', '快点快点'], [b, '🎉', '快点呀'], [c, '🥚', '你在绣花'], [d, '😴', '别催']]) for (const what of [face, phrase]) {
       await p.page.locator('.talk-button').click();
       await press(p, what, '.talk button');
       await Promise.all(r.people.map((q) => sees(q, what)));
