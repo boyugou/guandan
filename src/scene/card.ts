@@ -32,6 +32,22 @@ export function beside(free: number): [rank: number, suit: number, x: number] {
   return [rank, suit, 15 + 65 * rank + 34 * suit];
 }
 
+/** How much smaller the drawing is on a card with the large corner: it makes room, and stays whole. */
+const ART = 0.8;
+/** What of the printed corner goes with the large one, in points from the upper left. */
+const PRINTED = [83, 206];
+/**
+ * What lies on the table is seen from afar and aslant: the printed suits would be six pixels wide on a small phone and four
+ * high. There the corner is printed anew as well, still rank above suit, as wide as the `free` points that are seen of a
+ * card under the next one, and drawn out by `tall` against the slant, like what is written on a road.
+ */
+export function large(free: number, tall: number): Corner {
+  return [Math.min(1.22, (free - 12) / 71), Math.min(1.6, (free - 12) / 71), FAR + tall];
+}
+const FAR = 1000;
+/** See `beside` and `large`; less than 0 for a word. */
+export type Corner = [rank: number, suit: number, x: number];
+
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
 function build(): THREE.BufferGeometry {
   const xs: number[] = [];
@@ -98,7 +114,9 @@ export class Card {
   fade = Infinity;
   swift = 13;
   /** The suit beside the rank: how large both are and where, and how far the corner has changed to that, 0 to 1. */
-  corner: [rank: number, suit: number, x: number] = [0.83, 1, 101];
+  corner: Corner = [0.83, 1, 101];
+  /** Another corner that is to come: the one that is shown goes first. */
+  next: Corner | null = null;
   beside = 0;
   besideTo = 0;
   /** How much it is bent while nothing moves it: what lies under others is pressed flat, or it would cut through them. */
@@ -115,6 +133,15 @@ export class Card {
     copy(this.goal, p);
     return this;
   }
+  /** With another corner than the printed one, or null. From one kind to the other it goes by way of the printed one. */
+  print(corner: Corner | null) {
+    this.besideTo = corner ? 1 : 0;
+    this.next = null;
+    if (!corner) return this;
+    if (this.beside < 0.04 || this.corner[2] >= FAR === corner[2] >= FAR) this.corner = corner;
+    else this.next = corner;
+    return this;
+  }
   /** Goes there through the air; `by` is where it is held for a moment first, which is part of the same time. */
   fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; /** how much the air bends it */ flex?: number; /** the part of the way after which it lies as it will */ turned?: number; landed?: () => void; by?: { at: Pose; seconds: number }; /** where it would lie if its play were not spread: several go as one until they have turned over */ pack?: THREE.Vector3; /** seconds for which it stays up when its play has turned over, before it falls */ hover?: number; /** put away: it slides off before it turns; `aside` is how far its way bends towards the front, in cm, `over` takes it over what stands there, down from above */ sweep?: { aside: number; over: boolean } } = {}) {
     copy(this.goal, p);
@@ -124,7 +151,8 @@ export class Card {
   step(dt: number) {
     const k = 1 - Math.exp(-dt * this.swift);
     this.dim += (this.dimTo - this.dim) * k;
-    this.beside += (this.besideTo - this.beside) * Math.min(1, k * 1.6);
+    if (this.next && this.beside < 0.04) (this.corner = this.next), (this.next = null);
+    this.beside += ((this.next ? 0 : this.besideTo) - this.beside) * Math.min(1, k * (this.next ? 3 : 1.6));
     this.glow += (this.glowTo - this.glow) * Math.min(1, k * 1.6);
     const f = this.flight;
     if (!f) {
@@ -211,6 +239,11 @@ function copy(to: Pose, from: Pose): Pose {
 
 /** A face with nothing on it but the corner of `beside`, whose two parts are taken from where they are printed. */
 const CORNER = /* glsl */ `
+vec3 printed_(float cell, vec2 q, vec2 dx, vec2 dy, vec2 s) {
+  vec2 uv = (vec2(mod(cell + .5, ${COLS}.) - .5, floor((cell + .5) / ${COLS}.)) + q / vec2(384., 556.)) / vec2(${COLS}., ${ROWS}.);
+  vec2 part = vec2(1. / ${COLS}., 1. / ${ROWS}.) / s;
+  return textureGrad(map, vec2(uv.x, 1. - uv.y), dx * part, dy * part).rgb;
+}
 vec3 corner_(float cell, vec2 on, vec2 dx, vec2 dy) {
   bool wild = cell > ${CELL.wild}. - .5, joker = cell > 51.5 && cell < 53.5;
   vec3 paper = wild ? vec3(.578, .032, .014) : vec3(.939, .896, .791);
@@ -218,6 +251,24 @@ vec3 corner_(float cell, vec2 on, vec2 dx, vec2 dy) {
   // the printed parts: where their middle is and half of what they take
   vec4 rank = wild ? vec4(42.5, 49., 33., 41.) : joker ? vec4(43., 57., 33., 43.) : vec4(42.5, 69.5, 34.5, 56.);
   vec4 suit = wild ? vec4(43., 139.5, 32., 50.5) : joker ? vec4(43., 143., 33., 41.) : vec4(43., 162., 34.5, 39.5);
+  if (vCorner.z > ${FAR}.) {
+    float tall = vCorner.z - ${FAR}.;
+    vec2 r = vCorner.x * vec2(1., tall), t = min(vCorner.y, joker ? vCorner.x : 2.) * vec2(1., tall);
+    // on the wild card the two halves are less high and the badge keeps its shape
+    if (wild) r.y *= 1.1, t = vec2(min(vCorner.y, 1.45)) * vec2(1., min(tall, 1.15));
+    // a ten is wider than it is read: it leaves the next card a hair of air
+    if (wild ? abs(cell - ${CELL.wild + 8}.) < .5 : cell > 31.5 && cell < 35.5) r.x *= .84;
+    // all in the middle of what is seen; a joker has one word instead of both
+    float mid = 9. + 35. * max(vCorner.x, vCorner.y);
+    if (joker) rank = vec4(44., 99., 35., 88.);
+    float low = 12. + 2. * rank.w * r.y;
+    vec2 a = (p - vec2(mid, 12. + rank.w * r.y)) / r, b = (p - vec2(mid, low + 3. + suit.w * t.y)) / t;
+    if (all(lessThan(abs(a), rank.zw))) return printed_(cell, rank.xy + a, dx, dy, r);
+    if (!joker && all(lessThan(abs(b), suit.zw)) && (wild || ((b.y > -30. || b.x < 12.) && (b.y < 27. || b.x < 20.)))) return printed_(cell, suit.xy + b, dx, dy, t);
+    vec2 q = vec2(384., 278.) + (p - vec2(384., 278.)) / ${ART};
+    if (q.x < 3. || q.y < 3. || q.y > 553. || (q.x < ${PRINTED[0]}. && q.y < ${PRINTED[1]}.)) return paper;
+    return printed_(cell, q, dx, dy, vec2(${ART}));
+  }
   float k = min(vCorner.y, 44. / suit.w);
   vec2 large = vCorner.x * (wild ? vec2(1.1, 1.36) : vec2(1.));
   vec2 a = (p - vec2(11. + 32.5 * vCorner.x, 54.)) / large;
@@ -236,9 +287,7 @@ vec3 corner_(float cell, vec2 on, vec2 dx, vec2 dy) {
   if (all(lessThan(abs(a), rank.zw))) { q = rank.xy + a; s = large; }
   else if (all(lessThan(abs(b), suit.zw)) && (wild || joker || ((b.y > -30. || b.x < 12.) && (b.y < 27. || b.x < 20.)))) { q = suit.xy + b; s = vec2(k); }
   else return paper;
-  vec2 uv = (vec2(mod(cell + .5, ${COLS}.) - .5, floor((cell + .5) / ${COLS}.)) + q / vec2(384., 556.)) / vec2(${COLS}., ${ROWS}.);
-  vec2 part = vec2(1. / ${COLS}., 1. / ${ROWS}.) / s;
-  return textureGrad(map, vec2(uv.x, 1. - uv.y), dx * part, dy * part).rgb;
+  return printed_(cell, q, dx, dy, s);
 }`;
 
 /** All cards in one draw call. */
