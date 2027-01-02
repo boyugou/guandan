@@ -14,7 +14,11 @@
 .four-colours .card.s2 { color: #16703c; } .four-colours .card.s3 { color: #1f4fb8; }
 /* the host: what can be set, and below it how it is, with nothing of it cut off */ .room aside .sets-room span { -webkit-line-clamp: 3; }
 /* what the page is for, above the words beside the code */ .invitation .vs { display: block; margin-bottom: .1em; font: 400 1.45em/1.2 var(--display); } .real .invitation .vs, .plain .invitation .vs { color: #fff1d8; }
+/* a code, two ways to send the link, the settings and three buttons: on the lowest phone each line counts */
+.room:not(.real):has(.invitation .send) aside { gap: calc(5px * var(--u)); }
 /* leads on, like a row of the menu */ .sets-room span { flex: 1; } .sets-room::after { content: ''; flex: none; width: .5em; height: .5em; margin-right: .2em; border: solid currentColor; border-width: 1.8px 1.8px 0 0; rotate: 45deg; opacity: .7; }
 /* on the real table these words lie on whatever the place is like there: one dark ground below all of them */
-.room.real aside { align-self: start; isolation: isolate; margin-bottom: 0; }
-.room.real aside::before { content: ''; position: absolute; z-index: -1; inset: calc(-6px * var(--u)) calc(-7px * var(--u)) calc(-6px * var(--u)) calc(var(--indent) - 10px * var(--u)); border-radius: calc(14px * var(--u)); background: #1a0c05a6; }
+.room.real aside { align-self: start; isolation: isolate; margin-bottom: 0; padding-bottom: calc(6px * var(--u)); max-height: calc(100% - 98px * var(--u)); gap: calc(7px * var(--u)); }
+/* with two ways to send the link it ends above the disc that begins the match */
+.room.real:has(.invitation .send) .invitation { row-gap: calc(5px * var(--u)); } .room.real aside .far .code { width: calc(94px * var(--u)); } .room.real.six aside .far .code { width: calc(85px * var(--u)); } .room.real:has(.invitation .send) aside .gist { padding-block: calc(2px * var(--u)); }
+.room.real aside::before { content: ''; position: absolute; z-index: -1; inset: calc(-6px * var(--u)) calc(-7px * var(--u)) 0 calc(var(--indent) - 10px * var(--u)); border-radius: calc(14px * var(--u)); background: #1a0c05a6; }
