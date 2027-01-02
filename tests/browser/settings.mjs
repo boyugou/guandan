@@ -39,8 +39,25 @@ for (const [width, height] of [[568, 320], [390, 844], [1440, 900]]) {
   await open_(page);
   must((await side(page)) === '个人设置', 'it opens again where it was left');
   await press(page, '.sides-of button', '房间设置');
-  const plain = await page.evaluate(() => [[...document.querySelectorAll('.fact .label')].map((x) => x.firstChild.textContent).join(), document.querySelectorAll('.sheet button:disabled').length]);
-  must(plain[0].startsWith('一场的长度,进贡,洗牌') && !plain[1], `rules that stay are text, and no button does nothing: ${plain}`);
+  must((await page.locator('[aria-label="一场的长度"] button').count()) === 3 && !(await page.locator('.sheet button:disabled, .sheet .fact').count()), 'every rule can change, and no button does nothing');
+  await press(page, '.switch', '进贡');
+  await press(page, '[aria-label="一场的长度"] button', '8 副');
+  must((await at(page, '.switch', '进贡').textContent()).includes('下一副生效') && (await at(page, '.choice', '一场的长度').textContent()).includes('下一副生效') && !(await page.locator('.nth').count()), 'from the next round on, as it says there');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rules-${size}.png` });
+  // the match is to end after this round, and then not
+  await press(page, '.sides-of button', '牌局');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-${size}.png` });
+  await press(page, '.go', '打完这一副就结束');
+  await page.waitForTimeout(400);
+  must((await page.textContent('.nth')) === '最后一副' && (await page.textContent('.comings')).includes('级数高的队获胜') && !(await page.locator('.sheet').count()), 'the end is announced on the table');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/last-${size}.png` });
+  await open_(page);
+  must(await seen(page, '保存并离开'), 'the way out is still in sight');
+  await press(page, '.go', '不提前结束，继续打');
+  await page.waitForTimeout(400);
+  must(!(await page.locator('.nth').count()) && (await page.textContent('.comings')).includes('继续打'), 'and taken back');
+  await open_(page);
+  await press(page, '.sides-of button', '房间设置');
   await shut(page);
   await page.context().close();
 }
@@ -80,6 +97,26 @@ for (const [width, height] of [[568, 320], [390, 844], [1440, 900]]) {
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(150);
   must((await side(page)).startsWith('房间设置'), 'and between the sides as well');
+  // where the next match begins; it is no rule, so that the plan stays what it is
+  await press(page, '[aria-label="开始级数"] button', '指定级数');
+  await press(page, '[aria-label="我方级数"] button', '10');
+  await press(page, '[aria-label="对方级数"] button', 'K');
+  await press(page, '[aria-label="庄家"] button', '对方');
+  const from = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.start);
+  must(from.levels.join() === '8,11' && from.banker === 1 && (await page.textContent('[aria-label="规则方案"] [aria-checked=true]')) === '通用', `the next match begins where it is told to: ${JSON.stringify(from)}`);
+  for (const [width, height] of [[568, 320], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[aria-label="庄家"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    // a narrow page is turned, and the row with it
+    must(await page.evaluate(() => {
+      const box = document.querySelector('.sheet').getBoundingClientRect();
+      const rows = ['我方级数', '对方级数'].map((x) => [...document.querySelectorAll(`[aria-label="${x}"] button`)].map((b) => b.getBoundingClientRect()));
+      const line = (r) => new Set(r.map((b) => Math.round(innerWidth < innerHeight ? b.left : b.top))).size === 1;
+      return rows.every((r) => r.length === 13 && line(r) && r.every((b) => b.left >= box.left && b.right <= box.right && Math.min(b.width, b.height) >= 28));
+    }), `all thirteen levels fit at ${width}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/start-${width}.png` });
+  }
   // a plan of rules is one row, and says when it is none of them
   await press(page, '[aria-label="规则方案"] button', '比赛');
   must((await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.clock)) === 30, 'a whole plan with one touch');
