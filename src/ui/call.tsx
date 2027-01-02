@@ -136,6 +136,8 @@ const nobody = computed(() => {
   const who = look && look.phase <= Phase.Play ? s!.seats[look.current] : null;
   return who?.kind === 'empty' && !who.auto;
 });
+/** The match stands still for an empty seat: how somebody gets there is said before anything else. */
+export const vacant = computed(() => nobody.value !== null);
 /** Somebody is waited for so long that it is said, in the place for words above the hand. */
 export const waits = computed(() => nobody.value || !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
 export function Waiting() {

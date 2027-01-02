@@ -20,7 +20,7 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
 /** Who has just played the last card, and as which of them. */
 export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
-interface Bubble { text: string; face: boolean; key: number; /** Reading time for typed messages, in ms. */ stay?: number }
+export interface Bubble { text: string; face: boolean; key: number; /** Reading time for typed messages, in ms. */ stay?: number }
 /** The badge belongs to the speaker even when the host gives the seat to another guest. */
 export const bubbles = signal<ReadonlyMap<string, Bubble>>(new Map());
 // what is in the air belongs to the table that one leaves, and not to the next one
@@ -56,9 +56,9 @@ export function knock(id: string) {
   show(id, t('轮到你了'));
 }
 
-/** A sentence that somebody typed stays as long as it takes to read. */
-export function speech(id: string, text: string, pan = 0) {
-  show(id, text, false, Math.min(10_000, 3000 + [...text].length * 140));
+/** A sentence that somebody typed stays as long as it takes to read, and not so long before one who is to play. */
+export function speech(id: string, text: string, pan = 0, most = 10_000) {
+  show(id, text, false, Math.min(most, 3000 + [...text].length * 140));
   play('say', { pan });
 }
 

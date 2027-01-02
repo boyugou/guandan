@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { People, Seat } from '../engine/engine';
 import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
-import { Invitation } from './invite';
+import { Invitation, Renewal } from './invite';
 import { company } from './together';
 import { Ear, MicButton, speaks } from './voice';
 import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
@@ -79,7 +79,7 @@ export function Room({ scene }: { scene: Scene }) {
   const n = scene.seats.length;
   const selected = moving.value;
   const guest = selected === null ? null : scene.seats[selected];
-  // where the host has an older version no robot plays among six, and everybody has to be there
+  // where the host has an older version no robot takes the empty seats
   const missing = scene.seats.filter((s) => s.kind === 'empty').length;
   const boss = scene.seats.find((s) => s.kind === 'person' && s.host)?.name ?? t(HOST);
 
@@ -166,7 +166,7 @@ export function Room({ scene }: { scene: Scene }) {
             <b>{guest.name}</b> {t('移出房间')}
           </Button>
         )}
-        {table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
+        {door && table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
       </section>
       <aside>
         {/* against robots it is what one came for; with friends first of all they have to get in */}
@@ -179,7 +179,7 @@ export function Room({ scene }: { scene: Scene }) {
           </div>
         ) : table ? (
           <p class="offer">{t('点自己的头像可以更换形象，依次点两个座位可以互换。要邀请好友，请用网页版或 Mac、iPhone 应用开房间。')}</p>
-        ) : missing ? <div class="offer missing"><b role="status">{t('还差 {n} 个人', { n: missing })}</b><p>{t('人到齐后，由{name}开始。', { name: boss })}</p></div>
+        ) : missing ? <p class="offer">{t('等待{name}开始。', { name: boss })}</p>
           : <p class="offer">{people < n ? t('等待{name}开始。空座位由机器人补上。', { name: boss }) : t('人已到齐，等待{name}开始。', { name: boss })}</p>}
         {door && rules}
         {table && !real && <Button kind="main" class="begin" onClick={begin}>{people > 1 ? t('开始（{n} 人）', { n: people }) : t('开始')}</Button>}
@@ -200,6 +200,7 @@ export function Room({ scene }: { scene: Scene }) {
           <Button onClick={() => (out.value = null)}>{t('取消')}</Button>
         </Sheet>
       )}
+      {door && <Renewal />}
       {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
     </main>
   );

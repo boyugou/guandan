@@ -2,13 +2,14 @@
 
 import { Kind, MOST, type Seat } from '../engine/engine';
 import { cleanLook } from '../looks';
+import { parseGiven } from './handover';
 import { GUEST, type Ask, type Tell } from './protocol';
 import { cleanWords, objectionable } from './say';
 import type { Round, Story } from './story';
 
 /** Seats at the largest table. Whether a seat is at this one is for the table to say. */
 export const SEATS = 6;
-const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
+export const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
 export function parseAsk(text: string): Ask | null {
   if (text.length > 2000) return null;
@@ -23,7 +24,7 @@ export function parseAsk(text: string): Ask | null {
     case 'hello':
       // a face or a look that is new to this table must not keep anybody out
       return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }), ...(whole(a.seats, 100) && { seats: a.seats }) }
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }), ...(whole(a.seats, 100) && { seats: a.seats }), ...(a.takes === true && { takes: true }) }
         : null;
     case 'sit':
       return whole(a.seat, SEATS) ? { do: 'sit', seat: a.seat as Seat } : null;
@@ -50,6 +51,8 @@ export function parseAsk(text: string): Ask | null {
       return whole(a.from, SEATS) ? { do: 'sound', from: a.from as Seat } : null;
     case 'away':
       return typeof a.on === 'boolean' ? { do: 'away', on: a.on } : null;
+    case 'handover':
+      return a.step === 'yes' || a.step === 'no' || a.step === 'busy' || a.step === 'ready' ? { do: 'handover', step: a.step } : null;
     case 'hint':
     case 'nudge':
     case 'loud':
@@ -64,7 +67,7 @@ export function parseAsk(text: string): Ask | null {
 /** What two browsers tell each other to find a direct connection, the n-th try for it. */
 export type Signal = { no: number; sdp: { type: 'offer' | 'answer'; sdp: string } } | { no: number; ice: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } };
 
-const some = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+export const some = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 export function parseSignal(s: unknown): Signal | null {
   if (!some(s) || !whole(s.no, 1000)) return null;
@@ -75,7 +78,7 @@ export function parseSignal(s: unknown): Signal | null {
   return { no, ice: { candidate: ice.candidate, sdpMid: mid, sdpMLineIndex: whole(ice.sdpMLineIndex, 20) ? ice.sdpMLineIndex : null } };
 }
 
-const list = (x: unknown, most: number, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length <= most && x.every(ok);
+export const list = (x: unknown, most: number, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length <= most && x.every(ok);
 const card = (x: unknown) => whole(x, 54);
 const seat = (x: unknown) => whole(x, SEATS);
 /** As many as sit at the table. */
@@ -101,7 +104,7 @@ export const isStory = (s: unknown): s is Story =>
   some(s) && areRounds(s.rounds) &&
   maybe((b) => some(b) && seat(b.seat) && move(b.move) && whole(b.round, 1e6) && whole(b.level, 13))(s.bomb);
 
-const areRules = (x: unknown) => some(x) && Object.values(x).every((r) => typeof r === 'boolean' || whole(r, 100));
+export const areRules = (x: unknown) => some(x) && Object.values(x).every((r) => typeof r === 'boolean' || whole(r, 100));
 const isLookup = (x: unknown) => some(x) && ['all', 'last', 'none'].includes(x.recall as string) && typeof x.counter === 'boolean' && maybe((h) => typeof h === 'boolean')(x.hint);
 
 /** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
@@ -144,6 +147,12 @@ export function parseTell(text: string): Tell | null {
       // a table that is not ours may not have cleaned it
       const words = seat(t.seat) && typeof t.text === 'string' && t.text.length <= 500 ? cleanWords(t.text) : '';
       return words ? { at: 'write', seat: t.seat as Seat, text: words } : null;
+    }
+    case 'handover': {
+      if (t.step === 'offer' || t.step === 'off' || t.step === 'go') return { at: 'handover', step: t.step };
+      const given = t.step === 'state' ? parseGiven(t.given) : null;
+      // what cannot be read is as good as an end: the other side waits for an answer, and then goes on by itself
+      return given ? { at: 'handover', step: 'state', given } : { at: 'handover', step: 'off' };
     }
     case 'here':
     case 'no':

@@ -10,6 +10,7 @@ import './book.css';
 import './privacy.css';
 import './settings.css';
 export { PracticeLayer, PracticeSheet, LookBack, PracticeTools, Trying } from './practice';
+export { Elsewhere, Offered } from './handover';
 export { OnlineNotice } from './privacy';
 export { MoveSeats } from './seats';
 export { Settings } from './settings';
