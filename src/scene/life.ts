@@ -142,13 +142,13 @@ function train(model: THREE.Object3D, scale: number): Life {
     vertexShader: PLACE,
     fragmentShader: /* glsl */ `uniform float time; varying vec2 v; ${STRUCK}
       void main() {
-        // cars of 26 m, windows of 2 m, all of it drawn out by the speed
+        // cars of 26 m, whose windows run into one band at this speed
         float t = since() - .12, x = v.x * 190. + 900. * t, car = fract(x / 380.);
         float in_ = smoothstep(0., .14, t - v.x * -.05 - .12) * (1. - smoothstep(1.25, 1.42, t + v.x * .05));
-        float pane = smoothstep(.0, .35, sin(x / 26. * 6.2832) + .55) * smoothstep(.03, .07, car) * smoothstep(.97, .93, car);
+        float pane = .62 * smoothstep(.03, .10, car) * smoothstep(.97, .90, car);
         float y = v.y, band = smoothstep(.34, .37, y) * smoothstep(.76, .73, y);
         vec3 c = mix(vec3(.80, .83, .85), vec3(.10, .28, .46), smoothstep(.20, .22, y) * smoothstep(.30, .28, y)) * (.62 + .4 * y);
-        c = mix(c, mix(vec3(.16, .17, .18), vec3(1.02, .84, .56), .62) * (.8 + .2 * sin(x * .19)), band * pane * .9);
+        c = mix(c, mix(vec3(.16, .17, .18), vec3(1.02, .84, .56), .62) * (.9 + .1 * sin(x * .02)), band * pane * .9);
         gl_FragColor = vec4(c, in_ * .97);${END}}`,
     transparent: true, depthWrite: false,
   }));
@@ -250,7 +250,7 @@ function flicker(at: [number, number, number], wide: number, high: number, color
         float beat = .55 + .45 * noise(vec2(time * 1.7, 3.)) + .2 * (noise(vec2(time * 7., 9.)) - .5);
         // it ducks, and then flares up
         float gust = jolt(1.5);
-        beat *= 1. - .7 * struck.z * exp(-pow((since() - .12) * 9., 2.)) + 1.5 * gust * smoothstep(.1, .5, since()) * (.7 + .3 * sin(time * 23.));
+        beat *= 1. - .7 * struck.z * exp(-pow((since() - .12) * 9., 2.)) + 1.5 * gust * smoothstep(.1, .5, since()) * (.8 + .2 * sin(time * 16.));
         gl_FragColor = vec4(tint * strength * beat * pow(max(0., 1. - d), 2.), 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
@@ -285,13 +285,13 @@ function market(model: THREE.Object3D, scale: number): Life {
     vertexShader: PLACE,
     fragmentShader: /* glsl */ `uniform sampler2D map; uniform float time, light; varying vec2 v; ${NOISE} ${STRUCK}
       void main() {
-        float beat = noise(vec2(floor(time * 18.), 1.));
+        float beat = noise(vec2(floor(time * 5.), 1.));
         float buzz = 1. - step(.80, noise(vec2(time * .7, 5.))) * step(.45, beat) * .8;
         float slow = smoothstep(.0, .08, sin(time * 1.3) + .55);
         float on = v.x < .5 ? 1. : v.x < .625 ? .12 + .88 * slow : buzz;
         // the mains give way for a moment, and everything comes back brighter
-        float dip = struck.z * smoothstep(1.1, .5, since()) * step(.001, since());
-        on = on * (1. - dip * step(.42, noise(vec2(floor(since() * 22.), v.x * 3.)))) + .9 * jolt(1.1) * smoothstep(.7, 1.1, since());
+        float t = since() - .09 * v.x;
+        on = on * (1. - struck.z * .85 * (smoothstep(.03, .08, t) * smoothstep(.34, .26, t) + smoothstep(.58, .66, t) * smoothstep(1.05, .92, t))) + .9 * jolt(1.1) * smoothstep(.7, 1.1, since());
         gl_FragColor = vec4(texture2D(map, v).rgb * light * on, 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
@@ -779,7 +779,7 @@ export function answer(place: string): number {
     }
     case 'feast': {
       // the rocket over the roofs is seen on the cloth
-      const k = (1.5 * fades(1.7) * rises(0.05, 0.16) + 0.55 * hard * rises(0.9, 1.2) * (1 - rises(1.7, 2.8)) * (0.55 + 0.45 * Math.sin(t * 41) * Math.sin(t * 17))) * 0.9;
+      const k = (1.5 * fades(1.7) * rises(0.05, 0.16) + 0.55 * hard * rises(0.9, 1.2) * (1 - rises(1.7, 2.8)) * (0.75 + 0.25 * Math.sin(t * 13))) * 0.9;
       for (const q of leaves.uBath.value) q.set(1 + k, 1 + k * 0.72, 1 + k * 0.3);
       return 0;
     }
@@ -790,18 +790,18 @@ export function answer(place: string): number {
       leaves.uBars.value = 0.62 * Math.min(1, hard * 1.3) * rises(0.1, 0.24) * (1 - rises(1.3, 1.5));
       return 0;
     case 'stove': {
-      const k = 2.4 * fades(0.8) * rises(0.05, 0.3) * (0.8 + 0.2 * Math.sin(t * 19));
+      const k = 2.4 * fades(0.8) * rises(0.05, 0.3) * (0.85 + 0.15 * Math.sin(t * 15));
       RIGHT.set(1 + k, 1 + k * 0.5, 1 + k * 0.1);
       MIDDLE.set(1 + k * 0.34, 1 + k * 0.14, 1);
       return 0;
     }
     case 'market': {
-      // the mains give way: in the same steps as the signs
-      const dip = hard * 0.75 * (1 - rises(0.5, 1.1)), back = 0.3 * fades(1.1) * rises(0.7, 1.1);
-      const out = (n: number) => (Math.sin(Math.floor(t * 22) * 12.99 + n) * 43758.5) % 1 > -0.1;
-      LEFT.setScalar(1 + back - (out(1) ? dip : 0));
-      RIGHT.setScalar(1 + back - (out(7) ? dip : 0));
-      MIDDLE.setScalar(1 - 0.12 * dip);
+      // the mains give way twice, as the signs do: nothing may flash more than three times a second
+      const step = THREE.MathUtils.smoothstep, back = 0.3 * fades(1.1) * rises(0.95, 1.3);
+      const dip = (t: number) => hard * 0.7 * (step(t, 0.03, 0.08) * (1 - step(t, 0.26, 0.34)) + step(t, 0.58, 0.66) * (1 - step(t, 0.92, 1.05)));
+      LEFT.setScalar(1 + back - dip(t));
+      RIGHT.setScalar(1 + back - dip(t - 0.09));
+      MIDDLE.setScalar(1 - 0.12 * dip(t));
       return 0;
     }
   }

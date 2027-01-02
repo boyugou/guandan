@@ -26,7 +26,7 @@ const wrong = () => {
     return new DOMRect(r.x + x, r.y + y, r.width - 2 * x, r.height - 2 * y);
   };
   const seats = document.querySelector('.room.six') ? ', .over-disc span, .room.six .sitter, .room.six .dismiss, .room.six .ear, .comings'
-    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .plain .dismiss';
+    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .dismiss, .comings';
   const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${seats}`)].filter((e) => box(e).width);
   const name = (e) => e.ariaLabel || e.textContent.slice(0, 12) || e.className;
   for (const e of all) {
@@ -99,9 +99,9 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   await page.locator('.invitation .open-web').click();
   await page.waitForSelector('.invitation .send');
   await look('one waits, and on the web');
-  if (people === 6 && !flat) {
+  {
     // A landscape phone's safe edges bring the deal caption towards the lower right seat.
-    if (width === 844) {
+    if (width === 844 && people === 6 && !flat) {
       await page.locator('#stage').evaluate((e) => {
         for (const side of ['left', 'right']) e.style.setProperty(`--${side}`, '62px', 'important');
         e.style.setProperty('--bottom', '20px', 'important');
@@ -111,11 +111,13 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
     }
     const { width: w, height: h } = page.viewportSize();
     const leave = page.locator('.places .dismiss');
-    for (const at of [5, 4, 3, 2, 1]) {
+    for (let at = people - 1; at > 0; at--) {
       const seat = page.locator(`.at${at} .sitter`);
       const name = await seat.locator('b').textContent();
       await seat.click();
       await leave.waitFor({ timeout: 3000 });
+      await page.waitForTimeout(450);
+      await look(`guest ${at} selected`);
       if (!(await leave.textContent()).includes(name)) errors.push(`wrong guest selected instead of ${name}`);
       for (const problem of await page.evaluate(wrong)) errors.push(`${w}x${h} with seat ${at} selected: ${problem}`);
       if (at !== 1) await seat.click();
@@ -123,7 +125,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
     await leave.click({ timeout: 3000 });
     await page.locator('.sheet.instead .button.main').click({ timeout: 3000 });
     // These test guests never send another hello. The selected seat stays empty.
-    await page.locator('.room .at1.empty').waitFor({ timeout: 3000 });
+    await page.locator(people === 6 ? '.room .at1.empty' : '.room .at1 .skill').waitFor({ timeout: 3000 });
   }
   for (const line of lines) line.terminate();
   await context.close();

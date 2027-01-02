@@ -576,7 +576,7 @@ def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
     lamp, leaves = sunlight.pop("lamp", None), sunlight.pop("leaves", None)
     # what was set by eye in the running game stays as it is
     notes = os.path.join(DEST, name + ".json")
-    kept = {k: v for k, v in (json.load(open(notes)) if os.path.exists(notes) else {}).items() if k in ("pools", "fill", "sides")}
+    kept = {k: v for k, v in (json.load(open(notes)) if os.path.exists(notes) else {}).items() if k in ("pools", "turn", "fill", "sides")}
     json.dump({
         "sun": {"direction": [round(d.x, 4), round(d.z, 4), round(-d.y, 4)], "color": list(sunlight["color"]),
                 "intensity": sunlight["strength"], "light": sunlight},
