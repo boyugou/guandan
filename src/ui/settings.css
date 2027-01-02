@@ -39,3 +39,4 @@ dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(
 .settings .licenses summary { color: var(--soft); font-weight: 400; }
 .settings #side > .button { width: 100%; margin-top: calc(14px * var(--u)); }
 @media (prefers-reduced-motion: reduce) { .rows-of .switch i, .rows-of .switch i::after, .rows-of > ::after { transition: none !important; } }
+/* where the page is higher than wide the sides have a line of their own, for in other languages their names are longer */ .narrow .settings > header { flex-wrap: wrap; row-gap: calc(4px * var(--u)); } .narrow .settings .sides-of { order: 3; flex: 1 0 100%; max-width: none; margin: 0; }
