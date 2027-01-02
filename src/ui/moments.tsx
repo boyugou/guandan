@@ -17,10 +17,11 @@ const AFTER = { won: 3.5, lost: 2.2 };
 /** Narrower than this, in px, one cannot see what it is, and it is left out. */
 const LEAST = 78;
 /**
- * Where the bomb has room, as parts of the picture: from, to, and how low; and how low its caption may hang. Beside the
+ * Where the bomb has room, as parts of the picture: from, to, and how low; and how low its caption may hang, and
+ * how far it may reach towards the disc. Beside the
  * title that depends on the language, the window and on who is waited for. It never lies on what is written.
  */
-function room(): { at: [number, number, number] | null; over: number } {
+function room(): { at: [number, number, number] | null; over: number; edge?: number } {
   const { w, h, turned } = size.value;
   // a page that is not much wider than high has the most room between the eggs and the title
   if (w / h < 1.2) return { at: [0.26, 0.74, 0.735], over: 1 };
@@ -45,7 +46,7 @@ function room(): { at: [number, number, number] | null; over: number } {
   if ((to - from) * w < LEAST) return { at: null, over: 1 };
   const low = Math.max((title.top + title.low) / 2, 0.815);
   // beside the title, where there is more room than it needs
-  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top };
+  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top, edge: left ? a : b };
 }
 
 /** How the matches of this room have gone so far, for each person: teams change. Those who won as many are named together. */
@@ -61,15 +62,17 @@ export function evening({ evening: e, seats, look }: Scene, toMe = true): string
 /** What stands behind the number of rounds, and what stands over the bomb. */
 export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const above = at?.prize;
-  // a caption with a long name gives way to the disc
+  const over = useSignal(1), edge = useSignal<number | undefined>(undefined);
+  // a caption with a long name gives way to the disc and to what is written beside it
   const [x, , r] = at?.discs.play ?? [0, 0, 0];
-  const aside = !above ? '' : prefs.value.lefty ? `max(-50%, ${x + r + 6 - above[0]}px)` : `min(-50%, ${x - r - 6 - above[0]}px - 100%)`;
+  const { w } = size.value, lefty = prefs.value.lefty;
+  const end = lefty ? Math.max(x + r, (edge.value ?? 0) * w) + 6 : Math.min(x - r, (edge.value ?? 1) * w) - 6;
+  const aside = !above ? '' : lefty ? `max(-50%, ${end - above[0]}px)` : `min(-50%, ${end - above[0]}px - 100%)`;
   const look = scene.look!;
   const winner = look.winner as 0 | 1;
   const us = winner === team(look.me);
   const told = useMemo(() => (scene.story && look.result!.over ? best(scene.story, winner) : null), [scene.story, winner]);
   const shown = useSignal<'' | 'on' | 'hurried'>('');
-  const over = useSignal(1);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
     if (!told && !evening(scene)) return;
@@ -90,6 +93,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
       const r = room();
       stage.room = r.at;
       over.value = r.over;
+      edge.value = r.edge;
     };
     measure();
     // the disc may still have been on its way to its place
