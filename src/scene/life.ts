@@ -741,7 +741,7 @@ function desk(model: THREE.Object3D, scale: number): Life {
         float a = hash(id + 3.), b = hash(id.yx + 9.);
         vec2 f = (fract(q) - .5 - (vec2(a, b) - .5) * .5) * vec2(1., 1.15);
         float spot = smoothstep(.27, .10, length(f)) * step(.45, fract(a * 7.7 + b));
-        float on = jolt(.62) * smoothstep(.1, .5, since()) * smoothstep(5., 9., away) * smoothstep(80., 30., away) * (1. - .85 * smoothstep(-16., 8., at.z));
+        float on = jolt(.62) * smoothstep(.1, .5, since()) * smoothstep(5., 9., away) * smoothstep(80., 30., away) * (1. - .95 * smoothstep(-18., 4., at.z));
         gl_FragColor = vec4(mix(vec3(1., .80, .50), vec3(.62, .82, 1.), step(.5, b)) * spot * on * (.35 + .25 * a), 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
