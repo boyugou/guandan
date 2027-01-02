@@ -4,7 +4,7 @@ import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import type { Scene } from '../table/protocol';
 import { tabMutes } from '../mutes';
-import { bubble, speech } from './fx';
+import { bubble, bubbles, speech } from './fx';
 import { session } from './state';
 import { around, FACES, panOf, PHRASES } from './words';
 
@@ -66,6 +66,13 @@ export function silence(id: string, on: boolean) {
   silenced.value = next;
 }
 
+/** Check the current speaker and the listener’s mute list every time the seat is drawn. */
+export function bubbleAt(scene: Scene, seat: number) {
+  const who = scene.seats[seat];
+  if (who?.kind !== 'person' || (seat !== scene.me && silenced.value.has(who.id))) return;
+  return bubbles.value.get(who.id);
+}
+
 /** Somebody said something: a number for a face or a phrase, or what they have typed. */
 export function heard(scene: Scene | null, seat: number, what: number | string) {
   const who = scene?.seats[seat];
@@ -73,8 +80,8 @@ export function heard(scene: Scene | null, seat: number, what: number | string) 
   if (typeof what === 'string' && seat === me) sent.shift();
   if (who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== me)) return;
   const pan = panOf(around(seat, me, scene!.seats.length), scene!.seats.length);
-  if (typeof what === 'number') bubble(seat, what, who.face, pan);
-  else speech(seat, what, pan);
+  if (typeof what === 'number') bubble(who.id, what, who.face, pan);
+  else speech(who.id, what, pan);
   const text = typeof what === 'string' ? what : PHRASES[what - FACES.length];
   if (text) lately.value = [...lately.peek(), { key: ++count, id: who.id, name: who.name, mine: seat === me, text }].slice(-KEEP);
 }

@@ -19,52 +19,46 @@ const SOUNDS: Partial<Record<Kind, Sound>> = {
 export const blast = signal<{ move: Move; at: number; key: number } | null>(null);
 /** Who has just played the last card, and as which of them. */
 export const gone = signal<{ seat: number; place: number; late: boolean; key: number } | null>(null);
-export const bubbles = signal<Record<number, { text: string; face: boolean; key: number; /** typed by somebody: how long it stays, in ms */ stay?: number }>>({});
+interface Bubble { text: string; face: boolean; key: number; /** Reading time for typed messages, in ms. */ stay?: number }
+/** The badge belongs to the speaker even when the host gives the seat to another guest. */
+export const bubbles = signal<ReadonlyMap<string, Bubble>>(new Map());
 // what is in the air belongs to the table that one leaves, and not to the next one
 effect(() => {
   session.value;
   blast.value = gone.value = null;
-  bubbles.value = {};
+  bubbles.value = new Map();
 });
 
 let count = 0;
-export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
+function show(id: string, text: string, face = false, stay?: number) {
+  const key = ++count;
+  bubbles.value = new Map(bubbles.peek()).set(id, { text, face, key, stay });
+  setTimeout(() => {
+    if (bubbles.peek().get(id)?.key !== key) return;
+    const rest = new Map(bubbles.peek());
+    rest.delete(id);
+    bubbles.value = rest;
+  }, stay ? stay + 400 : 3200);
+}
+
+export function bubble(id: string, what: number, face_ = -1, pan = 0) {
   const face = what < FACES.length;
   const text = face ? FACES[what] : PHRASES[what - FACES.length];
   if (!text) return;
-  const key = ++count;
-  bubbles.value = { ...bubbles.peek(), [seat]: { text, face, key } };
+  show(id, text, face);
   if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FACES.length}`, { pan });
   else play('say');
-  setTimeout(() => {
-    if (bubbles.peek()[seat]?.key !== key) return;
-    const { [seat]: _, ...rest } = bubbles.peek();
-    bubbles.value = rest;
-  }, 3200);
 }
 
 /** Somebody knocks for whoever is to play. */
-export function knock(seat: number) {
-  const key = ++count;
-  bubbles.value = { ...bubbles.peek(), [seat]: { text: t('该你了'), face: false, key } };
-  setTimeout(() => {
-    if (bubbles.peek()[seat]?.key !== key) return;
-    const { [seat]: _, ...rest } = bubbles.peek();
-    bubbles.value = rest;
-  }, 3200);
+export function knock(id: string) {
+  show(id, t('该你了'));
 }
 
 /** A sentence that somebody typed stays as long as it takes to read. */
-export function speech(seat: number, text: string, pan = 0) {
-  const key = ++count;
-  const stay = Math.min(10_000, 3000 + [...text].length * 140);
-  bubbles.value = { ...bubbles.peek(), [seat]: { text, face: false, key, stay } };
+export function speech(id: string, text: string, pan = 0) {
+  show(id, text, false, Math.min(10_000, 3000 + [...text].length * 140));
   play('say', { pan });
-  setTimeout(() => {
-    if (bubbles.peek()[seat]?.key !== key) return;
-    const { [seat]: _, ...rest } = bubbles.peek();
-    bubbles.value = rest;
-  }, stay + 400);
 }
 
 /** Chance, so that nobody says the same after every trick. */
@@ -94,7 +88,7 @@ export function react(before: Scene | null, now: Scene) {
   const wasOver = a && a.phase >= Phase.RoundOver;
   if (fresh && b.log.length === 0) {
     play('deal');
-    bubbles.value = {};
+    bubbles.value = new Map();
     gone.value = null;
   }
   for (const { p, m } of fresh ? [] : since(a!, b)) {

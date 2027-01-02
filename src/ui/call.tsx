@@ -126,7 +126,7 @@ export function knocked(seat: number) {
   if (w) wait.value = { ...w, knocks: [...w.knocks, Date.now()] };
   if (!s?.look || who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== s.look.me)) return;
   // over one's own hand it would read as if it were one's own turn
-  if (seat !== s.look.me) knock(seat);
+  if (seat !== s.look.me) knock(who.id);
   if (s.look.current === s.look.me) call();
 }
 /** At a table of six no robot takes over: whose turn it is while nobody is there. The match stands still until then. */
