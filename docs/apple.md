@@ -47,6 +47,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
 - Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
+- When the page loads anew or the app is quit, the room is closed. 继续牌局 opens it again with the match, unless the host had closed it. Guests try the same address all the time and take their seats again by themselves.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
 `scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
