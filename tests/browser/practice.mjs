@@ -34,7 +34,7 @@ await press('和机器人打');
 
 // in the middle of a round, and back to it
 await page.waitForSelector('.hand .card');
-for (let i = 0, mine = 0; i < 2000 && mine < 3; i++) ((await act(page)) === 'play' && mine++, await page.waitForTimeout(20));
+for (let i = 0, mine = 0; i < 2000 && mine < 3; i++) (['play', 'pass'].includes(await act(page, { next: false })) && mine++, await page.waitForTimeout(20));
 // what one has put together stays so, whatever is looked at or tried in between
 const turn = async () => {
   for (let i = 0; i < 3000 && !(await page.$('.playing button')); i++) await page.waitForTimeout(20);

@@ -99,8 +99,8 @@ const LEFT = { after: 45, every: 1 / 10 };
 /** A phone: its picture is some 2100 pixels wide, and its memory is short. */
 const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
-/** How low the biggest bomb lies in the picture, how high it may be there, and how much it leans towards whoever looks. */
-const PRIZE = { y: 0.88, high: 0.195, lean: 0.85 };
+/** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
+const PRIZE = { high: 0.21, lean: 0.85 };
 /** The system has taken the graphics chip away. */
 export class Lost extends Error {
   override name = 'Lost';
@@ -722,9 +722,11 @@ export class Stage {
     // above the ends of the fan, where it hangs lower
     const [lineL, line] = (this.lefty ? [this.ends[1], this.ends[0]] : this.ends).map((top) => (top * far) / this.reach + r * 1.15);
     const { play, pass, hint, sort, group, ways, talk } = this.discs;
-    const put = (d: Disc, x: number, y: number, size: number) => {
-      const press = d.step(dt, size * this.leant);
-      d.mesh.position.set(x * this.leant, y * this.leant, -far - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
+    // `near`: as large in the picture, but at a part of the distance
+    const put = (d: Disc, x: number, y: number, size: number, near = 1) => {
+      const k = this.leant * near;
+      const press = d.step(dt, size * k);
+      d.mesh.position.set(x * k, y * k, -far * near - Math.max(0, press) * 0.6).applyMatrix4(this.camera.matrixWorld);
       d.mesh.quaternion.copy(this.camera.quaternion).multiply(turn(X, -0.3)).multiply(turn(Y, x > 0 ? -0.16 : 0.16));
       const p = d.mesh.position.clone().project(this.camera);
       Object.assign(d.seen, { x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h, r: size * px });
@@ -733,7 +735,10 @@ export class Stage {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
       const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
-      put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size);
+      // on a page that is higher than wide its lower edge would lie in the table
+      const low = new THREE.Vector3(x, -high + this.handInset / px + size * 0.1, -far).applyMatrix4(this.base.matrixWorld).y;
+      const eye = this.base.position.y;
+      put(play, x + this.shift * 2 * wide, -high + this.handInset / px + size * 1.25, size, Math.min(1, (eye - 1.5) / (eye - low)));
       for (const d of [pass, hint, sort, group, ways, talk]) d.shown = false, d.step(dt, 1);
       return;
     }
@@ -1146,12 +1151,15 @@ export class Stage {
   private final = false;
   /** The biggest bomb of the match, where there is room for it between the title and the disc. */
   private prize: Card[] = [];
-  /** Its left and right end, as parts of the width. */
-  room: [number, number] = [0.46, 0.72];
+  /** Its left and right end as parts of the width, and its middle as a part of the height; null where there is none. */
+  room: [number, number, number] | null = null;
+  /** Its upper edge in px, and the middle of that. */
+  private above: [number, number] | null = null;
   /** Whoever played it throws it once more; null takes it away. */
   boast(m: Move | null, level = 0, at = 0) {
     for (const c of this.prize) c.fade = 0.25;
     this.prize = [];
+    this.above = null;
     if (!m || !this.final) return;
     this.stir(2);
     const from = this.eggs[at].root.position;
@@ -1165,6 +1173,7 @@ export class Stage {
     else this.eggs[at].hop(1.1);
   }
   private boasted() {
+    if (!this.room) return;
     const { x, z } = this.prize[this.prize.length >> 1].goal.at;
     this.burst.at(x, z, 1, 'gold');
     this.flare = 0.2;
@@ -1173,19 +1182,31 @@ export class Stage {
   /** It stays at the same place of the picture, whatever shape that has. */
   private layPrize() {
     const n = this.prize.length;
+    this.above = null;
     if (!n) return;
-    const ray = new THREE.Vector3(this.room[0] + this.room[1] - 1, 1 - PRIZE.y * 2, 0.5).unproject(this.base).sub(this.base.position).normalize();
-    const mid = this.base.position.clone().addScaledVector(ray, (0.1 - this.base.position.y) / ray.y);
-    const far = this.frame_(mid.distanceTo(this.base.position));
-    const wide = far.wide * 2 * (this.room[1] - this.room[0]);
+    if (!this.room) {
+      for (const c of this.prize) c.goal.size = c.now.size = 0.001;
+      return;
+    }
+    const [from, to, low] = this.room;
+    const eye = this.base.position;
+    const ray = new THREE.Vector3(from + to - 1, 1 - low * 2, 0.5).unproject(this.base).sub(eye).normalize();
+    const at = (high: number) => eye.clone().addScaledVector(ray, (high - eye.y) / ray.y);
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(this.base.quaternion);
+    const far = this.frame_(at(1.5).sub(eye).dot(ahead));
+    const wide = far.wide * 2 * (to - from);
     const size = Math.min((far.high * 2 * PRIZE.high) / H, wide / (W * (1 + (n - 1) * 0.5)));
     const step = W * size * 0.5;
+    const rise = 0.25 + (H / 2) * size * Math.sin(PRIZE.lean);
+    const mid = at(rise);
     this.prize.forEach((c, i) => {
       const d = i - (n - 1) / 2;
-      c.goal.at.set(mid.x + d * step, 0.25 + (H / 2) * size * Math.sin(PRIZE.lean) + i * 0.03, mid.z + d * d * 0.03);
+      c.goal.at.set(mid.x + d * step, rise + i * 0.03, mid.z + d * d * 0.03);
       c.goal.turn.copy(turn(Y, -d * 0.03)).multiply(turn(X, PRIZE.lean - Math.PI / 2));
       c.goal.size = size;
     });
+    const tops = [0, n >> 1, n - 1].map((i) => new THREE.Vector3(0, H / 2, 0).applyQuaternion(this.prize[i].goal.turn).multiplyScalar(size).add(this.prize[i].goal.at).project(this.base));
+    this.above = [Math.round(((from + to) / 2) * this.size.w), Math.round(((1 - Math.max(...tops.map((v) => v.y))) / 2) * this.size.h)];
   }
   /** Somebody has no cards any more. */
   private out(at: number, fresh: boolean) {
@@ -1463,7 +1484,7 @@ export class Stage {
     const top = Math.round(this.size.h / 2 - this.top * px);
     // left of what the partner plays, and beyond what the one at the left plays
     const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
-    const at = { eggs, spots, free, top, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const at = { eggs, spots, free, top, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1490,6 +1511,8 @@ export interface Places {
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;
+  /** The middle of the upper edge of the biggest bomb, at the end of a match. */
+  prize: [number, number] | null;
   discs: Record<DiscId, [number, number, number]>;
 }
 export type { Look };
