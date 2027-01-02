@@ -15,14 +15,14 @@ From Poly Haven, all CC0 (https://polyhaven.com/license), 2K, used only to light
 | `dark_wood` diff, rough, nor_gl (https://polyhaven.com/a/dark_wood) | the table in the icon |
 
 The print on the newspaper hat is set in ZCOOL QingKe HuangYou (SIL Open Font License), from the Google Fonts repository, kept in
-`.cache/fonts`, and rendered into the texture as a picture.
+`.cache/fonts`, and rendered into the texture as a picture. So is Noto Serif SC (SIL Open Font License), for the words on the silver lock.
 
 To make them again, put the files (named `symmetrical_garden_02.hdr`, `studio_small_09.hdr`, `dark_wood_diff.jpg`,
 `dark_wood_rough.jpg`, `dark_wood_nor_gl.jpg`) into a folder named by `GD_EGG_ASSETS`, then:
 
     node art/back.mjs
     blender -b -P art/wardrobe.py -- models               # src/assets/parts/*.webp, and the models into GD_EGG_WORK/parts
-    art/pack.sh "$GD_EGG_WORK/parts"                      # src/assets/parts/*.glb
+    art/pack.sh "$GD_EGG_WORK/parts"                      # src/assets/parts/*.glb, with the coarse triangles of art/far.mjs
     blender -b -P art/wardrobe.py -- pictures             # src/assets/looks/*.webp and src/assets/eggs/*.webp
     blender -b -P art/wardrobe.py -- sheet s5h9b9+s2h12b3 --out sheet.png    # only to look at
     blender -b -P art/icon.py -- --layers 1               # art/icon-*.png

@@ -1214,7 +1214,8 @@ def eye(i, s):
     out = [bead]
     if i in IVORY:  # ivory with a black centre
         bead.tint[:] = E.lin("#e6cf98")[:3]
-        front = ball((0, 0, 0), 1, "bead", "#0b0706", 18).move(Matrix.Translation((0, -0.26, 0)) @ Matrix.Diagonal((0.84, 0.84, 0.84, 1)))
+        # a cap that begins on a circle of the ivory, not where two balls happen to cut each other
+        front = lathe([(r * math.sin(a), r * math.cos(a)) for r, a in ((0.97, 0.86), (1.035, 0.83), (1.07, 0.74), (1.09, 0.6), (1.1, 0.42), (1.105, 0.22), (1.105, 0.02))], "bead", 32, tint="#0b0706", cap1=True).move(Matrix.Rotation(math.pi / 2, 4, "X"))
         out.append(front)
     return [p.move(m @ shape) for p in out], m
 

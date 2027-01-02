@@ -1,7 +1,7 @@
 // What an egg wears: the text that says it, what may come over the line, and the files of every part.
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { change, COLLECTIONS, COMPOSE, cleanLook, company, LAST, lookOf, outfit, partsOf, put, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
+import { change, COLLECTIONS, colours, COMPOSE, cleanLook, company, LAST, lookOf, outfit, partsOf, put, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
 import { RULES } from '../src/engine/engine';
 import type { Settings } from '../src/table/protocol';
 import { parseAsk, parseTell } from '../src/table/parse';
@@ -135,6 +135,23 @@ test('a surprise is always an egg that can be worn, and hardly ever the same', (
     seen.add(spell(o));
   }
   expect(seen.size).toBeGreaterThan(1500);
+});
+
+test('a surprise keeps to the colours of one family, and one thing at most draws the eye', () => {
+  for (const slot of SLOTS) {
+    const known = Array.from({ length: LAST[slot] + 1 }, (_, n) => colours(slot, n));
+    expect(known.every((c) => /^[rbgen]+!?$/.test(c)), slot).toBe(true);
+    expect(colours(slot, LAST[slot] + 1)).toBeUndefined();
+  }
+  const met = new Set<string>();
+  for (let i = 0; i < 20_000; i++) {
+    const o = outfit(surprise());
+    const on = SLOTS.filter((k) => k === 's' || o[k]).map((k) => (met.add(k + o[k]), colours(k, o[k])));
+    expect(on.filter((c) => c.includes('!')).length, spell(o)).toBeLessThan(2);
+    expect([...'rbge'].some((c) => on.every((x) => x.includes(c) || x.includes('n'))), spell(o)).toBe(true);
+  }
+  // nothing is left out for good
+  for (const slot of SLOTS) for (let n = slot === 's' ? 0 : 1; n <= LAST[slot]; n++) expect(met.has(slot + n), slot + n).toBe(true);
 });
 
 test('four different eggs on the front page, whatever one wears', () => {

@@ -1,5 +1,6 @@
 // How outfits look in the game: six eggs at the real table as on the smallest phone, and each in the dressing room.
 //   node art/seen.mjs <folder> <look>+<look>+…  [address of a running copy]      SIZE=844x390 PLACE=lamp
+// With AGAINST=<look>+<look>… the time of a picture with these and with the first ones is measured in turns.
 import { createServer } from 'vite';
 import { browser, open } from '../tests/browser/player.mjs';
 
@@ -34,7 +35,30 @@ table.begin();
 await page.waitForSelector('.who.six', { state: 'attached', timeout: 60000 });
 await page.waitForTimeout(6000);
 await page.screenshot({ path: `${folder}/table.png` });
-console.log(JSON.stringify(await page.evaluate(() => { const { info } = document.querySelector('canvas.world').stage.renderer; return { triangles: info.render.triangles, calls: info.render.calls, textures: info.memory.textures }; })));
+const sets = { these: looks, ...(process.env.AGAINST && { others: process.env.AGAINST.split('+') }) };
+console.log(JSON.stringify(await page.evaluate(async (sets) => {
+  const stage = document.querySelector('canvas.world').stage, { renderer, scene, camera } = stage, gl = renderer.getContext();
+  const out = Object.fromEntries(Object.keys(sets).map((k) => [k, { ms: [] }])), dot = new Uint8Array(4);
+  const draw = (shadows) => {
+    renderer.shadowMap.needsUpdate = shadows;
+    renderer.render(scene, camera);
+    // the picture is not done before one has asked for a point of it
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+  };
+  for (let turn = 0; turn < (Object.keys(sets).length > 1 ? 8 : 1); turn++) for (const [name, looks] of Object.entries(sets)) {
+    stage.eggs.forEach((e, i) => e.wear(looks[i % looks.length]));
+    await new Promise((r) => setTimeout(r, turn ? 300 : 4000));
+    for (let i = 0; i < 20; i++) draw(true);
+    const from = performance.now();
+    for (let i = 0; i < 60; i++) draw(true);
+    out[name].ms.push(+((performance.now() - from) / 60).toFixed(2));
+    for (const [k, shadows] of [['withShadows', true], ['without', false]]) draw(shadows), (out[name][k] = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls });
+    out[name].textures = renderer.info.memory.textures;
+  }
+  for (const o of Object.values(out)) o.median = [...o.ms].sort((a, b) => a - b)[o.ms.length >> 1];
+  const named = gl.getExtension('WEBGL_debug_renderer_info');
+  return { chip: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), size: [gl.drawingBufferWidth, gl.drawingBufferHeight], ...out };
+}, sets)));
 await page.close();
 const own = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { face: 0, look: looks[0], sound: 0 } });
 await own.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('设置') || x.ariaLabel?.includes('设置')).click());

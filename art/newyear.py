@@ -256,8 +256,8 @@ def lantern_pictures(w=1024, h=512):
     q = np.clip(v / 0.72, 0, 1)
     back = 1 - np.abs(q * 2 - 1)  # 1 along the back, 0 along the belly
     d, tone = scales((q * 1.0), 1 - u, 16, 24)
-    c = blend("#ffe9b8", "#f4711f", smooth(back, 0.22, 0.6))
-    c = blend(c, "#d22c16", smooth(back, 0.56, 0.92))
+    c = blend("#fff0c0", "#ffa43c", smooth(back, 0.2, 0.66))
+    c = blend(c, "#ea5220", smooth(back, 0.66, 0.97))
     head = smooth(u, 0.77, 0.775)
     edge = smooth(d, 0.74, 0.9) * (1 - head)
     c = blend(c, "#8e1c10", edge * smooth(back, 0.12, 0.35) * 0.85)
@@ -266,8 +266,8 @@ def lantern_pictures(w=1024, h=512):
     c = blend(c, "#7f1a10", gill * 0.9)
     c = blend(c, "#e23a1c", head * smooth(back, 0.45, 0.6) * 0.9)
     c = blend(c, "#ffdf9a", head * np.exp(-((back - 0.35) / 0.1) ** 2) * 0.8)
-    rib = np.exp(-(((u * 9.0) % 1 - 0.5) / 0.018) ** 2)
-    c = blend(c, "#6e2f12", rib * 0.55)
+    rib = np.exp(-(((u * 12.0) % 1 - 0.5) / 0.05) ** 2) * (u < 0.83)
+    c = blend(c, "#8a3a14", rib * 0.45)
     # the fins: rays
     ray = np.abs(((u * 20) % 1) - 0.5) * 2
     f = np.clip((v - 0.76) / 0.24, 0, 1)
@@ -275,8 +275,8 @@ def lantern_pictures(w=1024, h=512):
     fin = blend(fin, "#8e1c10", smooth(ray, 0.84, 0.95) * 0.8)
     fin = blend(fin, "#fff0c8", smooth(f, 0.9, 0.95))
     c = np.where(body[..., None], c, fin)
-    lit = np.where(body, 0.4 + 0.32 * (1 - back) + 0.12 * np.sin(u * math.pi), 0.24)[..., None]
-    glow = c ** 1.25 * lit * np.array([1.0, 0.8, 0.52]) * np.where(body, 1 - 0.5 * rib, 1)[..., None]
+    lit = np.where(body, 0.55 + 1.0 * (1 - back) + 0.1 * np.sin(u * math.pi), 0.6)[..., None]
+    glow = c ** 1.1 * lit * np.array([1.0, 0.64, 0.2]) * np.where(body, 1 - 0.5 * rib, 1)[..., None]
     return c, glow
 
 
@@ -386,28 +386,53 @@ def lion():
 
 
 def fish_lantern():
-    """A carp of paper with a light in it, carried through the village on the fifteenth; here it lies over the head."""
-    n, rows = 28, 44
+    """A carp of paper with a light in it, carried through the village on the fifteenth. It lies curled round the head,
+    with its face to the front and its tail in the air."""
+    n, rows = 28, 64
     k = np.linspace(0, 1, rows)
-    a = np.interp(k, [0, 1], [-1.2, 1.3])
-    # the middle of its body, an arch over the head
-    path = np.stack([2.12 * np.sin(a), 0.1 + 0.0 * a, 4.2 + 2.18 * np.cos(a) + 0.5 * np.exp(-((k - 0.02) / 0.16) ** 2)], -1)
-    along = np.gradient(path, axis=0)
-    along /= np.linalg.norm(along, axis=1, keepdims=True)
-    up = np.stack([-along[:, 2], 0 * k, along[:, 0]], -1)
-    high = np.interp(k, [0, 0.06, 0.2, 0.42, 0.62, 0.78, 0.9, 0.965, 1], [0.2, 0.24, 0.47, 0.78, 0.9, 0.87, 0.68, 0.44, 0.2])
-    for _ in range(2):
-        high[1:-1] = (high[:-2] + 2 * high[1:-1] + high[2:]) / 4
-    wide = high * np.interp(k, [0, 0.3, 1], [0.55, 0.86, 0.9])
     t = circle(n)
+    # from the tail on the right, round the back and the left, over the brow to the mouth; x, y, z and how thick
+    way = np.array([(2.02, -0.42, 6.05, 0.2), (1.98, 0.3, 5.55, 0.34), (1.5, 1.35, 5.1, 0.52), (0.2, 2.05, 4.98, 0.66), (-1.25, 1.55, 5.1, 0.76), (-1.95, 0.3, 5.35, 0.84),
+                    (-1.5, -1.05, 5.62, 0.9), (-0.62, -1.85, 5.5, 0.94), (-0.1, -2.35, 5.2, 0.9), (0.02, -2.72, 5.0, 0.7), (0.03, -2.95, 4.9, 0.36)])
+    at = np.linspace(0, 1, len(way))
+    way = np.stack([np.interp(k, at, way[:, c]) for c in range(4)], -1)
+    for _ in range(14):
+        way[1:-1] = (way[:-2] + 2 * way[1:-1] + way[2:]) / 4
+    path, high = way[:, :3], way[:, 3].copy()
+    head = k > 0.84
+    high[head] = np.interp(k[head], [0.84, 0.9, 0.95, 0.985, 1], [high[~head][-1], 0.9, 0.76, 0.52, 0.26])
+    # nothing of it is inside the egg
+    z = np.linspace(2.8, 5.69, 120)
+    for _ in range(3):
+        for i, c in enumerate(path):
+            q = math.hypot(c[0], c[1])
+            r = np.array([float(egg_r(h)) for h in z])
+            j = np.argmin((r - q) ** 2 + (z - c[2]) ** 2)
+            near = np.array([c[0] / q * r[j], c[1] / q * r[j], z[j]])
+            _, nn = on_egg(math.atan2(c[0], -c[1]), float(z[j]))
+            gap = float(np.dot(c - near, nn))
+            if gap < high[i] * 0.84:
+                path[i] = c + np.array(nn) * (high[i] * 0.84 - gap)
+        path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
+    unit = lambda x: x / np.linalg.norm(x, axis=-1, keepdims=True)
+    along = unit(np.gradient(path, axis=0))
+    out_ = np.stack([path[:, 0], path[:, 1], 0 * k], -1)
+    up = unit(out_) * np.interp(k, [0, 0.55, 0.8, 1], [0.55, 0.5, 0.1, 0.0])[:, None] + [0, 0, 1]
+    up = unit(up - (up * along).sum(-1, keepdims=True) * along)
+    side = np.cross(up, along)
+    wide = high * np.interp(k, [0, 0.3, 0.86, 1], [0.6, 0.88, 1.06, 1.1])
     # paper between the hoops falls in a little
-    hollow = 1 - 0.05 * np.abs(np.cos(k * 9 * math.pi)) ** 0.7
-    ring = path[:, None] - np.cos(t)[None, :, None] * up[:, None] * (high * hollow)[:, None, None] + np.sin(t)[None, :, None] * np.array([0, 1.0, 0]) * (wide * hollow)[:, None, None]
+    hollow = 1 - 0.06 * np.abs(np.cos(k * 12 * math.pi)) ** 0.7 * (k < 0.8)
+    ring = path[:, None] - np.cos(t)[None, :, None] * up[:, None] * (high * hollow)[:, None, None] + np.sin(t)[None, :, None] * side[:, None] * (wide * hollow)[:, None, None]
     uvs = [[(x, 0.72 * i / n) for i in range(n + 1)] for x in k]
     out = [grid(ring, "lantern", uvs=uvs, cap0=True, cap1=True)]
-    for x in np.arange(0.5, 9) / 9:  # the hoops
+    bamboo = "#8a4a20"
+    for x in (np.arange(10) + 0.5) / 12:  # the hoops of its frame, and the long ribs
         i = int(round(x * (rows - 1)))
-        out.append(tube(ring[i], 0.022, "wood", 5, (4, 0.1), "#c98a4a", closed=True))
+        out.append(tube(path[i] + (ring[i] - path[i]) * 1.012, 0.027, "wood", 5, (4, 0.1), bamboo, closed=True))
+    for j in (4, 9, 14, 19, 24):
+        rib = path[2:54] + (ring[2:54, j] - path[2:54]) * 1.01
+        out.append(tube(rib[::2], 0.018, "wood", 4, (8, 0.1), bamboo))
 
     def fin(points, tips, bend, cols=12, deep=5):
         """Between a line on the fish and a line in the air."""
@@ -416,46 +441,49 @@ def fish_lantern():
         x = np.linspace(0, len(points) - 1, cols)
         lay = lambda p: np.stack([np.interp(x, range(len(p)), p[:, c]) for c in range(3)], -1)
         A, B = lay(points), lay(tips)
+        across = np.cross(A[-1] - A[0], (B - A).mean(0))
         wave = np.cos(np.arange(cols) * math.pi) * 0.035
-        g = [A + (B - A) * f + np.array(bend) * f * f + np.array([0, 1, 0]) * (wave * f)[:, None] for f in q]
+        g = [A + (B - A) * f + np.array(bend) * f * f + across / (np.linalg.norm(across) + 1e-9) * (wave * f)[:, None] for f in q]
         return grid(g, "lantern", uvs=[[(i / (cols - 1) * 0.5, 0.78 + 0.2 * f) for i in range(cols)] for f in q], closed=False)
 
-    P = lambda x, h, y=0.0: np.array([np.interp(x, k, path[:, 0]), 0.1 + y, np.interp(x, k, path[:, 2])]) + np.array([np.interp(x, k, up[:, 0]), 0, np.interp(x, k, up[:, 2])]) * h
-    H = lambda x: float(np.interp(x, k, high))
-    back = np.linspace(0.3, 0.74, 7)
-    out.append(fin([P(x, H(x) * 0.95) for x in back], [P(x - 0.06, H(x) + d) for x, d in zip(back, (0.25, 0.55, 0.78, 0.86, 0.78, 0.6, 0.3))], (0, 0, 0), 15))
-    # the tail, in two lobes
+    I = lambda x: int(round(x * (rows - 1)))
+    P = lambda x, h, w=0.0: path[I(x)] + up[I(x)] * high[I(x)] * h + side[I(x)] * wide[I(x)] * w
+    back = np.linspace(0.36, 0.82, 12)
+    sail = 0.62 * np.sin(np.linspace(0.12, 1, 12) * math.pi * 0.93) ** 0.7
+    out.append(fin([P(x, 0.97) for x in back], [P(x - 0.02, 1) + up[I(x)] * d for x, d in zip(back, sail)], (0, 0, 0), 23))
+    # the tail stands up, in two lobes like a flag, its broad side to the front
+    root = path[0]
+    for tips in (((0.04, 0, 0.4), (-0.26, -0.06, 0.72), (-0.68, -0.1, 0.9), (-1.1, -0.12, 0.84), (-1.26, -0.12, 0.44)), ((0.04, 0, 0.4), (0.34, -0.02, 0.72), (0.78, 0.02, 0.84), (1.14, 0.06, 0.66), (1.2, 0.06, 0.2))):
+        s = np.sign(tips[-1][0])
+        foot = [root + [0.01 * s, 0, 0.1], root + [0.06 * s, 0, 0.08], root + [0.12 * s, 0, 0.03], root + [0.17 * s, 0, -0.05], root + [0.2 * s, 0, -0.14]]
+        out.append(fin(foot, [root + np.array(q) for q in tips], (0.06 * s, -0.12, 0), 19, 7))
+    out.append(tube(round_(0.2, 0, 18) * [1, 1, 1] + root, 0.05, "yarn", 6, (6, 1), "#e9b044", closed=True))
     for s in (-1, 1):
-        foot = [P(0.03, 0.2 * s * q) for q in (0.0, 0.5, 1.0)]
-        root, away = P(0.03, 0), -along[0]
-        tips = [root + away * L + up[0] * h for L, h in ((0.62, 0.02 * s), (1.05, 0.55 * s), (0.95, 1.0 * s))]
-        g = fin(foot, tips, (0, -0.1 * s, 0.0), 10)
-        out.append(g)
-    for s in (-1, 1):  # the fins at its breast
-        x = np.linspace(0.66, 0.76, 4)
-        out.append(fin([P(q, -0.1 * H(q), s * 0.92 * float(np.interp(q, k, wide))) for q in x], [P(q - 0.1, -0.5 * H(q) + d, s * (0.92 * float(np.interp(q, k, wide)) + 0.52)) for q, d in zip(x, (-0.02, -0.1, -0.05, 0.16))], (0, 0, 0.0), 8, 4))
-        # eyes, round as coins
-        c = P(0.872, 0.2 * H(0.872), s * 0.93 * float(np.interp(0.872, k, wide)))
-        m = frame(c, [0.35, s, 0.15])
-        for r, y, tint, mat in ((0.25, 0.0, "#f2b233", "gilt"), (0.205, 0.04, "#fff8e8", "glaze"), (0.115, 0.1, "#140d0b", "bead")):
-            out.append(egg_shaped(m @ T((0, y, 0)), (r, 0.07, r), mat, tint, 16))
+        # fins at its breast, spread to both sides
+        x = (0.78, 0.82, 0.86)
+        out.append(fin([P(q, -0.25, s * 0.93) for q in x], [P(q, -0.25, s * 0.93) + np.array([s * a, b, c]) for q, (a, b, c) in zip(x, ((0.95, 0.35, 0.5), (1.12, 0.05, 0.06), (0.7, -0.05, -0.34)))] if s else [], (0, 0, -0.08), 10, 5))
+        # eyes as large as coins, which look ahead
+        i = I(0.925)
+        c = P(0.925, 0.56, s * 0.8)
+        m = frame(c, unit(np.array([s * 0.62, -0.86, 0.3])))
+        for r, y, tint, mat in ((0.37, -0.02, "#f2b233", "gilt"), (0.315, 0.05, "#fff8e8", "glaze"), (0.185, 0.13, "#140d0b", "bead")):
+            out.append(egg_shaped(m @ T((-s * 0.03 if mat == "bead" else 0, y, 0)), (r, 0.11, r), mat, tint, 18))
         # whiskers
-        q = np.linspace(0, 1, 8)
-        w = P(0.985, -0.1, s * 0.13) + np.stack([0.12 * q + 0.1 * np.sin(q * 3), s * 0.3 * q, -0.55 * q ** 1.3], -1)
-        out.append(tube(w, 0.035 * (1 - 0.6 * q), "yarn", 5, (4, 1), "#c8281b"))
-    lips = P(1.0, 0.0)
-    a_ = circle(16)
-    side = np.cross(along[-1], up[-1])
-    out.append(tube(lips + along[-1] * 0.02 + 0.17 * np.cos(a_)[:, None] * up[-1] + 0.15 * np.sin(a_)[:, None] * side, 0.065, "paint", 7, tint="#c8281b", closed=True))
-    # the cap it is sewn to, and its edge of cord
-    rim = lambda l: 4.5 + 0.2 * np.cos(l)
-    body, _ = cap(rim, 0.09, "cotton", (9, 3.5), "#b8261c", n=56, rows=10, puff=0.05)
+        q = np.linspace(0, 1, 9)
+        w = P(0.985, -0.5, s * 0.75) + np.stack([s * (0.5 * q + 0.1 * np.sin(q * 3)), -0.16 * np.sin(q * 3), -0.05 * q + 0.22 * q * q - 0.28 * np.sin(q * 3)], -1)
+        out.append(tube(w, 0.042 * (1 - 0.6 * q), "yarn", 5, (4, 1), "#c8281b"))
+    # an open mouth
+    a_ = circle(20)
+    mouth = path[-1] + along[-1] * 0.03
+    out.append(tube(mouth + 0.27 * np.cos(a_)[:, None] * up[-1] + 0.33 * np.sin(a_)[:, None] * side[-1], 0.085, "paint", 8, tint="#c8281b", closed=True))
+    out.append(egg_shaped(frame(mouth, along[-1]), (0.28, 0.03, 0.22), "matte", "#5a140c", 14))
+    # a cord round the head holds it
     l = circle(56)
-    e, _ = on_egg(l, rim(l), 0.11)
-    out += [body, tube(e, 0.085, "yarn", 7, (26, 1), "#e9b044", closed=True)]
+    e, _ = on_egg(l, 4.42 + 0.12 * np.cos(l), 0.06)
+    out.append(tube(e, 0.07, "yarn", 7, (26, 1), "#e9b044", closed=True))
     hang = {}
-    for name, at, L in (("swingL", P(0.16, -H(0.16)), 0.72), ("swingR", P(0.84, -H(0.84)), 0.62)):
-        c = at + np.array([0.0, -0.12, 0.0])
+    for name, x, y, L in (("swingL", -2.02, -0.1, 0.66), ("swingR", 2.02, 0.1, 0.66)):
+        c = np.array([x, y, 4.42])
         hang[name] = ([tube([c, c - [0, 0, 0.2]], 0.025, "yarn", 5, (2, 1), "#e9b044"), ball(tuple(c - [0, 0, 0.27]), 0.11, "glaze", "#3aa57c", 12), *tassel(c - [0, 0, 0.34], L, "#c8281b", 3, 34)], c)
     return {"hat": out, **hang}
 
@@ -483,20 +511,14 @@ def haws():
     lean = T((0, 0.05, 5.5)) @ R(7, "Y") @ R(-3, "X")
     out = []
     k = np.linspace(0, 1, 12)
-    out.append(tube(np.stack([0 * k, 0 * k, -0.1 + 2.56 * k], -1), np.interp(k, [0, 0.93, 1], [0.085, 0.08, 0.02]), "wood", 8, (2, 0.15), "#ffe4b0"))
-    for z, r, s in ((0.66, 0.73, 1), (1.77, 0.56, 2)):
+    out.append(tube(np.stack([0 * k, 0 * k, -0.1 + 1.46 * k], -1), np.interp(k, [0, 0.93, 1], [0.085, 0.08, 0.02]), "wood", 8, (2, 0.15), "#ffe4b0"))
+    for z, r, s in ((0.42, 0.56, 1), (1.1, 0.38, 2)):
         out += haw((0, 0, z), r, s, 30 * s)
         # the little star left of its flower
         for i in range(5):
             a = i * TAU / 5
             out.append(egg_shaped(T((math.sin(a) * 0.17, -math.cos(a) * 0.17, z + r * 0.9)) @ Matrix.Rotation(a, 4, "Z") @ R(35, "X"), (0.06, 0.15, 0.03), "matte", "#5a2a16", 6))
-    # sugar that ran down and set: a thin plate beside each, and a skin over the crown of the egg with drops at its edge
-    for z, r, turn, L in ((0.6, 0.73, 60, 0.4), (1.73, 0.56, -75, 0.32)):
-        a = np.linspace(-1.0, 1.0, 17)
-        rag = L * np.cos(a * math.pi / 2) ** 0.6 * (1 + 0.16 * np.sin(a * 9) + 0.1 * np.sin(a * 17))
-        plate = [np.stack([np.sin(a) * (r * 0.98 + rag * q), -np.cos(a) * (r * 0.98 + rag * q), 0 * a + z - 0.1 * q * q], -1) for q in (0, 0.5, 1)]
-        out.append(grid(plate, "amber", closed=False).move(R(turn, "Z")))
-        out.append(tube(plate[-1], 0.03, "amber", 5).move(R(turn, "Z")))
+    # sugar that ran down and set: a skin over the crown of the egg with drops at its edge
     out = [p.move(lean) for p in out]
     drip = lambda l: 4.72 + 0.14 * np.cos(l) - 0.34 * np.clip(np.cos(l * 7 + 0.9 * np.sin(l * 2)), 0, 1) ** 3 + 0.05 * np.sin(l * 4)
     skin, _ = cap(drip, lambda l, z, t: 0.02 + 0.07 * np.clip(1 - t * 2.5, 0, 1) ** 0.5 * 0 + 0.07 * np.sin(np.clip(t * 6, 0, 1) * math.pi / 2), "amber", (1, 1), n=126, rows=12)
@@ -529,7 +551,7 @@ def kumquats():
     out.append(lathe([(r - 0.02, -0.06), (r + 0.13, -0.03), (r + 0.25, 0.05), (r + 0.28, 0.16), (r + 0.2, 0.25), (r + 0.05, 0.26), (r - 0.04, 0.18)], "glaze", 56, tint="#1a3186").move(tilt))
     for q, z in ((r + 0.285, 0.12), (r + 0.1, 0.275)):
         out.append(tube(round_(q, z, 56), 0.035, "gilt", 5, tint="#eebb4c", closed=True).move(tilt))
-    bed = [(r - 0.02, 0.16), (r - 0.3, 0.44), (r - 0.75, 0.74), (0.3, 1.0)]
+    bed = [(r - 0.02, 0.16), (r - 0.3, 0.42), (r - 0.75, 0.68), (0.3, 0.9)]
     out.append(lathe(bed, "felt", 40, (5, 1.4), "#5d7f33", cap1=True).move(tilt))
     i = rng.uniform(0, 1, 420)
     a = rng.uniform(0, TAU, 420)
@@ -541,11 +563,11 @@ def kumquats():
     for a, q in ((0.35, 0.1), (0.62, 0.16), (-0.5, 0.12), (-0.2, 0.06), (1.3, 0.1), (-1.5, 0.14)):
         out.append(egg_shaped(tilt @ T((math.sin(a) * (r - 0.14), -math.cos(a) * (r - 0.14), 0.3 + q * 0.3)) @ Matrix.Rotation(a * 3, 4, "Z"), (0.13 + q * 0.3, 0.11, 0.08), "flesh", "#e9e4d8", 10))
     k = np.linspace(0, 1, 6)
-    out.append(tube(np.stack([0.06 * np.sin(k * 4), 0 * k, 5.7 + 0.6 * k], -1), 0.13 - 0.03 * k, "wood", 8, (1, 0.4), "#8a6a4a"))
+    out.append(tube(np.stack([0.06 * np.sin(k * 4), 0 * k, 5.6 + 0.2 * k], -1), 0.13 - 0.03 * k, "wood", 8, (1, 0.4), "#8a6a4a"))
     # the crown: wider below than above
-    mid = np.array([0, 0.05, 6.72])
-    size = lambda d: np.array([1.6, 1.48, 1.08]) * (1 - 0.14 * d[..., 2:3])
-    out.append(egg_shaped(T(mid), (1.28, 1.2, 0.86), "leaf", "#1f4a1e", 18))
+    mid = np.array([0, 0.05, 5.98])
+    size = lambda d: np.array([1.74, 1.58, 0.74]) * (1 - 0.14 * d[..., 2:3])
+    out.append(egg_shaped(T(mid), (1.4, 1.28, 0.58), "matte", "#16350f", 18))
     golden = lambda m, j=0.0: (lambda i: np.stack([np.cos(i * 2.39996) * np.sqrt(1 - (1 - 2 * (i + 0.5) / m) ** 2), np.sin(i * 2.39996) * np.sqrt(1 - (1 - 2 * (i + 0.5) / m) ** 2), 1 - 2 * (i + 0.5) / m], -1))(np.arange(m))
     for d in golden(300):
         d = d + rng.normal(size=3) * 0.1
@@ -554,7 +576,7 @@ def kumquats():
         way = d * 0.7 + rng.normal(size=3) * 0.55 + [0, 0, 0.1]
         m = frame(p, d + rng.normal(size=3) * 0.35, rng.uniform(0, TAU)) @ R(float(rng.uniform(-50, -12)), "X")
         out.append(small_leaf(rng.uniform(0.4, 0.62), rng.uniform(0.12, 0.17), rng.choice(["#2f6a26", "#3d7f2c", "#4f9434", "#285c22"])).move(m))
-    for d in golden(34):
+    for d in golden(32):
         d = d + rng.normal(size=3) * 0.14
         d /= np.linalg.norm(d)
         if d[2] < -0.75:
@@ -564,7 +586,7 @@ def kumquats():
         out.append(egg_shaped(T(p), (q, q, q * 1.14), "flesh", rng.choice(["#f58a12", "#f79a1c", "#ef7a0e", "#f9ab2c"]), 12))
         out.append(egg_shaped(T(p + [0, 0, q * 1.12]), (0.05, 0.05, 0.03), "leaf", "#4f7a2c", 6))
     # red envelopes, a gold coin printed on each
-    for name, l, z, turn in (("swingA", -0.62, 6.38, -6), ("swingB", 0.5, 6.2, 8), ("swingC", 1.75, 6.42, 0), ("swingD", -1.9, 6.3, 0)):
+    for name, l, z, turn in (("swingA", -0.62, 5.95, -6), ("swingB", 0.5, 5.82, 8), ("swingC", 1.75, 5.95, 0), ("swingD", -1.9, 5.88, 0)):
         d = np.array([math.sin(l), -math.cos(l), 0])
         at = np.array([d[0] * 1.74, 0.05 + d[1] * 1.62, z])
         m = frame(at, d, math.radians(turn))

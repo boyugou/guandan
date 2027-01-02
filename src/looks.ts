@@ -70,11 +70,40 @@ const twin = (look: string) => {
   return SETS.flatMap((set, face) => { const p = outfit({ face, look: set }); return p.s === o.s && p.h === o.h ? [face] : []; });
 };
 
-/** Any egg, but one that somebody could have thought of: always something on the head, now and then a small thing or two. */
+/**
+ * The colours of each part by its number, for eggs put together by chance: r red and gold, b blue and white, g leaves and
+ * jade, e straw, wood and earth; n goes with all. What draws the eye by itself has a `!`.
+ */
+const COLOURS = {
+  s: 'e bg e r n e en b e bg br! e br! g r! r! r br! r!',
+  h: 'n b eg gn n n rbe e b r! n g gr! be e rg! er! r! r! r! rg!',
+  b: 'n en e eg nr b eg e er e er r! rg! g r! b er r! b! er r!',
+  g: 'n n n',
+  f: 'n n n n n rn',
+  n: 'n er n r er r rb rn r',
+  e: 'n re rg n g r r',
+} satisfies Record<Slot, string>;
+export const colours = (slot: Slot, n: number) => COLOURS[slot].split(' ')[n];
+const loud = (slot: Slot, n: number) => colours(slot, n).includes('!');
+
+/**
+ * An egg by chance: everything in the colours of its shell, one thing at most that draws the eye, always something on the
+ * head, now and then a small thing or two.
+ */
 export function surprise(random: () => number = Math.random): Dressed {
-  const any = (slot: Slot) => 1 + Math.floor(random() * LAST[slot]);
+  const pick = <T,>(from: T[]) => from[Math.floor(random() * from.length)];
   const s = Math.floor(random() * (LAST.s + 1));
-  const o: Outfit = { s, h: any('h'), b: any('b'), g: 0, f: 0, n: 0, e: 0 };
+  const own = colours('s', s);
+  const colour = pick([...(own.includes('n') ? 'rbge' : own.replace('!', ''))]);
+  let quiet = loud('s', s);
+  const any = (slot: Slot) => {
+    const n = pick(Array.from({ length: LAST[slot] }, (_, i) => i + 1).filter((i) => (colours(slot, i).includes(colour) || colours(slot, i).includes('n')) && !(quiet && loud(slot, i)))) ?? 0;
+    quiet ||= loud(slot, n);
+    return n;
+  };
+  const o: Outfit = { s, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0 };
+  // whichever is chosen first may be the loud one
+  for (const slot of pick<Slot[]>([['h', 'b'], ['b', 'h']])) o[slot] = any(slot);
   const small = (['g', 'f', 'n', 'e'] as const).map((slot) => ({ slot, by: random() })).sort((a, b) => a.by - b.by);
   // a painted face has enough on it already
   for (const { slot } of small.slice(0, Math.floor(random() * 3))) if (!(s === 12 && slot === 'f')) o[slot] = any(slot);

@@ -343,7 +343,8 @@ MATERIALS.update({
     "petal": lambda: C.material("petal", rough=0.6, sheen=("#4a3a38", 0.4), double=True),
     "flesh": lambda: C.material("flesh", rough=0.3, double=True),
     "gilt": lambda: C.material("gilt", rough=0.2, metal=1.0),
-    "silver": lambda: C.material("silver", rough=0.4, metal=1.0),
+    "silver": lambda: C.material("silver", rough=0.5, metal=0.9),
+    "locket": lambda: locket_material(),
     "rouge": lambda: C.material("rouge", C.once("pic-rouge", lambda: C.picture("rouge", *(lambda c, a: (c, True, a))(*rouge_picture()))), rough=0.6, alpha="picture"),
     "drop": lambda: C.material("drop", rough=0.02, alpha=0.35, base=(0.8, 0.95, 0.9, 1)),
 })
@@ -1170,23 +1171,51 @@ def necklace(z0, off, drop=0.34):
     return on_egg(l, z, off)
 
 
+def lock_edge(a):
+    """How far the edge of the lock is from its middle, in each direction: a cloud of five lobes, flat below."""
+    return 1 + 0.085 * np.abs(np.cos(a * 2.5)) ** 0.8 - 0.05 * np.exp(-((np.abs((a + math.pi) % TAU - math.pi) - math.pi) / 0.5) ** 2)
+
+
+def locket():
+    """The face of the silver lock: a long life in four signs, flowers beside them, a ground of fine rings; dark where it is cut."""
+    w, h = 1300, 975
+    o = [f'<rect width="{w}" height="{h}" fill="#fff"/>']
+    for y in range(20, h, 34):
+        for x in range(20 + (y // 34 % 2) * 17, w, 34):
+            o.append(f'<circle cx="{x}" cy="{y}" r="9" fill="none" stroke="#9a9a9a" stroke-width="4"/>')
+    o.append('<rect x="395" y="205" width="510" height="565" rx="70" fill="#fff" stroke="#3a3a3a" stroke-width="15"/>')
+    for x, y, sign in ((650, 445, "长命"), (650, 695, "百岁")):
+        o.append(f'<text x="{x}" y="{y}" text-anchor="middle" font-family="Noto Serif SC" font-weight="900" font-size="225" fill="#111">{sign}</text>')
+    for x in (255, 1045):
+        for i in range(8):
+            o.append(f'<path transform="translate({x} 490) rotate({i * 45})" d="M0 -26C52 -60 44 -128 0 -150C-44 -128 -52 -60 0 -26Z" fill="#fff" stroke="#222" stroke-width="13"/>')
+        o.append(f'<circle cx="{x}" cy="490" r="25" fill="#fff" stroke="#222" stroke-width="12"/>')
+    o.append('<path d="M430 150Q650 60 870 150M470 840Q650 905 830 840" fill="none" stroke="#333" stroke-width="15" stroke-linecap="round"/>')
+    return C.grab(bpy.data.images.load(E.rasterise("locket", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">{"".join(o)}</svg>', 1024)))[..., 0].astype(float)
+
+
+def locket_material():
+    def make():
+        cut = locket()
+        return C.picture("locket", C.blend("#57534d", "#dfdbd1", cut)), C.picture("locket-n", C.normal_from(cut, 2.2), colour=False)
+    c, n = C.once("pic-locket", make)
+    return C.material("locket", c, n, rough=0.52, metal=0.85)
+
+
 def lucky_lock():
     """A silver lock for a long life, on a ring, with three bells."""
     out = []
     p, n = necklace(2.12, 0.13, 0.1)
-    out.append(tube(p, 0.075, "silver", 8, tint="#dfe0e2", closed=True))
+    out.append(tube(p, 0.075, "silver", 8, tint="#dcd8cf", closed=True))
     m = spot(0, 1.56, 0.2) @ Matrix.Diagonal((1.42, 1.3, 1.5, 1))
-    a = circle(40)
+    a = circle(64)
+    # the shape of a cloud; its face is engraved, which is a picture
     c, s = np.sin(a), np.cos(a)
-    # the shape of a cloud
-    r = 1 + 0.1 * np.cos(a * 3) + 0.06 * np.cos(a * 6)
-    outline = lambda k, y: np.stack([c * 0.52 * r * k, np.full(40, y), s * 0.36 * r * k], -1)
-    out.append(grid([outline(0.9, -0.07), outline(1, 0), outline(0.94, 0.07), outline(0.84, 0.05), outline(0.78, 0.05), outline(0.3, 0.05), outline(0.03, 0.05)], "silver", tint="#e6e7ea", cap1=True).move(m))
-    edge = np.stack([c * 0.47 * r, np.full(40, 0.075), s * 0.315 * r], -1)
-    out.append(tube(edge, 0.035, "silver", 6, tint="#aeb0b6", closed=True).move(m))
-    out.append(ball((0, 0, 0), 1, "silver", "#8f9198", 16).move(m @ Matrix.Translation((0, 0.05, 0)) @ Matrix.Diagonal((0.3, 0.03, 0.2, 1))))
-    for x, z, w, h in ((0, 0.1, 0.3, 0.035), (0, 0.0, 0.34, 0.035), (0, -0.1, 0.3, 0.035), (0, 0.0, 0.035, 0.26), (-0.15, 0.03, 0.035, 0.15), (0.15, -0.03, 0.035, 0.15)):  # long life, more or less
-        out.append(ball((0, 0, 0), 1, "silver", "#f2f3f5", 8).move(m @ Matrix.Translation((x, 0.1, z)) @ Matrix.Diagonal((w / 2, 0.03, h / 2, 1))))
+    q = lock_edge(a)
+    outline = lambda k, y: np.stack([c * 0.54 * q * k, np.full(64, y), s * 0.37 * q * k], -1)
+    out.append(grid([outline(0.9, -0.07), outline(1, -0.02), outline(1, 0.03), outline(0.95, 0.07), outline(0.9, 0.07), outline(0.87, 0.045)], "silver", tint="#dcd8cf").move(m))
+    face = [outline(k, 0.045 + 0.03 * (1 - k * k)) for k in (0.88, 0.6, 0.3, 0.02)]
+    out.append(grid(face, "locket", uvs=[[(0.5 - p[i % 64][0] / 1.3, 0.5 + p[i % 64][2] / 0.975) for i in range(65)] for p in face], cap1=False).move(m))
     for x in (-0.26, 0, 0.26):
         top = np.array(m @ Vector((x, 0.0, -0.3)))
         out.append(tube([top, top - [0, -0.0, 0.14]], 0.022, "silver", 5, tint="#dfe0e2"))
