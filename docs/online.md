@@ -107,9 +107,27 @@ Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subsc
 | `test.mosquitto.org:8081` | 13 s | 0.16 s to 0.26 s | “free to use it for any application, but please do not abuse or rely upon it for anything of importance” |
 | `mqtt.eclipseprojects.io:443`, `public.mqtthq.com:8084` | never | | not used |
 
-None of them promises anything, and three say that they are for testing. **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are three operators, why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
+None of them promises anything, all but Mosquitto say that they are for learning and testing, and HiveMQ rules out more than that (see [below](#who-gets-to-see-what-and-on-what-terms)). **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are three operators, why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
 
 STUN: `stun.cloudflare.com` (26 ms) and `stun.miwifi.com` (0.2 s, reachable in China). Neither publishes terms for it. They see the address of a device, and nothing about the game.
+
+### Who gets to see what, and on what terms
+
+Read on 2 January 2027. “Logs: not said” means that we looked and found nothing, not that there are none.
+
+| Service | When a device connects | What it gets | Its terms | Logs |
+|---|---|---|---|---|
+| `broker.emqx.io`, `broker-cn.emqx.io` (EMQ) | host: as long as a room is open on the web. Guest: from the moment the link is opened, before 进房间 is pressed, and for 3 minutes if it is not pressed; then as long as they are in the room | IP address, times, sizes, the topic, sealed messages; the page's origin, which a browser sends with a WebSocket | [“Prototype, learn, and test”; “All messages are visible to other users. Do not send sensitive data.”](https://www.emqx.com/en/mqtt/public-mqtt5-broker) The second address is not on that page. The [terms of use](https://www.emqx.com/en/policy/terms-of-use) (6 July 2022) and [privacy policy](https://www.emqx.com/en/policy/privacy-policy) (20 June 2022) are about the website and do not name the broker | not said |
+| `broker.hivemq.com` (HiveMQ) | the same | the same | [“it must not be used in Production, Dev, Staging or UAT environments”](https://www.mqtt-dashboard.com/), and who connects has accepted that. The [terms](https://www.hivemq.com/legal/terms-of-service/) (9 September 2026) name this broker and allow “personal, non-commercial, or lawful business evaluation purposes”; the [acceptable use policy](https://www.hivemq.com/legal/acceptable-use-policy/) (9 September 2026) says that its services are “not intended for users under 18” | “technical and usage data (such as IP address, …)” may be collected; how long is not said |
+| `test.mosquitto.org` (the Mosquitto project) | the same | the same | [“You are free to use it for any application, but please do not abuse or rely upon it for anything of importance”](https://test.mosquitto.org/) | not said |
+| `stun.cloudflare.com` (Cloudflare) | host and guest, whenever a direct connection is looked for: after joining, and again when it breaks or has not come about | IP address and port, time | [“free and unlimited”](https://developers.cloudflare.com/realtime/turn/faq/); no conditions for STUN. The [privacy policy](https://www.cloudflare.com/privacypolicy/) (4 November 2025, a new one from 15 January 2027) does not name it | not said |
+| `stun.miwifi.com` (Xiaomi) | the same | the same | none found; the address comes from Xiaomi's routers, and nobody offers it to others | not said |
+| `nos.lol`, `nostr.mom` (one operator) | only after 8 s without any broker | IP address, times, sizes, the topic, sealed messages, a key made for the visit | [terms](https://nos.lol/terms.txt): as it is, for “users and bots” | “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”; messages about 5 minutes in memory; how long addresses are kept is not said |
+| GitHub Pages | when the page is loaded, when it looks for a new version, and with one `HEAD` when no broker answers | IP address, the page asked for, without what stands behind `#` | [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | for security, as GitHub says |
+
+- **A game alone, and a room on the local network, connect to none of these** (the web page itself comes from GitHub Pages). In the code only `newWeb` in `src/ui/state.ts` opens a room on the web: by 好友对战 on the web, by 通过互联网邀请好友 in an app, when the host's page is loaded anew in an open room, and by 继续牌局 if friends were in that match, because they come back by the same link.
+- **HiveMQ's words do not allow what we do**, however little it is: the published game is use in production. EMQX's words leave no more than a doubt in our favour. This is for the owner to decide and not for a footnote.
+- **What the store answers say**: “Data Not Collected” (`apple/store/zh.md`) and an empty list in `PrivacyInfo.xcprivacy`. The developer does get nothing. But Apple counts what partners keep for longer than a request needs, and for none of these services do we know how long an address is kept. So the answer cannot be shown to be right as long as rooms on the web use them.
 
 ### A network that lets only web pages through
 

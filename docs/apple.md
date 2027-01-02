@@ -225,7 +225,7 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
 - [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
   real-time processing from data retained beyond a request. Check connection logs as well as payloads.
 - [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
-  [HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/) advises against production use, and its
+  [HiveMQ](https://www.mqtt-dashboard.com/) says that its broker “must not be used in Production”, and its
   [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
   addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
 - [nos.lol and nostr.mom](https://nos.lol/terms.txt), used only when no broker answers, are provided without any

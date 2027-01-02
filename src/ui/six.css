@@ -50,6 +50,16 @@
   position: absolute; pointer-events: auto; bottom: 0; right: 0; margin: 0;
   display: grid; gap: .1em; width: min(35%, 138px * var(--u)); min-height: 42px; padding: .35em .6em; line-height: 1.2;
 }
+/* among four one's own label is as wide as what it says; the free place is above it, below the seat to the right */
+.room:not(.six) .places > .dismiss { bottom: calc(44px * var(--u)); width: min(32%, 116px * var(--u)); min-height: 38px; padding-block: .25em; }
+/* among six on the plain table it is the middle, between the two rows; who waits is told beside the code as well */
+.plain .room.six .places > .dismiss {
+  display: flex; gap: .6em; align-items: center; justify-content: center; bottom: auto; right: auto; left: 50%;
+  top: calc(50% + 23px * var(--u)); translate: -50% -50%; width: max-content; max-width: 90%; min-height: 32px; padding: .2em 1em;
+}
+#stage.plain:has(.room.six .moving) .comings { display: none; }
+/* and the word of who waits ends before one's own label, which is wide now */
+#stage:has(.room:not(.six) .moving) .comings { max-width: 19%; }
 .room .places > .dismiss.sent-off { width: auto; margin-right: calc(14px * var(--u)); }
 .room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
@@ -57,9 +67,9 @@
 .room.real.six:has(.moving) .over-disc span { display: none; }
 .room.real.six .sitter { padding-inline: .5em; white-space: nowrap; }
 .room.real.six .sitter b { max-width: 5.1em; }
-.room.real.six .target .sitter small, .room.real.six .moving .sitter b { display: none; }
+.room.real.six .target .sitter small, .room .moving .sitter b { display: none; }
 .room.real.six .moving .sitter { transform: none; }
-.room.real.six .moving small { overflow: hidden; text-overflow: ellipsis; }
+.room.real.six .moving small { white-space: normal; line-height: 1.15; text-wrap: balance; }
 /* A voice control beside a name leaves the row below available for its own players. */
 .room.real.six .seat:is(.at2, .at3, .at4) { max-width: calc(24% - 4px); }
 .room.real.six .seat:has(.ear) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }

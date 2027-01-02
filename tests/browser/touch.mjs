@@ -1,5 +1,5 @@
 // The picture in three dimensions under a finger: every card of the hand, sweeping, throwing, the wooden discs. node tests/browser/touch.mjs [address]
-import { browser, done, errors, open } from './player.mjs';
+import { browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -8,7 +8,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   const say = (ok, what) => {
     if (!ok) errors.push(`${width}x${height}: ${what}`);
   };
-  await page.evaluate(() => [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('机器人')).click());
+  await page.evaluate(() => [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('人机对战')).click());
+  await start(page);
   await page.waitForSelector('.unseen .card');
   // sometimes nothing in the hand beats the first trick: then one passes, and waits for the next
   await page.waitForFunction(() => {
