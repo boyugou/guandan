@@ -49,7 +49,8 @@ export class Robots implements Thinker {
       if (e.data.failed) q?.no(new Error(e.data.failed));
       else q?.done(e.data);
     };
-    w.onerror = () => this.restart();
+    // one that cannot even begin is not started again at once: the next move asks for another
+    w.onerror = () => (arrived.peek() === 1 ? this.restart() : this.end());
     await this.ask({ id: 0, wasm, net }, 60_000);
     arrived.value = 1;
   }
