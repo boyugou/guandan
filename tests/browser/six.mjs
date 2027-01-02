@@ -30,7 +30,7 @@ for (const g of others) g.on = () => {
 };
 
 const b = await browser();
-const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
+const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat: true, name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
 let line;
 await page.routeWebSocket(/\/ws$/, (ws) => {
   const say = (line = table.enter((t) => ws.send(JSON.stringify(t)), false));
