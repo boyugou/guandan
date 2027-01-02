@@ -13,6 +13,10 @@ const THICK = 0.05;
 const ROUND = 0.42;
 export const COLS = 10;
 export const ROWS = 8;
+/** From one card to the next above it, where they lie: more than a card is thick and than its edges rise. */
+export const LAYER = 0.07;
+/** How much those are bent that lie on the table. */
+export const LYING = 0.003;
 const MOST = 300;
 
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
@@ -62,13 +66,13 @@ function build(): THREE.BufferGeometry {
 export interface Pose { at: THREE.Vector3; turn: THREE.Quaternion; size: number }
 export const pose = (x = 0, y = 0, z = 0, turn = new THREE.Quaternion(), size = 1): Pose => ({ at: new THREE.Vector3(x, y, z), turn, size });
 
-interface Flight { from: Pose; t: number; wait: number; seconds: number; arc: number; spin: number; hard: boolean; landed?: () => void; by?: { at: Pose; seconds: number; t: number } }
+interface Flight { from: Pose; t: number; wait: number; seconds: number; arc: number; spin: number; hard: boolean; flex: number; turned: number; landed?: () => void; by?: { at: Pose; seconds: number; t: number } }
 
 export class Card {
   readonly now = pose();
   readonly goal = pose();
   flight: Flight | null = null;
-  bend = 0;
+  bend = 0.006;
   /** 0 as it is, towards 1 darker. */
   dim = 0;
   dimTo = 0;
@@ -80,6 +84,8 @@ export class Card {
   /** Seconds left before it is gone. */
   fade = Infinity;
   swift = 13;
+  /** How much it is bent while nothing moves it: what lies under others is pressed flat, or it would cut through them. */
+  curl = 0.006;
   constructor(public cell: number) {}
 
   put(p: Pose) {
@@ -93,9 +99,9 @@ export class Card {
     return this;
   }
   /** Goes there through the air; `by` is where it is held for a moment first, which is part of the same time. */
-  fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; landed?: () => void; by?: { at: Pose; seconds: number } } = {}) {
+  fly(p: Pose, o: { seconds?: number; wait?: number; arc?: number; spin?: number; hard?: boolean; /** how much the air bends it */ flex?: number; /** the part of the way after which it lies as it will */ turned?: number; landed?: () => void; by?: { at: Pose; seconds: number } } = {}) {
     copy(this.goal, p);
-    this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, landed: o.landed, by: o.by && { ...o.by, t: 0 } };
+    this.flight = { from: copy(pose(), this.now), t: 0, wait: o.wait ?? 0, seconds: o.seconds ?? 0.42, arc: o.arc ?? 5, spin: o.spin ?? 0, hard: !!o.hard, flex: o.flex ?? 0.028, turned: o.turned ?? 0.95, landed: o.landed, by: o.by && { ...o.by, t: 0 } };
     return this;
   }
   step(dt: number) {
@@ -107,7 +113,7 @@ export class Card {
       this.now.at.lerp(this.goal.at, k);
       this.now.turn.slerp(this.goal.turn, k);
       this.now.size += (this.goal.size - this.now.size) * k;
-      this.bend += (0.006 - this.bend) * k;
+      this.bend += (this.curl - this.bend) * k;
       return;
     }
     if (f.by) {
@@ -132,10 +138,10 @@ export class Card {
     const s = f.hard ? f.t ** 1.15 : 1 - (1 - f.t) ** 3;
     this.now.at.lerpVectors(f.from.at, this.goal.at, s);
     this.now.at.y += f.arc * (f.hard ? Math.sin(Math.PI * f.t ** 0.72) : Math.sin(Math.PI * s));
-    this.now.turn.slerpQuaternions(f.from.turn, this.goal.turn, Math.min(1, s * 1.05));
+    this.now.turn.slerpQuaternions(f.from.turn, this.goal.turn, Math.min(1, s / f.turned));
     if (f.spin) this.now.turn.multiply(Q.setFromAxisAngle(Z, f.spin * (1 - s)));
     this.now.size = f.from.size + (this.goal.size - f.from.size) * s;
-    this.bend = 0.006 + 0.028 * Math.sin(Math.PI * f.t);
+    this.bend = this.curl + f.flex * Math.sin(Math.PI * f.t);
     if (f.t >= 1) {
       this.flight = null;
       f.landed?.();

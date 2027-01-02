@@ -29,6 +29,6 @@ export function throwOf(m: Move): Throw {
   // one string after the other, and the last card with the bells
   if (m.kind === Kind.StraightFlush) return how(0.46, 9, (i) => (i === n - 1 ? 0.4 : i * 0.072));
   // all at once, from high up
-  if (m.kind === Kind.Bomb) return how(0.5, 13, (i) => i * 0.01);
+  if (m.kind === Kind.Bomb) return how(0.5, 13, () => 0);
   return how(0.34, 4.5, (i) => i * 0.03);
 }

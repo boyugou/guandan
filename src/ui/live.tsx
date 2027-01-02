@@ -223,7 +223,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const reads = acting && !giving && !turn.asking.value && !turn.note.value && turn.cards.length > 1 && turn.readings.length === 1 ? turn.readings[0] : null;
   // what is said about a move stands beside the discs, so that the cards on the table are seen
   const beside = acting && !giving && !turn.asking.value && (reads || (look.last && (turn.note.value || (look.can === false && !chosen.value.size)))) ? (can.hint ? 'hint' : 'pass') : null;
+  // A high hand puts the buttons next to the printed corners of a neighbour's play.
+  const above = at && beside && !auto && (at.discs[beside][1] < at.spots[1][1] + 28 * unit() || at.discs[beside][1] + 18 * unit() > at.raisedTop);
   const speaksAt = (at: Places) => {
+    if (above) return {};
     if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
     if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
     // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
@@ -315,7 +318,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {opening.value && !played(look) && <Opening level={look.level} soon={look.anti || look.tribute.length > 0} />}
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && !scene.watch && (
-        <div class={`speaks ${auto && !over ? 'aside' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
+        <div class={`speaks ${auto && !over ? 'aside' : above ? 'above' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
           {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样就拆了炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
