@@ -10,7 +10,7 @@ from fontTools.ttLib import TTFont
 
 HERE = pathlib.Path(__file__).resolve().parent
 # What the cards say, by language: two halves of the title, the joker, the mark of the wild card, and the menu in the order of menu.mjs.
-WORDS = {"en": {"title": ["GUAN", "DAN"], "joker": "JOKER", "wild": "W", "menu": ["PLAY", "CONTINUE", "FRIENDS", "TABLE", "SETTINGS", "JOIN", "PRACTICE"]}}
+WORDS = {"en": {"title": ["GUAN", "DAN"], "joker": "JOKER", "wild": "W", "menu": ["VS ROBOTS", "CONTINUE", "FRIENDS", "TABLE", "SETTINGS", "JOIN", "PRACTICE"]}}
 
 font = TTFont(HERE.parent.parent / ".cache/fonts/SmileySans-Oblique.ttf")
 glyphs, cmap = font.getGlyphSet(), font.getBestCmap()

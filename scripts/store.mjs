@@ -164,7 +164,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
         await each();
       }
     },
-    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).click(), say(text)),
+    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), say(text)),
     /** Takes up the cards of a move. */
     choose: (cards) => page.evaluate((cards) => {
       const all = [...document.querySelectorAll('.unseen .card')];
@@ -198,11 +198,11 @@ const scenes = {
     await g.run(2600);
   },
   async turn(g) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3400);
   },
   async bomb(g, before) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3000);
     if (before) await before();
     await g.choose(position('bomb').move.cards);
@@ -211,7 +211,7 @@ const scenes = {
     for (let t = 0; t < 1500 && !(await stamped(g)); t += 33) await g.run(33);
   },
   async end(g) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3000);
     await g.choose(position('end').move.cards);
     await g.run(300);
@@ -219,7 +219,7 @@ const scenes = {
     await g.run(4600);
   },
   async room(g) {
-    await g.press('开房间，和朋友打');
+    await g.press('好友对战');
     await g.run(700);
     await sleep(200);
     await g.run(700);
@@ -359,7 +359,7 @@ try {
       game,
       fade: 0.5,
       play: async (g, camera) => {
-        await g.press('接着上回打');
+        await g.press('继续牌局');
         await g.run(2600);
         camera.begin();
         await camera.run(1300);

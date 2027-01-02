@@ -172,7 +172,7 @@ export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; 
   const left = look.left[seat];
   // at a table of six: nobody is there, and the host lets the match go on without them
   const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
-  const tag = alone && who.auto ? t('替他出') : who.kind === 'person' ? tagOf(who) : null;
+  const tag = alone && who.auto ? t('托管') : who.kind === 'person' ? tagOf(who) : null;
   const said = playing && look.last ? null : bubbleAt(scene, seat);
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
@@ -194,14 +194,14 @@ export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; 
       <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{placeOf(place, look.left.length)}</span>}
       {at !== 0 && playing && place < 0 && !open && (
-        <span class={`left ${left !== null ? 'told' : ''} ${few ? 'few' : ''}`} aria-label={left === null ? t('还不用报牌') : t('剩 {n} 张', { n: left })}>
+        <span class={`left ${left !== null ? 'told' : ''} ${few ? 'few' : ''}`} aria-label={left === null ? t('剩余张数暂不显示') : t('剩 {n} 张', { n: left })}>
           <i /><i>{left !== null && <b key={left}>{left}</b>}</i>
         </span>
       )}
       {few && <em class="shout" key={`few${left}`} aria-hidden="true">{left === 1 ? t('报单') : t('报双')}</em>}
       {dealt && at !== 0 && <span class="dealt" aria-hidden="true" style={{ '--fx': `${pile[0] - spots[spot][0]}px`, '--fy': `${pile[1] - spots[spot][1]}px` }}>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${i * 110 + spot * 28}ms` }} />)}</span>}
       <div class="about">
-        <b class="name">{who.kind === 'empty' ? t('空位') : who.name}</b>
+        <b class="name">{who.kind === 'empty' ? t('空座位') : who.name}</b>
         {tag && <small class={alone || (who.kind === 'person' && !who.here) ? 'away' : ''}>{tag}</small>}
         {at !== 0 && <Ear seat={seat} name={who.name} />}
         {active && <Clock scene={scene} />}
@@ -237,7 +237,7 @@ export function Levels({ scene, look }: { scene: Scene; look: Look }) {
       <span>{name}</span>
       <b key={look.levels[side]}>{RANKS[look.levels[side]]}</b>
       <i class="way" aria-hidden="true">{RANKS.map((_, r) => <u class={r <= look.levels[side] ? 'on' : ''} />)}</i>
-      {look.fails[side] > 0 && <small title={t('打 A 没过的次数')}>{t('A 失 {n}', { n: look.fails[side] })}</small>}
+      {look.fails[side] > 0 && <small title={t('打 A 没过的次数')}>{t('A 没过 ×{n}', { n: look.fails[side] })}</small>}
     </div>
   );
   return (
@@ -256,7 +256,7 @@ function Opening({ look, plan: { pile } }: { look: Look; plan: Plan }) {
   return (
     <div class={`begins ${ace ? 'ace' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}>
       <b>{t('打 {level}', { level: RANKS[look.level] })}</b>
-      <span>{look.banker === -1 ? t('第一副') : ace ? (ours ? t('过了这一关就赢') : t('别让他们过 A')) : ours ? t('我们坐庄') : t('他们坐庄')}</span>
+      <span>{look.banker === -1 ? t('第一副') : ace ? (ours ? t('我们过 A 就赢') : t('他们过 A 就赢')) : ours ? t('我们坐庄') : t('他们坐庄')}</span>
     </div>
   );
 }
@@ -366,7 +366,7 @@ export function Podium({ look, seats }: { look: Look; seats: Scene['seats'] }) {
       {order.map((s, i) => (
         <li class={`o${i} ${team(s) === team(look.me) ? 'ours' : ''} ${team(s) === (over ? look.winner : first) ? 'glad' : 'sad'}`}>
           <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-          <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空位') : seats[s].name}</span>
+          <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空座位') : seats[s].name}</span>
         </li>
       ))}
     </ol>
@@ -394,7 +394,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
           <LookBack />
-          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
+          {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('正在发牌')}{goOn && <Button onClick={goOn}>{t('不等待，直接开始')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你准备', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>
     </div>

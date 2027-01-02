@@ -67,7 +67,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`http://127.0.0.1:${relay.port}/`);
   await ready(page);
-  await page.evaluate((label) => [...document.querySelectorAll('.unseen button, .ways button')].find((x) => x.textContent === label).click(), say('开房间，和朋友打'));
+  await page.evaluate((label) => [...document.querySelectorAll('.unseen button, .ways button')].find((x) => x.textContent === label).click(), say('好友对战'));
   await page.waitForSelector('.invitation .code');
   if (people === 6) await page.locator('.how-many button').last().click(), await page.waitForSelector('.room.six'), await page.waitForTimeout(1500);
   const look = async (who) => {
@@ -121,6 +121,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
       if (at !== 1) await seat.click();
     }
     await leave.click({ timeout: 3000 });
+    await page.locator('.sheet.instead .button.main').click({ timeout: 3000 });
     // These test guests never send another hello. The selected seat stays empty.
     await page.locator('.room .at1.empty').waitFor({ timeout: 3000 });
   }

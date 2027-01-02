@@ -19,7 +19,7 @@ const keyboard = () => {
   window.keys = (n) => ((keys = n), v.dispatchEvent(new Event('resize')));
 };
 const press = (page, text) => page.evaluate((text) => {
-  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text));
+  const el = [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   if (!el) throw new Error(`no button ${text}`);
   el.click();
 }, text);
@@ -43,10 +43,11 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   };
   const shoot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/talk-${name}-${width}x${height}.png` });
   const host = await person('阿庄', [hostScript(relay.port), keyboard], at);
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
+  await host.getByRole('radiogroup', { name: '记牌器' }).getByRole('radio', { name: '不允许', exact: true }).click();
   await press(host, '不洗牌，炸弹多');
   await host.waitForTimeout(600);
   await shoot(host, 'rules');
@@ -54,8 +55,8 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   const guest = await person('小丁丁', [keyboard], `${at}#join`);
   await press(guest, '进房间');
   await guest.waitForSelector('.gist');
-  must((await guest.locator('.gist').textContent()).includes('只能看上一轮'), 'the guest reads that only the last trick can be looked up');
-  must((await guest.locator('.gist b').textContent()).includes('不洗牌') && (await host.locator('.gist b').count()) === 0, 'the guest reads first what is not as usual');
+  must((await guest.locator('.gist').textContent()).includes('只能回看上一轮'), 'the guest reads that only the last trick can be looked up');
+  must((await guest.locator('.gist b').textContent()).includes('不洗牌') && !(await host.locator('.gist b').allTextContents()).join().includes('不洗牌'), 'the guest reads first what is not as usual');
   await guest.waitForTimeout(600);
   await shoot(guest, 'room');
   await host.evaluate(() => document.querySelector('.begin').click());
@@ -108,7 +109,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must((await guest.locator('.writer').count()) === 0, 'the field has gone');
 
   await host.locator('.talk-button').click();
-  await press(host, '刚才说的');
+  await press(host, '聊天记录');
   must((await host.locator('.lately-list li').last().textContent()).includes(long), 'it can be read again');
   await host.waitForTimeout(300);
   await shoot(host, 'lately');
@@ -138,7 +139,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await guest.locator('.write').click();
   await guest.keyboard.type('这句不能丢');
   await guest.keyboard.press('Enter');
-  must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
+  must(await guest.waitForFunction(() => document.body.innerText.includes('稍后自动发送'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
   // The host still has the conversation open. With cards on the table there is no second copy above it.
   const latest = host.locator('.lately-list li:last-child span').filter({ hasText: /^这句不能丢$/ });
   must(await latest.waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and it does come');
@@ -163,7 +164,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.talk', { state: 'detached' });
   for (let i = 0; i < 900; i++) {
     const n = await guest.evaluate(() => {
-      document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();
+      document.querySelector('[aria-label="回看出牌"]:not(:disabled)')?.click();
       return new Promise((ok) => setTimeout(() => {
         const title = document.querySelector('.past h2')?.textContent;
         // a trick that has only just begun shows one play

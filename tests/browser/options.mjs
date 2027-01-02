@@ -1,7 +1,7 @@
 // A short match without tribute, hardly mixed cards, four colours, and a question before a bomb is taken apart:
 // node tests/browser/options.mjs [address]. SHOTS=<folder> for pictures.
 import { isDeepStrictEqual } from 'node:util';
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -26,7 +26,7 @@ const RULES = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLeve
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true, lefty: true } });
-  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), text);
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel === text).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
   const shoot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/options-${name}${flat ? '-flat' : ''}.png` });
   // a set of rules is taken with one touch, and single ones are changed after it
   await press('设置');
@@ -37,7 +37,8 @@ for (const flat of [false, true]) {
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.rules);
   must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
-  await press('和机器人打');
+  await press('人机对战');
+  await start(page);
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(3000);
   must((await page.textContent('.nth')) === '第 1/4 副', 'one sees which round it is');
@@ -55,7 +56,7 @@ for (const flat of [false, true]) {
     if (!flat && !asked && (await breaks(page))) {
       await page.waitForTimeout(300);
       await shoot('asked');
-      asked = await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆了炸弹'));
+      asked = await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆开炸弹'));
       must(asked, 'one is asked before a bomb is taken apart');
       await page.evaluate(() => [...document.querySelectorAll('.readings button')].at(-1).click());
       asked = true;
@@ -64,7 +65,7 @@ for (const flat of [false, true]) {
   }
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
-  must(/打满了|过 A|过了 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  must(/打完了|过 A|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
   const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')));
   const r = await book();
   must(r.matches[0] === 1 && r.rounds[0] >= 1 && r.places.reduce((a, b) => a + b) === r.rounds[0] && !r.people.length, `it is in one's own record: ${JSON.stringify(r)}`);
@@ -73,9 +74,9 @@ for (const flat of [false, true]) {
   await press('菜单');
   await press('战绩');
   must((await page.textContent('.record .sums')).includes(`/${r.rounds[0]}`), 'and can be read there');
-  await press('从头记');
-  await press('都擦掉');
-  must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('还没有'), 'and is thrown away');
+  await press('清除战绩');
+  await press('确认清除');
+  must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('暂无战绩'), 'and is thrown away');
   await page.close();
 }
 await b.close();

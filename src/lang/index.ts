@@ -21,7 +21,7 @@ export const jokers = signal<Lang>('zh');
 
 /**
  * `t('还剩 {n} 张', { n: 3 })`. Where one Chinese word is several in other languages, what stands behind a bar tells them
- * apart and is not shown: `t('开|木饼')`.
+ * apart and is not shown: `t('开始|木饼')`.
  */
 export function t(zh: string, put: Record<string, string | number> = {}): string {
   return say(lang.value, zh, put);
