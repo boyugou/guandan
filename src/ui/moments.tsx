@@ -63,6 +63,9 @@ export function evening({ evening: e, seats, look, me: self }: Scene, toMe = tru
   return t('共 {n} 场：', { n: e.matches }) + sets.join(t('，'));
 }
 
+/** So that a line breaks behind a comma only: browsers do not agree where else Chinese may break. */
+const inParts = (l: string) => l.split(/(?<=[，：]|[,:] )/).flatMap((p) => [<bdi>{p.trimEnd()}</bdi>, p.endsWith(' ') ? ' ' : '']);
+
 /** What stands behind the number of rounds, and what stands over the bomb. */
 export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const above = at?.prize;
@@ -124,7 +127,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
     told?.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(brief).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {
-    lines: on && lines.map((l, i) => <span key={i} class={`moment ${l === sum ? 'sum' : ''} ${shown.value}`} style={{ '--i': i }}>{l}</span>),
+    lines: on && lines.map((l, i) => <span key={i} class={`moment ${l === sum ? 'sum' : ''} ${shown.value}`} style={{ '--i': i }}>{l === sum ? inParts(l) : l}</span>),
     bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: brief(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
   };
 }
