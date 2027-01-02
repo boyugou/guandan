@@ -8,9 +8,9 @@ const HAND = [0, 1, 4, 8, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52];
 const b = await browser();
 for (const flat of [true, false]) {
   let line, turn = 100;
-  const tell = (look) => line.send(JSON.stringify({ at: 'scene', scene: {
+  const tell = (look, recall = 'all') => line.send(JSON.stringify({ at: 'scene', scene: {
     seats: [0, 1, 2, 3].map((i) => ({ kind: 'person', id: `p${i}`, name: ['我', '阿庄', '小丁', '大伟'][i], face: i * 2, here: true, host: i === 1, auto: false, place: i, loud: true })),
-    settings: { rules: { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false }, clock: 0, recall: 'all', chat: true },
+    settings: { rules: { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false }, clock: 0, recall, chat: true },
     me: 0, host: false, left: null, turn: ++turn, ready: [], story: { rounds: [], bomb: null },
     look: { me: 0, rules: [0, 0, 6, 3, 0, 1, 0, 0, 0, 4], levels: [0, 0], fails: [0, 0], banker: -1, level: 0, round: 1, phase: 1, current: 2, hand: HAND, left: [14, null, null, null], finished: [], last: null, lastPlayer: 1, anti: false, relay: false, winner: -1, log: [], leads: [], tribute: [], out: Array(15).fill(4), ...look },
   } }));
@@ -72,6 +72,32 @@ for (const flat of [true, false]) {
   await page.waitForTimeout(2500);
   const late = await page.evaluate((left) => window.heard.filter((x) => x.now > left + 50), left);
   say(!late.some((x) => x.length !== undefined), `left ${Math.round(left - end)} ms after a round: ${late.length ? late.map((x) => `${Math.round(x.now - left)} ms later ${x.length} of ${Math.round(x.all)}`) : 'nothing is heard'}`);
+  // With only the last trick available, trick three changes places when trick four starts.
+  await page.evaluate(() => { location.hash = '#join'; });
+  await join();
+  const single = (card) => ({ kind: 1, key: card / 4, cards: [card] });
+  const trick = (card) => [1, 2, 3, 0].map((p, i) => ({ p, m: i ? { kind: 0, key: 0, cards: [] } : single(card) }));
+  tell({ current: 1, out: undefined, log: [...trick(12), ...trick(24)], leads: [0, 4], gone: 4, goneTricks: 1 }, 'last');
+  await click('看出过的牌');
+  const title = page.locator('.past h2');
+  const buttons = page.locator('.past footer button');
+  const back = buttons.first(), next = buttons.last();
+  const plays = page.locator('.past li');
+  const third = await title.textContent();
+  const rows = await plays.allTextContents();
+  tell({ last: single(32), out: undefined, log: [...trick(24), { p: 1, m: single(32) }], leads: [0, 4], gone: 8, goneTricks: 2 }, 'last');
+  await page.waitForFunction((old) => document.querySelector('.past h2')?.textContent !== old || document.querySelector('.past footer button:last-child:enabled'), third);
+  say(third.includes('3') && await title.textContent() === third && rows.length === 4 && String(await plays.allTextContents()) === String(rows), 'the previous trick stays open when the next player leads');
+  say(await back.isDisabled() && await next.isEnabled(), 'the older trick is no longer available');
+  if (await next.isEnabled()) await next.click();
+  say((await title.textContent()).includes('4') && await plays.count() === 1, 'the new trick has one play');
+  await back.click();
+  say(await title.textContent() === third, 'back to the trick just read');
+  tell({ last: single(40), out: undefined, log: [...trick(32), { p: 1, m: single(40) }], leads: [0, 4], gone: 12, goneTricks: 3 }, 'last');
+  await page.waitForFunction((old) => document.querySelector('.past h2')?.textContent !== old, third);
+  say((await title.textContent()).includes('4') && await back.isDisabled(), 'when the selected trick expires, the oldest available one is shown');
+  await next.click();
+  say((await title.textContent()).includes('5') && await plays.count() === 1, 'the next trick can still be reached in one click');
   await page.context().close();
 }
 await b.close();
