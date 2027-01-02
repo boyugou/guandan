@@ -16,6 +16,7 @@ import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
+import { atEnd, mates, others, seating, type Seating } from './seating';
 import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
@@ -24,6 +25,7 @@ import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
+import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
 
@@ -37,12 +39,11 @@ const SHOTS: Record<View, Shot> = {
   // one's own egg, face to face, left of the panel in which its looks are chosen
   self: { at: [0, 12, 47], to: [0, 5.2, 14], fov: 27, side: 0.26, shift: 0.29 },
 };
-/** Right, opposite, left: as the turn goes round. */
-const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
 /** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
-const ROOM: [number, number][] = [[0, 14], [17, 11], [17, -12], [0, -15], [-17, -12], [-17, 11]];
-const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -11.9, 0.02], 3: [-13.6, -6.4, 0.08] };
+const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -12], [-22, 4]];
 const SIZE = 1.62;
+/** With six at the table: how many played cards still lie in one row. */
+const ROW = 8;
 /** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
 const LOW = 3.9;
 const STRIP = 1.72;
@@ -137,10 +138,12 @@ export class Stage {
   private deck!: Deck;
   /** Who talks, as seen from one's own seat: 0 oneself, then to the right. */
   speaking: ReadonlySet<number> = new Set();
+  /** As many as can sit at a table; those without a seat are not seen. */
   private eggs: Egg[] = [];
+  /** Who sits where: as many as the scene has seats. */
+  private sits: Seating = seating(4);
   private workshop!: Workshop;
-  /** How many sit there, and which chairs are still empty. */
-  private many = 4;
+  /** Which chairs are still empty. */
   private empty: boolean[] = [];
   private mats = new Mats();
   private size = { w: 1, h: 1 };
@@ -230,7 +233,7 @@ export class Stage {
     s.deck = new Deck(picture);
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
-    s.minds = new Minds(s.eggs);
+    s.minds = new Minds(s.eggs, () => s.sits);
     s.workshop = workshop;
     s.populate(4);
     s.eggs.forEach((e, i) => looks[i] && e.wear(looks[i]));
@@ -348,6 +351,9 @@ export class Stage {
     const s = { ...SHOTS[this.view] };
     // on a small screen the hand takes more of it, and the table moves up
     if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
+    // three more sit along the far side: a little higher, and more of them is seen
+    const many = this.sits.n > 4;
+    if (this.view === 'table' && many) Object.assign(s, { at: [0, 36, 45], to: [0, 0.5, this.size.h < 360 ? -2.5 : -5], side: 0.57 });
     // when a round is over one leans back and looks at everybody
     if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36, 49], to: [0, 0.2, -1.6], side: 0.56 });
     // where there is room beside the title, the menu is held there
@@ -841,8 +847,9 @@ export class Stage {
     } else if (this.view === 'home') company(look).forEach((l, i) => this.eggs[i].wear(l));
   }
   private seat() {
-    const six = this.view === 'room' && this.many > 4;
-    this.mats.lay(six ? ROOM : []);
+    const six = this.view === 'room' && this.sits.n > 4;
+    this.world.clear(this.view === 'table' && this.sits.n > 4);
+    this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
       const own = this.eggs[0];
       own.sit(0, 14, SIZE, 0.16);
@@ -853,7 +860,7 @@ export class Stage {
       return;
     }
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
+    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
     this.eggs.forEach((e, i) => {
       if (!at[i]) return void (e.root.visible = false);
       e.sit(...at[i], home ? 1.5 : SIZE);
@@ -927,8 +934,8 @@ export class Stage {
 
   /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
   private aside(at: number, half: number, size: number): [x: number, z: number] {
-    if (at % 2 === 0 || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z] = SPOTS[at];
+    if (!atEnd(at, this.sits.n) || this.over_ || this.view !== 'table') return [0, 0];
+    const [x, z] = this.sits.spots[at];
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
     const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
@@ -983,30 +990,47 @@ export class Stage {
     });
   }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
-    const [x, far, a] = SPOTS[at];
+    const { n: people, spots, shown, broad } = this.sits;
+    const [x, far, a] = spots[at];
+    if (people > 4 && n > ROW) return this.stacked(at, n, i, seed, size);
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
-    const z = at ? far - (this.over_ ? (at === 2 ? 0.6 : 3.2) : 0) : this.over_ ? -11 : this.mine;
+    const z = this.over_ ? shown[at][1] : at ? far : this.mine;
     const compact = this.playedSize < 1 && !this.over_;
     size *= compact && n > 6 ? Math.min(0.8, this.playedSize) : this.playedSize;
-    let step = Math.min(compact ? 1.85 : 2.25, (compact ? 9 : 12.6) / Math.max(1, n - 1)) * size;
+    let step = Math.min(compact ? 1.85 : 2.25, (compact ? Math.min(9, broad) : broad) / Math.max(1, n - 1)) * size;
     const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
     // the row is drawn together before it is moved; more than six are a bomb, all of one number
     const least = n > 6 ? 1 : compact ? 1.4 : 1.6;
     const less = Math.min(by, Math.max(0, step - least * size) * (n - 1));
     step -= less / Math.max(1, n - 1);
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
-    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? (at === 2 ? 4.5 : at ? 0 : -8.5) : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
+    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
     // The thumb that plays has three discs. Give its neighbour a little more room.
-    const middle = compact && at % 2 === 0 ? (this.lefty ? 1.1 : -1.1) : 0;
+    const middle = compact && (people > 4 ? !at : !atEnd(at, people)) ? (this.lefty ? 1.1 : -1.1) : 0;
     return pose(x + middle - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
   }
+  /** More cards than fit in a row that one can count lie in two, the further one seen above the nearer. */
+  private stacked(at: number, n: number, i: number, seed: number, size: number): Pose {
+    const { spots, shown, broad } = this.sits;
+    const far = Math.ceil(n / 2);
+    const back = i < far;
+    const [k, of] = back ? [i, far] : [i - far, n - far];
+    size *= this.playedSize * (this.over_ ? 0.84 : 0.9);
+    const step = Math.min(1.5, (this.over_ ? broad * 1.35 : broad) / Math.max(1, far - 1)) * size;
+    const q = turn(Y, spots[at][2] + noise(seed) * 0.04 + noise(seed + i) * 0.01);
+    const [by, away] = this.aside(at, ((far - 1) * step + W * size) / 2, size);
+    const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (back ? -1.5 : 1.1) * size).applyQuaternion(q);
+    const z = (this.over_ ? shown[at][1] : at ? spots[at][1] : this.mine - 1) + away;
+    return pose(spots[at][0] - Math.sign(spots[at][0]) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+  }
   private fan(at: number, n: number, i: number): Pose {
-    const [x, z] = SEATS[at];
+    const [x] = this.sits.seats[at];
+    const [fx, fz] = this.sits.feet[at];
     // Place the side hands just beyond the played cards. Leave room for the players to
     // lean in, and mirror the spread so the near edge clears both faces as the camera sways.
-    const side = Math.sign(x);
-    const yaw = turn(Y, side ? side * (Math.PI / 2 + 0.34) : Math.PI);
-    const foot = new THREE.Vector3(x - side * 7, side ? 0.65 : 0.35, z + (side ? -6 : 5.4));
+    const side = atEnd(at, this.sits.n) ? Math.sign(x) : 0;
+    const yaw = turn(Y, side ? side * (Math.PI / 2 + 0.34) : Math.PI - x * 0.02);
+    const foot = new THREE.Vector3(fx, side ? 0.65 : 0.35, fz);
     foot.addScaledVector(Z.clone().applyQuaternion(yaw), -i * 0.07);
     const spread = ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / n);
     const q = yaw.multiply(turn(X, side ? 0.06 : 0.24)).multiply(turn(Z, side < 0 ? -spread : spread));
@@ -1036,7 +1060,7 @@ export class Stage {
     for (const c of cards) {
       const k = this.pile.length + 1;
       const s = c.cell * 7 + k;
-      c.fly(pose(12.5 + noise(s) * 2.4, 0.05 + (k % 40) * 0.05, -18.5 + noise(s + 2) * 1.6, turn(Y, noise(s + 4) * 1.3).multiply(FLAT).multiply(turn(Y, Math.PI)), 0.86), { seconds: 0.5, wait: Math.abs(noise(s)) * 0.12, arc: 2.5 });
+      c.fly(pose(this.sits.pile[0] + noise(s) * 2.4, 0.05 + (k % 40) * 0.05, this.sits.pile[1] + noise(s + 2) * 1.6, turn(Y, noise(s + 4) * 1.3).multiply(FLAT).multiply(turn(Y, Math.PI)), 0.86), { seconds: 0.5, wait: Math.abs(noise(s)) * 0.12, arc: 2.5 });
       c.dimTo = 0;
       this.pile.push(c);
     }
@@ -1061,15 +1085,23 @@ export class Stage {
     for (const e of this.eggs) e.nerve = 0;
   }
 
+  /** So many sit at the table. */
+  private people(n: number) {
+    if (n === this.sits.n) return false;
+    this.populate(n);
+    this.sits = seating(n);
+    this.sweepTable();
+    this.seat();
+    return true;
+  }
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
   setPeople(seats: { look: string; here: boolean; empty?: boolean }[], me: number) {
     this.stir();
     const n = seats.length;
-    this.populate(n);
+    const other = this.people(n);
     const empty = seats.map((_, at) => !!seats[(at + me) % n].empty);
     const came = empty.map((x, at) => !x && !!this.empty[at]);
-    if (n !== this.many || empty.join() !== this.empty.join()) {
-      this.many = n;
+    if (other || empty.join() !== this.empty.join()) {
       this.empty = empty;
       this.seat();
       if (!this.still) came.forEach((x, at) => x && this.eggs[at].drop(14));
@@ -1087,6 +1119,10 @@ export class Stage {
   show(scene: Scene) {
     this.stir(2);
     const look = scene.look!;
+    const n = scene.seats.length;
+    this.people(n);
+    const { seats, spots } = this.sits;
+    const all = scene.seats.map((_, i) => i);
     const before = this.shown?.look ?? null;
     const fresh = !before || before.round !== look.round || before.me !== look.me;
     if (fresh) {
@@ -1094,7 +1130,7 @@ export class Stage {
       this.eggs[0].root.visible = false;
     }
     this.shown = scene;
-    const rel = (s: number) => (s - look.me + 4) % 4;
+    const rel = (s: number) => (s - look.me + n) % n;
     const over = look.phase >= Phase.RoundOver;
     if (over !== this.over_) this.gather(scene);
     // plays are counted from the beginning of the round, whether or not all of them are still told
@@ -1102,13 +1138,13 @@ export class Stage {
     const begin = gone + (look.leads.at(-1) ?? 0);
     const now = rel(look.current);
     if (over) this.lamp.shown = false;
-    else if (now) this.lamp.light(SEATS[now][0] * 0.94, SEATS[now][1] + 2, 9.5, 7.5);
+    else if (now) this.lamp.light(seats[now][0] * 0.94, seats[now][1] + 2, 9.5, 7.5);
     else this.lamp.light(0, 6, 27, 10);
 
     this.tighten(look, before, fresh);
 
     // who is who, and in which mood
-    for (const s of [0, 1, 2, 3]) {
+    for (const s of all) {
       const at = rel(s);
       const egg = this.eggs[at];
       const who = scene.seats[s];
@@ -1122,7 +1158,7 @@ export class Stage {
       egg.mood = mood;
       if (look.phase !== Phase.MatchOver) egg.end(null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
-      const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : over ? [0, 0] : [0, 30];
+      const [x, z] = eye === at ? spots[at] : eye ? seats[eye] : over ? [0, 0] : [0, 30];
       // at the end they look at the one who sits here
       if (over) this.final ? egg.eyesOn.set(0, 12, 50) : egg.eyesOn.set(0, 4, 24);
       else egg.eyesOn.set(x, 3, z);
@@ -1153,18 +1189,18 @@ export class Stage {
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
       if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
       const own: Card[] = [];
-      const cards = order.map((t, n) => {
+      const cards = order.map((t, k) => {
         const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
         let c: Card | undefined;
         if (!at) {
           const o = this.orphans.findIndex((x) => x.cell === cell);
           if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
-        c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (n % 5)) : this.held(0, -12, -26, turn(Z, 0)));
+        c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (k % 5)) : this.held(0, -12, -26, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
-        const last = n === order.length - 1;
-        c.fly(this.laid(at, order.length, n, i * 13), { seconds: way.seconds, wait: way.waits[n], arc: way.arc, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, n) : undefined });
+        const last = k === order.length - 1;
+        c.fly(this.laid(at, order.length, k, i * 13), { seconds: way.seconds, wait: way.waits[k], arc: way.arc, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
         return c;
       });
       if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
@@ -1179,7 +1215,7 @@ export class Stage {
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
     const pile = look.last ? this.spots.get(rel(look.lastPlayer))?.cards[0]?.goal.at : null;
-    this.minds.set({ turn: over ? null : now, pile: pile?.clone() ?? null, short: [0, 1, 2, 3].filter((s) => look.left[s] && look.left[s]! <= 4).map(rel), playing: [0, 1, 2, 3].map((at) => look.left[(at + look.me) % 4] !== 0) });
+    this.minds.set({ turn: over ? null : now, pile: pile?.clone() ?? null, short: all.filter((s) => look.left[s] && look.left[s]! <= 4).map(rel), playing: all.map((at) => look.left[(at + look.me) % n] !== 0) });
     // what is to be beaten lies in the light, what has been beaten in the shade
     const old = look.last === null && !over;
     for (const [at, s] of this.spots) for (const c of s.cards) c.dimTo = old ? 1 : over || at === rel(look.lastPlayer) ? 0 : 1;
@@ -1189,20 +1225,25 @@ export class Stage {
     if (look.log.length || over) this.rites.away();
     else {
       const face = (t: number) => (t === look.level * 4 + 1 ? CELL.wild + look.level : t);
-      look.tribute.slice(this.rites.given).forEach((g) => {
+      const paid = look.tribute.filter((g) => !g.back).length;
+      const given = this.rites.given;
+      look.tribute.slice(given).forEach((g, k) => {
         const o = rel(g.from) ? -1 : this.orphans.findIndex((x) => x.cell === face(g.card));
-        this.rites.give({ from: rel(g.from), to: rel(g.to), cell: face(g.card), back: g.back }, fresh, o < 0 ? undefined : this.orphans.splice(o, 1)[0]);
+        this.rites.give({ from: rel(g.from), to: rel(g.to), cell: face(g.card), back: g.back, aside: n > 4 && paid > 1 ? ((given + k) % paid) - (paid - 1) / 2 : undefined }, fresh, o < 0 ? undefined : this.orphans.splice(o, 1)[0]);
       });
       if (look.anti && fresh) {
-        // both would have paid where the same side took the first two places; who it was, the round before tells
-        const order = before?.result?.order ?? [look.current, 0, 0, (look.current + 1) % 4];
-        this.rites.defy((before?.result && (order[0] ^ order[1]) & 1 ? [order[3]] : [(look.current + 1) % 4, (look.current + 3) % 4]).map(rel), 53);
+        // the whole side would have paid where the other one took all the first places; who it was, the round before tells
+        const order = before?.result?.order;
+        const first = order?.[0] ?? look.current;
+        const losers = all.filter((s) => (s ^ first) & 1);
+        const swept = !order || order.slice(0, n / 2).every((s) => !((s ^ first) & 1));
+        this.rites.defy((swept ? losers : [order!.at(-1)!]).map(rel), 53, n / 2);
       }
     }
 
     // at the end everybody shows what is left
     if (over && look.rest && !before?.rest && !this.final) {
-      for (const s of [0, 1, 2, 3]) {
+      for (const s of all) {
         const at = rel(s);
         const spot = this.spots.get(at);
         if (!look.rest[s].length) continue;
@@ -1227,31 +1268,33 @@ export class Stage {
    * It is seen in the light and in the eggs, and heard as a heart; nothing is written anywhere.
    */
   private tighten(look: Look, before: Look | null, fresh: boolean) {
-    const rel = (s: number) => (s - look.me + 4) % 4;
+    const n = look.left.length;
+    const rel = (s: number) => (s - look.me + n) % n;
     const ace = look.banker >= 0 && look.level === 12 && look.levels[look.banker as 0 | 1] === 12;
     const last = ace && look.fails[look.banker as 0 | 1] === 2;
-    const short = [0, 1, 2, 3].map((s) => (look.left[s] ? Math.max(0, 1 - (look.left[s]! - 1) / 6) : 0));
+    const short = look.left.map((_, s) => (look.left[s] ? Math.max(0, 1 - (look.left[s]! - 1) / 6) : 0));
     const most = Math.max(...short);
     const deep = this.over_ ? 0 : Math.min(1, (ace ? 0.5 : 0) + (last ? 0.25 : 0) + (most > 0.3 ? 0.7 * most : 0));
     const rose = deep > this.dusk.to + 0.1;
     this.dusk.to = deep;
-    for (const s of [0, 1, 2, 3]) this.eggs[rel(s)].nerve = this.over_ ? 0 : Math.max(short[s] > 0.3 ? short[s] : 0, last && (s & 1) === look.banker ? 0.7 : 0);
+    for (const s of short.keys()) this.eggs[rel(s)].nerve = this.over_ ? 0 : Math.max(short[s] > 0.3 ? short[s] : 0, last && (s & 1) === look.banker ? 0.7 : 0);
     if (this.over_) return;
     // one beat when it gets tighter, and one when somebody is on move who could end it
     const moved = !fresh && before?.current !== look.current;
     if (fresh) return void (ace && this.later(1.5, () => this.touches.cue?.('heart', 0)));
-    if (rose || (moved && short[look.current] > 0.6)) this.later(0.35, () => this.touches.cue?.('heart', [0, 0.6, 0, -0.6][rel(look.current)]));
+    if (rose || (moved && short[look.current] > 0.6)) this.later(0.35, () => this.touches.cue?.('heart', this.pan(rel(look.current))));
   }
 
   private ritual() {
-    const pan = (at: number) => [0, 0.6, 0, -0.6][at];
+    const pan = (at: number) => this.pan(at);
     return new Rites({
+      place: (at) => (at ? this.sits.seats[at] : [0, 12]),
       deck: this.deck,
       eggs: this.eggs,
       still: () => this.still,
       held: (at) => (at ? this.fan(at, 9, 4) : this.held(0, this.top - 1.6, -this.reach + 2.4, turn(X, -0.04))),
       spot: (at) => this.laid(at, 1, 0, 40 + at),
-      own: (cell, not) => [...this.hand.values()].find((c) => c.cell === cell && c !== not),
+      own: (cell, not) => [...this.hand.values()].find((c) => c.cell === cell && !not?.includes(c)),
       stack: () => this.stack(3),
       cue: (what, at) => this.touches.cue?.(what, pan(at)),
       slam: (x, z) => {
@@ -1266,10 +1309,12 @@ export class Stage {
   /** One card of those that come down one after the other. */
   private beat(m: Move, at: number, n: number) {
     const king = m.kind === Kind.JokerBomb;
-    this.thump(king ? 0.5 + n * 0.06 : 0.12, [0, 0.6, 0, -0.6][at]);
+    this.thump(king ? 0.5 + n * 0.06 : 0.12, this.pan(at));
     if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
-  private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
+  private where = (at: number): [number, number] => [this.sits.spots[at][0], at ? this.sits.spots[at][1] : this.mine];
+  /** From which side it is heard. */
+  private pan = (at: number) => panOf(at, this.sits.n);
   private final = false;
   /** The biggest bomb of the match, where there is room for it between the title and the disc. */
   private prize: Card[] = [];
@@ -1346,7 +1391,8 @@ export class Stage {
     const own = this.eggs[0];
     if (own.root.visible) return;
     own.root.visible = true;
-    own.sit(-12.5, 8.5, SIZE, 2.2);
+    const [x, z, home] = this.sits.watch;
+    own.sit(x, z, SIZE, home);
     if (!this.still) own.drop(18);
   }
   private later(seconds: number, what: () => void) {
@@ -1362,26 +1408,34 @@ export class Stage {
     this.over_ = over;
     own.root.visible = over;
     if (!over) {
-      for (const at of [1, 2, 3]) this.eggs[at].sit(...SEATS[at], SIZE);
+      for (const at of others(this.sits.n)) this.eggs[at].sit(...this.sits.seats[at], SIZE);
+      if (this.sits.n > 4) this.mats.lay(this.sits.seats);
       return;
     }
     const r = look.result!;
     this.final = r.over;
+    // the cloths go with them, and where the winners come forward there are none
+    if (this.sits.n > 4) this.mats.lay(r.over ? [] : this.sits.seats.map((at, i) => {
+      const to = this.sits.moved.find((m) => m[0] === i);
+      return to ? [to[1], to[2]] : at;
+    }));
     const wait = 0.35;
     // beside the partner, so that one sees its face
-    if (looksOn && !this.still) own.go(-10.5, -19, 0.2);
-    else {
-      own.sit(-10.5, -19, SIZE, 0.2);
-      if (!this.still) own.drop(16);
+    for (const [at, x, z, home] of this.sits.moved) {
+      if (at) this.eggs[at].sit(x, z, SIZE, home);
+      else if (looksOn && !this.still) own.go(x, z, home!);
+      else {
+        own.sit(x, z, SIZE, home);
+        if (!this.still) own.drop(16);
+      }
     }
-    this.eggs[2].sit(1.5, -21, SIZE);
     // whoever was first in the last round of a short match may still have lost it
     if (this.final) this.later(wait, () => this.crown(look.winner === (look.me & 1)));
     else this.later(wait + 0.6, () => this.walk(r.before, r.after, look.me & 1));
   }
   /** The way from the 2 to the ace, and how far this round has brought them. */
   private walk(before: readonly number[], after: readonly number[], us: number) {
-    for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % 4)].length) this.discard(spot.cards), this.spots.delete(at);
+    for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % this.sits.n)].length) this.discard(spot.cards), this.spots.delete(at);
     const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
     const [from, to] = [mine(before), mine(after)];
     this.path.lay(this.deck, Math.max(...from), this.still);
@@ -1393,21 +1447,30 @@ export class Stage {
       for (let k = 1; k <= way; k++) this.later(1.3 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
     }
   }
+  /** Ours are 0, theirs are 1, each from the left to the right where they stand in a row. */
+  private side(of: 0 | 1) {
+    const { n } = this.sits;
+    return of ? others(n).filter((at) => at & 1).reverse() : n > 4 ? [4, 0, 2] : [0, 2];
+  }
   private hopped(side: 0 | 1, last: boolean) {
     this.touches.hopped?.(last);
     if (!last) return;
-    for (const at of side ? [1, 3] : [0, 2]) this.eggs[at].hop(1.1);
+    for (const at of this.side(side)) this.eggs[at].hop(1.1);
   }
   /** The match is over: the winners come forward and turn to gold, the others stay behind and crack. */
   private crown(won: boolean) {
     for (const [at, spot] of this.spots) this.discard(spot.cards), this.spots.delete(at);
-    const [front, back] = won ? [[0, 2], [3, 1]] : [[3, 1], [0, 2]];
+    const [front, back] = won ? [this.side(0), this.side(1)] : [this.side(1), this.side(0)];
     const end = () => {
       for (const at of front) this.eggs[at].end('gold');
       for (const at of back) this.eggs[at].end('cracked');
     };
-    const places: [number, number, number][] = [[-6.5, 2, 0.12], [6.5, 2, -0.12], [-19, -11, 0.5], [19, -11, -0.5]];
-    [...front, ...back].forEach((at, i) => (this.still ? this.eggs[at].sit(places[i][0], places[i][1], SIZE, places[i][2]) : this.eggs[at].go(...places[i])));
+    const places = [...this.sits.front, ...this.sits.back];
+    [...front, ...back].forEach((at, i) => {
+      const [x, z, home] = places[i];
+      if (this.still) this.eggs[at].sit(x, z, SIZE, home);
+      else this.eggs[at].go(x, z, home);
+    });
     if (this.still) return end();
     // with the crack of the shells
     this.later(0.85, () => {
@@ -1427,16 +1490,16 @@ export class Stage {
   }
 
   private land(m: Move, at: number, hit: number | null) {
-    const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? 0.95 + (m.cards.length - 4) * 0.25 : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
+    const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? Math.min(2.45, 0.95 + (m.cards.length - 4) * 0.25) : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
     if (strong > 0.7) {
       if (!this.still) {
         this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
         this.flare = Math.min(0.55, 0.16 + strong * 0.15);
       }
       // everybody looks, whoever has been beaten starts back, and the partner is pleased
-      this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : i === (at + 2) % 4 ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));
+      this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : mates(at, this.sits.n).includes(i) ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));
     }
-    this.thump(strong, [0, 0.6, 0, -0.6][at]);
+    this.thump(strong, this.pan(at));
   }
   /** Something came down on the table, and everything on it feels that. */
   thump(strength: number, pan: number) {
@@ -1598,16 +1661,20 @@ export class Stage {
       v.project(this.base);
       return [Math.round(((v.x + 1) / 2) * this.size.w), Math.round(((1 - v.y) / 2) * this.size.h)];
     };
-    const eggs = this.eggs.map((e) => {
+    const { n, spots: lie } = this.sits;
+    const eggs = this.eggs.slice(0, n).map((e, i) => {
       const p = e.root.position;
-      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
+      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
+        // before the cards that it holds
+        plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
-    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
+    const spots = lie.map(([x, z], i) => see(new THREE.Vector3(x, 0, i ? z : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
     // left of what the partner plays, and beyond what the one at the left plays
-    const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
+    const [mate, left] = [lie[n - 2], lie[n - 1]];
+    const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6))[1]];
     const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
@@ -1631,7 +1698,7 @@ const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.siz
 export interface Places {
   /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
   free: [number, number];
-  eggs: { head: [number, number]; side: [number, number]; foot: [number, number] }[];
+  eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;

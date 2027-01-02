@@ -118,9 +118,7 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { drive, place, big, lefty } = prefs.value;
-  // for six there is the plain table only: to be taken out once the other one knows six
-  const flat = prefs.value.flat || (scene?.seats.length ?? 4) > 4;
+  const { drive, place, big, lefty, flat } = prefs.value;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);

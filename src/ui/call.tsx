@@ -13,7 +13,7 @@ import { knock } from './fx';
 import { IconButton } from './kit';
 import { out } from './out';
 import { silenced } from './said';
-import { prefs, session } from './state';
+import { canHost, invite, prefs, roomFailed, session } from './state';
 
 const scene = computed(() => session.value?.link.scene.value ?? null);
 const hidden = signal(document.hidden);
@@ -137,13 +137,22 @@ const nobody = computed<Seat | null>(() => {
 });
 /** Somebody is waited for so long that it is said, in the place for words above the hand. */
 export const waits = computed(() => nobody.value !== null || !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
+const opening = signal(false);
 export function Waiting() {
   const empty = nobody.value;
   if (empty !== null) {
     const { name } = scene.value!.seats[empty];
-    const { table } = session.value!;
+    const { table, door } = session.value!;
+    // a match that is gone on with after its room was closed: nobody can come back by themselves
+    const shut = table && !door && canHost();
     return (
-      <p class="waits" role="status">{name ? t('{name}掉线了，等他回来', { name }) : t('有个位子空着，等人来坐')}
+      <p class="waits" role="status">{shut ? (roomFailed.value ? t('房间没开成') : t('房间没开着')) : name ? t('{name}掉线了，等他回来', { name }) : t('有个位子空着，等人来坐')}
+        {shut && <button type="button" disabled={opening.value} onClick={async () => {
+          play('tap');
+          opening.value = true;
+          await invite();
+          opening.value = false;
+        }}>{t('请朋友进来')}</button>}
         {table && <button type="button" onClick={() => (play('tap'), table.stand(empty, true))}>{t('先替他出')}</button>}
       </p>
     );

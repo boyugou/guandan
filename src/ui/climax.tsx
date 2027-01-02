@@ -33,7 +33,7 @@ export function Climax({ at }: { at: Places }) {
   const when = (i: number) => (kind === 'plain' ? way.last : lands[Math.floor((i * lands.length) / letters.length)]);
   // nearer than the cards of the partner, further than one's own, and beside those of the others towards the middle
   const spot = at.spots[b.at];
-  const side = b.at === 1 || b.at === 3;
+  const side = b.at > 0 && b.at !== at.spots.length / 2;
   const x = side ? at.spots[0][0] + (spot[0] - at.spots[0][0]) * 0.42 : at.spots[0][0];
   const place = b.at === 0 ? `calc(${at.spots[0][1]}px - 74px * var(--u))` : `min(calc(${spot[1]}px + ${side ? 66 : 70}px * var(--u)), calc(${at.top}px - 38px * var(--u)))`;
   return (

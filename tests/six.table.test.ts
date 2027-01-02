@@ -247,3 +247,27 @@ test('another clock in the middle of a match does not take back that it goes on 
   expect(table.sitters()[seat]).toMatchObject({ here: false, auto: true });
   table.close();
 });
+
+test('in a new room the seats of those who are gone are free, and no seat of who is there', () => {
+  const { table, all } = full();
+  table.begin();
+  leaves(all[1]);
+  leaves(all[2]);
+  table.anew();
+  expect(table.sitters().filter((s) => s.kind === 'empty').length).toBe(2);
+  const late = new Guest(table, 'late');
+  expect(late.scene.look!.hand.length).toBe(27);
+  table.close();
+});
+
+test('robots play as well as before when four play again, whoever changed places among six', () => {
+  const table = new Table(engine, quick, SETTINGS, [1, 5, 6, 7], FAST);
+  new Guest(table, 'host', true);
+  table.size(6);
+  table.swap(1, 4);
+  table.swap(3, 5);
+  table.swap(0, 2);
+  table.size(4);
+  expect(table.saved().chairs.map((c) => c.robot)).toEqual([1, 5, 6, 7]);
+  table.close();
+});

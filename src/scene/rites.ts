@@ -10,13 +10,15 @@ import type { Egg } from './eggs';
 export interface Around {
   deck: Deck;
   eggs: Egg[];
+  /** x and z of a seat, one's own at the near edge. */
+  place(at: number): readonly [number, number];
   still(): boolean;
   /** In the fan of a neighbour, or for oneself before one's own hand. */
   held(at: number): Pose;
   /** Where a card lies that somebody has got. */
   spot(at: number): Pose;
   /** A card of one's own hand. */
-  own(cell: number, not?: Card): Card | undefined;
+  own(cell: number, not?: Card[]): Card | undefined;
   /** Where the cards are dealt from. */
   stack(): Pose;
   cue(what: 'gift' | 'defy', at: number): void;
@@ -30,7 +32,6 @@ const UP = 0.42, SHOWN = 0.4, OVER = 0.44;
 /** Towards the camera above the table. */
 const FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.56);
 const tilt = (a: number) => FACING.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a));
-const PLACE: Record<number, [number, number]> = { 0: [0, 12], 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
 /** Far from every eye, for a card of one's own hand that is still on its way. */
 const AWAY = pose(0, -60, 40);
 
@@ -63,7 +64,7 @@ export class Rites {
   }
 
   /** `card` is the one that has just left one's own hand. */
-  give(g: { from: number; to: number; cell: number; back: boolean }, dealing: boolean, card?: Card) {
+  give(g: { from: number; to: number; cell: number; back: boolean; /** where several are shown side by side: 0 is the middle */ aside?: number }, dealing: boolean, card?: Card) {
     const { o } = this;
     const n = this.gifts.length;
     // what is given back waits until the tribute has come; two tributes go almost together
@@ -78,13 +79,13 @@ export class Rites {
     this.gifts.push(gift);
     if (!g.to) this.lend(gift, o.own(g.cell));
     if (o.still()) return this.settle(gift, 0.3);
-    const [a, b] = [PLACE[g.from], PLACE[g.to]];
+    const [a, b] = [o.place(g.from), o.place(g.to)];
     this.later(begin, () => {
       if (!card && g.from) c.put(o.held(g.from));
       this.gaze = c;
       o.eggs[g.from].feel('bow', 0.85);
       o.cue('gift', g.from);
-      c.fly(pose((a[0] + b[0]) * 0.27, 6.5, (a[1] + b[1]) * 0.27 - 1, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
+      c.fly(pose(g.aside === undefined ? (a[0] + b[0]) * 0.27 : g.aside * 10, 6.5, g.aside === undefined ? (a[1] + b[1]) * 0.27 - 1 : -0.5, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
     });
     this.later(begin + UP + SHOWN, () => this.settle(gift, OVER));
   }
@@ -130,38 +131,41 @@ export class Rites {
     }
   }
 
-  /** No tribute: both big jokers are shown. `who` would have had to pay. */
-  defy(who: number[], cell: number) {
+  /** No tribute: all big jokers, `count` of them, are shown. `who` would have had to pay. */
+  defy(who: number[], cell: number, count = 2) {
     const { o } = this;
     const begin = this.clock + DEALT;
     // who of two holds which is not for everybody to know: then they rise in the middle
     const one = who.length === 1 ? who[0] : null;
     const near = Math.min(1, o.spot(0).at.z - 0.8);
-    const [x, z] = !one ? [0, near] : [PLACE[one][0] * 0.5, one === 2 ? near : -5];
+    const [x, z] = !one ? [0, near] : [o.place(one)[0] * 0.5, Math.abs(o.place(one)[0]) < 20 ? near : -5];
     this.home = one ?? -1;
     this.until = begin + 1.9;
     if (o.still()) return;
     this.later(begin, () => {
-      for (const side of [-1, 1]) {
-        const mine = one === 0 ? o.own(cell, this.kings[0]?.lent) : undefined;
+      const taken: Card[] = [];
+      for (let i = 0; i < count; i++) {
+        const side = i - (count - 1) / 2;
+        const mine = one === 0 ? o.own(cell, taken) : undefined;
         const card = o.deck.add(cell, mine ? pose(mine.now.at.x, mine.now.at.y, mine.now.at.z, mine.now.turn.clone(), mine.now.size) : one ? o.held(one) : o.stack());
         const k: (typeof this.kings)[number] = { card };
+        if (mine) taken.push(mine);
         this.lend(k, mine);
         this.kings.push(k);
-        card.fly(pose(x + side * 3.5, 8, z, tilt(side * -0.13), 1.4), { seconds: 0.42, arc: 2, spin: side * 1.2, wait: side > 0 ? 0.07 : 0 });
+        card.fly(pose(x + side * 7, 8, z, tilt(side * -0.26), 1.4), { seconds: 0.42, arc: 2, spin: side * 2.4, wait: i * 0.07 });
       }
       this.gaze = this.kings[0].card;
       o.cue('defy', one ?? 0);
     });
     this.later(begin + 0.84, () => this.kings.forEach(({ card }, i) => {
-      const side = i ? 1 : -1;
-      card.fly(pose(x + side * 3.3, 0.1 + i * 0.06, z, new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, side * -0.1)), 1.15), { seconds: 0.17, arc: 0.6, hard: true, landed: i ? () => this.down(who, x, z) : undefined });
+      const side = i - (count - 1) / 2;
+      card.fly(pose(x + side * 6.6, 0.1 + i * 0.06, z, new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, side * -0.2)), 1.15), { seconds: 0.17, arc: 0.6, hard: true, landed: i === count - 1 ? () => this.down(who, x, z) : undefined });
     }));
     this.later(begin + 1.75, () => this.home_(0.36));
   }
   private down(who: number[], x: number, z: number) {
     this.o.slam(x, z);
-    this.o.eggs.forEach((e, i) => e.feel(who.includes(i) || who.includes((i + 2) % 4) ? 'glad' : 'startled', 1.3));
+    this.o.eggs.forEach((e, i) => e.feel(who.some((w) => !((w ^ i) & 1)) ? 'glad' : 'startled', 1.3));
   }
   private home_(seconds: number) {
     for (const k of this.kings) {

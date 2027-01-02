@@ -397,7 +397,10 @@ export class Table {
   }
   swap(a: Seat, b: Seat) {
     if (!this.mayMove() || !this.chairs[a] || !this.chairs[b]) return;
-    [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
+    const [x, y] = [this.chairs[a], this.chairs[b]];
+    [this.chairs[a], this.chairs[b]] = [y, x];
+    // among six only people change places: the robots wait where they are until four play again
+    if (this.six) [x.robot, x.face, y.robot, y.face] = [y.robot, y.face, x.robot, x.face];
     // whoever comes back goes where the chair is now
     for (const x of this.sat.values()) x.seat = x.seat === a ? b : x.seat === b ? a : x.seat;
     // it is people who are ready, not seats
@@ -420,6 +423,10 @@ export class Table {
     this.room();
     this.tell();
     this.stir(seat);
+  }
+  /** At a table of six in a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
+  anew() {
+    if (this.six) for (const seat of this.seats) if (!this.chairs[seat].person?.port) this.dismiss(seat);
   }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {

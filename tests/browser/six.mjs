@@ -30,7 +30,7 @@ for (const g of others) g.on = () => {
 };
 
 const b = await browser();
-const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
+const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat: true, name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
 // The Vision Pro window can play this match, but the native table only knows four seats.
 await page.evaluate(() => {
   window.guandanTable = json => { if (json) window.sentSix = true; };
@@ -75,9 +75,9 @@ const did = await play(page, { until: look, minutes: 12 });
 must('six stays out of the four-seat spatial table', await page.evaluate(() => !window.sentSix && !window.guandanInput));
 await page.waitForTimeout(3000);
 if (shots) await page.screenshot({ path: `${shots}/six-match.png` });
-must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
-must('something was played', did.play > 10 && seen.has('round over') && seen.has('trick'));
 console.log(JSON.stringify(did), [...seen].join(', '), `${table.game.look(0).round} rounds`);
+must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
+must('something was played', did.play > 10 && did.next > 0 && seen.has('trick'));
 
 // another match, and whoever goes in it is waited for
 busy = false;
@@ -86,23 +86,28 @@ await page.evaluate(() => [...document.querySelectorAll('.verdict button')].find
 await page.waitForSelector('.verdict', { state: 'detached' });
 await page.waitForTimeout(800);
 const turn = () => table.game.look(0).current;
-const mine = () => page.evaluate(() => !!document.querySelector('.acting'));
-// until it is the turn of somebody else
-for (let i = 0; i < 6 && (await mine()); i++) table.game && line({ do: 'play', turn: others[0].scene.turn, move: table.game.legal()[0] }), await page.waitForTimeout(300);
-const gone = others.find((g) => g.scene.me === turn());
-must('it is the turn of one of the others', gone);
-if (gone !== others[0]) {
-  gone.say(null);
-  await page.waitForSelector('.waits');
-  const text = await page.locator('.waits').textContent();
-  must(`it is said who is waited for: ${text}`, /等/.test(text));
-  if (shots) await page.screenshot({ path: `${shots}/six-gone.png` });
-  const before = turn();
-  table.stand(before, true);
-  await page.waitForFunction(() => !document.querySelector('.waits'), null, { timeout: 8000 });
-  for (let i = 0; i < 60 && turn() === before; i++) await page.waitForTimeout(50);
-  must('it goes on without them', turn() !== before);
+// until it is the turn of somebody else than the page and the host
+const host = others[0].scene.me, me = [0, 1, 2, 3, 4, 5].find((seat) => !others.some((g) => g.scene.me === seat));
+for (let i = 0; i < 6 && (turn() === host || turn() === me); i++) {
+  const move = { do: 'play', turn: others[0].scene.turn, move: table.game.legal()[0] };
+  if (turn() === host) others[0].say(move);
+  else line(move);
+  await page.waitForTimeout(400);
 }
+const before = turn();
+const gone = others.find((g) => g.scene.me === before);
+must('it is the turn of one of the others', gone && gone !== others[0]);
+gone.say(null);
+await page.waitForSelector('.waits');
+const text = await page.locator('.waits').textContent();
+must(`it is said who is waited for: ${text}`, text.includes(gone.name) && text.includes('等'));
+await page.waitForTimeout(600);
+if (shots) await page.screenshot({ path: `${shots}/six-gone.png` });
+must('the match stands still', turn() === before);
+table.stand(before, true);
+await page.waitForFunction(() => !document.querySelector('.waits'), null, { timeout: 8000 });
+for (let i = 0; i < 60 && turn() === before; i++) await page.waitForTimeout(50);
+must('it goes on without them', turn() !== before);
 must(`errors: ${errors.join('\n')}`, !errors.length);
 table.close();
 done('a match of six');

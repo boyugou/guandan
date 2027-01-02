@@ -12,7 +12,7 @@ export class Mats {
   /** `at` are the places counted from one's own; none of them takes all away. */
   lay(at: readonly (readonly [number, number])[], size = 5.2) {
     while (this.of.length < at.length) {
-      const edge = [[0.0001, 0.1], [0.9, 0.1], [0.97, 0.16], [1, 0.08], [1, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+      const edge = [[1, 0], [1, 0.08], [0.97, 0.16], [0.9, 0.1], [0.0001, 0.1]].map(([x, y]) => new THREE.Vector2(x, y));
       const mat = new THREE.Mesh(new THREE.LatheGeometry(edge, 48), shaded(new THREE.MeshStandardMaterial({ color: SIDES[(this.of.length % 2) as 0 | 1], roughness: 0.95 })));
       mat.receiveShadow = true;
       this.of.push(mat);
