@@ -20,7 +20,7 @@ import { cardOf } from './arrange';
 import { arranging, Band, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, Stands, sweepOver, touch, zonesOf } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { LookBack, MoveSeats, PracticeTools, ShareResult } from './later-on';
-import { PastButton, Waiting, waits } from './call';
+import { PastButton, Waiting, vacant, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, session, settings } from './state';
 import { nameOfCard } from './card';
@@ -246,6 +246,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
     const side = at.mine && !acting && !giving && (waits.value || taking) && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
     if (side > 150) return { top: `${at.top - 6}px`, translate: '0 -100%', maxWidth: `${side}px`, ...(prefs.value.lefty ? { left: 'auto', right: `${w - at.mine![0] + 8}px` } : { left: `${at.mine![2] + 8}px` }) };
+    // in one's own turn the discs are on that side: then what one may take back is offered on the other one
+    if (acting && !beside && taking?.may && !reads && at.mine && at.mine[3] > at.top - 54) return { top: `${at.top - 6}px`, translate: '0 -100%', ...(prefs.value.lefty ? { left: `${at.mine[2] + 8}px` } : { left: 'auto', right: `${w - at.mine[0] + 8}px` }) };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
     return { left: `${prefs.value.lefty ? x + r : x - r}px`, top: `${y}px` };
@@ -364,7 +366,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
-            : taking ? taking.words
+            : taking && !(taking.may && vacant.value) ? taking.words
             : !over && waits.value ? <Waiting />
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
             : acting && look.can === false && !chosen.value.size ? <p>{t('没有能压过的牌')}</p>

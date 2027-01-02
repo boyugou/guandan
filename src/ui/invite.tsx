@@ -1,14 +1,14 @@
 // How friends get into the room: a link as a picture and to send, for those on the web, on this Wi-Fi or on Tailscale.
 
 import type { ComponentChildren } from 'preact';
-import { useSignal } from '@preact/signals';
+import { signal, useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { t } from '../lang';
 import { qr } from '../net/qr';
 import { play } from '../audio';
 import { inChat } from './chat';
 import { Button, IconButton, Sheet } from './kit';
-import { canOpenWeb, openWeb, queue, session } from './state';
+import { borrowed, canOpenWeb, left, openWeb, queue, renewLink, session } from './state';
 
 export function Code({ text, off }: { text: string; off?: boolean }) {
   const { n, path } = useMemo(() => {
@@ -24,6 +24,20 @@ export const wayOf = (link: string): Way => (link.startsWith('https:') || link.i
 
 /** The one link to send where there is no room to choose: over the web, which works from everywhere, if there is one. */
 export const sendable = (links: string[]) => links.find((l) => wayOf(l) === 'web') ?? (links[0] && `${links[0]}#join`);
+
+const renews = signal(false);
+/** Asked before the old link ends. It stands outside the column with the link, which scrolls. */
+export function Renewal() {
+  const close = () => (renews.value = false);
+  useEffect(() => void close(), []);
+  return renews.value ? (
+    <Sheet title={t('换新链接')} onClose={close} class="instead">
+      <p>{t('旧链接会失效，以后加入要用新链接。')}{left().length > 0 && t('已在房间里的好友不受影响。')}</p>
+      <Button kind="main" onClick={() => (close(), void renewLink())}>{t('换新链接')}</Button>
+      <Button kind="quiet" onClick={close}>{t('取消')}</Button>
+    </Sheet>
+  ) : null;
+}
 
 /** `title`: what it is for, where nothing above says it. */
 export function Invitation({ title }: { title?: ComponentChildren }) {
@@ -73,10 +87,12 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
         )}
         {web && !link ? offer || <p role="status">{title}{t('正在开房间，请稍等。')}</p> : web ? (
           <>
-            {full || <p role="status">{title}{up && door.web.value?.barred.value ? t('当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。') : up ? inChat() ? t('请点右上角“…”，选择在浏览器中打开，再开房间。') : t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
+            {full || <p role="status">{title}{up && door.web.value?.barred.value ? t('当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。') : up ? inChat() ? t('请点右上角“…”，选择在浏览器中打开，再开房间。') : borrowed.value ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : t('把链接发给好友，或让好友扫码加入。下次还是这个链接。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('邀请好友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('已复制') : t('复制链接')}</Button>
+              {/* in a match nobody is to lose their hand over it */}
+              {!session.value!.link.scene.value?.look && session.value!.table && !borrowed.value && <Button kind="quiet" class="renew" onClick={() => (renews.value = true)}>{t('换新链接')}</Button>}
             </div>
           </>
         ) : (

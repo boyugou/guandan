@@ -84,8 +84,11 @@ test('who was removed stays out of the seats, the queue, the next match and the 
   new Guest(table, 'p0', true);
   out();
   expect(table.removed()).toEqual(kept);
+  // closing does not let them in again: the next room has the same link
   table.closeDoor();
-  expect(kept).toHaveLength(1);
+  expect(table.removed()).toEqual(kept);
+  // the list that is given is the whole list
+  table.shutOut([]);
   expect(table.removed()).toEqual([]);
   table.close();
 });
@@ -93,6 +96,7 @@ test('who was removed stays out of the seats, the queue, the next match and the 
 test('a room with a new link begins without anybody removed', () => {
   const { table } = full(4);
   table.replace(2);
+  table.shutOut([]);
   table.anew();
   expect(new Guest(table, 'p1').scene.me).toBe(2);
   table.close();

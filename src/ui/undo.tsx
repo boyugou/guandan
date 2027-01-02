@@ -8,7 +8,7 @@ import { played } from '../table/settings';
 import { session } from './state';
 
 /** What is said of it in the place for words above the hand. `asks`: a question to whoever sits here, and it stands there instead of the buttons. */
-export function useUndo(scene: Scene): { asks: boolean; words: VNode } | null {
+export function useUndo(scene: Scene): { asks: boolean; words: VNode; /** taking back, where one may */ may?: () => void } | null {
   const { link, practice } = session.value!;
   const { plea, undo, seats, turn } = scene;
   const look = scene.look!;
@@ -27,7 +27,7 @@ export function useUndo(scene: Scene): { asks: boolean; words: VNode } | null {
     was.current = { round: look.round, plays: played(look), plea };
     if (round !== look.round || !asked && played(look) >= plays || plea) return;
     const back = played(look) < plays;
-    if (!back && asked!.seat !== me) return;
+    if (back ? !asked && look.current === me : asked!.seat !== me) return;
     setTold(back ? t('{name}收回了刚才出的牌', { name: asked?.seat === me ? t('你') : asked ? seats[asked.seat].name : seats[look.current].name }) : t('对手没有同意收回'));
   }, [scene]);
   useEffect(() => {
@@ -44,5 +44,6 @@ export function useUndo(scene: Scene): { asks: boolean; words: VNode } | null {
   ) };
   if (plea?.seat === me) return { asks: false, words: <p class="waits undo" role="status">{t('等待对手同意收回')}</p> };
   if (told) return { asks: false, words: <p class="waits undo" role="status">{told}</p> };
-  return undo && late !== turn ? { asks: false, words: <p class="waits undo may"><button type="button" onClick={() => (play('tap'), link.ask({ do: 'undo' }))}>{t('收回这手牌')}</button></p> } : null;
+  const may = () => (play('tap'), link.ask({ do: 'undo' }));
+  return undo && late !== turn ? { asks: false, may, words: <p class="waits undo may"><button type="button" onClick={may}>{t('收回这手牌')}</button></p> } : null;
 }
