@@ -1,6 +1,7 @@
 //! Makes the endgame problems, and measures how far the look-back at a round can be trusted.
 //!
-//!   cargo run --release --bin practice -- problems <network> [how many of each of three] [seed] > src/practice/problems.json
+//!   cargo run --release --bin practice -- problems <network> [how many of each of three] [seed] [file] > more.json
+//!     with a file: those in it stay, each at the same level of difficulty, and others are put between them
 //!   cargo run --release --bin practice -- check <network> [deals] [level] [budget ms] [seed]
 //!
 //! `check`: a player of that level sits with three of the sixth. Every move of theirs that the look-back calls a mistake is
@@ -48,7 +49,8 @@ struct Problem {
     bytes: Vec<u8>,
 }
 
-fn problem(net: &FastNet, g: &Game, dice: &mut Rng) -> Option<Problem> {
+/// `known`: it has been chosen before.
+fn problem(net: &FastNet, g: &Game, dice: &mut Rng, known: bool) -> Option<Problem> {
     let me = g.current;
     let mine = hand_count(&g.hands[me as usize]);
     if !g.finished.is_empty() || g.phase != Phase::Play || !(9..=21).contains(&cards(g)) || !(4..=9).contains(&mine) || g.hands.iter().any(|h| hand_count(h) > 9) {
@@ -73,9 +75,6 @@ fn problem(net: &FastNet, g: &Game, dice: &mut Rng) -> Option<Problem> {
     let simple = wrong(&legal[guandan_engine::bot::rule_choose(g, &legal)]);
     let novice = wrong(&legal[choose(Some(net), g, LEVELS[1], QUICK, dice.next_u64())]);
     let strong = wrong(&legal[choose(Some(net), g, LEVELS[5], QUICK, dice.next_u64())]);
-    if !(simple || novice || strong) {
-        return None;
-    }
     // the way through: how often only some moves are right, and how few
     let (mut h, mut narrow, mut choices) = (g.clone(), 0.0, 0);
     while h.phase == Phase::Play {
@@ -93,10 +92,24 @@ fn problem(net: &FastNet, g: &Game, dice: &mut Rng) -> Option<Problem> {
         return None;
     }
     let hard = narrow + choices as f32 + [simple, novice, strong].iter().filter(|&&x| x).count() as f32 * 1.5 + cards(g) as f32 * 0.1;
-    Some(Problem { goal, hard, bytes: write(g) })
+    // one that nobody gets wrong is none
+    (known || simple || novice || strong).then(|| Problem { goal, hard, bytes: write(g) })
 }
 
-fn problems(net: &FastNet, each: usize, seed: u64) {
+/// The three lists of a file as it is printed below.
+fn kept(net: &FastNet, file: &str) -> Vec<Vec<Problem>> {
+    let text = std::fs::read_to_string(file).expect("the problems");
+    let lists = text.split("]\n]").filter(|l| l.contains('"'));
+    lists.map(|l| {
+        l.split('"').skip(1).step_by(2).map(|hex| {
+            let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+            problem(net, &read(&bytes).unwrap(), &mut Rng::new(1), true).expect("a problem")
+        }).collect()
+    }).collect()
+}
+
+fn problems(net: &FastNet, each: usize, seed: u64, file: Option<&String>) {
+    let kept = file.map_or(vec![], |f| kept(net, f));
     let (next, found) = (AtomicU64::new(seed), Mutex::new(Vec::<Problem>::new()));
     everybody(|| loop {
         // many more than are wanted, so that each of the three kinds is clearly apart from the next
@@ -108,7 +121,7 @@ fn problems(net: &FastNet, each: usize, seed: u64) {
         // some deals are played by weaker ones, whose endgames are untidier
         let level = [LEVELS[5], LEVELS[3], LEVELS[2]][seed as usize % 3];
         while matches!(g.phase, Phase::Play | Phase::Return) {
-            if let Some(p) = problem(net, &g, &mut dice) {
+            if let Some(p) = problem(net, &g, &mut dice, false) {
                 let mut all = found.lock().unwrap();
                 all.push(p);
                 eprint!("\r{} from {} deals ", all.len(), next.load(Ordering::Relaxed) - 1);
@@ -120,15 +133,31 @@ fn problems(net: &FastNet, each: usize, seed: u64) {
     });
     let mut all = found.into_inner().unwrap();
     all.sort_by(|a, b| a.hard.total_cmp(&b.hard));
-    eprintln!("\nhard from {} to {}", all[0].hard, all[all.len() - 1].hard);
-    // from the easiest fifth, the middle one, and the last but for what nobody finds
-    let third = |from: f32| {
-        let at = (all.len() as f32 * from) as usize;
-        let step = all.len() / 5 / each;
-        let lines: Vec<String> = (0..each).map(|i| &all[at + i * step]).map(|p| format!("[{},\"{}\"]", p.goal, p.bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())).collect();
-        format!("[\n{}\n]", lines.join(",\n"))
+    let print = |lists: Vec<Vec<&Problem>>| {
+        let lists: Vec<String> = lists.iter().map(|l| format!("[\n{}\n]", l.iter().map(|p| format!("[{},\"{}\"]", p.goal, p.bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())).collect::<Vec<_>>().join(",\n"))).collect();
+        println!("[{}]", lists.join(","));
     };
-    println!("[{},{},{}]", third(0.02), third(0.4), third(0.78));
+    eprintln!("\nhard from {} to {}", all[0].hard, all[all.len() - 1].hard);
+    if !kept.is_empty() {
+        let old: std::collections::HashSet<&[u8]> = kept.iter().flatten().map(|p| &p.bytes[..]).collect();
+        all.retain(|p| !old.contains(&p.bytes[..]));
+        let lists = kept.iter().map(|l| {
+            let mut hard: Vec<f32> = l.iter().map(|p| p.hard).collect();
+            hard.sort_by(f32::total_cmp);
+            // a few that were measured otherwise this time do not make the level wider
+            let (from, to) = (hard[hard.len() / 12], hard[hard.len() - 1 - hard.len() / 12]);
+            let fit: Vec<&Problem> = all.iter().filter(|p| (from..=to).contains(&p.hard)).collect();
+            let want = each.saturating_sub(l.len()).min(fit.len());
+            eprintln!("hard from {from} to {to}: {} there, {} fit, {want} taken", l.len(), fit.len());
+            let mut list: Vec<&Problem> = l.iter().chain((0..want).map(|i| fit[i * fit.len() / want])).collect();
+            list.sort_by(|a, b| a.hard.total_cmp(&b.hard));
+            list
+        });
+        return print(lists.collect());
+    }
+    // from the easiest fifth, the middle one, and the last but for what nobody finds
+    let step = all.len() / 5 / each;
+    print([0.02, 0.4, 0.78].iter().map(|from| (0..each).map(|i| &all[(all.len() as f32 * from) as usize + i * step]).collect()).collect());
 }
 
 fn check(net: &FastNet, deals: u64, level: usize, budget: f64, seed: u64) {
@@ -205,7 +234,7 @@ fn main() {
     let net = guandan_engine::net::load(std::fs::read(&args[1]).expect("the network")).expect("a network");
     let n = |i: usize, or: f64| args.get(i).map_or(or, |x| x.parse().expect("a number"));
     match args[0].as_str() {
-        "problems" => problems(&net, n(2, 40.0) as usize, n(3, 1.0) as u64),
+        "problems" => problems(&net, n(2, 40.0) as usize, n(3, 1.0) as u64, args.get(4)),
         "check" => check(&net, n(2, 200.0) as u64, n(3, 3.0) as usize, n(4, 1600.0), n(5, 1.0) as u64),
         _ => panic!("problems or check"),
     }
