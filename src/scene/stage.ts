@@ -782,7 +782,7 @@ export class Stage {
         if (card) {
           const word = (cardOf(id) === 52 || cardOf(id) === 53) && jokers.value !== 'zh';
           const free = (laid.step / W) * 384 - 5;
-          card.corner = word ? [Math.min(1, (free - 18) / 190), 1, -1] : beside(free);
+          card.corner = word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free);
           card.besideTo = stacked && id !== part.cards.at(-1)!.id ? 1 : 0;
         }
         const a = -2 * curve * x;

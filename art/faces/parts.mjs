@@ -84,7 +84,7 @@ export function index(rank, suit, c, badge = '') {
   // below it (y = 198), including a wild badge.
   const s = badge
     ? put(sign, MID * 0.1, 1, 0.9, 0, 0.7) + pip(suit, MID, 112, 19, c) + badge
-    : sign + pip(suit, MID, 162, suit === 3 ? 39 : suit === 1 ? 34 : 36, c)
+    : sign + pip(suit, MID, 162, [36, 34, 34, 39][suit], c)
   return s + `<g transform="rotate(180 ${W / 2} ${H / 2})">${s}</g>`
 }
 

@@ -191,15 +191,16 @@ vec3 corner_(float cell, vec2 on, vec2 dx, vec2 dy) {
   vec2 q, s;
   if (vCorner.z < 0.) {
     // a word that runs down the edge is laid along the strip
-    a = (p - vec2(11. + 95. * vCorner.x, 54.)) / vCorner.x;
-    if (abs(a.x) > 97. || abs(a.y) > 31.) return paper;
-    q = vec2(41. - a.y, 115. + a.x);
+    a = (p - vec2(11. + 81. * vCorner.x, 54.)) / vCorner.x;
+    if (abs(a.x) > 81. || abs(a.y) > 35.) return paper;
+    q = vec2(46. - a.y, 97.5 + a.x);
     s = vec2(vCorner.x);
     dx = dx.yx * vec2(556. / 384., 384. / 556.);
     dy = dy.yx * vec2(556. / 384., 384. / 556.);
   } else
+  // neither the tail of the Q nor the drawing of an ace belongs to the suit
   if (all(lessThan(abs(a), rank.zw))) { q = rank.xy + a; s = large; }
-  else if (all(lessThan(abs(b), suit.zw)) && (wild || joker || b.y > -30. || b.x < 12.)) { q = suit.xy + b; s = vec2(k); }
+  else if (all(lessThan(abs(b), suit.zw)) && (wild || joker || ((b.y > -30. || b.x < 12.) && (b.y < 27. || b.x < 20.)))) { q = suit.xy + b; s = vec2(k); }
   else return paper;
   vec2 uv = (vec2(mod(cell + .5, ${COLS}.) - .5, floor((cell + .5) / ${COLS}.)) + q / vec2(384., 556.)) / vec2(${COLS}., ${ROWS}.);
   vec2 part = vec2(1. / ${COLS}., 1. / ${ROWS}.) / s;
