@@ -77,9 +77,6 @@ export function plan(hand: number, counter: boolean, panel?: { width: number; ri
   return { from, to, u, egg, small, cw, off, acts, wall, free: under, tall, panels: tall ? middle - cw * 0.72 - 14 * u : acts - 2, inner: tall ? side + 14 * u : x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
 }
 
-/** How wide so many cards lie, in cards, where there is room for `width`. */
-const wide = (n: number, width: number) => 1 + (n - 1) * (n > 1 ? Math.min(0.5, (width - 1) / (n - 1)) : 0);
-
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
   <div class="fan" style={width && cards.length > 1 ? { '--over': Math.min(0.5, (width - 1) / (cards.length - 1)) } : undefined}>
     {cards.map((c, i) => <Face key={`${c}-${i}`} card={c} level={level} style={{ zIndex: i }} />)}
@@ -96,7 +93,7 @@ const middleOf = (el: Element): [number, number, number] => {
 };
 
 /** The cards of one play. One's own come from where they were in the hand, those of the others from where they sit. */
-function Laid({ from, m, level, cw, width }: { from: Map<Card, [number, number, number][]> | null; m: Move; level: number; cw: number; width: number }) {
+function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number][]> | null; m: Move; level: number; cw: number }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -113,11 +110,11 @@ function Laid({ from, m, level, cw, width }: { from: Map<Card, [number, number, 
       ], { duration: 300, delay: i * 14, fill: 'backwards' });
     });
   }, []);
-  return <div ref={box} class={`throw ${from ? 'mine' : ''}`}><Cards cards={spread(m, level)} level={level} width={width} /></div>;
+  return <div ref={box} class={`throw ${from ? 'mine' : ''}`}><Cards cards={spread(m, level)} level={level} /></div>;
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, from, to } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, small, tall, from, to } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -143,23 +140,28 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, f
     seen.current = now;
   }
   const over = look.phase >= Phase.RoundOver;
-  // between the two at the sides
-  const width = (Math.min(to, stage.value.w - inner - 12 * u) - Math.max(from, inner + 12 * u)) / cw;
+  // Leave room for “Pass” beside both counts before anyone passes, so the cards stay still. On an upright screen those two sit
+  // higher up. A panel at one side takes its part.
+  const pass = 58 * u;
+  const left = Math.max(from, tall ? inner + 12 * u : inner + pass);
+  const right = Math.min(wall, to, tall ? stage.value.w - inner - 12 * u : at[1][0] - small / 2 - 39 * u - pass);
   const won = top ? TO[around(top.p, look.me)] : TO[0];
   return (
-    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--cw': `${cw}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
+    <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
       {trick.slice(-4).map(({ p, m, n }) => {
         const i = around(p, look.me);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
-        // many cards make room for the counter, and all of them for a panel
-        const half = (cw * wide(m.cards.length, width)) / 2;
-        const aside = Math.min(Math.max(0, from - pile[0] + half), Math.min(wall, to) - pile[0] - half);
+        // Half of each card shows, even on a long play. Scale the row only when it would run into a label or the counter.
+        const units = 1 + (m.cards.length - 1) * 0.5;
+        const size = Math.min(cw, Math.max(1, right - left) / units);
+        const span = size * units;
+        const aside = Math.max(left + span / 2, Math.min(pile[0], right - span / 2)) - pile[0];
         // what was beaten lies before whoever played it
-        const back = Math.max(cw * 0.9, stage.value.w / 2 - inner - 8 * u - cw * wide(m.cards.length, width) * 0.28);
+        const back = Math.max(size * 0.9, stage.value.w / 2 - inner - 8 * u - span * 0.28);
         const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
-            <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={cw} width={width} />
+          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
+            <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={size} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
           </div>
         );
