@@ -46,7 +46,7 @@ function Line() {
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
-    const words = alone ? t('这台没连上网，朋友的牌先由机器人照看') : s.link.slow?.value ? t('网有点慢，正在等') : '';
+    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('这台没连上网，牌停着等朋友回来') : t('这台没连上网，朋友的牌先由机器人照看')) : s.link.slow?.value ? t('网有点慢，正在等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
   const [title, plain] = LOST[state];
@@ -93,7 +93,7 @@ function Leaving() {
   return (
     <Sheet title={t('你一走，这桌就停了')} onClose={close} class="instead">
       <p>{t('{names}还在，牌是从这台设备发的。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('这场会存着，回来点“接着上回打”，再把房间打开。') : t('这场会存着，回来点“接着上回打”，他们用原来的链接就能进。'))}</p>
-      {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不走，让机器人替我打')}</Button> : <Button kind="main" onClick={close}>{t('再坐会儿')}</Button>}
+      {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{look.left.length > 4 ? t('不走，先替我出最小的牌') : t('不走，让机器人替我打')}</Button> : <Button kind="main" onClick={close}>{t('再坐会儿')}</Button>}
       {on && <p class="hint">{t('这一页要开着，别锁屏，别切走。')}</p>}
       <Button onClick={leave}>{on ? t('先停下，离开') : t('离开，关掉房间')}</Button>
     </Sheet>
