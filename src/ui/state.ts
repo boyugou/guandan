@@ -235,7 +235,11 @@ function resume() {
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
 export const invited = () => !!webRoom() || !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
 
+/** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
+export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
+  queue.value = [];
+  table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
@@ -319,6 +323,7 @@ export function closeRoom() {
   if (!s?.door) return;
   for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
   s.door.close();
+  queue.value = [];
   // nobody comes back by the old link
   put('room', null);
   tab.set(null);
@@ -367,6 +372,7 @@ export function leave() {
   tab.set(null);
   // what was open may be about the people who were here
   sheet.value = null;
+  queue.value = [];
   instead.value = null;
   session.value = null;
 }

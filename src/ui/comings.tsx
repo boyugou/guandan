@@ -2,8 +2,9 @@
 
 import { computed, effect, signal } from '@preact/signals';
 import { asSeated, changes } from '../comings';
+import { t } from '../lang';
 import type { Scene, Sitter } from '../table/protocol';
-import { session } from './state';
+import { queue, session } from './state';
 
 const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -14,11 +15,20 @@ effect(() => {
   const was = last?.session === s?.link ? last?.scene : null;
   last = s && now ? { session: s.link, scene: now } : null;
   const text = was && now ? changes(was, now) : '';
-  if (text) {
-    told.value = { text, at: Date.now() };
-    clearTimeout(later);
-    later = setTimeout(() => (told.value = null), 6000);
-  } else if (!s) told.value = null;
+  if (text) say(text);
+  else if (!s) told.value = null;
+});
+function say(text: string) {
+  told.value = { text, at: Date.now() };
+  clearTimeout(later);
+  later = setTimeout(() => (told.value = null), 6000);
+}
+let waited: string[] = [];
+effect(() => {
+  const now = queue.value;
+  const more = now.length > waited.length ? now.at(-1)! : '';
+  waited = now;
+  if (more) say(t('{names}在等位子', { names: more }));
 });
 
 /** Who played a round, for as long as its result is shown: whoever leaves then still has the place they came in at. */

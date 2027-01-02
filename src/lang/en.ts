@@ -148,6 +148,7 @@ export const en: Words = {
   '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
   '正在重新连。你的位子和牌都还在。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。': 'Their screen may be locked, or they are in another app. The cards wait, and the game goes on as soon as they are back.',
   '机器人打得多好': 'Robots’ skill',
+  '{names}在等位子': '{names} waiting for a seat', '有人离开，就轮到他坐。': 'They get the next one that is free.', '请谁离座，就轮到他坐。': 'Ask somebody to leave theirs, and they sit down.',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----

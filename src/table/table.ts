@@ -92,6 +92,8 @@ export class Table {
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
+  /** Who has found the table full and waits at the door, by their lines. */
+  private readonly queue = new Map<Port, string>();
   /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
   private readonly sat = new Map<string, Sat>();
   /** The last number given to a room that people sit in. */
@@ -111,6 +113,9 @@ export class Table {
   onsave: (saved: Saved) => void = () => {};
   /** Called when who sits where has changed. */
   onroom: () => void = () => {};
+
+  /** Called with the names of those who wait for a seat, when they have changed. Only the host is told. */
+  onqueue: (names: string[]) => void = () => {};
 
   constructor(
     private readonly engine: Engine,
@@ -139,6 +144,7 @@ export class Table {
     return (ask) => {
       if (this.shut) return;
       if (!ask) {
+        this.waits(port, null);
         if (me?.port === port) this.lost(me);
         return;
       }
@@ -163,6 +169,7 @@ export class Table {
         : old && round && old.round === round ? undefined
         : empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
       if (seat === undefined) {
+        this.waits(port, cleanName(name) || GUEST);
         port({ at: 'no', why: 'full' });
         return null;
       }
@@ -174,6 +181,7 @@ export class Table {
     // the same person on another tab or device: the old one is shown out
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
     p.port = port;
+    this.waits(port, null);
     p.missed = false;
     p.away = false;
     // whoever has just come back is given their time
@@ -184,6 +192,13 @@ export class Table {
     this.tell();
     this.stir(this.seatOf(p));
     return p;
+  }
+
+  private waits(port: Port, name: string | null) {
+    if (this.queue.get(port) === (name ?? undefined)) return;
+    if (name) this.queue.set(port, name);
+    else this.queue.delete(port);
+    this.onqueue([...this.queue.values()]);
   }
 
   private lost(p: Person) {
