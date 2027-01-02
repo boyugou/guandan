@@ -600,6 +600,7 @@ export class Stage {
     });
     this.world.step(dt, this.base);
     this.path.step(dt);
+    this.lamp.strength = this.world.turn;
     this.lamp.step(dt, this.clock, this.still);
     this.dusk.step(dt, this.still);
     for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();

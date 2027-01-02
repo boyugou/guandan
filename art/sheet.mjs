@@ -1,6 +1,6 @@
 // Every place as it is seen in the running game, for judging them side by side. Needs a build in dist/, and magick.
-//   node art/sheet.mjs <folder for the pictures> [--place yard,lamp] [--size 568x320,1440x900] [--scene home,turn,six,bomb,end,react]
-// react: what a place answers to a bomb, 0.5, 1.1 and 2 seconds after it. Time stands still in the page and is pushed on by hand, so that every picture shows the same moment.
+//   node art/sheet.mjs <folder for the pictures> [--place yard,lamp] [--size 568x320,1440x900] [--scene home,turn,six,bomb,end,react,strip]
+// react: what a place answers to a bomb, 0.5, 1.1 and 2 seconds after it; strip: the same every 100 ms for 3 seconds. Time stands still in the page and is pushed on by hand, so that every picture shows the same moment.
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -43,7 +43,8 @@ function find(people, worth, deals = people > 4 ? 60 : 250) {
 const trick = (look) => look.log.slice(look.leads.at(-1) ?? 0).filter((x) => x.m.cards.length);
 const full = (least, most) => (look) => look.last && !look.finished.length && look.hand.length >= least && look.hand.length <= most && { value: trick(look).length * 4 + look.last.cards.length * 2 + 1 };
 const made = {};
-const AFTER = [500, 600, 900];
+const REACTS = (scene) => scene === 'react' || scene === 'strip';
+const AFTER = SCENES.includes('strip') ? Array(30).fill(100) : [500, 600, 900];
 const POSITIONS = {
   turn: () => find(4, full(17, 21)),
   six: () => find(6, full(17, 22)),
@@ -53,6 +54,7 @@ const POSITIONS = {
     return move && { move, value: move.cards.length * 3 + trick(look).length * 3 };
   }),
   react: () => POSITIONS.turn(),
+  strip: () => POSITIONS.turn(),
   end: () => find(4, (look, game) => {
     if (look.finished.length !== 1 || look.finished[0] !== 2 || look.hand.length > 6) return null;
     const move = game.legal().find((m) => m.cards.length === look.hand.length);
@@ -89,7 +91,7 @@ async function look(scene, size) {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
     };
-  }, { key: KEY, prefs: { name: '老秦', face: 0, place: scene === 'react' ? (PLACES[0] === 'yard' ? 'lamp' : 'yard') : PLACES[0], sound: 0, voice: 0, music: false }, ...(position && { table: saved(position.game, scene === 'six' ? 6 : 4) }) });
+  }, { key: KEY, prefs: { name: '老秦', face: 0, place: REACTS(scene) ? (PLACES[0] === 'yard' ? 'lamp' : 'yard') : PLACES[0], sound: 0, voice: 0, music: false }, ...(position && { table: saved(position.game, scene === 'six' ? 6 : 4) }) });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('in the page:', e.message));
   page.on('console', (m) => m.type() === 'error' && console.error('in the page:', m.text().slice(0, 600)));
@@ -113,7 +115,7 @@ async function look(scene, size) {
     };
   });
   const run = async (ms) => {
-    for (let t = 0; t < ms; t += 33) await page.clock.runFor(33), await page.evaluate(() => window.__tick(33));
+    for (let t = 0; t + 16 < ms; t += 33) await page.clock.runFor(33), await page.evaluate(() => window.__tick(33));
   };
   const press = (...texts) => page.evaluate((texts) => [...document.querySelectorAll('button')].find((b) => texts.some((x) => b.textContent.includes(x))).click(), texts);
   await run(1200);
@@ -140,7 +142,7 @@ async function look(scene, size) {
     for (let i = 0; i < 600 && !(await page.evaluate(() => window.arrived)); i++) await sleep(40), await run(33);
     await run(scene === 'bomb' ? 66 : 400);
     const shot = (name) => page.screenshot({ path: join(to, `${scene}-${size}-${name}.png`), scale: width > 1000 ? 'css' : 'device' });
-    if (scene !== 'react') await shot(place);
+    if (!REACTS(scene)) await shot(place);
     else {
       // the position may have had bombs in it: here it is the first one for a long time
       await page.evaluate(() => { const { world } = document.querySelector('canvas.world').stage; world.used = { to: 0, many: 0 }; world.strike(8, 1.5); });
@@ -149,7 +151,7 @@ async function look(scene, size) {
   }
   await context.close();
   const wide = width > height;
-  execFileSync('magick', ['montage', ...PLACES.flatMap((p) => (scene === 'react' ? AFTER.map((_, i) => `${p}-${i}`) : [p])).map((p) => join(to, `${scene}-${size}-${p}.png`)), '-tile', `${scene === 'react' ? 3 : wide ? 2 : 4}x`, '-geometry', `${scene === 'react' ? 660 : wide ? 1000 : 480}x+8+8`, '-background', '#222', join(to, `sheet-${scene}-${size}.jpg`)]);
+  execFileSync('magick', ['montage', ...PLACES.flatMap((p) => (REACTS(scene) ? AFTER.map((_, i) => `${p}-${i}`) : [p])).map((p) => join(to, `${scene}-${size}-${p}.png`)), '-tile', `${scene === 'strip' ? 6 : scene === 'react' ? 3 : wide ? 2 : 4}x`, '-geometry', `${scene === 'strip' ? 420 : scene === 'react' ? 660 : wide ? 1000 : 480}x+8+8`, '-background', '#222', join(to, `sheet-${scene}-${size}.jpg`)]);
   console.log(join(to, `sheet-${scene}-${size}.jpg`));
 }
 try {

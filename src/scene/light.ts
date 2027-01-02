@@ -45,7 +45,7 @@ float throughLeaves() {
   // on a train there are trees only here and there
   float here = uDrift.x == 0. ? 1. : smoothstep(.15, .9, sin(at.x * .011) + .6 * sin(at.x * .0047 + 1.));
   l = mix(1., l, uWind.y * here);
-  if (uBars > .001) l *= 1. - uBars * smoothstep(-.25, .25, sin(at.x * .17 + uWind.z * 62.));
+  if (uBars > .001) l *= 1. - uBars * smoothstep(-.5, .5, sin(at.x * .05 + uWind.z * 16.));
   return l;
 }
 vec3 bath() {

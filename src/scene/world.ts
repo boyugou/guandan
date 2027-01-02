@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
-import { answer, enliven, scared, struck, type Life } from './life';
+import type { Life } from './life';
 import { pack } from './pack';
 import { sized } from './sized';
 import { leaves, painted, shaded, sunFrom, white } from './light';
@@ -26,6 +26,8 @@ interface Notes {
   /** How sharply the sun falls through them onto the table. */
   pools?: number;
   env?: number;
+  /** How strong the patch of light before the one whose turn it is. */
+  turn?: number;
   /** How strong the light from behind the one who plays is. */
   fill?: number;
   /** Coloured light from the left and from the right, as of signs or of a fire, for what stands on the table. */
@@ -232,7 +234,9 @@ export class World {
     if (place === this.place) return;
     this.place = place;
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
-    const [model, env, gobo] = await Promise.all([
+    // what moves there is fetched with it, and the place is not shown before all of it has come
+    const [lives, model, env, gobo] = await Promise.all([
+      import('./life'),
       has(place) ? load(`${place}.glb`, tell) : null,
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
@@ -255,7 +259,8 @@ export class World {
     this.seeds = [];
     this.strewn?.dispose();
     this.strewn = null;
-    this.life = model && enliven(place, model.scene, n.bakeScale ?? 1);
+    this.moves = lives;
+    this.life = model && lives.enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -296,8 +301,9 @@ export class World {
     if (n.sides) this.sky.color.setRGB(...n.sides.left), this.sky.groundColor.setRGB(...n.sides.right);
     else this.sky.color.set(0xcfe0ff), this.sky.groundColor.set(0x6b4a30);
     this.fill.intensity = n.fill ?? 1.7;
-    struck.value.set(0, -100, 0);
-    scared.value.set(0, -100, 0);
+    this.turn = n.turn ?? 1;
+    lives.struck.value.set(0, -100, 0);
+    lives.scared.value.set(0, -100, 0);
     if (shade) {
       shade.wrapS = shade.wrapT = THREE.RepeatWrapping;
       leaves.uLeaves.value?.dispose();
@@ -367,6 +373,9 @@ export class World {
       s.spin = (Math.random() - 0.5) * 24;
     }
   }
+  /** The program for what moves in the places, a file of its own: it is there as soon as the first of them is. */
+  private moves: typeof import('./life') | null = null;
+  turn = 1;
   /** Where the sun stands when nothing makes it swing. */
   private home = new THREE.Vector3();
   private swung = false;
@@ -374,6 +383,8 @@ export class World {
   private used = { to: 0, many: 0 };
   /** A bomb has come down `x` cm to the right, and the place answers it: see life.ts. */
   strike(x: number, strength: number) {
+    if (!this.moves) return;
+    const { struck, scared } = this.moves;
     const now = leaves.uWind.value.z;
     const many = this.used.many * Math.exp(-Math.max(0, now - this.used.to) / 45);
     this.used = { to: now, many: many + 1 };
@@ -382,10 +393,10 @@ export class World {
   }
   step(dt: number, base: THREE.PerspectiveCamera) {
     this.life?.(base);
-    const swing = answer(this.shown);
+    const swing = this.moves?.answer(this.shown) ?? 0, struck = this.moves?.struck.value;
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
     this.swung = !!swing;
-    this.busy = leaves.uWind.value.z - struck.value.y < 2.2 && struck.value.z > 0;
+    this.busy = !!struck && leaves.uWind.value.z - struck.y < 2.2 && struck.z > 0;
     for (const [i, s] of this.seeds.entries()) {
       if (!s.speed.lengthSq()) continue;
       this.busy = true;
