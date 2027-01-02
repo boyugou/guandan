@@ -314,7 +314,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   const kept = useRef<{ round: number; gifts: Look['tribute']; since: number } | null>(null);
   const begun = look.log.length > 0 || look.phase > Phase.Play;
   if (!begun && look.tribute.length) kept.current = { round: look.round, gifts: look.tribute, since: kept.current?.round === look.round ? kept.current.since : performance.now() };
-  if (look.anti && !begun) return <div class="tribute anti" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}><b>{t('抗贡')}</b><span>{people > 4 ? t('大王都在手，这副不进贡') : t('两张大王在手，这副不进贡')}</span></div>;
+  if (look.anti && !begun) return <div class="tribute anti" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}><b>{t('抗贡')}</b><span>{people > 4 ? t('三张大王在手，这副不进贡') : t('两张大王在手，这副不进贡')}</span></div>;
   const now = kept.current;
   if (!now || now.round !== look.round) return begun || look.anti || look.phase !== Phase.Play ? null : <Opening key={look.round} look={look} plan={all} />;
   if (begun && (look.leads.length > 1 || look.phase > Phase.Play)) return null;
