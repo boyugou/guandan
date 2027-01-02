@@ -33,7 +33,7 @@ export function Paste() {
   return (
     <Sheet title={t('粘贴邀请链接')} onClose={() => (pasting.value = false)} class="instead paste">
       <form onSubmit={go}>
-        <input ref={field} class="field" type="text" inputMode="url" autocomplete="off" spellcheck={false} aria-label={t('邀请链接')} placeholder="https://…" onInput={() => setBad(false)} />
+        <input ref={field} class="address" type="text" inputMode="url" autocomplete="off" spellcheck={false} aria-label={t('邀请链接')} placeholder="https://…" onInput={() => setBad(false)} />
         <p role="status">{bad ? t('这不是有效的邀请链接。请复制好友发来的完整链接。') : ' '}</p>
         <Button kind="main" type="submit">{t('打开链接')}</Button>
       </form>
