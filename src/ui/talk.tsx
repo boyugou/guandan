@@ -104,7 +104,7 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
       {list.value && people.length > 0 ? <Lately scene={scene} /> : (
         <>
           <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-          <div class="phrases usual" role="group" aria-label={t('现在常用')}><b>{t('现在常用')}</b>{now.slice(0, low ? 3 : 2).map(button)}</div>
+          <div class="phrases usual" role="group" aria-label={t('现在常用')}><b>{t('现在常用')}</b>{now.slice(0, 2).map(button)}</div>
           <div class="purposes">{GROUPS.map((name, i) => <button type="button" key={i} aria-pressed={group.value === i} onClick={() => (play('tap'), (group.value = i))}>{name}</button>)}</div>
           <div class="phrases all">{offers[group.value].map(button)}</div>
         </>
