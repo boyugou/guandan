@@ -117,9 +117,11 @@ function Own({ playing }: { playing: boolean }) {
       </div>
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
+      <Group class="about" title={t('关于')}>
+        <Privacy controls={!session.value} />
+        <Licenses />
+      </Group>
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
-      <Privacy controls={!session.value} />
-      <Licenses />
     </>
   );
 }

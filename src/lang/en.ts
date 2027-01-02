@@ -224,7 +224,7 @@ export const en: Words = {
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '输入文字…': 'Type a message…', '房主已关闭打字聊天': 'The host has turned off text chat', '聊天记录': 'Chat history', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '暂无消息': 'No messages yet', '发给所有人': 'Message everyone', '发给所有人，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '发送太频繁，请稍等': 'Too many messages. Please wait a moment', '发送太频繁，稍后自动发送': 'Too many messages. This one is sent in a moment', '轮到你出牌了': 'Your turn to play',
-  '清除本机数据': 'Clear local game data', '清除并重新打开': 'Erase and restart', '清除失败，请重试': 'Could not finish deleting. Please try again.',
+  '关于': 'About', '也可以在这里清除本机数据': 'Also to clear local game data', '清除本机数据': 'Clear local game data', '清除并重新打开': 'Erase and restart', '清除失败，请重试': 'Could not finish deleting. Please try again.',
   '请先关闭其他掼蛋页面。昵称、设置、房间标识、存档和战绩都会清除，无法恢复。': 'Close other Guandan tabs first. This permanently erases your nickname, settings, room IDs, saved games and record here.',
   '请换一个昵称': 'Choose another nickname', '语音已屏蔽': 'Voice blocked', '请修改内容后再发送': 'Please change the message before sending', '屏蔽玩家': 'Block players',
   '屏蔽后，本机不再显示对方的消息和提醒，也不播放对方的语音。与对方共用麦克风的人也会一起静音。': 'This device no longer shows their messages and nudges or plays their voice. Anyone sharing their microphone is muted too.',
