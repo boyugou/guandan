@@ -41,6 +41,7 @@ if (await built) {
   const room = (...only) => job(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
   const jobs = [
     page('again'),
+    page('front'),
     page('after'),
     page('slip'),
     page('end'),

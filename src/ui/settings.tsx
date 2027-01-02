@@ -8,6 +8,7 @@ import { Button, Choice, Go, Group, Sheet, Switch } from './kit';
 import { play } from '../audio';
 import { PictureChoices } from './picture';
 import { NameField } from './home';
+import { Ending } from './ending';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
@@ -116,6 +117,7 @@ export function Settings() {
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   // the one who deals chooses for the table; at home, for the next one
@@ -142,7 +144,7 @@ export function Settings() {
           {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
           {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Go onClick={() => (sheet.value = 'skill')}>{t('机器人水平')}</Go>}
-          {s!.table && <Go onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('更换座位和规则') : t('结束牌局，返回座位页面')}</Go>}
+          {s!.table && <Go onClick={() => (playing.phase === Phase.MatchOver ? (giveUp(s!.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{playing.phase === Phase.MatchOver ? (s!.door ? t('返回好友对战') : t('返回人机对战')) : s!.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
         </Group>
         <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>

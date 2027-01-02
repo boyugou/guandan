@@ -84,7 +84,7 @@ async function look(width, height) {
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  await press('牌局设置');
+  await press('人机对战');
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');

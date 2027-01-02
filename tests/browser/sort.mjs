@@ -1,7 +1,7 @@
 // Arranging one's own cards with a finger, in both pictures of the table: the ways, the panel, dragging, undoing, loading
 // the page anew. node tests/browser/sort.mjs [address]
 import { E, engine, fingers, save, sit } from './fingers.mjs';
-import { browser, done, errors, open } from './player.mjs';
+import { browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -13,7 +13,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   const sheet = await page.context().newCDPSession(page).catch(() => null);
   // only a phone held upright has the table on its side
   const turned = height > width && width < 600;
-  const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
+  const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click()).then(() => start(page));
   await begin();
   const ready = async () => {
     await page.waitForFunction(() => document.querySelectorAll('.hand .card').length === 27);

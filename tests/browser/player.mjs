@@ -127,6 +127,11 @@ export async function play(page, { until = () => false, minutes = 10 } = {}) {
   }
   throw new Error(`not over after ${minutes} minutes: ${JSON.stringify(did)}`);
 }
+/** From the seats to the cards. */
+export async function start(page) {
+  await page.waitForSelector('.room .begin');
+  await page.evaluate(() => document.querySelector('.room .begin').click());
+}
 export function done(name) {
   if (errors.length) {
     console.error(errors.slice(0, 5).join('\n'));

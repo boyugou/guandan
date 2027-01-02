@@ -192,7 +192,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -342,11 +342,13 @@ export function beginning(go: () => void) {
   instead.value = go;
 }
 
+/** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
+export const SIX_ALONE: boolean = false;
 /** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
 export function sitAlone(begin: boolean, room = false) {
   callRobots();
   const { settings } = setup.value;
-  const table = new Table(engine, robots, room ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
+  const table = new Table(engine, robots, room || SIX_ALONE ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
@@ -370,18 +372,20 @@ export async function invite() {
   if (!session.value?.door) await openRoom();
   if (session.value?.door) sheet.value = 'invite';
 }
+/** The table for which a room is on its way: nobody can be invited yet. */
+export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
     sitAlone(false, true);
     s = session.value!;
   }
-  if (!s.table || s.door || !canHost() || opening) return;
-  opening = true;
+  if (!s.table || s.door || !canHost() || opening.value === s.table) return;
+  opening.value = s.table;
   roomFailed.value = false;
   const lan = window.guandanLan ?? newWeb(again);
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
-  opening = false;
+  if (opening.value === s.table) opening.value = null;
   if (!door) return;
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
@@ -391,7 +395,6 @@ async function roomOpens(again: boolean) {
   s.table.size(people);
   if (lan instanceof WebRoom) s.table.anew();
 }
-let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;

@@ -103,7 +103,7 @@ async function room({ levels = [1, 1, 1], flat = true, clock = 0 } = {}) {
     setup: { settings: { rules: { ace: 0, streak: false, report: 6, double: 3, giveLevel: false }, clock }, levels: [3, ...levels], of: 7 },
   });
   await host.page.waitForSelector('.home, .front', { timeout: LONG });
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.page.waitForSelector('.invitation', { timeout: LONG });
   const people = [host];
   return {
