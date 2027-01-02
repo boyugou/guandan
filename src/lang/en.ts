@@ -196,4 +196,6 @@ export const en: Words = {
   '不等了，开打': 'Start without them', '通用规矩': 'Usual rules', '比赛规矩': 'Tournament rules',
   '这桌不一样：{rules}': 'Different here: {rules}', '更多规矩': 'More rules', '收起': 'Fewer rules', '怎么算过 A': 'Past the ace', '队友不是末游': 'Partner not last', '必须双上': '1-2 win only', '双上才过 A': 'Ace needs a 1-2 win',
   '打满了，我们赢了': 'All rounds played. We win!', '打满了，他们赢了': 'All rounds played. They win', '加赛的头游定胜负，': 'Decided in the extra round. ', '级数高的赢，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
+  '还差 {n} 个人': { one: '{n} more person needed', other: '{n} more people needed' }, '空位子': 'Empty seat', '等人来': 'Open', '谁坐这里？': 'Who sits here?', '坐过去': 'Sit here', '队友': 'Partner', '几个人打': 'How many play',
+  '四人': 'Four', '六人': 'Six', '两副牌': '2 decks', '三副牌': '3 decks', '人齐了，{name}就开局。': 'Once everyone is here, {name} starts.', '六人三副牌': 'Six players, three decks',
 };

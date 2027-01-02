@@ -133,7 +133,9 @@ test('whoever loses the line is waited for, until the host lets the match go on 
   table.stand(seat, true);
   expect(host.scene.seats[seat]).toMatchObject({ here: false, auto: true });
   await until(() => host.scene.turn > then);
-  expect(host.scene.look!.log.at(-1)).toMatchObject({ p: seat, m: { kind: Kind.Single } });
+  expect(host.scene.look!.log.at(-1)).toMatchObject({ p: seat });
+  // the simplest there is: the lowest card, or nothing where one has to follow
+  expect([Kind.Single, Kind.Pass]).toContain(host.scene.look!.log.at(-1)!.m.kind);
   // back again: the seat, the hand but for what was played, and one's own moves
   const back = new Guest(table, gone.name);
   expect(back.scene.me).toBe(seat);
