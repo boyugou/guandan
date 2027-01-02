@@ -4,7 +4,7 @@
 
 Guandan (掼蛋) is a Chinese climbing card game. At a four-player table, two decks give everyone 27 cards. Your partner sits across from you. Go out first and your team moves up. The sooner your partner goes out, the faster you climb from 2 to ace. Got six people? [Use three decks and play three against three](#six-player-table).
 
-Send friends a link to join in their browser. At a table of four, bots take the empty seats. You can also play offline against three bots. No account, ads, or fees.
+Send friends a link to join in their browser. Bots take the empty seats. You can also play offline against three bots. No account, ads, or fees.
 
 [![Doudou plays three aces and two eights. Your hand holds both kinds of joker, the two of spades and two of hearts, a king, four queens, two tens, a nine, an eight, three fives, five fours, and a three. Open the game.](docs/pictures/en/hand.webp)](https://boyugou.github.io/guandan/play/?lang=en)
 
