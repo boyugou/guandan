@@ -78,6 +78,33 @@ test('one that is missing is sent again as soon as a later one has come', async 
   }
 });
 
+test('a line on which answers take long is not given up because the table asks for a quick one', async () => {
+  const [h, g] = [await newKeys(), await newKeys()];
+  const mark = await markOf(h.open);
+  const [hk, gk] = [await between(h, g.open, mark, false), await between(g, h.open, mark, true)];
+  let cut = false;
+  // 400 ms each way
+  const a: Pair = new Pair('x', hk, (f) => setTimeout(() => cut || void b.hear(f), 400), false);
+  const b: Pair = new Pair('x', gk, (f) => setTimeout(() => cut || void a.hear(f), 400), true);
+  const over = vi.fn();
+  b.onover = over;
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    b.send('t', '1');
+    await pause(1200);
+    b.check(500);
+    await pause(1300);
+    expect(over).not.toHaveBeenCalled();
+    // who is really gone is still found out soon
+    cut = true;
+    b.check(500);
+    await vi.waitFor(() => expect(over).toHaveBeenCalledTimes(1), 9000);
+  } finally {
+    a.end();
+    b.end();
+  }
+}, 15_000);
+
 test('everything arrives once and in order over a line that loses, doubles and mixes up', async () => {
   const [h, g] = [await newKeys(), await newKeys()];
   const mark = await markOf(h.open);
