@@ -1,0 +1,130 @@
+// Of every card in the hand the rank and the whole suit are seen: in every shape and order, on both tables, also when a
+// card is chosen. On the real table this is worked out from where the cards are; on the plain one the page is asked what
+// lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real or plain, ALL=1: more deals
+import { E, arranging, engine, save, sit } from './fingers.mjs';
+import { browser, done, errors, open } from './player.mjs';
+
+const url = process.argv[2] ?? 'http://localhost:5199/';
+const SIZES = [[568, 320], [844, 390], [390, 844], [678, 466], [951, 669], [1440, 900], [820, 1180]];
+const HABITS = { taste: 1, rising: false, levels: 'strength', front: 'left' };
+const LEVEL = 0;
+/** Deals of 27 cards; the last one has as many of a rank as the columns can hold, tens, jokers and the wild card. */
+const deals = [[42, 77], [7, 77], [99, 1], [1234, 5]].map((seed) => {
+  const g = engine.open(E.RULES, seed);
+  const look = g.look(g.look(0).current);
+  const made = { game: save(g), me: look.me, hand: look.hand };
+  g.close();
+  return made;
+});
+const tough = [52, 52, 53, 53, 1, 1, 32, 32, 33, 34, 35, 36, 37, 38, 39, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51];
+const ids = (cards) => { const n = {}; return cards.map((c) => arranging.idOf(c, (n[c] = (n[c] ?? -1) + 1))); };
+
+const b = await browser();
+let worst = [];
+const look = (where, r) => {
+  if (r.hidden.length) errors.push(`${where}: hidden on ${r.hidden.length} cards, such as ${r.hidden.slice(0, 4).join(', ')}`);
+  worst.push([r.suit, r.rank, where]);
+  if (process.env.TABLE) console.log(`${where}: suits at least ${r.suit.toFixed(1)} px wide, ranks ${r.rank.toFixed(1)} px high, hidden on ${r.hidden.length} ${r.hidden.slice(0, 6)}`);
+};
+
+// ---- the real table ----
+const page = await open(b, url, { pace: 50, prefs: { sound: 0, music: 0, voice: 0, flat: false } });
+await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.hand.size === 27);
+await page.evaluate(() => {
+  const s = document.querySelector('canvas.world').stage;
+  const P = Object.getPrototypeOf(s);
+  for (const k of ['show', 'setHand', 'setShape']) s[k] = () => {};
+  const v3 = s.camera.position.constructor;
+  s.hold(true);
+  s.renderer.render = () => {};
+  s.still = true;
+  let ms = performance.now();
+  s.last = ms;
+  window.seen = (columns, chosen, shape, gap, big) => {
+    s.big = big;
+    P.setShape.call(s, shape, gap);
+    P.setHand.call(s, columns, new Set(chosen), 0);
+    // no need to watch them being dealt
+    for (const c of s.hand.values()) c.flight = null;
+    for (let i = 0; i < 40; i++) s.stir(1), s.frame((ms += 1000 / 30)), i > 30 && s.layHand(true);
+    if ([...s.hand.values()].some((c) => c.flight || c.now.at.distanceTo(c.goal.at) > 0.01)) throw new Error('the cards still move');
+    s.camera.updateMatrixWorld();
+    const all = [...s.hand];
+    for (const [, c] of all) c.inv = c.now.turn.clone().invert(), c.eye = s.camera.position.clone().sub(c.now.at).applyQuaternion(c.inv).divideScalar(c.now.size);
+    const hidden = new Set();
+    let [suit, rank] = [1e9, 1e9];
+    for (const [id, c] of all) {
+      const joker = c.cell === 52 || c.cell === 53, wild = c.cell >= 63 && c.cell < 76;
+      // middle and half size of both, in points of the printed face
+      const side = c.besideTo ? c.corner : null;
+      const parts = joker ? (side ? [[11 + 33 * side[0], 54, 30 * side[0], 40 * side[0]]] : [[43, 57, 30, 38], [43, 143, 30, 37]])
+        : side ? [[11 + 32.5 * side[0], 54, 31 * side[0], 52 * side[0]], [side[2], 54, (wild ? 19 : 32) * Math.min(side[1], 44 / (wild ? 50.5 : 39.5)), 34 * Math.min(side[1], 44 / (wild ? 50.5 : 39.5))]]
+        : wild ? [[42, 49, 30, 36], [43, 112, 19, 19]] : [[42, 69, 31, 52], [43, 162, 32, 34]];
+      const to = ([u, v]) => c.now.at.clone().add(new v3(u / 384 * 5.8 - 2.9, 4.2 - v / 556 * 8.4, 0).applyQuaternion(c.now.turn).multiplyScalar(c.now.size));
+      const on = (p) => { const q = p.clone().project(s.camera); return [(1 + q.x) / 2 * s.size.w, (1 - q.y) / 2 * s.size.h]; };
+      parts.forEach(([u, v, a, h], n) => {
+        for (const x of [-0.95, -0.5, 0, 0.5, 0.95]) for (const y of [-0.95, -0.5, 0, 0.5, 0.95]) {
+          const p = to([u + x * a, v + y * h]);
+          const [px, py] = on(p);
+          let bad = px < 0 || py < 0 || px > s.size.w || py > s.size.h || s.discAt(px, py);
+          for (const [, o] of all) if (o !== c && !bad) {
+            const here = p.clone().sub(o.now.at).applyQuaternion(o.inv).divideScalar(o.now.size);
+            if (here.z * o.eye.z >= 0) continue;
+            here.lerp(o.eye, here.z / (here.z - o.eye.z));
+            bad = Math.abs(here.x) < 2.88 && Math.abs(here.y) < 4.18;
+          }
+          if (bad) hidden.add(`${c.cell}${n ? ' suit' : ' rank'}`);
+        }
+        if (joker || wild) return;
+        if (n) suit = Math.min(suit, Math.hypot(...on(to([u + a, v])).map((q, i) => q - on(to([u - a, v]))[i])));
+        else rank = Math.min(rank, Math.hypot(...on(to([u, v + h])).map((q, i) => q - on(to([u, v - h]))[i])));
+      });
+    }
+    return { hidden: [...hidden], suit, rank };
+  };
+});
+for (const [width, height] of process.env.ONLY === 'plain' ? [] : SIZES) {
+  await page.setViewportSize({ width, height });
+  const [w, h] = height > width && width < 500 ? [height, width] : [width, height];
+  await page.waitForFunction(([w, h]) => { const { size } = document.querySelector('canvas.world').stage; return size.w === w && size.h === h; }, [w, h]);
+  for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) for (const big of [false, true]) for (const gap of process.env.ALL ? [0, 1, 2] : [0, 2])
+    for (const [n, cards] of [deals[0].hand, tough, ...(process.env.ALL ? deals.slice(1).map((d) => d.hand) : [])].entries()) {
+      const cols = arranging.arrange(ids(cards), [], LEVEL, { ...HABITS, arrange }, engine);
+      const flat = cols.flatMap((c) => c.ids);
+      for (const chosen of n ? [[flat[9]]] : [[], [flat[1]], [cols[2].ids.at(-1)], cols[3].ids])
+        look(`real ${width}x${height} ${shape} ${arrange}${big ? ' big' : ''} gap ${gap} deal ${n}${chosen.length ? ` chosen ${chosen.length}` : ''}`, await page.evaluate((a) => seen(...a), [cols, chosen, shape, gap, big]));
+    }
+}
+await page.context().close();
+
+// ---- the plain table ----
+for (const [width, height] of process.env.ONLY === 'real' ? [] : SIZES) for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) {
+  const d = deals[(width + shape.length) % deals.length];
+  const page = await sit(b, url, { ...d, size: [width, height], prefs: { flat: true, shape, arrange } });
+  await page.waitForTimeout(900);
+  const seen = () => page.evaluate(() => {
+    const hidden = new Set();
+    let [suit, rank] = [1e9, 1e9];
+    for (const card of document.querySelectorAll('.hand .card')) for (const part of card.querySelectorAll('.index b, .index svg')) {
+      const r = part.getBoundingClientRect();
+      const [a, h] = document.querySelector('.turned') ? [r.height, r.width] : [r.width, r.height];
+      if (part.tagName !== 'B') suit = Math.min(suit, a);
+      else if (!card.matches('.joker')) rank = Math.min(rank, h * 0.75);
+      for (const x of [0.12, 0.5, 0.88]) for (const y of [0.15, 0.5, 0.85]) if (document.elementFromPoint(r.left + x * r.width, r.top + y * r.height)?.closest('.card') !== card) hidden.add(card.ariaLabel + (part.tagName === 'B' ? ' rank' : ' suit'));
+    }
+    return { hidden: [...hidden], suit, rank };
+  });
+  const where = `plain ${width}x${height} ${shape} ${arrange}`;
+  look(where, await seen());
+  const p = await page.evaluate(() => { const r = document.querySelectorAll('.hand .card .index b')[12].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.click(...p);
+  await page.waitForTimeout(400);
+  look(`${where} chosen`, await seen());
+  await page.context().close();
+}
+await b.close();
+worst.sort((a, b) => a[0] - b[0]);
+console.log(`${worst.length} hands; the smallest suits: ${worst.slice(0, 3).map(([s, , w]) => `${s.toFixed(1)} px (${w})`).join(', ')}`);
+if (errors.length) console.log(`${errors.length} of them hide something`);
+done('every suit in the hand is seen');

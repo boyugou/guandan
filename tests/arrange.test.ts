@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste, type Move } from '../src/engine/engine';
-import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, zones, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -453,6 +453,34 @@ test('six: the whole of a rank answers, up to fifteen cards, and nothing beats s
   const hand = [...twelve, ...wilds, ...jokers].map(cardOf);
   expect(six.answers(hand, 0, most).map((m) => m.kind)).toEqual([Kind.JokerBomb]);
   expect(six.answers(hand, 0, top)).toEqual([]);
+});
+
+test('what is said about cards that are held together: the play, one name for all single cards, and what a wild card stands for', () => {
+  const c = (rank: number, suit: number) => (rank * 4 + suit) * 2;
+  const wild = 1 * 2;
+  // K Q J and 9 of clubs with the wild card at the 2, a pair of 5, two single cards
+  const ids = [c(11, 2), c(10, 2), c(9, 2), c(7, 2), wild, c(3, 0), c(3, 3), c(5, 0), c(1, 3)];
+  const cols = arrange(ids, [], 0, { ...USUAL, arrange: 'type', taste: Taste.Flushes }, engine);
+  const all = zones(cols, 0, engine);
+  expect(all.map((z) => z.move?.kind)).toEqual([Kind.StraightFlush, Kind.Pair, Kind.Single]);
+  // it stands between the J and the 9, as a 10
+  expect(cols[0].ids.indexOf(wild)).toBe(3);
+  expect(all[0].stands).toEqual([[wild, 8]]);
+  expect([all[2].from, all[2].to]).toEqual([2, 3]);
+  // by rank nothing is a play, and so nothing is said
+  expect(zones(arrange(ids, [], 0, USUAL, engine), 0, engine).every((z) => !z.move)).toBe(true);
+});
+
+test('by type: bombs at one end and single cards at the other, wherever one wants them', () => {
+  const bombs = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
+  for (let n = 0; n < 150; n++) for (const front of ['left', 'right'] as const) for (const rising of [false, true]) {
+    const all = zones(arrange(deal(27), [], n % 13, { ...USUAL, arrange: 'type', front, rising }, engine), n % 13, engine).map((z) => z.move!.kind);
+    if (front === 'right') all.reverse();
+    // all single ones together, and after the last bomb no other
+    if (all.includes(Kind.Single)) expect(all.indexOf(Kind.Single)).toBe(all.length - 1);
+    const strong = all.filter((k) => bombs.includes(k)).length;
+    expect(all.slice(0, strong).every((k) => bombs.includes(k))).toBe(true);
+  }
 });
 
 test('plays that stand apart stay on a narrow page, from the left to the right', () => {

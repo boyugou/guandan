@@ -16,7 +16,7 @@ import { bubbleAt } from './said';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { cardOf } from './arrange';
-import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
+import { arranging, Band, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, Stands, sweepOver, touch, zonesOf } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { LookBack, PracticeTools } from './practice';
 import { PastButton, Waiting, waits } from './call';
@@ -174,6 +174,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
+      picked: (id) => chosen.peek().has(id),
       ...(swipe && { toss: () => now.current.playChosen() }),
       disc: (id) => now.current.act(id),
       means,
@@ -335,6 +336,18 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : acting && !look.last && played(look) < 2 && !chosen.value.size ? <p>{t('你先出')}</p> : null}
         </div>
       )}
+      {at?.hand && !over && !dealing.value && at.hand.cols.length === columns.value.length && zonesOf(columns.value).flatMap(({ from, to, move, stands }) => {
+        const { cols, top, bottom, wild, cm } = at.hand!;
+        const [first, last, next] = [cols[from], cols[to], cols[to + 1]];
+        const wide = first && last ? Math.min(last[1], (next?.[0] ?? Infinity) - 1) - first[0] : 0;
+        return [
+          move && first && wide > 24 && <Band key={`band${columns.value[from].ids[0]}`} move={move} high={bottom - top} style={{ left: `${first[0] - 1}px`, width: `${wide + 2}px`, top: `${top}px` }} />,
+          ...stands.map(([id, rank]) => {
+            const w = wild.find((x) => x[0] === id);
+            return w && <Stands key={`for${id}`} rank={rank} style={{ left: `${w[1] + 1.25 * cm}px`, top: `${w[2] + 0.28 * cm}px`, height: `${1.15 * cm}px`, fontSize: `${Math.max(10, 0.78 * cm)}px` }} />;
+          }),
+        ];
+      })}
       {/* the same for those who do not see the picture, and for the keyboard */}
       <div class="unseen">
         <div class="hand" role="group" aria-label={t('你的牌')}>
