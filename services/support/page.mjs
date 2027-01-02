@@ -75,7 +75,8 @@ export function page(en) {
 <p id="notice" role="status"></p>
 <p class="fine">${t('本页和收件箱由 Cloudflare 托管。连接时会处理 IP 地址等网络信息。反馈和答复 14 天后自动到期，删除可能需要一点时间同步。游戏不会附上聊天记录、录音或存档。','Cloudflare hosts this page and inbox and processes connection data such as IP addresses. Reports and replies expire after 14 days. Deletions may take time to sync. The game attaches no chats, recordings or saves.')}</p>
 <details><summary>${t('如何立即停止骚扰？','How do I stop unwanted contact?')}</summary>
-<p>${t('在菜单的“屏蔽玩家”里屏蔽对方。房主也可以关闭打字聊天、把对方移出房间，或关闭房间让旧链接失效。若有紧急危险，请联系当地紧急服务。','Use Block players in the menu. The host can also turn off typing, remove a player or close the room to invalidate its link. For immediate danger, contact local emergency services.')}</p>
+<p>${t('在菜单的“屏蔽玩家”里屏蔽对方。房主可以关闭打字聊天、移出玩家。若有紧急危险，请联系当地紧急服务。','Use Block players in the menu. The host can turn off typing and remove a player. For immediate danger, contact local emergency services.')}</p>
+<p>${t('撤回网上邀请时，看房主的版本。1.1.0 点“关闭房间”即可。从 1.2.0 起，重开房间仍用原链接。原房主需在座位页点“换新链接”。已入座或排队的网上玩家会收到新链接，请先核对名单并移出不信任的玩家。','To revoke an online invitation, check the host’s version. On 1.1.0, choose Close room. From 1.2.0 on, reopening the room reuses the link. The owner can choose New link at the seats. Seated and waiting online players are sent the new link. Check who is there and remove unwanted players first.')}</p>
 </details>
 </main>
 <footer><a href="${home}privacy/">${t('隐私政策','Privacy Policy')}</a><a href="https://github.com/boyugou/guandan/issues">${t('普通问题公开讨论','Public issues for non-sensitive topics')}</a></footer>

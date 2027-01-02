@@ -596,6 +596,24 @@ const T = {
     }
   },
   async privacy() {
+    // The browser quit without closing a borrowed room. Its removal list should expire with the loan.
+    const expired = await person('小丁', AT, [], { consent: false, init: () => {
+      if (location.protocol === 'about:' || localStorage.getItem('guandan.out')) return;
+      localStorage.setItem('guandan.borrowed', JSON.stringify({ at: Date.now(), room: { x: 'borrowed' } }));
+      localStorage.setItem('guandan.out', JSON.stringify(['own', 'borrowed'].map((room) => ({ room, out: [{ key: room, name: '阿庄', face: 1 }] }))));
+    } });
+    try {
+      say(await expired.page.evaluate(() => {
+        const loan = JSON.parse(localStorage.getItem('guandan.borrowed'));
+        localStorage.setItem('guandan.borrowed', JSON.stringify({ ...loan, at: Date.now() - 30 * 60_000 }));
+        return loan?.room.x === 'borrowed' && JSON.parse(localStorage.getItem('guandan.out')).length === 2;
+      }), 'a current loan keeps both removal lists');
+      await expired.page.reload();
+      await ready(expired.page);
+      say(await expired.page.evaluate(() => !localStorage.getItem('guandan.borrowed') &&
+        JSON.parse(localStorage.getItem('guandan.out')).map((x) => x.room).join() === 'own'),
+        'expiry clears the borrowed removal list and preserves the host’s own list');
+    } finally { await expired.context.close(); }
     const brokers = [await new Broker().start()];
     const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
     const native = await person('本地', AT, brokers, { consent: false, init: () => {
@@ -612,8 +630,24 @@ const T = {
       await press(native, '允许直连');
       await native.page.waitForSelector('.invitation .code:not(.off)');
       say(brokers[0].clients.size === 1, 'an accepted web link works alongside the local room');
+      const copied = async () => {
+        await native.page.waitForSelector('.invitation .code:not(.off)');
+        await native.page.evaluate(() => { window.copied = ''; navigator.clipboard.writeText = async (t) => void (window.copied = t); });
+        await press(native, '复制', '.copy');
+        return until(() => native.page.evaluate(() => window.copied), 'the online invitation');
+      };
+      const first = await copied();
       await press(native, '关闭房间');
       await until(() => !brokers[0].clients.size, 'closing a combined room disconnects the host');
+      await press(native, '邀请好友', '.offer button');
+      await native.page.locator('.invitation .ways-in button').nth(1).click();
+      await native.page.locator('.open-web').click();
+      say(first.includes('#r=') && (await copied()) === first, 'reopening a combined room reuses its online link');
+      await press(native, '换新链接', '.renew');
+      await press(native, '换新链接', '.sheet button');
+      await until(async () => (await copied()) !== first, 'New link replaces the combined room’s online invitation');
+      await press(native, '关闭房间');
+      await until(() => !brokers[0].clients.size, 'the new invitation disconnects too');
     } finally { await native.context.close(); }
     const host = await person('阿庄', AT, brokers, { consent: false, view: { width: 568, height: 320 } });
     try {
@@ -3552,10 +3586,18 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
     await press(host, '加入房间');
     await until(async () => (await boss(host)) === '小丁', 'in the own room as a guest', 30_000);
     say(true, 'whoever lent the room is told that the friend has it, and joins');
+    // WebKit can check normal key removal, but only Chromium can pause a page with CDP.
+    if (where.browserType().name() !== 'chromium') {
+      try {
+        say(await holds(), 'the friend has the borrowed key while hosting');
+        await press(b, '关闭房间');
+        await sees(c, '房间已关闭');
+        say(!(await holds()), 'closing the borrowed room clears its key');
+      } finally { await r.close(); }
+      return;
+    }
     // ---- the friend's phone sleeps ----
     const cdp = await b.context.newCDPSession(b.page);
-    // not a line of the program runs. Only Chromium can be stopped like that
-    if (process.env.BROWSER === 'webkit') return console.log('  --  the rest needs Chromium'), r.close();
     await cdp.send('Debugger.enable');
     await cdp.send('Debugger.pause');
     await goes();

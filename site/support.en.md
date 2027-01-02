@@ -14,6 +14,12 @@ To clear local saves, open Settings in the game, then Privacy Policy and Clear l
 
 ## Problems at the table
 
-Use Block players to hide messages and mute someone. The host can also remove a player or close the room to invalidate the invitation. Please report abuse through the private form.
+Use Block players to hide messages and mute someone. Report abuse through the private form. The host can remove a player.
+
+**To revoke an online invitation, check the host’s version.**
+
+**On 1.1.0**, the host can choose Close room to end the link.
+
+**From 1.2.0 on**, reopening the room reuses the link. The owner can choose New link in the online invitation at the seats. Seated and waiting online players are sent the new link. Check who is there and remove unwanted players first.
 
 If you can’t connect, update both games and have the host send a fresh invitation and keep the app in front. Use unencrypted local invitations only on trusted networks. If the form is down, you can flag the outage publicly on [GitHub](https://github.com/boyugou/guandan/issues). Keep player reports and personal details out of public issues.
