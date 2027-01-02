@@ -63,7 +63,8 @@ async function person(name, face, where, { flat = true, width = 844, height = 39
   await context.addInitScript((prefs) => location.protocol !== 'about:' && !localStorage.getItem('guandan.prefs') && localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face, flat, tempo: 0.05, sound: 0, voice: 0 });
   const p = { name, page: await context.newPage(), lines: [] };
   p.page.on('pageerror', (e) => wrong.add(`${name}: ${e.stack}`));
-  p.page.on('response', (r) => r.status() >= 400 && wrong.add(`${name}: ${r.status()} ${new URL(r.url()).pathname}`));
+  // the app has no pictures in the size for phones, which are asked for first over loopback: src/scene/sized.ts
+  p.page.on('response', (r) => r.status() >= 400 && !/-phone-[\w-]{8}\.\w+$/.test(r.url()) && wrong.add(`${name}: ${r.status()} ${new URL(r.url()).pathname}`));
   p.page.on('websocket', (ws) => {
     const line = [];
     p.lines.push(line);

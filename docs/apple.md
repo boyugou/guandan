@@ -102,6 +102,8 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 
 **A room on the web from the iPhone app in the simulator**: opened over the public brokers, two guests in Chromium on the same Mac were in after 1.7 s and had a direct connection within 0.3 s more. One of them spoke: the other one heard it through the app, and the app showed who it was.
 
+**A room of six in the app, over its own server** (version 1.2.0, the Mac app and the iPhone app in the simulator): five browsers joined, lost their lines, left and came back; the app was quit in the middle of a round and opened again, and all five were back by themselves. `tests/apple/app.mjs` builds a copy of the app with an id of its own, so that the saved matches of whoever owns the Mac are left alone, and a small driver in it that only this computer can reach; `tests/apple/six.mjs` and `tests/apple/alone.mjs` play with it. All of it went over 127.0.0.1: the macOS firewall let nobody in at the Wi-Fi address of the unsigned copy.
+
 Still to check on devices:
 
 - **The Swift side of the Tailscale links with a guest.** It builds; the same rules in `scripts/relay.mjs` were tried over the tailnet address of one Mac, from that Mac.

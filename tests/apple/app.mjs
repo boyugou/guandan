@@ -97,9 +97,12 @@ async function there() {
   await ask('/seen');
   await pause(2500);
 }
-let installed = false;
+let installed = false, clean = false;
 /** Starts it and returns how many ms it took. It comes up behind the other windows. */
 export async function launch() {
+  // one that an earlier trial has left behind may be an older copy, and is not at the first page
+  if (!clean) await quit().catch(() => {});
+  clean = true;
   const began = Date.now();
   if (PHONE) {
     if (!installed) sim('install', PHONE, join(tree, 'apple/build/simulator/Guandan.app'));
