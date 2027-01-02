@@ -103,7 +103,7 @@ function train(model: THREE.Object3D, scale: number): Life {
       vec4 strip(sampler2D s, vec2 d, float away, float period, float high) {
         float y = (EYE + d.y * away) / high;
         // a little out of focus, like what lies behind the other tables
-        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)), 1.4);
+        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)), 1.9);
         c.a *= step(0., y) * step(y, 1.);
         return c;
       }
@@ -116,21 +116,21 @@ function train(model: THREE.Object3D, scale: number): Life {
         else {
           float away = EYE / max(-d.y, .0012);
           vec2 p = vec2(d.x * away + time * SPEED, away);
-          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170., 1.);
+          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170., 1.6);
           // water shows the sky, and what stands behind it
           vec2 m = vec2(d.x, -d.y);
           vec3 wet = above(d.x + .004 * sin(p.y * 3. + time * 2.), m.y) * .78;
           vec4 row = strip(mid, vec2(m.x, m.y - 2. * EYE / 270.), 270., 620., 30.);
           wet = mix(wet, row.rgb * light[1] * .6, row.a * .8 * step(p.y, 265.));
           c = mix(wet, g.rgb * light[3], smoothstep(.3, .7, g.a));
-          c = mix(c, haze, 1. - exp(-away / 1500.));
+          c = mix(c, haze, 1. - exp(-away / 620.));
         }
         vec4 s = strip(far, d, 950., 1800., 72.);
-        c = mix(c, mix(s.rgb * light[0], haze, .36), s.a);
+        c = mix(c, mix(s.rgb * light[0], haze, .60), s.a);
         s = strip(mid, d, 270., 620., 30.);
-        c = mix(c, mix(s.rgb * light[1], haze, .10), s.a);
+        c = mix(c, mix(s.rgb * light[1], haze, .30), s.a);
         s = strip(near, d, 95., 260., 15.);
-        c = mix(c, s.rgb * light[2], s.a);
+        c = mix(c, mix(s.rgb * light[2], haze, .10), s.a);
         // the sun is on its way down
         c *= mix(vec3(1.10, .98, .84), vec3(1.), smoothstep(-.02, .12, d.y));
         gl_FragColor = vec4(c, 1.);${END}}`,
@@ -267,7 +267,7 @@ function stove(model: THREE.Object3D): Life {
     float f = (since() - .1 - .5 * k.x) / (.8 + 1.1 * k.y), on = step(0., f) * step(f, 1.) * step(k.z * .8, struck.z);
     p = vec3(37. + (k.x - .5) * 15. + 5. * f * sin(f * 7. + k.y * 40.), 15. + 34. * f * (1.2 - .4 * f) * (.5 + .8 * k.y), -23. + 5. * (k.y - .5));
     size = .55 * (1. - .5 * f) * on;
-    tint = mix(vec3(1.7, .75, .2), vec3(1.2, .16, .03), f) * (1. - f) * on;`, 0.7);
+    tint = mix(vec3(1., .34, .05), vec3(.9, .09, .01), f) * (1. - f) * on;`, 0.7);
   model.add(embers, snow(240, true), snow(900), steam([33, 21, -22], 9, 22, 0.8), steam([-15, 4, -27.5], 7, 12, 0.6),
     flicker([35, 0.12, -14.5], 24, 20, 0xff5a18, 0.55), flicker([34.9, 5.4, -16.2], 11, 9, 0xff4a10, 0.85, false));
   return follow(model, -40, 0.62);
@@ -335,7 +335,7 @@ function falling(count: number, shaken = false): THREE.Points {
       k = position;
       float z = mix(-44., -140., k.z), t = time * (.055 + .03 * k.y) + k.x * 7., n = floor(t), f = fract(t);
       #ifdef SHAKEN
-        f = (since() - .1 - 1.1 * k.x) / (2.6 + 1.8 * k.y); n = floor(struck.y);
+        f = (since() - .05 - .7 * k.x) / (2.6 + 1.8 * k.y); n = floor(struck.y);
       #endif
       float at = fract(sin(n * 12.9898 + k.y * 78.233) * 43758.5453);
       // it swings from side to side on its way, and is not there all the time
@@ -662,27 +662,27 @@ export function answer(place: string): number {
   switch (place) {
     case 'lamp': {
       // it ducks, flares up and swings
-      const k = 1 - 0.5 * hard * Math.exp(-(((t - 0.12) * 9) ** 2)) + 0.5 * fades(1.3) * rises(0.15, 0.4);
-      const aside = Math.sin(t * 4.2) * fades(0.75) * 0.34;
+      const k = 1 - 0.6 * hard * Math.exp(-(((t - 0.12) * 9) ** 2)) + 0.75 * fades(0.9) * rises(0.15, 0.4);
+      const aside = Math.sin(t * 4.2) * fades(0.6) * 0.6;
       for (const [i, q] of leaves.uBath.value.entries()) q.setScalar(k * (1 + (i - 1) * aside));
       return Math.sin(t * 4.2) * fades(0.75) * rises(0, 0.2);
     }
     case 'feast': {
       // the rocket over the roofs is seen on the cloth
-      const k = 0.85 * fades(1.5) * rises(0.05, 0.16) * (0.85 + 0.15 * Math.sin(t * 31));
+      const k = (1.5 * fades(1.7) * rises(0.05, 0.16) + 0.55 * hard * rises(0.9, 1.2) * (1 - rises(1.7, 2.8)) * (0.55 + 0.45 * Math.sin(t * 41) * Math.sin(t * 17))) * 0.9;
       for (const q of leaves.uBath.value) q.set(1 + k, 1 + k * 0.72, 1 + k * 0.3);
       return 0;
     }
     case 'lake':
-      leaves.uRipple.value += 0.95 * fades(0.55) * rises(0.1, 0.9);
+      leaves.uRipple.value += 2.4 * fades(0.45) * rises(0.1, 0.7);
       return 0;
     case 'train':
       leaves.uBars.value = 0.62 * Math.min(1, hard * 1.3) * rises(0.1, 0.24) * (1 - rises(1.3, 1.5));
       return 0;
     case 'stove': {
-      const k = 1.3 * fades(0.9) * rises(0.05, 0.4) * (0.8 + 0.2 * Math.sin(t * 19));
+      const k = 2.4 * fades(0.8) * rises(0.05, 0.3) * (0.8 + 0.2 * Math.sin(t * 19));
       RIGHT.set(1 + k, 1 + k * 0.5, 1 + k * 0.1);
-      MIDDLE.set(1 + k * 0.22, 1 + k * 0.1, 1);
+      MIDDLE.set(1 + k * 0.34, 1 + k * 0.14, 1);
       return 0;
     }
     case 'market': {
@@ -709,12 +709,12 @@ function shadows(): THREE.Mesh {
         for (int i = 0; i < 5; i++) {
           float k = float(i), own = fract(k * .618 + .2), go = t - .12 - .13 * k;
           vec2 p = at.xz - vec2(-62. + (96. + 30. * own) * go, -4. - 26. * own + (18. * own - 14.) * go);
-          p = mat2(.95, -.3, .3, .95) * p;
+          p = mat2(.95, -.3, .3, .95) * p * .5;
           float beat = .45 + .55 * abs(sin(t * 17. + k * 2.));
           float body = length(p * vec2(.42, 1.15)), wing = length((p - vec2(-.4 - .25 * abs(p.y), 0.)) * vec2(1.25, .42 / beat));
           a = max(a, smoothstep(1.35, .35, min(body, wing)) * step(0., go));
         }
-        gl_FragColor = vec4(.03, .015, .01, a * .46 * step(.001, scared.z));
+        gl_FragColor = vec4(.03, .015, .01, a * .55 * step(.001, scared.z));
       }`,
     transparent: true, depthWrite: false,
   }));

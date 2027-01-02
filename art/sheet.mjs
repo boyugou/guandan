@@ -89,9 +89,10 @@ async function look(scene, size) {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
     };
-  }, { key: KEY, prefs: { name: '老秦', face: 0, place: PLACES[0], sound: 0, voice: 0, music: false }, ...(position && { table: saved(position.game, scene === 'six' ? 6 : 4) }) });
+  }, { key: KEY, prefs: { name: '老秦', face: 0, place: scene === 'react' ? (PLACES[0] === 'yard' ? 'lamp' : 'yard') : PLACES[0], sound: 0, voice: 0, music: false }, ...(position && { table: saved(position.game, scene === 'six' ? 6 : 4) }) });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('in the page:', e.message));
+  page.on('console', (m) => m.type() === 'error' && console.error('in the page:', m.text().slice(0, 600)));
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => !document.getElementById('veil'), null, { timeout: 90_000 });
   const now = Date.now();
@@ -141,8 +142,9 @@ async function look(scene, size) {
     const shot = (name) => page.screenshot({ path: join(to, `${scene}-${size}-${name}.png`), scale: width > 1000 ? 'css' : 'device' });
     if (scene !== 'react') await shot(place);
     else {
-      await page.evaluate(() => document.querySelector('canvas.world').stage.world.strike(8, 1.5));
-      for (const [i, ms] of AFTER.entries()) await run(ms), await shot(`${place}-${i}`);
+      // the position may have had bombs in it: here it is the first one for a long time
+      await page.evaluate(() => { const { world } = document.querySelector('canvas.world').stage; world.used = { to: 0, many: 0 }; world.strike(8, 1.5); });
+      for (const [i, ms] of AFTER.entries()) await run(ms), await shot(`${place}-${i}`), process.env.DEBUG && console.log(place, i, JSON.stringify(await page.evaluate(() => { const s = document.querySelector('canvas.world').stage; return { clock: s.clock, still: s.still, used: s.world.used, busy: s.world.busy, shown: s.world.shown, every: s.every, passing: (() => { const r = []; s.world.group.traverse((o) => o.userData.passing && r.push([o.visible, o.parent?.visible, o.getWorldPosition(o.position.clone()).toArray(), o.getWorldScale(o.position.clone()).toArray(), o.material.uniforms.scared?.value.toArray(), o.material.uniforms.time.value])); return r; })(), programs: s.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).map((p) => p.name + JSON.stringify(p.diagnostics).slice(0, 500)), sun: s.world.sun.position.toArray() }; })));
     }
   }
   await context.close();
