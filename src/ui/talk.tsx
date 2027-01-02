@@ -7,9 +7,8 @@ import { Phase } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
-import { bubbles } from './fx';
 import { IconButton } from './kit';
-import { lately, silence, silenced, tell, write, writing } from './said';
+import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
 import { session } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
@@ -21,12 +20,13 @@ const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'pers
 /** With cards on the table the newest remark goes between the score and tools. A long message
  * and earlier messages can be read in full without changing the hand. */
 export function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
-  const newest = Object.entries(bubbles.value).sort(([, a], [, b]) => b.key - a.key)[0];
+  const newest = scene.seats.flatMap((who, seat) => {
+    const said = bubbleAt(scene, seat);
+    return said ? [{ who, seat, said }] : [];
+  }).sort((a, b) => b.said.key - a.said.key)[0];
   if (!newest) return null;
-  const [seat, said] = newest;
-  const who = scene.seats[+seat];
-  if (!who || who.kind === 'empty' || (who.kind === 'person' && +seat !== scene.me && silenced.value.has(who.id))) return null;
-  const name = +seat === scene.me ? t('你') : who.name;
+  const { who, seat, said } = newest;
+  const name = seat === scene.me ? t('你') : who.name;
   const words = <><b>{name}</b><span class={`says ${said.stay ? 'typed' : ''} ${said.face ? 'face' : ''}`}>{said.text}</span></>;
   const canRead = said.stay && others(scene).length > 0;
   return (

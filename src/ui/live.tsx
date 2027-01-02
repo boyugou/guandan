@@ -12,7 +12,7 @@ import { insets, stage as size, unit } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
-import { bubbles } from './fx';
+import { bubbleAt } from './said';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { cardOf } from './arrange';
@@ -284,7 +284,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const who = seats[seat];
         const place = over && look.result ? (took ? look.result.order.indexOf(seat) : -1) : look.finished.indexOf(seat);
         const left = look.left[seat];
-        const said = !over && look.last ? null : bubbles.value[seat];
+        const said = !over && look.last ? null : bubbleAt(scene, seat);
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
