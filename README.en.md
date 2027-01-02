@@ -46,7 +46,7 @@ At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or 
 
 ### Six-player table
 
-In the [web game](https://boyugou.github.io/guandan/play/?lang=en), tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** This mode uses the simple table and waits for all six people before dealing. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
+In the [web game](https://boyugou.github.io/guandan/play/?lang=en), tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** The cards are dealt once all six people are here. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
 
 ### Staying connected
 
