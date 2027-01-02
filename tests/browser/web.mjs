@@ -6,9 +6,16 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
+import { supportOrigin } from '../../src/net/service.ts';
 import { Broker, detour, Relay, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
+if (only.some((name) => name === 'live' || name === 'dedicated')) {
+  const port = Number(process.env.ROOM_PORT);
+  if (process.env.ROOM_DEPLOYED !== '1' && !(Number.isInteger(port) && port > 0 && port < 65536)) {
+    throw new Error('Set ROOM_PORT for the local Worker or ROOM_DEPLOYED=1 for an intentional remote test');
+  }
+}
 const SHOTS = process.env.SHOTS;
 const OLD = process.env.OLD?.split(',') ?? [];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -213,10 +220,10 @@ const HOLD = () => {
   window.clearTimeout = window.clearInterval = (id) => (drop(all.get(id)), all.delete(id));
 };
 async function room(o = {}) {
-  // the last one is that of HiveMQ, which only older pages know
-  const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  // Two channels share the production origin. Reserve additional test routes only for old clients.
+  const brokers = await Promise.all([0, 1].map(() => new Broker().start()));
   if (o.dead) for (const b of brokers) b.die();
-  if (o.one) for (const b of brokers.slice(0, 2)) b.die();
+  if (o.one) for (const b of brokers.slice(0, 1)) b.die();
   const host = await person('阿庄', o.page ?? AT, brokers, o);
   await press(host, '好友对战');
   await host.page.waitForSelector('.invitation .code:not(.off)');
@@ -379,6 +386,28 @@ function player(r, n) {
     return 'play';
   };
 }
+// The browser must open a plain external page without exposing the invitation, conversation or player's tab.
+async function checkContact(p, link, path) {
+  const target = supportOrigin + path;
+  if (await link.getAttribute('href') !== null && await link.getAttribute('href') !== target) throw new Error('Unexpected support address');
+  let request;
+  const respond = (route) => {
+    request = route.request();
+    return route.fulfill({ contentType: 'text/html', body: '<p>Private support</p>' });
+  };
+  await p.context.route(supportOrigin + '/**', respond);
+  const [page] = await Promise.all([p.context.waitForEvent('page'), link.click()]);
+  try {
+    await page.waitForLoadState();
+    say(request.url() === target.split('#')[0] && request.method() === 'GET' && !request.headers().referer &&
+      page.url() === target && await page.evaluate(() => !window.opener && !document.referrer),
+      'contact opens separately without referrer, player details or access to the game');
+  } finally {
+    await page.close();
+    await p.context.unroute(supportOrigin + '/**', respond);
+  }
+}
+
 const T = {
   async erase() {
     for (const lang of ['zh', 'en']) {
@@ -386,6 +415,7 @@ const T = {
       const { page } = p;
       try {
         await press(p, lang === 'zh' ? '设置' : 'Settings');
+        await checkContact(p, page.locator('.settings .contact-developer'), lang === 'zh' ? '/' : '/en/');
         await page.locator('.settings .privacy summary').click();
         const box = page.locator('.erase-game');
         const start = () => box.locator('.prepare').click();
@@ -552,7 +582,7 @@ const T = {
         await until(async () => !(await h.page.$('.online-notice')), 'the question is gone');
         if (playing) await press(h, '菜单');
         await press(h, '邀请好友');
-        await press(h, '同意并连接');
+        await press(h, '允许直连');
         await h.page.waitForSelector('.invitation .code:not(.off)');
         await h.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
         await press(h, '复制链接');
@@ -577,7 +607,7 @@ const T = {
       await press(native, '暂不连接');
       say(await quiet(native), 'the local room stays local when its optional web link is declined');
       await native.page.locator('.open-web').click();
-      await press(native, '同意并连接');
+      await press(native, '允许直连');
       await native.page.waitForSelector('.invitation .code:not(.off)');
       say(brokers[0].clients.size === 1, 'an accepted web link works alongside the local room');
       await press(native, '关闭房间');
@@ -610,7 +640,7 @@ const T = {
       await press(host, '暂不连接');
       say(await quiet(host), 'policy and a declined invitation leave the host offline');
       await press(host, '好友对战');
-      await press(host, '同意并连接');
+      await press(host, '允许直连');
       await host.page.waitForSelector('.invitation .code:not(.off)');
       say(brokers[0].clients.size === 1, 'the host connects after agreeing');
       await press(host, '关闭房间');
@@ -643,10 +673,13 @@ const T = {
       await ready(host.page);
       say(await quiet(host) && !await host.page.locator('.invitation').count(), 'a closed room stays closed across reloads');
       const guest = await person('小丁', AT + '#r=AAAAAAAAAAAAAAAAAAAAAA', brokers, { consent: false, lang: 'en', view: { width: 568, height: 320 },
-        init: () => sessionStorage.setItem('guandan.tab', 'online-v1/' + location.hash.slice(3)) });
+        init: () => {
+          localStorage.setItem('guandan.online', JSON.stringify({ services: 3, way: 'direct' }));
+          sessionStorage.setItem('guandan.tab', 'online-v1/' + location.hash.slice(3));
+        } });
       try {
         await pause(500);
-        say(await quiet(guest), 'an old tab and link preview cannot authorize connections');
+        say(await quiet(guest), 'old public relay consent and a link preview cannot authorize the new service');
         await guest.page.locator('.guest .button.main').click();
         await guest.page.waitForSelector('.accept-online');
         await pause(500);
@@ -742,16 +775,16 @@ const T = {
     await r.begin();
     let n = 0;
     const killing = (async () => {
-      for (const x of r.brokers.slice(0, 2)) {
+      for (const x of r.brokers.slice(0, 1)) {
         await pause(2500);
         x.die();
         n++;
       }
     })();
-    await play(r.people, () => n === 2);
+    await play(r.people, () => n === 1);
     await killing;
     await play(r.people);
-    say(await over(b), 'two of three brokers die one after the other, and the round goes on');
+    say(await over(b), 'one of two channels dies and the round goes on');
     for (const x of r.brokers) x.die();
     await sees(b, '连接已断开');
     await shot(b, 'lost');
@@ -809,7 +842,7 @@ const T = {
       await b.context.close();
       await r.close();
     }
-    const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+    const brokers = await Promise.all([0, 1].map(() => new Broker().start()));
     for (const x of brokers) x.cut('阿庄', true);
     const host = await person('阿庄', AT, brokers);
     await press(host, '好友对战');
@@ -898,52 +931,23 @@ const T = {
     await agrees(q, e);
     await q.close();
   },
-  /** No broker at all: the devices find each other by way of two relays of another kind, and leave those when a broker is back. */
+  /** The provider outage must not send IPs or encrypted traffic to a public fallback. */
   async second() {
-    const relays = await Promise.all([0, 1].map(() => new Relay().start()));
-    // as if they were the fifth and sixth broker, for the page only
-    const o = { more: relays };
-    for (const direct of [true, false]) {
-      const r = await room({ ...o, direct, dead: true });
-      relays.forEach((x) => (x.log = []));
-      const b = await r.join('小丁', o);
-      say(true, `no broker answers: in after ${b.took} ms by way of a relay`);
-      if (direct) {
-        await until(() => open(b), 'directly');
-        say(true, `and directly connected, ${relays.map((x) => x.log.length).join(' + ')} events`);
-      }
+    const r = await room();
+    const b = await r.join('小丁', { consent: 'relay' });
+    try {
       await r.begin();
-      await agrees(r, b);
-      if (direct) await play(r.people);
-      else await play(r.people, async () => (await scene(b)).look.log.length > 12);
-      say(true, direct ? 'a round to its end' : `moves without a direct connection too, ${relays.map((x) => x.log.length).join(' + ')} events`);
-      r.brokers.push(...relays);
-      await secrets(r);
-      r.brokers.splice(-2);
-      if (direct) {
-        for (const x of r.brokers) x.on = true;
-        await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 90_000);
-        say(true, 'a broker is back: the relays are left');
+      for (const x of r.brokers) x.die();
+      await sees(b, '连接已断开', 45_000);
+      await pause(10_000);
+      for (const p of r.people) {
+        say(await p.page.evaluate(() => window.relayed.legacy === 0 && !window.calls.length),
+          'a relay outage never starts public fallback or ICE');
       }
-      await r.close();
-    }
-    // the host has brokers, and nobody of this room is on the relays: who is alone there reads what helps, and not that the host is silent
-    const r = await room(o);
-    say(relays.every((x) => !x.server.clients.size), 'with a broker nobody goes to the relays');
-    r.brokers.forEach((x) => x.cut('小丁', true));
-    const b = await person('小丁', r.link, r.brokers, o);
-    await press(b, '进房间');
-    await sees(b, '改用手机流量', 25_000);
-    await pause(3000);
-    say(await b.page.evaluate(() => document.body.innerText.includes('改用手机流量')) && relays.some((x) => x.server.clients.size), 'the guest alone on the relays still reads what helps');
-    r.brokers.forEach((x) => x.cut('小丁', false));
-    await until(() => scene(b), 'in by itself');
-    await until(() => open(b), 'directly');
-    await until(() => relays.every((x) => !x.server.clients.size), 'the relays are left', 60_000);
-    say(true, 'and leaves them when a broker is there');
-    await b.context.close();
-    await r.close();
-    for (const x of relays) await x.close();
+      for (const x of r.brokers) x.on = true;
+      await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'reconnected to the original service');
+      await agrees(r, b);
+    } finally { await r.close(); }
   },
   async strangers() {
     const r = await room({ direct: false });
@@ -1017,12 +1021,65 @@ const T = {
     r.people.splice(2);
     return r;
   },
-  /** Over the public brokers and the STUN servers themselves: it needs the internet, and bothers them, so only when asked for. */
+  /** Test a real relay process. Only the broken network is simulated. */
+  async dedicated() {
+    const options = { live: true, direct: false, consent: 'relay' };
+    const r = await room(options);
+    const cut = (p, indexes) => p.page.evaluate((down) => {
+      window.relayed.cut = down;
+      for (const i of down) window.relayed.sockets[i]?.close();
+      if (!down.length) dispatchEvent(new Event('online'));
+    }, indexes);
+    try {
+      const b = await r.join('小丁');
+      const seat = (await scene(b)).me;
+      await until(() => b.page.evaluate(() => window.relayed.sockets.filter((s) => s.readyState === 1).length === 2), 'both lines');
+      await cut(b, [0]);
+      await r.begin();
+      await agrees(r, b);
+      await writes(r, b);
+      say(!await open(b), 'one line survives and the game and chat work without a direct connection');
+      await cut(b, [0, 1]);
+      await sees(b, '连接已断开', 45_000);
+      await cut(b, []);
+      await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the relay reconnects');
+      await agrees(r, b);
+      say((await scene(b)).me === seat, 'lost both lines and rejoined with the original seat and hand');
+      await b.page.reload();
+      await agrees(r, b);
+      // A saved hand or a scene still in flight from the old page can precede the new handshake.
+      const beforeReload = await b.page.evaluate(() => window.hellos);
+      await r.host.page.reload();
+      await until(() => r.host.page.evaluate(() => !!document.querySelector('.hand')), 'the host resumed');
+      await until(() => b.page.evaluate((n) => window.hellos > n && !document.querySelector('.line'), beforeReload), 'the new connection was accepted');
+      await agrees(r, b);
+      await writes(r, b);
+      say((await scene(b)).me === seat, 'both pages resume the same private room on reload');
+    } finally { await r.close(); }
+    const q = await room(options);
+    try {
+      const b = await q.join('小丁');
+      await press(q.host, '关闭房间');
+      await sees(b, '房间已关闭', 15_000);
+      await press(q.host, '邀请好友');
+      await q.host.page.waitForSelector('.invitation .code:not(.off)');
+      await q.host.page.evaluate(() => (window.copied = ''));
+      await press(q.host, '复制链接');
+      const fresh = await until(() => q.host.page.evaluate(() => window.copied), 'the new link');
+      say(q.link !== fresh, 'the new room has a new invitation');
+      const old = await person('大伟', q.link, q.brokers, options);
+      q.people.push(old);
+      await press(old, '进房间');
+      await sees(old, '房主暂时没有响应', 20_000);
+      say(!await scene(old), 'the revoked link cannot get a seat');
+    } finally { await q.close(); }
+  },
+  /** The real room service, locally with ROOM_PORT or deployed. Only when asked for. */
   async live() {
     for (const direct of [true, false]) {
-      const r = await room({ direct, live: true });
+      const r = await room({ direct, live: true, consent: direct ? true : 'relay' });
       const b = await r.join('小丁');
-      say(true, `the public brokers: in after ${b.took} ms`);
+      say(true, `dedicated relay: in after ${b.took} ms`);
       const began = Date.now();
       if (direct) {
         await until(() => open(b), 'a direct connection', 20_000);
@@ -2047,7 +2104,7 @@ const T = {
     await paste();
     say(!b.asked, 'pasting asks nothing yet');
     await press(b, '进房间');
-    await press(b, '同意并连接');
+    await press(b, '允许直连');
     await until(() => scene(b), 'a seat after one answer');
     await b.page.reload();
     await until(() => scene(b), 'the seat after loading anew');
@@ -2343,7 +2400,7 @@ const T = {
     say(!(await page.evaluate(() => document.querySelector('.hand'))) && !!(await kept(r))?.game, 'a room that is loaded anew before the match does not put an old one on its table');
     await r.close();
   },
-  /** Older pages know a broker that this one does not use: with one shared broker left, both still meet over that. */
+  /** For earlier versions using the dedicated service, check both roles with just one channel left. */
   async shared() {
     for (const [i, dir] of OLD.entries()) for (const dealer of ['old', 'new']) {
       const what = `${dir.split('/').at(-2)}, the ${dealer} one deals`;
@@ -2351,7 +2408,6 @@ const T = {
       const r = await room({ direct: false, one: true, ...(dealer === 'old' && { page: old }) });
       try {
         const b = await r.join('小丁', { page: dealer === 'old' ? AT : old });
-        const now = dealer === 'old' ? b : r.host;
         await r.begin();
         let n = 0;
         await play(r.people, () => ++n > 20);
@@ -2360,7 +2416,7 @@ const T = {
         await until(async () => (await scene(b))?.look, 'back');
         await agrees(r, b);
         const at = r.brokers.map((x) => [...x.clients].map((c) => c.who));
-        say(at[3].length === 1 && !at[3].includes(now.name) && at[2].length === 2, `${what}: they meet over the one broker that both know, while the old page is at another one too`);
+        say(!at[0].length && at[1].length === 2, `${what}: both meet on the surviving channel`);
         await play(r.people);
         say(await over(b) && await over(r.host), `${what}: a round to its end`);
       } finally { await r.close(); }
@@ -3222,11 +3278,8 @@ const T = {
     }
     await loud.close();
   },
-  /** Needs a build with GUANDAN_SUPPORT=https://support.example.org/: where one reports a player. */
+  /** Intercept the external link without submitting any data to the support service. */
   async report() {
-    // a build without the address shows nothing of it, and there is nothing to look at
-    const files = join(root, 'assets');
-    if (!readdirSync(files).some((f) => f.endsWith('.js') && readFileSync(join(files, f), 'utf8').includes('https://support.example.org/'))) return console.log('  not looked at: this build has no address to report to, it needs GUANDAN_SUPPORT=https://support.example.org/');
     for (const lang of ['zh', 'en']) for (const [width, height] of [[568, 320], [390, 844]]) {
       const r = await room({ view: { width, height } });
       const b = await r.join('小丁');
@@ -3239,7 +3292,8 @@ const T = {
         await pause(500);
         await shot(b, `report-${what}-${lang}-${width}`);
         const out = await b.page.evaluate(() => { const s = document.querySelector('.sheet').getBoundingClientRect(); return s.left < 0 || s.right > innerWidth || s.top < 0 || s.bottom > innerHeight; });
-        say(!out && (await b.page.evaluate(() => document.querySelector('.sheet').textContent.includes('https://support.example.org/'))), `${lang} ${width}: from ${what}`);
+        say(!out && (await b.page.evaluate((url) => document.querySelector('.sheet').textContent.includes(url), supportOrigin + '/')), `${lang} ${width}: from ${what}`);
+        await checkContact(b, b.page.locator('.sheet .button.main'), lang === 'zh' ? '/#conduct' : '/en/#conduct');
         await b.page.keyboard.press('Escape');
       };
       await b.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => ['设置', 'Settings'].includes(x.ariaLabel)).click());
@@ -3585,7 +3639,7 @@ const T = {
         await e.context.close();
         return all(w);
       },
-      'a broker dies and comes back': async (w) => { const x = r.brokers[Math.floor(Math.random() * 3)]; x.die(); await pause(20_000); x.on = true; return all(w); },
+      'a broker dies and comes back': async (w) => { const x = r.brokers[Math.floor(Math.random() * r.brokers.length)]; x.die(); await pause(20_000); x.on = true; return all(w); },
       'one is sent away at the seats and comes back': async (w) => {
         asleep.add(r.host); asleep.add(b);
         const was = await seat(b);
@@ -3830,9 +3884,9 @@ const T = {
       }
       await back(r, b, '  nobody said that the old one is gone', direct);
     } });
-    await go('g two brokers refuse', { before: (r) => r.brokers.slice(0, 2).forEach((x) => x.die()) });
-    await go('h two brokers say nothing', { before: (r) => r.brokers.slice(0, 2).forEach((x) => (x.silent = 'mute')) });
-    await go('i two brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 2).forEach((x) => (x.silent = 'deaf')) });
+    await go('g one route refuses', { before: (r) => r.brokers.slice(0, 1).forEach((x) => x.die()) });
+    await go('h one route says nothing', { before: (r) => r.brokers.slice(0, 1).forEach((x) => (x.silent = 'mute')) });
+    await go('i one route passes nothing on', { direct: false, before: (r) => r.brokers.slice(0, 1).forEach((x) => (x.silent = 'deaf')) });
     await go('j the broker in use falls silent', { direct: false, async then(r, b) {
       const n = r.brokers.map((x) => x.log.length);
       r.brokers[n.indexOf(Math.max(...n))].silent = 'mute';
@@ -3891,7 +3945,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole', 'report'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'dedicated', 'evening', 'versions', 'older', 'weather', 'whole', 'report'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

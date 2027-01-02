@@ -49,7 +49,7 @@ const footprint = (p) => {
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 const b = await browser(engine, ...(mic && engine === 'chromium' ? BEEP : []));
 const theirs = mic && engine !== 'chromium' ? await browser('chromium', ...BEEP) : b;
-const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+const brokers = await Promise.all([0, 1].map(() => new Broker().start()));
 // what goes through them is counted and not kept
 let through = 0;
 for (const x of brokers) x.log = { push: ([, body]) => (through += body.length) };

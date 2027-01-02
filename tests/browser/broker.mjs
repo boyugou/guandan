@@ -178,17 +178,26 @@ export class Relay {
   }
 }
 
-/** For a page before it loads: the addresses of the public brokers lead to these. `direct` false: WebRTC comes to nothing. Without `urls` the public ones are used. */
-export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, direct, consent) => {
+/** For a page before it loads: the room addresses lead to these. `direct` false: WebRTC comes to nothing. Use ROOM_PORT to test a local instance of the shipping worker. */
+export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, direct, consent, port) => {
   // The long network scenarios include the same explicit action on each new room.
   // Privacy tests choose for themselves and inspect the network on each side of it.
   if (consent) new MutationObserver(() => document.querySelector(consent === 'relay' ? '.relay-online' : '.accept-online')?.click()).observe(document, { childList: true, subtree: true });
   const Real = window.WebSocket;
-  const sent = (window.relayed = { frames: 0 });
-  if (urls) window.WebSocket = class extends Real {
+  const sent = (window.relayed = { frames: 0, legacy: 0, cut: [], sockets: [] });
+  window.WebSocket = class extends Real {
     constructor(url, kinds) {
-      const i = ['emqx.io:8084', 'cn.emqx', 'mosquitto', 'hivemq', 'nos.lol', 'nostr.mom'].findLastIndex((n) => String(url).includes(n));
-      if (i >= 0 && !urls[i]) throw new Error('no such broker');
+      // The old paths are redirected too when exercising an older build alongside the current one.
+      const current = /^\/room\/([01])$/.exec(new URL(url, location.href).pathname);
+      const i = current ? Number(current[1]) : ['emqx.io:8084', 'cn.emqx', 'mosquitto', 'hivemq', 'nos.lol', 'nostr.mom'].findLastIndex((n) => String(url).includes(n));
+      if (!current && i >= 0) sent.legacy++;
+      if (!urls && current) {
+        if (sent.cut.includes(i)) throw new Error('no route');
+        super(port ? 'ws://127.0.0.1:' + port + '/room/' + i : url, kinds);
+        sent.sockets[i] = this;
+        return;
+      }
+      if (i >= 0 && !urls?.[i]) throw new Error('no such broker');
       super(i < 0 ? url : urls[i], i < 0 ? kinds : undefined);
     }
     send(x) {
@@ -201,8 +210,8 @@ export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, di
   if (!RTC) return;
   window.RTCPeerConnection = class extends RTC {
     constructor(o) {
-      // nothing leaves this computer in a test
-      super({ ...o, ...(urls && { iceServers: [] }), ...(!direct && { iceTransportPolicy: 'relay' }) });
+      // Keep ICE on loopback except when explicitly testing the deployed service.
+      super({ ...o, ...((urls || port) && { iceServers: [] }), ...(!direct && { iceTransportPolicy: 'relay' }) });
       window.calls.push(this);
       window.calling?.();
     }
@@ -212,4 +221,4 @@ export const detour = ({ urls, direct = true, consent = true }) => `(${(urls, di
       return super.addIceCandidate(here ? { ...c, candidate: c.candidate.replace(/\S+\.local/, '127.0.0.1') } : c);
     }
   };
-}})(${JSON.stringify(urls)}, ${direct}, ${JSON.stringify(consent)})`;
+}})(${JSON.stringify(urls)}, ${direct}, ${JSON.stringify(consent)}, ${Number(process.env.ROOM_PORT) || 0})`;
