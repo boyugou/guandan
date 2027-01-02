@@ -17,6 +17,7 @@ import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { engine, prefer, prefs, session, sheet } from './state';
+import { putAway, Way } from './way';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
@@ -334,8 +335,9 @@ export function Table({ scene }: { scene: Scene }) {
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
+      onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
       <Levels scene={scene} look={look} />
+      <Way scene={scene} look={look} />
       {counting && <Counter look={look} />}
       <nav class="tools">
         <MicButton />

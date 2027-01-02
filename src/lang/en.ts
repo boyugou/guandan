@@ -32,6 +32,10 @@ export const en: Words = {
   // ---- at the table ----
   '头游': '1st', '二游': '2nd', '三游': '3rd', '末游': 'Last',
   '打|级': 'Level', '打 {level}，我们 {us}，他们 {them}': 'Playing level {level}. We are on {us}, they are on {them}',
+  '打到 A': 'The way to the ace', '这副打完': 'After this', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
+  '{who}到 A 了，赢一副才轮到打 A': '{who} are at the ace, and must win a round before they play for it', '{who}打 A，过不了就接着打': '{who} play for the ace, and again until they pass',
+  '{who}第 {n} 次打 A，这次不过就退回 {rank}': '{who}, try {n} at the ace: miss it and go back to {rank}', '{who}第 {n} 次打 A，三次不过退回 {rank}': '{who}, try {n} at the ace: after three misses back to {rank}',
+  '加赛一副，头游那队赢': 'One more round: first out wins the match', '最后一副，打完级数高的赢': 'Last round: then the higher level wins',
   'A 失 {n}': 'A missed ×{n}', '打 A 没过的次数': 'Failed tries at the ace',
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '还不用报牌': 'Number of cards not shown yet',
   '外面还有的牌': 'Cards still out', '你的牌': 'Your cards',

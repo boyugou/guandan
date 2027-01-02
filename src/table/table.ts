@@ -562,6 +562,7 @@ export class Table {
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
+          ...(this.story && this.game && me !== null && { rounds: this.story.rounds }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });
