@@ -42,7 +42,7 @@ async function look(width, height) {
   await press('设置');
   await check('settings', '.sheet');
   // everything about the picture, unfolded
-  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 420); });
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('[data-part=view] .more').scrollIntoView(); });
   await check('picture', '.sheet');
   await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 0); });
   const row = await page.evaluate(() => {
