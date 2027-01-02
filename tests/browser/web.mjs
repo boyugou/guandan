@@ -808,6 +808,12 @@ const T = {
     await pause(700);
     say(!(await others[0].page.evaluate(() => !!document.querySelector('.waits button'))) && !(await others[1].page.evaluate(() => !!document.querySelector('.waits button'))), 'and nobody knocks again right away');
     await shot(others[1], 'away-knocked');
+    if (others[1] !== r.host) {
+      await others[1].page.reload();
+      await until(async () => (await scene(others[1]))?.look, 'loaded anew');
+      await pause(2500);
+      say(await others[1].page.evaluate(() => !!document.querySelector('.waits') && !document.querySelector('.waits button')), 'also on a page loaded anew no button is shown that would do nothing');
+    }
     // a phone that was stopped over the moment of the second call: on waking its clocks come before the news that it is seen
     await pause(due - 3000 - Date.now());
     await x.page.evaluate(() => {

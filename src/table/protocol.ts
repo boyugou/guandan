@@ -41,6 +41,8 @@ export interface Scene {
   turn: number;
   /** Who is ready for the next round. */
   ready: Seat[];
+  /** While a person is to play: how long they have been waited for, and how long ago somebody knocked for them in this turn, in ms. */
+  waited?: { ms: number; knocks: number[] };
   /** Only once the match is over, and where the table has seen all of it. */
   story?: Story;
 }

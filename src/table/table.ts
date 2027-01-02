@@ -578,6 +578,8 @@ export class Table {
   private tell() {
     this.gather();
     const seats = this.sitters();
+    const now = Date.now();
+    const waited = this.game && !this.over() && this.chairs[this.game.look(0).current].person?.port ? { ms: now - this.since, knocks: this.knocks.map((k) => now - k) } : undefined;
     const left = this.settings.clock && this.clockAt ? Math.max(0, this.clockAt - Date.now()) : null;
     for (const p of this.people.values()) {
       const me = this.seatOf(p);
@@ -592,6 +594,7 @@ export class Table {
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
+          ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });

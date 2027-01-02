@@ -109,7 +109,9 @@ effect(() => {
   const old = wait.peek();
   if (!who || who.kind !== 'person' || !who.here || who.auto || !canKnock(s)) return void (old && (wait.value = null));
   const turn = `${look!.round} ${s!.turn}`;
-  if (old?.turn !== turn) wait.value = { turn, seat: look!.current, since: Date.now(), knocks: [] };
+  // the table knows better than a page that has just been loaded anew
+  const { ms, knocks } = s!.waited ?? { ms: 0, knocks: [] };
+  if (old?.turn !== turn || s!.waited) wait.value = { turn, seat: look!.current, since: Date.now() - ms, knocks: knocks.map((k) => Date.now() - k) };
 });
 effect(() => {
   if (!wait.value) return;
