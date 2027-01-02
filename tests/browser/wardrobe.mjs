@@ -9,7 +9,7 @@ const must = (ok, what) => {
   if (!ok) throw new Error(what);
   console.log(`  ok  ${what}`);
 };
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).click(), say(text));
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), say(text));
 const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.prefs')));
 const SETS = ['s0h1b1g1f1', 's1h2b2', 's2h3b3n1', 's3h4b4', 's4h5b5e1', 's5h6b6', 's6h7b7f2', 's7h8b8'];
 /** What the egg on the table has on, after a moment: a shell, and as many parts as the look names, or more where a part has several pieces. */

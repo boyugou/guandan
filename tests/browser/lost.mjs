@@ -8,7 +8,7 @@ const must = (ok, what) => {
   if (!ok) throw new Error(what);
   console.log(`  ok  ${what}`);
 };
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).click(), text);
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
 const lose = (page) => page.evaluate(() => {
   const s = document.querySelector('canvas.world').stage;
   window.lost = s;

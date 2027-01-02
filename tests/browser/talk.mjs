@@ -19,7 +19,7 @@ const keyboard = () => {
   window.keys = (n) => ((keys = n), v.dispatchEvent(new Event('resize')));
 };
 const press = (page, text) => page.evaluate((text) => {
-  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text));
+  const el = [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   if (!el) throw new Error(`no button ${text}`);
   el.click();
 }, text);

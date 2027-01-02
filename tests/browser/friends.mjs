@@ -75,7 +75,7 @@ async function person(name, url) {
 }
 /** What is pressed here is pressed in the other tests as a finger does. */
 const press = (p, text, q = 'button') => until(() => p.page.evaluate(([q, text]) => {
-  const x = [...document.querySelectorAll(q)].find((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text)));
+  const x = [...document.querySelectorAll(q)].filter((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text))).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   x?.click();
   return !!x;
 }, [q, text]), `${p.name} presses ${text}`);

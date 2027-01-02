@@ -11,7 +11,7 @@ const next = async () => { for (let size; (size = SIZES.shift()); ) await look(.
 async function look(width, height) {
   const page = await open(b, url, { viewport: { width, height } });
   const size = `${width}x${height}`;
-  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), say(text));
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel === text).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), say(text));
   /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways; only the row of places slides. */
   const check = async (name, q) => {
     await page.waitForTimeout(700);

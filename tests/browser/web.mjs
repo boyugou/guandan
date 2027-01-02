@@ -125,7 +125,9 @@ const press = async (p, text, q = 'button') => {
     return same ? at : null;
   };
   const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
-    for (const b of document.querySelectorAll(q)) {
+    // the whole text first: one label may be part of another
+    const whole = (b) => b.textContent === text || b.ariaLabel === text;
+    for (const b of [...document.querySelectorAll(q)].sort((a, b) => whole(b) - whole(a))) {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
       if (b.closest('.front .unseen')) return b.click(), 'done';

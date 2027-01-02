@@ -33,7 +33,7 @@ const b = await playwright[name].launch({
   proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
   ...(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}),
 });
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.unseen button, .home button')].find((x) => x.textContent.includes(text)).click(), text);
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.unseen button, .home button')].filter((x) => x.textContent.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
 const round = (did) => (did.next ?? 0) >= 1;
 
 const begin = Date.now();

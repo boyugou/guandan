@@ -6,7 +6,7 @@ const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
 const b = await browser();
 const press = (page, text) => page.evaluate((text) => {
-  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text));
+  const el = [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   if (!el) throw new Error(`no button ${text}`);
   el.click();
 }, text);
