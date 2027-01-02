@@ -16,7 +16,7 @@
 .card.wild { background: linear-gradient(140deg, #d83a25, #c8321f 50%, #b02a18); color: #f8f3e6; box-shadow: 0 0 0 calc(var(--cw) * .022) #f8f3e6 inset, .5px 1px 1.5px #1f0f0566; }
 .card.wild .pip { width: calc(var(--cw) * .5); right: calc(var(--cw) * .12); } .card.wild .pip svg { height: auto; }
 .card .seal { position: absolute; left: calc(var(--cw) * .1); bottom: calc(var(--cw) * .12); width: calc(var(--cw) * .27); height: calc(var(--cw) * .27); display: grid; place-items: center; border-radius: calc(var(--cw) * .05); background: #ffc53a; color: #a5240f; font: 400 calc(var(--cw) * .2)/1 var(--display); overflow: hidden; }
-.card.wild.chosen { background: linear-gradient(140deg, #ee5a3c, #d8402a); }
+/* red itself: a golden edge, set off on both sides */ .hand .card.wild.chosen { background: linear-gradient(140deg, #f26a48, #e04a30); box-shadow: 0 0 0 calc(var(--cw) * .05) #ffc53a inset, 0 0 0 calc(var(--cw) * .025) #47140a, 0 8px 16px #2a070373; }
 /* laid over each other the suit is under the rank, or it would be hidden, and as wide as the strip that is seen: played cards are small */
 .fan { display: flex; --step: calc(var(--cw) * var(--over, .5)); --strip: min(var(--step), calc(var(--cw) * .5)); } .fan .index { flex-direction: column; align-items: center; height: auto; gap: calc(var(--cw) * .03); } .fan .index b { line-height: .9; } .fan .ten .index b { transform: scaleX(.86); } .fan .index { font-size: calc(var(--cw) * .44); } .fan .ten .index { font-size: min(calc(var(--cw) * .44), var(--step)); } .fan .joker .king { width: 1em; white-space: normal; line-height: 1.02; overflow-wrap: anywhere; } .fan .index { left: calc(var(--cw) * .03); width: calc(var(--strip) - var(--cw) * .06); } .fan .index svg { width: calc(var(--strip) - var(--cw) * .1); height: auto; } .fan .card + .card { margin-left: calc(var(--cw) * (var(--over, .5) - 1)); }
 
@@ -150,7 +150,7 @@
 .relay { position: absolute; z-index: 7; translate: -50% -50%; font: 400 calc(40px * var(--u))/1.2 var(--display); color: var(--yolk); animation: say 2.4s .75s both; pointer-events: none; white-space: nowrap; }
 .done { position: absolute; left: 50%; bottom: calc(26px * var(--u)); translate: -50%; font: 400 calc(76px * var(--u))/1 var(--display); color: var(--yolk); rotate: -4deg; animation: stamp .4s; }
 .plain .hand .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 6px #2a070340; } .plain .hand .card.wild { box-shadow: 0 0 0 calc(var(--cw) * .022) #f8f3e6 inset, 0 2px 6px #2a070340; }
-.plain .hand .card.chosen { background: linear-gradient(140deg, #ffe9ae, #ffd877); box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 8px 16px #2a070373; } .plain .hand .card.chosen.wild { background: linear-gradient(140deg, #e8533a, #cf3a25); } .plain .hand .together { background: var(--yolk); }
+.plain .hand .card.chosen { background: linear-gradient(140deg, #ffe9ae, #ffd877); box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 8px 16px #2a070373; } .plain .hand .card.chosen.wild { background: linear-gradient(140deg, #f26a48, #e04a30); box-shadow: 0 0 0 calc(var(--cw) * .06) #ffc53a inset, 0 0 0 calc(var(--cw) * .025) #47140a, 0 8px 16px #2a070373; } .plain .hand .together { background: var(--yolk); }
 .plain .hand .card.carried { box-shadow: 0 0 0 calc(var(--cw) * .035) #c8321f, 0 12px 22px #2a070380; }
 .plain .hand.dealing .card { animation: dealt-plain .46s backwards cubic-bezier(.2, .8, .25, 1); }
 @keyframes dealt-plain { from { opacity: 0; translate: var(--from) -190%; rotate: -30deg; scale: .7; } 25% { opacity: 1; } }

@@ -322,7 +322,10 @@ ${CORNER}`)
           vec2 cm_ = min(vOn, 1. - vOn) * vec2(${W}, ${H});
           float rim_ = min(cm_.x, cm_.y);
           if (vSide < .5) face_ *= mix(vec3(1.), vec3(1., .93, .74), vLook.w);
-          face_ = mix(face_, vec3(.62, .03, .015), vLook.z * (1. - smoothstep(.16, .2, rim_)));
+          // the wild card is red itself: its edge is golden and wider, and its paper lighter
+          bool red_ = vCell > ${CELL.wild}. - .5 && vCell < ${CELL.practice}. - .5;
+          if (red_) face_ *= 1. + .45 * vLook.z;
+          face_ = mix(face_, red_ ? vec3(1.9, 1.1, .05) : vec3(.62, .03, .015), vLook.z * (1. - smoothstep(red_ ? .3 : .16, red_ ? .34 : .2, rim_)));
           face_ *= 1. - .62 * vLook.y;
           diffuseColor.rgb *= face_;`);
     });
