@@ -69,6 +69,25 @@ test('nobody knocks for a robot, for who lets one play, or for who has just come
   expect(knocks(a)).toHaveLength(1);
 });
 
+test('a knock counts whenever the others are offered one: also after another look, a new line, and a second absence', async () => {
+  const { turn, others: [a], pass, knocks } = await four();
+  pass(NUDGE.after + 100);
+  // nobody has seen them go: another look, and a line that was made anew before the old one was given up
+  turn.say({ do: 'hello', v: 1, key: turn.key, name: turn.name, face: 3 });
+  a.say({ do: 'nudge' });
+  expect(knocks(a)).toHaveLength(1);
+  const second = new Guest(table, turn.name, turn.scene.host, turn.key);
+  pass(NUDGE.pause + 100);
+  a.say({ do: 'nudge' });
+  expect(knocks(a)).toHaveLength(2);
+  // the others have seen them go and come: their pages begin to count anew
+  second.say(null);
+  new Guest(table, turn.name, turn.scene.host, turn.key);
+  pass(NUDGE.after + 100);
+  a.say({ do: 'nudge' });
+  expect(knocks(a)).toHaveLength(3);
+});
+
 test('who is away is told to all, changes nothing in the play, and is over with the next card', async () => {
   const { turn, others: [a, b], pass } = await four(30);
   const is = (g: Guest, who: Guest) => { const s = g.scene.seats[who.scene.me!]; return s.kind === 'person' && s.away; };

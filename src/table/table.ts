@@ -173,11 +173,14 @@ export class Table {
     }
     // the same person on another tab or device: the old one is shown out
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
+    // whoever has just come back is given their time; who was never seen to go is not, for the others count on
+    if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
+      this.since = Date.now();
+      this.knocks = [];
+    }
     p.port = port;
     p.missed = false;
     p.away = false;
-    // whoever has just come back is given their time
-    if (this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) this.since = Date.now();
     p.name = cleanName(name) || GUEST;
     Object.assign(p, { face, look });
     this.room();
