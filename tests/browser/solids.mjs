@@ -34,7 +34,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
   function treeOf(g) {
     let t = trees.get(g);
     if (t) return t;
-    const at = g.getAttribute('position'), ix = g.index, n = (ix ? ix.count : at.count), v = new V(), T = new Float32Array(n * 3);
+    const at = g.getAttribute('position'), ix = g.index, n = (ix ? g.userData.far ?? ix.count : at.count) /* the coarser lists behind it are the same thing once more */, v = new V(), T = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) v.fromBufferAttribute(at, ix ? ix.getX(i) : i).toArray(T, i * 3);
     trees.set(g, (t = plant(T)));
     return t;
@@ -176,7 +176,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
       else if (o === s.mats.group) [of, part] = ['mat', 'mat'];
       else if (o === s.world.group) [of, part] = ['place', 'place'];
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, shape); out.push(solid(o, shape.premultiply(o.matrixWorld), `seed`, 'seed', s.world.seeds[i].now)); } }
-      else if (o.isMesh && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
+      else if (o.isMesh && o.material.colorWrite !== false && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
         const p = part === 'egg' ? o.userData.part ?? 'shell' : part === 'place' ? o.name || o.parent.name : part;
         out.push(solid(o, o.matrixWorld, part === 'place' ? p : of, p));
       }
