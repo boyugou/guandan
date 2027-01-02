@@ -84,7 +84,7 @@
 
 - **理牌**　网页版里点「理牌」旁边的「排列」，可以选择按点数、牌型或花色排列。「按牌型」里的「炸弹不拆」会保留炸弹。按住一张牌可以拖到其他位置。[理牌代码](src/ui/arrange.ts)
 - **机器人**　入门和新手按写好的规则出牌。普通及以上使用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈训练的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
-- **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。在设置里把画面改为「简洁」，可以换成平面牌桌。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
+- **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。在设置里把「牌桌样式」改为「简洁」，可以换成平面牌桌。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
 
 ### 在本机运行
 

@@ -82,7 +82,7 @@ export const en: Words = {
   '机器人下载失败，暂时使用简单的机器人': 'The robots could not be downloaded. Simple robots play for now', '正在下载机器人 {n}%': 'Downloading robots, {n}%',
   '好友邀请你加入房间': 'A friend invites you to join a room', '进房间': 'Join',
   '下载没有完成。请检查网络，然后重试。': 'The download did not finish. Check your connection and try again.', '重试': 'Try again',
-  '网络较慢，画面仍在下载。': 'Slow connection. The graphics are still downloading.', '先用简洁画面打牌': 'Play with simple graphics', '正在恢复画面': 'Restoring the graphics',
+  '网络较慢，画面仍在下载。': 'Slow connection. The graphics are still downloading.', '先用简洁牌桌打牌': 'Play at the simple table', '正在恢复画面': 'Restoring the graphics',
   '游戏无法打开。浏览器版本可能过旧，请更新浏览器或换一个浏览器。': 'The game can’t open. The browser may be too old: please update it or try another one.',
 
   // ---- the room ----

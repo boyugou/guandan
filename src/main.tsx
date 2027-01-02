@@ -46,7 +46,7 @@ try {
     if (performance.now() < 4000 || left() < 6) return;
     clearInterval(slow);
     const box = document.createElement('div');
-    const button = Object.assign(document.createElement('button'), { textContent: t('先用简洁画面打牌'), onclick: () => (early.value = true) });
+    const button = Object.assign(document.createElement('button'), { textContent: t('先用简洁牌桌打牌'), onclick: () => (early.value = true) });
     box.append(Object.assign(document.createElement('p'), { textContent: t('网络较慢，画面仍在下载。') }), button);
     veil?.append(box);
   }, 500);
