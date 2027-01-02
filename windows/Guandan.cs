@@ -83,7 +83,7 @@ internal sealed class Guandan : Form
             page.NavigationCompleted += (_, args) =>
             {
                 if (!args.IsSuccess && args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
-                    Failed(Zh ? "没有打开本机游戏文件。请重新解压压缩包。" :
+                    Failed(Zh ? "无法打开游戏文件。请重新完整解压压缩包。" :
                         "The local game could not load. Extract the complete ZIP again.");
             };
             page.ProcessFailed += (_, args) =>
