@@ -1,7 +1,7 @@
 // How the cards lie on the real table: the plays of two seats not over each other, one's own not behind one's own hand, and
 // where cards do lie over each other, far enough apart for any depth buffer, or the picture flickers. All of it is worked
 // out from where the cards are, so that it does not depend on the graphics chip that runs the test.
-//   node tests/browser/lie.mjs [address]     ALL=1: every size with every hand   TABLE=1: prints each case
+//   node tests/browser/lie.mjs [address]   TABLE=1: prints each case
 import { browser, done, errors, open, say } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -76,7 +76,8 @@ const take = () => {
       cam.updateMatrixWorld();
       const held = new Set(s.hand.values());
       const whose = new Map();
-      for (const [at, { cards }] of s.spots) cards.forEach((x, i) => whose.set(x, `${at}.${i}`));
+      const rows = new Set();
+      for (const [at, { cards }] of s.spots) cards.forEach((x, i) => (whose.set(x, `${at}.${i}`), cards.length > 8 && rows.add(x)));
       s.pile.forEach((x, i) => whose.set(x, `heap ${i}`));
       for (const [at, all] of s.fans) all.forEach((x, i) => whose.set(x, `fan${at} ${i}`));
       const list = [...s.deck.cards].filter((x) => x.fade > 0.3 && x.now.size > 0.05 && x.now.at.y > -15 && (hand || !held.has(x)) && (moving || !x.flight)).map((x) => {
@@ -130,7 +131,7 @@ const take = () => {
         const d = at.map((p) => { const [p1, p2] = [depth(a, p), depth(b, p)]; return { cm: p2.z - p1.z, steps: p2.step - p1.step }; });
         const same = d.every((x) => x.cm > 0) || d.every((x) => x.cm < 0);
         const [cm, steps] = [Math.min(...d.map((x) => Math.abs(x.cm))), Math.min(...d.map((x) => Math.abs(x.steps)))];
-        found.push({ pair: ids ? `${number(a.x)} ${number(b.x)}` : `${a.name} ${b.name}`, names: `${a.name} ${b.name}`, how: [a, b].map(({ x }) => `${x.flight?.t.toFixed(2)} y${x.now.at.y.toFixed(2)}->${x.goal.at.y.toFixed(2)} x${x.now.at.x.toFixed(1)}`).join(' | ') + ` up ${a.up.y.toFixed(2)}`, cm: same ? cm : 0, steps: same ? steps : 0, wide: Math.round(wide), high: Math.round(high) });
+        found.push({ /** in two rows, over whose lower edge the next play may lie */ longer: rows.has(a.x) || rows.has(b.x), pair: ids ? `${number(a.x)} ${number(b.x)}` : `${a.name} ${b.name}`, names: `${a.name} ${b.name}`, how: [a, b].map(({ x }) => `${x.flight?.t.toFixed(2)} y${x.now.at.y.toFixed(2)}->${x.goal.at.y.toFixed(2)} x${x.now.at.x.toFixed(1)}`).join(' | ') + ` up ${a.up.y.toFixed(2)}`, cm: same ? cm : 0, steps: same ? steps : 0, wide: Math.round(wide), high: Math.round(high) });
       }
       return found;
     },
@@ -155,7 +156,7 @@ const must = (ok, what) => ok || (errors.push(what), errors.length < 40 && conso
 const seatOf = (name) => name.split('.')[0];
 const clear = (found, where) => {
   for (const f of found) if (f.steps < 2) must(false, `${where}: ${f.pair} are ${f.cm.toFixed(3)} cm apart, ${f.steps.toFixed(1)} steps of 16 bits, on ${f.wide} x ${f.high} px`);
-  const two = found.filter((f) => { const [x, y] = f.pair.split(' ').map(seatOf); return !/heap|fan|cell|hand/.test(f.pair) && x !== y; });
+  const two = found.filter((f) => { const [x, y] = f.pair.split(' ').map(seatOf); return !/heap|fan|cell|hand/.test(f.pair) && x !== y && !f.longer; });
   return two;
 };
 
