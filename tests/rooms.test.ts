@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { connection, disconnect, listens, receive, ticket } from '../services/rooms/wire';
-import { packet, type Bytes } from '../src/net/mqtt';
+import { packet, type Bytes } from '../src/net/packet';
 
 const room = 'a'.repeat(32);
 const address = 'ab'.repeat(8);

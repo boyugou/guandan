@@ -1,6 +1,6 @@
 // A narrower version of the wire format in src/net/mqtt.ts. Each socket belongs to exactly
 // one room. No wildcard, retained message, persistent session or arbitrary subscription.
-import { packet, type Bytes } from '../../src/net/mqtt';
+import { packet, type Bytes } from '../../src/net/packet';
 
 function requireFrame(ok: unknown): asserts ok {
   if (!ok) throw new Error('Invalid room frame');
