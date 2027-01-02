@@ -149,6 +149,7 @@ export const en: Words = {
   '正在重新连。你的位子和牌都还在。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。': 'Their screen may be locked, or they are in another app. The cards wait, and the game goes on as soon as they are back.',
   '机器人打得多好': 'Robots’ skill',
   '{names}在等位子': '{names} waiting for a seat', '有人离开，就轮到他坐。': 'They get the next one that is free.', '请谁离座，就轮到他坐。': 'Ask somebody to leave theirs, and they sit down.',
+  '换座位，改规矩': 'Change seats or rules',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----

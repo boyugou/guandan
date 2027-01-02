@@ -165,7 +165,7 @@ export function Settings() {
           {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Button onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Button>}
-          {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{t('不打了，回去换座位')}</Button>}
+          {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Button>}
           <Button onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
           <Button onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button>
         </div>

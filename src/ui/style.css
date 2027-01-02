@@ -308,5 +308,10 @@ h2 { font: 400 1.9em/1.2 var(--display); letter-spacing: .02em; }
 .called { position: absolute; z-index: 30; left: 50%; bottom: calc(26% + var(--bottom)); translate: -50%; margin: 0; padding: calc(7px * var(--u)) calc(24px * var(--u)); border-radius: 40px; background: #ffd76e; color: #47140a; box-shadow: 0 8px 30px #0a030099; font: 400 calc(30px * var(--u))/1.1 var(--display); pointer-events: none; animation: fade .3s both, beckon .9s .3s ease-in-out 3; } @keyframes beckon { 50% { scale: 1.12; } } @media (prefers-reduced-motion: reduce) { .called { animation: fade .3s both; } }
 #stage .waits { display: flex; align-items: center; gap: calc(10px * var(--u)); margin: 0; padding: calc(4px * var(--u)) calc(5px * var(--u)) calc(4px * var(--u)) calc(15px * var(--u)); min-height: 36px; border-radius: 40px; background: #1a0c05b3; color: #fff3dd; white-space: nowrap; max-width: none; } #stage .waits:not(:has(button)) { padding-right: calc(15px * var(--u)); } .waits button { min-height: max(36px, calc(32px * var(--u))); padding: 0 calc(16px * var(--u)); border-radius: 40px; background: #fff1d8; color: #47140a; font-weight: 600; }
 .look-back { position: relative; display: grid; } .look-back .news { min-height: 0; } .look-back button.news { pointer-events: auto; padding: calc(10px * var(--u)) calc(14px * var(--u)); } .look-back .news b { margin-left: .8em; color: #ffd76e; white-space: nowrap; } .plain:has(.verdict) .look-back { display: none; }
-#stage:has(.room) .comings { top: calc(58px * var(--u) + var(--top)); }
+/* between the levels and the buttons */
+#stage:has(.tools) .comings { left: 47%; max-width: 33%; text-wrap: balance; text-align: center; border-radius: calc(20px * var(--u)); }
+/* one button more there, and the levels take less room */
+#stage:has(.live .tools) .comings { left: 37%; }
+/* beside the seats, on none of their buttons */
+#stage:has(.room) .comings { top: auto; bottom: calc(14px * var(--u) + var(--bottom)); left: calc(14px * var(--u) + var(--left)); translate: none; max-width: 27%; }
 #stage:has(.verdict) .comings { top: auto; bottom: calc(22px * var(--u) + var(--bottom)); left: calc(26px * var(--u) + var(--left)); translate: none; max-width: 34%; } #stage.lefty:has(.verdict) .comings { left: auto; right: calc(26px * var(--u) + var(--right)); }
