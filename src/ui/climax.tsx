@@ -5,7 +5,6 @@ import { Kind } from '../engine/engine';
 import { t } from '../lang';
 import type { Places } from '../scene/stage';
 import { throwOf } from '../scene/throw';
-import './climax.css';
 import type { Scene } from '../table/protocol';
 import { Face } from './card';
 import { blast, gone } from './fx';

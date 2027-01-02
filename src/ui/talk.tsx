@@ -15,7 +15,6 @@ import { REPORT_TO } from './report';
 import { session, sheet } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
-import './talk.css';
 
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
