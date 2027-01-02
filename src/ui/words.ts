@@ -1,10 +1,10 @@
-import { Kind, type Card, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Card, type Move, type Seat } from '../engine/engine';
 import { each, t } from '../lang';
 import type { Level, Recall, Scene } from '../table/protocol';
 
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-export const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('普通'), 4: t('熟练'), 5: t('资深'), 6: t('高手'), 7: t('大师') }));
-export const ABOUT: Record<Level, string> = each(() => ({
+const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('普通'), 4: t('熟练'), 5: t('资深'), 6: t('高手'), 7: t('大师') }));
+const ABOUT: Record<Level, string> = each(() => ({
   1: t('最容易。常漏看能出的牌，过早用炸弹'),
   2: t('会组合牌型，不记牌，有时出错'),
   3: t('记得最近两轮的牌，偶尔出错'),
@@ -13,6 +13,18 @@ export const ABOUT: Record<Level, string> = each(() => ({
   6: t('记得所有出过的牌'),
   7: t('最强。记得所有出过的牌，还会推算后面的出法'),
 }));
+/** With six at the table there are three, and they play in another way than those of four by the same names. */
+const SIX: Partial<Record<Level, string>> = each(() => ({
+  1: t('最容易。常漏看能出的牌，不留意别人剩几张'),
+  3: t('会组合牌型，配合队友，记得出过的牌'),
+  6: t('最强。算牌更准，配合更好'),
+}));
+/** The levels among which one chooses, for so many people. */
+export const levelsFor = (n: number): Level[] => (n > 4 ? [1, 3, 6] : [1, 2, 3, 4, 5, 6, 7]);
+/** What a level comes to there. */
+export const levelOf = (level: Level, n: number): Level => (n > 4 ? (level < 3 ? 1 : level < 6 ? 3 : 6) : level);
+export const levelName = (level: Level, n: number) => LEVELS[levelOf(level, n)];
+export const aboutLevel = (level: Level, n: number) => (n > 4 ? SIX[levelOf(level, n)]! : ABOUT[level]);
 const PLACES = each(() => [t('头游'), t('二游'), t('三游'), t('四游'), t('五游')]);
 /** What the place is called in which somebody went out, 0 for the first, among `n` people. */
 export const placeOf = (place: number, n: number) => (place === n - 1 ? t('末游') : PLACES[place]);
@@ -42,9 +54,21 @@ export function fullName(m: Move, level: number): string {
 }
 export const isBomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
-/** Spoken as well, word for word: PHRASES in art/voices.py. */
-export const PHRASES = each(() => [t('来来来，坐下打一局'), t('快点呀，茶都凉了'), t('这牌打得漂亮！'), t('你先走，我来挡着'), t('这把可就靠你了'), t('哎，别拆我的台呀'), t('手气真好呀'), t('哎呀，出错了！'), t('等我想想'), t('炸得好！'), t('再来一局，不许走'), t('承让，承让')]);
+/** In the order of `FIRST` in src/table/say.ts. */
 export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '🥚'];
+
+/** So many cards left are few. */
+const FEW = 6;
+/** What one would say just now. It goes only by what the whole table sees: by one's own cards it would tell what they are. */
+export function fitting({ look, me }: Pick<Scene, 'look' | 'me'>): number[] {
+  if (!look) return [0, 36, 15];
+  if (look.phase >= Phase.RoundOver) return [10, 11, 34];
+  if (look.last && isBomb(look.last) && look.lastPlayer !== me) return [23, 9, 24];
+  const mine = look.current === me;
+  if (look.left.some((n, s) => s !== me && n && n <= FEW)) return [mine ? 14 : 12, 16, 20];
+  if (mine) return [14, 15, 16];
+  return look.log.filter((x) => x.p === me).at(-1)?.m.kind === Kind.Pass ? [12, 17, 18] : [12, 1, 13];
+}
 
 export const team = (s: number) => (s & 1) as 0 | 1;
 /** Whether somebody is called 你. Whoever looks on sees the table from a seat that is not theirs. */

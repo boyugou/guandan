@@ -1,6 +1,9 @@
 // English. The words of the game are those of docs/languages.md.
 import type { Words } from './index';
 
+// one file with the words when built; with its ending, for the tests read this without a bundler
+export { en as phrases } from './en.phrases.ts';
+
 export const en: Words = {
   '隐私政策': 'Privacy Policy',
   '网上联机': 'Online play',
@@ -47,7 +50,7 @@ export const en: Words = {
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '剩余张数暂不显示': 'The number of cards is not shown yet',
   '还没有出现的牌': 'Cards still out', '你的牌': 'Your cards',
   '这一副打 {level}': 'Playing level {level}', '红桃 {level} 是逢人配，可以代替大小王以外的牌': 'The {level} of hearts is wild: it can stand for any card but a joker',
-  '{name}掉线了，正在等待重新连接': '{name} is offline. Waiting for them to reconnect', '有一个空座位，正在等人加入': 'A seat is empty. Waiting for somebody to join', '空座位': 'Empty seat',
+ '有一个空座位，正在等人加入': 'A seat is empty. Waiting for somebody to join', '空座位': 'Empty seat',
   '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid', '三张大王在手，这副不进贡': 'All three Big Jokers in hand, so nothing is paid',
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
@@ -67,13 +70,11 @@ export const en: Words = {
   '出牌以后': 'After a play', '重新排列': 'Sort again', '保持位置': 'Keep places', '新的一副': 'New round', '不改变': 'As before',
   '按住一张牌，可以拖到其他位置或拖进一组。': 'Hold a card, then drag it elsewhere or into a group.',
   '成组': 'Group', '拆开': 'Ungroup',
-  '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '菜单': 'Menu',
+  '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '由机器人替你出牌，随时可以取消': 'A robot plays your cards until you cancel', '菜单': 'Menu',
   '第 {n} 轮': 'Trick {n}', '上一轮': 'Previous', '下一轮': 'Next',
 
-  // ---- what is said, short enough for two columns ----
-  '来来来，坐下打一局': 'Sit down, let’s play!', '快点呀，茶都凉了': 'The tea’s getting cold!', '这牌打得漂亮！': 'Beautifully played!', '你先走，我来挡着': 'Go on, I’ll cover you',
-  '这把可就靠你了': 'It’s all up to you', '哎，别拆我的台呀': 'Whose side are you on?', '手气真好呀': 'What luck you have!', '哎呀，出错了！': 'Oops, wrong card!',
-  '等我想想': 'Let me think…', '炸得好！': 'Nice bomb!', '再来一局，不许走': 'One more, nobody leaves!', '承让，承让': 'You were too kind',
+  // ---- the groups of phrases; the phrases are in en.phrases.ts ----
+  '催牌': 'Hurry', '虚张声势': 'Bluff', '斗嘴': 'Banter', '对队友': 'Partner', '牌局前后': 'Match', '现在常用': 'Now',
 
   // ---- a round is over ----
   '过 A，我们赢了': 'We pass the ace and win!', '过 A，他们赢了': 'They pass the ace and win', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
@@ -126,13 +127,16 @@ export const en: Words = {
   '卤蛋': 'Soy egg', '冰裂纹': 'Crackle glaze', '景泰蓝': 'Cloisonné', '紫砂': 'Purple clay', '脸谱': 'Opera face', '翡翠': 'Jade', '不戴': 'None', '瓜皮帽': 'Skullcap',
   '斗笠': 'Straw hat', '小苗': 'Sprout', '发髻': 'Hair bun', '报纸帽': 'Paper hat', '绒线帽': 'Bobble hat', '泥壳': 'Mud cap', '瓷盖': 'Jar lid', '虎头帽': 'Tiger hat',
   '厨师帽': 'Chef’s hat', '荷叶': 'Lotus leaf', '西瓜皮': 'Melon rind', '棉帽': 'Winter hat', '小蒸笼': 'Steamer', '花环': 'Flower crown', '小鸡': 'Chick', '无底座': 'None',
-  '乌木座': 'Ebony', '草绳圈': 'Rope ring', '鸟窝': 'Nest', '漆座': 'Lacquer', '瓷杯': 'Teacup', '木座': 'Wood', '泥座': 'Clay', '红木座': 'Rosewood',
+  '乌木座': 'Ebony', '草绳圈': 'Rope ring', '鸟窝': 'Nest', '漆座': 'Lacquer', '瓷杯': 'Teacup', '树桩': 'Tree stump', '泥座': 'Clay', '红木座': 'Rosewood',
   '蒸笼': 'Steamer', '月饼': 'Mooncake', '元宝': 'Gold ingot', '莲花': 'Lotus', '竹筒': 'Bamboo', '锦垫': 'Silk cushion', '米饭': 'Rice bowl', '铜钱': 'Lucky coin',
   '金丝镜': 'Gold glasses', '玳瑁镜': 'Tortoiseshell', '白眉': 'White brows', '草眉': 'Straw brows', '剑眉': 'Bold brows', '白胡子': 'White beard', '腮红': 'Blush', '黄围巾': 'Yellow scarf',
   '长命锁': 'Lucky locket', '铃铛': 'Bell', '珠串': 'Beads', '领结': 'Bow tie', '红围巾': 'Red scarf', '铅笔': 'Pencil', '牡丹': 'Peony', '毛笔': 'Brush',
+  '金鳞': 'Gold scales', '锦鲤': 'Koi', '山楂': 'Hawthorn', '蓝釉描金': 'Gilt blue', '剪纸': 'Paper cut', '狮头': 'Lion head', '鱼灯': 'Fish lantern', '糖葫芦': 'Candied haws',
+  '金橘树': 'Kumquat tree', '大鼓': 'Drum', '浪花': 'Waves', '草把': 'Straw', '糖果盒': 'Candy box', '毛领': 'Fur collar', '中国结': 'Knot', '红灯笼': 'Lantern',
+  '新年': 'New Year', '舞狮': 'Lion dance', '金橘': 'Kumquat', '年画娃娃': 'New Year child',
   '小葱': 'Scallion', '整套': 'Sets', '蛋壳': 'Shell', '头饰': 'Headwear', '底座': 'Base', '饰品': 'Accessories', '嗓音': 'Voice', '默认': 'Default',
   '随机搭配': 'Random',
-  '等待{name}开始。空座位由机器人补上。': 'Waiting for {name} to start. Robots take the empty seats.', '人已到齐，等待{name}开始。': 'Everyone is here. Waiting for {name} to start.',
+  '等待{name}开始。': 'Waiting for {name} to start.', '等待{name}开始。空座位由机器人补上。': 'Waiting for {name} to start. Robots take the empty seats.', '人已到齐，等待{name}开始。': 'Everyone is here. Waiting for {name} to start.',
   '轮到你了': 'Your turn', '都在等你': 'Everyone is waiting', '暂时离开': 'Away', '{name}暂时离开': '{name} is away', '提醒': 'Remind', '已提醒': 'Reminded', '查看': 'View',
   '你离开期间，已打到第 {n} 副': 'Round {n} began while you were away', '你离开期间打了 {n} 手': '{n} plays while you were away', '，替你出了 {n} 手': ', {n} of them for you',
   '这一场已结束': 'The match is over', '这一副已结束': 'The round is over', '你将从下一副加入': 'You play from the next round',
@@ -146,7 +150,7 @@ export const en: Words = {
   '正在开房间，请稍等。': 'Opening the room. Please wait.', '网络连接失败，正在重试。好友暂时无法加入。': 'No connection. Trying again. Friends can’t join right now.',
   '邀请好友': 'Invite friends', '复制链接': 'Copy link', '来打掼蛋，打开链接就能加入。': 'Let’s play Guandan. Open the link to join.',
   '好友的设备需要连接同一个 Tailscale 网络。': 'Your friend’s device has to be in the same Tailscale network.',
-  '网络较慢，请稍等': 'Slow network, please wait', '本机网络已断开，好友的牌暂由机器人代打': 'This device is offline. Robots play for your friends', '换人': 'Replace a player', '让另一位好友接替座位': 'Another friend takes over a seat', '好友加入后先排队，有空座位时入座': 'Friends wait in line and get a seat when one is free', '先把链接发给要接替的好友。好友加入后会显示在这里。': 'Send the link to the friend who takes over. They appear here once they have joined.', '选择要换下的人': 'Who is to be replaced?', '在线': 'Online', '把{name}移出房间？': 'Remove {name}?', '他的手牌由下一位好友接着打。': 'The next friend plays on with these cards. ', '{name}正在排队，会立刻入座。': '{name} is waiting and gets the seat at once.', '座位已空出': 'The seat is free', '{name}已入座': '{name} has taken the seat', '{name}接替{old}，继续打这手牌。': '{name} takes over from {old} with the same cards.', '{name}继续打这手牌。': '{name} plays on with these cards.', '下一位打开链接的好友会坐在这里，继续打这手牌。': 'The next friend who opens the link sits here and plays this hand. ', '在此之前由机器人代打。': 'Until then a robot plays.', '在此之前牌局暂停。': 'Until then the match is paused.', '回到牌桌': 'Back to the table', '新昵称还没有同步，其他人看到的仍是旧昵称': 'Your new nickname has not been sent yet. The others still see the old one', '{name}，点击修改昵称': '{name}. Tap to change your nickname', '保存': 'Save', '本机网络已断开，牌局已暂停': 'This device is offline. The match is paused',
+  '网络较慢，请稍等': 'Slow network, please wait', '本机网络已断开，好友的牌暂由机器人代打': 'This device is offline. Robots play for your friends', '换人': 'Replace a player', '让另一位好友接替座位': 'Another friend takes over a seat', '好友加入后先排队，有空座位时入座': 'Friends wait in line and get a seat when one is free', '先把链接发给要接替的好友。好友加入后会显示在这里。': 'Send the link to the friend who takes over. They appear here once they have joined.', '选择要换下的人': 'Who is to be replaced?', '在线': 'Online', '把{name}移出房间？': 'Remove {name}?', '他的手牌由下一位好友接着打。': 'The next friend plays on with these cards. ', '{name}正在排队，会立刻入座。': '{name} is waiting and gets the seat at once.', '座位已空出': 'The seat is free', '{name}已入座': '{name} has taken the seat', '{name}接替{old}，继续打这手牌。': '{name} takes over from {old} with the same cards.', '下一位打开链接的好友会坐在这里，继续打这手牌。': 'The next friend who opens the link sits here and plays this hand. ', '在此之前由机器人代打。': 'Until then a robot plays.', '回到牌桌': 'Back to the table', '新昵称还没有同步，其他人看到的仍是旧昵称': 'Your new nickname has not been sent yet. The others still see the old one', '{name}，点击修改昵称': '{name}. Tap to change your nickname', '保存': 'Save', 
   '当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。': 'This network may be blocking the connection. Switch to mobile data or a hotspot, and it connects by itself.',
   '当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。': 'This network may be blocking the room. Switch to mobile data or a hotspot, and it goes on by itself.',
   '网络未连接，正在重试。': 'No connection. Trying again.', '房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。如果房主换了新链接，请向房主要新链接。': 'The host is not responding. Ask them to open the page with the table. You then join by yourself. If the host has changed the link, ask for the new one.',
@@ -171,7 +175,7 @@ export const en: Words = {
   '设备之间无法直接连接，语音不可用，麦克风已关闭。打牌不受影响。': 'The devices cannot connect directly, so there is no voice and your microphone is off. The match goes on.',
   '语音还没有连接，好友听不到你说话。打牌不受影响。': 'Voice is not connected yet, so your friends can’t hear you. The match is not affected.',
   '返回首页': 'Back to the first page',
-  '房间已关闭': 'The room is closed', '开房间失败': 'The room could not be opened', '加入房间的二维码': 'QR code to join the room',
+  '房间已关闭': 'The room is closed', '加入房间的二维码': 'QR code to join the room',
   '没有网络。请连接 Wi-Fi 或打开个人热点。': 'No network. Connect to Wi-Fi or turn on a personal hotspot.',
   '请好友连接同一个 Wi-Fi，然后用相机扫码加入。': 'Friends on the same Wi-Fi can scan this with the camera to join.',
   '复制': 'Copy', '已复制': 'Copied', '无法加入？换一个地址': 'Can’t join? Try another address',
@@ -199,6 +203,7 @@ export const en: Words = {
   '更换座位、机器人和规则': 'Change seats, robots or rules', '返回人机对战': 'Back to playing the robots', '返回好友对战': 'Back to playing with friends', '结束牌局，返回人机对战': 'End the match, back to playing the robots', '结束牌局，返回好友对战': 'End the match, back to playing with friends',
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '保存并离开': 'Save and leave',
   '场景': 'Scene', '车上': 'Train', '围炉': 'Snowy evening', '夜市': 'Night market', '书桌': 'Desk',
+  '云海': 'Sea of clouds',
   '正在加载场景': 'Loading the scene', '场景“{name}”还没有下载。请连接网络后再选。': 'The scene “{name}” isn’t downloaded yet. Connect to the internet and choose it again.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
   '声音': 'Sound', '关': 'Off', '开': 'On', '轻': 'Low', '正常': 'Normal', '出牌语音': 'Spoken plays', '只报剩余张数': 'Cards left', '报每手牌': 'Every play', '环境音': 'Ambience', '背景音乐': 'Music',
@@ -212,6 +217,7 @@ export const en: Words = {
   '练牌': 'Practice', '复盘': 'Review', '逐手查看打过的牌，可以从任意一手重新打。': 'Go through a round play by play, and replay it from any point.',
   '暂无记录。单独和机器人打完一副后，会保存在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
   '残局': 'Endgames', '四家手牌全部公开。第一手只有一种正确出法，其他三家不会出错。': 'All hands are open. Only one first play is right, and the other three make no mistakes.',
+  '最容易。常漏看能出的牌，不留意别人剩几张': 'The easiest. Often misses what it could play, and does not watch how many cards others have left', '会组合牌型，配合队友，记得出过的牌': 'Combines cards, works with its partners and remembers what was played', '最强。算牌更准，配合更好': 'The strongest. Better at counting cards and at playing with its partners',
   '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
   '他们升 {n} 级': 'they go up {n}', '你{mine}，队友{partner}': 'You: {mine}, partner: {partner}', '{mine}，队友{partner}': '{mine}, partner: {partner}',
   '{n} 手与 AI 建议不同': { one: '{n} play differs from the AI’s advice', other: '{n} plays differ from the AI’s advice' }, '与 AI 建议基本一致': 'close to the AI’s advice',
@@ -251,10 +257,10 @@ export const en: Words = {
   // ---- one's own settings and those of the table ----
   '个人设置': 'My settings', '只对本机生效': 'This device only', '房间设置': 'Room settings', '用于下一场': 'For your next match', '由你设置，对所有人生效': 'You set this for everyone', '由房主设置，对所有人生效': 'Set by the host for everyone',
   '人数': 'Players', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打六人掼蛋，打开链接就能加入。': 'Let’s play Guandan with six. Open the link to join.',
-  '队友': 'Partner', '等待加入': 'Open seat', '选择谁坐这里': 'Choose who sits here', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人到齐后，由{name}开始。': '{name} starts once everyone is here.',
+  '队友': 'Partner', '等待加入': 'Open seat', '选择谁坐这里': 'Choose who sits here', 
   '上划出牌': 'Swipe up to play', '选好牌后，向牌桌快速滑动即可出牌': 'Choose cards, then flick them toward the table', '这样出会拆开炸弹': 'This breaks up a bomb',
   '规则方案': 'Sets of rules', '对局': 'The match', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '打到过 A，有记牌器，能回看': 'Past the ace, with card counter and looking back', '4 副分胜负，有记牌器，能回看': '4 rounds, with card counter and looking back',
-  '{n} 人': '{n} players', '换座位或移出房间': 'Change seats or remove from the room', '座位会空出来。': 'The seat becomes free. ', '空座位由机器人补上。': 'A robot takes the seat. ', '结束这场牌局？': 'End this match?', '所有人会回到座位页面。开始新牌局之前，仍可以从首页继续这场牌局。': 'Everybody goes back to the seats. Until another match begins, you can still continue this one from the first page.', '结束牌局': 'End the match',
+  '{n} 人': '{n} players', '换座位或移出房间': 'Change seats or remove from the room', '空座位由机器人补上。': 'A robot takes the seat. ', '结束这场牌局？': 'End this match?', '所有人会回到座位页面。开始新牌局之前，仍可以从首页继续这场牌局。': 'Everybody goes back to the seats. Until another match begins, you can still continue this one from the first page.', '结束牌局': 'End the match',
   '8 副，限时，没有记牌器，不能回看，不能用提示': '8 rounds, timed, no card counter, looking back or hints',
   '牌桌样式': 'Table style', '画质': 'Quality', '自定义': 'Custom', '更多画面设置': 'More picture settings', '立体牌桌，有场景和人物动作': 'A 3D table with scenery and moving players', '平面牌桌，更省电，旧手机也流畅': 'A flat table. Uses less power, smooth on old phones', '不可用：浏览器不支持 WebGL 2': 'Not available: this browser has no WebGL 2', '实景正在下载。下载完成后，从下一副开始使用。': 'The scenic table is downloading. It starts with the next round.', '实景加载失败，暂时使用简洁牌桌。点“实景”可重试。': 'The scenic table could not be loaded, so the simple one is shown. Tap Scenic to try again.', '正在加载画面': 'Loading the picture', '设备较慢时自动降低清晰度': 'Lowers the resolution on slow devices', '清晰度减半，每秒最多 30 帧': 'Half the resolution, at most 30 frames a second', '清晰度最高，耗电较多': 'Full resolution, uses more power', '帧率上限': 'Frame rate limit', '跟随屏幕': 'Screen', '当前屏幕每秒最多显示 {n} 帧': 'This screen shows up to {n} frames a second', '。Safari 和应用通常限制为 60 帧': '. Safari and the apps usually stop at 60', '静止时降低帧率': 'Fewer frames at rest', '没有动画时每秒 10 至 30 帧，更省电': '10 to 30 frames a second when nothing is animated, to save power', '清晰度': 'Resolution', '占屏幕像素的比例': 'Share of the pixels of the screen', '设备较慢时自动降低': 'Lower on slow devices', '抗锯齿': 'Anti-aliasing', '物体边缘更平滑。切换时画面会重新加载': 'Smoother edges. Changing it reloads the picture', '阴影': 'Shadows', '牌和人物在桌面上的影子': 'Of cards and players on the table', '背景动态': 'Moving background', '树影、炊烟、飞雪和车窗外的景色': 'Leaves, smoke, snow, the view from the train', '特效': 'Effects', '炸弹的碎片、闪光和光线变化': 'Debris, flashes and dimming around a bomb', '镜头晃动': 'Camera motion', '炸弹落桌时震动，平时缓慢移动': 'Shakes when a bomb lands, drifts slowly otherwise', '显示帧率': 'Show frame rate', '{n} 帧': '{n} fps', '系统已设置减少动态效果': 'Off: your system asks for reduced motion',
   '一场的长度': 'Match length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '完全洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '不进贡': 'No tribute',

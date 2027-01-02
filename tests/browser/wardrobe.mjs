@@ -70,8 +70,8 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
     });
     if (list) await (await page.context().newCDPSession(page)).send('Input.synthesizeScrollGesture', { x: list.x, y: list.y, ...(turned ? { xDistance: list.far } : { yDistance: -list.far }), speed: 4000, gestureSourceType: 'touch' });
     must(await page.evaluate(() => {
-      const q = document.querySelector('[data-part=h16]').getBoundingClientRect();
-      return document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest('[data-part=h16]');
+      const q = document.querySelector('[data-part=h20]').getBoundingClientRect();
+      return document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest('[data-part=h20]');
     }), `${size}: the last hat can be reached with a finger${list ? '' : ', without scrolling'}`);
     await tab(5);
   }
@@ -126,7 +126,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
     // while it starts, the page puts on this egg what its owner wears
     const wear = egg.wear.bind(egg);
     egg.wear = () => {};
-    const all = !COMPOSE ? SETS : [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6');
+    const all = !COMPOSE ? SETS : [...Array(14)].map((_, i) => `s${i}h${i + 1}b${i + 1}`).concat('s0h15b15', 's0h16b16', 's1g1f1n1e1', 's2g2f2n2e2', 's3f3n3e3', 's4f4n4e4', 's5f5n5', 's6n6', 's14h17b17n7e5', 's15h18b18n8e6', 's16h19b19', 's17h20b20', 's18h9b20f5n2');
     for (const look of all) {
       wear(look);
       const shell = look.match(/s\d+/)[0].replace('s', 'shell');

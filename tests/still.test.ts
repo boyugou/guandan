@@ -133,7 +133,6 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     private sent = -1;
     private timer: ReturnType<typeof setTimeout> | undefined;
     gone = false;
-    private stuck = 0;
     /** Their line breaks with the next thing that they play. */
     trips = false;
     constructor(readonly name: string, public host: boolean) {}
@@ -188,18 +187,10 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
       const auto = self.kind === 'person' && self.auto;
       if (look.phase >= Phase.RoundOver) {
         const ready = scene.ready.includes(look.me);
-        const waiting = scene.seats.some((s, i) => s.kind !== 'robot' && !s.auto && (people > 4 || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat));
+        const waiting = scene.seats.some((s, i) => s.kind === 'person' && !s.auto && s.here && !scene.ready.includes(i as Seat));
         if (!ready) this.say({ do: 'ready' });
         else if (this.host && waiting && chance(0.02)) note('the host goes on'), table.goOn();
         return;
-      }
-      if (this.host && people > 4) {
-        const who = scene.seats[look.current];
-        if ((who.kind === 'empty' && !who.auto) || (who.kind === 'person' && !who.here && !who.auto)) {
-          if (++this.stuck > 12) this.stuck = 0, note(`the host lets it go on for ${look.current}`), table.stand(look.current, true);
-          return;
-        }
-        this.stuck = 0;
       }
       if (auto) return void (chance(0.05) && this.say({ do: 'auto', on: false }));
       // the question stands where the buttons are
@@ -222,7 +213,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   }
 
   let host = new Person('host', true);
-  const guests = Array.from({ length: people === 6 ? 5 : Math.floor(random() * 4) }, (_, i) => new Person(`guest${i}`, false));
+  const guests = Array.from({ length: Math.floor(random() * people) }, (_, i) => new Person(`guest${i}`, false));
   let count = guests.length;
   const watch = (t: Table) => {
     t.onsave = (s) => (kept = structuredClone(s));
@@ -247,6 +238,8 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
       const t = Table.restore(saved, engine, thinker);
       if (!t) throw new Error('what was kept cannot be read');
       table = t;
+      // its turns are counted from the beginning, and so is the time that somebody takes
+      since = { who: '', at: 0 };
       watch(t);
       dealing = true;
       host.go();
@@ -263,7 +256,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     const s = t.saved();
     return JSON.stringify({
       looks: Array.from({ length: people }, (_, i) => t.game!.look(i as Seat)), settings: s.settings, story: s.story,
-      chairs: s.chairs.map((c) => ({ ...c, face: people > 4 || c.person ? 0 : c.face, stand: !!c.stand, person: c.person && { ...c.person, host: false, key: key(c.person.key) } })),
+      chairs: s.chairs.map((c) => ({ ...c, face: c.person ? 0 : c.face, person: c.person && { ...c.person, host: false, key: key(c.person.key) } })),
       sat: (s.sat ?? []).map((x) => ({ key: key(x.key), seat: x.seat, place: x.place, round: x.round })), evening: s.evening && { ...s.evening, people: s.evening.people.map((p) => ({ ...p, key: key(p.key) })) },
     }, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
   };
@@ -401,7 +394,6 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     'the host changes places': () => table.swap(Math.floor(random() * people) as Seat, Math.floor(random() * people) as Seat),
     'taken back': () => { for (const g of [host, ...guests]) if (g.scene?.undo) g.say({ do: 'undo' }); },
     'lots are drawn': () => table.mix((n) => Math.floor(random() * n)),
-    'let it go on': () => table.stand(Math.floor(random() * people) as Seat, chance(0.5)),
     'the host loads anew': () => away(some(300, 6000), false),
     'the host goes and comes back': () => away(some(5000, AWAY), true),
     'the room is handed over': handOver,
@@ -416,31 +408,30 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   const wild = one([0.02, 0.08, 0.3]);
   /** It comes in gusts: in the quiet after one nothing else sets going again what has come to a stand. */
   let gust = 0;
-  const inside = () => table as unknown as { turn: number; due: unknown; plea: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null; stand: boolean }[] };
+  const inside = () => table as unknown as { turn: number; due: unknown; plea: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null }[] };
   /** What the table waits for right now. null: for nothing that could ever come. */
-  const waits = (): 'time' | 'the host' | string | null => {
+  const waits = (): 'time' | string | null => {
     const t = inside(), look = table.game!.look(0);
     // no answer to somebody who wants a play back is an answer after a while
     if (t.due || t.plea || t.busy === t.epoch) return 'time';
     const here = t.chairs.flatMap(({ person: p }, i) => (p?.port ? [{ ...p, i }] : []));
-    if (look.phase >= Phase.RoundOver) return here.find((p) => !t.ready.has(p.i))?.name ?? (here.some((p) => p.host) && t.chairs.some(({ person: p, stand }, i) => !t.ready.has(i) && !p?.auto && !stand) ? 'the host' : null);
-    const { person: p, stand } = t.chairs[look.current];
-    if (stand || p?.auto) return null;
-    return p?.port ? p.name : people > 4 ? 'the host' : null;
+    if (look.phase >= Phase.RoundOver) return here.find((p) => !t.ready.has(p.i))?.name ?? null;
+    const { person: p } = t.chairs[look.current];
+    return p?.port && !p.auto ? p.name : null;
   };
   const say = (what: string, fault = 'it stands still') => {
     const t = inside();
     const look = table.game?.look(0);
     return `seed ${seed}, ${people} people: ${fault}, ${what}
 phase ${look?.phase}, round ${look?.round}, seat ${look?.current}, turn ${t.turn}, ${t.due ? 'a timer' : 'no timer'}, ${t.busy === t.epoch ? 'a robot thinks' : 'no robot thinks'}, ready ${[...t.ready]}, dealing ${dealing}
-${t.chairs.map(({ person: p, stand }, i) => `${i}: ${p ? `${p.name}${p.port ? '' : ' without a line'}${p.auto ? ' auto' : ''}` : 'nobody'}${stand ? ' stand' : ''}`).join('; ')}
+${t.chairs.map(({ person: p }, i) => `${i}: ${p ? `${p.name}${p.port ? '' : ' without a line'}${p.auto ? ' auto' : ''}` : 'nobody'}`).join('; ')}
 ${[host, ...guests].map((g) => `${g.name}: ${g.link?.state.value ?? 'gone'}, seat ${g.scene?.me}, turn ${g.scene?.turn}, line ${g.line?.readyState}${g.asleep ? ', asleep' : ''}`).join('\n')}
 ${log.slice(-25).join('\n')}`;
   };
 
   // everybody is there before it begins
   for (let i = 0; i < 60 && !(table.sitters().filter((s) => s.kind === 'person').length > guests.length); i++) await vi.advanceTimersByTimeAsync(500);
-  if (!table.begin()) throw new Error(`seed ${seed}: it does not begin`);
+  table.begin();
   moved = Date.now();
   let was = '';
   for (;;) {

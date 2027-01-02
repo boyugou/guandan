@@ -44,7 +44,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   await page.evaluate(() => document.querySelector('.begin').click());
   const mine = () => page.waitForFunction(() => [...document.querySelectorAll('.playing button')].some((x) => x.textContent === '提示'), null, { timeout: 60000, polling: 50 });
   let ids = [];
-  for (let i = 0; i < 3; i++) {
+  // where nothing can be beaten there is no advice, and one passes: that may be so for several turns
+  for (let i = 0; i < 30; i++) {
     await page.waitForFunction(() => document.querySelector('.playing .button'), null, { timeout: 60000 });
     if (await page.evaluate(() => [...document.querySelectorAll('.playing button')].some((x) => x.textContent === '提示'))) break;
     await act(page);

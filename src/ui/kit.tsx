@@ -6,7 +6,6 @@ import { t } from '../lang';
 import type { Dressed } from '../looks';
 import type { Sitter } from '../table/protocol';
 import { portrait } from './place';
-import { LEVELS } from './words';
 
 export function Button({ kind = 'plain', class: more = '', onClick, children, ...rest }: { kind?: 'main' | 'plain' | 'quiet' | 'danger' } & ComponentProps<'button'>) {
   return (
@@ -106,7 +105,7 @@ export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }
     <Portrait who={who} mood={mood} />
   </span>
 );
-export const tagOf = (s: Sitter) => (s.kind === 'empty' ? null : s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : out.value.has(s.id) ? t('暂时离开') : null);
+export const tagOf = (s: Sitter) => (s.kind !== 'person' ? null : !s.here ? t('掉线了') : s.auto ? t('托管') : out.value.has(s.id) ? t('暂时离开') : null);
 
 /** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
 export function Sheet({ title, head, onClose, children, class: more = '' }: { title: string; /** beside the title */ head?: ComponentChildren; onClose: () => void; children: ComponentChildren; class?: string }) {

@@ -79,6 +79,7 @@
  * Six at the table: two at the sides and three at the top. Whose cards are red when they are played has a red label, and
  * the others a black one, like what they play. What one of the three does stands beside the egg, on the side without cards.
  */
+/* three at the top leave room for four buttons: with the microphone there it is in the menu only that a robot plays for oneself */ .table:has(.six) .tools:has(.mic) .auto-button { display: none; }
 .six .about { background: #1d1a17; } .six.ours .about { background: #c8321f; }
 .six.at2 .about { max-width: min(calc(150px * var(--u)), calc(var(--row) - 6px * var(--u))); } .six.at2 .about:has(.pass) { min-width: 0; }
 .six.at2 .pass { right: auto; left: 68%; top: auto; bottom: 4%; translate: none; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
