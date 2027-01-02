@@ -886,11 +886,13 @@ function summit(model: THREE.Object3D, scale: number): Life {
   const { light, kind } = layers(model, scale);
   for (const l of [light, kind]) l.map.wrapS = l.map.wrapT = THREE.ClampToEdgeWrapping;
   const sky = model.getObjectByName('sky') as THREE.Mesh;
+  /** How high the sun and the moon may stand in this window, so that its edge cuts neither of them. */
+  const roof = new THREE.Vector2(1, 1);
   const KEYS = ['zenith', 'middle', 'horizon', 'high', 'haze', 'cool', 'warm'], tone = KEYS.map(() => new THREE.Vector3());
   sky.material = new THREE.ShaderMaterial({
-    uniforms: { time, struck, hour: weather, tone: { value: tone }, light: { value: light.map }, kind: { value: kind.map }, bright: { value: [light.light, kind.light] } },
+    uniforms: { time, struck, hour: weather, roof: { value: roof }, tone: { value: tone }, light: { value: light.map }, kind: { value: kind.map }, bright: { value: [light.light, kind.light] } },
     vertexShader: PLACE,
-    fragmentShader: /* glsl */ `uniform sampler2D light, kind; uniform float time, hour, bright[2]; uniform vec3 tone[7]; varying vec2 v; ${NOISE} ${STRUCK}
+    fragmentShader: /* glsl */ `uniform sampler2D light, kind; uniform vec2 roof; uniform float time, hour, bright[2]; uniform vec3 tone[7]; varying vec2 v; ${NOISE} ${STRUCK}
       float veil(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 7.) * .27 + noise(p * 4.3 + 3.) * .15 + noise(p * 8.9) * .08; }
       // how far from 'c', so that sun and moon are round on the screen although the eye looks down and they stand at its edge
       float round_(vec2 d, vec2 c, mat2 j) { return length(inverse(j) * (d - c)) * sqrt(abs(determinant(j))); }
@@ -907,10 +909,10 @@ function summit(model: THREE.Object3D, scale: number): Life {
           vec2 q = d * 74., id = floor(q); float a = hash(id + 3.), b = hash(id.yx + 9.);
           float s = pow(fract(a * 17.3 + b), 6.), r = length(fract(q) - vec2(.2 + .6 * a, .2 + .6 * b)) / (.030 + .062 * s);
           c += vec3(.85, .92, 1.1) * exp(-r * r) * step(.35, fract(a * 7.1 + b * 3.)) * (.25 + 1.7 * s) * (.85 + .15 * sin(time * (.6 + a) + b * 40.)) * night * smoothstep(.0, .09, d.y) * (1. - w);
-          vec2 m = d - vec2(.098, .047); float o = round_(d, vec2(.098, .047), j), i = round_(d, vec2(.1050, .0507), j);
+          vec2 moon = vec2(.098, min(.047, roof.y)); float o = round_(d, moon, j), i = round_(d, moon + vec2(.0070, .0037), j);
           c += vec3(1., .95, .80) * 2.2 * night * smoothstep(.0142, .0130, o) * smoothstep(.0130, .0142, i) + vec3(.55, .65, .9) * .10 * night * exp(-o / .05);
         }
-        float up = -.045 + .091 * smoothstep(.72, 1., hour), far = length(d - vec2(-.285, up)), g = smoothstep(.2, 1., hour);
+        float up = min(-.045 + .091 * smoothstep(.72, 1., hour), roof.x), far = length(d - vec2(-.285, up)), g = smoothstep(.2, 1., hour);
         c += vec3(1.3, .62, .25) * g * (0.5 * exp(-far / .035) * smoothstep(.72, .95, hour) + .5 * exp(-far / .10) + .25 * exp(-far / .30));
         // red while it comes up, then golden: it covers the sky, and is no brighter than what keeps its colour
         float r = round_(d, vec2(-.285, up), j), late = smoothstep(.86, 1., hour);
@@ -947,7 +949,7 @@ function summit(model: THREE.Object3D, scale: number): Life {
         vec3 c = (l.r * tone[5] + l.g * tone[6]) * mix(vec3(1.), vec3(.34, .80, .50), clamp(k.r * 3., 0., 1.));
         float away = mix(exp(min(d.y, 0.) / .016) * .75, clamp((1. - k.g / max(l.b, .03)) * 1.15 - .16, 0., .86), rock);
         c = mix(c, tone[4] * solid, away);
-        float up = -.045 + .091 * smoothstep(.72, 1., hour), g = smoothstep(.2, 1., hour);
+        float up = min(-.045 + .091 * smoothstep(.72, 1., hour), roof.x), g = smoothstep(.2, 1., hour);
         c += vec3(1.3, .62, .25) * .16 * g * exp(-length(d - vec2(-.285, up)) / .16) * solid;
         c += heaven(d) * clear;
         if (blow > .01) {
@@ -1012,6 +1014,20 @@ function summit(model: THREE.Object3D, scale: number): Life {
     shines.value = leaves.uTorch.value.z;
     glare.visible = shines.value > 0.02;
     follows(base);
+    sky.geometry.boundingBox ?? sky.geometry.computeBoundingBox();
+    sky.updateWorldMatrix(true, false);
+    const { min, max } = sky.geometry.boundingBox!;
+    const edge = (x: number) => {
+      let [low, high] = [-0.05, 0.5];
+      for (let i = 0; i < 12; i++) {
+        const y = (low + high) / 2;
+        way.set(min.x + (max.x - min.x) * (x / 2.1134 + 0.5), max.y - (max.y - min.y) * (0.5773 - y) / 0.8454, min.z);
+        if (way.applyMatrix4(sky.matrixWorld).project(base).y < 1) low = y;
+        else high = y;
+      }
+      return low;
+    };
+    roof.set(edge(-0.285) - 0.029, edge(0.098) - 0.019);
   };
 }
 
