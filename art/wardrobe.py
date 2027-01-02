@@ -24,6 +24,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.modules["wardrobe"] = sys.modules[__name__]  # the collections take their tools from here
 import characters as C
 import eggs as E
 from characters import EYE, MATERIALS, S, TAU, ball, blend, grid, hexrgb, lathe, on_egg, egg_r, periodic, strands, tiled, tube, normal_from
@@ -134,15 +135,82 @@ def fur(points, normals, length, width, tint, rng, lean=(0, 0, 0), jitter=0.25, 
     return p
 
 
+def locks(points, normals, flow, length, r, tint, rng, lift=0.5, curl=0.35, jitter=0.1, wild=0.25, root=0.62, mat="hair"):
+    """Wool in locks: each thick at its root, lying the way of `flow`, and turned up a little at its end. Read from afar as one
+    soft mass, where single hairs glitter like tinsel. The light falls on them mostly as on the thing that they cover."""
+    pts, nn = np.asarray(points, float), np.asarray(normals, float)
+    n = len(pts)
+    flow = np.broadcast_to(np.asarray(flow, float), pts.shape) + rng.normal(size=(n, 3)) * wild
+    flow = flow - nn * (flow * nn).sum(1, keepdims=True)
+    flow /= np.maximum(np.linalg.norm(flow, axis=1, keepdims=True), 1e-9)
+    side = np.cross(nn, flow)
+    size = rng.uniform(0.72, 1.2, (n, 1))
+    L, R0 = length * size, np.broadcast_to(np.asarray(r, float).reshape(-1, 1), (n, 1)) * size
+    bend = rng.normal(size=(n, 1)) * curl
+    k = np.array([0.0, 0.3, 0.68])
+    thick = np.array([0.85, 1.0, 0.66])
+    spine = lambda t: pts + flow * L * t + nn * L * lift * np.sin(min(1, t) * math.pi * 0.62) * 0.75 + side * L * bend * t * t
+    a = np.arange(3) / 3 * TAU + math.pi / 2
+    v, nrm = [], []
+    for t, w in zip(k, thick):
+        c = spine(t)
+        for q in a:
+            o = side * math.cos(q) + nn * math.sin(q) * 0.72
+            v.append(c + o * R0 * w)
+            nrm.append(nn * 0.85 + o * 0.6)
+    v.append(spine(1.0))
+    nrm.append(nn * 0.8 + flow * 0.5)
+    v, nrm = np.stack(v, 1).reshape(-1, 3), np.stack(nrm, 1).reshape(-1, 3)
+    f, uv = [], []
+    for i in range(n):
+        o = i * 10
+        for j in range(2):
+            for q in range(3):
+                e = (q + 1) % 3
+                f.append([o + j * 3 + q, o + j * 3 + e, o + j * 3 + 3 + e, o + j * 3 + 3 + q])
+        for q in range(3):
+            f.append([o + 6 + q, o + 6 + (q + 1) % 3, o + 9])
+    # the right way out
+    x, y, z = v[f[0][0]], v[f[0][1]], v[f[0][2]]
+    if np.cross(y - x, z - x) @ (x - spine(0.0)[0]) < 0:
+        f = [q[::-1] for q in f]
+    p = C.Piece(v, f, [(0.2, 0.2)] * sum(len(q) for q in f), mat, tint)
+    shade = np.concatenate([np.full(3, root), np.full(3, 0.5 + root / 2), np.full(3, 1.0), [1.12]])
+    p.tint *= np.repeat(rng.uniform(1 - jitter, 1 + jitter * 0.5, (n, 1)), 10, 0) * np.tile(shade, n)[:, None]
+    p.n, p.ao = nrm, np.ones(len(v))
+    return p
+
+
+def roll(path, normals, r, tint, rng, count, length, lock=0.075, flow=None, closed=False, squash=0.8, lift=0.5, **kw):
+    """A roll of wool along a path. The locks lie away from its middle line on both sides, or the way of `flow`."""
+    pts, nn = np.asarray(path, float), np.asarray(normals, float)
+    rad = np.broadcast_to(np.asarray(r, float), len(pts))
+    out = [tube(pts, rad, "felt", 7, (8, 0.6), lin(tint) * 0.8, up=nn, flat=squash, closed=closed)]
+    m = len(pts) if closed else len(pts) - 1
+    k = (np.arange(count) + rng.uniform(0, 1, count)) / count * m
+    i = np.minimum(k.astype(int), m - 1)
+    f, j = (k - i)[:, None], (i + 1) % len(pts)
+    c, u = pts[i] * (1 - f) + pts[j] * f, nn[i] * (1 - f) + nn[j] * f
+    along = pts[j] - pts[i]
+    along /= np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-9)
+    across = np.cross(along, u)
+    a = rng.uniform(-1.35, 1.35, count)[:, None]
+    o = across * np.sin(a) + u * np.cos(a)
+    q = (rad[i] * (1 - f[:, 0]) + rad[j] * f[:, 0])[:, None]
+    way = across * np.sign(a) * 0.9 + along * 0.35 if flow is None else np.broadcast_to(np.asarray(flow, float), c.shape) + across * np.sin(a) * 0.5
+    out.append(locks(c + (across * np.sin(a) + u * np.cos(a) * squash) * q * 0.8, o, way, length, np.minimum(lock, q[:, 0] * 0.9), tint, rng, lift=lift, **kw))
+    return out
+
+
 def on_ball(n, rng):
     d = rng.normal(size=(n, 3))
     return d / np.linalg.norm(d, axis=1, keepdims=True)
 
 
-def pompom(c, r, tint, seed=1, count=150):
+def pompom(c, r, tint, seed=1, count=64):
     rng = np.random.default_rng(seed)
     d = on_ball(count, rng)
-    return [ball(tuple(c), r * 0.8, "felt", tint, 12), fur(np.array(c) + d * r * 0.7, d, r * 0.42, r * 0.3, tint, rng, jitter=0.2)]
+    return [ball(tuple(c), r * 0.8, "felt", tint, 12), locks(np.array(c) + d * r * 0.62, d, rng.normal(size=(count, 3)), r * 0.4, r * 0.27, tint, rng, lift=1.3, jitter=0.15, root=0.7)]
 
 
 def tassel(at, L, tint, seed=0, count=34):
@@ -275,7 +343,8 @@ MATERIALS.update({
     "petal": lambda: C.material("petal", rough=0.6, sheen=("#4a3a38", 0.4), double=True),
     "flesh": lambda: C.material("flesh", rough=0.3, double=True),
     "gilt": lambda: C.material("gilt", rough=0.2, metal=1.0),
-    "silver": lambda: C.material("silver", rough=0.4, metal=1.0),
+    "silver": lambda: C.material("silver", rough=0.5, metal=0.9),
+    "locket": lambda: locket_material(),
     "rouge": lambda: C.material("rouge", C.once("pic-rouge", lambda: C.picture("rouge", *(lambda c, a: (c, True, a))(*rouge_picture()))), rough=0.6, alpha="picture"),
     "drop": lambda: C.material("drop", rough=0.02, alpha=0.35, base=(0.8, 0.95, 0.9, 1)),
 })
@@ -465,6 +534,7 @@ def jade():
     return blend(c, "#2e6a4c", dark * 0.5 * (1 - skin)), normal_from(0.3 * b, 0.4), None
 
 
+COLLECTIONS = []
 NEW_SHELLS = {8: (braised, dict(rough=0.2, coat=0.5)), 9: (crackle, dict(rough=0.09)), 10: (cloisonne, dict(rough=0.2, coat=0.6)),
               11: (clay, dict(rough=0.55)), 12: (opera, dict(rough=0.4, coat=0.2)), 13: (jade, dict(rough=0.14, coat=0.6, sheen=("#3f7a58", 0.4)))}
 C.EYE_SIZE.update({12: 0.3})
@@ -484,6 +554,10 @@ def new_shell(i):
     return m
 
 
+import newyear
+COLLECTIONS.append(newyear)
+for _c in COLLECTIONS:
+    NEW_SHELLS.update(_c.SHELLS)
 for _i in NEW_SHELLS:
     MATERIALS[f"shell{_i}"] = (lambda k: lambda: C.once(f"shell{k}", lambda: new_shell(k)))(_i)
 
@@ -500,11 +574,7 @@ def tiger_hat():
     # a roll of white fur round the face
     l = (circle(64) + math.pi) % TAU - math.pi
     edge, n = on_egg(l, rim(l), 0.17)
-    out.append(tube(edge, 0.15, "felt", 7, (12, 0.6), "#f3ecdc", closed=True))
-    k = rng.integers(0, 64, 1700)
-    d = on_ball(1700, rng) + n[k] * 0.9
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    out.append(fur(edge[k] + d * 0.12 + rng.normal(size=(1700, 3)) * 0.04, d, 0.17, 0.07, "#f8f3e6", rng, jitter=0.1, wild=0.22))
+    out += roll(edge, n, 0.15, "#faf5e8", rng, 460, 0.28, 0.07, closed=True, lift=0.7)
 
     def sewn(points, r, tint, off=0.03, mat="yarn"):
         """A cord laid on the hat; points are (longitude, height)."""
@@ -535,11 +605,11 @@ def tiger_hat():
             out.append(ball((0, 0, 0), 1, mat, tint, 22, (2, 1)).move(e @ Matrix.Translation((0, y, 0.34)) @ Matrix.Diagonal((w, t, h, 1))))
         a = np.linspace(-0.3, math.pi + 0.3, 24)
         rim_ = np.stack([np.cos(a) * 0.5, 0 * a - 0.04, 0.34 + np.sin(a) * 0.72], -1)
-        i = rng.integers(0, 24, 260)
+        i = np.arange(120) % 24
         nn = np.stack([np.cos(a), 0 * a - 0.25, np.sin(a)], -1)[i]
-        out.append(fur(rim_[i] + rng.normal(size=(260, 3)) * 0.03, nn / np.linalg.norm(nn, axis=1, keepdims=True), 0.17, 0.07, "#f8f3e6", rng, jitter=0.1).move(e))
+        out += [q.move(e) for q in (tube(rim_, 0.085, "felt", 6, (5, 0.5), "#eee6d4"), locks(rim_[i] + rng.normal(size=(120, 3)) * 0.03, np.array([[0.0, -1, 0]] * 120), nn, 0.24, 0.05, "#faf5e8", rng, lift=0.3))]
         # red tassels where it would be tied
-        p, _ = on_egg(s * 1.16, 3.72, 0.36)
+        p, _ = on_egg(s * 1.3, 3.72, 0.56)
         out += pompom(p, 0.22, "#d23a25", 5)
         out += tassel(p - [0, 0, 0.14], 0.62, "#c8321f", 6)
     out.append(ball((0, 0, 0), 1, "felt", "#c8321f", 14, (0.5, 0.5)).move(top(0, 4.66, 0.04) @ Matrix.Diagonal((0.15, 0.1, 0.1, 1))))
@@ -645,7 +715,7 @@ def fur_hat():
     body, p = cap(rim, quilt, "cotton", (10, 3.4), "#2f4a5f", n=96)
     out = [body]
 
-    def furry(centre, outward, up, w, h, thick, count, tint="#8a5f3b"):
+    def furry(centre, outward, up, w, h, thick, count, tint="#a9744a"):
         """A flap: a padded board with fur on its outside."""
         centre, o, u = np.array(centre), np.array(outward, float), np.array(up, float)
         o /= np.linalg.norm(o)
@@ -666,21 +736,17 @@ def fur_hat():
         nn = np.stack([x * e * 1.4, 1 - 0.5 * e, z * e * 1.4], -1)
         nn /= np.linalg.norm(nn, axis=1, keepdims=True)
         mm = np.array(m)
-        out.append(fur(pts @ mm[:3, :3].T + mm[:3, 3], nn @ mm[:3, :3].T, 0.24, 0.075, tint, rng, lean=-0.35 * u + np.array([0, 0, -0.1]), jitter=0.3))
+        out.append(locks(pts @ mm[:3, :3].T + mm[:3, 3], nn @ mm[:3, :3].T, -u + np.array([0, 0, -0.2]), 0.32, 0.075, tint, rng, lift=0.45, jitter=0.22))
 
     # fur all round the edge
     l = (circle(72) + math.pi) % TAU - math.pi
     edge, en = on_egg(l, rim(l) + 0.1, 0.24)
-    out.append(tube(edge, 0.2, "felt", 8, (12, 1), "#7d5433", closed=True, up=en, flat=0.8))
-    k = rng.integers(0, 72, 1500)
-    d = on_ball(1500, rng) + en[k] * 0.9
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    out.append(fur(edge[k] + d * 0.15, d, 0.26, 0.075, "#8a5f3b", rng, lean=(0, 0, -0.25), jitter=0.3))
+    out += roll(edge, en, 0.2, "#a9744a", rng, 440, 0.34, 0.078, flow=(0, 0, -1), closed=True, jitter=0.22)
     q, qn = on_egg(0.0, 4.78, 0.42)
-    furry(q, qn + [0, -0.1, -0.1], (0, 0, 1), 0.92, 0.42, 0.16, 900)
+    furry(q, qn + [0, -0.1, -0.1], (0, 0, 1), 0.92, 0.42, 0.16, 300)
     for s in (-1, 1):
         q, qn = on_egg(s * math.pi / 2, 5.0, 0.44)
-        furry(q, qn, (0, 0, 1), 0.72, 0.72, 0.15, 900)
+        furry(q, qn, (0, 0, 1), 0.72, 0.72, 0.15, 320)
     # the cords meet in a bow
     top = p[-1].mean(0)
     for s in (-1, 1):
@@ -733,14 +799,14 @@ def steamer_hat():
     out.append(grid(bun[::-1], "flesh", tint="#f6efe0", cap1=True).move(Matrix.Translation((0.3, -0.85, 0.5)) @ Matrix.Rotation(0.75, 4, "X") @ Matrix.Scale(1.5, 4)))
     knot = [ball((0.3 + 0.07 * math.cos(t), -1.02 - 0.2 + 0.07 * math.sin(t), 1.1), 0.075, "flesh", "#f3ead8", 8) for t in (0, 2.1, 4.2)]
     out += knot
-    out.append(lathe([(1.0, -0.02), (R - 0.05, -0.02), (R - 0.05, 0.05), (1.0, 0.05)], "bamboo", 48, (4, 0.4), "#d9bb80"))
+    out.append(lathe([(1.42, -0.02), (R - 0.05, -0.02), (R - 0.05, 0.05), (1.42, 0.05)], "bamboo", 48, (4, 0.4), "#d9bb80"))
     a = circle(60)
-    roll = np.stack([np.sin(a) * 1.22, -np.cos(a) * 1.22, -0.17 + 0.02 * np.sin(a * 5)], -1)
+    roll = np.stack([np.sin(a) * 1.52, -np.cos(a) * 1.52, -0.19 + 0.02 * np.sin(a * 5)], -1)
     out.append(tube(roll, 0.25 + 0.02 * np.sin(a * 7), "cotton", 10, (9, 1.6), "#e9e4d6", closed=True))
     out.append(tube(roll * [1.01, 1.01, 1], 0.262 + 0.02 * np.sin(a * 7), "cotton", 10, (9, 1.6), "#e9e4d6", closed=True))
     for w in (0.9, 1.15):
         out.append(tube(roll[int(w * 9.5):int(w * 9.5) + 2] * [1.02, 1.02, 1], 0.272, "cotton", 10, (0.2, 1), "#3a6ea5"))
-    m = Matrix.Translation((0.0, 0.12, 5.22)) @ Matrix.Rotation(math.radians(-5), 4, "X") @ Matrix.Rotation(math.radians(-4), 4, "Y")
+    m = Matrix.Translation((0.0, 0.12, 4.94)) @ Matrix.Rotation(math.radians(-5), 4, "X") @ Matrix.Rotation(math.radians(-4), 4, "Y")
     return [p.move(m) for p in out]
 
 
@@ -770,14 +836,14 @@ def chick():
     """It thinks that this is its mother."""
     rng = np.random.default_rng(13)
     out = []
-    yellow, top = "#ffd04a", 2 * S - 0.1
-    for c, r, squash, count in (((0, 0.12, top + 0.62), 1.0, 0.8, 2100), ((0, -0.2, top + 1.62), 0.7, 0.95, 1500)):
+    yellow, top = "#ffd452", 2 * S - 0.3
+    for c, r, squash, count in (((0, 0.12, top + 0.62), 1.0, 0.8, 430), ((0, -0.2, top + 1.62), 0.7, 0.95, 290)):
         c = np.array(c)
         out.append(ball(tuple(c), r * 0.95, "felt", "#f5bd35", 20, (3, 2), squash))
         d = on_ball(count, rng)
         q = c + d * [r * 0.9, r * 0.9, r * 0.9 * squash]
         keep = q[:, 2] > top - 0.15 - 0.16 * (q[:, 0] ** 2 + q[:, 1] ** 2)
-        out.append(fur(q[keep], d[keep], 0.2, 0.085, yellow, rng, lean=(0, 0.1, -0.25), jitter=0.12, wild=0.25))
+        out.append(locks(q[keep], d[keep], (0, 0.5, -1), 0.27, 0.105, yellow, rng, lift=0.55, jitter=0.1, root=0.75))
     h = np.array([0, -0.2, top + 1.62])
     for s in (-1, 1):
         d = np.array([s * 0.5, -0.82, 0.12])
@@ -787,10 +853,10 @@ def chick():
         d /= np.linalg.norm(d)
         w = Matrix.Translation((s * 0.94, 0.2, top + 0.7)) @ Matrix.Rotation(s * math.radians(-24), 4, "Y") @ Matrix.Rotation(math.radians(28), 4, "X")
         out.append(ball((0, 0, 0), 1, "felt", "#e5a824", 14, (1, 1)).move(w @ Matrix.Diagonal((0.14, 0.5, 0.34, 1))))
-        e = on_ball(260, rng)
-        e = e[e[:, 0] * s > 0]
+        e = on_ball(150, rng)
+        e = e[e[:, 0] * s > -0.1]
         mw = np.array(w)
-        out.append(fur((e * [0.14, 0.5, 0.34]) @ mw[:3, :3].T + mw[:3, 3], (e * [1, 0.3, 0.4]) @ mw[:3, :3].T, 0.2, 0.06, "#efb62f", rng, lean=(0, 0.6, -0.3), jitter=0.12))
+        out.append(locks((e * [0.14, 0.5, 0.34]) @ mw[:3, :3].T + mw[:3, 3], (e * [1, 0.3, 0.4]) @ mw[:3, :3].T, (0, 1, -0.5), 0.26, 0.07, "#f4bb38", rng, lift=0.3))
     for up, t in ((1, "#e8872a"), (-1, "#d06f1d")):
         beak = [np.stack([np.sin(a_) * 0.16 * k, np.full(10, -0.2 * (1 - k)), np.cos(a_) * 0.08 * k], -1) for k in (1, 0.6, 0.06) for a_ in [circle(10)]]
         out.append(grid(beak, "flesh", tint=t, cap1=True).move(Matrix.Translation(h + [0, -0.72, 0.0 + up * 0.045]) @ Matrix.Scale(1.25, 4) @ Matrix.Rotation(up * 0.16, 4, "X")))
@@ -800,12 +866,12 @@ def chick():
     # a little straw under it, which lies on the shell
     top_z = np.linspace(2 * S, 1.4 * S, 60)
     top_r = egg_r(top_z)
-    for _ in range(84):
-        a0, span = rng.uniform(0, TAU), rng.uniform(0.5, 1.2)
+    for _ in range(96):
+        a0, span = rng.uniform(0, TAU), rng.uniform(0.7, 1.5)
         s = np.linspace(0, 1, 6)
-        a, r = a0 + span * s, rng.uniform(0.8, 1.3)
-        z = np.interp(r, top_r, top_z) + rng.uniform(0.0, 0.13) + rng.uniform(-0.03, 0.05) * s
-        out.append(tube(np.stack([np.sin(a) * r, -np.cos(a) * r, z], -1), rng.uniform(0.025, 0.045), "yarn", 4, (2, 1), lin(rng.choice(["#9a7a4c", "#c4a468", "#b08b50"]))))
+        a, r = a0 + span * s, rng.uniform(0.78, 1.14)
+        z = np.interp(r, top_r, top_z) + rng.uniform(0.02, 0.34) + rng.uniform(-0.03, 0.06) * s
+        out.append(tube(np.stack([np.sin(a) * r, -np.cos(a) * r, z], -1), rng.uniform(0.035, 0.06), "yarn", 4, (2, 1), lin(rng.choice(["#9a7a4c", "#c4a468", "#b08b50"]))))
     return out
 
 
@@ -815,7 +881,7 @@ R_ = lambda z: float(egg_r(z))
 
 
 def steamer_base():
-    out, r = [], 2.62
+    out, r = [], 2.44
     out.append(hoop(r, 0.0, 0.84, 0.14, "#f0dfb8", (8, 0.5)))
     for z0, z1 in ((-0.0, 0.2), (0.66, 0.88)):
         out.append(hoop(r + 0.085, z0, z1, 0.09, "#cfa25c", (8, 0.17)))
@@ -827,7 +893,7 @@ def steamer_base():
     n, a = 110, circle(110)
     rows, tints = [], []
     for k in np.linspace(0, 1, 9):
-        q = 1.12 + (1.4 + 0.1 * np.sin(a * 3)) * k
+        q = 1.12 + (1.24 + 0.08 * np.sin(a * 3)) * k
         z = 0.4 + 0.3 * k ** 1.5 + (0.1 * np.sin(a * 11) + 0.08 * np.sin(a * 17 + 1) + 0.05 * np.sin(a * 29)) * k ** 2
         rows.append(np.stack([np.sin(a) * q, -np.cos(a) * q, z], -1))
         vein = np.abs(np.sin(a * 8)) < 0.16
@@ -873,7 +939,7 @@ def ingot(tint="#f2c14e"):
     a = circle(n)
     c, s = np.sin(a), -np.cos(a)
     ends = np.abs(c) ** 2.6
-    rim = lambda x, y, z0, up: np.stack([c * (x + 0.35 * ends), np.sign(s) * np.abs(s) ** 0.9 * y, z0 + up * ends], -1)
+    rim = lambda x, y, z0, up: np.stack([c * (x * 0.97 + 0.2 * ends), np.sign(s) * np.abs(s) ** 0.9 * y, z0 + up * ends], -1)
     rows = [rim(1.9, 1.5, 0.0, 0.0), rim(2.25, 1.78, 0.02, 0.05), rim(2.5, 2.0, 0.18, 0.28), rim(2.68, 2.2, 0.42, 0.66), rim(2.74, 2.28, 0.66, 1.0), rim(2.72, 2.26, 0.78, 1.16), rim(2.62, 2.18, 0.82, 1.18),
             rim(2.5, 2.06, 0.78, 1.08), rim(2.24, 1.9, 0.72, 0.7), rim(1.85, 1.72, 0.66, 0.2), rim(1.5, 1.5, 0.58, 0.0), rim(1.15, 1.15, 0.38, 0)]
     fine = []
@@ -887,7 +953,7 @@ def ingot(tint="#f2c14e"):
 
 def lotus_base():
     out = [lathe([(1.5, 0.0), (2.0, 0.0), (2.06, 0.08), (2.0, 0.3), (1.85, 0.54), (1.6, 0.68), (1.3, 0.5)], "glaze", 48, tint="#6f9f5a")]
-    for ring, (r, count, tilt, L, W, z) in enumerate(((2.12, 12, 62, 1.34, 0.68, 0.2), (2.16, 12, 34, 1.16, 0.62, 0.3))):
+    for ring, (r, count, tilt, L, W, z) in enumerate(((2.0, 12, 44, 1.02, 0.6, 0.12), (2.02, 12, 20, 0.84, 0.56, 0.26))):
         for i in range(count):
             p = petal(L, W, 0.26, 0.34, "#fbf0ea" if ring else "#fdf3ee", "#dd5f86" if not ring else "#e986a0", "glaze", 9, 11, vein=0.05)
             t = (i + 0.5 * ring) * TAU / count
@@ -940,11 +1006,11 @@ def cushion():
     rows, uvs = [], []
     for k in np.linspace(0, 1, 26):
         t = -math.pi / 2 + k * math.pi
-        r = 2.62 * math.cos(t) ** 0.42 if abs(t) < math.pi / 2 - 1e-6 else 0.02
+        r = 2.44 * math.cos(t) ** 0.42 if abs(t) < math.pi / 2 - 1e-6 else 0.02
         z = 0.44 + 0.42 * math.sin(t) * (1 - 0.0)
         dent = 0.3 * math.exp(-(r / 1.9) ** 6) if t > 0 else 0
         q = r * (1 + 0.06 * corner)
-        rows.append(np.stack([x * q, y * q, z - dent - 0.16 * corner * (r / 2.62) ** 3 * math.sin(t)], -1))
+        rows.append(np.stack([x * q, y * q, z - dent - 0.16 * corner * (r / 2.44) ** 3 * math.sin(t)], -1))
         uvs.append([(x[i % n] * r * 0.28, y[i % n] * r * 0.28) for i in range(n + 1)])
     spin = Matrix.Rotation(math.radians(45), 4, "Z")
     out = [grid(rows, "brocade", uvs=uvs)]
@@ -953,7 +1019,7 @@ def cushion():
     out.append(tube(edge * [1.01, 1.01, 1], 0.075, "yarn", 7, (34, 1), "#e0a93c", closed=True))
     for i in range(4):
         t = math.pi / 4 + i * math.pi / 2
-        p = np.array([math.sin(t) * 3.34, -math.cos(t) * 3.34, 0.42])
+        p = np.array([math.sin(t) * 3.1, -math.cos(t) * 3.1, 0.42])
         out.append(ball(tuple(p), 0.15, "yarn", "#e0a93c", 10, (2, 1)))
         out += [q.move(Matrix.Translation(p) @ Matrix.Rotation(t, 4, "Z") @ Matrix.Rotation(math.radians(-58), 4, "X")) for q in tassel((0, 0, 0), 0.5, "#e0a93c", i, 30)]
     return out
@@ -986,7 +1052,7 @@ def rice_bowl():
 
 def coin(tint="#b98a45"):
     """Round as the sky, with a hole square as the earth. Lies in the plane z = 0."""
-    n = 40
+    n = 24
     a = circle(n) + math.pi / 4
     c, s = np.cos(a), np.sin(a)
     sq = np.stack([c, s], -1) / np.maximum(np.abs(c), np.abs(s))[:, None]
@@ -997,8 +1063,9 @@ def coin(tint="#b98a45"):
     out = [grid(rows, "coin", tint=tint)]
     for k in range(4):  # four signs that nobody can read any more
         m = Matrix.Rotation(k * math.pi / 2, 4, "Z") @ Matrix.Translation((0, 0.41, h * 0.6))
-        for dx, dy, w, l in ((0, 0.05, 0.15, 0.03), (0, -0.04, 0.12, 0.03), (-0.03, 0.0, 0.03, 0.15)):
-            out.append(ball((0, 0, 0), 1, "coin", "#d9ab62", 6).move(m @ Matrix.Translation((dx, dy, 0)) @ Matrix.Diagonal((w / 2, l / 2, 0.022, 1))))
+        for dx, dy, w, l in ((0, 0.03, 0.17, 0.045), (-0.02, 0.0, 0.045, 0.17)):
+            x, y = w / 2, l / 2
+            out.append(grid([[(dx + a * x * q, dy + b * y * q, h_) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for q, h_ in ((1, -0.02), (0.8, 0.02))], "coin", tint="#d9ab62", cap1=True).move(m))
     return out
 
 
@@ -1009,15 +1076,15 @@ def coins():
     for i in range(count):
         t = i * TAU / count
         shade_ = lin(rng.choice(["#b98a45", "#a67a3c", "#8f7a4a", "#c2964f"]))
-        m = Matrix.Rotation(t, 4, "Z") @ Matrix.Translation((0, -2.3, 0.72)) @ Matrix.Rotation(math.radians(90 + 0), 4, "X") @ Matrix.Rotation(math.radians(64), 4, "Y") @ Matrix.Rotation(rng.uniform(0, 1.5), 4, "Z") @ Matrix.Scale(0.98, 4)
+        m = Matrix.Rotation(t, 4, "Z") @ Matrix.Translation((0, -2.12, 0.7)) @ Matrix.Rotation(math.radians(90 + 0), 4, "X") @ Matrix.Rotation(math.radians(64), 4, "Y") @ Matrix.Rotation(rng.uniform(0, 1.5), 4, "Z") @ Matrix.Scale(0.98, 4)
         for p in coin():
             p.tint = np.broadcast_to(shade_ * (1.25 if len(p.v) < 60 else 1), p.v.shape).copy()
             out.append(p.move(m))
     a = circle(60)
-    out.append(tube(np.stack([np.sin(a) * 2.3, -np.cos(a) * 2.3, 0.72 + 0.02 * np.sin(a * 15)], -1), 0.07, "yarn", 6, (30, 1), "#b3201a", closed=True))
-    out.append(lathe([(2.0, 0.0), (2.0, 0.2), (1.9, 0.42), (1.6, 0.6), (1.3, 0.48)], "wood", 48, (4, 0.4), "#7a4a2c"))
+    out.append(tube(np.stack([np.sin(a) * 2.12, -np.cos(a) * 2.12, 0.7 + 0.02 * np.sin(a * 15)], -1), 0.07, "yarn", 6, (30, 1), "#b3201a", closed=True))
+    out.append(lathe([(1.9, 0.0), (1.9, 0.2), (1.82, 0.42), (1.6, 0.6), (1.3, 0.48)], "wood", 48, (4, 0.4), "#7a4a2c"))
     # its ends, in a knot before the egg
-    p = np.array([math.sin(-0.62) * 2.95, -math.cos(-0.62) * 2.95, 0.6])
+    p = np.array([math.sin(-0.75) * 2.72, -math.cos(-0.75) * 2.72, 0.6])
     out.append(ball(tuple(p), 0.16, "yarn", "#b3201a", 10, (2, 1)))
     for s in (-1, 1):
         k = np.linspace(0.25, TAU - 0.25, 14)
@@ -1104,20 +1171,51 @@ def necklace(z0, off, drop=0.34):
     return on_egg(l, z, off)
 
 
+def lock_edge(a):
+    """How far the edge of the lock is from its middle, in each direction: a cloud of five lobes, flat below."""
+    return 1 + 0.085 * np.abs(np.cos(a * 2.5)) ** 0.8 - 0.05 * np.exp(-((np.abs((a + math.pi) % TAU - math.pi) - math.pi) / 0.5) ** 2)
+
+
+def locket():
+    """The face of the silver lock: a long life in four signs, flowers beside them, a ground of fine rings; dark where it is cut."""
+    w, h = 1300, 975
+    o = [f'<rect width="{w}" height="{h}" fill="#fff"/>']
+    for y in range(20, h, 34):
+        for x in range(20 + (y // 34 % 2) * 17, w, 34):
+            o.append(f'<circle cx="{x}" cy="{y}" r="9" fill="none" stroke="#9a9a9a" stroke-width="4"/>')
+    o.append('<rect x="395" y="205" width="510" height="565" rx="70" fill="#fff" stroke="#3a3a3a" stroke-width="15"/>')
+    for x, y, sign in ((650, 445, "长命"), (650, 695, "百岁")):
+        o.append(f'<text x="{x}" y="{y}" text-anchor="middle" font-family="Noto Serif SC" font-weight="900" font-size="225" fill="#111">{sign}</text>')
+    for x in (255, 1045):
+        for i in range(8):
+            o.append(f'<path transform="translate({x} 490) rotate({i * 45})" d="M0 -26C52 -60 44 -128 0 -150C-44 -128 -52 -60 0 -26Z" fill="#fff" stroke="#222" stroke-width="13"/>')
+        o.append(f'<circle cx="{x}" cy="490" r="25" fill="#fff" stroke="#222" stroke-width="12"/>')
+    o.append('<path d="M430 150Q650 60 870 150M470 840Q650 905 830 840" fill="none" stroke="#333" stroke-width="15" stroke-linecap="round"/>')
+    return C.grab(bpy.data.images.load(E.rasterise("locket", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">{"".join(o)}</svg>', 1024)))[..., 0].astype(float)
+
+
+def locket_material():
+    def make():
+        cut = locket()
+        return C.picture("locket", C.blend("#57534d", "#dfdbd1", cut)), C.picture("locket-n", C.normal_from(cut, 2.2), colour=False)
+    c, n = C.once("pic-locket", make)
+    return C.material("locket", c, n, rough=0.52, metal=0.85)
+
+
 def lucky_lock():
     """A silver lock for a long life, on a ring, with three bells."""
     out = []
     p, n = necklace(2.12, 0.13, 0.1)
-    out.append(tube(p, 0.075, "silver", 8, tint="#dfe0e2", closed=True))
-    m = spot(0, 1.55, 0.3) @ Matrix.Scale(1.4, 4)
-    a = circle(40)
+    out.append(tube(p, 0.075, "silver", 8, tint="#dcd8cf", closed=True))
+    m = spot(0, 1.56, 0.2) @ Matrix.Diagonal((1.42, 1.3, 1.5, 1))
+    a = circle(64)
+    # the shape of a cloud; its face is engraved, which is a picture
     c, s = np.sin(a), np.cos(a)
-    # the shape of a cloud
-    r = 1 + 0.1 * np.cos(a * 3) + 0.06 * np.cos(a * 6)
-    outline = lambda k, y: np.stack([c * 0.52 * r * k, np.full(40, y), s * 0.36 * r * k], -1)
-    out.append(grid([outline(0.9, -0.07), outline(1, 0), outline(0.94, 0.07), outline(0.84, 0.05), outline(0.78, 0.05), outline(0.3, 0.05), outline(0.03, 0.05)], "silver", tint="#e6e7ea", cap1=True).move(m))
-    for x, z, w, h in ((0, 0.1, 0.3, 0.035), (0, 0.0, 0.3, 0.035), (0, -0.1, 0.3, 0.035), (0, 0.0, 0.035, 0.26), (-0.15, 0.03, 0.035, 0.15), (0.15, -0.03, 0.035, 0.15)):  # long life, more or less
-        out.append(ball((0, 0, 0), 1, "silver", "#a9abb2", 8).move(m @ Matrix.Translation((x, 0.085, z)) @ Matrix.Diagonal((w / 2, 0.03, h / 2, 1))))
+    q = lock_edge(a)
+    outline = lambda k, y: np.stack([c * 0.54 * q * k, np.full(64, y), s * 0.37 * q * k], -1)
+    out.append(grid([outline(0.9, -0.07), outline(1, -0.02), outline(1, 0.03), outline(0.95, 0.07), outline(0.9, 0.07), outline(0.87, 0.045)], "silver", tint="#dcd8cf").move(m))
+    face = [outline(k, 0.045 + 0.03 * (1 - k * k)) for k in (0.88, 0.6, 0.3, 0.02)]
+    out.append(grid(face, "locket", uvs=[[(0.5 - p[i % 64][0] / 1.3, 0.5 + p[i % 64][2] / 0.975) for i in range(65)] for p in face], cap1=False).move(m))
     for x in (-0.26, 0, 0.26):
         top = np.array(m @ Vector((x, 0.0, -0.3)))
         out.append(tube([top, top - [0, -0.0, 0.14]], 0.022, "silver", 5, tint="#dfe0e2"))
@@ -1152,7 +1250,7 @@ def bell():
 
 def beads():
     """Dark wood, polished by counting; one of jade."""
-    p, n = necklace(2.12, 0.2, 0.3)
+    p, n = necklace(2.12, 0.15, 0.3)
     length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([p, p[:1]]), axis=0), axis=1))])
     count = 34
     out = []
@@ -1160,7 +1258,7 @@ def beads():
         d = i / count * length[-1]
         q = np.array([np.interp(d, length, np.append(p[:, c], p[0, c])) for c in range(3)])
         front = i == 0
-        out.append(ball(tuple(q), 0.27 if front else 0.185, "glaze" if front else "wood", "#3f9a70" if front else "#8a4a30", 14, (0.6, 0.3)))
+        out.append(ball(tuple(q), 0.22 if front else 0.175, "glaze" if front else "wood", "#3f9a70" if front else "#8a4a30", 14, (0.6, 0.3)))
     lo, _ = on_egg(0, 1.55, 0.24)
     return out + tassel(lo + [0, -0.08, 0.1], 0.5, "#b3201a", 8, 30)
 
@@ -1169,14 +1267,14 @@ def bow_tie():
     """For the spring gala of the village."""
     p, n = necklace(2.0, 0.07, 0.1)
     out = [tube(p, 0.13, "cotton", 7, (12, 0.5), "#1f1b22", closed=True, up=n, flat=0.35)]
-    m = spot(0, 1.86, 0.24)
+    m = spot(0, 1.86, 0.15)
     for s in (-1, 1):
         rows, uvs = [], []
         for k in np.linspace(0, 1, 11):
             a = circle(24)
             h = 0.12 + 0.4 * k ** 0.8
             fold = 1 + 0.16 * np.cos(a * 4) * (1 - k)
-            t = 0.13 + 0.1 * math.sin(k * math.pi) - 0.05 * k
+            t = 0.1 + 0.07 * math.sin(k * math.pi) - 0.03 * k
             rows.append(np.stack([np.full(24, s * (0.08 + 0.9 * k)) + 0.07 * s * np.cos(a) ** 2 * k, np.sin(a) * t * fold - 0.14 * k * k, np.cos(a) * h * fold], -1))
         out.append(grid(rows, "brocade", (0.7, 0.45), flip=s < 0, cap1=True).move(m))
     out.append(ball((0, 0, 0), 1, "brocade", "#d8c8c8", 14, (0.4, 0.3)).move(m @ Matrix.Translation((0, 0.06, 0)) @ Matrix.Diagonal((0.17, 0.15, 0.2, 1))))
@@ -1184,10 +1282,10 @@ def bow_tie():
 
 
 def ear_flower():
-    m = spot(1.0, 3.95, 0.34, 0.3)
+    m = spot(1.2, 3.3, 0.42, 0.3)
     out = [p.move(m) for p in peony(0.78, "#f7c9c4", "#c9304a", 7, ((0.2, 5, 0.55), (0.5, 6, 0.75), (1.0, 8, 1.0)))]
     for a in (1.9, 2.6, -2.3):
-        out.append(leaf(0.85, 0.27, bend=0.12).move(spot(1.0, 3.95, 0.2) @ Matrix.Rotation(a, 4, "Y") @ Matrix.Translation((0, 0, 0.25))))
+        out.append(leaf(0.85, 0.27, bend=0.12).move(spot(1.2, 3.3, 0.26) @ Matrix.Rotation(a, 4, "Y") @ Matrix.Translation((0, 0, 0.25))))
     return out
 
 
@@ -1199,7 +1297,7 @@ def brush():
     hair = grid([c(0.11, 0.78), c(0.15, 0.95), c(0.13, 1.15), c(0.07, 1.35), c(0.008, 1.52)], "yarn", (1, 1), "#efe6d2", cap1=True)
     hair.tint[24:] = lin("#1a1719")
     loop = tube(np.stack([-1.33 + 0.1 * np.cos(circle(12)), 0 * circle(12), 0.1 * np.sin(circle(12))], -1), 0.022, "yarn", 5, (3, 1), "#b3201a", closed=True)
-    return C.by_ear([shaft, ring, hair, loop])
+    return C.by_ear([shaft, ring, hair, loop], size=1.4)
 
 
 def onion():
@@ -1220,7 +1318,7 @@ def onion():
         d = np.array([-1, rng.normal() * 0.6, rng.normal() * 0.6])
         t = np.linspace(0, 1, 5)[:, None]
         out.append(tube(np.array([-1.02, 0, 0]) + d * t * 0.34 + rng.normal(size=3) * 0.05 * t ** 2, 0.014, "leaf", 4, tint="#e5dcc0"))
-    return C.by_ear(out, tilt=-28)
+    return C.by_ear(out, tilt=-28, size=1.12)
 
 
 # ---------------------------------------------------------------- the list
@@ -1239,7 +1337,9 @@ PARTS = {
     "n1": lambda: C.scarf("#d08a22", "#f2e6c8"), "n2": lucky_lock, "n3": bell, "n4": beads, "n5": bow_tie, "n6": lambda: C.scarf("#a8281f", "#efe3ca"),
     "e1": C.pencil, "e2": ear_flower, "e3": brush, "e4": onion,
 }
-SHELLS = [f"s{i}" for i in range(14)]
+for _c in COLLECTIONS:
+    PARTS.update(_c.PARTS)
+SHELLS = [f"s{i}" for i in range(8 + len(NEW_SHELLS))]
 # the eight players, as in src/looks.ts
 SETS = ["s0h1b1g1f1", "s1h2b2", "s2h3b3n1", "s3h4b4", "s4h5b5e1", "s5h6b6", "s6h7b7f2", "s7h8b8"]
 
@@ -1264,13 +1364,19 @@ def built(called, name, pieces, pivot=None, sharp=None):
 
 
 def make(key):
-    """The objects of a part, by their names."""
+    """The objects of a part, by their names. What swings comes with the point that it hangs from."""
     out = {}
     for name, pieces in pieces_of(key).items():
         pivot = None
+        if name.startswith("swing"):
+            pieces, at = pieces
+            pivot = Matrix.Translation(Vector(at))
+            hangs = [round(float(v), 4) for v in (at[0], at[2], -at[1])]  # as in the file, where y is up
         if name.startswith("brow"):
             pivot = Matrix.Translation(on_egg((-1 if name[-1] == "L" else 1) * EYE[0], EYE[1] + 0.6, 0.05)[0])
         out[name] = built(f"{key}_{name}", name, pieces, pivot, 40 if key in ("e1", "b16") else None)
+        if name.startswith("swing"):
+            out[name]["at"] = hangs
     return out
 
 
@@ -1283,7 +1389,7 @@ def shell(i, name=None):
     return {"shell": ob, **eyes}
 
 
-C.IVORY.update({12})
+C.IVORY.update({12}, *(c.IVORY for c in COLLECTIONS))
 
 
 # ---------------------------------------------------------------- a look at it
@@ -1313,7 +1419,7 @@ def sheet(what, opt):
     scene, sun, cam = studio(int(opt.get("--samples", 48)))
     cols = int(opt.get("--cols", min(4, len(looks))))
     rows = -(-len(looks) // cols)
-    wide, high = 8.4, 9.2
+    wide, high = 8.4, float(opt.get("--high", 9.2))
     tilt = math.radians(float(opt.get("--pitch", 14)))
     for k, look in enumerate(looks):
         root = bpy.data.objects.new(look, None)
@@ -1337,7 +1443,7 @@ def sheet(what, opt):
             if not m.out.inputs["Surface"].links:
                 m.shell(Base_Color=m.ramp(m.noise(0.5, 6, 0.7, 2), [(0.3, "#6b4a32"), (0.7, "#8a6345")]), Roughness=0.5)
             t.data.materials.append(m.m)
-    mid = Vector((0, 0, 3.5))
+    mid = Vector((0, 0, float(opt.get("--mid", 3.5))))
     cam.data.type = "ORTHO"
     cam.data.sensor_fit = "HORIZONTAL"
     cam.data.ortho_scale = cols * wide
@@ -1440,6 +1546,8 @@ def cloth(name, m):
 
 
 THIN = {"h14": 0.5, "h15": 0.72, "h16": 0.5, "h13": 0.55, "h9": 0.35, "b12": 0.6, "b15": 0.75, "b16": 0.4, "n2": 0.6, "n5": 0.75, "e1": 0.5, "e2": 0.72, "e3": 0.5, "f4": 0.6, "h11": 0.4}
+for _c in COLLECTIONS:
+    THIN.update(_c.THIN)
 
 
 def models(keys):

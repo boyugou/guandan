@@ -170,8 +170,8 @@ export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; 
   const playing = look.phase <= Phase.Play;
   const active = playing && look.current === seat;
   const left = look.left[seat];
-  // at a table of six: nobody is there, and the host lets the match go on without them
-  const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
+  // where the host has an older version, nobody may be there
+  const alone = who.kind === 'empty';
   const tag = alone && who.auto ? t('托管') : who.kind === 'person' ? tagOf(who) : null;
   const said = playing && look.last ? null : bubbleAt(scene, seat);
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);

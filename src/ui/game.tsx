@@ -4,7 +4,6 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type People, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
-import { hints as cheapest } from './arrange';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
@@ -138,10 +137,7 @@ export function resultOf(scene: Scene, look: Look) {
   const won = (r.over ? look.winner : r.team) === us;
   // whoever only looks on has nothing to be ready for
   const ready = !!scene.watch || scene.ready.includes(scene.me ?? look.me);
-  // six wait for everybody, also for whoever is not there
-  const all = scene.seats.length > 4;
-  const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
-    .map((s) => (s.kind === 'empty' ? t('空座位') : s.kind === 'person' && !s.here ? `${s.name} (${t('掉线了')})` : s.name));
+  const waiting = scene.seats.filter((s, i) => s.kind === 'person' && !s.auto && s.here && !scene.ready.includes(i as Seat)).map((s) => s.name);
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const mine = tookPart(scene);
@@ -252,8 +248,6 @@ export function useTurn(scene: Scene) {
   const hint = () => {
     if (!acting || !scene.settings.hint) return;
     if (hints.current?.turn === scene.turn) return showHint();
-    // who would think of something better plays with four only
-    if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
     if (waiting.current) return;
     waiting.current = true;
     link.ask({ do: 'hint' });
@@ -367,8 +361,7 @@ export function Table({ scene }: { scene: Scene }) {
           {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
-              {/* robots play with four only */}
-              {scene.me !== null && seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              {scene.me !== null && <IconButton name="robot" label={t('托管')} class={`icon-button auto-button ${auto ? 'on' : ''}`} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}

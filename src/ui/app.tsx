@@ -20,7 +20,7 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Elsewhere, Offered, OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
-import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, get, goOn, instead, leave, left, permission, prefer, prefs, put, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -54,7 +54,7 @@ function Line() {
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
-    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
+    const words = alone ? t('本机网络已断开，好友的牌暂由机器人代打') : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
   if (state === 'full' && s.link.scene.value?.watch) {
@@ -213,6 +213,8 @@ export function App() {
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = anew;
+        made.kept = get('pace');
+        made.onfound = (found) => put('pace', found);
         made.still = calm.peek();
         if (live.peek() === null) return void (live.value = made);
         waiting = made;

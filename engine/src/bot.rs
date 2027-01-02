@@ -29,7 +29,7 @@ fn cost(m: &Move, info: &Info, level: u8) -> i32 {
     c
 }
 
-pub fn rule_choose(g: &Game, moves: &[Move]) -> usize {
+pub fn rule_choose<const N: usize>(g: &Table<N>, moves: &[Move]) -> usize {
     if moves.len() <= 1 {
         return 0;
     }

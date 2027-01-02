@@ -18,7 +18,7 @@ import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
 import { anew, chosen, SETTINGS } from '../table/settings';
-import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
+import { cleanName, NAMES, PACE, Table, type Ended, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
@@ -73,7 +73,7 @@ export interface Prefs extends Habits {
   /** A small counter of the pictures a second. */
   fps: boolean;
 }
-export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
+export interface Setup { settings: Settings; /** of the robots, by seats: four, or six once six have played */ levels: Level[] }
 
 export const get = <T,>(key: string): T | null => {
   try {
@@ -219,7 +219,7 @@ export const callRobots = () => void robots.call();
 /** At home, at a table of one's own, or at somebody else's. */
 export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay; /** not the match, but something beside it: src/practice */ practice?: Practice }
 /** Told when a round played here is over: src/practice/session.ts writes it down. */
-export const hooks: { write?: (table: Table, saved: Saved) => void; /** in the room of a link: src/ui/handover.tsx */ entered?: (s: Session, mark: string) => void; /** whoever this room belongs to deals in it again */ back?: (b: Borrowed) => void } = {};
+export const hooks: { write?: (table: Ended, saved: Saved) => void; /** in the room of a link: src/ui/handover.tsx */ entered?: (s: Session, mark: string) => void; /** whoever this room belongs to deals in it again */ back?: (b: Borrowed) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
@@ -493,10 +493,7 @@ function sitDown(table: Table, door: Door | null = null) {
     // the rules that somebody else chose are not one's own for the next time
     if (!still() || adopted.has(table)) return;
     const s = table.saved();
-    // how many play is kept as it was in the last room: without one there are always four
-    const people = session.peek()?.door ? s.settings.rules.people : setup.peek().settings.rules.people;
-    const next = anew(s.settings);
-    setup.value = { settings: { ...next, rules: { ...next.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
+    setup.value = { settings: anew(s.settings), levels: [...s.chairs.map((c) => c.robot), ...setup.peek().levels.slice(s.chairs.length)] };
   };
   table.onsave = (s) => {
     if (!still()) return;
@@ -542,14 +539,10 @@ export function beginning(go: () => void) {
   instead.value = { go, lost };
 }
 
-/** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
-export const SIX_ALONE: boolean = false;
-/** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
 export const sitAlone = (begin: boolean) => deal(() => seat(begin));
-function seat(begin = false, room = false) {
+function seat(begin = false) {
   callRobots();
-  const { settings } = setup.value;
-  const table = new Table(engine, robots, room || SIX_ALONE ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
+  const table = new Table(engine, robots, setup.value.settings, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
@@ -599,7 +592,7 @@ async function roomOpens(again: boolean) {
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {
-    seat(false, true);
+    seat();
     s = session.value!;
   }
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
@@ -619,11 +612,8 @@ async function roomOpens(again: boolean) {
   if (!borrowed.peek()) put('host', { room: thisRoom(), badge });
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
-  const { people } = setup.value.settings.rules;
   session.value = { ...s, door };
-  if (again) return;
-  s.table.size(people);
-  if (lan instanceof WebRoom) s.table.anew();
+  if (!again && lan instanceof WebRoom) s.table.anew();
 }
 /** The friend to whom one's own room was lent, and who still deals in it. */
 export const elsewhere = signal<Lent | null>(null);
@@ -673,7 +663,6 @@ export function closeRoom() {
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
   session.value = { ...s, door: null };
-  s.table!.size(4);
 }
 
 /** At the seats: another link for this room. The old one leads nowhere from now on; who is here goes along. */
