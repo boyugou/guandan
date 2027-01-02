@@ -17,6 +17,7 @@ export interface Link {
   onhint: (moves: Extract<Tell, { at: 'hint' }>['moves'], turn: number) => void;
   onsay: (seat: number, what: number) => void;
   onwrite: (seat: number, text: string) => void;
+  onnudge: (seat: number) => void;
   onno: (why: 'turn' | 'move' | 'slow') => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
@@ -39,6 +40,7 @@ function hearer(link: Link) {
     } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
+    else if (t.at === 'nudge') link.onnudge(t.seat);
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
@@ -54,7 +56,7 @@ const ASK = 8000;
 /** The table says something at least this often, in ms; a guest gives a line up after four times as long. */
 const BEAT = 5000;
 
-const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onwrite() {}, onno() {} });
+const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onwrite() {}, onnudge() {}, onno() {} });
 
 export function near(table: Table, me: Me): Link {
   const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask({ do: 'hello', v: 1, ...me }), close() {} };

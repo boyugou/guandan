@@ -1,3 +1,4 @@
+import { out } from './out';
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
@@ -69,7 +70,7 @@ export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }
     <Portrait who={who} mood={mood} />
   </span>
 );
-export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : null);
+export const tagOf = (s: Sitter) => (s.kind === 'robot' ? LEVELS[s.level] : !s.here ? t('掉线了') : s.auto ? t('托管') : out.value.has(s.id) ? t('走开了') : null);
 
 /** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
 export function Sheet({ title, head, onClose, children, class: more = '' }: { title: string; /** beside the title */ head?: ComponentChildren; onClose: () => void; children: ComponentChildren; class?: string }) {

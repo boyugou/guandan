@@ -14,6 +14,7 @@ import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './p
 import { RoomSheet } from './invite';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
+import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage } from './stage';
@@ -100,7 +101,8 @@ export function Blast() {
 
 export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () => void }) {
   const done = look.leads.length - (look.last ? 1 : 0);
-  const at = useSignal(Math.max(0, done - 1));
+  const at = useSignal(lookBack.peek() ?? Math.max(0, done - 1));
+  useEffect(() => void (lookBack.value = null), []);
   const n = Math.min(at.value, look.leads.length - 1);
   const trick = look.log.slice(look.leads[n], look.leads[n + 1]);
   return (
@@ -254,6 +256,7 @@ export function useTurn(scene: Scene) {
       if (why === 'move') say(t('这样不能出'));
     };
     link.onsay = (seat, what) => heard(link.scene.peek(), seat, what);
+    link.onnudge = knocked;
     link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
@@ -324,7 +327,7 @@ export function Table({ scene }: { scene: Scene }) {
       {counting && <Counter look={look} />}
       <nav class="tools">
         <MicButton />
-        {(over || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
@@ -355,7 +358,8 @@ export function Table({ scene }: { scene: Scene }) {
                 {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
-            ) : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
+            ) : !over && waits.value ? <Waiting />
+            : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
           </div>
           <div class="talking">
             <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />

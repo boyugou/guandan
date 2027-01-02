@@ -21,6 +21,7 @@ import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from '.
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
+import { Called } from './call';
 import { Comings } from './comings';
 import { Wardrobe } from './wardrobe';
 
@@ -216,6 +217,7 @@ export function App() {
       {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Comings />}
+      {s && <Called />}
       {s && <Line />}
     </div>
   );

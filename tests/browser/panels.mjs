@@ -49,6 +49,14 @@ async function look(width, height) {
     return { one: all.every((x) => Math.abs(x.top - all[0].top) < 1), low: Math.min(...all.map((x) => Math.min(x.width, x.height))), last: a.right <= r.right + 1 && a.bottom <= r.bottom + 1 };
   });
   if (!row.last || row.low < 43.5 || (width > height && !row.one)) faults.push(`${size} places: ${JSON.stringify(row)}`);
+  // what stands above the line that leads to the parts is whole, as long as nothing is scrolled
+  const egg = await page.evaluate(() => {
+    const line = document.querySelector('.parts').getBoundingClientRect();
+    // on a phone that is held upright the page lies on its side
+    const under = (r) => (line.height > line.width ? line.right - r.left : r.bottom - line.top);
+    return [...document.querySelectorAll('.own-line *')].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && under(r) > 0.5).map(([e, r]) => `${e.className || e.tagName} ${Math.round(under(r))} px`);
+  });
+  if (egg.length) faults.push(`${size} under the line of the parts: ${egg}`);
   // each part of the settings is in sight after one touch, under the line that leads to it
   const parts = await page.evaluate(async () => {
     const wrong = [];

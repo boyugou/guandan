@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
+import { t } from '../lang';
 import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
 import { since } from '../table/settings';
@@ -30,6 +31,17 @@ export function bubble(seat: number, what: number, face_ = -1, pan = 0) {
   bubbles.value = { ...bubbles.peek(), [seat]: { text, face, key } };
   if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FACES.length}`, { pan });
   else play('say');
+  setTimeout(() => {
+    if (bubbles.peek()[seat]?.key !== key) return;
+    const { [seat]: _, ...rest } = bubbles.peek();
+    bubbles.value = rest;
+  }, 3200);
+}
+
+/** Somebody knocks for whoever is to play. */
+export function knock(seat: number) {
+  const key = ++count;
+  bubbles.value = { ...bubbles.peek(), [seat]: { text: t('该你了'), face: false, key } };
   setTimeout(() => {
     if (bubbles.peek()[seat]?.key !== key) return;
     const { [seat]: _, ...rest } = bubbles.peek();
