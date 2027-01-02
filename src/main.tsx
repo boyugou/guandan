@@ -1,3 +1,4 @@
+import './old';
 import stillUrl from './assets/still.mp4?url';
 import { effect } from '@preact/signals';
 import { render } from 'preact';

@@ -445,7 +445,8 @@ if (!single) {
     window.begun = 0;
     const { getRandomValues } = crypto;
     crypto.getRandomValues = function (a) {
-      if (a instanceof Uint32Array) window.begun++;
+      // the seed of a deal
+      if (a instanceof Uint32Array && a.length === 2) window.begun++;
       return getRandomValues.call(this, a);
     };
     [...document.querySelectorAll('.unseen button')].find((x) => x.textContent.includes('人机对战')).focus();
@@ -694,6 +695,22 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   must(still[0] <= 11, `left alone it is drawn ${still[0]} times a second`);
   for (const [what, n] of Object.entries(full)) must(n >= 57, `${what}: ${n} pictures a second`);
   for (const [what, n] of Object.entries(half)) must(n >= 29, `${what}: ${n} pictures a second, also when left alone`);
+  await close(page);
+}
+{
+  // Chrome 90 and 91 do not know `at`, and no card was ever shown there
+  const page = await table({ init: () => { for (const C of [Array, String, Object.getPrototypeOf(Uint8Array)]) delete C.prototype.at; } });
+  await mine(page);
+  must(await held(page) >= 20 && !errors.length, 'a browser that does not know `at` plays all the same');
+  await close(page);
+}
+{
+  const page = await table({ init: () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'guandan.table') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+  } });
+  await page.getByText('牌局没有保存成功').waitFor({ timeout: 10_000 });
+  must(true, 'whoever plays a match that cannot be kept is told');
   await close(page);
 }
 done('what was wrong once');

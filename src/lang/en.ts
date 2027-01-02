@@ -108,7 +108,7 @@ export const en: Words = {
 
   // ---- the room ----
   '等待开始': 'Waiting to start', '座位': 'Seats', '关闭房间': 'Close room',
-  '换座位': 'Change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '换到这里': 'Move here', '移出房间': 'Remove',
+  '换座位': 'Change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '移出房间': 'Remove',
   '{name}的水平': '{name}’s skill', '水平': 'Skill', '所有机器人都设为{level}': 'Set every robot to {level}', '{name}的水平：{level}，点击更改': '{name}’s skill: {level}. Tap to change',
   '好友用浏览器就能加入，不用安装应用。': 'Friends join in their browser. Nothing to install.',
   '点自己的头像可以更换形象，依次点两个座位可以互换。要邀请好友，请用网页版或 Mac、iPhone 应用开房间。': 'Tap your own egg to change its look, or two seats to swap them. To play with friends, open a room in the web version or in the app for Mac or iPhone.',
@@ -210,7 +210,8 @@ export const en: Words = {
   '慢': 'Slow', '快': 'Fast', '自动不出': 'Auto-pass',
   '画面': 'Picture', '省电': 'Battery', '高清': 'Sharp', '简洁': 'Simple', '语言': 'Language',
   '实景': 'Scenic',
-  '更新到新版本': 'Update to the new version', '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
+  '更新到新版本': 'Update to the new version', '牌局没有保存成功，本机空间可能已满。关闭页面后，这场牌局无法继续。': 'The match could not be saved. This device may be out of storage. If you close the page, you cannot continue this match.',
+  '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
   '开源许可与致谢': 'Licenses and credits', '作品与来源': 'Works and sources',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
   // ---- practising ----

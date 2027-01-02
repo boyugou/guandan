@@ -1,7 +1,7 @@
 // Before the match: who sits where, how strong the robots are, by which rules, and how friends get in.
 
 import { useSignal } from '@preact/signals';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { People, Seat } from '../engine/engine';
 import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
@@ -9,15 +9,40 @@ import { Invitation, Renewal } from './invite';
 import { company } from './together';
 import { SeatBubble, SeatTalk, useSaid } from './talk';
 import { Ear, MicButton, speaks } from './voice';
-import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
+import { Avatar, Button, Go, Group, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, settings, sheet } from './state';
 import { aboutLevel, around, levelName, levelOf, levelsFor, seatsOf, team } from './words';
 
+interface Act { name: string; act: () => void }
+/** What can be done with the room, in words in the top line. Where they do not fit beside the way in, as in a long language on a small phone, one button opens them. */
+function Acts({ all, onMore }: { all: Act[]; onMore: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const crowded = useSignal(false);
+  const fit = () => {
+    const acts = box.current, head = acts?.closest('header'), aside = head?.parentElement?.querySelector('aside');
+    if (!acts || !head || !aside) return;
+    const rest = head.offsetWidth - (crowded.peek() ? 0 : acts.offsetWidth) - ((crowded.peek() && (acts.nextElementSibling as HTMLElement | null)?.offsetWidth) || 0);
+    crowded.value = head.offsetLeft + rest + acts.offsetWidth > aside.offsetLeft + parseFloat(getComputedStyle(aside).paddingInlineStart) - 4;
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const seen = new ResizeObserver(fit);
+    for (const e of [box.current!, box.current!.closest('header')!, box.current!.closest('.room')!]) seen.observe(e);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <>
+      <div class={`acts ${crowded.value ? 'crowded' : ''}`} ref={box}>{all.map(({ name, act }) => <button type="button" class="close-room" onClick={act}><span role="status">{name}</span></button>)}</div>
+      {crowded.value && <IconButton name="more" label={t('更多选项')} onClick={onMore} />}
+    </>
+  );
+}
+
 /** How well a robot plays: in a word, and how many of the steps it has. */
-const Steps = ({ level, n }: { level: Level; n: number }) => <>{levelName(level, n)}<i aria-hidden="true">{levelsFor(n).map((l) => <u class={l <= levelOf(level, n) ? 'on' : ''} />)}</i></>;
+const Steps = ({ level, n }: { level: Level; n: number }) => <><span>{levelName(level, n)}</span><i aria-hidden="true">{levelsFor(n).map((l) => <u class={l <= levelOf(level, n) ? 'on' : ''} />)}</i></>;
 
 export function Skill({ scene, seat, pick, choose, onClose }: { scene: Scene; seat: Seat; /** another robot, where one comes from the menu and not from a seat */ pick?: (seat: Seat) => void; choose: (seat: Seat, level: Level) => void; onClose: () => void }) {
   const s = scene.seats[seat];
@@ -55,6 +80,8 @@ export function SkillSheet({ onClose }: { onClose: () => void }) {
 export function Room({ scene }: { scene: Scene }) {
   const { table, link, door } = session.value!;
   const moving = useSignal<Seat | null>(null);
+  /** What does not fit into the top line is open. */
+  const more = useSignal(false);
   /** Who is asked to leave, if the host says so once more. They may go or change seats while this is read. */
   const out = useSignal<{ seat: Seat; id: string } | null>(null);
   const going = out.value && scene.seats[out.value.seat];
@@ -112,6 +139,11 @@ export function Room({ scene }: { scene: Scene }) {
   };
   useEffect(() => () => clearTimeout(mixed.current), []);
   const lots = table && people > 2 && (drawn.value ? t('已随机分队') : t('随机分队'));
+  const acts = [
+    company.value && { name: t('避免回声'), act: () => (sheet.value = 'together') },
+    lots && { name: lots, act: mix },
+    door && { name: t('关闭房间'), act: closeRoom },
+  ].filter((a) => !!a);
   const begin = () => table && beginning(() => table.begin());
   const rules = (
     <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => settings('room')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
@@ -128,9 +160,7 @@ export function Room({ scene }: { scene: Scene }) {
         <IconButton name="gear" label={t('设置')} onClick={() => settings('own')} />
         <SeatTalk scene={scene} />
         <MicButton />
-        {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('避免回声')}</button>}
-        {lots && real && <button type="button" class="close-room" onClick={mix}><span role="status">{lots}</span></button>}
-        {door && real && <button type="button" class="close-room" onClick={closeRoom}>{t('关闭房间')}</button>}
+        {real && acts.length > 0 && <Acts all={acts} onMore={() => (more.value = true)} />}
       </header>
       <section class="places" aria-label={t('座位')} style={real && !spots ? { visibility: 'hidden' } : undefined}>
         <div class="cloth" aria-hidden="true"><b>{t('掼蛋')}</b></div>
@@ -139,7 +169,6 @@ export function Room({ scene }: { scene: Scene }) {
           const at = around(seat, me, n);
           const ours = team(seat) === team(me);
           const empty = s.kind === 'empty';
-          const from = guest?.kind;
           return (
             <div class={`seat at${at} ${ours ? 'ours' : 'theirs'} ${empty ? 'empty' : ''} ${speaks(seat) ? 'chats' : ''} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { '--foot-x': `${spots.eggs[at].foot[0]}px`, '--foot-y': `${spots.eggs[at].foot[1]}px` } : undefined}>
               {seat === scene.me && moving.value === null && s.kind === 'person' ? (
@@ -152,7 +181,7 @@ export function Room({ scene }: { scene: Scene }) {
                 </div>
               ) : <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空座位') : s.name}${t('，')}${team(seat) === team(me) ? t('队友') : t('对手')}${t('，')}${seat === scene.me && moving.value === null ? t('更换形象') : table ? (s.kind === 'person' && !s.host ? t('换座位或移出房间') : t('换座位')) : t('坐这里')}`}>
                   {empty ? <span class="egg chair" aria-hidden="true" /> : <Avatar who={s} />}
-                  <span><b>{empty ? t('等待加入') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('选择谁坐这里') : t('选择要换到的座位')) : from === 'empty' ? t('换到这里') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
+                  <span><b>{empty ? t('等待加入') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? '' : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
                 </button>}
               {s.kind === 'person' && seat !== scene.me && <Ear seat={seat} name={s.name} />}
               {!real && <SeatBubble scene={scene} seat={seat} />}
@@ -165,6 +194,8 @@ export function Room({ scene }: { scene: Scene }) {
             </div>
           );
         })}
+        {/* a sentence does not fit into the label of an egg, least of all in a long language */}
+        {selected !== null && <p class="ask" role="status">{guest?.kind === 'empty' ? t('选择谁坐这里') : t('选择要换到的座位')}</p>}
         {real && spots && seatsOf(n).map((seat) => <SeatBubble key={seat} scene={scene} seat={seat} head={spots.eggs[around(seat, me, n)].head} />)}
         {table && selected !== null && guest?.kind === 'person' && !guest.host && (
           <Button kind="quiet" class="dismiss" onClick={() => { moving.value = null; out.value = { seat: selected, id: guest.id }; }}>
@@ -205,6 +236,7 @@ export function Room({ scene }: { scene: Scene }) {
           <Button onClick={() => (out.value = null)}>{t('取消')}</Button>
         </Sheet>
       )}
+      {more.value && <Sheet title={t('更多选项')} onClose={() => (more.value = false)}><Group class="menu">{acts.map(({ name, act }) => <Go onClick={() => ((more.value = false), act())}>{name}</Go>)}</Group></Sheet>}
       {door && <Renewal />}
       {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
     </main>
