@@ -1,6 +1,6 @@
 // What an endgame asks for, and how it is done.
 
-import { Phase, type Engine, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Engine, type Move, type Seat } from '../engine/engine';
 
 /** What the team has to gain: both first places, or the first one, whatever the partner makes of it. */
 export const needed = (goal: number) => (goal === 3 ? 3 : 1);
@@ -15,5 +15,7 @@ export function wayFrom(engine: Engine, position: Uint8Array, seat: Seat): Move[
     g.play(current, move);
   }
   g.close();
+  // nothing depends on those any more
+  while (way.length > 1 && way.at(-1)!.kind === Kind.Pass) way.pop();
   return way;
 }

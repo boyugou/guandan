@@ -382,9 +382,15 @@ function Problem({ p, scene }: { p: Solving; scene: Scene }) {
     </End>
   );
 }
+/** How often in a row one passes from there on. */
+const passes = (moves: Move[], i: number) => {
+  const end = moves.findIndex((m, k) => k > i && m.kind !== Kind.Pass);
+  const n = (end < 0 ? moves.length : end) - i;
+  return n > 1 ? t('连续 {n} 次不出', { n }) : t('不出');
+};
 /** What was played or should have been, one after the other, as small cards. */
 const Plays = ({ text, moves, level }: { text: string; moves: Move[]; level: number }) => (
-  <p class="plays"><b>{text}</b>{moves.map((m, i) => <span key={i}>{m.kind === Kind.Pass ? t('不出') : <Cards cards={spread(m, level)} level={level} />}</span>)}</p>
+  <p class="plays"><b>{text}</b>{moves.map((m, i) => m.kind === Kind.Pass && moves[i - 1]?.kind === Kind.Pass ? null : <span key={i}>{m.kind === Kind.Pass ? passes(moves, i) : <Cards cards={spread(m, level)} level={level} />}</span>)}</p>
 );
 const ownMoves = (p: Solving, at: number) => p.table.round!.moves.slice(0, at + 1).filter((m) => m[0] === p.table.round!.moves[at][0]).length;
 const moveAt = (p: Solving, at: number): Move => {

@@ -208,7 +208,7 @@ export const en: Words = {
   '复盘这一次': 'Review this try', '这次': 'This time', '原来': 'Before', '原来这手牌': 'These cards before',
   '复盘这一副': 'Review this round', '暂停并复盘这一副': 'Pause and review this round',
   '目标：你和队友拿头游、二游': 'Goal: you and your partner finish 1st and 2nd', '目标：你或队友拿头游': 'Goal: you or your partner finishes 1st', '打 {rank}': 'level {rank}',
-  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '全部残局已完成': 'All endgames are solved', '显示正确出法': 'Show the right plays', '正确出法': 'Right plays', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '返回练牌': 'Back to practice',
+  '建议不出': 'Better to pass', '解题成功': 'Solved', '{n} 题一次成功': '{n} solved at the first try', '没有达成目标': 'Goal not reached', '下一题': 'Next one', '全部残局已完成': 'All endgames are solved', '显示正确出法': 'Show the right plays', '正确出法': 'Right plays', '连续 {n} 次不出': 'pass {n} times', '回到出错的一手': 'Back to the mistake', '重新开始': 'Start again', '换一题': 'Another one', '返回练牌': 'Back to practice',
   '第 {n} 手出错，之后无法达成目标': 'Play {n} was wrong: the goal was out of reach after it',
   '这一轮队友的牌已经最大': 'Your partner was already winning this trick', '你用了炸弹，AI 没有用': 'You used a bomb, the AI did not', '这一手拆开了一个炸弹': 'This play broke up a bomb', '你多用了一张逢人配': 'You spent one more wild card',
   '这样出之后，你还需要出 {a} 手，AI 只需要 {b} 手': 'After this you need {a} more plays, the AI only {b}', '同样是{kind}，AI 出的点数更小': 'Also {kind}, but the AI plays a lower one', '别人手里没有更大的{kind}': 'Nobody holds a higher {kind}', '{name}只剩 {n} 张': 'only {n} left: {name}', '；': '; ',
