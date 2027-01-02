@@ -235,7 +235,7 @@ export const zonesOf = (cols: Column[]) => zones(cols, levelNow.peek(), engine);
 export const Band = ({ move, high, style, up }: { move: Move; /** in px */ high: number; style: Record<string, string>; up?: boolean }) => {
   const suit = move.kind === Kind.StraightFlush ? move.cards.find((c) => c !== levelNow.value * 4 + 1)! & 3 : null;
   return (
-    <i class={`band ${isBomb(move) ? 'strong' : ''} ${suit === null ? '' : 'flush'} ${up ? 'raised' : ''}`} style={{ ...style, height: `${high}px`, fontSize: `${Math.max(10, Math.min(high * 0.72, 15))}px` }} aria-hidden="true">
+    <i class={`band ${isBomb(move) ? 'strong' : ''} ${suit === null ? '' : 'suited'} ${up ? 'raised' : ''}`} style={{ ...style, height: `${high}px`, fontSize: `${Math.max(10, Math.min(high * 0.72, 15))}px` }} aria-hidden="true">
       {suit !== null && <b class={suit === 1 || suit === 3 ? 'red' : ''}><Suit s={suit} /></b>}{bandOf(move)}
     </i>
   );
