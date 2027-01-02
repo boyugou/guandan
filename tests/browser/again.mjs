@@ -343,7 +343,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
 }
 /** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
 const single = url.startsWith('file:');
-const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market', 'desk'])];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market', 'desk', 'summit'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -380,7 +380,13 @@ if (!single) {
   for (const [width, height] of [[852, 393], [1180, 820]]) {
     const page = await open(b, url, { viewport: { width, height } });
     for (const place of PLACES) {
-      await stage(page, (s, place) => ((s.still = true), s.enter(place)), place);
+      await stage(page, async (s, place) => {
+        s.still = true;
+        await s.enter(place);
+        // strewn by chance, now and then just where the colour is taken
+        if (s.world.strewn) s.world.strewn.visible = false;
+        s.stir();
+      }, place);
       await page.waitForTimeout(500);
       // the middle of the lower edge of the table, without what stands on it
       const png = (await page.screenshot({ clip: { x: width * 0.05, y: height - 12, width: width * 0.2, height: 10 } })).toString('base64');
@@ -679,7 +685,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.speaking = new Set([2]);
     out.half = { 'an egg that speaks': run(2) };
     s.speaking = new Set();
-    for (const place of ['train', 'stove', 'market', 'desk']) {
+    for (const place of ['train', 'stove', 'market', 'desk', 'summit']) {
       await s.enter(place).catch(() => {});
       if (s.place === place) rest(), (out.half[place] = run(2));
     }

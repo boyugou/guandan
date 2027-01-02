@@ -799,6 +799,12 @@ export function answer(place: string): number {
       MIDDLE.set(1 + k * 0.34, 1 + k * 0.14, 1);
       return 0;
     }
+    case 'summit': {
+      // the shade of one cloud runs over the table with the wind, and behind it the light is clearer
+      const shade = (late: number) => 1 - 0.34 * hard * rises(0.1 + late, 0.4 + late) * (1 - rises(0.55 + late, 1 + late)) + 0.16 * hard * rises(0.8 + late, 1.2 + late) * (1 - rises(1.6, 3));
+      LEFT.setScalar(shade(0)), MIDDLE.setScalar(shade(0.22)), RIGHT.setScalar(shade(0.44));
+      return 0;
+    }
     case 'market': {
       // the mains give way twice, as the signs do: nothing may flash more than three times a second
       const step = THREE.MathUtils.smoothstep, back = 0.3 * fades(1.1) * rises(0.95, 1.3);
@@ -839,7 +845,193 @@ function shadows(): THREE.Mesh {
   return mesh;
 }
 
-const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lamp, feast, lake, train, stove, market, desk };
+/** What changes with the hour above the clouds, at night, in the first light, when it turns red, and at sunrise: linear colours. */
+const HOURS = [0, 0.45, 0.75, 1];
+const DAWN: Record<string, [number, number, number][]> = {
+  zenith: [[0.004, 0.009, 0.032], [0.022, 0.05, 0.15], [0.07, 0.14, 0.33], [0.1, 0.23, 0.52]],
+  middle: [[0.01, 0.02, 0.058], [0.11, 0.13, 0.28], [0.32, 0.22, 0.34], [0.36, 0.42, 0.56]],
+  horizon: [[0.022, 0.036, 0.08], [0.5, 0.2, 0.17], [1.05, 0.36, 0.13], [1.12, 0.58, 0.22]],
+  high: [[0.02, 0.03, 0.062], [0.7, 0.28, 0.25], [1.05, 0.42, 0.24], [0.98, 0.72, 0.52]],
+  haze: [[0.03, 0.045, 0.095], [0.46, 0.27, 0.3], [0.62, 0.32, 0.25], [0.8, 0.54, 0.36]],
+  cool: [[0.075, 0.11, 0.22], [0.3, 0.31, 0.5], [0.35, 0.34, 0.5], [0.4, 0.46, 0.62]],
+  warm: [[0.16, 0.2, 0.3], [0.85, 0.3, 0.22], [2.1, 0.82, 0.34], [3.5, 1.95, 0.95]],
+  // on the table: what is painted in the shade, what is painted in the sun, and the lamp that lights cards and eggs
+  shade: [[0.22, 0.27, 0.4], [0.46, 0.48, 0.64], [0.8, 0.78, 0.88], [1, 1, 1]],
+  sunny: [[0.07, 0.1, 0.19], [0.34, 0.27, 0.33], [0.9, 0.6, 0.46], [1.2, 1, 0.78]],
+  sun: [[0.3, 0.38, 0.6], [0.55, 0.42, 0.46], [0.95, 0.66, 0.45], [1, 0.76, 0.52]],
+  // how strong: that lamp, the light from all round, the light on the faces
+  power: [[0.42, 0.5, 0.75], [0.36, 0.62, 0.85], [0.36, 0.66, 0.82], [0.4, 0.72, 0.8]],
+};
+const mixed = (key: string, hour: number, to: THREE.Vector3) => {
+  const i = hour < HOURS[1] ? 0 : hour < HOURS[2] ? 1 : 2, k = Math.min(1, Math.max(0, (hour - HOURS[i]) / (HOURS[i + 1] - HOURS[i])));
+  const [a, b] = [DAWN[key][i], DAWN[key][i + 1]];
+  return to.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+};
+/** What the hour does to the light on the table. Null where it stands still. */
+export function hour(place: string): { sun: THREE.Vector3; power: THREE.Vector3 } | null {
+  const [shade, sunny] = leaves.uHour.value;
+  leaves.uTorch.value.z = 0;
+  if (place !== 'summit') return shade.set(1, 1, 1), sunny.set(1, 1, 1), null;
+  mixed('shade', weather.value, shade), mixed('sunny', weather.value, sunny);
+  // the torch lies at the left end and shines along the far edge until it is light enough
+  const t = time.value - struck.value.y;
+  const rolls = t > 0 && t < 6 ? struck.value.z * Math.exp(-t * 0.7) * THREE.MathUtils.smoothstep(t, 0.1, 0.5) * 0.42 * Math.sin(t * 4.4) : 0;
+  leaves.uTorch.value.set(-27.5, -29.6, 1 - THREE.MathUtils.smoothstep(weather.value, 0.3, 0.68), 0.17 + rolls);
+  return { sun: mixed('sun', weather.value, SUN_), power: mixed('power', weather.value, POWER) };
+}
+const SUN_ = new THREE.Vector3(), POWER = new THREE.Vector3();
+
+/** Above the clouds, from night to sunrise: `weather` is the hour. The picture keeps how the sky and the sun light it, and both get their colour here. See art/summit.py. */
+function summit(model: THREE.Object3D, scale: number): Life {
+  const { light, kind } = layers(model, scale);
+  for (const l of [light, kind]) l.map.wrapS = l.map.wrapT = THREE.ClampToEdgeWrapping;
+  const sky = model.getObjectByName('sky') as THREE.Mesh;
+  /** How high the sun and the moon may stand in this window, so that its edge cuts neither of them. */
+  const roof = new THREE.Vector2(1, 1);
+  const KEYS = ['zenith', 'middle', 'horizon', 'high', 'haze', 'cool', 'warm'], tone = KEYS.map(() => new THREE.Vector3());
+  sky.material = new THREE.ShaderMaterial({
+    uniforms: { time, struck, hour: weather, roof: { value: roof }, tone: { value: tone }, light: { value: light.map }, kind: { value: kind.map }, bright: { value: [light.light, kind.light] } },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform sampler2D light, kind; uniform vec2 roof; uniform float time, hour, bright[2]; uniform vec3 tone[7]; varying vec2 v; ${NOISE} ${STRUCK}
+      float veil(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 7.) * .27 + noise(p * 4.3 + 3.) * .15 + noise(p * 8.9) * .08; }
+      // how far from 'c', so that sun and moon are round on the screen although the eye looks down and they stand at its edge
+      float round_(vec2 d, vec2 c, mat2 j) { return length(inverse(j) * (d - c)) * sqrt(abs(determinant(j))); }
+      vec3 heaven(vec2 d) {
+        mat2 j = mat2(dFdx(d), dFdy(d));
+        float e = max(d.y, 0.), side = exp(-pow((d.x + .285) / .5, 2.));
+        vec3 c = tone[1] + (tone[2] * (.55 + .45 * side) - tone[1]) * exp(-e * 15.) + (tone[0] - tone[1]) * smoothstep(.05, .62, e);
+        // thin high cloud, drawn out by the wind
+        vec2 p = vec2(d.x * 2.2 / (.25 + e) + time * .006, 2.6 / (.16 + e));
+        float w = smoothstep(.46, .82, veil(p + .5 * noise(p * 1.7))) * smoothstep(.02, .12, d.y);
+        c = mix(c, tone[3], w * mix(.25, .55, smoothstep(.1, .6, hour)));
+        float night = 1. - smoothstep(.15, .5, hour);
+        if (night > .001) {
+          vec2 q = d * 74., id = floor(q); float a = hash(id + 3.), b = hash(id.yx + 9.);
+          float s = pow(fract(a * 17.3 + b), 6.), r = length(fract(q) - vec2(.2 + .6 * a, .2 + .6 * b)) / (.030 + .062 * s);
+          c += vec3(.85, .92, 1.1) * exp(-r * r) * step(.35, fract(a * 7.1 + b * 3.)) * (.25 + 1.7 * s) * (.85 + .15 * sin(time * (.6 + a) + b * 40.)) * night * smoothstep(.0, .09, d.y) * (1. - w);
+          vec2 moon = vec2(.098, min(.047, roof.y)); float o = round_(d, moon, j), i = round_(d, moon + vec2(.0070, .0037), j);
+          c += vec3(1., .95, .80) * 2.2 * night * smoothstep(.0142, .0130, o) * smoothstep(.0130, .0142, i) + vec3(.55, .65, .9) * .10 * night * exp(-o / .05);
+        }
+        float up = min(-.045 + .091 * smoothstep(.72, 1., hour), roof.x), far = length(d - vec2(-.285, up)), g = smoothstep(.2, 1., hour);
+        c += vec3(1.3, .62, .25) * g * (0.5 * exp(-far / .035) * smoothstep(.72, .95, hour) + .5 * exp(-far / .10) + .25 * exp(-far / .30));
+        // red while it comes up, then golden: it covers the sky, and is no brighter than what keeps its colour
+        float r = round_(d, vec2(-.285, up), j), late = smoothstep(.86, 1., hour);
+        vec3 disc = mix(vec3(1.35, .20, .045), mix(vec3(2.8, 2.25, 1.15), vec3(1.9, 1., .18), smoothstep(.006, .022, r)), late);
+        return mix(c, disc, smoothstep(.0230, .0216, r) * smoothstep(.66, .76, hour));
+      }
+      // what is there: the light of the sky and of the sun, and how much of it is rock; then pine, nearness of the rock, and how much one sees of the heavens
+      void at_(vec2 u, out vec3 l, out vec3 k) { l = texture2D(light, u).rgb * bright[0]; k = texture2D(kind, u).rgb * bright[1]; }
+      void main() {
+        vec2 d = vec2((v.x - .5) * 2.1134, .5773 - v.y * .8454);
+        vec3 l, k; at_(v, l, k);
+        float blow = jolt(.55) * smoothstep(.05, .5, since());
+        if (blow > .01) {
+          // what the wind bends is pine before or after: the picture of it is moved, and the rock stays
+          vec3 l1, k1; at_(v - vec2(blow * (.0036 + .0026 * sin(since() * 9. + d.x * 20.)), 0.), l1, k1);
+          float bends = smoothstep(.04, .16, max(k.r, k1.r));
+          l = mix(l, l1, bends), k = mix(k, k1, bends);
+        }
+        // the sea flows: two copies drift and take turns, so that no one sees it begin again. Rock stays where it is
+        float flows = smoothstep(.0, -.05, d.y) * (1. - smoothstep(.01, .06, l.b)) * (1. - k.b);
+        if (flows > .01) {
+          float t = time / 26. + .35 * noise(d * vec2(3., 14.)), a = fract(t), b = fract(t + .5), reach = .9 * min(.05, -d.y * .28);
+          vec3 l1, k1, l2, k2; at_(v + vec2((a - .5) * reach, 0.), l1, k1); at_(v + vec2((b - .5) * reach, 0.), l2, k2);
+          float w = abs(2. * a - 1.), ok1 = 1. - smoothstep(.01, .06, l1.b), ok2 = 1. - smoothstep(.01, .06, l2.b);
+          vec3 f = mix(mix(l, l1, ok1), mix(l, l2, ok2), w);
+          l.rg = mix(l.rg, f.rg, flows);
+        }
+        if (blow > .01) {
+          float from = struck.x * .012, front = since() * .55, gap = abs(d.x - from) - front;
+          float open = exp(-gap * gap / .02) + .45 * smoothstep(0., -.25, gap) * exp(-since() * .5);
+          l.rg *= 1. - blow * (1. - clamp(l.b * 8., 0., 1.)) * (1. - k.b) * open * (.55 + .45 * noise(d * vec2(14., 60.)));
+        }
+        float clear = clamp(k.b, 0., 1.), solid = 1. - clear, rock = clamp(l.b / max(solid, .05), 0., 1.);
+        vec3 c = (l.r * tone[5] + l.g * tone[6]) * mix(vec3(1.), vec3(.34, .80, .50), clamp(k.r * 3., 0., 1.));
+        float away = mix(exp(min(d.y, 0.) / .016) * .75, clamp((1. - k.g / max(l.b, .03)) * 1.15 - .16, 0., .86), rock);
+        c = mix(c, tone[4] * solid, away);
+        float up = min(-.045 + .091 * smoothstep(.72, 1., hour), roof.x), g = smoothstep(.2, 1., hour);
+        c += vec3(1.3, .62, .25) * .16 * g * exp(-length(d - vec2(-.285, up)) / .16) * solid;
+        c += heaven(d) * clear;
+        if (blow > .01) {
+          vec2 q = vec2(d.x * 3.2 - since() * 2.1, d.y * 15. + .8 * sin(d.x * 5. - since() * 2.));
+          float rag = smoothstep(.42, .72, noise(q) * .6 + noise(q * 2.3 + 4.) * .28 + noise(q * 5.1) * .12) * smoothstep(.20, .03, d.y) * smoothstep(-.08, .0, d.y);
+          c = mix(c, tone[5] * .95 + tone[6] * .30, min(.9, 1.7 * blow * rag));
+        }
+        gl_FragColor = vec4(c, 1.);${END}}`,
+  });
+  const follows = follow(model, -40, 0.2);
+  model.add(steam([35, 3.9, -19.5], 6.4, 12, 0.34));
+  // needles that the gust takes along: over the far half of the table, never over the hand
+  const many = 84, pine = new THREE.InstancedBufferGeometry(), at: number[] = [];
+  // a tuft: four needles from one joint, each of them pointed
+  for (const a of [-0.34, -0.1, 0.12, 0.38]) at.push(0, 0, 0, Math.cos(a) * 0.5 - Math.sin(a) * 0.034, Math.sin(a) * 0.5 + 0.034, 0, Math.cos(a), Math.sin(a), 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, Math.cos(a) * 0.5 + Math.sin(a) * 0.034, Math.sin(a) * 0.5 - 0.034, 0);
+  pine.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at), 3));
+  pine.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(many * 4).map(() => Math.random()), 4));
+  pine.instanceCount = many;
+  const needles = new THREE.Mesh(pine, new THREE.ShaderMaterial({
+    uniforms: { time, struck, tone: { value: leaves.uHour.value } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */ `attribute vec4 own; uniform float time; varying float fade, kind; ${STRUCK}
+      void main() {
+        float t = since() - .08 - .75 * own.x, go = t * (62. + 46. * own.y), turn = own.w * 6.2832 + t * (3. + 5. * own.z);
+        vec3 p = vec3(-66. + go, 1.6 + 10. * own.z * own.z + 2.6 * sin(t * 5. + own.w * 9.), mix(-33., -12., own.w) + 3.4 * cos(t * 5. + own.w * 9.));
+        vec3 way = normalize(vec3(1., .5 * sin(turn), .8 * cos(turn * .7))), side = normalize(cross(way, cameraPosition - p));
+        p += (way * position.x + side * position.y) * (2.3 + 1.5 * own.y);
+        fade = step(0., t) * smoothstep(-66., -50., p.x) * smoothstep(70., 50., p.x) * step(own.x, .25 + .75 * struck.z); kind = own.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: /* glsl */ `uniform vec3 tone[2]; varying float fade, kind; void main() {
+      gl_FragColor = vec4(mix(vec3(.09, .24, .06), vec3(.46, .27, .09), step(.72, kind)) * (tone[0] * 1.3 + .6 * tone[1]), fade);${END}}`,
+  }));
+  needles.frustumCulled = false;
+  needles.renderOrder = 4;
+  needles.userData.passing = true;
+  model.add(needles);
+  // and cloud that it throws over the edge: low over the far part of the table, gone before the plays
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(170, 30), new THREE.ShaderMaterial({
+    uniforms: { time, struck, tone: { value: tone } }, vertexShader: PLACE, transparent: true, depthWrite: false,
+    fragmentShader: /* glsl */ `uniform float time; uniform vec3 tone[7]; varying vec3 at; ${NOISE} ${STRUCK}
+      void main() {
+        float t = since(), far = smoothstep(-9., -30., at.z), come = smoothstep(.1, .6, t) * jolt(.75);
+        vec2 q = vec2(at.x * .045 - t * 1.7, at.z * .11 - t * .5 + .6 * sin(at.x * .05 - t));
+        float n = noise(q) * .55 + noise(q * 2.2 + 3.) * .3 + noise(q * 4.7) * .15;
+        gl_FragColor = vec4(tone[5] * 1.05 + tone[6] * .28, .78 * come * far * smoothstep(.34, .72, n));${END}}`,
+  }));
+  mist.rotation.x = -Math.PI / 2;
+  mist.position.set(0, 1.2, -22);
+  mist.renderOrder = 3;
+  mist.userData.passing = true;
+  model.add(mist);
+  const shines = { value: 0 };
+  const glare = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShaderMaterial({
+    uniforms: { shines }, vertexShader: PLACE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    fragmentShader: /* glsl */ `uniform float shines; varying vec2 v; void main() { float d = length(v - .5) * 2.; gl_FragColor = vec4(vec3(1., .74, .42) * shines * (pow(max(0., 1. - d), 3.) + .8 * smoothstep(.26, .12, d)), 1.);${END}}`,
+  }));
+  glare.position.set(-27.2, 1.9, -29.4);
+  model.add(glare);
+  return (base) => {
+    KEYS.forEach((key, i) => mixed(key, weather.value, tone[i]));
+    const t = time.value - struck.value.y;
+    mist.visible = needles.visible = struck.value.z > 0 && t > 0 && t < 3.2;
+    shines.value = leaves.uTorch.value.z;
+    glare.visible = shines.value > 0.02;
+    follows(base);
+    sky.geometry.boundingBox ?? sky.geometry.computeBoundingBox();
+    sky.updateWorldMatrix(true, false);
+    const { min, max } = sky.geometry.boundingBox!;
+    const edge = (x: number) => {
+      let [low, high] = [-0.05, 0.5];
+      for (let i = 0; i < 12; i++) {
+        const y = (low + high) / 2;
+        way.set(min.x + (max.x - min.x) * (x / 2.1134 + 0.5), max.y - (max.y - min.y) * (0.5773 - y) / 0.8454, min.z);
+        if (way.applyMatrix4(sky.matrixWorld).project(base).y < 1) low = y;
+        else high = y;
+      }
+      return low;
+    };
+    roof.set(edge(-0.285) - 0.029, edge(0.098) - 0.019);
+  };
+}
+
+const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lamp, feast, lake, train, stove, market, desk, summit };
 /** Gives a place what moves in it. */
 export function enliven(place: string, model: THREE.Object3D, scale: number): Life | null {
   leaves.uDrift.value.set(0, 0, 0);

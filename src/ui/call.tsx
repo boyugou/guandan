@@ -5,7 +5,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import { hasPeople, missed, patience, waitsFor, type Missed } from '../away';
 import { play } from '../audio';
-import { Phase, type Seat } from '../engine/engine';
+import { Phase } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { NUDGE } from '../table/table';
@@ -14,7 +14,7 @@ import { knock } from './fx';
 import { IconButton } from './kit';
 import { out } from './out';
 import { blocked } from '../mutes';
-import { canHost, invite, prefs, roomFailed, session } from './state';
+import { prefs, session } from './state';
 
 const scene = computed(() => session.value?.link.scene.value ?? null);
 const hidden = signal(document.hidden);
@@ -130,37 +130,18 @@ export function knocked(seat: number) {
   if (seat !== s.look.me) knock(who.id);
   if (s.look.current === s.look.me) call();
 }
-/** At a table of six no robot takes over: whose turn it is while nobody is there. The match stands still until then. */
-const nobody = computed<Seat | null>(() => {
+/** At a table of six whose host has an older version nobody plays at an empty seat: the match stands still until somebody sits there. */
+const nobody = computed(() => {
   const s = scene.value, look = s?.look;
-  if (!look || look.phase > Phase.Play || s!.seats.length < 5) return null;
-  const who = s!.seats[look.current];
-  return who.kind === 'empty' ? (who.auto ? null : look.current) : who.kind === 'person' && !who.here && !who.auto ? look.current : null;
+  const who = look && look.phase <= Phase.Play ? s!.seats[look.current] : null;
+  return who?.kind === 'empty' && !who.auto;
 });
 /** The match stands still for an empty seat: how somebody gets there is said before anything else. */
-export const vacant = computed(() => nobody.value !== null);
+export const vacant = computed(() => nobody.value);
 /** Somebody is waited for so long that it is said, in the place for words above the hand. */
-export const waits = computed(() => nobody.value !== null || !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
-const opening = signal(false);
+export const waits = computed(() => nobody.value || !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
 export function Waiting() {
-  const empty = nobody.value;
-  if (empty !== null) {
-    const { name } = scene.value!.seats[empty];
-    const { table, door } = session.value!;
-    // a match that is gone on with after its room was closed: nobody can come back by themselves
-    const shut = table && !door && canHost();
-    return (
-      <p class="waits" role="status">{shut ? (roomFailed.value ? t('开房间失败') : t('房间已关闭')) : name ? t('{name}掉线了，正在等待重新连接', { name }) : t('有一个空座位，正在等人加入')}
-        {shut && <button type="button" disabled={opening.value} onClick={async () => {
-          play('tap');
-          opening.value = true;
-          await invite();
-          opening.value = false;
-        }}>{t('邀请好友')}</button>}
-        {table && <button type="button" onClick={() => (play('tap'), table.stand(empty, true))}>{t('托管')}</button>}
-      </p>
-    );
-  }
+  if (nobody.value) return <p class="waits" role="status">{t('有一个空座位，正在等人加入')}</p>;
   const w = wait.value;
   const who = w && scene.value!.seats[w.seat];
   if (who?.kind !== 'person') return null;

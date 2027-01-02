@@ -30,7 +30,7 @@ import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { endsAfter, mayGoOn } from '../table/settings';
-import { LEVELS, team } from './words';
+import { levelName, levelOf, team } from './words';
 import { HandChoices } from './sorter';
 import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, queue, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
@@ -163,6 +163,7 @@ function Match({ close }: { close: () => void }) {
   const s = session.value!;
   const scene = s.link.scene.value!;
   const look = scene.look!;
+  const me = scene.me === null ? null : scene.seats[scene.me];
   return (
     <>
       <Group class="menu">
@@ -170,6 +171,7 @@ function Match({ close }: { close: () => void }) {
         {s.table && look.phase === Phase.MatchOver && queue.value.length > 0 && s.table.losers > 0 && <Go onClick={() => (s.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
+        {scene.seats.length > 4 && me?.kind === 'person' && !me.auto && look.phase < Phase.RoundOver && <Go onClick={() => (s.link.ask({ do: 'auto', on: true }), close())} note={t('由机器人替你出牌，随时可以取消')}>{t('托管')}</Go>}
         {canGive() && <Go onClick={() => (sheet.value = 'give')} note={t('由好友管理房间，你可以先离开')}>{t('移交房间')}</Go>}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
         <Players />
@@ -192,15 +194,14 @@ function Match({ close }: { close: () => void }) {
 function Common() {
   const s = session.value;
   const scene = s?.link.scene.value;
-  const next = setup.value.settings;
-  // at home that is a table of four: how many play is chosen in the room
-  const settings = scene?.settings ?? { ...next, rules: { ...next.rules, people: 4 } };
-  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: { ...x, rules: { ...x.rules, people: next.rules.people } } }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
-  const levels = s?.table ? scene!.seats.flatMap((x) => (x.kind === 'robot' ? [x.level] : [])) : [];
+  const settings = scene?.settings ?? setup.value.settings;
+  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: x }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
+  const n = scene?.seats.length ?? settings.rules.people;
+  const levels = s?.table ? scene!.seats.flatMap((x) => (x.kind === 'robot' ? [levelOf(x.level, n)] : [])) : [];
   return (
-    <RulesForm key={`${!!s}`} settings={settings} look={scene?.look} us={team(scene?.me ?? 0)} onChange={change} robots={change && (levels.length > 0 || settings.rules.people === 4) && (
+    <RulesForm key={`${!!s}`} settings={settings} look={scene?.look} us={team(scene?.me ?? 0)} onChange={change} robots={change && (
       <>
-        {levels.length > 0 && <Go onClick={() => (sheet.value = 'skill')} value={levels.every((l) => l === levels[0]) ? LEVELS[levels[0]] : t('各不相同')}>{t('水平')}</Go>}
+        {levels.length > 0 && <Go onClick={() => (sheet.value = 'skill')} value={levels.every((l) => l === levels[0]) ? levelName(levels[0], n) : t('各不相同')}>{t('水平')}</Go>}
         {/* they think on the device that deals */}
         <Choice label={t('出牌速度')} value={nearest(prefs.value.tempo, [0.45, 1, 1.7])} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
       </>

@@ -3,7 +3,8 @@
 
 import { once, stop } from '../beat';
 import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Rules, type Seat } from '../engine/engine';
-import { zh } from '../lang';
+import { phrase, zh } from '../lang';
+import { FIRST, FIRST_COUNT } from '../lang/phrases';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory, MATCH } from './parse';
@@ -40,12 +41,13 @@ interface Person {
   away: boolean;
   /** At how large a table their page can show them. */
   seats: number;
+  /** How many phrases their page knows. */
+  phrases: number;
   /** When they spoke lately, and when they took another name. */
   said: number[];
   named: number[];
 }
-/** `stand`: at a table of six nobody is at this seat, and the host lets the match go on with the simplest moves for it until somebody is. */
-type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null; stand: boolean; /** The host wants somebody else here: whoever comes next gets this one. */ offer?: boolean };
+type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null; /** The host wants somebody else here: whoever comes next gets this one. */ offer?: boolean };
 
 export interface Saved {
   v: 1;
@@ -53,7 +55,7 @@ export interface Saved {
   hostBadge?: string;
   settings: Settings;
   /** Four, or six where the rules say so. */
-  chairs: { robot: Level; face?: number; stand?: boolean; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
+  chairs: { robot: Level; face?: number; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
   game: string | null;
   /** Missing in what an older version kept. */
   match?: string;
@@ -97,6 +99,8 @@ export interface Pace {
 }
 /** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
 export const NUDGE = { after: 15_000, pause: 20_000, most: 2 };
+/** As much of a table as tells how its round ended. */
+export interface Ended { game: Pick<Game, 'look'> | null; sitters: Table['sitters'] }
 export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000, hold: 2000 };
 
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
@@ -133,9 +137,9 @@ export class Table {
   private evening: Tally | null = null;
   /** How it was before the last play of a person, and from when that is. */
   private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number; pass: boolean; /** a robot has played since */ seen: boolean } | null = null;
-  /** One person and robots. At a table of six there are none: whoever is missing there is waited for. */
+  /** One person and robots. */
   private get alone() {
-    return !this.six && this.chairs.filter((c) => c.person).length === 1;
+    return this.chairs.filter((c) => c.person).length === 1;
   }
   /** That person asks to have it back. */
   private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: number } | null = null;
@@ -146,6 +150,8 @@ export class Table {
   /** The round that goes on, to look back at. */
   round: Played | null = null;
   private chairs: Chair[];
+  /** How well the robots play, by seats, also where no chair is at the moment. */
+  private readonly levels: Level[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
   /** Who has found the table full and waits at the door, by their lines. */
@@ -194,20 +200,17 @@ export class Table {
     private readonly engine: Engine,
     private readonly thinker: Thinker,
     settings: Settings,
-    levels: [Level, Level, Level, Level] = [3, 3, 3, 3],
+    /** of the robots, by seats; the usual one where there is none */ levels: readonly Level[] = [],
     private readonly pace: Pace = PACE,
     private readonly random: () => number = Math.random,
   ) {
+    this.levels = [...levels];
     const faces = NAMES.map((_, i) => ({ i, by: random() })).sort((a, b) => a.by - b.by);
-    this.chairs = levels.map((robot, i) => ({ robot, face: faces[i].i, person: null, stand: false }));
+    this.chairs = Array.from({ length: 4 }, (_, i) => ({ robot: levels[i] ?? 3, face: faces[i].i, person: null }));
     this.settings = settings;
     this.fit();
   }
 
-  /** Six people play by themselves: there are no robots, and an empty chair is an empty chair. */
-  private get six() {
-    return this.settings.rules.people === 6;
-  }
   private get seats(): Seat[] {
     return this.chairs.map((_, i) => i as Seat);
   }
@@ -222,7 +225,8 @@ export class Table {
       p.port = null;
       this.leave(p);
     }
-    while (this.chairs.length < n) this.chairs.push({ robot: 3, face: -1, person: null, stand: false });
+    while (this.chairs.length < n) this.chairs.push({ robot: this.levels[this.chairs.length] ?? 3, face: -1, person: null });
+    this.chairs.forEach((c, i) => (this.levels[i] = c.robot));
     const over = this.chairs.splice(n).flatMap(({ person }) => person ?? []).sort((a, b) => +b.host - +a.host);
     for (const [key, x] of this.sat) if (x.seat >= n) this.sat.delete(key);
     for (const p of over) {
@@ -237,8 +241,6 @@ export class Table {
       out.port({ at: 'no', why: 'full' });
       this.waits(out.port, out.name);
     }
-    // also another clock comes by here: for whoever is gone the host's word stands
-    for (const c of this.chairs) if (c.person?.port) c.stand = false;
   }
 
   // ---- coming and going ----
@@ -269,7 +271,7 @@ export class Table {
             return port({ at: 'no', why: 'closed', by: 'host', refused: true });
           }
           me = this.hello(port, ask.key, ask.name, ask, host, sit);
-          if (me) me.seats = ask.seats ?? 4, me.takes = !!ask.takes;
+          if (me) (me.seats = ask.seats ?? 4), (me.takes = !!ask.takes), (me.phrases = ask.phrases ?? FIRST_COUNT);
         };
         sit();
       } else if (me?.port === port) this.hear(me, ask);
@@ -295,11 +297,13 @@ export class Table {
         if (this.game) this.shows([port]), (this.shown = true);
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [], named: [] };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
       this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
       this.chairs[seat].offer = false;
+      // whoever takes over from a robot has a whole turn
+      if (this.game?.look(0).current === seat) this.clockAt = null;
     }
     // the same person on another tab or device: the old one is shown out
     const was = p.port;
@@ -308,14 +312,11 @@ export class Table {
     if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
       this.since = Date.now();
       this.knocks = [];
-      // six have waited for them, and the clock has not
-      if (this.six) this.clockAt = null;
     }
     // whoever sits here may take another name, but not one after the other: everybody is told of each
     const called = cleanName(name) || GUEST;
     if (p.name !== called && (p.port !== port || maySpeak(p.named, Date.now()))) p.name = called;
     p.port = port;
-    this.chairs[this.seatOf(p)!].stand = false;
     this.waits(port, null);
     p.missed = false;
     p.away = false;
@@ -419,7 +420,10 @@ export class Table {
         this.tell();
         return this.stir(seat);
       case 'say': {
-        if (maySpeak(p.said, Date.now())) for (const q of this.people.values()) q.port?.({ at: 'say', seat, what: ask.what });
+        if (!maySpeak(p.said, Date.now())) return;
+        // an older page would show nothing for a phrase that it does not know: it gets the words
+        const text = phrase(ask.what - FIRST);
+        for (const q of this.people.values()) q.port?.(text && ask.what - FIRST >= q.phrases ? { at: 'write', seat, text } : { at: 'say', seat, what: ask.what });
         return;
       }
       case 'write': {
@@ -509,7 +513,7 @@ export class Table {
 
   private async hint(p: Person, seat: Seat) {
     const { game, turn } = this;
-    if (!game || this.six || game.look(seat).current !== seat || this.over()) return;
+    if (!game || game.look(seat).current !== seat || this.over()) return;
     // the button is not there then; a page of an older version has it, and waits for an answer
     if (!this.settings.hint) return p.port?.({ at: 'hint', moves: [], turn });
     // one question at a time, or the robots have no time left to think
@@ -549,10 +553,7 @@ export class Table {
     this.tell();
   }
   private trade(a: Seat, b: Seat) {
-    const [x, y] = [this.chairs[a], this.chairs[b]];
-    [this.chairs[a], this.chairs[b]] = [y, x];
-    // among six only people change places: the robots wait where they are until four play again
-    if (this.six) [x.robot, x.face, y.robot, y.face] = [y.robot, y.face, x.robot, x.face];
+    [this.chairs[a], this.chairs[b]] = [this.chairs[b], this.chairs[a]];
     // whoever comes back goes where the chair is now
     for (const x of this.sat.values()) x.seat = x.seat === a ? b : x.seat === b ? a : x.seat;
     // it is people who are ready, not seats
@@ -780,18 +781,9 @@ export class Table {
   size(people: People) {
     if (!this.game && people !== this.settings.rules.people) this.set({ ...this.settings, rules: { ...this.settings.rules, people } });
   }
-  /** At a table of six: whether the match goes on without whoever is not at this seat, until somebody is. */
-  stand(seat: Seat, on: boolean) {
-    const chair = this.chairs[seat];
-    if (!this.six || !this.game || !chair || (on && chair.person?.port) || chair.stand === on) return;
-    chair.stand = on;
-    this.room();
-    this.tell();
-    this.stir(seat);
-  }
-  /** False, and nothing happens, if six are to play and not all of them are here. */
+  /** False, and nothing happens, while the room is on its way to another device. */
   begin(): boolean {
-    if (this.held || this.six && !this.chairs.every((c) => c.person?.port)) return false;
+    if (this.held) return false;
     this.forget();
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
@@ -806,7 +798,7 @@ export class Table {
       p.auto = false;
       p.slept = 0;
     }
-    for (const c of this.chairs) c.stand = c.offer = false;
+    for (const c of this.chairs) c.offer = false;
     this.changed();
     return true;
   }
@@ -848,7 +840,6 @@ export class Table {
     this.game?.close();
     this.game = null;
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);
-    for (const c of this.chairs) c.stand = false;
     this.changed();
   }
   /** Another page deals from here on. Nobody is told anything: they find it by themselves. */
@@ -878,7 +869,7 @@ export class Table {
 
   /** Writes the round down from here on. With six there is nothing to practise with, and it would be kept in vain. */
   private record() {
-    this.round = this.game && !this.six ? { start: text(this.game.save()), moves: [] } : null;
+    this.round = this.game && this.chairs.length === 4 ? { start: text(this.game.save()), moves: [] } : null;
   }
 
   /** ms for which this seat can take back what it played: its last play, until another person has played, once a round. */
@@ -890,7 +881,7 @@ export class Table {
   }
   private begs(seat: Seat) {
     if (!this.undoes(seat)) return;
-    const waits = this.seats.filter((s) => { const { person: p, stand } = this.chairs[s]; return (s & 1) !== (seat & 1) && p?.port && !p.auto && !stand; });
+    const waits = this.seats.filter((s) => { const { person: p } = this.chairs[s]; return (s & 1) !== (seat & 1) && p?.port && !p.auto; });
     this.plea = { seat, at: Date.now(), waits: new Set(waits), timer: once(() => this.answer(false), UNDO) };
     if (!waits.length) return this.answer(true);
     // meanwhile no robot plays
@@ -972,10 +963,9 @@ export class Table {
     if (look.phase === Phase.RoundOver || look.phase === Phase.MatchOver) {
       if (this.held) return;
       // whoever lets a robot play for them does not keep the others waiting
-      // and among six nobody is left behind: the next round waits also for whoever is not here
       const waiting = this.seats.filter((s) => {
-        const { person, stand } = this.chairs[s];
-        return !this.ready.has(s) && !person?.auto && !stand && (this.six || person?.port);
+        const { person } = this.chairs[s];
+        return !this.ready.has(s) && !person?.auto && person?.port;
       });
       const next = () => {
         this.another();
@@ -983,18 +973,16 @@ export class Table {
       };
       // nobody here at all: the match waits for somebody to come back
       if (!waiting.length) return this.ready.size ? after(0, next) : undefined;
-      if (this.settings.clock && look.phase === Phase.RoundOver && this.ready.size && !waiting.some((s) => !this.chairs[s].person?.port)) after(this.pace.round, next);
+      if (this.settings.clock && look.phase === Phase.RoundOver && this.ready.size) after(this.pace.round, next);
       return;
     }
     const seat = look.current;
-    const { person, robot, stand } = this.chairs[seat];
+    const { person, robot } = this.chairs[seat];
     const fresh = look.last === null && look.log.length > 0;
     const bomb = look.last && (look.last.kind === Kind.Bomb || look.last.kind === Kind.StraightFlush || look.last.kind === Kind.JokerBomb);
     // the cards have to be dealt first, and a bomb gets its moment
     const wait = this.pace.trick * (fresh ? 1 : !look.log.length ? (look.anti ? 2.7 : 1.8) : look.last?.kind === Kind.JokerBomb ? 2 : bomb ? 1.1 : 0);
-    // six wait for whoever is not here, until the host does not want to any more
-    if (this.six && !stand && !person?.port && !person?.auto) return;
-    if (!person || person.auto || stand) return void this.robotMove(epoch, person ? 3 : robot, wait);
+    if (!person || person.auto) return void this.robotMove(epoch, person ? 3 : robot, wait);
     if (!person.port) {
       if (person.missed) return void this.robotMove(epoch, 3, wait);
       return after(this.pace.gone, () => {
@@ -1024,8 +1012,7 @@ export class Table {
     const began = Date.now();
     let move: Move;
     try {
-      // no robot knows the game of six: the simplest move is made, a pass where one may
-      move = this.six ? game.legal()[0] : await this.thinker.move(game.blind(this.seed()), level);
+      move = await this.thinker.move(game.blind(this.seed()), level);
     } catch {
       // the match may have been ended meanwhile, and its game closed
       if (epoch !== this.epoch) return;
@@ -1036,7 +1023,7 @@ export class Table {
     const pass = move.kind === Kind.Pass;
     // when no person has cards any more, robots bring it to an end quickly
     const { finished } = game.look(0);
-    const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
+    const brisk = this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
     const { before } = this;
     const hold = before && !before.pass && !this.alone && this.undoes(before.seat) ? before.at + this.pace.hold - Date.now() : 0;
@@ -1052,7 +1039,7 @@ export class Table {
     // people look as they like; no robot looks like anybody else
     const taken = new Set(this.chairs.flatMap(({ person }) => (person ? near(person) : [])));
     // a robot keeps its face as long as it can, whoever comes and goes
-    const robots = this.six ? [] : this.chairs.filter((c) => !c.person);
+    const robots = this.chairs.filter((c) => !c.person);
     const double = robots.filter((c) => c.face < 0 || taken.has(c.face) || !taken.add(c.face));
     for (const c of double) {
       while (c.face < 0 || taken.has(c.face)) c.face = (c.face + 1) % NAMES.length;
@@ -1063,9 +1050,8 @@ export class Table {
     const named = (p: Person) => (p.host && p.name === ME && this.people.size > 1 ? HOST : p.name);
     // two whom one could not tell apart get a number
     const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
-    return this.chairs.map(({ robot, face, person, stand }, i): Sitter => {
-      if (person) return { kind: 'person', id: this.idOf(person.key, person.host), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto || stand, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
-      if (this.six) return { kind: 'empty', name: '', face: 0, auto: stand };
+    return this.chairs.map(({ robot, face, person }, i): Sitter => {
+      if (person) return { kind: 'person', id: this.idOf(person.key, person.host), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     });
   }
@@ -1126,7 +1112,7 @@ export class Table {
       v: 1,
       ...(this.hostBadge && { hostBadge: this.hostBadge }),
       settings: this.settings,
-      chairs: this.chairs.map(({ robot, face, person: p, stand }) => ({ robot, face, ...(stand && { stand }), ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
+      chairs: this.chairs.map(({ robot, face, person: p }) => ({ robot, face, ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
       ...(this.game && { match: this.match }),
       story: this.game && this.story,
@@ -1142,7 +1128,7 @@ export class Table {
     try {
       const settings = settle(saved.settings);
       if (saved.v !== 1 || saved.chairs.length !== settings.rules.people) return null;
-      const t = new Table(engine, thinker, settings, saved.chairs.slice(0, 4).map((c) => c.robot) as [Level, Level, Level, Level], pace);
+      const t = new Table(engine, thinker, settings, saved.chairs.map((c) => c.robot), pace);
       if (typeof saved.hostBadge === 'string' && BADGE.test(saved.hostBadge)) t.hostBadge = saved.hostBadge;
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
@@ -1155,13 +1141,12 @@ export class Table {
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;
-        t.chairs[s].stand = !!t.game && !!c.stand;
         if (!c.person) return;
         const { place = t.places + 1, loud = false } = c.person;
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [], named: [] };
+        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

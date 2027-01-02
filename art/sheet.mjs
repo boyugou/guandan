@@ -1,5 +1,6 @@
 // Every place as it is seen in the running game, for judging them side by side. Needs a build in dist/, and magick.
 //   node art/sheet.mjs <folder for the pictures> [--place yard,lamp] [--size 568x320,1440x900] [--scene home,turn,six,bomb,end,react,strip]
+// --level 0,9,12: the same place as it looks when the higher side plays these levels, 0 for a 2 and 12 for an ace.
 // react: what a place answers to a bomb, 0.5, 1.1 and 2 seconds after it; strip: the same every 100 ms for 3 seconds. Time stands still in the page and is pushed on by hand, so that every picture shows the same moment.
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -16,6 +17,7 @@ const of = (name, all) => (process.argv.includes(`--${name}`) ? process.argv[pro
 const PLACES = of('place', [...new Set([...readFileSync(join(root, 'src/ui/place.tsx'), 'utf8').matchAll(/\['(\w+)', t\(/g)].map((m) => m[1]))]);
 const SIZES = of('size', ['568x320', '844x390', '390x844', '1440x900']);
 const SCENES = of('scene', ['home', 'turn', 'six', 'end']);
+const LEVELS = of('level', ['']);
 mkdirSync(to, { recursive: true });
 
 const { module: E } = await runnerImport(join(root, 'src/engine/engine.ts'));
@@ -142,7 +144,10 @@ async function look(scene, size) {
     for (let i = 0; i < 600 && !(await page.evaluate(() => window.arrived)); i++) await sleep(40), await run(33);
     await run(scene === 'bomb' ? 66 : 400);
     const shot = (name) => page.screenshot({ path: join(to, `${scene}-${size}-${name}.png`), scale: width > 1000 ? 'css' : 'device' });
-    if (!REACTS(scene)) await shot(place);
+    if (!REACTS(scene)) for (const level of LEVELS) {
+      if (level) await page.evaluate((level) => { const { world } = document.querySelector('canvas.world').stage; world.tell(level, true); }, Number(level)), await run(66);
+      await shot(place + (level && `-${level}`));
+    }
     else {
       // the position may have had bombs in it: here it is the first one for a long time
       await page.evaluate(() => { const { world } = document.querySelector('canvas.world').stage; world.used = { to: 0, many: 0 }; world.strike(8, 1.5); });
@@ -151,7 +156,7 @@ async function look(scene, size) {
   }
   await context.close();
   const wide = width > height;
-  execFileSync('magick', ['montage', ...PLACES.flatMap((p) => (REACTS(scene) ? AFTER.map((_, i) => `${p}-${i}`) : [p])).map((p) => join(to, `${scene}-${size}-${p}.png`)), '-tile', `${scene === 'strip' ? 6 : scene === 'react' ? 3 : wide ? 2 : 4}x`, '-geometry', `${scene === 'strip' ? 420 : scene === 'react' ? 660 : wide ? 1000 : 480}x+8+8`, '-background', '#222', join(to, `sheet-${scene}-${size}.jpg`)]);
+  execFileSync('magick', ['montage', ...PLACES.flatMap((p) => (REACTS(scene) ? AFTER.map((_, i) => `${p}-${i}`) : LEVELS.map((l) => p + (l && `-${l}`)))).map((p) => join(to, `${scene}-${size}-${p}.png`)), '-tile', `${scene === 'strip' ? 6 : scene === 'react' ? 3 : wide ? 2 : 4}x`, '-geometry', `${scene === 'strip' ? 420 : scene === 'react' ? 660 : wide ? 1000 : 480}x+8+8`, '-background', '#222', join(to, `sheet-${scene}-${size}.jpg`)]);
   console.log(join(to, `sheet-${scene}-${size}.jpg`));
 }
 try {

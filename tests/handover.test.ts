@@ -63,6 +63,29 @@ test.each([4, 6] as const)('among %i the match goes on at the other device, with
   next.close();
 });
 
+test('the robots of six go along, each as well as it played, and play there', async () => {
+  const table = new Table(engine, quick, { ...SETTINGS, rules: { ...RULES, people: 6 } }, [3, 1, 3, 6, 3, 1], FAST);
+  table.invite(false);
+  const all = [new Guest(table, 'host', true, HOST), new Guest(table, 'p0')];
+  table.begin();
+  table.hold(true);
+  for (const g of all) (g.on = plays), plays(g);
+  await until(() => all[0].scene.look!.phase >= Phase.RoundOver, 60_000);
+  const robots = (g: Guest) => g.scene.seats.map((s) => (s.kind === 'robot' ? [s.level, s.name] : s.kind));
+  const before = robots(all[0]);
+  expect(before.filter(Array.isArray).map((x) => x[0])).toEqual([1, 6, 3, 1]);
+  const got = line(send(table))!;
+  const next = Table.restore(rekeyed(got.saved, (k) => (k === all[1].key ? 'raw-key-of-the-heir' : k), 'raw-key-of-the-heir'), engine, quick, FAST)!;
+  next.taken(all[1].key);
+  table.halt();
+  const now = [new Guest(next, 'host', false, ROOMKEY), new Guest(next, 'p0', true, 'raw-key-of-the-heir')];
+  expect(now.map(robots)).toEqual([before, before]);
+  for (const g of now) (g.on = plays), g.say({ do: 'ready' });
+  await until(() => now[0].scene.look!.round === 2 && now[0].scene.look!.phase >= Phase.RoundOver, 60_000);
+  expect(now.map(robots)).toEqual([before, before]);
+  next.close();
+});
+
 test('during a round nothing can be had, and no answer begins one meanwhile', async () => {
   const { table, all } = at(4);
   table.begin();

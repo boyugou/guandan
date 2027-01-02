@@ -1,18 +1,16 @@
-// Six people at one table: three decks, no robots, and nobody is left behind.
+// Six people at one table: three decks, people and robots as with four.
 import { expect, test } from 'vitest';
-import { Kind, Phase, RULES, type Seat } from '../src/engine/engine';
+import { Phase, RULES, type Seat } from '../src/engine/engine';
 import { parseAsk, parseTell } from '../src/table/parse';
 import { SETTINGS } from '../src/table/settings';
-import { Table, type Thinker } from '../src/table/table';
+import { Table, } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const SIX = { ...SETTINGS, rules: { ...RULES, people: 6 as const } };
 const NAMES = ['host', 'anna', 'bert', 'cleo', 'dora', 'emil'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** No robot may ever be asked about a game of six. */
-const nobody: Thinker = { move: () => { throw new Error('a robot was asked'); }, hint: () => { throw new Error('a robot was asked'); } };
 function full(settings = SIX, pace = FAST) {
-  const table = new Table(engine, nobody, settings, undefined, pace);
+  const table = new Table(engine, quick, settings, undefined, pace);
   const all = NAMES.map((n, i) => new Guest(table, n, !i));
   return { table, all };
 }
@@ -30,12 +28,10 @@ test('four chairs become six and six become four, and who is seated stays as lon
   const host = new Guest(table, 'host', true), anna = new Guest(table, 'anna');
   expect(table.sitters().map((s) => s.kind)).toEqual(['person', 'robot', 'person', 'robot']);
   table.size(6);
-  expect(host.scene.seats.map((s) => s.kind)).toEqual(['person', 'empty', 'person', 'empty', 'empty', 'empty']);
+  expect(host.scene.seats.map((s) => s.kind)).toEqual(['person', 'robot', 'person', 'robot', 'robot', 'robot']);
   expect(host.scene.settings.rules.people).toBe(6);
   expect(anna.scene.me).toBe(2);
-  // nobody begins before all are here
-  expect(table.begin()).toBe(false);
-  expect(table.game).toBeNull();
+  expect(new Set(table.sitters().map((s) => s.face)).size).toBeGreaterThan(4);
   anna.say({ do: 'sit', seat: 5 });
   expect(anna.scene.me).toBe(5);
   table.swap(0, 4);
@@ -78,7 +74,7 @@ test('a chair that is not at this table cannot be taken', () => {
 
 test('six play whole rounds, with tribute, and nobody is told the hand of another', async () => {
   const { table, all } = full();
-  expect(table.begin()).toBe(true);
+  table.begin();
   // what goes over the line is what is checked, as another page would read it
   const told = (g: Guest) => {
     const t = parseTell(JSON.stringify({ at: 'scene', scene: g.scene }));
@@ -117,69 +113,88 @@ test('six play whole rounds, with tribute, and nobody is told the hand of anothe
   table.close();
 });
 
-test('whoever loses the line is waited for, until the host lets the match go on without them', async () => {
+test('one person alone plays whole matches with five robots, and is given hints', async () => {
+  const table = new Table(engine, quick, { ...SIX, rules: { ...SIX.rules, rounds: 4 } }, [1, 3, 6, 1, 3, 6], FAST);
+  const me = new Guest(table, 'host', true);
+  expect(me.scene.seats.map((s) => (s.kind === 'robot' ? s.level : 0))).toEqual([0, 3, 6, 1, 3, 6]);
+  table.begin();
+  let asked = 0;
+  me.on = () => {
+    const { look } = me.scene;
+    if (look?.phase === Phase.RoundOver && !me.scene.ready.length) me.say({ do: 'ready' });
+    else if (look && look.phase < Phase.RoundOver && look.current === look.me) me.say({ do: 'hint' });
+  };
+  await until(() => {
+    const hint = me.heard.filter((h) => h.at === 'hint').at(-1);
+    if (hint?.at === 'hint' && hint.turn === me.scene.turn) asked++, me.say({ do: 'play', turn: hint.turn, move: hint.moves[0] });
+    return me.scene.look!.phase === Phase.MatchOver;
+  });
+  expect(asked).toBeGreaterThan(5);
+  expect(me.scene.look!.round).toBeGreaterThanOrEqual(4);
+  table.close();
+});
+
+test('a robot plays for whoever loses the line, and they come back to their own hand', async () => {
   const { table, all } = full();
   table.begin();
   if (turn(all) === all[0]) simple(table, all);
   const gone = turn(all), seat = gone.scene.me as Seat, { turn: then } = gone.scene;
-  const { hand, last } = gone.scene.look!, led = !last;
+  const { hand } = gone.scene.look!;
   leaves(gone);
-  await wait(60);
   const host = all[0];
-  expect(host.scene.turn).toBe(then);
   expect(host.scene.seats[seat]).toMatchObject({ kind: 'person', here: false, auto: false });
   // somebody else does not get the seat
   expect(new Guest(table, 'late').no).toEqual(['full']);
-  table.stand(seat, true);
-  expect(host.scene.seats[seat]).toMatchObject({ here: false, auto: true });
   await until(() => host.scene.turn > then);
-  // the lowest single by whoever leads, and a pass by anybody else
-  expect(host.scene.look!.log.at(-1)).toMatchObject({ p: seat, m: { kind: led ? Kind.Single : Kind.Pass } });
-  // back again: the seat, the hand but for what was played, and one's own moves
+  expect(host.scene.look!.log.at(-1)!.p).toBe(seat);
   const back = new Guest(table, gone.name);
   expect(back.scene.me).toBe(seat);
   expect(back.scene.look!.hand.every((c) => hand.includes(c))).toBe(true);
   expect(back.scene.seats[seat]).toMatchObject({ here: true, auto: false });
-  // nobody stands in for somebody who is here
-  table.stand(seat, true);
-  expect(back.scene.seats[seat]).toMatchObject({ auto: false });
   table.close();
 });
 
-test('whoever leaves a match of six leaves an empty chair, and a friend may take it', async () => {
+test('whoever leaves a match of six leaves it to a robot, and a friend may take the seat', () => {
   const { table, all } = full();
   table.begin();
   const gone = all.find((g) => g !== all[0] && g !== turn(all))!, seat = gone.scene.me as Seat;
   const hand = [...gone.scene.look!.hand].sort();
   gone.say({ do: 'bye' });
-  expect(all[0].scene.seats[seat]).toEqual({ kind: 'empty', name: '', face: 0, auto: false });
-  expect(parseTell(JSON.stringify({ at: 'scene', scene: all[0].scene }))).not.toBeNull();
-  table.stand(seat, true);
-  expect(all[0].scene.seats[seat]).toMatchObject({ kind: 'empty', auto: true });
+  expect(all[0].scene.seats[seat]).toMatchObject({ kind: 'robot', level: 3 });
   const friend = new Guest(table, 'friend');
   expect(friend.scene.me).toBe(seat);
   expect(friend.scene.seats[seat]).toMatchObject({ kind: 'person', auto: false });
   expect([...friend.scene.look!.hand].sort()).toEqual(hand);
+  // the host gives the seat to the next one who comes
+  table.replace(seat);
+  expect(table.sitters()[seat].kind).toBe('robot');
+  expect(new Guest(table, 'another').scene.me).toBe(seat);
   table.close();
 });
 
-test('a match of six is kept and goes on, and one of four that was kept before still does', () => {
+test('a match of six is kept and goes on, also one from before there were robots, and one of four', async () => {
   const { table, all } = full();
   table.begin();
   simple(table, all);
   const away = all.at(-1)!.scene.me as Seat;
-  leaves(all.at(-1)!);
-  table.stand(away, true);
+  all.at(-1)!.say({ do: 'bye' });
   const saved = JSON.parse(JSON.stringify(table.saved()));
   const hands = all.map((g) => [g.scene.me, g.scene.look!.hand] as const);
   table.close();
-  const again = Table.restore(saved, engine, nobody, FAST)!;
+  // as it was written then: an empty chair for which the host had let the match go on
+  Object.assign(saved.chairs[away], { stand: true, face: -1 });
+  const again = Table.restore(saved, engine, quick, FAST)!;
   expect(again.sitters().length).toBe(6);
-  expect(again.sitters()[away]).toMatchObject({ auto: true });
-  const back = NAMES.map((n, i) => new Guest(again, n, !i));
-  back.slice(0, 5).forEach((g, i) => expect([g.scene.me, g.scene.look!.hand]).toEqual(hands[i]));
+  expect(again.sitters()[away]).toMatchObject({ kind: 'robot', level: 3 });
+  const back = NAMES.slice(0, 5).map((n, i) => new Guest(again, n, !i));
+  back.forEach((g, i) => expect([g.scene.me, g.scene.look!.hand]).toEqual(hands[i]));
+  for (let n = 0; n < 12; n++) {
+    const then = back[0].scene.turn, g = turn(back);
+    if (g) simple(again, back);
+    await until(() => back[0].scene.turn > then);
+  }
   again.close();
-  expect(Table.restore({ ...saved, chairs: saved.chairs.slice(0, 4) }, engine, nobody, FAST)).toBeNull();
+  expect(Table.restore({ ...saved, chairs: saved.chairs.slice(0, 4) }, engine, quick, FAST)).toBeNull();
   const four = new Table(engine, quick, SETTINGS, undefined, FAST);
   new Guest(four, 'host', true);
   four.begin();
@@ -191,16 +206,12 @@ test('a match of six is kept and goes on, and one of four that was kept before s
   same.close();
 });
 
-test('the clock ends a turn of six with the simplest move, and never that of somebody who is not here', async () => {
+test('the clock ends a turn of six', async () => {
   const { table, all } = full({ ...SIX, clock: 0.05 as 15 });
   table.begin();
   const first = turn(all), began = first.scene.turn;
   await until(() => all[0].scene.turn > began);
-  expect(all[0].scene.look!.log[0].m.kind).toBe(Kind.Single);
-  const gone = turn(all), then = gone.scene.turn;
-  leaves(gone);
-  await wait(200);
-  expect(Math.max(...all.map((g) => g.scene.turn))).toBe(then);
+  expect(all[0].scene.look!.log.length).toBeGreaterThan(0);
   table.close();
 });
 
@@ -230,33 +241,22 @@ test('a page that knows only four seats is told so at a table of six, and takes 
   expect(old.scene.me).toBe(2);
   table.size(6);
   expect(old.no).toEqual(['version']);
-  expect(table.sitters()[2].kind).toBe('empty');
+  expect(table.sitters()[2].kind).toBe('robot');
   const other = new Guest(table, 'other', false, undefined, 4);
   expect(other.no).toEqual(['version']);
   expect(table.sitters().filter((s) => s.kind === 'person').length).toBe(1);
   table.close();
 });
 
-test('another clock in the middle of a match does not take back that it goes on without somebody', () => {
-  const { table, all } = full();
-  expect(table.begin()).toBe(true);
-  const seat = all[1].scene.me!;
-  leaves(all[1]);
-  table.stand(seat, true);
-  table.set({ ...table.settings, clock: 30 });
-  expect(table.sitters()[seat]).toMatchObject({ here: false, auto: true });
-  table.close();
-});
-
-test('robots play as well as before when four play again, whoever changed places among six', () => {
+test('each robot keeps its level, whether four or six play', () => {
   const table = new Table(engine, quick, SETTINGS, [1, 5, 6, 7], FAST);
   new Guest(table, 'host', true);
   table.size(6);
-  table.swap(1, 4);
-  table.swap(3, 5);
-  table.swap(0, 2);
+  table.robot(5, 6);
   table.size(4);
   expect(table.saved().chairs.map((c) => c.robot)).toEqual([1, 5, 6, 7]);
+  table.size(6);
+  expect(table.saved().chairs.map((c) => c.robot)).toEqual([1, 5, 6, 7, 3, 6]);
   table.close();
 });
 

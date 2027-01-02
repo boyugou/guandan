@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { Engine, Kind, MOST, Phase, RULES, type Seat } from '../src/engine/engine';
+import { Engine, Kind, MOST, Phase, RULES, type Move, type Seat } from '../src/engine/engine';
 
 const engine = await Engine.start(readFileSync('src/engine/rules.wasm'));
 const ALL: Seat[] = [0, 1, 2, 3, 4, 5];
@@ -29,7 +29,15 @@ test('six people play whole rounds with the simplest moves', () => {
       expect(look.hand.length).toBeLessThanOrEqual(MOST.hand);
       expect(look.tribute.length).toBeLessThanOrEqual(MOST.tribute);
       expect(g.play(((current + 1) % 6) as Seat, m)).toBe(false);
-      expect(g.hint(1)).toEqual([]);
+      const good = g.hint(1);
+      expect(good.length).toBe(g.legal().length);
+      const plays = (x: Move) => JSON.stringify([x.kind, x.key, x.cards]);
+      expect(g.legal().map(plays)).toContain(plays(good[0]));
+      // what a player is given knows no hand but that of the one to move, and that is enough for the same move
+      const blind = engine.load(g.blind(7))!;
+      expect(blind.look(current).hand).toEqual(look.hand);
+      for (const level of [1, 3]) expect(blind.think(level, 0, 5)).toEqual(g.think(level, 0, 5));
+      blind.close();
       expect(g.play(current, m)).toBe(true);
     }
     const { result, rest, finished } = g.look(5);
