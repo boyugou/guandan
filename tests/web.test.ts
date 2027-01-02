@@ -145,8 +145,8 @@ test('everything arrives once and in order over a line that loses, doubles and m
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(retries).toHaveLength(messages.length);
-    // that something was missing it has said already
-    expect(receipts.length).toBeGreaterThan(0);
+    // The timer has fired. Let the receipt finish sealing without advancing the retry clock.
+    await vi.waitFor(() => expect(receipts.length).toBeGreaterThan(0), { interval: 0 });
     receipts.length = 0;
     for (const f of retries) await b.hear(f);
     expect(got).toEqual(messages);
