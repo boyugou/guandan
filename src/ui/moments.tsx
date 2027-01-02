@@ -4,7 +4,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { t } from '../lang';
-import type { Stage } from '../scene/stage';
+import type { Places, Stage } from '../scene/stage';
 import type { Scene } from '../table/protocol';
 import { best } from '../table/story';
 import { prefs } from './state';
@@ -14,30 +14,52 @@ import { around, nameOf, team } from './words';
 /** Seconds until the cheering, or the silence, has had its time. */
 const AFTER = { won: 3.5, lost: 2.2 };
 
-/** What is free between the title and the button, as parts of the width: that depends on the language and the window. */
-function room(): [number, number] {
-  const [all, title, label] = ['#stage', '.finale h2', '.over-disc span'].map((q) => document.querySelector(q)?.getBoundingClientRect());
-  if (!all || !title) return [0.46, 0.72];
-  // on a phone held upright the page lies on its side
-  const at = (r: DOMRect, end: boolean) => (size.value.turned ? ((end ? r.bottom : r.top) - all.top) / all.height : ((end ? r.right : r.left) - all.left) / all.width);
-  // for the left hand the title is on the right; counted from the title it is the same
+/** Narrower than this, in px, one cannot see what it is, and it is left out. */
+const LEAST = 78;
+/**
+ * Where the bomb has room, as parts of the picture: from, to, and how low; and how low its caption may hang. Beside the
+ * title that depends on the language, the window and on who is waited for. It never lies on what is written.
+ */
+function room(): { at: [number, number, number] | null; over: number } {
+  const { w, h, turned } = size.value;
+  // a page that is not much wider than high has the most room between the eggs and the title
+  if (w / h < 1.2) return { at: [0.26, 0.74, 0.735], over: 1 };
+  const all = document.querySelector('#stage')!.getBoundingClientRect();
+  // as the stage has it: on a phone held upright the page lies on its side
+  const seen = (q: string, box = false) => [...document.querySelectorAll(q)].flatMap((e) => {
+    const r = document.createRange();
+    // what is written, where the box around it may be wider; a label has a second line that only its box knows
+    r.selectNodeContents(e);
+    const { left, right, top, bottom, width } = (box ? e : r).getBoundingClientRect();
+    return !width ? [] : turned ? [{ from: (top - all.top) / all.height, to: (bottom - all.top) / all.height, top: (all.right - right) / all.width, low: (all.right - left) / all.width }]
+      : [{ from: (left - all.left) / all.width, to: (right - all.left) / all.width, top: (top - all.top) / all.height, low: (bottom - all.top) / all.height }];
+  });
+  const [title] = seen('.finale h2');
+  if (!title) return { at: null, over: 1 };
+  const words = [title, ...seen('.finale .gain')];
+  const others = seen('.over-disc span, .finale-wait', true);
+  // for the left hand the title is on the right
   const left = prefs.peek().lefty;
-  const way = (x: number) => (left ? 1 - x : x);
-  const from = way(at(title, !left)) + 0.025;
-  const to = Math.min(label ? way(at(label, left)) : 0.76, 0.8) - 0.025;
-  // never so narrow that one cannot see what it is
-  const begin = to - from < 0.16 ? to - 0.16 : Math.max(from, to - 0.34);
-  return left ? [way(to), way(begin)] : [begin, to];
+  const [a, b] = left ? [Math.max(0.2, ...others.map((x) => x.to)), Math.min(...words.map((x) => x.from))] : [Math.max(...words.map((x) => x.to)), Math.min(0.8, ...others.map((x) => x.from))];
+  const [from, to] = [a + 0.02, b - 0.02];
+  if ((to - from) * w < LEAST) return { at: null, over: 1 };
+  const low = Math.max((title.top + title.low) / 2, 0.815);
+  // beside the title, where there is more room than it needs
+  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top };
 }
 
 /** What stands behind the number of rounds, and what stands over the bomb. */
-export function useMoments(scene: Scene, stage: Stage) {
+export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
+  const above = at?.prize;
+  // a caption with a long name gives way to the disc
+  const [x, , r] = at?.discs.play ?? [0, 0, 0];
+  const aside = !above ? '' : prefs.value.lefty ? `max(-50%, ${x + r + 6 - above[0]}px)` : `min(-50%, ${x - r - 6 - above[0]}px - 100%)`;
   const look = scene.look!;
   const winner = look.winner as 0 | 1;
   const us = winner === team(look.me);
   const told = useMemo(() => (scene.story && look.result!.over ? best(scene.story, winner) : null), [scene.story, winner]);
   const shown = useSignal<'' | 'on' | 'hurried'>('');
-  const free = useSignal<[number, number]>([0.46, 0.72]);
+  const over = useSignal(1);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
     if (!told) return;
@@ -51,20 +73,25 @@ export function useMoments(scene: Scene, stage: Stage) {
     return () => (clearTimeout(timer), removeEventListener('pointerdown', tap));
   }, []);
   const on = !!shown.value;
+  // measured first: then the cards know where they fly to
+  useEffect(() => {
+    if (!on) return;
+    const measure = () => {
+      const r = room();
+      stage.room = r.at;
+      over.value = r.over;
+    };
+    measure();
+    // the disc may still have been on its way to its place
+    const timer = setTimeout(measure, 900);
+    return () => clearTimeout(timer);
+  }, [on, size.value.w, size.value.h, scene]);
   useEffect(() => {
     if (!on || !told?.bomb) return;
     const { move, level, seat } = told.bomb;
     stage.boast(move, level, around(seat, look.me));
     return () => stage.boast(null);
   }, [on]);
-  useEffect(() => {
-    if (!on) return;
-    const measure = () => (stage.room = free.value = room());
-    measure();
-    // the disc may still have been on its way to its place
-    const timer = setTimeout(measure, 900);
-    return () => clearTimeout(timer);
-  }, [on, size.value.w, size.value.h]);
   const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
   // the title above says whose match it was
   const lines = told ? [
@@ -74,6 +101,6 @@ export function useMoments(scene: Scene, stage: Stage) {
   ].filter(Boolean) : [];
   return {
     lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
-    bomb: on && told?.bomb && <p class={`biggest ${shown.value}`} style={{ left: `${(free.value[0] + free.value[1]) * 50}%` }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: name(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
+    bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: name(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
   };
 }
