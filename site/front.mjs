@@ -59,7 +59,7 @@ export const front = ({ links, single, game }) => `${symbols}
 <main>
 <section class="hero">
 ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
-<div class="words"><h1><span class="sr">掼蛋：</span>四个人，两副牌，<br>从 2 打到 A</h1>${play('./')}</div>
+<div class="words"><h1><span class="sr">掼蛋：</span>四人两副牌，<br>六人三副牌</h1>${play('./')}</div>
 </section>
 
 <section class="scene">
@@ -75,13 +75,13 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 <section class="scene room">
 <div class="screen">${picture('room', '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码', [2532, 1170], '(min-width: 1240px) 1160px, 100vw')}</div>
 <div class="say"><h2>人不在一处，<br>也能开一桌</h2>
-<ol><li>一个人在网页上开房间。</li><li>把链接发给朋友，或者让他们用相机扫一下二维码。不用在一个地方，也不用连同一个 Wi-Fi。</li><li>牌桌在他们的浏览器里打开，不用装东西。缺几个人，就坐几个机器人。</li></ol>
+<ol><li>一个人打开网页版，点「开房间」，在左上角选「四人」或「六人」。</li><li>把链接私发给朋友，或者让他们扫码。大家用浏览器就能入座，房主记得开着网页。</li><li>四人桌有机器人补位。六人桌要等六位真人到齐才发牌，三副牌，队友隔位坐。</li></ol>
 <p>牌局在开房间的设备上进行。连不上对方时，公共服务器会转发加密的牌局消息。</p></div>
 </section>
 
 <section class="wide-picture">
 <div class="shade">${picture('end', '一副打完：梅姨头游，老秦二游，我们从 2 升到 5', [2560, 1184], '100vw')}</div>
-<div class="say"><h2>头游、二游，都是自己人</h2><p>双下，升三级。三次打 A 不过，退回 2。规矩各处不一样，开局前照你们那儿的改。</p></div>
+<div class="say"><h2>头游、二游，都是自己人</h2><p>四人桌上，双下升三级，三次打 A 不过退回 2。规矩各处不一样，开局前照你们那儿的改。</p></div>
 </section>
 
 <section class="options">
@@ -90,7 +90,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="bombs"><div class="say"><h2>谁炸得过谁</h2>
-<p>依次一个比一个大。六张再往上，张数越多越大，最多十张。四个王压住一切。</p></div>
+<p>图里是四人桌，越往后越大。六张起，张数越多越大，最多十张，四王最大。六人桌最多能凑十五张，王炸要集齐三张大王和三张小王。</p></div>
 <ol>${BOMBS.map(([name, cards]) => `<li>${row(cards, name)}<b class="d">${name}</b></li>`).join('')}</ol>
 <p class="wild">${card('2h*')}<span>打几，红桃几就是<strong>逢人配</strong>，可以当作除王以外的任何一张牌。</span></p>
 </section>
