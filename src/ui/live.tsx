@@ -25,7 +25,6 @@ import { nameOfCard } from './card';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
-import { cardOf } from './arrange';
 import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
