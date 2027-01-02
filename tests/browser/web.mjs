@@ -884,12 +884,14 @@ const T = {
           [last, moved] = [now, Date.now()];
         }).catch(quiet);
         for (const p of r.people) if (!asleep.has(p)) await p.page.evaluate(() => {
+          // between two pages there is none
+          if (!window.scenes) return [];
           const all = window.scenes.filter((s) => s.look && s.me !== null).map((s) => [s.look.round, s.me, s.look.me, s.look.phase, s.look.hand.length, s.look.result?.over ? `${s.look.winner} ${s.look.round} ${s.look.result.after}` : '']);
           window.scenes.splice(0, window.scenes.length - 1);
           return all;
         }).then((all) => {
           for (const [round, me, of, phase, cards, end] of all) {
-            if (end && ends[p.name]?.at(-1)?.[0] !== match) (ends[p.name] ??= []).push([match, end]);
+            if (end && ends[p.name]?.at(-1)?.[1] !== end) (ends[p.name] ??= []).push([match, end]);
             if (me !== of) wrong(`${p.name} sits at ${me} and sees the hand of ${of}`);
             if (phase > 1 || !cards) continue;
             const key = `${p.name} ${match}.${round}`;
@@ -1019,8 +1021,9 @@ const T = {
     stop = true;
     await Promise.all([watch, ...hands]);
     for (const [who, all] of Object.entries(ends)) log(`${who} saw these matches end (match, winner, rounds, levels): ${all.map((x) => x.join(' ')).join(' | ')}`);
+    // one who was asleep has missed some
     const whole = Math.max(0, ...Object.values(ends).map((x) => x.length));
-    say(rounds > 3 && whole > 0, `${rounds} rounds in ${minute()} minutes, ${whole} matches to their end`);
+    say(rounds > 3 && whole > 0, `${rounds} rounds in ${minute()} minutes, at least ${whole} matches to their end`);
     await secrets(r);
     await r.close();
   },
