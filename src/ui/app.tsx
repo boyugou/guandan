@@ -132,7 +132,7 @@ function Leaving() {
   const on = !!look && look.phase !== Phase.MatchOver && !borrowed.value;
   return (
     <Sheet title={on ? t('离开后牌局会暂停') : t('离开后房间会关闭')} onClose={close} class="instead">
-      <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('牌局会保存。回来后点“继续牌局”，再重新开房间。') : t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。'))}</p>
+      <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。')}</p>
       {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不离开，开启托管')}</Button> : <Button kind="main" onClick={close}>{t('不离开')}</Button>}
       {on && <p class="hint">{t('请保持本页面打开，不要锁屏或切换到其他应用。')}</p>}
       {canGive() && <Button onClick={() => (sheet.value = 'give')}>{t('移交房间')}</Button>}
