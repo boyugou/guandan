@@ -8,17 +8,28 @@ const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const message = '这一手你别急着出，等他们把大王打掉以后，你再把那副顺子和对子全都跑出去。';
 
-for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true, 'rows'], [6, 7, false, 'auto'], [6, 99, true, 'rows'], [6, 10984, false, 'columns']]) {
+// Deal a nine-card bomb into each row. After two or three passes it lies behind
+// the previous play in the middle or on the right. After four it sits below a pass.
+const bombDeal = 10984;
+for (const [people, seed, lefty, shape, passes = 0] of [
+  [4, 1, false, 'auto'], [4, 257, true, 'rows'], [6, 7, false, 'auto'], [6, 99, true, 'rows'],
+  [6, bombDeal, false, 'columns'], [6, bombDeal, true, 'rows', 2],
+  [6, bombDeal, false, 'auto', 3], [6, bombDeal, true, 'columns', 4],
+]) {
   const rules = { ...E.RULES, people };
   const g = engine.open(rules, [seed, 77]);
-  // Leave all 27 cards in the hand nearest the camera. The two left-hand deals have no answer.
-  const me = (g.look(0).current + people - 1) % people;
+  const me = (g.look(0).current + people - 1 + passes) % people;
   const moves = [];
-  const bombs = shape === 'columns';
+  const bombs = seed === bombDeal;
+  const chat = lefty && !bombs;
   for (let i = 1; i < people; i++) {
     const plays = g.legal().filter((m) => m.kind === (bombs ? E.Kind.Bomb : E.Kind.Tube)).sort((a, b) => a.cards.length - b.cards.length || a.key - b.key);
     const move = bombs && i === people - 1 ? plays.at(-1) : plays[0];
     if (!move || !g.play(g.look(0).current, move)) throw new Error(`missing play in deal ${seed}`);
+    moves.push(g.look(me));
+  }
+  for (let i = 0; i < passes; i++) {
+    assert.ok(g.play(g.look(0).current, E.PASS));
     moves.push(g.look(me));
   }
   g.close();
@@ -29,7 +40,11 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     turn: 100 + look.log.length, ready: [], story: { rounds: [], bomb: null }, look,
   } }));
   const join = async (flat) => {
-    const page = await open(b, `${url}#join`, { viewport: { width: 402, height: 714 }, hasTouch: true, prefs: { flat, name: '我', voice: 0, sound: 0, counter: true, big: lefty || bombs, lefty, shape } });
+    const page = await open(b, `${url}#join`, {
+      viewport: { width: 402, height: 714 }, hasTouch: true,
+      reducedMotion: passes ? 'reduce' : 'no-preference',
+      prefs: { flat, name: '我', voice: 0, sound: 0, counter: true, big: lefty || bombs, lefty, shape },
+    });
     await page.routeWebSocket(/\/ws$/, (ws) => {
       line = ws;
       ws.onMessage((m) => JSON.parse(m).do === 'hello' && tell(moves.at(flat ? -1 : -2)));
@@ -42,16 +57,18 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     const s = document.querySelector('canvas.world')?.stage;
     return s?.spots.size === n && !s.dealing && !s.busy && [...s.spots.values()].every(({ cards }) => cards.every((c) => !c.flight && c.now.at.distanceTo(c.goal.at) < 0.02));
   }, n);
-  await settled(people - 2);
+  const showing = (look) => [...new Map(look.log.map(({ p, m }) => [p, m])).values()].filter((m) => m.kind !== E.Kind.Pass).length;
+  const count = showing(moves.at(-1));
+  await settled(showing(moves.at(-2)));
   tell(moves.at(-1));
-  await settled(people - 1);
+  await settled(count);
   if (lefty) await page.getByText('没有牌压得过', { exact: true }).waitFor();
   for (const [width, height, inset = 0] of [[402, 714], [844, 390, 47], [568, 320], [834, 1194]]) {
     const style = await page.addStyleTag({ content: `#stage { --left: ${inset}px; --right: ${inset}px; --bottom: ${inset ? 21 : 0}px }` });
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(700);
-    await settled(people - 1);
-    if (width === 568 && lefty) await speak(page);
+    await settled(count);
+    if (width === 568 && chat) await speak(page);
     const wrong = await page.evaluate(() => {
       const s = document.querySelector('canvas.world').stage;
       const notes = [...document.querySelectorAll('.speaks p, .counter, .tag, .says, .remark, .comings')].map((e) => e.getBoundingClientRect());
@@ -81,14 +98,14 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
       }
       return [...lost];
     });
-    for (const w of wrong) errors.push(`${width}x${height} deal ${seed}: ${w}`);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play-${seed}-${width}.png`, scale: 'css' });
-    if (width === 568 && lefty) await read(page);
+    for (const w of wrong) errors.push(`${width}x${height} deal ${seed} after ${passes} passes: ${w}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play-${seed}${passes ? '-pass' + passes : ''}-${width}.png`, scale: 'css' });
+    if (width === 568 && chat) await read(page);
     await style.evaluate((s) => s.remove());
   }
   await page.context().close();
 
-  if (lefty) {
+  if (chat) {
     const plain = await join(true);
     await plain.waitForSelector('.deep0 .fan');
     await plain.setViewportSize({ width: 568, height: 320 });
