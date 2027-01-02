@@ -4,13 +4,14 @@ import { expect, test } from 'vitest';
 import { parseAst } from 'vite';
 import { each, lang, LANGS, t, wanted, type Lang, type Word } from '../src/lang';
 import { COUNT, FIRST, MOST } from '../src/lang/phrases';
+import { cleanWords } from '../src/table/say';
 import { FACES } from '../src/ui/words';
 
 const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
 
 /** Words of the discs, by which they are known in the program, and a stand-in for a picture that is always there. */
-const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续再]+$/.test(text) && /^(scene\/|ui\/(live|practice))/.test(file) || file === 'scene/faces.ts';
+const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续再重]+$/.test(text) && /^(scene\/|ui\/(live|practice))/.test(file) || file === 'scene/faces.ts';
 
 /** The texts in t(...) and zh(...), and the Chinese outside of them. */
 const keys = new Map<string, string>();
@@ -93,6 +94,8 @@ test('each language has its own words for every phrase, and they fit', () => {
     expect(offers.length, l).toBe(5);
     for (const group of offers) expect(group.length, l).toBeLessThanOrEqual(MOST.group);
     expect(all.filter((n) => !says[n] || [...says[n]].length > (l === 'zh' ? MOST.zh : MOST.other)), l).toEqual([]);
+    // an older page gets them as typed words, and what is typed goes through a filter
+    expect(Object.values(says).filter((s) => cleanWords(s) !== s), l).toEqual([]);
     if (l !== 'zh') expect(Object.values(says).filter((s) => HAN.test(s)), l).toEqual([]);
   }
   // the first ones are out in the world

@@ -29,8 +29,8 @@
 .writer input:focus-visible { outline: none; }
 
 /* Wide and low, above the buttons: on a phone one plays while it is open. */
-#stage .talk.low { width: calc(620px * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
-.low .usual b { max-width: none; width: auto; white-space: nowrap; } .talk.low .all { grid-template-columns: repeat(4, 1fr); } .talk.low .phrases button { min-height: calc(30px * var(--u)); padding: 0 calc(6px * var(--u)); } .low .purposes { grid-column: 1 / -1; } .low .usual b { max-width: none; width: auto; white-space: nowrap; } .talk.low .all { min-height: calc(60px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
+:root:not(:lang(zh)) .talk.low { --wide: 656px; } #stage .talk.low { width: calc(var(--wide, 620px) * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
+.talk.low .all { grid-template-columns: repeat(4, 1fr); } .talk.low .phrases button { min-height: calc(30px * var(--u)); padding: 0 calc(6px * var(--u)); } .low .purposes { grid-column: 1 / -1; } .low .usual b { max-width: none; width: auto; white-space: nowrap; } .talk.low .all { min-height: calc(60px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
 /* On a tablet no larger than it must be: it ends above the cards of whoever sits at the right. */
 #stage .talk:not(.low) { --u: var(--talk); font-size: calc(13px * var(--u)); } #stage .live .talk:not(.low) { top: calc(54px * var(--u) + var(--top)); }
 .live .talk.low { top: calc(42px * var(--u) + var(--top)); }

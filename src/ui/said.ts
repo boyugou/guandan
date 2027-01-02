@@ -1,11 +1,11 @@
 // What was said lately is gone with the page. The tab remembers whom to silence.
 
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import type { Scene } from '../table/protocol';
 import { phrase } from '../lang';
 import { FIRST } from '../lang/phrases';
-import { tabMutes } from '../mutes';
+import { blocked, tabMutes } from '../mutes';
 import { bubble, bubbles, speech } from './fx';
 import { session } from './state';
 import { around, panOf } from './words';
@@ -15,7 +15,8 @@ export interface Said { key: number; id: string; name: string; mine: boolean; te
 /** The last ones, the newest at the end. */
 export const lately = signal<Said[]>([]);
 /** People whose words are not shown on this device, by their badges. Nobody else learns of it. */
-export const silenced = tabMutes('guandan.silenced');
+const textOnly = tabMutes('guandan.silenced');
+export const silenced = computed(() => new Set([...textOnly.value, ...blocked.value]));
 /** The field to type in is open. */
 export const writing = signal(false);
 
@@ -62,10 +63,10 @@ effect(() => {
 });
 
 export function silence(id: string, on: boolean) {
-  const next = new Set(silenced.peek());
+  const next = new Set(textOnly.peek());
   if (on) next.add(id);
   else next.delete(id);
-  silenced.value = next;
+  textOnly.value = next;
 }
 
 /** Check the current speaker and the listener’s mute list every time the seat is drawn. */

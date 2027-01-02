@@ -7,7 +7,7 @@ import { FIRST, FIRST_COUNT } from '../lang/phrases';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
-import { badge, cleanWords, maySpeak } from './say';
+import { badge, cleanWords, maySpeak, objectionable } from './say';
 import { onward, recalled, settle, wanted } from './settings';
 import { begun, moved, tell, type Story } from './story';
 
@@ -49,6 +49,8 @@ type Chair = { robot: Level; /** of the robot */ face: number; person: Person | 
 
 export interface Saved {
   v: 1;
+  /** Random public host alias scoped to an invitation. No device key is needed to produce it. */
+  hostBadge?: string;
   settings: Settings;
   /** Four, or six where the rules say so. */
   chairs: { robot: Level; face?: number; stand?: boolean; person?: { key: string; name: string; face: number; look?: string; host: boolean; place?: number; loud?: boolean } }[];
@@ -94,7 +96,17 @@ export const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt
 /** As long as eight Chinese characters or sixteen letters. */
 export const cleanName = (name: string) => {
   let room = 16;
-  return [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
+  const result = [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
+  return objectionable(result) ? '' : result;
+};
+
+/** Whoever fails at what they are told does not keep the others from being told, nor the match from going on. */
+const alone = (f: () => void) => {
+  try {
+    f();
+  } catch (e) {
+    console.error(e);
+  }
 };
 
 export class Table {
@@ -132,6 +144,15 @@ export class Table {
 
   /** Called with the names of those who wait for a seat, when they have changed. Only the host is told. */
   onqueue: (names: string[]) => void = () => {};
+  /** Only the host checks these badges. Refused guests cannot even join the queue. */
+  excluded: (id: string) => boolean = () => false;
+  private hostBadge?: string;
+
+  /** The same invitation survives a reload. A new room gets a fresh alias even on the same device. */
+  invite(resume: boolean) {
+    if (resume && this.hostBadge) return;
+    this.hostBadge = 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+  }
 
   constructor(
     private readonly engine: Engine,
@@ -188,8 +209,8 @@ export class Table {
 
   /** Who sits where is kept at once: the page of the host may be gone before the next card is played. */
   private room() {
-    this.onsave(this.saved());
-    this.onroom();
+    alone(() => this.onsave(this.saved()));
+    alone(() => this.onroom());
   }
 
   /** Somebody at the door. What they say goes into the function that comes back; `null` means their line is dead. */
@@ -216,6 +237,11 @@ export class Table {
   }
 
   private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean, sit?: () => void): Person | null {
+    if (!host && this.excluded(badge(key))) {
+      this.waits(port, null);
+      port({ at: 'no', why: 'closed', by: 'host', refused: true });
+      return null;
+    }
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
@@ -242,7 +268,8 @@ export class Table {
       this.chairs[seat].offer = false;
     }
     // the same person on another tab or device: the old one is shown out
-    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
+    const was = p.port;
+    if (was && was !== port) alone(() => was({ at: 'no', why: 'closed', by: 'elsewhere' }));
     // whoever has just come back is given their time; who was never seen to go is not, for the others count on
     if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
       this.since = Date.now();
@@ -476,7 +503,7 @@ export class Table {
   dismiss(seat: Seat, closing = false) {
     const p = this.chairs[seat]?.person;
     if (!p || p.host) return;
-    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host' }) });
+    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host', ...(this.excluded(badge(p.key)) && { refused: true }) }) });
     p.port = null;
     this.leave(p);
     this.room();
@@ -701,7 +728,8 @@ export class Table {
     }
     if (this.settings.clock) {
       // the time goes on while others come and go
-      this.clockAt ??= Date.now() + this.settings.clock * 1000 + wait;
+      // never more than a whole turn: the clock of the device may have been set back
+      this.clockAt = Math.min(this.clockAt ?? Infinity, Date.now() + this.settings.clock * 1000 + wait);
       after(Math.max(0, this.clockAt - Date.now()), () => {
         if (Date.now() - this.due!.at > 2000) {
           this.go();
@@ -731,7 +759,7 @@ export class Table {
     // when no person has cards any more, robots bring it to an end quickly
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
-    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - (Date.now() - began);
+    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
@@ -756,7 +784,7 @@ export class Table {
     // two whom one could not tell apart get a number
     const twins = (p: Person, before: number) => this.chairs.slice(0, before).filter(({ person: q }) => q && lookOf(q) === lookOf(p) && named(q) === named(p)).length;
     return this.chairs.map(({ robot, face, person, stand }, i): Sitter => {
-      if (person) return { kind: 'person', id: badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto || stand, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
+      if (person) return { kind: 'person', id: person.host && this.hostBadge ? this.hostBadge : badge(person.key), name: named(person) + (twins(person, i) ? ` ${twins(person, i) + 1}` : ''), face: person.face, ...(person.look && { look: person.look }), here: !!person.port, host: person.host, auto: person.auto || stand, place: this.chairs.findIndex(({ person: q }) => q?.place === person.place), loud: person.loud, away: person.away };
       if (this.six) return { kind: 'empty', name: '', face: 0, auto: stand };
       return { kind: 'robot', level: robot, name: NAMES[face], face };
     });
@@ -773,7 +801,8 @@ export class Table {
       // The local host can answer immediately. A nested tell has already sent everyone the newer seats.
       if (broadcast !== this.broadcast) return;
       const me = this.seatOf(p);
-      p.port?.({
+      const { port } = p;
+      alone(() => port?.({
         at: 'scene',
         scene: {
           seats,
@@ -788,7 +817,7 @@ export class Table {
           ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
-      });
+      }));
     }
   }
   private clockLeft(left: number | null): number | null {
@@ -800,6 +829,7 @@ export class Table {
   saved(): Saved {
     return {
       v: 1,
+      ...(this.hostBadge && { hostBadge: this.hostBadge }),
       settings: this.settings,
       chairs: this.chairs.map(({ robot, face, person: p, stand }) => ({ robot, face, ...(stand && { stand }), ...(p && { person: { key: p.key, name: p.name, face: p.face, ...(p.look && { look: p.look }), host: p.host, place: p.place, loud: p.loud } }) })),
       game: this.game && text(this.game.save()),
@@ -815,6 +845,7 @@ export class Table {
       const settings = settle(saved.settings);
       if (saved.v !== 1 || saved.chairs.length !== settings.rules.people) return null;
       const t = new Table(engine, thinker, settings, saved.chairs.slice(0, 4).map((c) => c.robot) as [Level, Level, Level, Level], pace);
+      if (typeof saved.hostBadge === 'string' && /^h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-[0-9a-z]{1,7}$/.test(saved.hostBadge)) t.hostBadge = saved.hostBadge;
       if (saved.game) {
         t.game = engine.load(bytes(saved.game));
         if (!t.game || t.game.look(0).left.length !== settings.rules.people) return null;
@@ -831,13 +862,13 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
+        const p: Person = { ...c.person, name: cleanName(c.person.name) || GUEST, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
       for (const x of saved.sat ?? []) {
         if (!t.chairs[x.seat]) continue;
-        t.sat.set(x.key, x);
+        t.sat.set(x.key, x.name ? { ...x, name: cleanName(x.name) } : x);
         t.places = Math.max(t.places, x.place);
       }
       return t;

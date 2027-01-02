@@ -1,19 +1,38 @@
 # Privacy
 
-The developer does not collect your personal information. Online invitations use third-party services that can see some network information.
+Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There are no accounts, ads, behavioral analytics or cross-app tracking.
 
-- No account, no ads, no analytics.
-- Your name, settings, unfinished game and record stay on your device. The record holds the display names of the people you played with and who won. You can erase it there at any time. The web and single-file versions use browser storage. Clearing the corresponding browser data also clears the save. On Android, you can clear app data in Settings.
-- The Mac and Windows downloads keep saves in the current user's application data folder, even after you remove the program. To clear them, quit the game and remove its data folder. On Mac this is `~/Library/Application Support/com.boyugou.guandan`. On Windows it is `%LOCALAPPDATA%\Guandan`.
-- The robots think on your device and ask no server.
-- When you play with friends, the host’s device runs the game. To resume an unfinished game, it saves the players’ display names, appearances and seat identifiers. Everyone at the table can see your moves, preset phrases and any messages you type. They can also see that you have switched to another page or app (only “Away”, never where to); this is not stored. The host can turn off typing. The game leaves messages out of the saved match.
-- You can mute text and voice separately. The current tab remembers the player identifiers for each choice across reloads. These choices stay on your device.
-- **Web rooms and optional web invitations** use public MQTT brokers operated by EMQ, HiveMQ and Eclipse Mosquitto, and STUN servers operated by Cloudflare and Xiaomi, to help devices connect. If a direct connection fails, brokers keep relaying encrypted messages. These services can see IP addresses, connection times and traffic volumes. Devices that connect directly can see each other’s IP addresses. The invitation secret stays after the `#` in the link and is not sent in the page request. We have not verified how long each provider retains connection logs such as IP addresses. Solo games and local invitations alone do not use these public servers.
-- **Live voice in web rooms** is optional. In a supported browser, your microphone starts only when you turn it on and allow access. Turn it off or leave the room to stop. The Apple, Android and Windows apps can receive and forward voices but keep their own microphone off.
-- Voice travels over encrypted direct connections through the host’s device to players at other locations. When players mark themselves as sitting together, one device handles sound for the group. Muting a player stops playback on your device, which still receives the audio. The game does not record the call or send audio through MQTT brokers. If a direct connection fails, you can keep playing without voice.
-- Anyone with the link can take a seat. Share it only with people you want to invite. Closing the web room invalidates the link.
-- **Local rooms hosted in the Apple apps** connect guests directly to the host over the local network or a supported private VPN. The local game protocol is unencrypted, so use a network you trust.
-- On iPhone, iPad, Mac and Apple Vision Pro, hosting a local room may prompt you to allow local network access. You can decline and still play alone.
-- The Android app has two system permissions, and neither shows a prompt: internet, for rooms with friends, and vibration, for when it is your turn and nothing happens or a friend nudges you.
-- The game includes prerecorded character voices that play on your device.
-- The website and the web version are hosted on GitHub Pages. Like any website, GitHub can see who fetches a page; see [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Apart from web rooms, the loaded game only checks for updates.
+## Privacy choices
+
+- **Decline online play.** In recent versions you can decline and still play solo or use local invitations. Previewing an invitation, playing alone or using only a local invitation does not contact the online room services.
+- **Disconnect.** Leave or close the room. Closing it revokes the link. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
+- **Clear local game data.** Close other Guandan tabs. On the home screen in recent versions choose Settings → Privacy Policy → Clear local game data and confirm. This clears names, settings, local and seat IDs, saves and records in this app or site, including the Apple app’s copy. A new local ID is generated on restart. You can also erase just your match record.
+- **Manage access.** Revoke local network access in system settings or microphone access in your browser. Choose Block players in Settings or Menu during play.
+
+## Saves and records
+
+- Data stays on your device until cleared or replaced. Records include players’ nicknames and results. Clearing does not affect backups, other browsers or devices. Ask other players to erase their copies.
+- For web and single-file versions you can also clear the corresponding browser storage. On Android, clear app data in system settings.
+- Removing the Mac and Windows downloads leaves saves behind. You can quit and delete the game folder at `~/Library/Application Support/com.boyugou.guandan` on Mac or `%LOCALAPPDATA%\Guandan` on Windows.
+
+## At the table
+
+- The host’s device runs the game and saves nicknames, appearances and seat IDs to resume play. Recent versions give hosts a fresh public ID per room. Online guest seat IDs are also room-specific. Use a nickname. Anyone with the invitation may take a seat. Share it only with people you trust.
+- Others can see moves, phrases, typed messages and your Away status. The game never says where you went and leaves this status and chat out of saves. The host can disable typing. Other players can keep their own copies.
+- Recent versions filter common abuse, threats and links in names and messages on-device. Mute text or voice separately. Blocking also hides nudges and silences shared microphones. Hosts can remove a player and bar that ID. These choices and IDs stay in this tab through reloads and seat changes until the tab closes. Another ID or device can get around a block.
+
+## Online invitations
+
+- Four public MQTT relays are run by EMQ, HiveMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable. The invitation key after `#` is absent from the page request.
+- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. Direct peers can see each other’s IP addresses. We have not verified all providers’ retention periods for connection logs.
+
+## Voice and local invitations
+
+- **Live voice** in online rooms is optional. Supported browsers capture audio only when you turn on the microphone and allow access. Turn it off or leave to stop. The Apple, Android and Windows apps receive and forward voice with their microphones off. Character voices are prerecorded and play locally.
+- Encrypted direct connections carry voice via the host to players at other locations. Players sitting together can share one device. Muting stops playback, though audio still arrives. The game does not record calls or use message relays for voice. Play can continue without a direct connection.
+- **Local invitations** use Wi-Fi or a supported private VPN. Apple apps may request local network access to host. Guests connect directly to the host without encryption. Others on the network may see the traffic. Use a trusted network. You can decline and play solo.
+- Android uses internet access for rooms and vibration for turn reminders and nudges.
+
+## Website and contact
+
+GitHub Pages hosts the site and web game. GitHub logs IP addresses for security when you load pages or check for updates. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Ask general questions on the [public issue tracker](https://github.com/boyugou/guandan/issues). Keep personal details, chats and invitations private.

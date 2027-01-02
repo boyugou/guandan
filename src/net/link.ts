@@ -7,7 +7,7 @@ import { COUNT } from '../lang/phrases';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
-export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'next' | 'later';
+export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'next' | 'refused' | 'later';
 
 export interface Link {
   scene: Signal<Scene | null>;
@@ -51,7 +51,7 @@ function hearer(link: Link) {
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
     else {
-      link.state.value = t.by === 'host' && t.next === true ? 'next' : (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
+      link.state.value = t.by === 'host' && t.refused === true ? 'refused' : t.by === 'host' && t.next === true ? 'next' : (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
     }
   };
@@ -148,7 +148,11 @@ export function far(where: string | WebWay, me: Me): Link {
     dial();
     old?.close();
   }
-  const pulse = setInterval(() => socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT && anew(), BEAT / 2);
+  const pulse = setInterval(() => {
+    // the clock of the device may have been set back
+    heard = Math.min(heard, Date.now());
+    if (socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT) anew();
+  }, BEAT / 2);
   const waiting = setInterval(() => link.state.value === 'full' && link.ask(hello(me)), ASK);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);

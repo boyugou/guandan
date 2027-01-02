@@ -2,7 +2,8 @@
 // will. `Hub` holds lines to several brokers at once, so that it does not matter when one of them is gone.
 // https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 
-export type Bytes = Uint8Array<ArrayBuffer>;
+import { Cutter, packet, type Bytes } from './packet';
+export { Cutter, packet, type Bytes } from './packet';
 
 /**
  * Public brokers that answered when they were tried (docs/online.md), of three operators. They are meant for trying
@@ -19,49 +20,11 @@ const PATIENCE = [7000, 15_000];
 const WOKEN = 2500, DOUBT = 5000;
 /** ms without any broker until the page asks whether there is a network at all, and until it asks again. */
 const WITHOUT = 9000, ASK = 30_000;
-const LARGEST = 2 ** 17;
-
 const utf8 = new TextEncoder();
 const text = (s: string): number[] => {
   const b = utf8.encode(s);
   return [b.length >> 8, b.length & 255, ...b];
 };
-export function packet(head: number, start: number[], rest: Uint8Array = new Uint8Array()): Bytes {
-  const size: number[] = [];
-  let n = start.length + rest.length;
-  do {
-    size.push((n & 127) | (n > 127 ? 128 : 0));
-    n >>= 7;
-  } while (n);
-  const out = new Uint8Array(1 + size.length + start.length + rest.length);
-  out.set([head, ...size, ...start]);
-  out.set(rest, 1 + size.length + start.length);
-  return out;
-}
-
-/** Cuts what comes, in pieces of any size, into packets. Throws if it cannot be MQTT. */
-export class Cutter {
-  private left: Bytes = new Uint8Array();
-  *feed(more: Uint8Array): Generator<[head: number, body: Bytes]> {
-    const all = new Uint8Array(this.left.length + more.length);
-    all.set(this.left);
-    all.set(more, this.left.length);
-    let at = 0;
-    for (;;) {
-      let [size, unit, i] = [0, 1, at + 1];
-      for (; ; i++, unit *= 128) {
-        if (i >= all.length) return void (this.left = all.slice(at));
-        size += (all[i] & 127) * unit;
-        if (all[i] < 128) break;
-        if (unit > 128 ** 2) throw new Error('not MQTT');
-      }
-      if (size > LARGEST) throw new Error('too long');
-      if (i + 1 + size > all.length) return void (this.left = all.slice(at));
-      yield [all[at], all.slice(i + 1, i + 1 + size)];
-      at = i + 1 + size;
-    }
-  }
-}
 
 export interface Will { topic: string; body: Bytes }
 
@@ -152,6 +115,8 @@ export class Broker {
 
   private beat() {
     if (!this.up) return;
+    // the clock of the device may have been set back
+    this.heard = Math.min(this.heard, Date.now());
     if (Date.now() - this.heard > ALIVE * 1500) return this.again();
     this.put(packet(0xc0, []));
   }
@@ -182,10 +147,15 @@ export class Broker {
     // not all at the same moment: the first one that gets through is enough
     if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
-  /** Takes its leave, so that the last will is not read out. */
-  close() {
+  /** Let a working connection carry the goodbye, but cancel pending connections and retries now. */
+  drain() {
     this.over = true;
     clearInterval(this.pulse);
+    if (!this.up) this.again();
+  }
+  /** Takes its leave, so that the last will is not read out. */
+  close() {
+    this.drain();
     if (this.up) this.put(packet(0xe0, []));
     this.again();
   }
@@ -280,12 +250,16 @@ export class Hub {
     if (over?.up) over.publish(topic, body);
     else for (const b of this.brokers) b.publish(topic, body);
   }
-  close() {
+  drain() {
     removeEventListener('online', this.wake);
     this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
+    for (const b of this.brokers) b.drain();
+  }
+  close() {
+    this.drain();
     for (const b of this.brokers) b.close();
   }
 }

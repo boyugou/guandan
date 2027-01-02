@@ -93,6 +93,7 @@ async function room({ levels = [1, 1, 1], flat = true, clock = 0 } = {}) {
       window.out = [];
       const { guandanLan } = window;
       const { send } = guandanLan;
+      window.unrecorded = send;
       guandanLan.send = (guest, text) => (window.out.push({ guest, text }), send(guest, text));
       const { setItem } = Storage.prototype;
       Storage.prototype.setItem = function (key, value) {
@@ -154,18 +155,45 @@ const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn
 const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
 const SITTER = ['auto', 'away', 'face', 'here', 'host', 'id', 'kind', 'level', 'look', 'loud', 'name', 'place'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
-async function secrets(r) {
+/** What has come over each line until now. */
+const arrived = (r) => r.people.slice(1).map((p) => ({ name: p.name, lines: p.lines.map((l) => [...l]) }));
+/** What came over a line and was not sent to that guest, or was sent to them and is the scene of somebody else. */
+function astray(came, out) {
+  const sent = new Map();
+  for (const o of out) if (!('saved' in o)) sent.set(o.guest, [...(sent.get(o.guest) ?? []), o.text]);
+  const wrong = new Map();
+  for (const { name, lines } of came) for (const line of lines) {
+    // how far it goes the same way as what one of the guests was sent
+    const far = Math.max(0, ...[...sent.values()].map((m) => {
+      const i = line.findIndex((text, i) => text !== m[i]);
+      return i < 0 ? line.length : i;
+    }));
+    if (far < line.length) wrong.set(`${name} got what was not meant for them`, line[far]);
+    for (const text of line) {
+      const { scene } = JSON.parse(text);
+      if (scene?.look && scene.seats[scene.me].name !== name) wrong.set(`${name} got the scene of somebody else`, text);
+    }
+  }
+  return wrong;
+}
+async function inspect(r) {
+  // What arrived is read before what was sent. The other way round a frame sent in between has arrived and is in no
+  // record, and looks like one that went to the wrong guest; `leak` below shows both.
+  const came = arrived(r);
   const out = await r.out();
   const wrong = new Set();
+  for (const [what, text] of astray(came, out)) {
+    await pause(500);
+    wrong.add(what);
+    console.log(`  ${what}: ${text.slice(0, 160)}; ${(await r.out()).some((o) => o.text === text) ? 'it was sent, to somebody' : 'the table never sent it'}`);
+  }
   const only = (o, keys, where) => Object.keys(o).forEach((k) => keys.includes(k) || wrong.add(`${where} tells “${k}”`));
   let all = null, scenes = 0, hints = 0;
-  const sent = new Map();
   for (const o of out) {
     if ('saved' in o) {
       all = o.saved === 'null' ? null : looks(o.saved);
       continue;
     }
-    sent.set(o.guest, [...(sent.get(o.guest) ?? []), o.text]);
     const t = JSON.parse(o.text);
     if (t.at === 'hint' && all && !t.moves.every((m) => m.cards.every((c) => all[all[0].current].hand.includes(c)))) wrong.add('a hint with cards of others');
     if (t.at === 'hint') hints++;
@@ -202,19 +230,52 @@ async function secrets(r) {
     if (look.phase < 2 && (counter ? look.out?.join() !== held.join() : 'out' in look)) wrong.add('counts of something else');
     if (look.phase < 2 && recall !== 'all' && look.leads.length > (recall === 'last' ? 2 : 1)) wrong.add('tricks that may not be looked up');
   }
-  // what came over each line is what was meant for that guest, and nothing besides
-  const meant = [...sent.values()].map((l) => l.join('\n'));
-  let frames = 0;
-  for (const p of r.people.slice(1)) for (const line of p.lines) {
-    frames += line.length;
-    if (line.length && !meant.some((m) => m.startsWith(line.join('\n')))) wrong.add(`${p.name} got what was not meant for them`);
-  }
+  return { wrong, scenes, hints, frames: came.flatMap((c) => c.lines).reduce((n, l) => n + l.length, 0) };
+}
+async function secrets(r) {
+  const { wrong, scenes, hints, frames } = await inspect(r);
   say(!wrong.size && (r.people.length === 1 || scenes > 0), `no other hand in ${frames} frames (${scenes} scenes and ${hints} hints looked through)${wrong.size ? ': ' + [...wrong].slice(0, 6).join('; ') : ''}`);
 }
 
 // ---- what is tried ----
 
 const T = {
+  /** The check itself: it finds a hand that goes astray, and nothing where there is nothing. */
+  async leak() {
+    const r = await room();
+    const b = await r.join('小丁');
+    const c = await r.join('大伟');
+    await begin(r);
+    const mine = (p) => p.lines.at(-1);
+    const last = (p) => mine(p).findLast((text) => JSON.parse(text).scene?.look);
+    await until(() => last(b) && last(c), 'both have cards');
+    // the table rests once it waits for a person
+    for (let n = -1; n !== mine(b).length + mine(c).length; await pause(1500)) n = mine(b).length + mine(c).length;
+    const found = async () => [...(await inspect(r)).wrong].join();
+    say((await found()) === '', 'nothing is found while nothing is wrong');
+    const guest = (await r.out()).findLast((o) => o.text === last(b)).guest;
+    /** Sends something to the first guest, in the way of the table or past its record, and waits until it is there. */
+    const send = async (text, way) => {
+      const n = mine(b).length;
+      await r.host.page.evaluate(([guest, text, way]) => (way === 'recorded' ? guandanLan.send(guest, text) : window.unrecorded(guest, text)), [guest, text, way]);
+      await until(() => mine(b).length > n, 'it arrives');
+    };
+    // the record is read, then their own scene is sent once more, then what arrived is read
+    const early = await r.out();
+    await send(last(b), 'recorded');
+    say([...astray(arrived(r), early).keys()].join() === '小丁 got what was not meant for them', 'a record that is read too early accuses a frame that was meant for them');
+    say(!astray(arrived(r), await r.out()).size && (await found()) === '', 'the same frame is in the record a moment later, and nothing is found');
+    await send(last(c), 'recorded');
+    say((await found()).includes('小丁 got the scene of somebody else'), 'the table sends one guest the scene of another: found');
+    mine(b).pop();
+    await r.host.page.evaluate(() => window.out.splice(window.out.findLastIndex((o) => o.text), 1));
+    say((await found()) === '', 'and it was only that');
+    await send(last(c), 'past the record');
+    say((await found()).includes('小丁 got what was not meant for them'), 'the line brings one guest what was sent to another: found');
+    mine(b).pop();
+    return r;
+  },
+
   async alone() {
     const r = await room({ levels: [1, 2, 7] });
     say((await r.host.page.locator('.skill').allTextContents()).sort().join() === ['入门', '新手', '大师'].sort().join(), 'three robots, each with a skill of its own');
@@ -321,7 +382,8 @@ const T = {
     const c0 = held[0];
     say(await no({ do: 'play', move: { kind: 1, key: c0 >> 2, cards: [c0] }, turn: turn - 1 }, 'turn'), 'for an older turn: refused');
     say(await no({ do: 'play', move: { kind: 1, key: foreign[0] >> 2, cards: [foreign[0]] }, turn }, 'move'), 'cards not held: refused');
-    say(await no({ do: 'play', move: { kind: 10, key: 0, cards: [52, 52, 53, 53] }, turn }, 'move') || held.filter((c) => c >= 52).length === 4, 'four jokers out of the sleeve: refused');
+    // one deal in three hundred gives them all four: then it is a play like any other, and the turn would be over
+    if (held.filter((c) => c >= 52).length < 4) say(await no({ do: 'play', move: { kind: 10, key: 0, cards: [52, 52, 53, 53] }, turn }, 'move'), 'four jokers out of the sleeve: refused');
     say(await no({ do: 'play', move: { kind: 8, key: 3, cards: [c0, c0, c0, c0] }, turn }, 'move'), 'the same card four times: refused');
     say(await no({ do: 'play', move: { kind: 11, key: 0, cards: [c0] }, turn }, 'move'), 'giving back when nobody asked: refused');
     for (const j of junk.slice(0, 7).concat('{"do":"play","turn":1e99,"move":{}}', `{"do":"play","turn":${turn},"move":{"kind":1,"key":0,"cards":[${'0,'.repeat(40)}0]}}`, '{"do":"say","what":-1}', '{"do":"say","what":63}', '{"do":"sit","seat":2}')) w.say(j);
