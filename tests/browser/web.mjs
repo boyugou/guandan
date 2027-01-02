@@ -1696,11 +1696,17 @@ const T = {
       await until(async () => ((await scene(b)).me & 1) === 1, 'they sit in two teams');
       await r.begin();
       const mine = async () => { const { look, me } = await scene(b); return look?.phase === 1 && look.current === me; };
-      await play(r.people, mine);
-      const before = (await scene(b)).look.hand.length;
-      for (let i = 0; i < 40 && (await scene(b)).look.hand.length === before; i++) await act(b.page, { next: false }), await pause(60);
-      await sees(b, '收回这手牌', 5000);
-      await pause(1200);
+      let before = 0;
+      // the host may have nothing to play and pass by themselves: then it is too late, and the next turn will do
+      for (let n = 0; ; n++) {
+        if (n > 7) throw new Error('never: a play that can be taken back');
+        await play(r.people, mine);
+        before = (await scene(b)).look.hand.length;
+        for (let i = 0; i < 40 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
+        if ((await scene(b)).look.hand.length === before) continue;
+        await pause(1200);
+        if (await b.page.evaluate(() => !!document.querySelector('.undo.may'))) break;
+      }
       await clear(b);
       await shot(b, `undo-offer-${flat ? 'plain' : 'real'}`);
       await press(b, '收回这手牌');
