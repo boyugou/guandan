@@ -16,6 +16,8 @@ import { RoomSheet } from './invite';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
+import { wanted } from '../table/settings';
+import { mayCount, mayRecall } from './words';
 import { HandChoices } from './sorter';
 import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 import { SkillSheet } from './room';
@@ -154,7 +156,7 @@ export function Settings() {
     <Sheet title={playing ? t('菜单') : t('设置')} onClose={close} class="settings" head={
       <div class="sides-of" role="tablist">
         {side('settings', t('只管自己'), t('只改这台设备'))}
-        {side('rules', t('全桌一样'), !s ? t('下一桌照这样打') : s.table ? t('你来定，大家都一样') : t('房主定的，大家都一样'))}
+        {side('rules', t('房间设置'), !s ? t('下一桌照这样打') : s.table ? t('你来定，大家都一样') : t('房主定的，大家都一样'))}
       </div>
     }>
       {playing && !common && (
@@ -168,13 +170,13 @@ export function Settings() {
           {s!.table && <Go onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Go>
         </Group>
-        <Group class="menu"><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
+        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
         </>
       )}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (
         <>
-          {playing && <p class="hint">{s!.table ? t('这场已经开打，只有时限和打字还能改，别的下一场再改。') : t('这场已经开打。')}</p>}
+          {playing && <p class="hint">{s!.table ? t('现在可以修改时限和打字聊天；记牌器和回看的修改下一副生效；其他规则下一场才能修改。') : t('这场已经开打。')}</p>}
           <RulesForm key={`${!!s}`} settings={settings} fixed={!!playing} onChange={change}>
             {/* they think on the device that deals */}
             {change && settings.rules.people === 4 && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}

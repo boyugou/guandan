@@ -6,7 +6,7 @@ import { Phase, RULES, type Game, type Move, type Seat } from '../engine/engine'
 import { near, type Link } from '../net/link';
 import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
-import { SETTINGS } from '../table/settings';
+import { recalled, settle, SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
 import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, saved, session } from '../ui/state';
 import { t } from '../lang';
@@ -92,7 +92,7 @@ export function sitters(round: Round): Scene['seats'] {
     : { kind: 'robot', level: c.robot, face: c.face, get name() { return t(NAMES[c.face]); } })) as Scene['seats'];
 }
 export const sceneAt = (review: Review, at: number): Scene => ({
-  seats: sitters(review.round), settings: review.round.settings, me: review.round.seat, host: true, look: review.look(at), left: null, turn: at, ready: [], watch: true,
+  seats: sitters(review.round), settings: review.round.settings, me: review.round.seat, host: true, look: recalled(review.look(at), { recall: 'all', counter: review.round.outcome !== null || settle(review.round.settings).counter }), left: null, turn: at, ready: [], watch: true,
 });
 
 function look(review: Review, at: number, from: Back) {
