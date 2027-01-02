@@ -132,7 +132,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     stage.setHand(over ? [] : columns.value, chosen.value, look.level, giving && !auto ? look.give : undefined);
   }, [columns.value, chosen.value, giving, auto]);
 
-  const { shape, gap } = prefs.value;
+  // in a fan nobody sees where one play ends
+  const { gap, arrange } = prefs.value, shape = prefs.value.shape === 'auto' && arrange === 'type' ? 'columns' : prefs.value.shape;
   useEffect(() => stage.setShape(shape, gap), [stage, shape, gap]);
 
   const { discs } = stage;
@@ -165,17 +166,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
     const timers = [setTimeout(() => (dealing.value = false), 1700), setTimeout(() => (opening.value = false), 3200)];
     return () => timers.forEach(clearTimeout);
   }, [look.round, look.me]);
-  const now = useRef({ act, giving, playChosen: turn.playChosen });
-  now.current = { act, giving, playChosen: turn.playChosen };
+  const now = useRef({ act, giving });
+  now.current = { act, giving };
   useEffect(() => {
     stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
-      flick: (id) => {
-        if (!chosen.peek().has(id)) touch(id, now.current.giving);
-        // what it chose is known after the next drawing
-        setTimeout(() => now.current.playChosen());
-      },
       disc: (id) => now.current.act(id),
       means,
       hold: (id) => id === 'sort' && (openSorter(), true),

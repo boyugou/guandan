@@ -4,7 +4,7 @@ import { computed, effect, signal } from '@preact/signals';
 import { asSeated, changes } from '../comings';
 import { t } from '../lang';
 import type { Scene, Sitter } from '../table/protocol';
-import { left, queue, session } from './state';
+import { left, queue, session, unheard } from './state';
 
 const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -30,6 +30,8 @@ effect(() => {
   waited = now;
   if (more) say(t('{names}在等位子', { names: more }));
 });
+
+effect(() => void (unheard.value && say(t('新名字还没传到牌桌，别人看到的还是原来的'))));
 
 // The table is gone with this device. Only some browsers say how much is left in it.
 interface Battery extends EventTarget { level: number; charging: boolean }

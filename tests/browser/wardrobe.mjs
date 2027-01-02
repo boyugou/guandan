@@ -94,7 +94,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   await page.waitForSelector('.room');
   await page.waitForTimeout(900);
   // in the real place one touches the egg itself
-  if (flat) await hit(page.locator('.seat.at0 .sitter'));
+  if (flat) await hit(page.locator('.seat.at0 .self-egg .egg'));
   else {
     const [x, y] = await page.evaluate(() => {
       const { stage } = document.querySelector('canvas.world');

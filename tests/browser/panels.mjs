@@ -69,7 +69,7 @@ async function look(width, height) {
         y = now;
       }
       const r = (e) => e.getBoundingClientRect();
-      const name = b.textContent.slice(0, 2), h = [...document.querySelectorAll('.own h3, .where')].find((x) => (x.textContent.startsWith(name)) || (x.matches('.where') && b === b.parentElement.firstElementChild));
+      const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
       const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
       if (!at || at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height || !b.classList.contains('on')) wrong.push(b.textContent);
     }

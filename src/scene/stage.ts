@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, cardOf, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -57,6 +57,8 @@ const RISE = 3.7;
 /** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
 const INDEX = W / 5;
 const TAP = 20;
+/** From the last column of one play to the first of the next, in widths of a card: the table is seen between them. */
+const APART = 1.07;
 const DISC_DEPTH = 25;
 /** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
 const EDGE = 6;
@@ -98,8 +100,6 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
-  /** A card was thrown onto the table. */
-  flick(id: number): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
   /** Of the cards that the finger goes over: those that it chooses. */
@@ -666,7 +666,8 @@ export class Stage {
     if (this.shape === 'columns' && this.columns.length) {
       // the hand takes half of the page, and no more
       const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1) - this.handInset / px);
-      const broad = (2.25 + W + 1.45 * (places(this.columns) - 1)) / (2 * wide - edges);
+      const ends = breaksIn(this.columns);
+      const broad = (2.25 + W + 1.45 * (places(this.columns) - 1 - ends) + (ends && W * APART) * ends) / (2 * wide - edges);
       return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 2);
     }
     const step = (2 * wide - edges - 2.25 - W - 12 * 0.28) / 27;
@@ -679,7 +680,7 @@ export class Stage {
     const cols = this.columns;
     const single = this.shape === 'fan' || cols.length === 1;
     if (!cols.length || (!single && (this.shape !== 'auto' || this.big || this.upright > 0.5))) return far;
-    const gaps = this.rowGap(cols.some((c) => c.whole)) * (cols.length - 1);
+    const gaps = (this.rowGap(cols.some((c) => c.whole)) + 0.55) * (cols.length - 1);
     const span = 2.25 + W + gaps + INDEX * (rowUnits(cols) - 1);
     const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
     return single || INDEX * px >= TAP * fit ? Math.max(far, near * fit) : far;
@@ -690,11 +691,11 @@ export class Stage {
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
     if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
-    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
+    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [W * APART, W * (APART + 0.2)] });
     const gap = this.rowGap(whole);
     return layRows(cols, {
       room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
-      gap: () => gap,
+      gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
     });
   }
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
@@ -1699,6 +1700,13 @@ export class Stage {
   private discAt(x: number, y: number): Disc | null {
     return Object.values(this.discs).find((d) => d.shown && !d.wait && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
   }
+  /** The disc that a finger means there. A chosen card that stands up before the edge of one is the card, so that whoever puts it back does not pass. */
+  private pressAt(x: number, y: number): Disc | null {
+    const d = this.discAt(x, y);
+    if (!d || Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 0.7) return d;
+    const id = this.view === 'table' ? this.cardAt(x, y) : null;
+    return id !== null && this.chosen.has(id) ? null : d;
+  }
   /** The card of the hand or of the menu under a point, the uppermost first. */
   private cardAt(x: number, y: number): number | null {
     this.aim(x, y);
@@ -1736,7 +1744,7 @@ export class Stage {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       const [x, y] = this.local(e);
-      const d = this.discAt(x, y);
+      const d = this.pressAt(x, y);
       if (d) {
         if (disc) return;
         disc = { pointer: e.pointerId, d };
@@ -1776,7 +1784,7 @@ export class Stage {
       if (!begin) {
         if (e.pointerType !== 'mouse') return;
         const on = e.target === this.canvas;
-        const d = on ? this.discAt(x, y) : null;
+        const d = on ? this.pressAt(x, y) : null;
         for (const q of Object.values(this.discs)) q.over = q === d;
         this.over = on && !d ? this.cardAt(x, y) : null;
         this.canvas.style.cursor = d || this.over !== null ? 'pointer' : '';
@@ -1818,7 +1826,11 @@ export class Stage {
       if (e.type === 'pointercancel') return;
       // taken up and not moved: a slow tap
       if (c && b.way) return this.touches.drop?.(c.ids, c.at, c.into);
-      if (b.way === 'up' && b.y - y > 38) return this.view === 'home' ? this.touches.menu?.(-b.id) : this.touches.flick?.(b.id);
+      if (b.way === 'up' && b.y - y > 38) {
+        if (this.view === 'home') return this.touches.menu?.(-b.id);
+        // cards are played by the disc alone: a finger that slips upwards while it chooses must not send them off
+        return b.on ? this.touches.tap?.(b.id) : undefined;
+      }
       if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
       if (b.way === 'along' && swept.length > 1) this.touches.sweep?.(swept, b.on);
       else this.touches.tap?.(b.id);

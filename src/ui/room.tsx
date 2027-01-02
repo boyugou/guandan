@@ -12,7 +12,7 @@ import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
-import { beginning, canHost, closeRoom, dressing, failed, mayLeave, openRoom, roomFailed, session, sheet } from './state';
+import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, openRoom, prefs, roomFailed, session, sheet } from './state';
 import './six.css';
 import { ABOUT, around, LEVELS, seatsOf, team } from './words';
 
@@ -92,6 +92,11 @@ export function Room({ scene }: { scene: Scene }) {
       }
     } else if (scene.seats[seat].kind !== 'person') link.ask({ do: 'sit', seat });
   };
+  // whoever sits here with others and has no name is asked for one, here and nowhere else
+  const typed = prefs.value.name;
+  const asks = !typed.trim() && (!!door || !table);
+  const now = scene.seats[me].name;
+  const own = naming.value && typed.trim() ? typed : asks ? t('起个名字') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
   const begin = () => table && beginning(() => table.begin());
   return (
     <main class={`room ${real ? 'real' : ''} ${n === 6 ? 'six' : ''}`}>
@@ -117,10 +122,18 @@ export function Room({ scene }: { scene: Scene }) {
           const from = guest?.kind;
           return (
             <div class={`seat at${at} ${ours ? 'ours' : 'theirs'} ${empty ? 'empty' : ''} ${speaks(seat) ? 'chats' : ''} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { '--foot-x': `${spots.eggs[at].foot[0]}px`, '--foot-y': `${spots.eggs[at].foot[1]}px` } : undefined}>
-              <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空位子') : s.name}${t('，')}${team(seat) === team(me) ? t('我们一队') : t('对家一队')}${t('，')}${seat === scene.me && moving.value === null ? t('换个样子') : table ? t('换座位') : t('坐这里')}`}>
-                {empty ? <span class="egg chair" aria-hidden="true" /> : <Avatar who={s} />}
-                <span><b>{empty ? t('等人来') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
-              </button>
+              {seat === scene.me && moving.value === null && s.kind === 'person' ? (
+                // one's own egg gets another look, and under it one writes one's name
+                <div class="sitter self">
+                  <button type="button" class="self-egg" aria-label={t('换个样子')} onClick={() => pick(seat)}><Avatar who={s} /></button>
+                  <span><button type="button" class={`self-name ${asks ? 'asks' : ''}`} aria-label={t('{name}，点一下改名字', { name: own })} onClick={() => (play('tap'), (naming.value = true))}>
+                    <b>{own}</b>{own !== t('你') && !asks && <small>{t('你')}</small>}<Icon name="pen" />
+                  </button></span>
+                </div>
+              ) : <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空位子') : s.name}${t('，')}${team(seat) === team(me) ? t('我们一队') : t('对家一队')}${t('，')}${seat === scene.me && moving.value === null ? t('换个样子') : table ? t('换座位') : t('坐这里')}`}>
+                  {empty ? <span class="egg chair" aria-hidden="true" /> : <Avatar who={s} />}
+                  <span><b>{empty ? t('等人来') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
+                </button>}
               {s.kind === 'person' && seat !== scene.me && <Ear seat={seat} name={s.name} />}
               {s.kind === 'robot' && table && (
                 <button type="button" class="skill" aria-label={t('{name}的本事：{level}，点一下换', { name: s.name, level: LEVELS[s.level] })} onClick={() => (play('tap'), (asked.value = seat))}>

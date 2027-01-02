@@ -19,9 +19,10 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost } from './state';
+import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
+import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
@@ -244,6 +245,7 @@ export function App() {
       {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
+      {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
       {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
