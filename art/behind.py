@@ -1334,6 +1334,152 @@ def feast(samples):
 
 
 
+# ---------------------------------------------------------------- a window over the town, on an evening with rain
+
+def lights_of_town():
+    """What is outside: blocks of flats with people at home, the street far below. Everything is far out of focus."""
+    rng = random.Random(12)
+    cloud = lambda n: n.math("MULTIPLY", n.math("SUBTRACT", n.noise(n.vmath("MULTIPLY", n.coord(), (1, 1, 2.6)), .016, 5, .6), .5), 70)
+    sky = lambda n: n.ramp(n.smooth(n.math("ADD", n.split(n.coord())[2], cloud(n)), -12, 95), [(0, (.30, .21, .25)), (.22, (.145, .17, .29)), (.6, (.055, .095, .21)), (1, (.030, .055, .14))])
+    mesh("Sky", [(-260, 170, -60), (260, 170, -60), (260, 170, 130), (-260, 170, 130)], [(0, 1, 2, 3)], glow("Sky", sky, 1.0), smooth=False)
+    wall = [material("Flat %d" % k, color=c, rough=.9) for k, c in enumerate(((.050, .060, .088), (.072, .070, .088), (.040, .054, .082)))]
+    warm = [glow("Lit %d" % k, c, e) for k, (c, e) in enumerate((((1.0, .55, .20), 2.6), ((1.0, .70, .38), 3.2), ((1.0, .42, .13), 2.0), ((.72, .86, 1.0), 1.7)))]
+    for x, y, w, top in ((-62, 88, 26, 21), (-30, 112, 22, 33), (-7, 96, 15, 12), (14, 125, 24, 28), (38, 92, 20, 17), (64, 100, 26, 30), (-96, 120, 30, 27), (98, 125, 30, 20)):
+        box(x - w / 2, x + w / 2, y, y + 12, -45, top, rng.choice(wall))
+        for i in range(int(w / 3.1)):
+            for k in range(int((top + 24) / 3.3)):
+                if rng.random() < .34:
+                    a, b = x - w / 2 + 1.1 + i * 3.1, top - 2.9 - k * 3.3
+                    mesh("Window", [(a, y - .1, b), (a + 1.6, y - .1, b), (a + 1.6, y - .1, b + 1.7), (a, y - .1, b + 1.7)], [(0, 1, 2, 3)], rng.choices(warm, (5, 4, 3, 1))[0], smooth=False)
+    # lamps along a street, and cars: they become discs of light
+    street = [glow("Lamp", (1.0, .50, .15), 34), glow("Front", (1.0, .90, .72), 26), glow("Rear", (1.0, .045, .02), 20), glow("Green", (.06, 1.0, .48), 13)]
+    for k in range(15):
+        y = 44 + 5.2 * k
+        for s in (-1, 1):
+            kit.ball("Lamp", street[0], lambda v: v * .30, 10, 8).location = (-13 + .36 * (y - 44) + s * (8 - .03 * y), y, -5.4)
+    for k in range(34):
+        y = rng.uniform(42, 110)
+        side = rng.choice((-1, 1))
+        for d in (-.75, .75):
+            kit.ball("Car", street[1 if side > 0 else 2], lambda v: v * .17, 8, 6).location = (-13 + .36 * (y - 44) - side * 2.6 + d, y, -9.6)
+    for x, y, z, c in ((-3, 70, -5, 3), (17, 74, -6, 2), (-38, 66, -4, 0), (30, 60, -6.5, 0), (-25, 58, -7, 1), (44, 70, -4.5, 3), (52, 64, -7, 0), (-52, 74, -5, 2)):
+        kit.ball("Light", street[c], lambda v: v * .34, 10, 8).location = (x, y, z)
+
+
+def crane(at, turn, size, mat):
+    """A bird folded from paper, on a thread."""
+    g = kit.empty(at, (math.radians(6), 0, turn), size)
+    body = [(0, 0, -.34), (-.16, 0, .06), (.16, 0, .06), (0, .07, .12), (0, -.07, .12)]
+    mesh("Crane", body, [(0, 1, 3), (0, 3, 2), (0, 2, 4), (0, 4, 1)], mat, smooth=False, parent=g)
+    for s in (-1, 1):
+        mesh("Crane", [(-.15, s * .02, .05), (.15, s * .02, .05), (.05, s * .62, .50), (-.10, s * .60, .46)], [(0, 1, 2, 3)], mat, smooth=False, parent=g)
+    mesh("Crane", [(.06, .02, -.2), (.06, -.02, -.2), (.56, 0, .42), (.15, .02, .03)], [(0, 1, 2), (0, 2, 3), (1, 3, 2)], mat, smooth=False, parent=g)
+    mesh("Crane", [(.50, .015, .36), (.50, -.015, .36), (.56, 0, .42), (.74, 0, .26)], [(0, 1, 3), (0, 3, 2), (1, 2, 3)], mat, smooth=False, parent=g)
+    mesh("Crane", [(-.06, .02, -.2), (-.06, -.02, -.2), (-.66, 0, .50), (-.15, .02, .03)], [(0, 1, 2), (0, 2, 3), (1, 3, 2)], mat, smooth=False, parent=g)
+
+
+def room():
+    """The near side: the frame, the sill and what stands on it, curtains, birds of paper on threads."""
+    rng = random.Random(4)
+    Y, L, R, LOW, TOP = 2.60, -1.98, 1.98, 1.36, 3.35
+    paint = material("Paint", lambda n: dict(color=n.mix(n.noise(n.vmath("MULTIPLY", n.coord(), (1, 1, 9)), 2.2, 4), (.60, .51, .40), (.74, .65, .52)), rough=.45))
+    plaster = material("Plaster", lambda n: dict(color=n.mix(n.noise(n.coord(), 1.2, 4), (.40, .46, .40), (.48, .53, .46)), rough=.9))
+    mesh("Pane", [(L, Y + .02, LOW), (R, Y + .02, LOW), (R, Y + .02, TOP), (L, Y + .02, TOP)], [(0, 1, 2, 3)], glow("Pane", (1, 1, 1), 1.0), smooth=False)
+    box(-4, L - .08, Y - .04, Y + .2, 0, 4, plaster)
+    box(R + .08, 4, Y - .04, Y + .2, 0, 4, plaster)
+    box(-4, 4, Y - .04, Y + .2, 0, LOW - .10, plaster)
+    for x in (L - .04, -.68, .68, R + .04):
+        box(x - .045, x + .045, Y - .06, Y + .05, LOW - .1, TOP, paint)
+    for x in (L + .05, -.58, -.78, .58, .78, R - .05):
+        box(x - .020, x + .020, Y - .025, Y + .03, LOW, TOP, paint)
+    box(L - .1, R + .1, Y - .05, Y + .05, LOW - .1, LOW, paint)
+    box(L, R, Y - .05, Y + .04, 2.72, 2.79, paint)
+    box(L - .28, R + .28, Y - .40, Y, LOW - .15, LOW - .095, paint)
+    top = LOW - .095
+    cloth = kit.through(material("Curtain", lambda n: dict(color=n.mix(n.smooth(n.wave(n.coord(), 2.6, direction="Z"), .44, .52), (.58, .37, .16), (.66, .52, .33)), rough=.95)), (.9, .62, .3), .35)
+    for s in (-1, 1):
+        def fold(u, v, s=s):
+            x = s * (1.72 + .98 * u + .10 * (1 - v) * (1 - u))
+            return x, Y - .20 + .055 * math.sin(u * 44 + 1.2 * math.sin(v * 3)) + .03 * math.sin(u * 17), .62 + 3.0 * v
+        sheet("Curtain", cloth, 170, 30, fold)
+    # plants: one that hangs over the edge, one with upright leaves, a small cactus
+    clay, white, blue = material("Pot", color=(.46, .17, .075), rough=.8), material("White pot", color=(.72, .70, .65), rough=.3), material("Blue pot", color=(.075, .18, .30), rough=.25)
+    green = kit.through(material("Leaf", lambda n: dict(color=n.mix(n.random(), (.055, .15, .035), (.17, .29, .070)), rough=.45)), (.3, .6, .1), .3)
+
+    def leaf(at, way, size, droop=.4):
+        way, side = Vector(way).normalized(), Vector(way).cross(Vector((0, 0, 1))).normalized()
+        def f(u, v):
+            w = math.sin(math.pi * min(1, v ** .62)) * .44
+            p = Vector(at) + way * v * size + side * (u - .5) * 2 * w * size
+            return p.x, p.y, p.z - droop * size * v * v + .16 * size * abs(u - .5)
+        sheet("Leaf", green, 4, 8, f)
+    x = -1.22
+    lathe("Pot", [(0, 0), (.085, 0), (.125, .17), (.135, .17), (.135, .205), (.115, .205), (.105, .18), (0, .18)], white, turns=40).location = (x, Y - .22, top)
+    for k in range(46):
+        a, d = rng.uniform(0, 6.28), rng.uniform(.02, .12)
+        leaf((x + d * math.cos(a), Y - .22 + d * math.sin(a) * .8, top + .19 + rng.uniform(0, .14)), (math.cos(a), math.sin(a) * .7, rng.uniform(.2, 1.1)), rng.uniform(.09, .16))
+    for k in range(4):
+        q = Vector((x - .1 + .08 * k, Y - .34, top + .19))
+        for j in range(rng.choice((5, 7, 8))):
+            leaf(q, (rng.choice((-1, 1)), -.6, rng.uniform(-.2, .3)), rng.uniform(.07, .11), .6)
+            q = q + Vector((rng.gauss(0, .025), -.012, -.055))
+    x = .16
+    lathe("Pot", [(0, 0), (.060, 0), (.085, .11), (.092, .11), (.092, .135), (.078, .135), (0, .12)], clay, turns=36).location = (x, Y - .24, top)
+    ball = kit.ball("Cactus", material("Cactus", lambda n: dict(color=n.mix(n.noise(n.coord(), 20, 3), (.045, .13, .055), (.09, .22, .08)), rough=.7)), lambda v: Vector((v.x, v.y, v.z * 1.15)) * .085 * (1 + .07 * math.cos(11 * math.atan2(v.y, v.x))), 90, 30)
+    ball.location = (x, Y - .24, top + .205)
+    kit.ball("Flower", material("Flower", color=(.85, .12, .22), rough=.6), lambda v: v * .024, 12, 8).location = (x + .02, Y - .25, top + .305)
+    x = 1.13
+    lathe("Pot", [(0, 0), (.075, 0), (.10, .05), (.108, .15), (.098, .19), (.088, .19), (0, .17)], blue, turns=40).location = (x, Y - .22, top)
+    for k in range(13):
+        a = rng.uniform(0, 6.28)
+        tip = Vector((x + .10 * math.cos(a), Y - .22 + .05 * math.sin(a), top + rng.uniform(.42, .68)))
+        foot = Vector((x + .035 * math.cos(a), Y - .22 + .03 * math.sin(a), top + .15))
+        w = rng.uniform(.020, .030)
+        sheet("Leaf", green, 2, 12, lambda u, v: tuple(foot.lerp(tip, v) + Vector(((u - .5) * 2 * w * (1 - v ** 3) + .02 * math.sin(v * 5 + a), 0, 0))))
+    papers = [material("Paper %d" % k, color=c, rough=.8) for k, c in enumerate(((.80, .16, .10), (.90, .58, .10), (.16, .42, .52), (.86, .80, .68), (.84, .36, .38)))]
+    thread = material("Thread", color=(.5, .45, .38), rough=.9)
+    for x, long in ((-.36, .62), (-.02, .92), (.36, .50), (1.52, .80), (-1.66, .74)):
+        tube("Thread", [(x, Y - .16, 3.6), (x, Y - .16, 3.05 - long)], .0016, thread, 1, 4)
+        for k in range(3 if long > .6 else 2):
+            crane((x, Y - .16, 3.05 - long + .24 * k), rng.uniform(-.7, .7) + (math.pi if rng.random() < .5 else 0), .105, papers[rng.randrange(5)])
+    # the lamp on the desk lights it from below at the right, the sky a little from outside
+    kit.area((1.5, .35, 1.75), (.2, Y, 1.7), .30, 30, (1.0, .66, .34))
+    kit.area((0, Y + .5, 2.7), (0, Y - .4, 1.3), 2.6, 9, (.36, .56, 1.0))
+
+
+def desk(samples):
+    """The pane is left out of the picture of the room: what is outside is put in behind it, far more out of focus. The
+    mask says in red where there is glass for the rain to run down, in green what hangs and sways."""
+    import bake
+    lights_of_town()
+    kit.world_color((.05, .08, .18), .6)
+    outside = bake.lens_blur(shot(samples, 0), 21)
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    room()
+    kit.world_color((.20, .24, .36), .22)
+    pane = next(o for o in bpy.data.objects if o.name.startswith("Pane"))
+    pane.hide_render = True
+    # black where one looks out
+    lights = [o for o in bpy.data.objects if o.type == "LIGHT"]
+    bpy.context.scene.render.film_transparent = True
+    inside = bake.lens_blur(shot(samples, 0), 6)
+    bpy.context.scene.render.film_transparent = False
+    pane.hide_render = False
+    for o in lights:
+        o.hide_render = True
+    kit.world_color((0, 0, 0), 0)
+    only(lambda name: name.startswith("Pane"))
+    glass = shot(16, 0)
+    only(lambda name: name.startswith(("Curtain", "Crane", "Thread")))
+    hangs = shot(16, 0)
+    grey = lambda a: np.clip(a[..., :1], 0, 1).repeat(3, -1)
+    glass = bake.lens_blur(grey(glass), 6)[..., :1]
+    mask = np.concatenate([glass, bake.lens_blur(grey(hangs), 9)[..., :1]], -1)
+    np.save(os.path.join(OUT, "desk-mask.npy"), mask[::2, ::2].astype(np.float16))
+    return inside + glass * outside
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("place")

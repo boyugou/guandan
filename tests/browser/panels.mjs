@@ -67,16 +67,21 @@ async function look(width, height) {
     const wrong = [];
     for (const b of document.querySelectorAll('.parts button')) {
       b.click();
-      for (let y = -1, n = 0; n < 40; n++) {
+      // it glides there, and on a busy machine it sets out late
+      const r = (e) => e.getBoundingClientRect();
+      const there = () => {
+        const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
+        const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
+        return at && !(at.top < line.bottom - 8 && at.left < line.right && line.width > line.height) && !(at.bottom > body.bottom + 2 && line.width > line.height) && b.classList.contains('on');
+      };
+      let calm = 0;
+      for (let y = -1, n = 0; n < 60 && calm < 5; n++) {
         await new Promise((r) => setTimeout(r, 50));
         const now = document.querySelector('.settings .body').scrollTop;
-        if (now === y && n > 4) break;
+        calm = now === y && there() ? calm + 1 : 0;
         y = now;
       }
-      const r = (e) => e.getBoundingClientRect();
-      const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
-      const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
-      if (!at || at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height || !b.classList.contains('on')) wrong.push(b.textContent);
+      if (calm < 5) wrong.push(b.textContent);
     }
     return wrong;
   });

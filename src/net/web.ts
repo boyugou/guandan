@@ -6,7 +6,7 @@ import { signal } from '@preact/signals';
 import type { Lan } from '../table/protocol';
 import { type Bytes, Hub, type Way } from './mqtt';
 import { Pair } from './pair';
-import { between, canPress, fromText, hex, keep, type Kept, type Keys, markOf, newKeys, restore, type Room, roomOf, seal, toText, unseal } from './seal';
+import { between, canPress, fromText, hex, keep, type Kept, type Keys, markOf, newKeys, restore, type Room, roomOf, seal, sealOf, toText, unseal } from './seal';
 
 /** What is in front of a message, for the brokers to see: who it is from, and nothing else. */
 const KNOCK = 1, WELCOME = 2, SEALED = 3;
@@ -67,7 +67,28 @@ export class WebRoom implements Lan {
     private kept: Kept | null,
     private readonly onkept: (k: Kept) => void,
     readonly allowDirect = false,
+    /** A room that was lent: its owner has it again and says the word, or this page has borrowed it and knows the seal of that word. */
+    private readonly loan: { word?: string; seal?: string; /** the owner deals again */ onback?: () => void } = {},
   ) {}
+
+  private asked = Date.now();
+  /** Whether the owner deals again. Two pages with one key must not. */
+  private async ask() {
+    const { hub, loan } = this;
+    if (!loan.seal || !hub?.up || this.closed) return;
+    this.asked = Date.now();
+    const id = few(ID);
+    hub.publish(`${this.room.topic}/h`, frame(KNOCK, id, await seal(this.room.key, hex(id), { owner: true })));
+  }
+  private async tellBack() {
+    const { topic, key } = this.room, at = `${topic}/o`;
+    if (this.loan.word) this.hub?.publish(at, await seal(key, at, { word: this.loan.word }));
+  }
+  private async hearBack(body: Bytes) {
+    const w = (await unseal(this.room.key, `${this.room.topic}/o`, body)) as { word?: unknown } | null;
+    if (!this.closed && typeof w?.word === 'string' && w.word.length < 100 && (await sealOf(w.word)) === this.loan.seal && !this.closed) this.loan.onback?.();
+  }
+  private readonly seen = () => void (document.visibilityState === 'visible' && this.ask());
 
   async open(): Promise<{ links: string[] }> {
     this.keys = (this.kept && (await restore(this.kept))) || (await newKeys());
@@ -80,13 +101,14 @@ export class WebRoom implements Lan {
     // No saved invitation or outgoing connections if the host closed during setup.
     if (this.closed) return { links: [] };
     this.onkept((this.kept = kept));
-    const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body }));
-    hub.onhear = (_, body, from) => void this.hear(body, from);
+    const hub = (this.hub = new Hub([`${topic}/h`, ...(this.loan.seal ? [`${topic}/o`] : [])], { topic: all, body }));
+    hub.onhear = (at, body, from) => void (at === `${topic}/o` ? this.hearBack(body) : this.hear(body, from));
+    if (this.loan.seal) document.addEventListener('visibilitychange', this.seen);
     hub.onbarred = (barred) => (this.barred.value = barred);
     hub.onchange = () => {
       this.up.value = hub.up > 0;
       // whoever was here before looks whether their line still holds
-      if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b));
+      if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b)), void this.ask(), void this.tellBack();
     };
     this.clock = setInterval(() => this.tidy(), 5000);
     return { links: [linkTo(this.page, mark)] };
@@ -107,8 +129,9 @@ export class WebRoom implements Lan {
     const at = `${this.room.topic}/${id}`;
     // the answer was lost, or this is the same knock by way of another broker
     if (guest) return void (!guest.pair.met && this.hub?.publish(at, guest.welcome, from));
-    const word = (await unseal(this.room.key, id, rest)) as { open?: unknown; who?: unknown; left?: unknown; z?: unknown; direct?: unknown } | null;
+    const word = (await unseal(this.room.key, id, rest)) as { open?: unknown; who?: unknown; left?: unknown; z?: unknown; direct?: unknown; owner?: unknown } | null;
     if (!word || typeof word !== 'object') return;
+    if (word.owner === true) return this.tellBack();
     if (typeof word.left === 'string') {
       // The broker says that their line is broken. It may be an old message, so they are asked.
       for (const g of this.guests.values()) if (g.who === word.left) g.pair.check();
@@ -153,6 +176,7 @@ export class WebRoom implements Lan {
     return !!idle;
   }
   private tidy() {
+    if (Date.now() - this.asked > 30_000) void this.ask();
     const alone = !this.up.value && ![...this.guests.values()].some((g) => g.pair.direct?.open);
     if (!alone) this.lonely = 0;
     this.alone.value = alone && ++this.lonely > 1;
@@ -189,6 +213,7 @@ export class WebRoom implements Lan {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this.clock);
+    if (this.loan.seal) document.removeEventListener('visibilitychange', this.seen);
     const { hub } = this;
     if (!hub) return;
     for (const g of this.guests.values()) g.pair.leave();
@@ -340,5 +365,31 @@ export class WebWay {
       if (hub.up) setTimeout(() => hub.close(), 3200);
       else hub.close();
     });
+  }
+}
+
+/** ms in which somebody who deals under a link answers, and in which a line to the brokers is there. */
+const ANSWERS = 8000, LINES = 20_000;
+/** Whether a page deals in this room now. `net`: nobody can be asked. */
+export async function dealtAt(mark: string): Promise<'yes' | 'no' | 'net'> {
+  const way = new WebWay(mark);
+  const line = way.dial();
+  const { hub } = await way.ready;
+  const began = Date.now();
+  let up = 0;
+  try {
+    for (;;) {
+      if (line.readyState === 1) return 'yes';
+      const now = Date.now();
+      // the whole time without a break: a line that comes and goes says nothing
+      if (!hub.up) up = 0;
+      else up ||= now;
+      if (up && now - up > ANSWERS) return 'no';
+      if (now - began > LINES + ANSWERS || (!up && now - began > LINES)) return 'net';
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  } finally {
+    line.close();
+    way.close();
   }
 }

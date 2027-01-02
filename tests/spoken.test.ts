@@ -26,3 +26,8 @@ test('earlier plays may not be told any more, a robot may play for oneself, and 
   expect(spoken(now, scene(6, [[3, PASS], [0, PAIR]], { gone: 4 }, true)).words).toEqual(['丁：不出', '甲：对子 7']);
   expect(spoken(now, scene(9, [[1, PAIR]], { round: 2 })).words).toEqual(['乙：对子 7']);
 });
+test('whoever looks on hears of every seat, and is never told that it is their turn', () => {
+  const on = (s: Scene): Scene => ({ ...s, me: null, watch: true });
+  const now = { round: 1, plays: 1, turn: 1 };
+  expect(spoken(now, on(scene(5, [[3, PAIR], [0, BOMB], [1, PASS], [2, PASS], [3, PASS]], { current: 0 }))).words).toEqual(['甲：四张炸 9，剩 20 张', '乙：不出', '丙：不出', '丁：不出']);
+});

@@ -503,6 +503,38 @@ const T = {
       say(await relayOnly(b) && await open(c), 'a second direct guest never upgrades the private seat');
     } finally { await r.close(); }
   },
+  /** The host is asked again after loading anew, says no, and invites later: the friends still have the old link. */
+  async samelink() {
+    for (const playing of [true, false]) {
+      const r = await room();
+      const h = r.host;
+      try {
+        const b = await r.join('小丁');
+        if (playing) {
+          await r.begin();
+          await agrees(r, b);
+        }
+        const seat = (await scene(b)).me;
+        await h.context.addInitScript(() => location.protocol === 'about:' || sessionStorage.getItem('asked') || (sessionStorage.setItem('asked', '1'), localStorage.removeItem('guandan.online')));
+        const before = await b.page.evaluate(() => window.hellos);
+        // the answer is given by hand from here on
+        await h.context.addInitScript(() => { const { click } = HTMLElement.prototype; HTMLElement.prototype.click = function () { if (!this.matches('.accept-online')) click.call(this); }; });
+        await h.page.reload();
+        await press(h, '暂不连接');
+        await until(async () => !(await h.page.$('.online-notice')), 'the question is gone');
+        if (playing) await press(h, '菜单');
+        await press(h, '邀请好友');
+        await press(h, '同意并连接');
+        await h.page.waitForSelector('.invitation .code:not(.off)');
+        await h.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+        await press(h, '复制链接');
+        say(await until(() => h.page.evaluate(() => window.copied), 'the link') === r.link, 'whoever says no first and invites later has the same room');
+        await until(() => b.page.evaluate((n) => window.hellos > n && !document.querySelector('.line'), before), 'the friend is back without a new link', 30_000);
+        say((await scene(b)).me === seat, 'on the same chair');
+        if (playing) await agrees(r, b);
+      } finally { await r.close(); }
+    }
+  },
   async privacy() {
     const brokers = [await new Broker().start()];
     const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
@@ -1790,6 +1822,11 @@ const T = {
       await shot(five, `watch-${flat ? 'plain' : 'real'}`);
       const at = await five.page.evaluate(() => ({ hand: document.querySelectorAll('.hand .card').length, blocked: !!document.querySelector('.shade') }));
       say(!at.hand && !at.blocked, `${flat ? 'plain' : 'real'}: who waits sees the table, and no hand ${JSON.stringify(at)}`);
+      // the table is seen from the first chair, and it is not theirs: that one has had a turn by now
+      const said = await five.page.evaluate(() => [...document.querySelectorAll('[role=log], .laid, .past, .calls, .relay, .called')].map((x) => x.textContent).join(' '));
+      say(said.includes('阿庄') && !/你/.test(said), `${flat ? 'plain' : 'real'}: nobody at the table is called 你 ${/.{0,8}你.{0,8}/.exec(said) ?? ''}`);
+      const dead = () => five.page.evaluate(() => document.querySelectorAll('.mic, .talk-button, [aria-label=托管]').length);
+      say(!(await dead()), `${flat ? 'plain' : 'real'}: no button that the table would not hear`);
       const gone = r.people.splice(3, 1)[0];
       await press(gone, '菜单');
       await press(gone, '离开');
@@ -1797,7 +1834,7 @@ const T = {
       r.people.push(five);
       await agrees(r, five);
       await until(() => five.page.evaluate(() => document.querySelectorAll('.hand .card').length > 0 && !document.body.innerText.includes('正在观看')), 'and the hand');
-      say(true, 'and sits down when somebody leaves');
+      say((await dead()) >= 2, 'and sits down when somebody leaves, with all the buttons');
       await play(r.people);
       await gone.context.close();
       await r.close();
@@ -1909,9 +1946,13 @@ const T = {
       await pause(SHOTS ? 800 : 0);
       await shot(r.host, `teams-${flat ? 'plain' : 'real'}`);
       const other = (await scene(b)).seats[was ^ 1].name;
+      const told = async (p) => [await p.page.evaluate(() => document.querySelector('.result h2').textContent), await p.page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('guandan.record')).rounds))].join(' ');
+      const first = await told(b);
       await press(r.host, '小丁丁', '.teams-of button');
       await press(r.host, other, '.teams-of button');
       await until(async () => (await scene(b)).me === (was ^ 1), 'the guest sits on the other side');
+      await pause(300);
+      say((await told(b)) === first, `${flat ? 'plain' : 'real'}: the result is still that of who played it, and counts once: ${first}, ${await told(b)}`);
       await press(r.host, '完成');
       await press(r.host, '下一副');
       await press(b, '下一副');
@@ -3132,7 +3173,7 @@ const T = {
       });
       const moves = async (from, to, when) => {
         await menu(from);
-        await sees(from, '选择一位好友');
+        await sees(from, '你留在自己的座位上');
         await pause(700), await shot(from, file('choose'));
         await press(from, to.name, '.whom');
         await sees(to, '请你接管房间');
@@ -3148,7 +3189,7 @@ const T = {
         localStorage.setItem('guandan.room', JSON.stringify(k));
         return k.d;
       });
-      const keys = () => b.page.evaluate(() => ['room', 'mine'].map((k) => JSON.parse(localStorage.getItem(`guandan.${k}`) ?? 'null')?.d ?? null));
+      const keys = () => b.page.evaluate(() => [JSON.parse(localStorage.getItem('guandan.room') ?? 'null')?.d, JSON.parse(localStorage.getItem('guandan.borrowed') ?? 'null')?.room.d]);
       // ---- at the seats ----
       const sits = await chairs(c);
       await press(host, '设置');
@@ -3177,9 +3218,10 @@ const T = {
       const secret = await host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.key')));
       const given = await b.page.evaluate(() => window.given);
       say(given.length >= 3 && !given.some((t) => t.includes(secret)), `${n}: the key of the first device is not in what was sent (${Math.max(...given.map((t) => t.length))} letters)`);
-      say(await host.page.evaluate(() => !localStorage.getItem('guandan.room') && !JSON.parse(localStorage.getItem('guandan.table') ?? 'null')?.room), `${n}: the first device keeps no key of the room`);
+say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.table') ?? 'null')?.room), `${n}: no match of the first device leads back into the room meanwhile`);
       await until(() => host.page.evaluate(() => !localStorage.getItem('guandan.handed')), 'nothing is kept to take it back');
-      say((await keys())[1] === own && (await keys())[0] !== own, `${n}: the friend's own link is kept apart`);
+      const lent = await host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.room')).d);
+      say((await keys())[0] === own && (await keys())[1] === lent, `${n}: the friend's own link is untouched, the other is only borrowed`);
       await pause(700), await shot(host, file('guest'));
       await ready();
       await dealt(2);
@@ -3197,7 +3239,7 @@ const T = {
       // ---- back again ----
       await b.page.evaluate(() => (window.given = []));
       await moves(b, host, 'and back');
-      say((await keys())[0] === own && !(await keys())[1], `${n}: and the friend has the own link again`);
+      say((await keys())[0] === own && !(await b.page.evaluate((d) => JSON.stringify(localStorage).includes(d), lent)), `${n}: nothing of the room is left with the friend`);
       await ready();
       await until(async () => (await scene(c)).look.round === 3, 'the third round');
       await play(r.people);
@@ -3227,6 +3269,80 @@ const T = {
       say((await scene(c)).me === was.me, `${n}: the friend has the old seat`);
       await r.close();
     }
+  },
+  // the room is only lent: whoever it belongs to has it again when nobody deals there, and the friend's page gives way
+  async lent() {
+    const r = await room({ view: { width: 568, height: 320 } });
+    const b = await r.join('小丁'), c = await r.join('老魏');
+    const { host } = r;
+    const boss = async (p) => (await scene(p))?.seats.find((x) => x.host)?.name;
+    const under = (name) => until(async () => (await boss(c)) === name && (await c.page.evaluate(() => !document.querySelector('.line'))), `老魏 is in the room of ${name}`, 40_000);
+    const gives = async () => {
+      await press(host, '设置');
+      await press(host, '移交房间');
+      await press(host, '小丁', '.whom');
+      await press(b, '接管房间', '.sheet .button');
+      await until(async () => (await boss(c)) === '小丁' && (await boss(host)) === '小丁' && (await host.page.evaluate(() => !document.querySelector('.line'))), 'the friend has the room', 40_000);
+    };
+    const copied = async (p) => {
+      await p.page.evaluate(() => ((window.copied = ''), (navigator.clipboard.writeText = async (t) => void (window.copied = t))));
+      await press(p, '复制链接');
+      return until(() => p.page.evaluate(() => window.copied), 'the link');
+    };
+    const goes = async () => {
+      await press(host, '离开', '.room header button');
+      await pause(700);
+      if (await host.page.evaluate(() => !!document.querySelector('.sheet'))) await press(host, '离开', '.sheet .button');
+      await host.page.waitForSelector('.home, .front');
+      await host.page.goto(AT);
+      await ready(host.page);
+    };
+    const d = await host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.room')).d);
+    const holds = () => b.page.evaluate((d) => JSON.stringify(localStorage).includes(d), d);
+    await gives();
+    say((await copied(b)) === r.link && !(await b.page.evaluate(() => !!document.querySelector('.renew'))), 'the friend invites by the same link, and cannot change it');
+    // ---- the friend is there ----
+    await goes();
+    await press(host, '好友对战');
+    await sees(host, '房间还在小丁那里', 30_000);
+    await pause(700);
+    await shot(host, 'lent-there');
+    await press(host, '加入房间');
+    await until(async () => (await boss(host)) === '小丁', 'in the own room as a guest', 30_000);
+    say(true, 'whoever lent the room is told that the friend has it, and joins');
+    // ---- the friend's phone sleeps ----
+    const cdp = await b.context.newCDPSession(b.page);
+    // not a line of the program runs
+    await cdp.send('Debugger.enable');
+    await cdp.send('Debugger.pause');
+    await goes();
+    await press(host, '好友对战');
+    await host.page.waitForSelector('.invitation .code:not(.off)', { timeout: 60_000 }).catch(async (e) => { await shot(host, 'lent-lost'); throw e; });
+    say((await copied(host)) === r.link, 'nobody answers: the own link opens the room again');
+    await under('阿庄');
+    await cdp.send('Debugger.disable');
+    await until(async () => (await boss(b)) === '阿庄', 'the friend is a guest now', 30_000);
+    say(!(await holds()), 'the page that wakes up gives way, joins, and keeps no key');
+    await pause(3000);
+    say((await boss(c)) === '阿庄' && (await scene(c)).seats.filter((x) => x.kind === 'person' && x.here).length === 3, 'all three are in one room');
+    // ---- the friend closes it ----
+    await gives();
+    say(await holds(), 'the friend has the key once more');
+    await press(b, '关闭房间');
+    await sees(c, '房间已关闭');
+    say(!(await holds()), 'the friend closes the room, and keeps no key of it');
+    await press(b, '邀请好友');
+    await b.page.waitForSelector('.invitation .code:not(.off)');
+    say((await copied(b)) !== r.link, 'a room that the friend opens then has another link');
+    await sees(host, '房间已关闭');
+    await press(host, '知道了');
+    await host.page.goto(AT);
+    await ready(host.page);
+    const began = Date.now();
+    await press(host, '好友对战');
+    await host.page.waitForSelector('.invitation .code:not(.off)');
+    say((await copied(host)) === r.link && Date.now() - began < 6000, `the link is its owner's again at once (${Date.now() - began} ms)`);
+    await r.close();
   },
   // guests of older versions stay in the room while it goes to a friend: OLD=an older build/,another/
   async passed() {

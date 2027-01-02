@@ -29,7 +29,7 @@ async function over(n: 4 | 6) {
   await until(() => all[0].scene.look!.phase >= Phase.RoundOver, 60_000);
   return { table, all };
 }
-const send = (table: Table, out = table.removed()): Given => ({ saved: rekeyed(table.given()!, (k) => (k === HOST ? ROOMKEY : k), null), room: ROOM, out });
+const send = (table: Table, out = table.removed()): Given => ({ saved: rekeyed(table.given()!, (k) => (k === HOST ? ROOMKEY : k), null), room: ROOM, out, loan: { owner: ROOMKEY, name: 'A', seal: 'ab'.repeat(32) } });
 const line = (given: unknown) => {
   const t = parseTell(JSON.stringify({ at: 'handover', step: 'state', given }));
   return t?.at === 'handover' && t.step === 'state' ? t.given : null;
@@ -142,6 +142,8 @@ test('of what comes over the line only what is right is taken', async () => {
     (g: any) => (g.saved.settings.clock = 1), (g: any) => (g.saved.settings.rules.people = 5), (g: any) => (g.saved.game = 7), (g: any) => (g.saved.sat = [{ key: 'x' }]), (g: any) => (g.out = [{}]), (g: any) => (g.out = Array(101).fill(good.out[0])),
   ]) expect(bad(change)).toBeNull();
   // a host nobody has named, and words that are not known
+  expect(bad((g) => (g.loan = null))!.loan).toBeNull();
+  for (const change of [(g: any) => delete g.loan, (g: any) => (g.loan.seal = 'x'), (g: any) => (g.loan.owner = '')]) expect(bad(change)).toBeNull();
   const odd = bad((g) => ((g.saved.chairs[0].person.host = true), (g.saved.more = 1), (g.room.k = 'x')))!;
   expect(odd.saved.chairs.some((c) => c.person?.host)).toBe(false);
   expect(odd.saved).not.toHaveProperty('more');

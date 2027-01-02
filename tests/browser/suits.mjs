@@ -1,7 +1,8 @@
 // Of every card in the hand the rank and the whole suit are seen: in every shape and order, on both tables, also when a
 // card is chosen. On the real table this is worked out from where the cards are; on the plain one the page is asked what
-// lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real or plain, ALL=1: more deals
+// lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real, plain or seen, ALL=1: more deals
 import { E, arranging, engine, save, sit } from './fingers.mjs';
+import { faces, guest, occasions } from './occasions.mjs';
 import { browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -85,7 +86,7 @@ await page.evaluate(() => {
     return { hidden: [...hidden], suit, rank };
   };
 });
-for (const [width, height] of process.env.ONLY === 'plain' ? [] : SIZES) {
+for (const [width, height] of ['plain', 'seen'].includes(process.env.ONLY) ? [] : SIZES) {
   await page.setViewportSize({ width, height });
   const [w, h] = height > width && width < 500 ? [height, width] : [width, height];
   await page.waitForFunction(([w, h]) => { const { size } = document.querySelector('canvas.world').stage; return size.w === w && size.h === h; }, [w, h]);
@@ -100,7 +101,7 @@ for (const [width, height] of process.env.ONLY === 'plain' ? [] : SIZES) {
 await page.context().close();
 
 // ---- the plain table ----
-for (const [width, height] of process.env.ONLY === 'real' ? [] : SIZES) for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) {
+for (const [width, height] of ['real', 'seen'].includes(process.env.ONLY) ? [] : SIZES) for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) {
   const d = deals[(width + shape.length) % deals.length];
   const page = await sit(b, url, { ...d, size: [width, height], prefs: { flat: true, shape, arrange } });
   await page.waitForTimeout(900);
@@ -123,6 +124,29 @@ for (const [width, height] of process.env.ONLY === 'real' ? [] : SIZES) for (con
   await page.waitForTimeout(400);
   look(`${where} chosen`, await seen());
   await page.context().close();
+}
+
+// ---- and wherever else faces are seen ----
+/**
+ * What is held: 10 px in the own hand, which is what one chooses from, 6.8 px for what only is looked at. On a phone 7 px are
+ * 1.1 mm, or 12 minutes of arc at 33 cm: below that reading gets slow. A heart and a diamond differ in their upper half alone.
+ */
+const LEAST = { hand: 10, other: 6.8, /* more than six are a bomb, whose suits decide nothing */ bomb: 5.5 };
+for (const people of process.env.ONLY && process.env.ONLY !== 'seen' ? [] : [4, 6]) {
+  const all = occasions(people).filter((o) => !/hint|straights|another leads/.test(o.name)); // the same again
+  for (const flat of [false, true]) for (const [width, height] of [[568, 320], [844, 390], ...(people === 4 ? [[390, 844], [951, 669]] : [])]) {
+    const g = await guest(b, url, { flat }, { viewport: { width, height }, deviceScaleFactor: 1 });
+    for (const o of all) {
+      await g.show(o);
+      const all = (await g.page.evaluate(faces)).filter((f) => !o.past || f.where === 'sheet');
+      const bad = all.filter((f) => f.suit > 0.08 || f.rank > 0.3 || (f.size && f.size < LEAST[f.where === 'hand' ? 'hand' : f.many > 6 ? 'bomb' : 'other']));
+      const where = `${flat ? 'plain' : 'real'} ${people} people ${width}x${height} ${o.name}`;
+      if (!all.length && !(flat && o.name.startsWith('the end'))) errors.push(`${where}: no faces are seen`);
+      if (bad.length) errors.push(`${where}: ${bad.length} cards, such as ${bad.slice(0, 4).map((f) => `${f.name} (${f.where}) ${f.size?.toFixed(1)} px, ${Math.round(f.suit * 100)} % hidden`).join(', ')}`);
+      if (process.env.TABLE) console.log(`${where}: ${bad.length} of ${all.length} bad`);
+    }
+    await g.page.context().close();
+  }
 }
 await b.close();
 worst.sort((a, b) => a[0] - b[0]);

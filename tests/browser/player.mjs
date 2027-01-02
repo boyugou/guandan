@@ -27,8 +27,14 @@ export async function open(where, url, { pace = 0.02, prefs = {}, kept = {}, ...
   return page;
 }
 
-/** Nobody can touch anything before the loading screen has gone. */
-export const ready = (page) => page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
+/**
+ * Nobody can touch anything before the loading screen has gone. The panels come just after it (src/ui/later-on.tsx), and a
+ * test is faster than any finger, so it waits for them as well; not for ever, for some tests keep them away.
+ */
+export async function ready(page) {
+  await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
+  await page.waitForFunction(() => !document.querySelector('script[type=module][src*="assets/"]') || ['more-', 'session-'].every((f) => performance.getEntriesByType('resource').some((r) => r.name.includes(`/assets/${f}`) && r.name.endsWith('.js') && r.responseEnd)), null, { timeout: 3000 }).then(() => page.waitForTimeout(100), () => {});
+}
 
 /** Presses with a real mouse what is seen at a point of the stage, which lies on its side on a phone held upright. */
 const at = (page, x, y) => page.evaluate(([x, y]) => (document.querySelector('.turned') ? [innerWidth - y, x] : [x, y]), [x, y]).then(([x, y]) => page.mouse.click(x, y));

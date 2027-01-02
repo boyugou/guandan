@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
 import { Phase } from '../engine/engine';
@@ -14,27 +14,24 @@ import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
-import { opened } from '../practice/session';
-import { PracticeLayer, PracticeSheet } from './practice';
+import { opened } from '../practice/opened';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
-import { Settings } from './settings';
-import { OnlineNotice } from './privacy';
-import { busy, choosing, dealHere, decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { Elsewhere, Offered, OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
+import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
-import { Comings } from './comings';
-import { canGive, offer, Offered, passing } from './handover';
+import { Comings, fromSeat } from './comings';
+import { canGive, offer, passing } from './lending';
 import { Spoken } from './spoken';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
-import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次加入需要的时间较长。')],
@@ -131,7 +128,8 @@ function Leaving() {
   // the last of them may go while this is read
   useEffect(() => void (names.length || close()), [names.length]);
   const look = s.link.scene.value?.look;
-  const on = !!look && look.phase !== Phase.MatchOver;
+  // a friend's room does not wait for this page
+  const on = !!look && look.phase !== Phase.MatchOver && !borrowed.value;
   return (
     <Sheet title={on ? t('离开后牌局会暂停') : t('离开后房间会关闭')} onClose={close} class="instead">
       <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('牌局会保存。回来后点“继续牌局”，再重新开房间。') : t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。'))}</p>
@@ -254,6 +252,7 @@ export function App() {
   if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  const told = useMemo(() => scene && fromSeat(scene), [scene]);
   // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
   const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
@@ -291,13 +290,14 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={scene} /> : on === false ? <Table key={sits} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={told!} /> : on === false ? <Table key={sits} scene={told!} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
       {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
       {offer.value && s && <Offered />}
+      {elsewhere.value && s && !offer.value && <Elsewhere />}
       {instead.value && <Instead />}
       {busy.value && !s && <Busy />}
       {choosing.value && !s && <Choosing />}

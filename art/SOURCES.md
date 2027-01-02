@@ -31,7 +31,7 @@ python3 art/fetch.py
 blender -b -P art/world.py -- yard bake --samples 128     # also lamp, feast, lake, and those below
 art/pack.sh src/assets/world yard                       # packs the shapes, once after each bake
 blender -b -P art/outside.py                            # the land behind the train, before its bake
-blender -b -P art/behind.py -- stove                     # also market, yard and flock, lake and fleet, lamp, feast: what is seen behind the table, before the place is baked
+blender -b -P art/behind.py -- stove                     # also desk, market, yard and flock, lake and fleet, lamp, feast: what is seen behind the table, before the place is baked
 blender -b -P art/shadows.py -- leaves --samples 1024
 blender -b -P art/places.py -- yard wide                  # also full
 art/export.sh                                             # pictures to WebP

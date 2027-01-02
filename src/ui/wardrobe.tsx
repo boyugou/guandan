@@ -8,7 +8,8 @@ import { change, COMPOSE, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOI
 import { NAMES } from '../table/table';
 import { Avatar, Button, Icon, IconButton, Portrait } from './kit';
 import { live } from './live';
-import { dressing, naming, prefs, session, sheet, wear } from './state';
+import { done, mine, own } from './own';
+import { naming, prefs, session, wear } from './state';
 import './wardrobe.css';
 
 /** What the eight are, by their faces. */
@@ -29,30 +30,6 @@ const TITLES: Record<Tab, string> = each(() => ({ sets: t('整套'), s: t('蛋�
 const SMALL: Slot[] = ['g', 'f', 'n', 'e'];
 /** What is heard of a voice before it is chosen: how somebody greets the table. */
 const SAMPLE = 'say0';
-
-/** The panel was called from the settings, and goes back there. */
-let from: typeof sheet.value = null;
-export function dress() {
-  from = sheet.value;
-  sheet.value = null;
-  dressing.value = true;
-}
-const done = () => {
-  dressing.value = false;
-  sheet.value = from;
-  from = null;
-};
-
-const own = (who: Dressed, name: string) => ({ ...who, kind: 'person', id: '', name, here: true, host: false, auto: false, place: 0, loud: true }) as const;
-const mine = (): Dressed => (COMPOSE ? { face: prefs.value.face, look: prefs.value.look } : { face: prefs.value.face });
-
-/** One's own egg as a button. */
-export const OwnEgg = () => (
-  <button type="button" class="own-egg" aria-label={t('更换形象')} onClick={() => (play('tap'), dress())}>
-    <Avatar who={own(mine(), prefs.value.name)} />
-    <i aria-hidden="true">{t('换')}</i>
-  </button>
-);
 
 /** For the keys: from one choice to the next, as in every group of radio buttons. */
 function steer(e: KeyboardEvent) {

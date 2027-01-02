@@ -2,7 +2,7 @@
 // say that there will be none. All of it is short, goes on beside the thinking of the robots, and ends at a touch.
 
 import * as THREE from 'three';
-import type { Card, Deck, Pose } from './card';
+import type { Card, Corner, Deck, Pose } from './card';
 import { pose } from './card';
 import type { Egg } from './eggs';
 
@@ -16,7 +16,7 @@ export interface Around {
   /** In the fan of a neighbour, or for oneself before one's own hand. */
   held(at: number): Pose;
   /** Where a card lies that somebody has got. */
-  spot(at: number): Pose;
+  spot(at: number): Pose & { corner: Corner };
   /** A card of one's own hand. */
   own(cell: number, not?: Card[]): Card | undefined;
   /** Where the cards are dealt from. */
@@ -127,7 +127,8 @@ export class Rites {
     } else {
       // it may not have been taken up yet
       if (g.card.now.at.y < -20) g.card.put(o.held(0));
-      g.card.fly(o.spot(g.to), { seconds, arc: 2.4, hard: true, landed: last });
+      const lies = o.spot(g.to);
+      g.card.print(lies.corner).fly(lies, { seconds, arc: 2.4, hard: true, landed: last });
     }
   }
 
