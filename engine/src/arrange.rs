@@ -19,9 +19,20 @@ pub enum Taste {
 }
 pub const TASTES: [Taste; 5] = [Taste::Even, Taste::Short, Taste::Paired, Taste::Bombs, Taste::Flushes];
 
+/// Where wild cards go that are in no large combination.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wilds {
+    /// All to the lowest three or more of a kind.
+    Together,
+    /// To single cards first, and three of a kind takes any pair.
+    Thrifty,
+    /// To three of a kind first, so that there are as many bombs as possible. Worth a look with three of them.
+    Apart,
+}
+
 /// What is left of a hand after the large combinations are taken out, as ranks: how many single cards, pairs, triples.
-/// `thrifty`: wild cards go to single cards first, and three of a kind takes any pair.
-fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
+fn rest(hand: &Hand, level: u8, decks: u8, way: Wilds) -> Vec<Move> {
+    let thrifty = way == Wilds::Thrifty;
     let wild = wild_type(level) as usize;
     let mut wilds = hand[wild];
     let mut groups: Vec<(u8, Vec<u8>)> = vec![];
@@ -38,19 +49,23 @@ fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
     while wilds > 0 {
         let to = groups
             .iter_mut()
-            .filter(|(r, c)| *r < 13 && c.len() != 4 + 6)
-            .max_by_key(|(r, c)| (match c.len() { 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
+            .filter(|(r, _)| *r < 13)
+            .max_by_key(|(r, c)| (match c.len() { 3 if way == Wilds::Apart => 4, 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
         match to {
             Some((_, c)) => c.push(wild as u8),
             None => {
                 let n = wilds;
-                out.push(Move::new(if n == 2 { Kind::Pair } else { Kind::Single }, 13, vec![wild as u8; n as usize]));
+                out.push(Move::new(match n { 1 => Kind::Single, 2 => Kind::Pair, _ => Kind::Triple }, 13, vec![wild as u8; n as usize]));
                 break;
             }
         }
         wilds -= 1;
     }
-    for (r, cards) in groups {
+    for (r, mut cards) in groups {
+        // three equal jokers are no three of a kind
+        if r >= 13 && cards.len() == 3 {
+            out.push(Move::new(Kind::Single, strength(r, level), cards.split_off(2)));
+        }
         let kind = match cards.len() {
             1 => Kind::Single,
             2 => Kind::Pair,
@@ -59,9 +74,9 @@ fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
         };
         out.push(Move::new(kind, strength(r, level), cards));
     }
-    if hand[SJ as usize] == 2 && hand[BJ as usize] == 2 {
+    if hand[SJ as usize] == decks && hand[BJ as usize] == decks {
         out.retain(|m| m.key < 14);
-        out.push(Move::new(Kind::JokerBomb, 0, vec![SJ, SJ, BJ, BJ]));
+        out.push(Move::new(Kind::JokerBomb, 0, [SJ, BJ].repeat(decks as usize)));
     }
     // Three of a kind takes the lowest pair with it, if that one is not worth keeping.
     for i in 0..out.len() {
@@ -117,17 +132,30 @@ pub fn arrange(hand: &Hand, level: u8) -> Vec<Move> {
 }
 
 pub fn arrange_by(hand: &Hand, level: u8, taste: Taste) -> Vec<Move> {
+    arrange_for(hand, level, taste, 2)
+}
+
+/// `decks`: 2 for four people, 3 for six. It says how many jokers make the joker bomb.
+pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, decks: u8) -> Vec<Move> {
     let finish = |hand: &Hand, taken: &[Move]| {
-        let of = |thrifty| {
-            let r = rest(hand, level, thrifty);
+        let of = |way| {
+            let r = rest(hand, level, decks, way);
             (taken.iter().chain(&r).map(|m| cost_by(m, taste)).sum::<i32>(), r)
         };
-        let plain = of(false);
-        if !matches!(taste, Taste::Short | Taste::Paired) {
-            return plain;
+        let mut best = of(Wilds::Together);
+        let mut look = |way| {
+            let other = of(way);
+            if other.0 < best.0 {
+                best = other;
+            }
+        };
+        if matches!(taste, Taste::Short | Taste::Paired) {
+            look(Wilds::Thrifty);
         }
-        let other = of(true);
-        if other.0 < plain.0 { other } else { plain }
+        if decks > 2 && hand[wild_type(level) as usize] > 1 {
+            look(Wilds::Apart);
+        }
+        best
     };
     // four or more of a kind, without wild cards
     let wild = wild_type(level);
@@ -210,7 +238,7 @@ mod tests {
                 assert!(classify(&m.cards, level).iter().any(|c| c.kind == m.kind && c.key == m.key), "{m:?} at {level}");
             }
             hands += groups.len();
-            plain += rest(&hand, level, false).len();
+            plain += rest(&hand, level, 2, Wilds::Together).len();
         }
         assert!(hands < plain, "{hands} {plain}");
     }
@@ -252,5 +280,83 @@ mod tests {
                 assert!(n < 4 || bombs.iter().any(|m| m.kind == Kind::Bomb && of(&m.cards) == n), "{bombs:?}");
             }
         }
+    }
+
+    /// Whether these cards are what they are said to be, with three decks: counted here by rank, not asked from `classify`.
+    fn is_real(m: &Move, level: u8) -> bool {
+        let wild = wild_type(level);
+        let w = m.cards.iter().filter(|&&c| c == wild).count();
+        let mut n = [0usize; 15];
+        for &c in m.cards.iter().filter(|&&c| c != wild) {
+            n[rank_of(c) as usize] += 1;
+        }
+        let ranks: Vec<u8> = (0..15).filter(|&r| n[r as usize] > 0).collect();
+        let jokers = n[13] + n[14];
+        let all = m.cards.len();
+        let same = ranks.len() <= 1 && m.key == ranks.first().map_or(13, |&r| strength(r, level));
+        let sequence = |width: u8, mult: usize| {
+            let at: Vec<u8> = (0..width).map(|i| seq_rank(m.key + i)).collect();
+            all == width as usize * mult && ranks.iter().all(|r| at.contains(r)) && at.iter().map(|&r| n[r as usize].max(mult) - mult).sum::<usize>() == 0
+        };
+        let suits: std::collections::HashSet<u8> = m.cards.iter().filter(|&&c| c != wild).map(|&c| suit_of(c)).collect();
+        match m.kind {
+            Kind::Single => all == 1 && same,
+            Kind::Pair => all == 2 && same && (jokers == 0 || w == 0),
+            Kind::Triple => all == 3 && same && jokers == 0,
+            Kind::Bomb => all >= 4 && same && jokers == 0,
+            Kind::JokerBomb => all == 6 && n[13] == 3 && n[14] == 3,
+            // three of the rank it is named after and two of another, jokers only as two equal ones
+            Kind::FullHouse => all == 5 && ranks.len() <= 2 && (0..13u8).filter(|&r| strength(r, level) == m.key).any(|r| {
+                let three = n[r as usize];
+                let two: usize = n.iter().sum::<usize>() - three;
+                three <= 3 && two <= 2 && (jokers == 0 || jokers == 2)
+            }),
+            Kind::Straight => sequence(5, 1) && suits.len() > 1,
+            Kind::StraightFlush => sequence(5, 1) && suits.len() == 1,
+            Kind::Tube => sequence(3, 2),
+            Kind::Plate => sequence(2, 3),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn three_decks_are_arranged_too() {
+        let mut rng = Rng::new(21);
+        for trial in 0..600usize {
+            let level = (trial % 13) as u8;
+            let mut deck: Vec<u8> = (0..54u8).flat_map(|t| [t, t, t]).collect();
+            rng.shuffle(&mut deck);
+            // now and then much of what is rare: wild cards, jokers, all twelve of a rank
+            let first = |c: u8| match trial % 5 {
+                0 => c == wild_type(level),
+                1 => c >= 52,
+                2 => c == wild_type(level) || rank_of(c) == (level + 5) % 13,
+                _ => false,
+            };
+            deck.sort_by_key(|&c| !first(c));
+            let hand = hand_from_cards(&deck[..1 + (trial * 7) % 27]);
+            for taste in TASTES {
+                let groups = arrange_for(&hand, level, taste, 3);
+                let cards: Vec<u8> = groups.iter().flat_map(|m| m.cards.clone()).collect();
+                assert_eq!(hand_from_cards(&cards), hand);
+                for m in &groups {
+                    assert!(is_real(m, level), "{m:?} at {level}, {taste:?}");
+                }
+                assert_eq!(groups.iter().any(|m| m.kind == Kind::JokerBomb), hand[SJ as usize] == 3 && hand[BJ as usize] == 3);
+            }
+        }
+    }
+
+    #[test]
+    fn three_wild_cards_make_three_bombs_of_three_triples() {
+        let of = |r: u8| [ctype(r, 0), ctype(r, 2), ctype(r, 3)];
+        let wild = wild_type(0);
+        let hand = hand_from_cards(&[of(3), of(6), of(10), [wild; 3]].concat());
+        let sizes: Vec<usize> = arrange_for(&hand, 0, Taste::Even, 3).iter().map(|m| m.cards.len()).collect();
+        assert_eq!(sizes, [4, 4, 4]);
+        // and twelve of a rank stay together
+        let hand = hand_from_cards(&(0..4).flat_map(|s| [ctype(6, s); 3]).chain([wild; 3]).collect::<Vec<u8>>());
+        let all = arrange_for(&hand, 0, Taste::Even, 3);
+        assert_eq!(all.iter().map(|m| (m.kind, m.cards.len())).collect::<Vec<_>>(), [(Kind::Bomb, 15)]);
     }
 }

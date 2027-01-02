@@ -1,6 +1,7 @@
 // The way in, the rules and the button to begin lie beside or under each other and never over each other: in a room that
-// an app has opened, by every way in, on every size, in both pictures, with an empty table and with somebody waiting.
-//   node tests/browser/invite.mjs [the folder of a build]
+// an app has opened, by every way in, on every size, in both pictures, with an empty table and with somebody waiting,
+// for four and for six; with six the seats and who has just come as well.
+//   node tests/browser/invite.mjs [the folder of a build]        WIDTH=568 PEOPLE=6 for some of it
 import { WebSocket } from 'ws';
 import { hostScript, start } from '../../scripts/relay.mjs';
 import { Broker, detour } from './broker.mjs';
@@ -17,9 +18,17 @@ const broker = await new Broker().start();
 const wrong = () => {
   const turned = document.querySelector('.turned');
   const bad = [];
-  const box = (e) => e.getBoundingClientRect();
-  const all = [...document.querySelectorAll('.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .real .sitter, .real .skill')].filter((e) => box(e).width);
-  const name = (e) => e.ariaLabel || e.textContent.slice(0, 12);
+  const box = (e) => {
+    const r = e.getBoundingClientRect();
+    if (!e.matches('.egg')) return r;
+    // the picture of an egg is empty at its edges
+    const [x, y] = [r.width * 0.2, r.height * 0.06];
+    return new DOMRect(r.x + x, r.y + y, r.width - 2 * x, r.height - 2 * y);
+  };
+  const seats = document.querySelector('.room.six') ? ', .room.six .sitter, .room.six .dismiss, .comings'
+    : ', .real .sitter, .real .skill, .plain .sitter .egg, .plain .sitter > span:last-child, .plain .skill, .plain .dismiss';
+  const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${seats}`)].filter((e) => box(e).width);
+  const name = (e) => e.ariaLabel || e.textContent.slice(0, 12) || e.className;
   for (const e of all) {
     const r = box(e);
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(`${name(e)} is not on the page`);
@@ -41,7 +50,7 @@ const wrong = () => {
   return [...new Set(bad)];
 };
 
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [1180, 820], [1440, 900]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) for (const flat of [false, true]) {
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [1180, 820], [1440, 900]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) for (const flat of [false, true]) for (const people of [4, 6].filter((n) => !process.env.PEOPLE || n === +process.env.PEOPLE)) {
   const relay = await start({ port: 0, root, links: [...WIFI, ...TAIL] });
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: process.env.LOCALE ?? 'zh-CN' });
   await context.addInitScript(hostScript(relay.port));
@@ -60,25 +69,26 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   await ready(page);
   await page.evaluate((label) => [...document.querySelectorAll('.unseen button, .ways button')].find((x) => x.textContent === label).click(), say('开房间，和朋友打'));
   await page.waitForSelector('.invitation .code');
+  if (people === 6) await page.locator('.how-many button').last().click(), await page.waitForSelector('.room.six'), await page.waitForTimeout(1500);
   const look = async (who) => {
     const tabs = page.locator('.invitation .ways-in button');
     for (let i = 0; i < await tabs.count(); i++) {
       await tabs.nth(i).click({ timeout: 3000 }).catch(() => errors.push('a way in cannot be chosen'));
       await page.waitForTimeout(450);
-      const what = `${width}x${height}${flat ? ' plain' : ''}, ${who}, ${await tabs.nth(i).textContent()}`;
+      const what = `${width}x${height}${flat ? ' plain' : ''}, ${people} people, ${who}, ${await tabs.nth(i).textContent()}`;
       const bad = await page.evaluate(wrong);
       console.log(`${bad.length ? '  BAD ' : '  ok  '}${what}${bad.map((x) => `\n        ${x}`).join('')}`);
       if (bad.length) errors.push(`${what}: ${bad.join('; ')}`);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/invite-${width}${flat ? '-plain' : ''}-${who.replaceAll(' ', '-')}-${i}.png` });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/invite-${width}${flat ? '-plain' : ''}-${people}-${who.replaceAll(' ', '-')}-${i}.png` });
     }
   };
   await look('alone');
   const lines = [];
-  // Guests take the opposite, right and left seats in order. Use full-length names on both sides.
-  for (const [i, name] of ['小丁丁丁丁丁丁丁', '小魏小魏小魏小魏', '大伟大伟大伟大伟', '老五老五老五老五'].entries()) {
+  // Full-length names on both sides also exercise the edges of the four-seat table.
+  for (const [i, name] of ['小丁丁丁丁丁丁丁', '小魏小魏小魏小魏', '大伟大伟大伟大伟', '老五老五老五老五', '豆豆豆豆豆豆豆豆', '梅姨梅姨梅姨梅姨'].slice(0, people).entries()) {
     const line = new WebSocket(`ws://127.0.0.1:${relay.port}/ws`);
     await new Promise((ok, no) => line.once('open', ok).once('error', no));
-    line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i }));
+    line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i, seats: 6 }));
     await new Promise((ok) => line.once('message', ok));
     lines.push(line);
   }

@@ -24,7 +24,8 @@ import { nameOfCard } from './card';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
-import { around, fullName, isBomb, PLACES, RANKS, team } from './words';
+import { cardOf } from './arrange';
+import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
 export const live = signal<Stage | null | false>(null);
@@ -37,7 +38,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note }: { word?: string; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, off = false }: { word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -50,14 +51,15 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
   };
   useEffect(() => {
     disc.say(word);
-    disc.shown = disc.ready = true;
+    disc.shown = true;
     return () => {
       disc.shown = disc.ready = disc.held = disc.over = false;
       disc.say('出');
     };
   }, [disc, word]);
+  useEffect(() => void (disc.ready = !off), [disc, word, off]);
   const go = useRef(onClick);
-  go.current = onClick;
+  go.current = () => off || onClick();
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
@@ -70,16 +72,16 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
   if (!at) return null;
   const [x, y, r] = at;
   return (
-    <button type="button" aria-label={label} class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = true)}
+    <button type="button" aria-label={label} aria-disabled={off} class={`over-disc ${c} ${off ? 'off' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+      onPointerEnter={() => (disc.over = !off)}
       onPointerLeave={() => { disc.over = false; release(); }}
       onPointerDown={(e) => {
-        if (e.button !== 0 || !e.isPrimary) return;
+        if (off || e.button !== 0 || !e.isPrimary) return;
         pressed.value = at;
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
+      onClick={() => off || (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
   );
 }
 
@@ -111,6 +113,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const open = useSignal<'past' | 'talk' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const { seats } = asPlayed(scene);
+  const n = seats.length;
   const took = over && tookPart(scene);
 
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
@@ -251,8 +254,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
       </nav>
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
-      {at && ([0, 1, 2, 3] as Seat[]).map((seat) => {
-        const i = around(seat, look.me);
+      {at && seatsOf(n).map((seat) => {
+        const i = around(seat, look.me, n);
         const who = seats[seat];
         const place = over && look.result ? (took ? look.result.order.indexOf(seat) : -1) : look.finished.indexOf(seat);
         const left = look.left[seat];
@@ -271,7 +274,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             {(i > 0 || over) && (
               <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
-                {place >= 0 ? <em class={`p${place}`}>{PLACES[place]}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
+                {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
               </span>
@@ -304,7 +307,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {/* the same for those who do not see the picture, and for the keyboard */}
       <div class="unseen">
         <div class="hand" role="group" aria-label={t('你的牌')}>
-          {columns.value.flatMap((c) => c.ids).map((id) => <button type="button" role="checkbox" data-id={id} aria-checked={chosen.value.has(id)} class={`card ${chosen.value.has(id) ? 'chosen' : ''} ${giving && !look.give!.includes(id >> 1) ? 'barred' : ''}`} onClick={() => touch(id, giving)}>{nameOfCard(id >> 1)}</button>)}
+          {columns.value.flatMap((c) => c.ids).map((id) => <button type="button" role="checkbox" data-id={id} aria-checked={chosen.value.has(id)} class={`card ${chosen.value.has(id) ? 'chosen' : ''} ${giving && !look.give!.includes(cardOf(id)) ? 'barred' : ''}`} onClick={() => touch(id, giving)}>{nameOfCard(cardOf(id))}</button>)}
         </div>
         <div class="playing">
           {can.pass && <button type="button" onClick={turn.pass}>{look.can === false ? t('要不起') : t('不出')}</button>}

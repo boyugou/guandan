@@ -1,6 +1,6 @@
 // What is told of a match when it is over: how each round went and the biggest bomb. Only what everybody saw.
 
-import { Kind, Phase, type Engine, type Look, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Engine, type Look, type Move, type People, type Seat } from '../engine/engine';
 
 export interface Story {
   /** One for each round: who went out in which order, and the levels when it was over. */
@@ -15,7 +15,7 @@ const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
 /** After `move` of `seat` the game looks like this. The engine says which bomb is the bigger one. */
 export function tell(story: Story, engine: Engine, look: Look, seat: Seat, move: Move): Story {
   let { rounds, bomb } = story;
-  if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
+  if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move, look.left.length as People).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
   if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after }];
   return { rounds, bomb };
 }
@@ -31,9 +31,9 @@ export function best(story: Story, winner: 0 | 1) {
   const lead = story.rounds.map((r) => r.levels[winner] - r.levels[1 - winner]);
   const last = lead.map((d) => d < 0).lastIndexOf(true);
   const over = lead.findIndex((d, i) => i > last && d > 0);
-  const firsts = [0, 1, 2, 3].map((s) => story.rounds.filter((r) => r.order[0] === s).length);
+  const firsts = (story.rounds[0]?.order ?? []).map((_, s) => story.rounds.filter((r) => r.order[0] === s).length);
   const most = Math.max(...firsts);
-  const who = ([0, 1, 2, 3] as Seat[]).filter((s) => firsts[s] === most);
+  const who = firsts.flatMap((n, s) => (n === most ? [s as Seat] : []));
   return {
     bomb: story.bomb,
     /** From behind to the front for good: in which round, and how many levels they had been behind. */
