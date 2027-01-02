@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { shaded } from './light';
+import { bow } from './seating';
 import type { Workshop } from './workshop';
 
 export type Mood = 'calm' | 'think' | 'glad' | 'sad' | 'away';
@@ -52,7 +53,7 @@ export class Egg {
   private seed = Math.random() * 100;
   private home = 0;
   private gold: THREE.MeshStandardMaterial | null = null;
-  private way: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+  private way: { from: THREE.Vector3; to: THREE.Vector3; aside: readonly [number, number]; t: number } | null = null;
   private felt: { what: Feeling; left: number; of: number } | null = null;
   /** Its eyes fall shut, its head sinks, and up it comes again. */
   doze = false;
@@ -114,9 +115,9 @@ export class Egg {
     this.up = high;
     this.speed = 0;
   }
-  /** Hops over the table to another seat. */
-  go(x: number, z: number, home: number) {
-    this.way = { from: this.root.position.clone(), to: new THREE.Vector3(x, 0, z), t: 0 };
+  /** Hops over the table to another seat, in a bow where somebody else would be in the way. */
+  go(x: number, z: number, home: number, aside: readonly [number, number] = [0, 0]) {
+    this.way = { from: this.root.position.clone(), to: new THREE.Vector3(x, 0, z), aside, t: 0 };
     this.home = home;
   }
   hop(strength = 1) {
@@ -172,6 +173,16 @@ export class Egg {
   }
   private was = { yaw: 0, up: 0, rise: 0 };
 
+  /**
+   * Leans forwards and aside. For one who looks to the side, aside is forwards on the table: whoever has cards right before
+   * the face falls asleep no further over than its hat has room.
+   */
+  private tilt(lean: number, yaw: number, roll: number) {
+    const on = Math.sin(yaw), near = this.most < 0.35 && roll * on > 0;
+    const room = near ? Math.max(0.1, (this.most + 0.1 - lean * Math.cos(yaw)) / Math.abs(on)) : Infinity;
+    this.body.rotation.set(Math.min(this.most, lean), yaw, THREE.MathUtils.clamp(roll, -room, room), 'YXZ');
+  }
+
   step(dt: number, t: number) {
     const s = this.seed + t;
     if (this.felt && (this.felt.left -= dt) <= 0) this.felt = null;
@@ -201,6 +212,7 @@ export class Egg {
       const w = this.way;
       w.t = Math.min(1, w.t + dt / 0.85);
       this.root.position.lerpVectors(w.from, w.to, w.t);
+      this.root.position.x += w.aside[0] * bow(w.t), this.root.position.z += w.aside[1] * bow(w.t);
       if (w.t < 0.8) this.hop(0.85);
       if (w.t >= 1) this.way = null;
     }
@@ -223,7 +235,7 @@ export class Egg {
     this.body.position.y = this.up;
     // what it stands in stays where it is when it hops, but goes along to another seat
     for (const o of this.stand) o.position.y = o.userData.low + (this.way ? this.up : Math.max(0, Math.min(this.up, o.position.y - o.userData.low)));
-    this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.tilt(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat);
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     if (this.loose.length) this.swing(dt);
     this.blink -= dt;

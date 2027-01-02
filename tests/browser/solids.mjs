@@ -146,7 +146,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     kept.set(key, o);
     return o;
   }
-  let many = 0;
+  let many = 0, few = false;
   function solid(mesh, m, of, part, key = mesh) {
     return stamp(key, m.elements, () => { const tree = treeOf(mesh.geometry), to = m.clone(); return { tree, to, back: to.clone().invert(), box: around(to, tree.nodes[0].box), of, part }; });
   }
@@ -194,7 +194,8 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     for (const c of s.prize) whose.set(c, 'prize');
     for (const c of s.titles) whose.set(c, 'title');
     for (const m of s.menu) whose.set(m.card, 'menu');
-    for (const c of s.deck.cards) {
+    if (few) for (const o of out.splice(0)) o.of !== 'seed' && out.push(o);
+    for (const c of few ? [...s.fans.values()].flat() : s.deck.cards) {
       if (c.fade * 4 < 0.5 || c.now.size < 0.05 || c.now.at.y < -12) continue;
       const of = whose.get(c) ?? 'leaving';
       out.push(sheet(c, of, c.flight ? (c.flight.wait > 0 ? 'waits' : 'flies') : 'lies'));
@@ -333,6 +334,19 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
   }
   window.solid = {
     stage: s, cuts, all, seeds,
+    /** Every clock and all that eggs and seeds have been doing begins anew, so that the same chance leads to the same. */
+    begin() {
+      const on = 100 - s.clock;
+      for (const p of s.plans) p.at += on;
+      for (const k of ['clock', 'awake', 'news']) s[k] += on;
+      s.cast = -1, s.sway.set(0, 0, 0), s.swayTo.set(0, 0, 0);
+      for (const e of s.eggs) Object.assign(e, { seed: Math.random() * 100, blink: 2, yaw: e.home, felt: null, doze: false }), ['glance', 'lean', 'roll', 'up', 'speed', 'squash', 'jolt', 'sleep', 'pitch', 'tight', 'chat'].forEach((k) => (e[k] = 0));
+      Object.assign(s.minds, { clock: 0, since: 0, fidget: 11, dozing: null, thrown: null }), s.minds.glance.forEach((g, i) => ((g.at = null), (g.until = 3 + i * 1.3)));
+      for (const x of s.world.seeds) x.at.y = -9, x.now.rotation.y = Math.random() * 7;
+      s.world.keep(s.world.taken);
+    },
+    /** Only what stands: eggs, the things of the place, and what the others hold. Without the other cards it is some ten times as fast. */
+    few(on) { few = on; },
     step() { s.stir(1), s.frame((ms += 1000 / 60)); },
     look() {
       pictures++;

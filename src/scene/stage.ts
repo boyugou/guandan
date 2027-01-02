@@ -16,7 +16,7 @@ import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
-import { atEnd, mates, others, seating, type Seating } from './seating';
+import { bows, atEnd, mates, others, seating, type Seating } from './seating';
 import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
@@ -1013,7 +1013,7 @@ export class Stage {
       [...s.pile, 5.2],
       ...WAY,
     ]);
-    this.world.clear(this.view === 'table' || (this.view === 'room' && s.n > 4) ? s.n : 0);
+    this.world.clear(this.view === 'table' || this.view === 'room' ? s.n : 0);
     this.eggs.forEach((e, i) => (e.most = this.view === 'table' && i && i < this.sits.n && !atEnd(i, this.sits.n) ? this.sits.lean : 0.35));
     this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
@@ -1735,11 +1735,12 @@ export class Stage {
       for (const at of front) this.eggs[at].end('gold');
       for (const at of back) this.eggs[at].end('cracked');
     };
-    const places = [...this.sits.front, ...this.sits.back];
-    [...front, ...back].forEach((at, i) => {
+    const places = [...this.sits.front, ...this.sits.back], all = [...front, ...back];
+    const aside = bows(all.map((at, i) => ({ from: [this.eggs[at].root.position.x, this.eggs[at].root.position.z], to: [places[i][0], places[i][1]] })));
+    all.forEach((at, i) => {
       const [x, z, home] = places[i];
       if (this.still) this.eggs[at].sit(x, z, SIZE, home);
-      else this.eggs[at].go(x, z, home);
+      else this.eggs[at].go(x, z, home, aside[i]);
     });
     if (this.still) return end();
     // with the crack of the shells

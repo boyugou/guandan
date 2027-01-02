@@ -57,6 +57,41 @@ const SIX: Seating = {
   pile: [21.4, -19.4],
 };
 
+type Spot = readonly [x: number, z: number];
+/** Two eggs in wide hats that rock and hop do not touch from here on. */
+export const APART = 12;
+/**
+ * Several go to other seats at the same time, and straight ways come too close to each other. How far each bows aside in
+ * the middle of its way, so that no two are nearer to each other than `APART`, or than where they begin or end.
+ */
+export function bows(ways: readonly { from: Spot; to: Spot }[]): [number, number][] {
+  const by = ways.map((): [number, number] => [0, 0]);
+  const at = (i: number, t: number): Spot => {
+    const { from, to } = ways[i], k = bow(t);
+    return [from[0] + (to[0] - from[0]) * t + by[i][0] * k, from[1] + (to[1] - from[1]) * t + by[i][1] * k];
+  };
+  const gap = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (let n = 0; n < 200; n++) {
+    let near = false;
+    for (let i = 0; i < ways.length; i++) for (let j = i + 1; j < ways.length; j++) {
+      const least = Math.min(APART, gap(ways[i].from, ways[j].from), gap(ways[i].to, ways[j].to));
+      // where they are nearest
+      let t = 0, d = least - 0.01;
+      for (let x = 0.02; x < 1; x += 0.02) { const g = gap(at(i, x), at(j, x)); if (g < d) t = x, d = g; }
+      if (!t) continue;
+      near = true;
+      // a little further than needed; if they meet in the same point, one goes to the right
+      const [a, b] = [at(i, t), at(j, t)], push = ((least - d) * 0.5 + 0.02) * bow(t), [x, z] = d > 0.01 ? [(a[0] - b[0]) / d, (a[1] - b[1]) / d] : [1, 0];
+      by[i][0] += x * push, by[i][1] += z * push;
+      by[j][0] -= x * push, by[j][1] -= z * push;
+    }
+    if (!near) break;
+  }
+  return by;
+}
+/** How much of it at which part of the way. */
+export const bow = (t: number) => Math.sin(t * Math.PI);
+
 export const seating = (n: number): Seating => (n === 6 ? SIX : FOUR);
 /** Whether somebody sits at one of the two ends, beside the discs. */
 export const atEnd = (at: number, n: number) => at === 1 || at === n - 1;
