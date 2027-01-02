@@ -219,9 +219,34 @@ platforms 36 screenshots were checked against the local files. Release remains m
 
 ### Online play and the first review
 
+From the home screen open **Settings → Privacy Policy → Clear local game data**.
+Cancel first and check that the unfinished game remains. Confirm on a disposable profile only.
+The page removes the game's local and session storage keys. The Apple bridge waits for the app to write
+an empty snapshot after queued writes. A fresh launch must have a new player ID and no saved invitation.
+The operation applies to this copy of the game. It cannot erase another device, a backup or a case in a support inbox.
+
+Test the native store without any player files using
+`dir=$(mktemp -d) && xcrun swiftc apple/App/Store.swift tests/apple/LocalStore.swift -o "$dir/check" && "$dir/check"`.
+After a web build run `node tests/browser/web.mjs dist erase privacy safety` and repeat with `BROWSER=webkit`.
+The reset checks use isolated browser profiles. They cover cancellation, a failed native write,
+retry, credential rotation and preserving unrelated sites' keys.
+
+On 2 January 2027, instrumented copies in disposable iOS 26.5 and visionOS 27 simulators used
+the real WKWebView bridge and Apple store. Synthetic player data was removed from the file on disk
+and stayed gone on reload. The LAN listener opened without initiating a public connection.
+Declining the online notice started no WebSocket, peer or microphone. After acceptance the harness
+intercepted the four legacy broker dials, and on closure all stopped. No live broker or real player
+was used. On visionOS a simulated guest was blocked and refused re-entry in the classic menu,
+with the same spatial game resuming afterward. Hardware gestures and a production service need
+separate testing.
+
 On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
 and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
 
+- The LAN connection timeout in `App/Line.swift` uses `systemUptime` to measure the
+  interval since the last activity on that connection. It never sends the clock
+  reading. Keep the [elapsed time reason](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)
+  (`35F9.1`) in the privacy manifest in each packaged app.
 - [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
   real-time processing from data retained beyond a request. Check connection logs as well as payloads.
 - [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
@@ -229,7 +254,7 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
   [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
   addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
 - [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The
-  documentation checked did not establish endpoint-specific IP log retention for either STUN
+  documentation checked did not establish endpoint-specific IP log retention for the STUN
   service, or for the four MQTT addresses in [the network inventory](online.md).
 - Before review, obtain applicable production-use and logging terms or use services with documented
   terms. Recheck every address in the actual candidate. Verify remote invitations, fallback relay,

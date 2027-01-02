@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
-import { parseAsk } from '../src/table/parse';
-import type { Recall, Settings } from '../src/table/protocol';
+import { parseAsk, parseTell } from '../src/table/parse';
+import { GUEST, type Recall, type Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
 import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
@@ -646,6 +646,83 @@ test('the next round is played by what was chosen during the last one', async ()
   const looks = b.heard.flatMap((t) => (t.at === 'scene' && t.scene.look && !t.scene.look.result ? [t.scene] : []));
   for (const s of looks) expect([s.look!.round, 'out' in s.look!, s.settings.recall]).toEqual(s.look!.round === 1 ? [1, true, 'all'] : [2, false, 'none']);
 }, 40_000);
+
+test('filter on the sender, at the table and on receipt from an older host, including names', () => {
+  for (const text of ['去 死 吧', '操\u200b你妈', 'kill your.self', 'ＦＵＣＫ you', 'hTtps://example.invalid']) {
+    expect(cleanWords(text)).toBe('');
+    expect(cleanName(text)).toBe('');
+    expect(parseTell(JSON.stringify({ at: 'write', seat: 1, text }))).toBeNull();
+  }
+  for (const words of ['大小王炸弹', 'This bomb wins the trick!', '好牌，别急', 'a class act', 'Scunthorpe']) {
+    expect(cleanWords(words)).toBe(words);
+  }
+  open();
+  const host = new Guest(table, '甲', true);
+  const other = new Guest(table, '去死吧', false, 'other'.padEnd(16, 'x'));
+  expect(host.scene.seats[2].name).toBe(GUEST);
+  const scene = structuredClone(host.scene);
+  scene.seats[2].name = '去死吧';
+  const old = parseTell(JSON.stringify({ at: 'scene', scene }));
+  expect(old?.at === 'scene' && old.scene.seats[2].name).toBe(GUEST);
+  new Guest(table, '乙');
+  new Guest(table, '丙');
+  let waiting: string[] = [];
+  table.onqueue = (names) => { waiting = names; };
+  new Guest(table, 'ＦＵＣＫ you', false, 'queue'.padEnd(16, 'x'));
+  expect(waiting).toEqual([GUEST]);
+  table.begin();
+  other.say({ do: 'write', text: '去 死 吧' });
+  other.say({ do: 'write', text: '好牌' });
+  expect(host.heard.filter((m) => m.at === 'write')).toEqual([{ at: 'write', seat: 2, text: '好牌' }]);
+  const saved = table.saved();
+  saved.chairs[2].person!.name = '去死吧';
+  const restored = Table.restore(saved, engine, quick, FAST)!;
+  try { expect(restored.saved().chairs[2].person!.name).toBe(GUEST); }
+  finally { restored.close(); }
+});
+
+test('a host can remove a badge from the room, including the queue, without banning a name or a seat', () => {
+  open();
+  const host = new Guest(table, '甲', true);
+  const guest = new Guest(table, '乙');
+  const no = badge(guest.key);
+  table.excluded = (id) => id === no;
+  table.dismiss(guest.scene.me!);
+  expect(guest.no).toEqual(['closed']);
+  const other = new Guest(table, '乙', false, 'another'.padEnd(16, 'x'));
+  expect(other.scene.seats[2].name).toBe('乙');
+  new Guest(table, '丙');
+  new Guest(table, '丁');
+  const again = new Guest(table, '改名字', false, guest.key);
+  expect(again.no).toEqual(['closed']);
+  expect(again.heard.some((t) => t.at === 'scene')).toBe(false);
+  table.dismiss(2);
+  expect(host.scene.seats[2].kind).not.toBe('person');
+  expect(new Guest(table, '改名字', false, guest.key).no).toEqual(['closed']);
+  table.excluded = () => false;
+  expect(new Guest(table, '乙').scene.me).toBe(2);
+});
+
+test('a host sends a room alias that stays through reloads and changes on the next invitation', () => {
+  open();
+  const host = new Guest(table, '甲', true);
+  table.invite(false);
+  const b = new Guest(table, '乙');
+  const alias = b.scene.seats[0];
+  expect(alias.kind === 'person' && alias.id).toMatch(/^h-/);
+  expect(JSON.stringify(b.scene)).not.toContain(badge(host.key));
+  const restored = Table.restore(table.saved(), engine, quick, FAST)!;
+  try {
+    restored.invite(true);
+    new Guest(restored, '甲', true);
+    const other = new Guest(restored, '乙');
+    expect(other.scene.seats[0]).toEqual(alias);
+    restored.closeDoor();
+    restored.invite(false);
+    const again = new Guest(restored, '乙');
+    expect(again.scene.seats[0]).not.toEqual(alias);
+  } finally { restored.close(); }
+});
 
 test('people are told apart without giving their keys away', () => {
   open();

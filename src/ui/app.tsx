@@ -19,7 +19,8 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { OnlineNotice } from './privacy';
+import { dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -249,7 +250,7 @@ export function App() {
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
-      {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
+      {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
