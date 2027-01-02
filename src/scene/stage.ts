@@ -1015,8 +1015,9 @@ export class Stage {
       if (home) e.mood = 'calm';
     });
     if (this.view === 'room' && !six) this.eggs[0].sit(0, 14, SIZE);
-    for (const c of this.titles) c.fade = 0.3;
-    this.titles = [];
+    // Whoever comes into a match that is being played has the cards in front of them at once: then the title is gone before them.
+    for (const c of this.titles) c.fade = Math.min(c.fade, this.view === 'table' ? 0 : 0.3);
+    if (home || this.view === 'table') this.titles = [];
     if (home) {
       for (const [i, cell] of CELL.title.entries()) {
         const c = this.deck.add(cell, pose(i * 12 - 9, 30, -5));
