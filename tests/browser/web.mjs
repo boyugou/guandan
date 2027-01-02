@@ -2140,11 +2140,20 @@ const T = {
       await until(async () => r.host.page.evaluate(() => [...document.querySelectorAll('.room button')].some((x) => x.textContent === '随机分队')), 'the seats after a change of the table');
       await pause(flat ? 800 : 3000);
       await shot(r.host, `lots-${flat ? 'plain' : 'real'}`);
-      const cut = await r.host.page.evaluate(() => [...document.querySelectorAll('.room .pair button, .room header button')].filter((x) => {
+      const cut = await r.host.page.evaluate(() => [...document.querySelectorAll('.room .pair button, .room header button')].filter((x) => getComputedStyle(x).visibility !== 'hidden').filter((x) => {
         const q = x.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
         return x.scrollWidth > x.clientWidth + 1 || q.left < 0 || q.right > innerWidth - 4 || !(x.contains(hit) || hit?.contains(x));
       }).map((x) => x.ariaLabel ?? x.textContent));
       say(!cut.length, `${flat ? 'plain' : 'real'}: every button at the seats is whole and can be pressed ${cut}`);
+      // where there is no room for them they are behind "⋯"
+      const folded = await r.host.page.evaluate(() => [...document.querySelectorAll('.room header button')].filter((x) => getComputedStyle(x).visibility === 'hidden').map((x) => x.textContent));
+      if (folded.length) {
+        await r.host.page.evaluate(() => document.querySelector('.room header button[aria-label="更多选项"]').click());
+        await until(() => r.host.page.evaluate((all) => all.every((name) => [...document.querySelectorAll('.sheet button')].some((x) => x.textContent === name)), folded), `behind ⋯ are ${folded}`);
+        await shot(r.host, `lots-${flat ? 'plain' : 'real'}-more`);
+        await r.host.page.keyboard.press('Escape');
+        await until(() => r.host.page.evaluate(() => !document.querySelector('.sheet')), 'the list closes');
+      }
     }
     await until(async () => (await scene(b)).seats.every((s) => s.kind !== 'person' || s.here), 'the host is back');
     say(seen.size > 1 && [...seen].every((x) => ['阿庄', '小丁丁', '老魏'].every((n) => x.split(',').filter((y) => y === n).length === 1)), `everybody sits somewhere, once: ${[...seen].slice(0, 3).join(' | ')}`);
