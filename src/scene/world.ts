@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
-import { enliven, type Life } from './life';
+import { answer, enliven, scared, struck, type Life } from './life';
 import { pack } from './pack';
 import { sized } from './sized';
 import { leaves, painted, shaded, sunFrom, white } from './light';
@@ -23,7 +23,13 @@ interface Notes {
   /** By how much the painted light was made smaller to fit into a picture. */
   bakeScale?: number;
   leaves?: number;
+  /** How sharply the sun falls through them onto the table. */
+  pools?: number;
   env?: number;
+  /** How strong the light from behind the one who plays is. */
+  fill?: number;
+  /** Coloured light from the left and from the right, as of signs or of a fire, for what stands on the table. */
+  sides?: { left: [number, number, number]; right: [number, number, number]; intensity: number };
 }
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
@@ -285,16 +291,24 @@ export class World {
       sky?.dispose();
     } else if (!scene.environment) scene.environment = plainSky(this.renderer);
     scene.environmentIntensity = n.env ?? 1;
-    this.sky.intensity = env ? 0 : 0.5;
+    this.sky.intensity = n.sides?.intensity ?? (env ? 0 : 0.5);
+    this.sky.position.set(n.sides ? -1 : 0, n.sides ? 0.25 : 1, n.sides ? 0.1 : 0);
+    if (n.sides) this.sky.color.setRGB(...n.sides.left), this.sky.groundColor.setRGB(...n.sides.right);
+    else this.sky.color.set(0xcfe0ff), this.sky.groundColor.set(0x6b4a30);
+    this.fill.intensity = n.fill ?? 1.7;
+    struck.value.set(0, -100, 0);
+    scared.value.set(0, -100, 0);
     if (shade) {
       shade.wrapS = shade.wrapT = THREE.RepeatWrapping;
       leaves.uLeaves.value?.dispose();
       leaves.uLeaves.value = shade;
     }
     leaves.uWind.value.set(1 / 100, n.leaves ?? 0.62, 0);
+    leaves.uPools.value = n.pools ?? 0;
     const d = new THREE.Vector3(...n.sun.direction).normalize();
     sunFrom(d);
-    this.sun.position.copy(d).multiplyScalar(90);
+    this.home.copy(d).multiplyScalar(90);
+    this.sun.position.copy(this.home);
     this.sun.color.setRGB(...n.sun.color);
     this.sun.intensity = n.sun.intensity;
     this.exposure = (n.exposure ?? 1) * 1.14;
@@ -353,9 +367,25 @@ export class World {
       s.spin = (Math.random() - 0.5) * 24;
     }
   }
+  /** Where the sun stands when nothing makes it swing. */
+  private home = new THREE.Vector3();
+  private swung = false;
+  /** How many bombs there have been of late: what comes again and again is done more quietly. */
+  private used = { to: 0, many: 0 };
+  /** A bomb has come down `x` cm to the right, and the place answers it: see life.ts. */
+  strike(x: number, strength: number) {
+    const now = leaves.uWind.value.z;
+    const many = this.used.many * Math.exp(-Math.max(0, now - this.used.to) / 45);
+    this.used = { to: now, many: many + 1 };
+    struck.value.set(x, now, Math.min(1, 0.35 + strength * 0.35) / (1 + 0.45 * many));
+    if (now - scared.value.y > 10 || now < scared.value.y) scared.value.copy(struck.value);
+  }
   step(dt: number, base: THREE.PerspectiveCamera) {
     this.life?.(base);
-    this.busy = false;
+    const swing = answer(this.shown);
+    if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
+    this.swung = !!swing;
+    this.busy = leaves.uWind.value.z - struck.value.y < 3 && struck.value.z > 0;
     for (const [i, s] of this.seeds.entries()) {
       if (!s.speed.lengthSq()) continue;
       this.busy = true;

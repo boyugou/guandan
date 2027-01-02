@@ -1688,6 +1688,7 @@ export class Stage {
       if (!this.still) {
         this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
         this.flare = Math.min(0.55, 0.16 + strong * 0.15);
+        this.world.strike(this.where(at)[0], strong);
       }
       // everybody looks, whoever has been beaten starts back, and the partner is pleased
       this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : mates(at, this.sits.n).includes(i) ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));
