@@ -6,6 +6,8 @@ export interface Picture {
   rate: number;
   /** Share of the pixels of the screen; 0: as many as the machine can draw in time. */
   sharp: number;
+  /** That share is the most, and fewer are drawn where 自动 would draw fewer. Only a name says so, not one's own choice. */
+  gives?: true;
   /** Fewer pictures while nothing but a little breathing is to be seen. */
   rest: boolean;
   shadow: boolean;
@@ -23,7 +25,7 @@ export type Drive = 'auto' | 'save' | 'full' | 'own';
 const AUTO: Picture = { rate: 0, sharp: 0, rest: true, shadow: true, smooth: true, life: true, effects: true, shake: true };
 export const PRESETS: Record<Exclude<Drive, 'own'>, Picture> = {
   auto: AUTO,
-  save: { ...AUTO, rate: 30, sharp: 0.5 },
+  save: { ...AUTO, rate: 30, sharp: 0.5, gives: true },
   full: { ...AUTO, sharp: 1, rest: false },
 };
 export const RATES = [30, 60, 90, 120];
@@ -42,18 +44,22 @@ export const pictureOf = ({ drive, own }: { drive: Drive; own?: Partial<Picture>
 /** One thing is changed: it is one's own picture then, unless there is a name for just that. */
 export function changed(now: { drive: Drive; own?: Partial<Picture> | null }, by: Partial<Picture>): { drive: Drive; own?: Picture } {
   const own = { ...pictureOf(now), ...by };
+  delete own.gives;
   const name = (Object.keys(PRESETS) as (keyof typeof PRESETS)[]).find((k) => (Object.keys(AUTO) as (keyof Picture)[]).every((x) => PRESETS[k][x] === own[x]));
   return name ? { drive: name } : { drive: 'own', own };
 }
 
+const most = (x: number, w: number, h: number, pixels: number) => Math.min(x, Math.sqrt(pixels / (w * h)));
+/** What 自动 draws on a machine that keeps up: a phone at arm's length shows no more than that. */
+const automatic = (w: number, h: number, dpr: number) => most(Math.min(dpr, w * h > 700_000 ? 2 : 2.5), w, h, 6.5e6);
+const fixed = (sharp: number, w: number, h: number, dpr: number) => most(Math.min(dpr, 3), w, h, 15e6) * Math.sqrt(sharp);
 /** Pixels of the picture for each of the page. `afford` is what `Pace` has found out. */
-export function ratio({ sharp }: Picture, w: number, h: number, dpr: number, afford: number): number {
-  const full = Math.min(dpr, 3);
-  const most = (x: number, pixels: number) => Math.min(x, Math.sqrt(pixels / (w * h)));
-  // a phone at arm's length shows no more than that
-  const wanted = sharp ? most(full, 15e6) * Math.sqrt(sharp) : most(Math.min(dpr, w * h > 700_000 ? 2 : 2.5), 6.5e6) * afford;
-  return Math.max(0.6, wanted);
+export function ratio({ sharp, gives }: Picture, w: number, h: number, dpr: number, afford: number): number {
+  const able = automatic(w, h, dpr) * afford;
+  return Math.max(0.6, !sharp ? able : gives ? Math.min(able, fixed(sharp, w, h, dpr)) : fixed(sharp, w, h, dpr));
 }
+/** The most that `Pace` may find out for it: the side of its share, as a part of what 自动 draws at the most. */
+export const shareOf = ({ sharp, gives }: Picture, w: number, h: number, dpr: number) => (sharp && gives ? Math.min(1, fixed(sharp, w, h, dpr) / automatic(w, h, dpr)) : 1);
 
 /** Times between two turns of the screen, in seconds: how long one of them takes. What was late is left out. */
 export const tickOf = (gaps: number[]) => gaps.slice().sort((a, b) => a - b)[gaps.length >> 2];
@@ -80,6 +86,10 @@ const LEAST = 0.55;
 export class Pace {
   /** Part of the full side of the picture. */
   sharp = 1;
+  /** The most of it, see `shareOf`. */
+  private share = 1;
+  /** What was found without a limit to the pictures, that is by 自动. */
+  private known = 1;
   /** On a fast screen that is missed now and then, 60 even pictures are calmer than sometimes 120 and sometimes 60. */
   even = false;
   private slow = 0;
@@ -99,10 +109,23 @@ export class Pace {
   reset() {
     Object.assign(this, new Pace());
   }
+  /** Another choice: it begins with what this machine was found to need. */
+  again() {
+    const { known, share } = this;
+    Object.assign(this, new Pace(), { known, share, sharp: known });
+  }
+  /** No more than this part, from now on. */
+  hold(share: number) {
+    this.share = share;
+    this.sharp = Math.min(this.sharp, share);
+  }
   /** A picture came `gone` seconds after the one before, both at full speed. True if the size is another one now. */
   step(gone: number, clock: number, tick: number, rate = 0): boolean {
     if (clock < this.quiet) return false;
-    const goal = Math.max(1 / 60, rate ? 1 / rate : 0, tick);
+    const auto = Math.max(1 / 60, tick);
+    const goal = Math.max(auto, rate ? 1 / shownAt(rate, 1 / tick) : 0);
+    // with fewer pictures each may have more pixels than 自动 was left with, but not more in a second
+    const top = Math.min(this.share, rate ? this.known * Math.sqrt(goal / auto) : 1);
     this.slow = this.seen++ ? this.slow * 0.97 + Math.min(gone, 0.1) * 0.03 : gone;
     const was = this.sharp;
     const t = this.trial;
@@ -127,13 +150,14 @@ export class Pace {
         this.retry.wait = Math.min(600, this.retry.wait * 2);
         this.retry.up = clock + this.retry.wait;
       }
+      if (!rate) this.known = this.sharp;
       return this.sharp !== was;
     }
     if (this.even && clock > this.retry.even) this.even = false, (this.seen = 1), (this.slow = tick);
     else if (!this.even && !rate && tick < 0.0125 && this.seen > 120 && this.slow > tick * 1.3) this.even = true, (this.retry.even = clock + 120);
     if (this.seen < 45) return false;
     if (this.slow > goal * 1.38 && was > LEAST && clock > this.retry.down) this.attempt(Math.max(LEAST, was * 0.72));
-    else if (this.slow < goal * 1.11 && was < 1 && clock > this.retry.up) this.attempt(Math.min(1, was / 0.8));
+    else if (this.slow < goal * 1.11 && was < top && clock > this.retry.up) this.attempt(Math.min(top, was / 0.8));
     return this.sharp !== was;
   }
   private attempt(sharp: number) {

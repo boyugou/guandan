@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
-import { changed, clean, early, Pace, pictureOf, PRESETS, ratesFor, ratio, screenOf, shownAt, tickOf } from '../src/picture';
+import { changed, clean, early, Pace, pictureOf, PRESETS, ratesFor, ratio, screenOf, shareOf, shownAt, tickOf } from '../src/picture';
 
 test('a name sets everything, one change makes it one\'s own, and changing it back gives the name again', () => {
   for (const drive of ['auto', 'save', 'full'] as const) expect(pictureOf({ drive })).toEqual(PRESETS[drive]);
   const own = changed({ drive: 'save' }, { shadow: false });
-  expect(own).toEqual({ drive: 'own', own: { ...PRESETS.save, shadow: false } });
+  // the share of the pixels is one's own then, and stays as it is
+  const { gives, ...save } = PRESETS.save;
+  expect([gives, own]).toEqual([true, { drive: 'own', own: { ...save, shadow: false } }]);
+  expect('gives' in own.own!).toBe(false);
   expect(changed(own, { shadow: true })).toEqual({ drive: 'save' });
   // from one's own to a name and on from there: nothing of one's own is left
   expect(changed({ drive: 'auto', own: own.own }, { rate: 60 }).own).toEqual({ ...PRESETS.auto, rate: 60 });
@@ -28,8 +31,8 @@ test('a limit is offered only where the screen shows a difference', () => {
 });
 
 /** A screen, and a machine that needs `cost` seconds for a picture of full size: what is drawn while something moves. */
-function machine({ hz = 60, cost = (_: number) => 0.004, pixels = 0.8, rate = 0, seconds = 60, seed = 1 }) {
-  const pace = new Pace(), tick = 1 / hz;
+function machine({ hz = 60, cost = (_: number) => 0.004, pixels = 0.8, rate = 0, seconds = 60, seed = 1, pace = new Pace() }) {
+  const tick = 1 / hz;
   const drawn: number[] = [], sizes: [number, number][] = [];
   const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.0008;
   let at = 0, last = 0, free = 0;
@@ -113,10 +116,38 @@ test('how many pixels: as the screen has, as was chosen, and as the machine can'
   expect(ratio(full, 844, 390, 3, 1)).toBe(3);
   expect(ratio(auto, 844, 390, 3, 1)).toBe(2.5);
   expect(ratio(auto, 844, 390, 3, 0.6)).toBeCloseTo(1.5);
-  expect((ratio(save, 844, 390, 3, 0.55) / 3) ** 2).toBeCloseTo(0.5);
+  expect((ratio(save, 844, 390, 3, 1) / 3) ** 2).toBeCloseTo(0.5);
+  // 省电 is never larger than 自动, one's own share is what it is
+  for (const [w, h, dpr] of [[844, 390, 3], [844, 390, 2], [1440, 900, 2], [2560, 1440, 2], [1920, 1080, 1]]) for (const afford of [1, 0.72, 0.55]) expect(ratio(save, w, h, dpr, afford)).toBeLessThanOrEqual(ratio(auto, w, h, dpr, afford));
+  for (const own of [full, clean(save)]) expect(ratio(own, 844, 390, 3, 0.55)).toBe(ratio(own, 844, 390, 3, 1));
   // also where a point of the page is one of the screen there is something to save
   expect(ratio(auto, 1920, 1080, 1, 0.7)).toBeCloseTo(0.7);
   expect(ratio(full, 2560, 1440, 1, 1)).toBe(1);
+});
+
+test('省电 begins where 自动 had to go, gives way at 30 pictures too, and never draws more in a second', () => {
+  const share = shareOf(PRESETS.save, 844, 390, 3);
+  expect(share).toBeCloseTo(0.8485, 3);
+  for (const hz of [30, 50, 60, 120]) for (const ms of [4, 20, 24, 30, 45, 70, 120]) {
+    const cost = () => ms / 1000;
+    const auto = machine({ hz, cost, pixels: 0.95, seconds: 200 }), pace = auto.pace, found = pace.sharp;
+    const drawn = auto.fps * found ** 2;
+    pace.again();
+    pace.hold(share);
+    expect(pace.sharp).toBe(Math.min(found, share));
+    const save = machine({ hz, cost, pixels: 0.95, seconds: 200, rate: 30, pace });
+    for (const [, sharp] of save.sizes) expect(sharp).toBeLessThanOrEqual(share);
+    expect(save.fps * pace.sharp ** 2, `${hz} Hz, ${ms} ms`).toBeLessThanOrEqual(drawn * 1.02);
+  }
+  // never in 自动: too slow for 30 pictures of its share
+  const pace = new Pace();
+  pace.hold(share);
+  const m = machine({ cost: () => 0.06, rate: 30, pace });
+  expect(pace.sharp).toBeLessThan(share);
+  expect(m.fps).toBeGreaterThan(28);
+  // and back to its share, not beyond it, when the machine is faster again
+  machine({ rate: 30, pace, seconds: 300 });
+  expect(pace.sharp).toBe(share);
 });
 
 test('the screen is told from the times between its turns, whatever was late', () => {

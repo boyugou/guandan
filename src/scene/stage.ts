@@ -25,7 +25,7 @@ import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
-import { early, Pace, PRESETS, ratio, tickOf, type Picture } from '../picture';
+import { early, Pace, PRESETS, ratio, shareOf, tickOf, type Picture } from '../picture';
 import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
@@ -355,6 +355,7 @@ export class Stage {
   }
   private fit() {
     const { w, h } = this.size;
+    this.pace.hold(shareOf(this.picture, w, h, devicePixelRatio));
     this.renderer.setPixelRatio(ratio(this.picture, w, h, devicePixelRatio, this.pace.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
@@ -366,7 +367,7 @@ export class Stage {
     this.picture = picture;
     if (picture.shadow !== was.shadow) this.world.shade(picture.shadow), (this.cast = -1);
     if (!picture.effects) this.burst.hush(), (this.flare = 0);
-    if (picture.sharp !== was.sharp || picture.rate !== was.rate) this.pace.reset(), this.fit();
+    if (picture.sharp !== was.sharp || picture.rate !== was.rate || picture.gives !== was.gives) this.pace.again(), this.fit();
     this.pace.settle(this.clock);
     this.stir();
   }
@@ -575,7 +576,7 @@ export class Stage {
     if (early(gone, every, this.tick)) return;
     const woken = this.rested && !resting;
     this.rested = resting;
-    if (!resting && !woken && gone < 0.2 && !this.picture.sharp && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
+    if (!resting && !woken && gone < 0.2 && (!this.picture.sharp || this.picture.gives) && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
     // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
     const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;

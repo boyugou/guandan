@@ -50,6 +50,16 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   await page.waitForTimeout(300);
   const save = await wide(), slow = await rate(page);
   must(save < auto && slow > 27 && slow < 32, `to save power: ${save} instead of ${auto} pixels wide, ${slow.toFixed(0)} pictures a second`);
+  const late = (gone, n) => S(page, '(s, gone, n) => { for (let i = 0; i < n; i++) if (s.pace.step(gone * (gone > 0.034 ? s.pace.sharp ** 2 : 1), (s.clock += gone), 1 / 60, s.picture.rate)) s.fit(); return s.canvas.width; }', gone, n);
+  const less = await S(page, '(s) => { s.pace.reset(); s.fit(); return s.canvas.width; }').then(() => late(0.08, 300));
+  must(less < save, `and fewer where 30 pictures a second come late: ${less}`);
+  // what 自动 has found out holds for 省电 as well, and not for a size that is fixed
+  await quality(page, '自动');
+  await page.waitForTimeout(300);
+  const found = await S(page, '(s) => { s.pace.reset(); s.fit(); }').then(() => late(0.045, 300));
+  const turns = [];
+  for (const name of ['省电', '高清', '省电']) await quality(page, name), await page.waitForTimeout(300), turns.push(await wide());
+  must(found < auto && turns[0] <= found && turns[1] > auto && turns[2] <= found, `自动 had to go down to ${found}: then 省电, 高清, 省电 are ${turns.join(', ')}`);
   await click(page, '[data-part=view] .more', '更多画面设置');
   must((await page.$$eval('[data-part=view] .go', (x) => x.map((e) => e.textContent).join())) === '恢复默认设置', 'one row leads back to how it was at first');
   await turn(page, '阴影');
