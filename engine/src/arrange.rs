@@ -19,9 +19,20 @@ pub enum Taste {
 }
 pub const TASTES: [Taste; 5] = [Taste::Even, Taste::Short, Taste::Paired, Taste::Bombs, Taste::Flushes];
 
+/// Where wild cards go that are in no large combination.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wilds {
+    /// All to the lowest three or more of a kind.
+    Together,
+    /// To single cards first, and three of a kind takes any pair.
+    Thrifty,
+    /// To three of a kind first, so that there are as many bombs as possible. Worth a look with three of them.
+    Apart,
+}
+
 /// What is left of a hand after the large combinations are taken out, as ranks: how many single cards, pairs, triples.
-/// `thrifty`: wild cards go to single cards first, and three of a kind takes any pair.
-fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
+fn rest(hand: &Hand, level: u8, decks: u8, way: Wilds) -> Vec<Move> {
+    let thrifty = way == Wilds::Thrifty;
     let wild = wild_type(level) as usize;
     let mut wilds = hand[wild];
     let mut groups: Vec<(u8, Vec<u8>)> = vec![];
@@ -38,19 +49,23 @@ fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
     while wilds > 0 {
         let to = groups
             .iter_mut()
-            .filter(|(r, c)| *r < 13 && c.len() != 4 + 6)
-            .max_by_key(|(r, c)| (match c.len() { 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
+            .filter(|(r, _)| *r < 13)
+            .max_by_key(|(r, c)| (match c.len() { 3 if way == Wilds::Apart => 4, 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
         match to {
             Some((_, c)) => c.push(wild as u8),
             None => {
                 let n = wilds;
-                out.push(Move::new(if n == 2 { Kind::Pair } else { Kind::Single }, 13, vec![wild as u8; n as usize]));
+                out.push(Move::new(match n { 1 => Kind::Single, 2 => Kind::Pair, _ => Kind::Triple }, 13, vec![wild as u8; n as usize]));
                 break;
             }
         }
         wilds -= 1;
     }
-    for (r, cards) in groups {
+    for (r, mut cards) in groups {
+        // three equal jokers are no three of a kind
+        if r >= 13 && cards.len() == 3 {
+            out.push(Move::new(Kind::Single, strength(r, level), cards.split_off(2)));
+        }
         let kind = match cards.len() {
             1 => Kind::Single,
             2 => Kind::Pair,
@@ -59,9 +74,9 @@ fn rest(hand: &Hand, level: u8, thrifty: bool) -> Vec<Move> {
         };
         out.push(Move::new(kind, strength(r, level), cards));
     }
-    if hand[SJ as usize] == 2 && hand[BJ as usize] == 2 {
+    if hand[SJ as usize] == decks && hand[BJ as usize] == decks {
         out.retain(|m| m.key < 14);
-        out.push(Move::new(Kind::JokerBomb, 0, vec![SJ, SJ, BJ, BJ]));
+        out.push(Move::new(Kind::JokerBomb, 0, [SJ, BJ].repeat(decks as usize)));
     }
     // Three of a kind takes the lowest pair with it, if that one is not worth keeping.
     for i in 0..out.len() {
@@ -121,18 +136,26 @@ pub fn arrange_by(hand: &Hand, level: u8, taste: Taste) -> Vec<Move> {
 }
 
 /// `decks`: 2 for four people, 3 for six. It says how many jokers make the joker bomb.
-pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, _decks: u8) -> Vec<Move> {
+pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, decks: u8) -> Vec<Move> {
     let finish = |hand: &Hand, taken: &[Move]| {
-        let of = |thrifty| {
-            let r = rest(hand, level, thrifty);
+        let of = |way| {
+            let r = rest(hand, level, decks, way);
             (taken.iter().chain(&r).map(|m| cost_by(m, taste)).sum::<i32>(), r)
         };
-        let plain = of(false);
-        if !matches!(taste, Taste::Short | Taste::Paired) {
-            return plain;
+        let mut best = of(Wilds::Together);
+        let mut look = |way| {
+            let other = of(way);
+            if other.0 < best.0 {
+                best = other;
+            }
+        };
+        if matches!(taste, Taste::Short | Taste::Paired) {
+            look(Wilds::Thrifty);
         }
-        let other = of(true);
-        if other.0 < plain.0 { other } else { plain }
+        if decks > 2 && hand[wild_type(level) as usize] > 1 {
+            look(Wilds::Apart);
+        }
+        best
     };
     // four or more of a kind, without wild cards
     let wild = wild_type(level);
@@ -215,7 +238,7 @@ mod tests {
                 assert!(classify(&m.cards, level).iter().any(|c| c.kind == m.kind && c.key == m.key), "{m:?} at {level}");
             }
             hands += groups.len();
-            plain += rest(&hand, level, false).len();
+            plain += rest(&hand, level, 2, Wilds::Together).len();
         }
         assert!(hands < plain, "{hands} {plain}");
     }
