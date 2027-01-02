@@ -61,6 +61,8 @@ export function shaded<M extends THREE.Material>(m: M, more?: (s: THREE.WebGLPro
     }
     more?.(s);
   };
+  // three.js tells programs apart by the text of the function above, which is the same for all: what is added has to count
+  m.customProgramCacheKey = () => `shaded ${more ?? ''}`;
   return m;
 }
 

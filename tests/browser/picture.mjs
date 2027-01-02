@@ -33,6 +33,8 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   const page = await table();
   const had = await hand(page);
   await menu(page);
+  // materials that differ only in what is added to them must not share a program: each card would show all of them
+  must(await S(page, `(s) => { const g = s.renderer.getContext(); return g.getShaderSource(s.renderer.properties.get(s.deck.mesh.material).currentProgram.fragmentShader).includes('corner_'); }`), 'the cards are drawn by a program of their own');
   await page.waitForSelector('.styles');
   must(!(await page.$('.more[aria-expanded=true]')) && (await chosen(page)) === '自动', 'one sees the names first, and the rest is folded away');
   const wide = () => S(page, '(s) => s.canvas.width');
