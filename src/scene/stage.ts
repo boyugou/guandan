@@ -10,7 +10,7 @@ import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
-import { beside, Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
+import { beside, Card, CELL, Deck, H, LAYER, large, LYING, POINTS, pose, W, type Corner, type Pose } from './card';
 import { Disc, discWords, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
@@ -20,11 +20,12 @@ import { atEnd, mates, others, seating, type Seating } from './seating';
 import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
-import { HOP, Path } from './path';
+import { HOP, Path, WAY } from './path';
 import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
+import { early, Pace, PRESETS, ratio, tickOf, type Picture } from '../picture';
 import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
@@ -41,9 +42,15 @@ const SHOTS: Record<View, Shot> = {
 };
 /** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
 const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -12], [-22, 4]];
+/** On the front page, one's own first. */
+const HOME: [number, number][] = [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]];
 const SIZE = 1.62;
 /** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
+/** On a phone suits in so long a row would be too narrow to tell a heart from a diamond. */
+const ROW_SMALL = 6;
+/** So small its cards may get there before those of five or six lie closer together, for the same reason. */
+const SMALL = 0.6;
 /** What is left free between one's own cards and those of the one opposite, which both lie a little askew. */
 const CLEAR = 0.45;
 /** Allow for the suit 3 cm below the top and for the height of the row in front. */
@@ -130,13 +137,14 @@ export interface Touches {
   hopped(last: boolean): void;
 }
 
-/** How much is spent on the picture: what the machine can do, less than that for the battery, or all there is. */
-export type Drive = 'auto' | 'save' | 'full';
 /** Seconds between two pictures while nothing but a little breathing is to be seen: less than a tenth of a pixel moves in them. */
 const CALM = 1 / 20;
 const LOOKING = 1 / 30;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
+
+/** The time at which everything behind the table stands while it does not move: no fireworks then, and the signs are on. */
+const STOPPED = 30;
 
 /** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
 const PRIZE = { high: 0.21, lean: 0.85 };
@@ -210,10 +218,11 @@ export class Stage {
   private over_ = false;
   private ray = new THREE.Raycaster();
   private gone = new AbortController();
+  /** The system asks for less motion. */
   still = false;
 
-  private constructor() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+  private constructor(private picture: Picture) {
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: picture.smooth, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -243,9 +252,9 @@ export class Stage {
     return this.renderer.getContext().isContextLost();
   }
   /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
-  static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
+  static async open(host: HTMLElement, place: string, looks: string[], picture = PRESETS.auto): Promise<Stage> {
     await document.fonts.load('80px "GD Display"', discWords());
-    const s = new Stage();
+    const s = new Stage(picture);
     try {
       await s.fill(host, place, looks);
       if (!s.lost) return s;
@@ -272,6 +281,7 @@ export class Stage {
     s.seat();
     // All shaders at once, before the first picture. The tone mapping is part of them.
     s.renderer.toneMapping = s.world.tone;
+    s.world.shade(s.picture.shadow);
     await s.renderer.compileAsync(s.scene, s.camera);
     await s.rehearse();
     workshop.warm = async (o) => {
@@ -325,6 +335,7 @@ export class Stage {
       throw e;
     }
     this.cast = -1;
+    this.pace.settle(this.clock);
     this.stir();
   }
   get place() {
@@ -344,22 +355,28 @@ export class Stage {
   }
   private fit() {
     const { w, h } = this.size;
-    const full = this.drive === 'full';
-    const most = Math.min(devicePixelRatio, full ? 3 : w * h > 700_000 ? 2 : 2.5);
-    const sharp = full ? 1 : this.drive === 'save' ? Math.min(0.72, this.sharp) : this.sharp;
-    this.renderer.setPixelRatio(Math.max(1, Math.min(most, Math.sqrt((full ? 15e6 : 6.5e6) / (w * h))) * sharp));
+    this.renderer.setPixelRatio(ratio(this.picture, w, h, devicePixelRatio, this.pace.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
     this.look(true);
   }
-  private drive: Drive = 'auto';
-  setDrive(drive: Drive) {
-    if (drive === this.drive) return;
-    this.drive = drive;
-    this.trial = null;
-    this.sharp = 1;
-    this.fit();
+  /** All but the edges, for which a new canvas is needed: see `smooth` in ui/app.tsx. */
+  setPicture(picture: Picture) {
+    const was = this.picture;
+    this.picture = picture;
+    if (picture.shadow !== was.shadow) this.world.shade(picture.shadow), (this.cast = -1);
+    if (!picture.effects) this.burst.hush(), (this.flare = 0);
+    if (picture.sharp !== was.sharp || picture.rate !== was.rate) this.pace.reset(), this.fit();
+    this.pace.settle(this.clock);
     this.stir();
+  }
+  /** Whether the camera may move by itself. */
+  private get sways() {
+    return this.picture.shake && !this.still;
+  }
+  /** Whether a bomb may throw things up and light up the table. */
+  private get bursts() {
+    return this.picture.effects && !this.still;
   }
   setView(view: View) {
     if (view === this.view) return;
@@ -436,7 +453,7 @@ export class Stage {
       c.updateProjectionMatrix();
     }
     this.base.updateMatrixWorld();
-    if (!this.still) {
+    if (this.sways) {
       this.sway.lerp(this.swayTo, 1 - Math.exp(-dt * 3));
       this.camera.position.x += this.sway.x * (this.view !== 'table' ? 1.7 : this.tall ? 0 : 1.3) + Math.sin(this.clock * 0.31) * (this.view === 'table' && this.tall ? 0.07 : 0.22);
       this.camera.position.y += this.sway.y * 0.9 + Math.sin(this.clock * 0.23) * 0.16;
@@ -449,7 +466,7 @@ export class Stage {
     }
     const before = this.leant;
     this.leant = 1;
-    if (this.hush.now > 0.002) {
+    if (this.sways && this.hush.now > 0.002) {
       const wide = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       this.camera.fov *= 1 - this.hush.now * 0.075;
       this.leant = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / wide;
@@ -470,42 +487,7 @@ export class Stage {
     }
   }
 
-  /** Part of the full resolution: a slower machine gets fewer pixels rather than fewer frames. */
-  private sharp = 1;
-  private slow = 0;
-  /** Another resolution is being tried, and the frames since then are counted. */
-  private trial: { from: number; slow: number; n: number; sum: number } | null = null;
-  /** When to try again, and how long to wait after the next try that did not help. */
-  private retry = { down: 0, up: 20, wait: 20, rest: 90 };
-  private pace(gone: number) {
-    this.slow = this.slow * 0.97 + Math.min(gone, 0.1) * 0.03;
-    const t = this.trial;
-    const set = (sharp: number) => {
-      this.sharp = sharp;
-      this.fit();
-    };
-    if (t) {
-      t.sum += gone;
-      if (++t.n < 45) return;
-      const now = t.sum / t.n;
-      this.trial = null;
-      this.slow = now;
-      if (this.sharp < t.from) {
-        // A phone that saves power draws half the frames whatever there is to draw: then better all the pixels.
-        if (now > t.slow * 0.85) set(t.from), (this.retry.down = this.clock + this.retry.rest), (this.retry.rest *= 2);
-        this.retry.up = this.clock + this.retry.wait;
-      } else if (now > 0.021) {
-        set(t.from);
-        this.retry.wait *= 2;
-        this.retry.up = this.clock + this.retry.wait;
-      }
-    } else if (this.slow > 0.023 && this.sharp > 0.55 && this.clock > this.retry.down) this.attempt(Math.max(0.55, this.sharp * 0.72), set);
-    else if (this.slow < 0.0185 && this.sharp < 1 && this.clock > this.retry.up) this.attempt(Math.min(1, this.sharp / 0.8), set);
-  }
-  private attempt(sharp: number, set: (sharp: number) => void) {
-    this.trial = { from: this.sharp, slow: this.slow, n: 0, sum: 0 };
-    set(sharp);
-  }
+  private pace = new Pace();
   private awake = 0;
   private rested = false;
   /** Full speed for a while: something moves or is touched. */
@@ -525,6 +507,12 @@ export class Stage {
     if (!on) this.next();
   }
   private asked = 0;
+  /** How long the screen takes for one turn, and the last times between two of them. */
+  private tick = 1 / 60;
+  private ticks: number[] = [];
+  private turned_ = 0;
+  /** How many pictures were drawn, for the counter. */
+  drawn = 0;
   private sleep: ReturnType<typeof setTimeout> | undefined;
   /**
    * Asks for the next picture. To ask at every turn of the screen and draw nothing costs half as much as drawing, and keeps
@@ -538,6 +526,9 @@ export class Stage {
     const ask = () => {
       this.sleep = undefined;
       this.asked = requestAnimationFrame((t) => {
+        // only where the turn before this one was seen too
+        if (this.turned_ && t > this.turned_ && this.ticks.push((t - this.turned_) / 1000) > 31) this.tick = Math.min(1 / 24, tickOf(this.ticks.splice(0)));
+        this.turned_ = t;
         try {
           this.frame(t);
         } finally {
@@ -546,23 +537,30 @@ export class Stage {
         }
       });
     };
-    if (wait > 0.02) this.sleep = setTimeout(ask, wait * 1000 - 12);
+    if (wait > 0.02) this.turned_ = 0, (this.sleep = setTimeout(ask, wait * 1000 - 12));
     else ask();
   }
   /** When something was touched or came last. */
   private news = 0;
   /** When the shadows were drawn last. */
   private cast = -1;
+  private get lively() {
+    // behind the window of a train one would see every step, and in the face of somebody who speaks
+    return (this.world.lively && this.picture.life && !this.still) || this.speaking.size > 0;
+  }
+  /** Nothing is to be seen but a little breathing. */
+  private get resting() {
+    if (this.clock - this.news > LEFT.after) return true;
+    return this.clock >= this.awake && this.picture.rest;
+  }
   /** Seconds to the next picture, 0 for as soon as the screen takes one. */
   private every(): number {
-    // behind the window of a train one would see every step, and in the face of somebody who speaks
-    const lively = this.world.lively || this.speaking.size > 0;
-    if (this.clock - this.news > LEFT.after) return lively ? LOOKING : LEFT.every;
-    const save = this.drive === 'save';
-    if (this.clock < this.awake) return save ? LOOKING : 0;
-    if (this.drive === 'full') return 0;
+    const { rate } = this.picture;
+    const limit = rate ? 1 / rate : this.pace.even ? 1 / 60 : 0;
+    if (!this.resting) return limit;
+    if (this.clock - this.news > LEFT.after) return Math.max(limit, this.lively ? LOOKING : LEFT.every);
     const calm = this.eggs.every((e) => !e.root.visible || (!e.turning && (e.mood === 'calm' || e.mood === 'away') && !e.nerve));
-    return lively ? LOOKING : save ? 1 / 15 : calm ? CALM : LOOKING;
+    return this.lively ? LOOKING : rate && 1 / rate >= LOOKING ? 1 / 15 : calm ? CALM : LOOKING;
   }
   private frame(ms: number) {
     const gone = (ms - this.last) / 1000;
@@ -573,17 +571,18 @@ export class Stage {
     const hops = this.eggs.some((e) => e.hops);
     if (hops && this.clock - this.news < 6) this.awake = Math.max(this.awake, this.clock + 0.1);
     // while nothing happens but a little swaying, a few pictures are enough, and the phone stays cool
-    const every = this.every();
-    // the screen is never quite on time
-    if (gone > 0 && gone < every - 0.006) return;
-    const woken = this.rested && !every;
-    this.rested = every > 0;
-    if (!every && !woken && gone < 0.2 && this.drive === 'auto') this.pace(gone);
+    const every = this.every(), resting = this.resting;
+    if (early(gone, every, this.tick)) return;
+    const woken = this.rested && !resting;
+    this.rested = resting;
+    if (!resting && !woken && gone < 0.2 && !this.picture.sharp && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
     // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
     const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;
     this.clock += dt;
-    if (!this.still) leaves.uWind.value.z = this.clock;
+    const life = this.picture.life && !this.still;
+    leaves.uWind.value.z = life ? this.clock : STOPPED;
+    this.world.live(life);
     this.shake *= Math.exp(-dt * 9);
     if (this.clock > this.hush.until) this.hush.to = 0;
     this.hush.now += (this.hush.to - this.hush.now) * (1 - Math.exp(-dt * (this.hush.to ? 9 : 13)));
@@ -608,13 +607,15 @@ export class Stage {
     this.layDiscs(dt);
     this.follow();
     this.renderer.toneMapping = this.world.tone;
-    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * this.hush.now) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
+    this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * (this.bursts ? this.hush.now : 0)) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
     // breathing moves a shadow by less than one can see
-    if (moving || hops || Math.abs(this.clock - this.cast) > (every ? 0.09 : 0.03)) {
+    // and on a screen of 120 the shadow of what flies may be that of the picture before
+    if (Math.abs(this.clock - this.cast) > (moving || hops ? 0.0105 : resting ? 0.09 : 0.03)) {
       this.renderer.shadowMap.needsUpdate = true;
       this.cast = this.clock;
     }
     this.renderer.render(this.scene, this.camera);
+    this.drawn++;
     this.tell();
   }
 
@@ -799,14 +800,15 @@ export class Stage {
       const c = cols[part.col];
       const raised = c.ids.every((id) => this.chosen.has(id));
       const back = part.row > 0;
+      const next = stacked ? laid.parts[laid.parts.indexOf(part) + 1]?.cards[0].x : undefined;
       for (const { id, x, y } of part.cards) {
         const card = this.hand.get(id);
         // above another card only the strip at its top is seen
         if (card) {
           const word = (cardOf(id) === 52 || cardOf(id) === 53) && jokers.value !== 'zh';
-          const free = (laid.step / W) * 384 - 5;
-          card.corner = word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free);
-          card.besideTo = stacked && id !== part.cards.at(-1)!.id ? 1 : 0;
+          // as far as the next column: where a play stands in one of its own, the whole card is seen
+          const free = Math.min(W, (next ?? Infinity) - x) * POINTS - 5;
+          card.print(!stacked || id === part.cards.at(-1)!.id ? null : word ? [Math.min(1, (free - 18) / 164), 1, -1] : beside(free));
         }
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
@@ -984,7 +986,16 @@ export class Stage {
   }
   private seat() {
     const six = this.view === 'room' && this.sits.n > 4;
-    this.world.clear(this.view === 'table' && this.sits.n > 4);
+    const s = this.sits;
+    // wherever somebody sits, holds cards or plays them, before, during and after a round
+    this.world.keep([
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 6.6]),
+      ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
+      [...s.pile, 5.2],
+      ...WAY,
+    ]);
+    this.world.clear(this.view === 'table' || (this.view === 'room' && s.n > 4) ? s.n : 0);
+    this.eggs.forEach((e, i) => (e.most = this.view === 'table' && i && i < this.sits.n && !atEnd(i, this.sits.n) ? this.sits.lean : 0.35));
     this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
       const own = this.eggs[0];
@@ -996,7 +1007,7 @@ export class Stage {
       return;
     }
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
+    const at: [number, number][] = home ? HOME : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
     this.eggs.forEach((e, i) => {
       if (!at[i]) return void (e.root.visible = false);
       e.sit(...at[i], home ? 1.5 : SIZE);
@@ -1123,7 +1134,10 @@ export class Stage {
     this.followed = now;
     this.playCenter = (right - left) / 2;
     this.playWidth = (left + right) / 3;
-    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => c.to(this.laid(at, cards.length, n, i * 13)));
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
+      const p = this.laid(at, cards.length, n, i * 13);
+      c.to(p).print(p.corner);
+    });
     this.pileUp();
   }
 
@@ -1149,15 +1163,25 @@ export class Stage {
       c.flight!.by = { at: p, seconds, t: 0 };
     });
   }
-  private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
+  private get row() {
+    // where the hand leaves room for two such plays, one before the other
+    const deep = 2 * (H + ROW_STEP) * 0.72 + CLEAR + 0.3;
+    return this.size.h < 460 && this.playedSize < 1 && this.hand_ + 15.3 >= deep ? ROW_SMALL : ROW;
+  }
+  private laid(at: number, n: number, i: number, seed: number, size = 1): Pose & { corner: Corner } {
     const { n: people, shown, broad } = this.sits;
     const [x, far, a] = this.spot(at);
     const many = people > 4;
     const end = atEnd(at, people);
-    const two = n > ROW && (many || !this.over_);
+    const two = n > this.row && (many || !this.over_);
     const count = two ? Math.ceil(n / 2) : n;
     const back = i < count;
     const [k, of] = back ? [i, count] : [i - count, n - count];
+    // in two rows the one in front covers all but the upper half
+    const corner = (step: number): Corner => {
+      const [rank, suit, tall] = large(count > 1 ? (step / size) * POINTS - 4 : 125, two ? 0.95 : 1.7);
+      return [two ? Math.min(0.96, rank) : rank, suit, tall];
+    };
     // At the end the path to the ace occupies the near half and everyone shows their cards beyond it.
     if (this.over_) {
       const [dx, z] = shown[at];
@@ -1165,7 +1189,7 @@ export class Stage {
       const step = Math.min(two ? 1.5 : 2.25, broad * (two ? 1.35 : 1) / Math.max(1, count - 1)) * size;
       const q = turn(Y, a + noise(seed) * (two ? 0.04 : 0.05) + noise(seed + i) * (two ? 0.01 : 0.014));
       const d = new THREE.Vector3((k - (of - 1) / 2) * step + dx, 0, two ? (back ? -1.5 : 1.1) * size : noise(seed + i * 3) * 0.12).applyQuaternion(q);
-      return pose(x + d.x + (two ? 0 : noise(seed + 5) * 0.5), LAYER * (i + 1), z + d.z, q.multiply(FLAT), size);
+      return { ...pose(x + d.x + (two ? 0 : noise(seed + 5) * 0.5), LAYER * (i + 1), z + d.z, q.multiply(FLAT), size), corner: corner(step) };
     }
 
     // Let the cards come closer together before making them smaller. Leave space for the
@@ -1173,6 +1197,7 @@ export class Stage {
     const mid = this.playX(x);
     const room = this.playWidth - 0.98;
     size *= Math.min(this.playedSize, room / (W + (INDEX + 0.2) * (count - 1)), two ? 0.72 : many ? 0.82 : this.playedSize);
+    if (!two && this.playedSize < 1) size = Math.min(size, Math.max(SMALL, room / (W + 1.86 * (count - 1))));
     const step = Math.min((this.playedSize < 1 ? 1.86 : 2.24) * size, (room - W * size) / Math.max(1, count - 1));
     const shift = Math.max(0, room - W * size - (count - 1) * step) / 2;
     const cx = mid + THREE.MathUtils.clamp(x - mid + noise(seed + 5) * 0.5, -shift, shift);
@@ -1184,14 +1209,14 @@ export class Stage {
     const away = many ? -14.3 : -15.3;
     const top = (at ? far : this.mine) - (H + (two ? ROW_STEP : 0)) * size / 2;
     const behind = front ? this.spots.get(at ? at + Math.sign(x) : people / 2)?.cards.length ?? 0 : 0;
-    const start = !many ? -8.6 : two || behind > ROW ? -7.65 : -6.55;
+    const start = !many ? -8.6 : two || behind > this.row ? -7.65 : -6.55;
     // one's own lie clear of those behind them as long as the hand leaves room for that
-    const clear = away + (behind > ROW ? (H + ROW_STEP) * Math.min(this.playedSize, 0.72) : H * Math.min(this.playedSize, many ? 0.82 : 2)) + CLEAR;
+    const clear = away + (behind > this.row ? (H + ROW_STEP) * Math.min(this.playedSize, 0.72) : H * Math.min(this.playedSize, many ? 0.82 : 2)) + CLEAR;
     const free = at ? start : Math.min(this.hand_ - 0.3 - (H + (two ? ROW_STEP : 0)) * size, clear);
     // smaller cards behind leave room further back
     const depth = front ? Math.max(top, at ? start : Math.min(start, clear), free) : Math.max(top, away);
     const d = new THREE.Vector3((k - (of - 1) / 2) * step, 0, (back ? 0 : ROW_STEP) * size + noise(seed + i * 3) * 0.07).applyQuaternion(q);
-    return pose(cx + d.x, LAYER * (i + 1), depth + H * size / 2 + d.z, q.multiply(FLAT), size);
+    return { ...pose(cx + d.x, LAYER * (i + 1), depth + H * size / 2 + d.z, q.multiply(FLAT), size), corner: corner(step) };
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1200,13 +1225,21 @@ export class Stage {
     // lean in, and mirror the spread so the near edge clears both faces as the camera sways.
     const side = atEnd(at, this.sits.n) ? Math.sign(x) : 0;
     const yaw = turn(Y, side ? side * (Math.PI / 2 + 0.34) : Math.PI - x * 0.02);
-    const foot = new THREE.Vector3(fx, side ? 0.65 : 0.35, fz);
+    const foot = new THREE.Vector3(fx, side ? 0.65 : 0.7, fz);
     foot.addScaledVector(Z.clone().applyQuaternion(yaw), -i * 0.07);
     const spread = ((n - 1) / 2 - i) * Math.min(0.15, 0.9 / n);
-    const q = yaw.multiply(turn(X, side ? 0.06 : 0.24)).multiply(turn(Z, side < 0 ? -spread : spread));
+    const q = yaw.multiply(turn(X, side ? 0.06 : 0.04)).multiply(turn(Z, side < 0 ? -spread : spread));
     const size = 0.52;
     const p = new THREE.Vector3(0, H * size * 0.78, 0).applyQuaternion(q);
     return pose(foot.x + p.x, foot.y + p.y - H * size * 0.28, foot.z + p.z, q, size);
+  }
+  /** Cards that somebody takes out of the hand, the last one behind the others as it will lie on them; where the egg has gone elsewhere, before it. */
+  private pulled(at: number, n: number, i: number, moved = false): Pose {
+    const held = moved ? 0 : this.fans.get(at)?.length || 9;
+    const p = this.fan(at, 9, 4);
+    p.at.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(p.turn), (held - 4 + n - i) * LAYER);
+    if (moved) p.at.add(this.eggs[at].root.position).sub(new THREE.Vector3(this.sits.seats[at][0], 0, this.sits.seats[at][1]));
+    return p;
   }
   private setFan(at: number, n: number) {
     const fan = this.fans.get(at) ?? [];
@@ -1215,7 +1248,8 @@ export class Stage {
       const i = fan.length;
       const { wait, from } = this.dealing_(at, i);
       const c = this.deck.add(CELL.back, this.stack(from));
-      c.fly(c.now, { seconds: 0.45, wait, arc: 5 });
+      // those of two neighbours one above the other
+      c.fly(c.now, { seconds: 0.45, wait, arc: at % 2 ? 4.5 : 8.5 });
       fan.push(c);
     }
     fan.forEach((c, i) => {
@@ -1230,10 +1264,12 @@ export class Stage {
   private discard(cards: Card[]) {
     // They are swept up together and turned over as one. So the last of them comes to lie lowest, and none passes through another.
     const s = cards[0].cell * 7 + this.pile.length + (this.swept_ = (this.swept_ + 1) % 97);
-    const all = turn(Y, noise(s + 4) * 1.2);
+    const all = turn(Y, 0.2 + noise(s + 4) * 0.5);
+    // with six the heap lies behind those who hold their cards
+    const many = this.sits.n > 4;
     [...cards].reverse().forEach((c, k) => {
-      const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.3, 0, noise(s + k) * 0.2).applyQuaternion(all);
-      c.fly(pose(this.sits.pile[0] + noise(s) * 2 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 1.4 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.86), { seconds: 0.5, arc: 2.5 + k * 0.45, flex: 0, turned: 0.7 });
+      const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.16, 0, noise(s + k) * 0.15).applyQuaternion(all);
+      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 10 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
       c.dimTo = c.curl = 0;
       this.pile.push(c);
     });
@@ -1241,8 +1277,13 @@ export class Stage {
     // the heap sinks by those that go, and they with it
     this.pile.forEach((c, k) => (c.goal.at.y = LAYER * (k - over + 1)));
     for (const c of this.pile.splice(0, over)) c.fade = 0.2;
+    if (this.over_) this.clearAway(0.28);
   }
   private swept_ = 0;
+  private clearAway(seconds: number) {
+    for (const c of this.pile) c.fade = Math.min(c.fade, seconds);
+    this.pile = [];
+  }
   private sweepTable() {
     for (const c of [...this.pile, ...this.orphans, ...[...this.spots.values()].flatMap((s) => s.cards), ...[...this.fans.values()].flat()]) c.fade = Math.min(c.fade, 0.35);
     this.pile = [];
@@ -1320,6 +1361,7 @@ export class Stage {
     else this.lamp.light(0, 6, 27, 10);
 
     this.tighten(look, before, fresh);
+    this.world.tell(Math.max(...look.levels), fresh);
 
     // who is who, and in which mood
     for (const s of all) {
@@ -1354,14 +1396,18 @@ export class Stage {
       const i = from + k;
       const at = rel(p);
       const old = this.spots.get(at);
-      if (old) this.discard(old.cards), this.spots.delete(at);
+      if (old) {
+        this.discard(old.cards), this.spots.delete(at);
+        // told together with what came after it, it was never seen to lie there
+        if (old.i >= from) for (const c of old.cards) c.put(c.goal);
+      }
       if (m.kind === Kind.Pass) {
         if (at && !fresh) this.eggs[at].shake(1);
         return;
       }
       const order = spread(m, look.level);
       const strong = isStrong(m);
-      const way = throwOf(m);
+      const way = throwOf(m, !at);
       // whose cards these beat: the last that were played in this trick
       const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
@@ -1374,14 +1420,15 @@ export class Stage {
           const o = this.orphans.findIndex((x) => x.cell === cell);
           if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
-        c ??= this.deck.add(cell, at ? this.fan(at, this.fans.get(at)?.length || 9, k + 0.5) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
+        c ??= this.deck.add(cell, at ? this.pulled(at, order.length, k) : this.held(k * 0.9, -13, -26 + k * 0.09, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
         c.glowTo = c.dimTo = 0;
         c.curl = LYING;
         const last = k === order.length - 1;
-        c.fly(this.laid(at, order.length, k, i * 13), { seconds: way.seconds, wait: way.waits[k],
+        const lies = this.laid(at, order.length, k, i * 13);
+        c.print(lies.corner).fly(lies, { seconds: way.seconds, pack: at ? packed(this.laid(at, order.length, (order.length - 1) >> 1, i * 13), k) : undefined, wait: at ? 0 : way.waits[k], hover: at ? way.waits[k] : 0,
           // bent by the air they would cut through each other, so each flies a little above the one before
-          arc: way.arc + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
+          arc: way.arc + (at && old && !strong ? 4 : 0) + k * (at && m.kind === Kind.Bomb ? 0.8 : 0.35), flex: at && m.kind === Kind.Bomb ? 0.004 : undefined, turned: at && order.length > 1 ? 0.6 : undefined, spin: at ? (atEnd(at, n) ? Math.sign(seats[at][0]) * 2.2 : 1) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, k) : undefined });
         return c;
       });
       if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
@@ -1405,7 +1452,7 @@ export class Stage {
     if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
     if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands
-    if (look.log.length || over) this.rites.away();
+    if (look.log.length || over) this.rites.away(look.log.length ? rel(look.log[0].p) : -1);
     else {
       const face = (t: number) => (t === look.level * 4 + 1 ? CELL.wild + look.level : t);
       const paid = look.tribute.filter((g) => !g.back).length;
@@ -1434,10 +1481,11 @@ export class Stage {
         const rest = [...look.rest[s]].sort((x, y) => y - x);
         const cards = rest.map((t, n) => {
           const o = at ? -1 : this.orphans.findIndex((x) => x.cell === t || x.cell === CELL.wild + look.level && t === look.level * 4 + 1);
-          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.fan(at, rest.length, n) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
+          const c = o >= 0 ? this.orphans.splice(o, 1)[0] : this.deck.add(t, at ? this.pulled(at, rest.length, n, true) : this.held(n * 0.9 - 5, -13, -26 + n * 0.09, turn(Z, 0)));
           c.glowTo = c.dimTo = 0;
           c.curl = LYING;
-          c.fly(this.laid(at, rest.length, n, 77 + s, 0.9), { seconds: 0.5, wait: 0.9 + n * 0.03, arc: 4 + n * 0.1, flex: 0.006 });
+          const lies = this.laid(at, rest.length, n, 77 + s, 0.9);
+          c.print(lies.corner).fly(lies, { seconds: 0.5, wait: 0.9 + (at ? 0 : n * 0.03), arc: 4 + n * 0.1, flex: 0.006, pack: at ? packed(this.laid(at, rest.length, (rest.length - 1) >> 1, 77 + s, 0.9), n) : undefined });
           return c;
         });
         this.spots.set(at, { i: played(look), cards });
@@ -1488,8 +1536,7 @@ export class Stage {
       stack: (i = 0) => this.stack(3 + i),
       cue: (what, at) => this.touches.cue?.(what, pan(at)),
       slam: (x, z) => {
-        this.burst.at(x, z, 1.5, 'gold');
-        this.flare = 0.4;
+        if (this.bursts) this.burst.at(x, z, 1.5, 'gold'), (this.flare = 0.4);
         this.thump(0.88, 0);
       },
       soft: (at) => this.thump(0.15, pan(at)),
@@ -1500,7 +1547,7 @@ export class Stage {
   private beat(m: Move, at: number, n: number) {
     const king = m.kind === Kind.JokerBomb;
     this.thump(king ? 0.5 + n * 0.06 : 0.12, this.pan(at));
-    if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
+    if (this.bursts) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
   private where(at: number): [number, number] {
     const cards = this.spots.get(at)?.cards;
@@ -1538,8 +1585,7 @@ export class Stage {
     // another match may have begun while it was in the air
     if (!this.room || !this.prize.length) return;
     const { x, z } = this.prize[this.prize.length >> 1].goal.at;
-    this.burst.at(x, z, 1, 'gold');
-    this.flare = 0.2;
+    if (this.bursts) this.burst.at(x, z, 1, 'gold'), (this.flare = 0.2);
     this.thump(0.8, 0);
   }
   /** It stays at the same place of the picture, whatever shape that has. */
@@ -1580,7 +1626,7 @@ export class Stage {
       const p = this.eggs[at].root.position;
       this.eggs[at].hop(1.2);
       this.eggs[at].feel('glad', 2.2);
-      this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
+      if (this.bursts) this.burst.puff(p.x, p.z + 3, 22, 'gold', 0.5);
     });
   }
   /** One's own egg, once its cards are gone, sits at the table and looks on. */
@@ -1616,6 +1662,8 @@ export class Stage {
       const to = this.sits.moved.find((m) => m[0] === i);
       return to ? [to[1], to[2]] : at;
     }));
+    // the cards that are left are shown there, and with six or at the very end somebody sits down there
+    this.clearAway(this.final || this.sits.n > 4 ? 0.06 : 0.3);
     const wait = 0.35;
     // beside the partner, so that one sees its face
     for (const [at, x, z, home] of this.sits.moved) {
@@ -1640,13 +1688,13 @@ export class Stage {
       if (!this.still) for (const at of this.side(side)) this.later(0.7, () => this.eggs[at].hop(1.1));
       return;
     }
-    this.path.lay(this.deck, Math.max(...from), this.still);
+    this.path.lay(this.deck, Math.max(...from), this.still, this.sits.n > 4 ? [12, -10.5] : this.sits.pile);
     if (this.still) return this.path.stand(to);
-    this.later(0.75, () => this.path.stand(from));
+    this.later(1, () => this.path.stand(from));
     for (const side of [0, 1] as const) {
       const way = to[side] - from[side];
-      if (way < 0) this.later(1.5, () => this.path.hop(side, to[side], 0.9, 9, () => this.touches.hopped?.(true)));
-      for (let k = 1; k <= way; k++) this.later(1.3 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
+      if (way < 0) this.later(1.75, () => this.path.hop(side, to[side], 0.9, 9, () => this.touches.hopped?.(true)));
+      for (let k = 1; k <= way; k++) this.later(1.55 + k * (HOP + 0.06), () => this.path.hop(side, from[side] + k, HOP, 2.6, () => this.hopped(side, k === way)));
     }
   }
   /** Ours are 0, theirs are 1, each from the left to the right where they stand in a row. */
@@ -1677,24 +1725,24 @@ export class Stage {
     // with the crack of the shells
     this.later(0.85, () => {
       end();
-      this.flare = won ? 0.55 : 0.2;
       this.thump(won ? 1.2 : 0.3, 0);
+      if (!this.bursts) return;
+      this.flare = won ? 0.55 : 0.2;
       if (won) this.burst.at(0, 2, 2.4, 'gold');
     });
     if (!won) return;
-    for (let k = 0; k < 42; k++) this.later(1.3 + k * 0.16, () => this.burst.rain(k < 20 ? 4 : 2));
+    for (let k = 0; k < 42; k++) this.later(1.3 + k * 0.16, () => this.bursts && this.burst.rain(k < 20 ? 4 : 2));
     // with the last chord
     this.later(2.9, () => {
       for (const at of front) this.eggs[at].hop(1.15);
-      this.burst.at(0, 2, 1.6, 'gold');
-      this.flare = 0.3;
+      if (this.bursts) this.burst.at(0, 2, 1.6, 'gold'), (this.flare = 0.3);
     });
   }
 
   private land(m: Move, at: number, hit: number | null) {
     const strong = m.kind === Kind.JokerBomb ? 2.4 : m.kind === Kind.Bomb ? Math.min(2.45, 0.95 + (m.cards.length - 4) * 0.25) : m.kind === Kind.StraightFlush ? 1.3 : 0.05 + m.cards.length * 0.025;
     if (strong > 0.7) {
-      if (!this.still) {
+      if (this.bursts) {
         this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
         this.flare = Math.min(0.55, 0.16 + strong * 0.15);
         this.world.strike(this.where(at)[0], strong);
@@ -1706,7 +1754,7 @@ export class Stage {
   }
   /** Something came down on the table, and everything on it feels that. */
   thump(strength: number, pan: number) {
-    if (!this.still) this.shake = Math.min(2.4, this.shake + strength);
+    if (this.sways) this.shake = Math.min(2.4, this.shake + strength);
     this.touches.landed?.(strength, pan);
     if (strength < 0.7) return;
     this.world.jolt(Math.min(1.4, strength));
@@ -1868,7 +1916,7 @@ export class Stage {
     };
     window.addEventListener('pointerup', up, o);
     window.addEventListener('pointercancel', up, o);
-    document.addEventListener('visibilitychange', () => (this.last = 0), o);
+    document.addEventListener('visibilitychange', () => ((this.last = this.turned_ = 0), (this.ticks = []), this.pace.settle(this.clock)), o);
   }
 
   // ---- for what the page writes beside things ----
@@ -1882,7 +1930,7 @@ export class Stage {
     const { n, spots: lie } = this.sits;
     const eggs = this.eggs.slice(0, n).map((e, i) => {
       const p = e.root.position;
-      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
+      return { left: see(new THREE.Vector3(p.x - 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
         // before the cards that it holds
         plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
@@ -1920,12 +1968,14 @@ export class Stage {
     return [...this.hand.values()].some((c) => c.flight);
   }
 }
+/** Where the card at this place of a play is while they lie one on the other. */
+const packed = (middle: Pose, i: number) => middle.at.setY(LAYER * (i + 1));
 const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.size);
 
 export interface Places {
   /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
   free: [number, number];
-  eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
+  eggs: { head: [number, number]; /** its right edge */ side: [number, number]; left: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;

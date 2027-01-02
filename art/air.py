@@ -28,6 +28,8 @@ SOURCES = {
     614299: "TheFlyFishingFilmmaker, Gentle waves on a lake",
     857163: "Goldenboy76, Quiet Night Atmosphere - Soft Crickets (Eagle Mountain, Utah)",
     456201: "Archos, New Year Celebration 2019 Distant Fireworks",
+    473555: "timothyd4y, Light Rain Recorded from Inside a Shut Window 2",
+    81818: "silencyo, Rain on Window, Reverberant room, Large Perspective",
 }
 SECONDS, SEAM = 48, 3
 LENGTH = (SECONDS + SEAM) * RATE
@@ -84,6 +86,7 @@ AIRS = {
     "market": (-33, lambda: murmur(755969, 30, 150, -29, 1300) + piece(755969, 210, 120, 5000, -38, True) + sizzle(-37)),
     "lake": (-36, lambda: piece(614299, 20, 150, 7000, -30) + piece(727609, 40, 900, 9000, -38, True)),
     "lamp": (-39, lambda: piece(857163, 120, 300, 7500, -32)),
+    "desk": (-37, lambda: piece(473555, 2, 120, 8000, -31, even=4) + piece(81818, 2, 200, 6000, -37, True, even=4)),
     "feast": (-37, lambda: piece(456201, 90, 40, 700, -33, even=7) + murmur(452973, 30, 130, -35)),
 }
 

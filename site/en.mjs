@@ -1,4 +1,6 @@
 // The website in English. The Chinese of front.mjs and build.mjs is the key, as in src/lang/en.ts; {MB} is a size.
+import { reportTo } from '../scripts/report.mjs';
+
 export const en = {
   /** Stands for the first two paragraphs of docs/rules.en.md, which are for those who work on the engine. */
   rules: 'This is exactly how the game judges the cards. **[Option]** marks what differs from table to table: you can choose it before the match, and the star is the standard. **[Our choice]** marks what the sources leave open.',
@@ -7,6 +9,8 @@ export const en = {
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="../notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="../notices/">here</a>.',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="./notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="./notices/">here</a>.',
   '源代码': 'Source code', '问题反馈': 'Report a problem',
+  // only where the build was told where to
+  ...(reportTo() && { '举报玩家': 'Report a player' }),
   '规则 · 掼蛋': 'Rules · Guandan', '隐私 · 掼蛋': 'Privacy · Guandan', '第三方作品 · 掼蛋': 'Work of others · Guandan',
   '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。': 'How to play Guandan: combinations, ranking, wild cards, tribute, levels and getting past the ace.',
   '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。': 'How Guandan saves games and which services handle online invitations.', '掼蛋：第三方作品': 'Guandan: work of others',
@@ -44,7 +48,7 @@ export const en = {
   '完整规则和来源': 'The full rules, with sources',
   '炸弹的大小顺序': 'How bombs rank',
   '图里是四人桌，越往后越大。六张起，张数越多越大，最多十张，四王最大。六人桌最多能凑十五张，王炸要集齐三张大王和三张小王。': 'These four-player hands go from weakest to strongest. Bombs of six to ten cards beat a straight flush. All four jokers beat everything. With six players, bombs can reach 15 cards and a joker bomb takes all six jokers.',
-  '四张': 'Four', '五张': 'Five', '同花顺': 'Straight Flush', '六张': 'Six', '四王': 'Joker Bomb', '大王': 'JOKER', '小王': 'JOKER', '配': 'W',
+  '四张': 'Four', '五张': 'Five', '同花顺': 'Straight Flush', '六张': 'Six', '四王': 'Joker Bomb', '大王': 'JOKER', '小王': 'JOKER', '配': '★',
   '打几，红桃几就是<strong>逢人配</strong>，可以当作除王以外的任何一张牌。': 'The heart of the level you are playing is a <strong>wild card</strong>. It stands for any card but a joker.',
   '支持手机、平板和电脑': 'Phones, tablets and computers',
   '手机建议横过来玩。手机竖着拿时，画面会横向显示。': 'On a phone, play with the screen held sideways. If it is upright, the picture is turned to lie sideways.',

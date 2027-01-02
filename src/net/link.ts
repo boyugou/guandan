@@ -6,7 +6,7 @@ import { parseAsk, parseTell, SEATS } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
-export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'next' | 'later';
+export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'later';
 
 export interface Link {
   scene: Signal<Scene | null>;
@@ -41,6 +41,9 @@ function hearer(link: Link) {
     if (t.at === 'scene') {
       link.scene.value = named(t.scene);
       link.state.value = 'open';
+    } else if (t.at === 'watch') {
+      // the seat may have come first
+      if (link.state.value !== 'open') link.scene.value = t.scene && named({ ...t.scene, me: null, watch: true });
     } else if ('seat' in t && !link.scene.value?.seats[t.seat]) return;
     else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
@@ -50,7 +53,7 @@ function hearer(link: Link) {
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
     else {
-      link.state.value = t.by === 'host' && t.next === true ? 'next' : (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
+      link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
     }
   };
@@ -212,7 +215,7 @@ export class Door {
       guests.set(id, guest);
       guest.say = table.enter((t) => {
         lan.send(id, JSON.stringify(t));
-        const seat = t.at === 'scene' ? t.scene.me : t.at === 'no' && t.why === 'closed' ? null : guest.seat;
+        const seat = t.at === 'scene' ? t.scene.me : t.at === 'no' && (t.why === 'closed' || t.why === 'full' || t.why === 'version') ? null : guest.seat;
         const host = t.at === 'scene' ? t.scene.seats.findIndex((s) => s.kind === 'person' && s.host) : guest.host;
         if (seat === guest.seat && host === guest.host) return;
         Object.assign(guest, { seat, host });

@@ -65,6 +65,14 @@ final class Game: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     #if os(visionOS)
     case "table": (shell as? SpatialRoom)?.receive(text(1))
     #endif
+    case "erase":
+      do {
+        try store.erase()
+        shell.speak()
+        return reply(nil, nil)
+      } catch {
+        return reply(nil, "Unable to clear saved data.")
+      }
     case "all": store.keep(words[1] as? [String: String] ?? [:])
     case "set":
       let before = store.language

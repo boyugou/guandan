@@ -47,7 +47,7 @@ Sections 1 to 12 are about four people with two decks. Six people with three dec
 
 A triple with a single card, longer straights and longer runs of pairs do not exist. 〔1〕〔2〕〔3〕〔4〕
 
-A wild card in a straight may stand for another suit. So `♠3 ♠4 W ♠6 ♠7` can be played as a straight flush or as a straight. Five real cards of one suit can only be a straight flush. [Our choice]
+A wild card in a straight may stand for another suit. So `♠3 ♠4 ★ ♠6 ♠7` can be played as a straight flush or as a straight. Five real cards of one suit can only be a straight flush. [Our choice]
 
 ## 5. What beats what
 

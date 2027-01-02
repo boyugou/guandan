@@ -61,6 +61,7 @@ export function steam(at: [number, number, number], wide: number, high: number, 
     transparent: true, depthWrite: false,
   }));
   mesh.position.set(...at);
+  mesh.userData.passing = true;
   mesh.renderOrder = 5;
   return mesh;
 }
@@ -234,6 +235,7 @@ function snow(count: number, slides = false): THREE.Points {
     transparent: true, depthWrite: false,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;
@@ -368,6 +370,7 @@ function falling(count: number, shaken = false): THREE.Points {
     transparent: true, depthWrite: false,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;
@@ -585,6 +588,7 @@ function sparks(count: number, place: string, blur: number, more: Record<string,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   points.frustumCulled = false;
+  points.userData.passing = true;
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => void (px.value = renderer.getDrawingBufferSize(size).y / 2);
   return points;
@@ -647,6 +651,116 @@ function feast(model: THREE.Object3D, scale: number): Life {
   sky.add(rockets, sparklers);
   model.add(steam([-16.5, 9, -28.5], 9, 18, 0.35));
   return follow(model, -34, 0.5);
+}
+
+/** How hard it rains, from 0 to 1, for the place that has rain. */
+export const weather = { value: 0.7 };
+
+/**
+ * An evening with rain behind the window. Drops stand on the glass and grow, some run down and leave a wet line; in
+ * each of them one sees the town upside down. `mask` says in red where there is glass, in green what hangs and sways.
+ */
+function desk(model: THREE.Object3D, scale: number): Life {
+  const { mask } = layers(model, scale);
+  const sky = model.getObjectByName('sky') as THREE.Mesh, old = sky.material as THREE.MeshBasicMaterial;
+  for (const t of [mask.map, old.map!]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  sky.material = new THREE.ShaderMaterial({
+    uniforms: { time, struck, weather, map: { value: old.map }, mask: { value: mask.map }, light: { value: old.color.r * scale } },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform sampler2D map, mask; uniform float time, light, weather; varying vec2 v; ${NOISE} ${STRUCK}
+      // how far to look aside, and how wet the line behind it is
+      vec3 running(vec2 p, float n, float seed) {
+        vec2 q = p * vec2(n, n * .15);
+        float col = floor(q.x), h = hash(vec2(col, seed));
+        // it stops, and goes on
+        q.y -= time * (.045 + .075 * h) + .045 * sin(time * (.9 + h) + h * 40.) + h * 9.;
+        float row = floor(q.y), own = hash(vec2(col + seed, row));
+        if (own > weather * .62) return vec3(0.);
+        vec2 f = vec2(fract(q.x), fract(q.y));
+        float size = .0062 + .0070 * hash(vec2(row, col + seed * 2.));
+        float x = .5 + .5 * (hash(vec2(col, row + seed)) - .5) + .07 * sin(p.y * 42. + h * 9.) + .04 * sin(p.y * 97.);
+        vec2 d = (f - vec2(x, .84)) / vec2(n, n * .15);
+        float drop = smoothstep(size, size * .55, length(d * vec2(1., d.y < 0. ? .62 : 1.)));
+        float line = smoothstep(size * .75, size * .25, abs(d.x)) * step(d.y, 0.) * smoothstep(.02, .55, f.y);
+        // small ones stay behind in the line
+        float bead = fract(p.y * 46. + h * 5.) - .5, one = smoothstep(.0042, .0018, length(vec2(d.x, bead / 46.))) * line;
+        return vec3(d / size * drop + vec2(d.x, bead / 46.) / .0042 * one * (1. - drop), max(line * .6, max(drop, one)));
+      }
+      vec3 standing(vec2 p, float n, float seed) {
+        vec2 q = p * n, id = floor(q), f = fract(q) - .5;
+        float a = hash(id + seed), b = hash(id.yx + seed + 3.), t = time * (.018 + .03 * b) + a * 7., age = fract(t);
+        float there = step(hash(id + floor(t) + seed), .25 + .6 * weather);
+        vec2 d = f - (vec2(a, b) - .5) * .55;
+        float size = (.10 + .24 * fract(a * 31.) * fract(b * 17.)) * smoothstep(0., .25, age) * smoothstep(1., .93, age);
+        float drop = smoothstep(size, size * .6, length(d)) * there;
+        return vec3(d / max(size, .01) * drop, drop);
+      }
+      void main() {
+        vec2 m = texture2D(mask, v).rg, p = v * vec2(2.5, 1.);
+        vec3 w = vec3(0.);
+        if (m.r > .02) {
+          w = running(p, 17., 1.);
+          vec3 b = running(p + .37, 11., 5.);
+          if (b.z > w.z) w = b;
+          b = standing(p, 34., 2.);
+          if (b.z > w.z) w = b;
+          b = standing(p, 71., 7.);
+          if (b.z > w.z) w = b;
+        }
+        // paper birds and the curtain: the window is not quite tight, and a bomb makes wind
+        vec2 by = vec2(sin(time * 1.1 + p.x * 7.) + .5 * sin(time * 2.3 + p.x * 23.), 0.) * (.35 + 2.6 * jolt(.7) * smoothstep(0., .3, since()));
+        vec2 to = v + m.g * .0022 * by, aside = v - w.xy * vec2(.4, 1.) * .085;
+        vec3 c = texture2D(map, to).rgb, far = texture2D(map, aside).rgb;
+        float clear = w.z * texture2D(mask, aside).r * m.r;
+        // a drop is dark above and bright below
+        c = mix(c, far * (1.12 + .42 * w.y) + .012, clear);
+        // threads of rain in the light of the street
+        float fall = noise(vec2(p.x * 190. + p.y * 9., p.y * 5. - time * 9.)) * noise(vec2(p.x * 61. + p.y * 5., p.y * 2.6 - time * 6.));
+        c += m.r * weather * vec3(.10, .12, .17) * smoothstep(.50, .85, fall) * (1. - clear) * .5;
+        gl_FragColor = vec4(c * light, 1.);${END}}`,
+  });
+  old.dispose();
+  // in the ball of glass it snows a little all the time; a bomb whirls all of it up
+  const flakes = sparks(150, /* glsl */ `
+    float up = struck.z * exp(-max(0., since() - .4) * .28) * smoothstep(0., .25, since());
+    float on = step(k.z, .16 + 1.3 * up), spin = time * .12 + 15. * (1. - exp(-since() * .55)) * struck.z * (.6 + .7 * k.y);
+    float fall = fract(k.x * 7.3 + k.y - time * (.045 + .05 * k.y)), y = mix(-1.5, 3.3, fall) + up * .5 * sin(time * 3. + index);
+    float wide = sqrt(max(0., 3.45 * 3.45 - y * y)) * sqrt(fract(k.z * 13.7));
+    float a = k.x * 6.2832 + spin;
+    p = vec3(-14.5 + wide * cos(a), 5.75 + clamp(y, -1.6, 3.3), -30. + wide * sin(a));
+    // in front of the glass, or one would not see it
+    p += normalize(cameraPosition - p) * 7.;
+    size = (.075 + .085 * k.y) * on * smoothstep(0., .12, fall) * smoothstep(1., .9, fall);
+    tint = vec3(.86, .92, 1.) * (.45 + .35 * sin(a)) * 1.3;`, 0.6);
+  // and throws spots of light all over the desk, weak before the hand; no more than three a second pass over one point
+  const spots = new THREE.Mesh(new THREE.PlaneGeometry(150, 76), new THREE.ShaderMaterial({
+    uniforms: { time, struck },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform float time; varying vec3 at; ${NOISE} ${STRUCK}
+      void main() {
+        vec2 d = at.xz - vec2(-14.5, -30.);
+        float away = length(d), turn = 2.6 * (1. - exp(-since() * .6));
+        vec2 q = vec2(atan(d.y, d.x) / 6.2832 * 26. + turn * 1.7, log(away) * 4.6), id = floor(q);
+        id.x = mod(id.x, 26.);
+        float a = hash(id + 3.), b = hash(id.yx + 9.);
+        vec2 f = (fract(q) - .5 - (vec2(a, b) - .5) * .5) * vec2(1., 1.15);
+        float spot = smoothstep(.27, .10, length(f)) * step(.45, fract(a * 7.7 + b));
+        float on = jolt(.62) * smoothstep(.1, .5, since()) * smoothstep(5., 9., away) * smoothstep(80., 30., away) * (1. - .95 * smoothstep(-18., 4., at.z));
+        gl_FragColor = vec4(mix(vec3(1., .80, .50), vec3(.62, .82, 1.), step(.5, b)) * spot * on * (.35 + .25 * a), 1.);${END}}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  spots.rotation.x = -Math.PI / 2;
+  spots.position.set(0, 0.06, 4);
+  spots.renderOrder = 1;
+  spots.userData.passing = true;
+  flakes.renderOrder = 2;
+  model.add(flakes, spots, steam([17, 9.6, -28.3], 7, 12, 0.5, 0xfff0e0));
+  const follows = follow(model, -40, 0.62);
+  return (base) => {
+    const t = time.value - struck.value.y;
+    spots.visible = struck.value.z > 0 && t < 5;
+    follows(base);
+  };
 }
 
 const [LEFT, MIDDLE, RIGHT] = leaves.uBath.value;
@@ -725,7 +839,7 @@ function shadows(): THREE.Mesh {
   return mesh;
 }
 
-const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lamp, feast, lake, train, stove, market };
+const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lamp, feast, lake, train, stove, market, desk };
 /** Gives a place what moves in it. */
 export function enliven(place: string, model: THREE.Object3D, scale: number): Life | null {
   leaves.uDrift.value.set(0, 0, 0);

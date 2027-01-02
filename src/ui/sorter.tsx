@@ -4,7 +4,7 @@ import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste } from '../engine/engine';
-import { each, t } from '../lang';
+import { each, t, zh, type Lang } from '../lang';
 import { cardOf, type Column, type Gap, type Habits, type Shape, type Way } from './arrange';
 import { canUndo, columns, engine, habit, otherwise, sorting, undo } from './hand';
 import { Button, Choice, Icon, IconButton } from './kit';
@@ -78,24 +78,26 @@ function Common({ all }: { all: boolean }) {
   );
 }
 
-/** In the settings: everything about one's own hand. */
+/** In the settings: how one's own hand is arranged. What few people look for comes after `更多选项`. */
 export function HandChoices() {
   const p = prefs.value;
-  const more = useSignal(beyond() || p.stay);
+  const more = useSignal(beyond() || p.stay || p.jokers !== null);
   return (
     <>
       <Choice label={t('排序')} value={p.arrange} options={ways()} onChange={(arrange) => habit({ arrange })} note={ABOUT[p.arrange]} />
-      {p.arrange === 'type' && <Choice label={t('组牌方式')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => more.value || MAIN.includes(i))} onChange={(taste) => habit({ taste })} />}
+      {p.arrange === 'type' && <Choice label={t('组牌方式')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => MAIN.includes(i) || i === p.taste)} onChange={(taste) => habit({ taste })} />}
       <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => habit({ rising })} />
-      <Choice label={t('新的一副')} value={p.begin ?? ''} options={[['', t('不改变')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />
+      {/* no longer offered, but kept by whoever had chosen them */}
+      {p.begin !== null && <Choice label={t('新的一副')} value={p.begin as Way | ''} options={[['', t('不改变')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />}
+      {p.gap !== 1 && <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />}
       {more.value && (
         <>
-          <Choice label={t('出牌以后')} value={p.stay} options={[[false, t('重新排列')], [true, t('保持位置')]]} onChange={(stay) => prefer({ stay })} />
-          <Choice label={t('显示方式')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
-          <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />
+          <Choice label={t('炸弹和分组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => habit({ front })} />
           <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('逢人配单放')]] as [Habits['levels'], string][]} onChange={(levels) => habit({ levels })}
             note={{ strength: t('排在王的后面'), place: t('放在原来点数的位置'), apart: t('逢人配放在一端，其他级牌按大小') }[p.levels]} />
-          <Choice label={t('炸弹和分组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => habit({ front })} />
+          {p.arrange !== 'suit' && <Choice label={t('显示方式')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />}
+          {p.arrange === 'type' && <Choice label={t('出牌以后')} value={p.stay} options={[[false, t('重新排列')], [true, t('保持位置')]]} onChange={(stay) => prefer({ stay })} />}
+          <Choice label={t('大小王')} value={p.jokers ?? p.lang} options={[['zh' as Lang, zh('大王')], ['en' as Lang, 'JOKER']]} onChange={(jokers) => prefer({ jokers })} />
         </>
       )}
       <Button kind="quiet" class="more" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>{more.value ? t('收起') : t('更多选项')}</Button>

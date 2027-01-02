@@ -66,10 +66,12 @@ try {
   // decision, including returning tribute, before closing the page and comparing the cards.
   const hand = async () => {
     await page.waitForSelector('.playing button', { state: 'attached' });
+    // the buttons may be there while the last cards are still on their way into the hand
+    await page.waitForFunction(() => document.querySelectorAll('.hand .card').length >= 26, null, { timeout: 10_000 }).catch(() => {});
     return page.locator('.hand .card').evaluateAll((cards) => cards.map((c) => c.dataset.id).sort());
   };
   const dealt = await hand();
-  assert(dealt.length >= 26 && dealt.length <= 28);
+  assert(dealt.length >= 26 && dealt.length <= 28, `${dealt.length} cards: ${dealt}`);
   assert.equal(new Set(dealt).size, dealt.length);
   assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();

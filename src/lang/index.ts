@@ -3,17 +3,24 @@
 // one more line below; docs/languages.md says what else belongs to it.
 
 import { signal } from '@preact/signals';
-import { en } from './en';
 
 /** Where the number `{n}` changes the words, each form has its own: `{ one: '{n} card left', other: '{n} cards left' }`. */
 export type Word = string | (Partial<Record<Intl.LDMLPluralRule, string>> & { other: string });
 export type Words = Record<string, Word>;
 export type Lang = 'zh' | 'en';
 /** What each language calls itself. */
-export const LANGS: Record<Lang, { name: string; html: string; words: Words }> = {
+export const LANGS: Record<Lang, { name: string; html: string; words: Words; /** brings the words, which are a file of their own: nobody waits for those of others */ get?: () => Promise<Words> }> = {
   zh: { name: '中文', html: 'zh-Hans', words: {} },
-  en: { name: 'English', html: 'en', words: en },
+  en: { name: 'English', html: 'en', words: {}, get: () => import('./en').then((m) => m.en) },
 };
+export const learnt = (l: Lang) => !LANGS[l].get;
+/** Before a language is shown, its words have to be here. */
+export async function learn(l: Lang) {
+  const one = LANGS[l];
+  if (!one.get) return;
+  one.words = await one.get();
+  delete one.get;
+}
 /** Everything that shows words follows it. */
 export const lang = signal<Lang>('zh');
 /** Which language is printed on the jokers: many who read Chinese know them as JOKER. */
@@ -39,6 +46,14 @@ export const zh = (text: string) => text;
 
 /** A list or table of words that is written once and always read in the language of the moment: `each(() => [t('头游'), …])`. */
 export const each = <T extends object>(make: () => T): T => new Proxy(make(), { get: (_, k) => Reflect.get(make(), k) });
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** The languages that `said` may mean: by their own name, by the one in the language that is on, in English, or by their code. */
+export function find(said: string, on: Lang, all: readonly string[] = Object.keys(LANGS)): Lang[] {
+  const q = plain(said.trim());
+  const called = (id: string) => [id, LANGS[id as Lang]?.html ?? id].flatMap((code) => [code, ...[code, LANGS[on].html, 'en'].map((l) => new Intl.DisplayNames(l, { type: 'language' }).of(code) ?? '')]);
+  return (all as Lang[]).filter((id) => !q || [LANGS[id]?.name ?? '', ...called(id)].some((name) => plain(name).includes(q)));
+}
 
 /** The language for somebody who has not chosen: the first of theirs that is here, or else English. */
 export function wanted(theirs: readonly string[]): Lang {

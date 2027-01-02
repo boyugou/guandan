@@ -15,13 +15,26 @@ export function Button({ kind = 'plain', class: more = '', onClick, children, ..
   );
 }
 
+/** In a row of which one is chosen, the arrows lead to the next and choose it, and Tab goes on to what follows. */
+export const arrows = (e: KeyboardEvent & { currentTarget: HTMLElement }) => {
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]:not(:disabled), [role=tab]')];
+  const at = all.indexOf(e.target as HTMLElement);
+  if (!d || at < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const next = all[(at + d + all.length) % all.length];
+  next.focus();
+  next.click();
+};
 export function Choice<T extends string | number | boolean>({ label, value, options, onChange, disabled, note }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean; /** what the chosen one means, where its name does not say it */ note?: string | false }) {
+  const known = options.some(([v]) => v === value);
   return (
-    <div class="choice" role="radiogroup" aria-label={label}>
+    <div class="choice" role="radiogroup" aria-label={label} aria-disabled={disabled} onKeyDown={arrows}>
       <span class="label">{label}{note && <small class="note-of">{note}</small>}</span>
       <div class="options">
-        {options.map(([v, name]) => (
-          <button type="button" role="radio" aria-checked={v === value} disabled={disabled} class={v === value ? 'on' : ''} onClick={() => (play('tap'), onChange(v))}>
+        {options.map(([v, name], i) => (
+          <button type="button" role="radio" aria-checked={v === value} tabIndex={v === value || (!known && !i) ? 0 : -1} disabled={disabled} class={v === value ? 'on' : ''} onClick={() => (play('tap'), onChange(v))}>
             {name}
           </button>
         ))}
@@ -35,14 +48,19 @@ export const Switch = ({ label, value, onChange, disabled, note }: { label: stri
   <button type="button" role="switch" class="choice switch" aria-checked={value} disabled={disabled} onClick={() => (play('tap'), onChange(!value))}><span class="label">{label}{note && <small class="note-of">{note}</small>}</span><i aria-hidden="true" /></button>
 );
 
+/** What is so and cannot be changed here. */
+export const Fact = ({ label, value, note }: { label: string; value: ComponentChildren; note?: string | false }) => (
+  <div class="choice fact"><dt class="label">{label}{note && <small class="note-of">{note}</small>}</dt><dd>{value}</dd></div>
+);
+
 /** A row that leads somewhere or does something. */
-export const Go = ({ onClick, children, note, leaves }: { onClick: () => void; children: ComponentChildren; /** below it, in small: what it is for */ note?: string; /** it ends something */ leaves?: boolean }) => (
-  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}{note && <small class="note-of">{note}</small>}</span></button>
+export const Go = ({ onClick, children, note, leaves, value, still, ...rest }: { onClick: () => void; children: ComponentChildren; /** how it is now, at the right */ value?: string; /** it leads nowhere and is done at once */ still?: boolean; 'aria-label'?: string; /** below it, in small: what it is for */ note?: string; /** it ends something */ leaves?: boolean }) => (
+  <button type="button" class={`go ${leaves ? 'leaves' : ''} ${still ? 'still' : ''}`} {...rest} onClick={() => (play('tap'), onClick())}><span class="label">{children}{note && <small class="note-of">{note}</small>}</span>{value && <span class="now">{value}</span>}</button>
 );
 
 /** Settings that belong together: one below the other, and nothing beside anything. */
-export const Group = ({ title, part, class: more = '', children }: { title?: string; part?: string; class?: string; children: ComponentChildren }) => (
-  <section class={`group ${more}`} data-part={part}>{title && <h3>{title}</h3>}<div class="rows-of">{children}</div></section>
+export const Group = ({ title, hint, facts, part, class: more = '', children }: { title?: string; /** below the title */ hint?: string; /** nothing in it can be changed */ facts?: boolean; part?: string; class?: string; children: ComponentChildren }) => (
+  <section class={`group ${more}`} data-part={part}>{title && <h3>{title}{hint && <small>{hint}</small>}</h3>}{facts ? <dl class="rows-of">{children}</dl> : <div class="rows-of">{children}</div>}</section>
 );
 
 const ICONS = {

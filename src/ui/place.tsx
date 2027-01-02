@@ -4,12 +4,12 @@ import { signal } from '@preact/signals';
 import { each, t } from '../lang';
 import { lookOf, outfit, setOf, type Dressed } from '../looks';
 
-export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train' | 'stove' | 'market';
+export type PlaceId = 'yard' | 'lamp' | 'lake' | 'feast' | 'train' | 'stove' | 'market' | 'desk';
 /** The single file has to stay small enough to be sent around: see scripts/single.mjs. */
 const SOME = import.meta.env.MODE === 'single';
 export const PLACES_: [PlaceId, string][] = each(() => [
   ['yard', t('院子')], ['lamp', t('灯下')], ['feast', t('团圆')], ['lake', t('湖边')],
-  ...(SOME ? [] : [['train', t('车上')], ['stove', t('围炉')], ['market', t('夜市')]] as [PlaceId, string][]),
+  ...(SOME ? [] : [['train', t('车上')], ['stove', t('围炉')], ['market', t('夜市')], ['desk', t('书桌')]] as [PlaceId, string][]),
 ]);
 /** A place is fetched when somebody chooses it. This one is on its way, `share` of it is here. */
 export const onWay = signal<{ id: PlaceId; share: number } | null>(null);
@@ -20,6 +20,8 @@ const files = import.meta.glob<string>('../assets/places/*.webp', { eager: true,
 const eggs = import.meta.glob<string>('../assets/eggs/[0-7].webp', { eager: true, query: '?url', import: 'default' });
 /** A small picture by which it is chosen. */
 export const thumb = (id: PlaceId) => place(`thumb-${id}`);
+/** The table in one of its two styles. */
+export const style = (flat: boolean) => place(flat ? 'simple' : 'scenic');
 const place = (name: string) => files[`../assets/places/${name}.webp`] ?? '';
 const egg = (name: string | number) => eggs[`../assets/eggs/${name}.webp`] ?? '';
 const layers = import.meta.glob<string>('../assets/looks/*.webp', { eager: true, query: '?url', import: 'default' });
