@@ -98,7 +98,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
       </div>
       {four && ahead.length > 0 && (
         <table>
-          <thead><tr><th>{t('打完后的级数')}</th><th>{t('头游二游')}</th><th>{t('头游三游')}</th><th>{t('头游末游')}</th></tr></thead>
+          <thead><tr><th>{t('新级数')}</th><th>{t('头游二游')}</th><th>{t('头游三游')}</th><th>{t('头游末游')}</th></tr></thead>
           <tbody>{sides.map((s) => (
             <tr class={s === us ? 'ours' : 'theirs'}><th>{name(s)}</th>{ahead[s].map((a) => {
               const [word, how] = cell(a, s, look.banker === s && look.levels[s] === ACE);
