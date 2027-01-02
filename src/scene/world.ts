@@ -29,7 +29,7 @@ const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.
 
 /** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
 const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
-const BEHIND: Record<string, number> = { mug: 1.5, basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
+const BEHIND: Record<string, number> = { mug: 1.5, basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 4.6, pot: 2.5, box: 4.6, noodles: 4, kaki: 4.3 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {

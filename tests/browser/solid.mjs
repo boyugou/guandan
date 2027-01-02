@@ -4,9 +4,12 @@
 // of the line in which two things meet the camera sees. What is hidden is no fault, nor is what rests on the table.
 //   node tests/browser/solid.mjs [address]   only=round,places   SHOTS=folder: pictures of the worst   TABLE=1: all of it
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { runnerImport } from 'vite';
 import { E, engine } from './fingers.mjs';
 import { browser, done, errors, open, say } from './player.mjs';
 import { measure } from './solids.mjs';
+
+const { LAST } = (await runnerImport(new URL('../../src/looks.ts', import.meta.url).pathname)).module;
 
 const args = process.argv.slice(2);
 const url = args.find((a) => a.startsWith('http')) ?? 'http://localhost:5199/';
@@ -96,12 +99,14 @@ function report(where, { found, pictures }) {
 /** Eggs in everything there is to wear, changed `n` times, in every mood and with all that can happen to them. */
 async function wardrobe(t, n, name, feelings = true) {
   for (let k = 0; k < n; k++) {
-    await t.page.evaluate(async (k) => {
-      const s = solid.stage, looks = s.eggs.map((_, i) => `s${(k * 3 + i * 5) % 14}h${((k * 5 + i * 3) % 16) + 1}b${((k * 7 + i * 5) % 16) + 1}g${(k + i) % 3}n${(k + i * 2) % 7}e${(k + i) % 5}`);
+    await t.page.evaluate(async ([k, LAST]) => {
+      // the steps have nothing in common with the numbers of parts, so that everybody gets everything in time
+      const step = { s: 5, h: 7, b: 3, g: 1, f: 1, n: 1, e: 1 }, apart = { s: 3, h: 3, b: 7, g: 1, f: 2, n: 2, e: 3 };
+      const s = solid.stage, looks = s.eggs.map((_, i) => Object.keys(step).map((c) => c + (c === 'h' || c === 'b' ? ((k * step[c] + i * apart[c]) % LAST[c]) + 1 : (k * step[c] + i * apart[c]) % (LAST[c] + 1))).join(''));
       s.eggs.forEach((e, i) => e.wear(looks[i]));
       for (const l of looks) await s.workshop.fetch(l);
       await new Promise((r) => setTimeout(r, 30));
-    }, k);
+    }, [k, LAST]);
     await t.page.evaluate((feelings) => {
       const { eggs } = solid.stage;
       for (const mood of ['calm', 'think', 'glad', 'sad', 'away']) {
@@ -131,7 +136,7 @@ const jobs = {
       await wardrobe(t, 4, `${place} ${people} room`, false);
       const all = match({ people, from: 21 + people });
       for (const l of all.slice(0, 2)) await t.show(l, 2.5);
-      await wardrobe(t, place === 'yard' ? 16 : 5, `${place} ${people} table`);
+      await wardrobe(t, place === 'yard' ? LAST.h : 5, `${place} ${people} table`);
       // enough for the heap to be as large as it gets
       const end = all.findIndex((l) => l.phase === E.Phase.RoundOver);
       for (const l of all.slice(Math.max(2, end - 45), end)) await t.show(l, 0.5, 3);
