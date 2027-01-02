@@ -73,7 +73,7 @@ for (const n of [4, 6]) for (const flat of [false, true]) for (const lefty of [f
     });
     faults.forEach((f) => need(false, f));
     const words = await page.locator('.way-panel').innerText();
-    for (const w of [...(n === 4 ? ['过 A', '退回 2'] : ['头游所在的队升 0 到 3 级']), '我们第 3 次打 A，这次没过就退回 2', '他们已经到 A，要先有一人拿到头游，下一副才能打 A']) need(words.includes(w), `it does not say “${w}”`);
+    for (const w of [...(n === 4 ? ['过 A', '退回 2'] : ['头游所在的队升 0 到 3 级']), '我们第 3 次打 A，没过就退回 2', '他们已到 A，拿到头游后才能打 A']) need(words.includes(w), `it does not say “${w}”`);
     if (shots) await page.screenshot({ path: `${shots}/way-${n}-${flat ? 'plain' : 'real'}-${width}${lefty ? '-left' : ''}.png` });
     await page.mouse.click(width > height || height > 600 ? width * 0.8 : width * 0.5, height * 0.52);
     await page.waitForTimeout(250);

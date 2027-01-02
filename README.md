@@ -2,20 +2,20 @@
 
 **[打开牌桌](https://boyugou.github.io/guandan/play/?lang=zh)** · [下载](#下载) · [玩法和规则](https://boyugou.github.io/guandan/rules/) · [English](README.en.md)
 
-四个人，两副牌，每人 27 张。坐你对面的那位是队友，你俩从 2 一路打到 A。来了六个人？[换三副牌，三对三](#六人桌)。
+四个人，两副牌，每人 27 张。坐你对面的那位是队友，你们一起从 2 打到 A。也支持[六人、三副牌、三对三](#六人桌)。
 
-发个链接，朋友用浏览器就能入座。三缺一？来补位的可能是戴圆眼镜的茶叶蛋老秦。一个人也能离线打。免费，没广告，不用注册。
+发链接邀请好友，好友用浏览器就能加入。四人桌人数不够时，由机器人补上空座位。一个人也可以离线和机器人打。免费，没有广告，不用注册。
 
 [![院子里的牌局。左手边的豆豆出了三张 A 带一对 8。你手里有大王、小王、黑桃 2、红桃 2、一张 K、四张 Q、两张 10、一张 9、一张 8、三张 5、五张 4 和一张 3。点图打开游戏。](docs/pictures/hand.webp)](https://boyugou.github.io/guandan/play/?lang=zh)
 
 这把打 2。豆豆出了三张 A 带一对 8。轮到你了，**能出一手连同花顺都压不住的牌吗？**
 
 <details>
-<summary>翻开看这一手</summary>
+<summary>查看答案</summary>
 
 把左边的 **红桃 2** 和右边的 **五张 4** 一起打出去。
 
-打几，红桃几就是「逢人配」。这张红桃 2 可以当第六张 4。五张炸怕同花顺，六张炸就不怕了。手里的四张 Q 还能留着再炸一次。
+打几，红桃几就是「逢人配」。这张红桃 2 可以当第六张 4。同花顺能压过五张炸，压不过六张炸。手里还剩四张 Q，是另一个炸弹。
 
 ![五张 4 和一张红桃 2 落在桌上，游戏判为六张炸。](docs/pictures/answer.webp)
 
@@ -23,7 +23,7 @@
 
 </details>
 
-## 凑一桌
+## 怎么玩
 
 <p align="center">
   <img src="src/assets/eggs/0.webp" width="11%" alt="茶叶蛋老秦">
@@ -38,15 +38,15 @@
 
 ### 四人桌
 
-**自己打**，点「人机对战」，再点「开始」。想给自己配个大师当队友？开始前点对家名字下的档位。从入门到大师有七档，每个座位可以单独选。
+**和机器人打**，点「人机对战」，再点「开始」。开始前点机器人名字下的水平可以更改。从入门到大师共七档，每个座位可以单独设置。
 
-**和朋友打**，点「好友对战」，把链接发给朋友，或让他们扫码。房主依次点两个座位，就能把想搭档的朋友换到对面。点「开始」发牌，空位由机器人补上。
+**和好友打**，点「好友对战」，把链接发给好友，或让好友扫码。房主依次点两个座位，可以互换。点「开始」发牌，空座位由机器人补上。
 
-**按你们那儿的规矩打**，开始前点「房间设置」。双下升三级还是四级、打 A 不过怎么办、要不要进贡，都能改。时间不够，选打 4 副或 8 副。
+**修改规则**，开始前打开「房间设置」。双下升几级、打 A 三次没过怎么办、是否进贡都可以改。想打短一些，可以选 4 副或 8 副。
 
 ### 六人桌
 
-在[网页版](https://boyugou.github.io/guandan/play/?lang=zh)点「好友对战」，左上角选「六人」，再分享链接。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 得等六位真人到齐才能开局。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
+在[网页版](https://boyugou.github.io/guandan/play/?lang=zh)点「好友对战」，在左上角选「六人」，再把链接发给好友。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 六位玩家到齐才能开始。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
 
 ### 联机时
 
@@ -54,11 +54,11 @@
 
 ## 下载
 
-[网页版](https://boyugou.github.io/guandan/play/?lang=zh)把牌桌和机器人加载完，就能断网玩。iPhone 和 iPad 也可以[添加到主屏幕](https://boyugou.github.io/guandan/#take)。第一次从主屏幕打开时要联网。
+[网页版](https://boyugou.github.io/guandan/play/?lang=zh)下载完牌桌和机器人后，没有网络也能玩。iPhone 和 iPad 也可以[添加到主屏幕](https://boyugou.github.io/guandan/#take)。第一次从主屏幕打开时要联网。
 
-**约六个人，或在手机上打牌**，推荐[直接开桌](https://boyugou.github.io/guandan/play/?lang=zh)。要存到电脑上，选[网站同步版 HTML](https://boyugou.github.io/guandan/guandan.html)。两者都有最新的手牌和座位修复。
+**约六个人，或在手机上打牌**，推荐使用[网页版](https://boyugou.github.io/guandan/play/?lang=zh)。要存到电脑上，选[网站同步版 HTML](https://boyugou.github.io/guandan/guandan.html)。两者都有最新的手牌和座位修复。
 
-[v1.1.0 预发布版](https://github.com/boyugou/guandan/releases/tag/v1.1.0)也有下面四种下载，支持六人桌，改进了手机上两端手牌的显示。用这个版本在小屏幕上请人离座，建议先把画面切到「简洁」。
+[v1.1.0 预发布版](https://github.com/boyugou/guandan/releases/tag/v1.1.0)也有下面四种下载，支持六人桌，改进了手机上两端手牌的显示。用这个版本在小屏幕上移出玩家，建议先把画面切到「简洁」。
 
 | [v1.0.0 稳定版](https://github.com/boyugou/guandan/releases/tag/v1.0.0) · 四人桌 | 打开方式 |
 | --- | --- |
@@ -67,7 +67,7 @@
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-单文件里有院子、灯下、团圆和湖边四个场景。应用版还能坐在火车上打，或在雪夜围炉打。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。
+单文件里有院子、灯下、团圆和湖边四个场景。应用版还有车上和围炉两个场景。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。
 
 <p align="center">
   <img src="src/assets/places/thumb-yard.webp" width="32%" alt="院子">
@@ -80,11 +80,11 @@
 
 [发布说明和 SHA-256 校验值](https://github.com/boyugou/guandan/releases/latest) · [跟随网页版更新的单文件和校验值](https://boyugou.github.io/guandan/#take)
 
-## 这副牌怎么做的
+## 实现
 
-- **理牌**　网页版里按住「理」，可以选按点数、牌型或花色排。想留着炸弹，试试「按牌型」里的「炸弹不拆」。也能按住一张牌，拖到你顺手的位置。[理牌代码](src/ui/arrange.ts)
-- **机器人**　入门和新手按写好的习惯出牌。常客往上用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈练出的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
-- **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。喜欢清静，去设置把画面切到「简洁」。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
+- **理牌**　网页版里点「理牌」旁边的「排列」，可以选择按点数、牌型或花色排列。「按牌型」里的「炸弹不拆」会保留炸弹。按住一张牌可以拖到其他位置。[理牌代码](src/ui/arrange.ts)
+- **机器人**　入门和新手按写好的规则出牌。普通及以上使用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈训练的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
+- **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。在设置里把「牌桌样式」改为「简洁」，可以换成平面牌桌。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
 
 ### 在本机运行
 
@@ -99,6 +99,6 @@ npm run dev
 
 打开终端打印的本地地址。[开发与测试](CONTRIBUTING.md) · [添加语言](docs/languages.md) · [打包发布](docs/downloads.md)
 
-发现判牌有误，或你们那儿的规矩不同，欢迎[摆出那一手牌](https://github.com/boyugou/guandan/issues/new)。写清打几、上家出了什么、你想怎么出。公开截图请遮住名字、房间链接和二维码。
+发现判牌有误，或你们的打法不同，欢迎[提交 issue](https://github.com/boyugou/guandan/issues/new)。写清打几、上家出了什么、你想怎么出。公开截图请遮住名字、房间链接和二维码。
 
 [Apache-2.0](LICENSE) · [第三方作品与许可](THIRD_PARTY_NOTICES.md)

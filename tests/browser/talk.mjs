@@ -19,7 +19,7 @@ const keyboard = () => {
   window.keys = (n) => ((keys = n), v.dispatchEvent(new Event('resize')));
 };
 const press = (page, text) => page.evaluate((text) => {
-  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text));
+  const el = [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   if (!el) throw new Error(`no button ${text}`);
   el.click();
 }, text);
@@ -54,7 +54,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   const guest = await person('小丁丁', [keyboard], `${at}#join`);
   await press(guest, '进房间');
   await guest.waitForSelector('.gist');
-  must((await guest.locator('.gist').textContent()).includes('只能看上一轮'), 'the guest reads that only the last trick can be looked up');
+  must((await guest.locator('.gist').textContent()).includes('只能回看上一轮'), 'the guest reads that only the last trick can be looked up');
   must((await guest.locator('.gist b').textContent()).includes('不洗牌') && (await host.locator('.gist b').count()) === 0, 'the guest reads first what is not as usual');
   await guest.waitForTimeout(600);
   await shoot(guest, 'room');
@@ -138,7 +138,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await guest.locator('.write').click();
   await guest.keyboard.type('这句不能丢');
   await guest.keyboard.press('Enter');
-  must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
+  must(await guest.waitForFunction(() => document.body.innerText.includes('稍后自动发送'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
   // The host still has the conversation open. With cards on the table there is no second copy above it.
   const latest = host.locator('.lately-list li:last-child span').filter({ hasText: /^这句不能丢$/ });
   must(await latest.waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and it does come');

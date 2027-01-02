@@ -92,8 +92,8 @@ Who leads the first round is drawn at random. In tournaments a card is turned fo
 ## 9. Past the ace
 
 1. The declarer is at A, so the round is played at their own ace, one of them is first and the partner is not last: they are past the ace and win the match. 〔1〕〔2〕〔4〕〔5〕〔7〕
-   - **[Option] What gets past the ace**: partner not last* / 1-2 win only. In some places both partners have to be first and second. 〔4〕〔9〕 With “1-2 win only”, first and third is a miss as well and counts by rules 2 and 3.
-2. Otherwise they are not past it, even if one of them was first and the partner last (with “1-2 win only”, also third), and it counts as a miss. If somebody of the other team is first it is a miss too, and the others go up as usual.
+   - **[Option] What gets past the ace**: partner not last* / partner 2nd. In some places both partners have to be first and second. 〔4〕〔9〕 With “partner 2nd”, first and third is a miss as well and counts by rules 2 and 3.
+2. Otherwise they are not past it, even if one of them was first and the partner last (with “partner 2nd”, also third), and it counts as a miss. If somebody of the other team is first it is a miss too, and the others go up as usual.
 3. **[Option] Missing the ace**: back to 2 after three misses* / stay on A / back to K after three misses. 〔2〕 goes back to 2; 〔1〕 does not mention it; 〔4〕 knows of places that go back to K. With “stay on A” misses are not counted.
    - In the round of the third miss the level of that team becomes 2 (or K), its misses are cleared, and it does not go up in that round. [Our choice: it only matters when the third miss is one where they were first]
    - After that the declarer is still found by rule 4 of section 8.

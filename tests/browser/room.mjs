@@ -74,7 +74,7 @@ async function person(name, url, { scripts = [], flat = true, where = fast, setu
   return p;
 }
 const press = (p, text, q = 'button') => until(() => p.page.evaluate(([q, text]) => {
-  const b = [...document.querySelectorAll(q)].find((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text)));
+  const b = [...document.querySelectorAll(q)].filter((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text))).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   return b ? (b.click(), true) : false;
 }, [q, text]), `${p.name} presses ${text}`);
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);

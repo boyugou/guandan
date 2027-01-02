@@ -79,10 +79,10 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
   const four = scene.seats.length === 4;
   const notes = sides.flatMap((s) => {
     if (look.levels[s] !== ACE) return [];
-    if (look.banker !== s) return [t('{who}已经到 A，要先有一人拿到头游，下一副才能打 A', { who: name(s) })];
+    if (look.banker !== s) return [t('{who}已到 A，拿到头游后才能打 A', { who: name(s) })];
     if (rules.ace === 1) return [t('{who}正在打 A，没过可以继续打，不退级', { who: name(s) })];
     const back = { who: name(s), n: look.fails[s] + 1, rank: rules.ace === 2 ? 'K' : '2' };
-    return [ahead[s]?.some((a) => a.reset) || ahead[1 - s]?.some((a) => a.reset) ? t('{who}第 {n} 次打 A，这次没过就退回 {rank}', back) : t('{who}第 {n} 次打 A，三次没过就退回 {rank}', back)];
+    return [ahead[s]?.some((a) => a.reset) || ahead[1 - s]?.some((a) => a.reset) ? t('{who}第 {n} 次打 A，没过就退回 {rank}', back) : t('{who}第 {n} 次打 A，三次没过就退回 {rank}', back)];
   });
   if (rules.rounds && look.round >= rules.rounds) notes.push(look.round > rules.rounds ? t('加赛一副，头游所在的队获胜') : t('最后一副，打完后级数高的队获胜'));
 

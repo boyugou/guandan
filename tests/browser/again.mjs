@@ -6,7 +6,7 @@ const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
 const b = await browser();
 const press = (page, text) => page.evaluate((text) => {
-  const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text));
+  const el = [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   if (!el) throw new Error(`no button ${text}`);
   el.click();
 }, text);
@@ -91,7 +91,9 @@ const readableMenu = (page) => stage(page, (s) => {
   await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await press(page, '菜单');
-  await press(page, '结束牌局');
+  await page.evaluate(() => [...document.querySelectorAll('.menu .go')].find((x) => x.textContent.startsWith('结束牌局')).click());
+  await page.waitForSelector('.instead');
+  await page.evaluate(() => [...document.querySelectorAll('.instead button')].find((x) => x.textContent === '结束牌局').click());
   await page.waitForSelector('.begin');
   must(!!(await game()), 'back at the seats it is kept');
   await press(page, '开始');
@@ -580,7 +582,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await page.goto(url);
   const again = page.locator('#veil button');
   await again.waitFor({ timeout: 15000 });
-  must((await page.locator('#veil').innerText()).includes('没下载完'), 'a download that failed is called that');
+  must((await page.locator('#veil').innerText()).includes('下载没有完成'), 'a download that failed is called that');
   await shoot(page, 'missed');
   await again.click();
   await page.waitForTimeout(500);

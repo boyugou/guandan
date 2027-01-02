@@ -164,7 +164,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
         await each();
       }
     },
-    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).click(), say(text)),
+    press: (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), say(text)),
     /** Takes up the cards of a move. */
     choose: (cards) => page.evaluate((cards) => {
       const all = [...document.querySelectorAll('.unseen .card')];

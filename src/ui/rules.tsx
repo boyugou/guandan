@@ -59,7 +59,7 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
         <Choice label={t('洗牌')} disabled={disabled} value={rules.bunched} options={[[false, t('完全洗匀')], [true, t('不洗牌，炸弹多')]]} onChange={(bunched) => set({ bunched })} />
         <Switch label={t('进贡')} disabled={disabled} value={rules.tribute} onChange={(tribute) => set({ tribute })} />
       </Group>
-      <Group title={t('牌桌')}>
+      <Group title={t('聊天和机器人')}>
         <Switch label={t('打字聊天')} disabled={!onChange} value={settings.chat} onChange={(chat) => onChange?.({ ...settings, chat })} />
         {children}
       </Group>

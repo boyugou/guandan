@@ -189,7 +189,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -339,11 +339,13 @@ export function beginning(go: () => void) {
   instead.value = go;
 }
 
+/** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
+export const SIX_ALONE: boolean = false;
 /** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
 export function sitAlone(begin: boolean, room = false) {
   callRobots();
   const { settings } = setup.value;
-  const table = new Table(engine, robots, room ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
+  const table = new Table(engine, robots, room || SIX_ALONE ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }

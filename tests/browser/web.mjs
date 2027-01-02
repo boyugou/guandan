@@ -116,6 +116,24 @@ async function under(p, brokers, weather) {
 /** A microphone that beeps, and nobody who asks whether it may. */
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 /** Like a finger: where the button is, and only if nothing lies over it. */
+/** From a match back to the seats, out of the open menu. The page may be one of an older version, which did not ask and had other words. */
+const ends = async (p) => {
+  const old = await until(() => p.page.evaluate(() => { const all = [...document.querySelectorAll('.sheet button')].map((x) => x.textContent); return all.some((x) => x.startsWith('结束牌局')) ? 'no' : all.some((x) => x.startsWith('不打了')) && 'yes'; }), `${p.name} can end it`);
+  if (old === 'yes') return press(p, '不打了');
+  await press(p, '结束牌局', '.go');
+  await press(p, '结束牌局', '.sheet.instead button');
+};
+/** The host sends a guest away at the seats: an older page has a button under each of them. */
+const sends = async (p, name) => {
+  const old = await p.page.evaluate((name) => {
+    const seat = [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes(name) && !/你/.test(x.querySelector('.sitter').textContent));
+    (seat.querySelector('.dismiss') ?? seat.querySelector('.sitter')).click();
+    return !!seat.querySelector('.dismiss');
+  }, name);
+  if (old) return;
+  await press(p, '移出房间', '.dismiss');
+  await press(p, '移出房间', '.sheet.instead button');
+};
 const press = async (p, text, q = 'button') => {
   let before = '';
   // a panel that slides in is not where it will be
@@ -125,7 +143,9 @@ const press = async (p, text, q = 'button') => {
     return same ? at : null;
   };
   const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
-    for (const b of document.querySelectorAll(q)) {
+    // the whole text first: one label may be part of another
+    const whole = (b) => b.textContent === text || b.ariaLabel === text;
+    for (const b of [...document.querySelectorAll(q)].sort((a, b) => whole(b) - whole(a))) {
       if (b.disabled || !(b.textContent.includes(text) || b.ariaLabel?.includes(text)) || (b.closest('.unseen') && !b.closest('.front'))) continue;
       // the menu of the real place is a picture; its places are tried in again.mjs
       if (b.closest('.front .unseen')) return b.click(), 'done';
@@ -213,7 +233,7 @@ async function agrees(r, p) {
 async function writes(r, p) {
   const words = `听得见吗，<i>${p.name}</i>`;
   await p.page.evaluate(() => document.querySelector('.talk-button').click());
-  await press(p, '写一句');
+  await press(p, '输入文字');
   await p.page.locator('.writer input').fill(words);
   await p.page.keyboard.press('Enter');
   for (const q of r.people) await until(() => q.page.evaluate((w) => [...document.querySelectorAll('.says.typed, .bubble.typed')].some((x) => x.textContent === w), words), `${q.name} reads what ${p.name} has typed`);
@@ -440,12 +460,12 @@ const T = {
     await q.host.context.close();
     const c = await person('小丁', q.link, q.brokers);
     await press(c, '进房间');
-    await sees(c, '房主还没应声', 20_000);
+    await sees(c, '房主暂时没有响应', 20_000);
     await shot(c, 'nobody');
     say(true, 'a guest is told that the host does not answer');
     for (const x of q.brokers) x.die();
     await c.context.setOffline(true);
-    await sees(c, '还没连上网', 20_000);
+    await sees(c, '网络未连接', 20_000);
     say(true, 'and that there is no network');
     await c.context.close();
     for (const x of q.brokers) await x.close();
@@ -461,7 +481,7 @@ const T = {
       b.page.on('request', (q) => q.method() === 'HEAD' && asked++);
       const began = Date.now();
       await press(b, '进房间');
-      await sees(b, '换成手机流量', 25_000);
+      await sees(b, '改用手机流量', 25_000);
       say(asked === 1, `the network of the guest ${how} the brokers: after ${Date.now() - began} ms it is said what helps, and our own site was asked ${asked} times`);
       await pause(400);
       await shot(b, `barred-guest-${how}`);
@@ -476,7 +496,7 @@ const T = {
     for (const x of brokers) x.cut('阿庄', true);
     const host = await person('阿庄', AT, brokers);
     await press(host, '好友对战');
-    await sees(host, '换成手机流量', 25_000);
+    await sees(host, '改用手机流量', 25_000);
     await pause(400);
     await shot(host, 'barred-host');
     for (const x of brokers) x.cut('阿庄', false);
@@ -587,7 +607,7 @@ const T = {
     await r.begin();
     // each listener by itself: the microphone beeps about once a second, and two signs may light up in turn
     const ear = (p, who) => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
-    await press(b, '开话筒');
+    await press(b, '打开麦克风');
     await Promise.all([[r.host, '小丁'], [c, '小丁']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'one speaks, and the host and the other guest hear it, and see who it is');
     await until(() => b.page.evaluate(() => !!document.querySelector('.mic.on.loud')), 'one sees that one is heard');
@@ -602,11 +622,11 @@ const T = {
     say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
     await press(c, '听小丁');
     say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
-    await press(c, '开话筒');
+    await press(c, '打开麦克风');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
     if (process.env.BROWSER !== 'webkit') {
-      await press(r.host, '开话筒');
+      await press(r.host, '打开麦克风');
       await Promise.all([[b, '阿庄'], [c, '阿庄']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
       say(true, 'and the host');
       await press(r.host, '关闭麦克风');
@@ -674,17 +694,17 @@ const T = {
     await shot(r.host, 'together-host');
     await shot(b, 'together-guest');
     say(!(await hushed(r.host)) && !(await hushed(c)), 'one of them is silent and says so, the others are as before');
-    await press(r.host, '开话筒');
+    await press(r.host, '打开麦克风');
     // as [voices that play, tracks that are sent, microphone], for the host, the one beside them, and the one far away
     await becomes('[[0,1,true],[0,0,false],[1,0,false]]', 'the host speaks: only the one far away hears it');
-    await press(c, '开话筒');
+    await press(c, '打开麦克风');
     await becomes('[[1,1,true],[0,0,false],[1,1,true]]', 'the far one answers: heard once in the room');
     await until(() => c.page.evaluate(() => ['阿庄', '小丁'].every((n) => [...document.querySelectorAll('.chats')].some((e) => e.textContent.includes(n)))), 'both are seen to speak');
     say(true, 'from afar the whole room is seen to speak');
     await press(b, '改用本机播放');
     // what the host sends now is only the voice from afar, passed on to the device beside it
     await becomes('[[0,1,false],[1,0,false],[0,1,true]]', 'the other device takes over: the microphone of the first is closed');
-    await press(b, '开话筒');
+    await press(b, '打开麦克风');
     await becomes('[[0,2,false],[1,1,true],[1,1,true]]', 'and opens its own');
     await r.begin();
     for (const p of all) await p.page.evaluate(() => (window.noise = []));
@@ -715,7 +735,7 @@ const T = {
       const quiet = (p) => p.page.evaluate(() => !!document.querySelector('.mic.quiet') && !!document.querySelector('.mic [aria-label^="本机已静音"]'));
       const mute = async () => (await Promise.all(r.people.map(quiet))).map(Number).join('');
       const becomes = (want, what) => until(async () => (await mute()) === want, `${n}: ${what} (${want})`).then(() => say(true, `${n}: ${what}`), async (e) => { throw new Error(`${e.message}, is ${await mute()}`); });
-      say(!(await r.host.page.evaluate(() => document.body.innerText.includes('同一个屋里'))), `${n}: alone at the table there is nothing to ask`);
+      say(!(await r.host.page.evaluate(() => document.body.innerText.includes('避免回声'))), `${n}: alone at the table there is nothing to ask`);
       const b = await r.join('小丁');
       for (const name of ['阿梅', '大刘', '小周', '老魏'].slice(0, n - 2)) await r.join(name);
       const ones = '1'.repeat(n - 1);
@@ -766,7 +786,7 @@ const T = {
       await r.host.page.evaluate(() => document.querySelector('.together .body').scrollTo(0, 0));
       await press(r.host, '没有人坐在一起', '.answers button');
       await becomes('0'.repeat(n), 'each somewhere else: every device is heard');
-      await sees(r.host, '每台都放声音');
+      await sees(r.host, '每台设备都播放声音。要说话');
       await secrets(r);
       await r.close();
     }
@@ -880,16 +900,16 @@ const T = {
     const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
     await r.begin();
     await b.page.evaluate(() => (window.mic.how = 'refused'));
-    await press(b, '开话筒');
-    await sees(b, '没有用话筒的权限');
+    await press(b, '打开麦克风');
+    await sees(b, '没有麦克风权限');
     await pause(300);
-    await readable(b, '没有用话筒的权限');
+    await readable(b, '没有麦克风权限');
     say(/off/.test(await mic(b)), 'not allowed: it says so, and the microphone stays off');
     await b.page.evaluate(() => (window.mic.how = 'real'));
-    await press(b, '开话筒');
+    await press(b, '打开麦克风');
     await Promise.all([r.host, c].map(heard));
     await b.page.evaluate(() => window.turns('muted', true, 'mute'));
-    await sees(b, '话筒被电话或别的程序占着');
+    await sees(b, '麦克风正被电话或其他应用占用');
     say(/lost/.test(await mic(b)), 'a call has the microphone: it says so and looks like it');
     await b.page.evaluate(() => window.turns('muted', false, 'unmute'));
     await until(async () => /on/.test(await mic(b)) && !/lost/.test(await mic(b)), 'after the call');
@@ -900,16 +920,16 @@ const T = {
     await Promise.all([r.host, c].map(heard));
     say(/on/.test(await mic(b)), 'headphones pulled out: the microphone that is there now takes over, and is heard');
     await b.page.evaluate(() => { window.mic.how = 'refused'; window.turns('readyState', 'ended', 'ended'); });
-    await sees(b, '话筒断开了');
+    await sees(b, '麦克风已断开');
     await until(async () => (await ear(c)) === null, 'their microphone is off');
     say(/off/.test(await mic(b)), 'and if there is none, it is off, and it says so');
     await b.page.evaluate(() => (window.mic.how = 'still'));
-    await press(b, '开话筒');
-    await sees(b, '没有声音进来', 12_000);
+    await press(b, '打开麦克风');
+    await sees(b, '没有收到声音', 12_000);
     say(true, 'a microphone that is switched off somewhere: it says that nothing comes in');
     await press(b, '关闭麦克风');
     await b.page.evaluate(() => (window.mic.how = 'real'));
-    await press(b, '开话筒');
+    await press(b, '打开麦克风');
     await heard(c);
     // the system stops what a page plays while it is not seen
     const plays = (p) => p.page.evaluate(() => window.voices.filter((a) => a.srcObject && !a.paused).length);
@@ -924,14 +944,14 @@ const T = {
       HTMLMediaElement.prototype.play = function () { return touched ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError')); };
     });
     await c.page.reload();
-    await sees(c, '点一下屏幕就能听到');
+    await sees(c, '点击屏幕即可收听');
     await pause(3000);
-    await readable(c, '点一下屏幕就能听到');
+    await readable(c, '点击屏幕即可收听');
     await shot(c, 'mishap-touch');
     say((await plays(c)) === 0, 'a page that was not touched yet says what to do');
     await c.page.touchscreen.tap(300, 120);
     await until(async () => (await plays(c)) === 1, 'after the touch');
-    await until(() => c.page.evaluate(() => !document.body.innerText.includes('点一下屏幕就能听到')), 'the notice is gone');
+    await until(() => c.page.evaluate(() => !document.body.innerText.includes('点击屏幕即可收听')), 'the notice is gone');
     await heard(c);
     say(true, 'one touch anywhere, and friends are heard');
     for (const x of r.brokers) x.die();
@@ -949,17 +969,17 @@ const T = {
     const b = await r.join('小丁');
     const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
     for (const p of [r.host, b]) {
-      await press(p, '开话筒');
+      await press(p, '打开麦克风');
       await sees(p, '正在连接语音');
       await pause(300);
       await readable(p, '正在连接语音');
     }
     await shot(b, 'voice-soon');
-    await press(r.host, '再点一下就不开了');
+    await press(r.host, '再点一次取消');
     say(/off/.test(await mic(r.host)), 'who presses again does not wait any longer');
-    await sees(b, '没能和朋友直接连上', 40_000);
+    await sees(b, '语音连接失败', 40_000);
     await pause(300);
-    await readable(b, '没能和朋友直接连上');
+    await readable(b, '语音连接失败');
     say(/off/.test(await mic(b)), 'and where no direct connection comes it is said, and the microphone is closed');
     await shot(b, 'voice-never');
     await r.close();
@@ -973,7 +993,7 @@ const T = {
       };
     });
     const d = await early.join('小丁');
-    await press(d, '开话筒');
+    await press(d, '打开麦克风');
     await until(async () => /waiting/.test(await mic(d)), 'the microphone waits');
     say(!(await open(d)) && !(await early.host.page.evaluate(() => document.querySelector('.ear'))), 'while it waits nobody hears anything');
     await until(async () => /on/.test(await mic(d)) && !/waiting/.test(await mic(d)), 'the microphone turns on by itself');
@@ -993,11 +1013,11 @@ const T = {
         throw new DOMException('', 'NotAllowedError');
       };
     });
-    await press(c, '开话筒');
-    await sees(c, '应用里还开不了话筒');
+    await press(c, '打开麦克风');
+    await sees(c, '应用暂不支持麦克风');
     say(await c.page.evaluate(() => !window.captureRequests && !document.querySelector('.mic.on')), 'the app explains listening without requesting microphone access');
     await c.page.evaluate(() => { delete window.guandanApp; });
-    await until(async () => (await press(c, '开话筒'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有用话筒的权限'))), 'refused');
+    await until(async () => (await press(c, '打开麦克风'), await pause(300), c.page.evaluate(() => document.body.innerText.includes('没有麦克风权限'))), 'refused');
     say(!(await c.page.evaluate(() => document.querySelector('.mic.on'))), 'without a direct connection or a permission it says so, and the microphone stays off');
     await q.close();
   },
@@ -1167,14 +1187,14 @@ const T = {
     await shot(h, 'host-skill');
     await press(h, '关闭');
     await h.page.evaluate(() => { window.power.level = 0.12; window.power.dispatchEvent(new Event('levelchange')); });
-    await sees(h, '只剩 12% 的电');
+    await sees(h, '只剩 12%');
     await pause(500);
     await shot(h, 'host-power');
     // a locked phone: nothing runs there
     const hand = (await scene(b)).look.hand;
     const asleep = h.page.evaluate(() => { for (const end = Date.now() + 34_000; Date.now() < end;); });
     await sees(b, '房主不在线', 33_000);
-    say(!(await b.page.evaluate(() => document.body.innerText.includes('机器人照看'))), 'nobody is told that a robot plays while nobody deals');
+    say(!(await b.page.evaluate(() => document.body.innerText.includes('机器人代打'))), 'nobody is told that a robot plays while nobody deals');
     await shot(b, 'host-asleep');
     await asleep;
     await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the host is back', 20_000);
@@ -1198,7 +1218,7 @@ const T = {
     await shot(b, 'host-gone');
     await press(b, '等待房主');
     await press(c, '等待房主');
-    await sees(b, '房主还没应声', 20_000);
+    await sees(b, '房主暂时没有响应', 20_000);
     await press(h, '继续牌局');
     for (const p of [b, c]) await until(() => p.page.evaluate(() => !document.querySelector('.line') && !!document.querySelector('.table, .live:not(.front)')), `${p.name} is back at the table`, 30_000);
     const is = await scene(b);
@@ -1289,14 +1309,14 @@ const T = {
     await press(r.host, '不等待，直接开始');
     await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
     await press(r.host, '菜单');
-    await press(r.host, '结束牌局');
+    await ends(r.host);
     await until(async () => !(await scene(b)).look, 'everybody is back at the seats');
     await press(b, '', '.seat.at1 .sitter');
     const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
     await r.host.page.reload();
     await ready(r.host.page);
     await r.host.page.waitForSelector('.invitation .code:not(.off)');
-    await until(async () => (await r.host.page.evaluate(() => document.querySelectorAll('.seat .dismiss').length)) === 1, 'the guest is back in the room', 60e3);
+    await until(async () => (await r.host.page.evaluate(() => [...document.querySelectorAll('.seat .sitter')].filter((x) => x.ariaLabel?.includes('移出房间')).length)) === 1, 'the guest is back in the room', 60e3);
     say((await scene(b)).me === seat, 'and sits where they sat');
     await r.close();
   },
@@ -1381,7 +1401,7 @@ const T = {
         let n = 0;
         await play(r.people, () => ++n > 30);
         for (const p of [b, c]) await agrees(r, p);
-        const typed = (q) => q.page.evaluate(() => (document.querySelector('.talk-button').click(), new Promise((ok) => setTimeout(() => (ok(document.body.innerText.includes('写一句')), document.querySelector('.talk-button').click()), 400))));
+        const typed = (q) => q.page.evaluate(() => (document.querySelector('.talk-button').click(), new Promise((ok) => setTimeout(() => (ok(/输入文字|写一句/.test(document.body.innerText)), document.querySelector('.talk-button').click()), 400))));
         if (await typed(r.host) && await typed(b) && await typed(c)) await writes(r, b);
         else say(true, `${what}: no typed messages in one of them`);
         const seat = (await scene(b)).me;
@@ -1394,10 +1414,10 @@ const T = {
         await until(async () => (await scene(b)).look?.round === 2, 'the second round');
         say(true, `${what}: a round and the next one`);
         await press(r.host, '菜单');
-        await press(r.host, '结束牌局');
+        await ends(r.host);
         await until(async () => !(await scene(b)).look, 'at the seats');
-        await r.host.page.evaluate(() => [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes('小丁')).querySelector('.dismiss').click());
-        await until(() => b.page.evaluate(() => /房主把你移出了房间|房间已关闭/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
+        await sends(r.host, '小丁');
+        await until(() => b.page.evaluate(() => /房主把你移出了房间|房间已关闭|房主请你离座了|房间关了/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
         say(true, `${what}: who is sent away is told`);
       } catch (e) {
         say(false, `${what}: ${e.message}`);
@@ -1422,7 +1442,7 @@ const T = {
       const was = {};
       for (const p of r.people.slice(1)) was[p.name] = (await scene(p)).me;
       await press(host, '菜单');
-      await press(host, '结束牌局');
+      await ends(host);
       await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
@@ -1975,7 +1995,7 @@ const T = {
       await mine.page.keyboard.press('Escape');
       for (const p of r.people.filter((p) => p !== mine)) await sees(p, '又一个');
       await play(r.people);
-      say(!(await mine.page.evaluate(() => document.body.innerText.includes('新名字还没传到'))), `${what}: everybody reads the new name, at the seats and in the match, and the round goes on to its end`);
+      say(!(await mine.page.evaluate(() => document.body.innerText.includes('新名字还没有同步'))), `${what}: everybody reads the new name, at the seats and in the match, and the round goes on to its end`);
       await r.close();
     }
   },
@@ -2011,13 +2031,13 @@ const T = {
       await play(r.people.filter((p) => p !== b), () => turnOf(b));
       const seat = (await scene(b)).me, hand = (await scene(b)).look.hand;
       await ask('老魏');
-      await sees(r.host, '他的牌留给下一位');
+      await sees(r.host, '他的手牌由下一位好友接着打');
       await shot(r.host, file('asked'));
       await press(r.host, '移出房间', '.sheet.replace button');
       await until(async () => (await scene(late))?.look, 'the one at the door sits down');
       await sees(r.host, '新来的已入座', 4000);
       await shot(r.host, file('came'));
-      await sees(b, '这个位子留给下一位朋友');
+      await sees(b, '你的座位会留给下一位好友');
       await shot(b, file('asked-to-leave'));
       const l = await scene(late);
       say(l.me === seat && same(l.look.hand, hand), `${n}: who waits at the door has the seat and the cards at once, in the middle of a turn`);
@@ -2077,7 +2097,7 @@ const T = {
     for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
     await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
     await r.begin();
-    for (const p of r.people) await press(p, '开话筒');
+    for (const p of r.people) await press(p, '打开麦克风');
     for (const p of r.people) await until(() => p.page.evaluate(() => document.querySelectorAll('.ear').length === 5), `${p.name} sees five open microphones`);
     for (const p of r.people) {
       const heard = () => p.page.evaluate(() => {
@@ -2114,18 +2134,18 @@ const T = {
       say(true, `${what}: ${speakers.map((p) => p.name)} speak, and everybody has been looked at`);
     };
     const [host, a, b, c, d, e] = r.people;
-    for (const p of [a, b, c, d]) await press(p, '开话筒');
+    for (const p of [a, b, c, d]) await press(p, '打开麦克风');
     await hears([a, b, c, d], 'four microphones');
     await shot(host, 'four-host');
     await shot(e, 'four-silent');
     await press(b, '关闭麦克风');
     await hears([a, c, d], 'one is silent');
-    await press(b, '开话筒');
+    await press(b, '打开麦克风');
     await hears([a, b, c, d], 'and speaks again');
     await c.page.reload();
     await until(async () => (await scene(c).catch(() => null))?.look, 'back');
     // after loading anew a microphone is only open when it is asked for
-    if (await c.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.ariaLabel?.includes('开话筒')))) await press(c, '开话筒');
+    if (await c.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.ariaLabel?.includes('打开麦克风')))) await press(c, '打开麦克风');
     await hears([a, b, c, d], 'one has loaded anew');
     await host.page.reload();
     await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections again');
@@ -2401,13 +2421,11 @@ const T = {
       'one is sent away at the seats and comes back': async (w) => {
         asleep.add(r.host); asleep.add(b);
         const was = await seat(b);
-        await press(r.host, '菜单'); await press(r.host, '结束牌局');
+        await press(r.host, '菜单'); await ends(r.host);
         await r.host.page.waitForSelector('.begin');
         last = null;
         await until(async () => !(await scene(b)).look, 'at the seats');
-        // the one with this name, of three
-        const at = await r.host.page.evaluate((n) => [...document.querySelectorAll('.seat')].findIndex((x) => x.textContent.includes(n) && x.querySelector('.dismiss')), b.name);
-        await r.host.page.evaluate((i) => document.querySelectorAll('.seat')[i].querySelector('.dismiss').click(), at);
+        await sends(r.host, b.name);
         await sees(b, '房主把你移出了房间', 15_000);
         await press(b, '知道了');
         await rejoin(b);
@@ -2523,7 +2541,7 @@ const T = {
           return q?.width && b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)) && [q.left + q.width / 2, q.top + q.height / 2];
         }), 'the button for talking');
         await p.page.touchscreen.tap(...spot);
-        await press(p, '写一句');
+        await press(p, '输入文字');
         await p.page.waitForSelector('.writer input:focus');
         await p.page.keyboard.type(text);
         await p.page.keyboard.press('Enter');
@@ -2684,7 +2702,7 @@ const T = {
       await until(() => scene(p), 'in');
       await pause(1500);
       await until(() => open(p), 'directly');
-      await press(p, '开话筒');
+      await press(p, '打开麦克风');
       await until(() => r.host.page.evaluate(() => !!document.querySelector('.ear.loud')), 'heard');
       await shot(r.host, `host2-${width}`);
       await shot(p, `guest2-${width}`);

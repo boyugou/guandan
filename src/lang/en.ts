@@ -33,8 +33,8 @@ export const en: Words = {
   '头游': '1st', '二游': '2nd', '三游': '3rd', '四游': '4th', '五游': '5th', '末游': 'Last',
   '打|级': 'Level', '打 {level}，我们 {us}，他们 {them}': 'Playing level {level}. We are on {us}, they are on {them}',
   '升级进度': 'Progress to the ace', '打完后的级数': 'Level after', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
-  '{who}已经到 A，要先有一人拿到头游，下一副才能打 A': '{who} are at the ace. One of them must finish first in a round before they can play for it', '{who}正在打 A，没过可以继续打，不退级': '{who} play for the ace. If they miss, they try again and do not drop',
-  '{who}第 {n} 次打 A，这次没过就退回 {rank}': '{who}, try {n} at the ace. If they miss, they drop to {rank}', '{who}第 {n} 次打 A，三次没过就退回 {rank}': '{who}, try {n} at the ace. After three misses they drop to {rank}',
+  '{who}已到 A，拿到头游后才能打 A': '{who} are at the ace. One of them must finish first in a round before they can play for it', '{who}正在打 A，没过可以继续打，不退级': '{who} play for the ace. If they miss, they try again and do not drop',
+  '{who}第 {n} 次打 A，没过就退回 {rank}': '{who}, try {n} at the ace. If they miss, they drop to {rank}', '{who}第 {n} 次打 A，三次没过就退回 {rank}': '{who}, try {n} at the ace. After three misses they drop to {rank}',
   '头游所在的队升 0 到 3 级，由三名队员的名次决定': 'The team that finishes first goes up 0 to 3 levels, by the places of its three players', '加赛一副，头游所在的队获胜': 'Extra round: the team that finishes first wins the match', '最后一副，打完后级数高的队获胜': 'Last round: then the team with the higher level wins',
   'A 没过 ×{n}': 'A missed ×{n}', '打 A 没过的次数': 'Failed tries at the ace',
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '剩余张数暂不显示': 'The number of cards is not shown yet',
@@ -60,7 +60,7 @@ export const en: Words = {
   '出牌以后': 'After a play', '重新排列': 'Sort again', '保持位置': 'Keep places', '新的一副': 'New round', '不改变': 'As before',
   '按住一张牌，可以拖到其他位置或拖进一组。': 'Hold a card, then drag it elsewhere or into a group.',
   '成组': 'Group', '拆开': 'Ungroup',
-  '回看出牌': 'Tricks so far', '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '菜单': 'Menu',
+  '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '菜单': 'Menu',
   '第 {n} 轮': 'Trick {n}', '上一轮': 'Previous', '下一轮': 'Next',
 
   // ---- what is said, short enough for two columns ----
@@ -82,7 +82,7 @@ export const en: Words = {
   '机器人下载失败，暂时使用简单的机器人': 'The robots could not be downloaded. Simple robots play for now', '正在下载机器人 {n}%': 'Downloading robots, {n}%',
   '好友邀请你加入房间': 'A friend invites you to join a room', '进房间': 'Join',
   '下载没有完成。请检查网络，然后重试。': 'The download did not finish. Check your connection and try again.', '重试': 'Try again',
-  '网络较慢，画面仍在下载。': 'Slow connection. The graphics are still downloading.', '先用简洁画面打牌': 'Play with simple graphics', '正在恢复画面': 'Restoring the graphics',
+  '网络较慢，画面仍在下载。': 'Slow connection. The graphics are still downloading.', '先用简洁牌桌打牌': 'Play at the simple table', '正在恢复画面': 'Restoring the graphics',
   '游戏无法打开。浏览器版本可能过旧，请更新浏览器或换一个浏览器。': 'The game can’t open. The browser may be too old: please update it or try another one.',
 
   // ---- the room ----
@@ -186,8 +186,6 @@ export const en: Words = {
   '更新到新版本': 'Update to the new version', '没有账号，没有广告。牌局保存在本机。': 'No account or ads. Games are saved on this device.',
   '开源许可与致谢': 'Licenses and credits', '作品与来源': 'Works and sources',
   '键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。': 'Keyboard: a rank picks cards, or arrows and Space. Enter plays, P passes, H hints.',
-  '记牌器和回看': 'Counting and looking back', '允许': 'Allowed', '不允许': 'Not allowed', '显示外面每种牌还剩几张': 'Shows how many of each card are still out', '下一副生效': 'From the next round on', '这一副里出过的牌': 'The cards played in this round', '所有轮': 'Every trick', '只看上一轮': 'Last trick', '不能回看': 'None', '有记牌器': 'Card counter', '没有记牌器': 'No card counter', '能回看每一轮': 'Look back: every trick', '只能回看上一轮': 'Look back: last trick only', '不能回看出牌': 'No looking back', '房主修改了设置，下一副生效：{what}': 'Host changed, next round: {what}',
-  '房间设置': 'Room settings', '现在可以修改时限和打字聊天；记牌器和回看的修改下一副生效；其他规则下一场才能修改。': 'The timer and typed chat can change now. Changes to the card counter and looking back count from the next round, other rules can change in the next match.', '打到过 A，有记牌器，能回看': 'Past the ace, with card counter and looking back', '8 副，限时，没有记牌器，不能回看': '8 rounds, timed, no card counter, no looking back', '4 副分胜负，有记牌器，能回看': '4 rounds, with card counter and looking back',
   // ---- practising ----
   '练牌': 'Practice', '复盘': 'Review', '逐手查看打过的牌，可以从任意一手重新打。': 'Go through a round play by play, and replay it from any point.',
   '暂无记录。单独和机器人打完一副后，会保存在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
@@ -216,22 +214,23 @@ export const en: Words = {
   '这样出之后，你还需要出 {a} 手，AI 只需要 {b} 手': 'After this you need {a} more plays, the AI only {b}', '同样是{kind}，AI 出的点数更小': 'Also {kind}, but the AI plays a lower one', '别人手里没有更大的{kind}': 'Nobody holds a higher {kind}', '{name}只剩 {n} 张': 'only {n} left: {name}', '；': '; ',
 
   // ---- looking back, and typing ----
+  '记牌器和回看': 'Counting and looking back', '允许': 'Allowed', '不允许': 'Not allowed', '显示外面每种牌还剩几张': 'Shows how many of each card are still out', '下一副生效': 'From the next round on', '回看出牌': 'Looking back at plays', '这一副里出过的牌': 'The cards played in this round', '所有轮': 'Every trick', '只看上一轮': 'Last trick', '不能回看': 'None', '有记牌器': 'Card counter', '没有记牌器': 'No card counter', '能回看每一轮': 'Look back: every trick', '只能回看上一轮': 'Look back: last trick only', '不能回看出牌': 'No looking back', '房主修改了设置，下一副生效：{what}': 'Host changed, next round: {what}',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '输入文字…': 'Type a message…', '房主已关闭打字聊天': 'The host has turned off text chat', '聊天记录': 'Chat history', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '暂无消息': 'No messages yet', '发给所有人': 'Message everyone', '发给所有人，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '发送太频繁，请稍等': 'Too many messages. Please wait a moment', '发送太频繁，稍后自动发送': 'Too many messages. This one is sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
-  '个人设置': 'Just me', '只对本机生效': 'On this device only', '用于下一场': 'For your next table', '由你设置，对所有人生效': 'You decide for everyone', '由房主设置，对所有人生效': 'Set by the host for everyone',
+  '个人设置': 'My settings', '只对本机生效': 'This device only', '房间设置': 'Room settings', '用于下一场': 'For your next match', '由你设置，对所有人生效': 'You set this for everyone', '由房主设置，对所有人生效': 'Set by the host for everyone',
   '人数': 'Players', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打六人掼蛋，打开链接就能加入。': 'Let’s play Guandan with six. Open the link to join.',
-  '队友': 'Partner', '等待加入': 'Open seat', '选择谁坐这里': 'Choose who sits here', '{n} 人': '{n} players', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人到齐后，由{name}开始。': '{name} starts once everyone is here.',
-  '牌局已开始，规则不能修改。': 'The match has begun.',
+  '队友': 'Partner', '等待加入': 'Open seat', '选择谁坐这里': 'Choose who sits here', '{n} 人': '{n} players', '换座位或移出房间': 'Change seats or remove from the room', '座位会空出来。对方可以用同一个链接重新加入。': 'The seat becomes free. They can join again by the same link.', '空座位由机器人补上。对方可以用同一个链接重新加入。': 'A robot takes the seat. They can join again by the same link.', '结束这场牌局？': 'End this match?', '所有人会回到座位页面。开始新牌局之前，仍可以从首页继续这场牌局。': 'Everybody goes back to the seats. Until another match begins, you can still continue this one from the first page.', '结束牌局': 'End the match', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人到齐后，由{name}开始。': '{name} starts once everyone is here.',
+  '现在可以修改时限和打字聊天；记牌器和回看的修改下一副生效；其他规则下一场才能修改。': 'The timer and typed chat can change now. Changes to the card counter and looking back count from the next round, other rules can change in the next match.', '牌局已开始，规则不能修改。': 'The match has begun. The rules are fixed.',
   '上划出牌': 'Swipe up to play', '选好牌后，向牌桌快速滑动即可出牌': 'Choose cards, then flick them toward the table', '出牌会拆炸弹时': 'Play breaks a bomb', '直接出': 'Just play', '先确认': 'Ask first', '这样出会拆开炸弹': 'This breaks up a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
-  '规则方案': 'Sets of rules', '对局': 'The match', '牌桌': 'At the table', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace',
+  '规则方案': 'Sets of rules', '对局': 'The match', '聊天和机器人': 'Chat and robots', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '打到过 A，有记牌器，能回看': 'Past the ace, with card counter and looking back', '8 副，限时，没有记牌器，不能回看': '8 rounds, timed, no card counter, no looking back', '4 副分胜负，有记牌器，能回看': '4 rounds, with card counter and looking back',
   '一场的长度': 'Match length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '完全洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '不进贡': 'No tribute',
   '战绩': 'Record', '暂无战绩。打完一副后会显示在这里。': 'Nothing yet. Finish a round and it shows here.', '获胜场数': 'matches won', '获胜副数': 'rounds won', '双下对手': '1-2 wins', '被双下': '1-2 losses', '玩家': 'Player', '做队友时获胜': 'Won as partners', '做对手时获胜': 'Won as opponents',
   '从 {day} 开始记录。': 'Since {day}. ', '只保存在本机，不会上传。由托管打完的一副不计入。': 'Kept on this device only. Rounds finished on autoplay do not count.', '确认清除': 'Erase all', '清除战绩': 'Clear the record', '出牌按钮': 'Play button', '更多选项': 'More options', '排在王的后面': 'Right after the jokers', '放在原来点数的位置': 'At the place of their rank', '逢人配放在一端，其他级牌按大小': 'Wild cards at one end, the others by strength', '平面牌桌，适合较旧的手机': 'A flat table that runs well on old phones', '降低画质，减少耗电': 'Less detail, less power', '画质最高，耗电较多': 'Most detail, more power',
   '不等待，直接开始': 'Start without waiting', '通用规则': 'Usual rules', '比赛规则': 'Tournament rules',
-  '这桌不一样：{rules}': 'Different here: {rules}', '更多规则': 'More rules', '收起': 'Fewer rules', '过 A 的条件': 'To pass the ace', '队友不是末游': 'Partner not last', '队友是二游': 'Partner 2nd', '队友是二游才过 A': 'Ace needs partner 2nd',
+  '与通用规则不同：{rules}': 'Different from the usual rules: {rules}', '更多规则': 'More rules', '收起': 'Fewer rules', '过 A 的条件': 'To pass the ace', '队友不是末游': 'Partner not last', '队友是二游': 'Partner 2nd', '队友是二游才过 A': 'Ace needs partner 2nd',
   '已打满副数，我们赢了': 'All rounds played. We win!', '已打满副数，他们赢了': 'All rounds played. They win', '加赛由头游决定胜负，': 'The extra round decides. ', '级数高的队获胜，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
 };

@@ -47,6 +47,7 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 .six .tag { padding-inline: calc(8px * var(--u)); gap: calc(5px * var(--u)); } .six.ours .tag { background: #a5321ed9; } .six.theirs .tag { background: #22564fd9; } .six.active .tag { box-shadow: 0 0 0 calc(2px * var(--u)) #ffd76e, 0 0 calc(14px * var(--u)) #ffc94d99; }
 .tag.plate { translate: -50% -50%; } .tag.plate b { max-width: 5em; } .tag.plate em { font-size: 1.3em; }
 .says.fromfar { translate: -50% -50%; } .says.fromfar::after { display: none; }
+.says.short.fromfar { padding-block: calc(2px * var(--u)); translate: -50% -56%; }
 .calls.later { animation-delay: 2.48s; top: 35%; font-size: calc(58px * var(--u)); color: #ffd76e; } .speaks.aside { translate: -62% -50%; } .speaks.beside { translate: calc(-100% - 8px * var(--u)) -50%; }
 .says { position: absolute; z-index: 6; translate: -50% -100%; padding: calc(6px * var(--u)) calc(12px * var(--u)); border-radius: calc(13px * var(--u)); background: #fffaf0; color: var(--ink); font-size: 1.1em; font-weight: 500; white-space: nowrap; box-shadow: 0 6px 18px #1a0a0273; transform-origin: 50% 120%; animation: speak 3.2s both; pointer-events: none; }
 .says::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; rotate: 45deg; border-radius: 0 0 3px 0; }

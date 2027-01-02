@@ -75,7 +75,7 @@ async function person(name, url) {
 }
 /** What is pressed here is pressed in the other tests as a finger does. */
 const press = (p, text, q = 'button') => until(() => p.page.evaluate(([q, text]) => {
-  const x = [...document.querySelectorAll(q)].find((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text)));
+  const x = [...document.querySelectorAll(q)].filter((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text))).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   x?.click();
   return !!x;
 }, [q, text]), `${p.name} presses ${text}`);
@@ -98,7 +98,7 @@ for (const name of ['小丁', '老魏', '大伟', '阿梅', '小周'].slice(0, s
 const [, steady, anew, away] = people;
 await press(host, '开始', '.begin');
 for (const p of people) await p.page.waitForSelector('.live:not(.front)');
-const opens = (p) => press(p, '开话筒');
+const opens = (p) => press(p, '打开麦克风');
 if (mic) for (const p of people) if (p !== host || engine === 'chromium') await opens(p);
 
 const did = { reloads: 0, breaks: 0, aways: 0, words: 0, phrases: 0, panels: 0, missed: 0 };
@@ -126,7 +126,7 @@ async function talk(p, n) {
     await p.page.locator('.talk .phrases button').nth(n % 5).click({ timeout: 5000 });
     return did.phrases++;
   }
-  await press(p, '写一句');
+  await press(p, '输入文字');
   await p.page.locator('.writer input').fill(`第 ${n} 句`);
   await p.page.keyboard.press('Enter');
   did.words++;

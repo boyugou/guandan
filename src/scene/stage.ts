@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, shown, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -824,7 +824,7 @@ export class Stage {
           const k = less * (1 - (order * 0.062 - (back ? 0.4 : 0)) / far);
           const cx = mid + x + Math.sin(-a) * up;
           const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
-          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2)]);
+          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2), Math.round(Math.min(W, shown(laid, id)) * 10) / 10]);
           const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
           if (resized && !card.flight) card.put(p);
           else card.to(p);
@@ -1074,12 +1074,15 @@ export class Stage {
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.056, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
   /**
-   * Each play lies on the table, and on whatever was there before it where they touch. At the same height two cards flicker,
-   * and bent as they are they cut through each other.
+   * Keep overlapping plays at different heights so the bent cards cannot cut through
+   * one another. The nearer play goes on top, leaving the printed corners of both
+   * rows visible even when the player at the back was the last to throw.
    */
   private pileUp() {
     const lain: { all: Flat[]; top: number }[] = [];
-    for (const { cards } of [...this.spots.values()].sort((a, b) => a.i - b.i)) {
+    const plays = [...this.spots.values()];
+    plays.sort((a, b) => this.over_ ? a.i - b.i : a.cards[0].goal.at.z - b.cards[0].goal.at.z);
+    for (const { cards } of plays) {
       const all = cards.map((c) => flat(c.goal));
       const under = lain.filter((x) => x.all.some((a) => all.some((b) => touch(a, b))));
       const from = under.length ? Math.max(...under.map((x) => x.top)) + 2 * LAYER : LAYER;
@@ -1091,6 +1094,9 @@ export class Stage {
    * play, so moving in to avoid a button cannot cover the neighbouring play's first rank. */
   private playCenter = 0;
   private playWidth = PLAY_EDGE * 2 / 3;
+  private playX(x: number) {
+    return this.playCenter + this.playWidth * Math.sign(x);
+  }
   private followed = '';
   private follow() {
     if (this.over_ || this.view !== 'table') return;
@@ -1160,7 +1166,7 @@ export class Stage {
 
     // Let the cards come closer together before making them smaller. Leave space for the
     // turn of the throw and the full width of the rank and suit, even for the longest row.
-    const mid = this.playCenter + this.playWidth * Math.sign(x);
+    const mid = this.playX(x);
     const room = this.playWidth - 0.98;
     size *= Math.min(this.playedSize, room / (W + (INDEX + 0.2) * (count - 1)), two ? 0.72 : many ? 0.82 : this.playedSize);
     const step = Math.min((this.playedSize < 1 ? 1.86 : 2.24) * size, (room - W * size) / Math.max(1, count - 1));
@@ -1870,7 +1876,12 @@ export class Stage {
         // before the cards that it holds
         plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
-    const spots = lie.map(([x], i) => see(new THREE.Vector3(x, 0, i ? this.spot(i)[1] : 0)));
+    const spots = lie.map(([x], i) => {
+      // A pass on the far side belongs in the gap left by those cards. The controls
+      // can push the next player's cards into the gap's original position.
+      const pass = n > 4 && i > 1 && i < n - 1 && !this.over_ && this.shown?.look?.last && !this.spots.has(i);
+      return see(new THREE.Vector3(pass ? this.playX(x) : x, 0, i ? this.spot(i)[1] : 0));
+    });
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
@@ -1908,8 +1919,8 @@ export interface Places {
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;
-  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card, and how many px a cm of a card has. */
-  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number][]; cm: number } | null;
+  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card and how many cm of it are seen, and how many px a cm of a card has. */
+  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number, number][]; cm: number } | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */

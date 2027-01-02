@@ -38,7 +38,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     say(!wrong.length, `${where}: ${[...new Set(wrong)].join('; ')}`);
   };
   await clear('at home', '.poster b', '.ways .button', '.name-field', '.tools button');
-  await page.evaluate(() => [...document.querySelectorAll('.home button')].find((x) => x.textContent.includes('改规矩')).click());
+  await page.evaluate(() => [...document.querySelectorAll('.home button')].find((x) => x.textContent.includes('人机对战')).click());
   await page.waitForTimeout(700);
   await clear('the seats', '.sitter', '.skill', 'header', 'aside > *');
   await page.evaluate(() => document.querySelector('.begin').click());
