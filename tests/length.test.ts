@@ -15,14 +15,16 @@ const begin = (settings: Settings = SETTINGS, seed = 7) => {
   vi.spyOn(crypto, 'getRandomValues').mockImplementation((a) => ((a as unknown as Uint32Array).set([seed++, 1]), a));
   const table = new Table(engine, quick, settings, undefined, FAST);
   const host = new Guest(table, '甲', true), guest = new Guest(table, '乙');
+  // six are people only
+  const more = Array.from({ length: settings.rules.people - 4 && 4 }, (_, i) => new Guest(table, '丙丁戊己'[i]));
   table.begin();
-  return { table, host, guest };
+  return { table, host, guest, more };
 };
 const look = (t: Table) => t.game!.look(0);
 /** Until the round that goes on is over. */
-async function round({ table, host, guest }: { table: Table; host: Guest; guest: Guest }) {
+async function round({ table, host, guest, more }: ReturnType<typeof begin>) {
   for (let i = 0; i < 3000 && look(table).phase < Phase.RoundOver; i++) {
-    for (const g of [host, guest]) if (g.scene.look!.current === g.scene.me && look(table).phase < Phase.RoundOver) g.say({ do: 'play', move: table.game!.legal()[0], turn: g.scene.turn });
+    for (const g of [host, guest, ...more]) if (g.scene.look!.current === g.scene.me && look(table).phase < Phase.RoundOver) g.say({ do: 'play', move: table.game!.legal()[0], turn: g.scene.turn });
     await vi.advanceTimersByTimeAsync(1);
   }
 }
