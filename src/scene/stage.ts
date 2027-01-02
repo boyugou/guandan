@@ -1408,10 +1408,16 @@ export class Stage {
     own.root.visible = over;
     if (!over) {
       for (const at of others(this.sits.n)) this.eggs[at].sit(...this.sits.seats[at], SIZE);
+      if (this.sits.n > 4) this.mats.lay(this.sits.seats);
       return;
     }
     const r = look.result!;
     this.final = r.over;
+    // the cloths go with them, and where the winners come forward there are none
+    if (this.sits.n > 4) this.mats.lay(r.over ? [] : this.sits.seats.map((at, i) => {
+      const to = this.sits.moved.find((m) => m[0] === i);
+      return to ? [to[1], to[2]] : at;
+    }));
     const wait = 0.35;
     // beside the partner, so that one sees its face
     for (const [at, x, z, home] of this.sits.moved) {
