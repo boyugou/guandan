@@ -198,15 +198,15 @@ for (const flat of [false, true]) {
 
   // half the frames, as a phone that saves power draws them: all pixels stay
   const sharp = (gone, n) => stage(page, (s, [gone, n]) => {
-    for (let i = 0; i < n; i++) (s.clock += gone), s.pace(gone);
-    return s.sharp;
+    for (let i = 0; i < n; i++) (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60);
+    return s.pace.sharp;
   }, [gone, n]);
   must((await sharp(0.0333, 400)) === 1, 'the picture stays sharp at 30 frames a second');
   const slow = await stage(page, (s) => {
-    s.retry.down = 0;
+    s.pace.retry.down = 0;
     // a slow chip: fewer pixels make it faster
-    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.sharp ** 2; (s.clock += gone), s.pace(gone); }
-    return s.sharp;
+    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.pace.sharp ** 2; (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60); }
+    return s.pace.sharp;
   });
   must(slow < 1, `fewer pixels where that helps: ${slow.toFixed(2)}`);
   for (let i = 0; i < 3; i++) await sharp(0.0167, 2500);

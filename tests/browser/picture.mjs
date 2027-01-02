@@ -1,6 +1,6 @@
 // What one chooses for the picture does what it says, in the middle of a round and without losing anything of it:
 // node tests/browser/picture.mjs [address]. SHOTS=<folder> for pictures.
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -8,6 +8,7 @@ const must = (ok, what) => (console.log(`  ${ok ? 'ok ' : 'BAD'} ${what}`), ok |
 const table = async (o) => {
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, pace: 1, ...o, prefs: { sound: 0, ...o?.prefs } });
   await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent === '人机对战').click());
+  await start(page);
   await page.waitForSelector('.hand .card');
   for (let n = 0; n < 1; ) if (/play|pass/.test((await act(page)) ?? '')) n++; else await page.waitForTimeout(40);
   await page.waitForFunction(() => [...document.querySelectorAll('.playing button')].some((x) => ['出牌', '要不起'].includes(x.textContent)), null, { timeout: 60000 });
@@ -19,7 +20,12 @@ const style = (page, name) => click(page, '.styles button', name);
 const quality = (page, name) => click(page, '[aria-label="画质"] button', name);
 const turn = (page, name) => click(page, '[data-part=view] .switch', name);
 const has = (page, name) => page.evaluate((name) => [...document.querySelectorAll('[data-part=view] .switch')].find((x) => x.textContent.startsWith(name)).ariaChecked === 'true', name);
-const menu = (page) => page.evaluate(() => document.querySelector('.tools > button:last-child').click());
+const menu = async (page) => {
+  await page.evaluate(() => document.querySelector('.tools > button:last-child').click());
+  await page.waitForSelector('.sides-of');
+  await click(page, '.sides-of button', '个人设置');
+  await page.waitForSelector('.styles');
+};
 const kept = (page) => page.evaluate(() => { const { flat, drive, own } = JSON.parse(localStorage.getItem('guandan.prefs')); return { flat, drive, own }; });
 const chosen = (page) => page.evaluate(() => document.querySelector('[aria-label="画质"] .on')?.textContent);
 const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand .card')].map((c) => `${c.dataset.id}${c.classList.contains('chosen') ? '+' : ''}`).sort().join());
