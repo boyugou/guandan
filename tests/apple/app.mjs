@@ -4,7 +4,7 @@
 // builds it in apple/build/trial/. tests/apple/six.mjs and tests/apple/alone.mjs then play with it;
 // PHONE=<the id of a simulator that runs> takes the one for iPhone.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -23,7 +23,8 @@ export async function until(what, name, ms = 60_000) {
 if (mine) {
   const [system = 'mac', web = join(root, 'dist')] = process.argv.slice(2);
   rmSync(tree, { recursive: true, force: true });
-  cpSync(join(root, 'apple'), join(tree, 'apple'), { recursive: true, filter: (f) => f !== join(root, 'apple/build') });
+  // one by one: a folder is not copied into itself, even where the part with the copy is left out
+  for (const f of readdirSync(join(root, 'apple'))) if (f !== 'build') cpSync(join(root, 'apple', f), join(tree, 'apple', f), { recursive: true });
   cpSync(join(root, 'scripts'), join(tree, 'scripts'), { recursive: true });
   cpSync(join(root, 'package.json'), join(tree, 'package.json'));
   /** Each of these has to be found, or the app has changed and this has to follow. */
