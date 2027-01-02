@@ -9,8 +9,8 @@
 
 /* Three and three, as at a long table: the turn goes round, and so the sides alternate. */
 .plain .room.six .places { grid-template: 1fr 1fr / repeat(3, minmax(0, 1fr)); }
-.plain .room.plain .six .seat.at4 { grid-area: 1 / 1; } .plain .room.plain .six .seat.at3 { grid-area: 1 / 2; } .plain .room.plain .six .seat.at2 { grid-area: 1 / 3; }
-.plain .room.plain .six .seat.at5 { grid-area: 2 / 1; } .plain .room.plain .six .seat.at0 { grid-area: 2 / 2; } .plain .room.plain .six .seat.at1 { grid-area: 2 / 3; }
+.plain .room.six .seat.at4 { grid-area: 1 / 1; } .plain .room.six .seat.at3 { grid-area: 1 / 2; } .plain .room.six .seat.at2 { grid-area: 1 / 3; }
+.plain .room.six .seat.at5 { grid-area: 2 / 1; } .plain .room.six .seat.at0 { grid-area: 2 / 2; } .plain .room.six .seat.at1 { grid-area: 2 / 3; }
 .plain .room.six { grid-template-columns: 1.85fr 1fr; } .plain .room.six .places { margin-left: 0; padding-top: calc(46px * var(--u)); } .plain .room.six .cloth { inset: 24% 9% 8%; }
 .plain .room.six .seat.at0, .plain .room.six .seat.at3 { translate: 0 calc(7px * var(--u)); } .plain .room.six .seat.at3 { translate: 0 calc(-7px * var(--u)); }
 .plain .room.six .sitter .egg { width: calc(74px * var(--u) + var(--x) * .11); height: calc(74px * var(--u) + var(--x) * .11); background: radial-gradient(ellipse 50% 17% at 50% 84%, var(--mat) 97%, transparent); }
