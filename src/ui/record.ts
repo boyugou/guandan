@@ -17,7 +17,8 @@ let playing = get<string>('playing') ?? '';
 export const tookPart = (scene: Scene) => playing === roundOf(scene);
 effect(() => {
   const scene = session.value?.link.scene.value;
-  if (!scene?.look) return;
+  // what is only tried or looked back at does not count
+  if (!scene?.look || session.value?.practice) return;
   if (!scene.look.result) {
     const now = roundOf(scene);
     if (now !== playing) put('playing', (playing = now));

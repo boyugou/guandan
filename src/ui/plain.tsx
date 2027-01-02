@@ -16,6 +16,7 @@ import { blast, bubbles } from './fx';
 import { asPlayed } from './comings';
 import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
+import { LookBack, strength } from './practice';
 import { prefs } from './state';
 import { insets, stage, unit } from './stage';
 import { Ear, speaks } from './voice';
@@ -211,7 +212,7 @@ function useReaction(look: Look, seat: Seat) {
   return body;
 }
 
-export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper, row, pile, u, n } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
+export function Player({ scene, look, seat, open, plan: { at: spots, egg, small, upper, row, pile, u, n } }: { scene: Scene; look: Look; seat: Seat; plan: Plan; /** the hand, where all lie open */ open?: Card[] }) {
   const who = scene.seats[seat];
   const spot = around(seat, look.me, n), at = sideOf(spot, n);
   const place = look.finished.indexOf(seat);
@@ -224,7 +225,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
   const said = bubbles.value[seat];
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
-  const rest = look.rest && !playing ? [...look.rest[seat]].reverse() : [];
+  const rest = open ? [...open].sort((a, b) => strength(b, look.level) - strength(a, look.level)) : look.rest && !playing ? [...look.rest[seat]].reverse() : [];
   const dealt = playing && !look.log.length && !look.tribute.length && !look.anti;
   // what they did last; the one of the partner stands beside the name, where there is room in the top row
   const did = said || at === 0 ? null
@@ -238,7 +239,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
     <div class={`player at${at} ${n > 4 ? `six s${spot}` : ''} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''} ${alone ? 'absent' : ''}`} style={{ left: `${spots[spot][0]}px`, top: `${spots[spot][1]}px`, '--egg': `${at === 1 ? small : at === 2 ? upper : egg}px`, '--room': `${room}px`, '--row': `${row}px` }}>
       <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{placeOf(place, look.left.length)}</span>}
-      {at !== 0 && playing && place < 0 && (
+      {at !== 0 && playing && place < 0 && !open && (
         <span class={`left ${left !== null ? 'told' : ''} ${few ? 'few' : ''}`} aria-label={left === null ? t('还不用报牌') : t('剩 {n} 张', { n: left })}>
           <i /><i>{left !== null && <b key={left}>{left}</b>}</i>
         </span>
@@ -252,7 +253,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
         {active && <Clock scene={scene} />}
         {at === 2 && n < 5 && did}
       </div>
-      {rest.length > 0 && at !== 0 && <div class="rest"><Cards cards={rest} level={look.level} width={at === 2 && n > 4 ? Math.max(1.6, row / 44 / u - 0.4) : 5} /></div>}
+      {rest.length > 0 && at !== 0 && <div class={`rest ${open ? 'shown' : ''}`}><Cards cards={rest} level={look.level} width={open ? 3.4 : at === 2 && n > 4 ? Math.max(1.6, row / 44 / u - 0.4) : 5} /></div>}
       {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
       {(at !== 2 || n > 4) && did}
     </div>
@@ -403,8 +404,23 @@ export function Ladder({ before, after, us }: { before: [number, number]; after:
   );
 }
 
+/** Everybody in the order in which they were out, each as large as the place. */
+export function Podium({ look, seats }: { look: Look; seats: Scene['seats'] }) {
+  const { over, order, team: first } = look.result!;
+  return (
+    <ol class="order">
+      {order.map((s, i) => (
+        <li class={`o${i} ${team(s) === team(look.me) ? 'ours' : ''} ${team(s) === (over ? look.winner : first) ? 'glad' : 'sad'}`}>
+          <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
+          <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空位') : seats[s].name}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; look: Look; ask: () => void; hidden: boolean; onHide: () => void }) {
-  const { us, won, mine, ready, waiting, eager, goOn, title, gain, order, over } = resultOf(scene, look);
+  const { us, won, mine, ready, waiting, eager, goOn, title, gain, over } = resultOf(scene, look);
   // the last cards are still coming down; whoever comes back from looking at the rest does not wait again
   const wait = useRef(look.log.at(-1) && isBomb(look.log.at(-1)!.m) ? 1.3 : 0.6);
   if (hidden) wait.current = 0;
@@ -413,23 +429,17 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
   const { before, after } = look.result!;
   const { seats } = asPlayed(scene);
   return (
-    <div class={`result verdict ${won ? 'won' : 'lost'} ${over ? 'final' : ''} ${h > w ? 'tall' : ''} ${order.length > 4 ? 'six' : ''}`} style={{ '--wait': `${wait.current}s` }}>
+    <div class={`result verdict ${won ? 'won' : 'lost'} ${over ? 'final' : ''} ${h > w ? 'tall' : ''} ${seats.length > 4 ? 'six' : ''}`} style={{ '--wait': `${wait.current}s` }}>
       <i class="flood" aria-hidden="true" />
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2><p class="gain">{gain}</p></header>
-        {mine && <ol class="order">
-          {order.map((s, i) => (
-            <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
-              <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-              <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空位') : seats[s].name}</span>
-            </li>
-          ))}
-        </ol>}
+        {mine && <Podium look={look} seats={seats} />}
         {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>
         <footer>
           <Button kind="quiet" onClick={onHide}>{t('看剩下的牌')}</Button>
+          <LookBack />
           {ready ? <span class="waiting">{waiting.length ? t('等 {names}', { names: waiting.join(t('、')) }) : t('发牌了')}{goOn && <Button onClick={goOn}>{t('不等了，开打')}</Button>}</span> : <>{eager.length > 0 && <span class="waiting">{t('{names}在等你', { names: eager.join(t('、')) })}</span>}<Button kind="main" onClick={ask}>{over ? t('再来一场') : t('下一副')}</Button></>}
         </footer>
       </div>

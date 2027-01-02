@@ -607,6 +607,10 @@ export class Stage {
     this.lefty = on;
     this.stir();
   }
+  /** The hand is only looked at: held further away, in one row, so that there is room above it. */
+  lookedAt = false;
+  /** All hands lie open on the page: nobody holds anything. */
+  open = false;
 
   private shape: Shape = 'auto';
   private gap: Gap = 1;
@@ -632,6 +636,7 @@ export class Stage {
   }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
+    if (this.lookedAt) return 40;
     const near = (this.big ? 24 : 27.5) * (1 - (this.shape === 'fan' ? 0 : 0.3) * this.upright);
     const { wide, high, px } = this.frame_(near);
     const edges = (this.margins.left + this.margins.right) / px;
@@ -661,6 +666,7 @@ export class Stage {
   /** Where the cards lie, in cm before the camera, from the middle of the hand. */
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
+    if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
     if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
     const gap = this.rowGap(whole);
     return layRows(cols, {
@@ -670,13 +676,13 @@ export class Stage {
   }
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
   private handArc(half: number, px: number, two: boolean) {
-    const stacked = this.shape === 'columns';
+    const stacked = !this.lookedAt && this.shape === 'columns';
     // The suit ends 2.86 cm below the top (189 of 556 in art/faces/parts.mjs). Allow for the tilt.
     const inset = this.handInset / px;
     const corner = 3 + inset;
-    const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : 5.3);
+    const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : this.lookedAt ? 4.6 : 5.3);
     // Limit the drop at the outside corner, not just at the centre of the last card.
-    const curve = Math.min(stacked ? 0.002 : two ? 0.004 : 0.0067, (seen - corner) / (half * half));
+    const curve = Math.min(stacked ? 0.002 : two ? 0.004 : this.lookedAt ? 0.003 : 0.0067, (seen - corner) / (half * half));
     return { seen, curve };
   }
   private layHand(resized = false) {
@@ -691,8 +697,9 @@ export class Stage {
       const beside = this.beside;
       const step = Math.min(beside ? 3.1 : 3.9, (right - left - W) / Math.max(1, n - 1));
       const bottom = this.margins.bottom / px;
-      // Under the title the menu gets the lower third. Leave room for the tilt of the outside cards.
-      const rise = H / 2 + 1.25;
+      // Under the title the menu gets the lower third. Leave room for the outside cards, which hang lower the more there are.
+      const end = ((n - 1) / 2) * step;
+      const rise = H / 2 + Math.max(1.25, end * end * 0.0105 + Math.sin(end * 0.021) * (W / 2) + 0.6);
       const scale = beside ? 1 : THREE.MathUtils.clamp((high * 2 / 3 - bottom) / (rise + H / 2), 0.5, 1);
       const mid = beside ? (this.shift + 0.235) * 2 * wide : 0;
       this.menu.forEach(({ cell, card }, i) => {
@@ -713,7 +720,7 @@ export class Stage {
     const mid = (left + right) / 2;
     const two = laid.rows > 1;
     this.rows = two ? 2 : 1;
-    const stacked = this.shape === 'columns';
+    const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
     const lift = stacked ? 0.85 : two ? 0.6 : 1.55;
@@ -768,9 +775,11 @@ export class Stage {
       return -high + seen + (count - 1) * STRIP;
     };
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
-    const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    // what is said about a play stands above the hand, and the cards that one has played above that
+    const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
+    const edge = new THREE.Vector3(0, seenTop + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright);
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, this.lookedAt ? -6.5 : -4.5, 3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
@@ -1139,7 +1148,8 @@ export class Stage {
     const { seats } = this.sits;
     const all = scene.seats.map((_, i) => i);
     const before = this.shown?.look ?? null;
-    const fresh = !before || before.round !== look.round || before.me !== look.me;
+    // looking back, one also goes the other way
+    const fresh = !before || before.round !== look.round || before.me !== look.me || look.log.length < before.log.length;
     if (fresh) {
       this.sweepTable();
       this.eggs[0].root.visible = false;
@@ -1178,7 +1188,7 @@ export class Stage {
       if (over) this.final ? egg.eyesOn.set(0, 12, 50) : egg.eyesOn.set(0, 4, 24);
       else egg.eyesOn.set(x, 3, z);
       if (!at) continue;
-      if (!over) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
+      if (!over && !this.open) this.setFan(at, look.left[s] === null ? 9 : Math.min(10, look.left[s]!));
       else this.setFan(at, 0);
     }
 
