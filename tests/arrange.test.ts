@@ -482,3 +482,15 @@ test('by type: bombs at one end and single cards at the other, wherever one want
     expect(all.slice(0, strong).every((k) => bombs.includes(k))).toBe(true);
   }
 });
+
+test('plays that stand apart stay on a narrow page, from the left to the right', () => {
+  let worst = 0;
+  for (let n = 0; n < 300; n++) {
+    const cols = arrange(deal(27), [], n % 13, { ...USUAL, arrange: 'type', taste: (n % 5) as Taste }, engine);
+    // in cm, as an upright page of 669 × 951 has it on the real table
+    const xs = layColumns(cols, { room: 32.7, most: 4.4, strip: 1.72, gap: 0, apart: [6.2, 7.4] }).parts.map((p) => p.cards[0].x);
+    worst = Math.max(worst, ...xs.map(Math.abs));
+    for (const [i, x] of xs.slice(1).entries()) expect(x - xs[i]).toBeGreaterThan(0.5);
+  }
+  expect(worst).toBeLessThan(32.7 / 2 + 0.01);
+});

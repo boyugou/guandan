@@ -133,20 +133,22 @@ const TRIBUTE = (() => {
 const b = await browser();
 
 // ---- the panels, for either hand: what has to be beaten stays in sight where there is room, and the buttons always ----
-for (const flat of [true, false]) for (const lefty of [false, true]) for (const size of [[568, 320], [844, 390], [1024, 768], [1180, 820], [820, 1180]]) {
+for (const flat of [true, false]) for (const lefty of [false, true]) for (const size of [[568, 320], [844, 390], [1024, 768], [1180, 820], [820, 1180], [678, 466], [951, 669], [669, 951], [466, 678]]) {
   const name = `panels ${flat ? 'plain' : 'real'} ${lefty ? 'left' : 'right'} ${size.join('x')}`;
-  const play = PLAYS[3], phone = size[1] < 500;
+  const play = PLAYS[3], phone = Math.min(...size) < 500;
   const page = await sit(b, url, { ...play, size, prefs: { flat, lefty } });
   const { tap, at } = await fingers(page, name);
   await page.waitForTimeout(flat ? 1200 : 3500);
   const covered = (panel) => page.evaluate(([panel, phone]) => {
     const r = document.querySelector(panel).getBoundingClientRect(), stage = document.querySelector('canvas.world')?.stage;
+    // on a phone held upright the table lies on its side
+    const turned = !!document.querySelector('.turned'), to = ([x, y]) => (turned ? [innerWidth - y, x] : [x, y]);
     const on = ([x, y]) => x > r.left && x < r.right && y > r.top && y < r.bottom;
     const corners = (q) => [[q.left, q.top], [q.right, q.bottom], [q.left, q.bottom], [q.right, q.top]];
     const ends = r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? 1 : 0;
     if (!stage) return ends + [...document.querySelectorAll(phone ? '.acts button' : '.deep0 .card, .acts button')].flatMap((c) => corners(c.getBoundingClientRect())).filter(on).length;
-    const seen = phone ? [] : [...stage.spots.values()].flatMap((s) => s.cards).map((c) => c.now.at.clone().project(stage.camera)).map((v) => [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]);
-    return ends + [...seen, ...['play', 'pass', 'hint', 'sort'].map((d) => [stage.discs[d].seen.x, stage.discs[d].seen.y])].filter(on).length;
+    const seen = phone ? [] : [...stage.spots.values()].flatMap((s) => s.cards).map((c) => c.now.at.clone().project(stage.camera)).map((v) => to([((v.x + 1) / 2) * stage.size.w, ((1 - v.y) / 2) * stage.size.h]));
+    return ends + [...seen, ...['play', 'pass', 'hint', 'sort'].map((d) => to([stage.discs[d].seen.x, stage.discs[d].seen.y]))].filter(on).length;
   }, [panel, phone]);
   const look = async (panel) => {
     await page.waitForSelector(panel);
@@ -157,7 +159,7 @@ for (const flat of [true, false]) for (const lefty of [false, true]) for (const 
   };
   if (flat) await tap(await at('ways', '.sort-button .icon-button'));
   else {
-    const p = await page.evaluate(() => { const { x, y } = document.querySelector('canvas.world').stage.discs.sort.seen; return [x, y]; });
+    const p = await at('sort');
     await page.mouse.move(...p), await page.mouse.down(), await page.waitForTimeout(600), await page.mouse.up();
   }
   await look('.sorter');
@@ -169,7 +171,7 @@ for (const flat of [true, false]) for (const lefty of [false, true]) for (const 
   console.log(name);
 }
 
-for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820]]) {
+for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820], [951, 669]]) {
   const name = `${flat ? 'plain' : 'real'} ${size.join('x')}`;
   const must = (ok, what) => ok || (console.log(`  BAD ${what}`), errors.push(`${name}: ${what}`));
   const start = async (o, prefs = {}) => {
