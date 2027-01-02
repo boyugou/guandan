@@ -2129,6 +2129,7 @@ const T = {
   /** The room keeps its link when it is closed, and whoever was removed stays out; another link ends the old one. */
   async lasting() {
     const view = { width: 568, height: 320 }, flat = !process.env.REAL;
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
     const r = await room({ view, flat });
     const { host, brokers } = r;
     const seats = async (p) => (await scene(p))?.seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
@@ -2140,7 +2141,7 @@ const T = {
       return until(() => host.page.evaluate(() => window.copied), 'the link');
     };
     try {
-      const a = await r.join('小丁', { at: await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required') }), b = await r.join('小满');
+      const a = await r.join('小丁', { at: loud }), b = await r.join('小满');
       await sends(host, '小满');
       await sees(b, '暂时不能再次加入', 15_000);
       const hostId = async () => (await scene(a)).seats.find((s) => s.host).id;
@@ -2202,7 +2203,7 @@ const T = {
       await r.begin().catch(() => {});
       await until(async () => (await scene(a)).look, 'the match begins');
       say(true, 'they play behind the new link');
-    } finally { await r.close(); }
+    } finally { await r.close(); await loud.close(); }
   },
   async slots() {
     const r = await room();
