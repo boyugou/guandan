@@ -1,6 +1,6 @@
 # Rules
 
-The rules of the game live in one place, `engine/src/`. This document puts them into words; [rules.md](rules.md) is the Chinese original, and the two say the same. `engine/tests/reference.rs` is written a second time from the Chinese text alone, and both are compared over random deals.
+The rules of the game live in one place, `engine/src/`. This document puts them into words; [rules.md](rules.md) is the Chinese original, and the two say the same. `engine/tests/reference.rs` (four people) and `reference_six.rs` (six) are written a second time from the Chinese text alone, and both are compared over random deals.
 
 **[Option]** marks what differs from table to table and can be chosen before the match; `*` is the standard. **[Our choice]** marks what the sources leave open and we decided.
 
@@ -135,10 +135,10 @@ We found no official tournament rules for six. Two game platforms publish much t
 
 ### Combinations
 
-1. A bomb has four to fifteen cards: up to twelve of a rank and three wild cards. 〔11〕〔13〕
+1. A bomb has four to fifteen cards: up to twelve of a rank and three wild cards. The twelve level cards already include the wild ones, so there twelve is the most. 〔11〕〔13〕
 2. The **joker bomb** is all six jokers. Fewer are no bomb: four or five jokers cannot be played together. Two equal jokers are a pair; three equal jokers are not a triple. 〔11〕〔12〕〔13〕 [Our choice for three equal jokers: where the sources rank triples they begin with the level cards and name no jokers]
 3. Bombs from high to low: six jokers, fifteen cards, fourteen, … six, straight flush, five, four. 〔11〕〔12〕〔13〕 〔14〕 alone also places “two big and two small jokers” below bombs of more than ten cards; we do not.
-4. Three wild cards together are three level cards: a triple, or the three of a full house. Every other combination still needs at least one natural card, by rule 5 of section 3. [Our choice]
+4. Three wild cards together are three level cards: a triple, or the three of a full house. Any other play still needs at least one natural card somewhere in it: `7 7 7` and three wild cards may be a plate. [Our choice]
 
 ### Play
 
@@ -173,11 +173,11 @@ We found no official tournament rules for six. Two game platforms publish much t
 
 ### Getting past the ace
 
-At one’s own ace, a team gets past it if one of them is first and neither partner is last. 〔11〕〔12〕〔13〕 Anything else is a miss, and three misses lead back to 2, by section 9.
+At one’s own ace, a team gets past it if one of them is first and neither partner is last. 〔11〕〔12〕〔13〕 Anything else is a miss, with the consequences chosen by rules 3 and 4 of section 9.
 
 ### Options
 
-Shuffle, tribute, giving back level cards, missing the ace, how misses count, showing the count, looking back and the length of a match mean the same. **Levels for a double win** and **the ace only by a double win** do not exist with six: levels go by points, and we found nobody who says which places would be a double win.
+Shuffle, tribute, giving back level cards, missing the ace, how misses count, showing the count, looking back and the length of a match mean the same. So does the extra round: the team of the first wins, even if it does not go up. **Levels for a double win** and **the ace only by a double win** do not exist with six: levels go by points, and we found nobody who says which places would be a double win.
 
 ### What we left out
 
