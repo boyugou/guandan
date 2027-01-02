@@ -799,7 +799,7 @@ const T = {
     const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
     const file = (n, what) => `lookup-${n}-${view.width}-${what}`;
     const has = (p, label) => p.page.evaluate((label) => !!document.querySelector(`.tools [aria-label="${label}"]`), label);
-    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌')].map(Number).join('');
+    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌') || await has(p, '看出过的牌')].map(Number).join('');
     const pick = (p, row, text) => p.page.evaluate(([row, text]) => {
       const b = [...document.querySelectorAll(`.choice[aria-label="${row}"] button`)].find((x) => x.textContent.trim() === text);
       b.scrollIntoView({ block: 'center' });
