@@ -1141,7 +1141,9 @@ const T = {
     const r = await room({ rounds: 0, init: () => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })) });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
     for (const n of names.slice(0, 4)) await r.join(n);
-    say((await scene(r.host)).seats.map((s) => s.kind).sort().join() === 'empty,person,person,person,person,person', 'five sit there, and one chair is empty');
+    // the page that deals is told nothing over a line
+    const w = r.people[1];
+    say((await scene(w)).seats.map((s) => s.kind).sort().join() === 'empty,person,person,person,person,person', 'five sit there, and one chair is empty');
     say(!(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled && b.textContent.includes('开打')))), 'five cannot begin');
     await r.join(names[4]);
     const late = await person('来晚了', r.link, r.brokers, { face: 7 });
@@ -1164,16 +1166,16 @@ const T = {
     await agrees(r, b);
     say((await scene(b)).me === seat, 'the same seat and hand after loading anew');
     // somebody stays away when it is their turn
-    const turn = async () => (await scene(r.host)).look.current;
+    const turn = async () => (await scene(w)).look.current;
     const c = r.people[4], gone = (await scene(c)).me;
     const url = c.page.url();
     await c.page.goto('about:blank');
-    await until(async () => !(await scene(r.host)).seats[gone].here, 'the line of one is gone');
+    await until(async () => !(await scene(w)).seats[gone].here, 'the line of one is gone');
     const rest = r.people.filter((p) => p !== c);
     await play(rest, async () => (await turn()) === gone);
-    const at = (await scene(r.host)).turn;
+    const at = (await scene(w)).turn;
     await pause(9000);
-    say((await scene(r.host)).turn === at && (await scene(r.host)).seats[gone].kind === 'person', 'the table waits for who is away, and no robot plays');
+    say((await scene(w)).turn === at && (await scene(w)).seats[gone].kind === 'person', 'the table waits for who is away, and no robot plays');
     await shot(r.host, 'six-waits-host');
     await shot(r.people[1], 'six-waits-guest');
     await c.page.goto(url);
@@ -1183,15 +1185,15 @@ const T = {
     await play(r.people);
     await pause(1500);
     await shot(r.host, 'six-over');
-    const first = (await scene(r.host)).look;
+    const first = (await scene(w)).look;
     say(first.result.order.length === 6 && new Set(await Promise.all(r.people.map(order))).size <= 2, `the round is over for all six, gain ${first.result.gain}`);
     for (const p of r.people) await press(p, '下一副', '.result button');
     await until(async () => (await scene(b)).look?.round === 2, 'the second round');
-    const paid = await until(async () => { const l = (await scene(r.host)).look; return l.tribute.length || l.anti ? l : null; }, 'tribute or none');
+    const paid = await until(async () => { const l = (await scene(w)).look; return l.tribute.length || l.anti ? l : null; }, 'tribute or none');
     say(true, paid.anti ? 'nobody pays: all big jokers on one side' : `${paid.tribute.length} pay tribute`);
     for (const p of r.people.slice(1)) await agrees(r, p);
     await play(r.people);
-    say((await scene(r.host)).look.result.order.length === 6, 'and the second round is played to its end');
+    say((await scene(w)).look.result.order.length === 6, 'and the second round is played to its end');
     await secrets(r);
     await late.context.close();
     await r.close();
