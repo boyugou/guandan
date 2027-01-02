@@ -250,7 +250,12 @@ export function store(table: Table, s: Saved | null) {
   if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
   const friends = shared.has(table);
   const same = holder === table;
-  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: borrowed.peek() ? null : session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
+  const was = same ? saved.peek() : null;
+  const door = session.peek()?.door, open = !!(door || opening.peek());
+  // a room in the app is on the local network, and only sometimes on the web as well
+  const web = window.guandanLan ? !!door?.web.peek() : open;
+  const room = borrowed.peek() ? null : web ? get('room') : (was?.room ?? null);
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room }), ...(friends && window.guandanLan && { lan: open || !!was?.lan }) }, same);
   holder = s ? table : same ? null : holder;
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -569,6 +574,8 @@ function sitAgain(m = saved.value) {
   if (!window.guandanLan && friends && m.room) giveBack(), put('room', m.room);
   // a room that the host has closed stays closed until they open it
   if (!window.guandanLan && friends && m.room !== null && get('room')) void roomOpens(true);
+  // in the app too: those on the same Wi-Fi try the address again and again, and those on the web their link
+  if (window.guandanLan && friends && m.lan) void roomOpens(true).then(() => m.room && online.peek() ? openWeb() : undefined);
 }
 
 /** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
@@ -662,6 +669,7 @@ export function closeRoom() {
   // the link stays for the next time; going on with the match alone does not open the room
   if (borrowed.peek()) giveBack();
   else [saved.value, other.value] = moved([saved.peek(), other.peek()], get('room'), null);
+  if (holder === s.table && saved.peek()?.lan) saved.value = { ...saved.peek()!, lan: false };
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
   session.value = { ...s, door: null };
