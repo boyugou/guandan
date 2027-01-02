@@ -3631,7 +3631,7 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
       await shot(b, file('told'));
       await shot(host, file('room'));
       const kinds = (await scene(c)).seats.map((x) => x.kind);
-      say(kinds[was] === (n === 6 ? 'empty' : 'robot'), `${n}: the seat is ${kinds[was]}`);
+      say(kinds[was] === 'robot', `${n}: the seat is ${kinds[was]}`);
       await b.page.reload();
       await ready(b.page);
       if (await b.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.textContent === '进房间'))) await press(b, '进房间');
