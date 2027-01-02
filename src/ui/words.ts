@@ -21,9 +21,9 @@ const NAMES: Record<Kind, string> = each(() => ({
   [Kind.Pass]: t('不出'), [Kind.Single]: t('单张'), [Kind.Pair]: t('对子'), [Kind.Triple]: t('三张'), [Kind.FullHouse]: t('三带二'), [Kind.Straight]: t('顺子'),
   [Kind.Tube]: t('三连对'), [Kind.Plate]: t('钢板'), [Kind.Bomb]: t('炸弹'), [Kind.StraightFlush]: t('同花顺'), [Kind.JokerBomb]: t('四大天王'), [Kind.Tribute]: t('还贡'),
 }));
-const BOMBS = each(() => ['', '', '', '', t('四张炸'), t('五张炸'), t('六张炸'), t('七张炸'), t('八张炸'), t('九张炸'), t('十张炸')]);
+const BOMBS = each(() => ['', '', '', '', t('四张炸'), t('五张炸'), t('六张炸'), t('七张炸'), t('八张炸'), t('九张炸'), t('十张炸'), t('十一张炸'), t('十二张炸'), t('十三张炸'), t('十四张炸'), t('十五张炸')]);
 
-export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? BOMBS[m.cards.length] : NAMES[m.kind]);
+export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? BOMBS[m.cards.length] : m.kind === Kind.JokerBomb && m.cards.length > 4 ? t('六大天王') : NAMES[m.kind]);
 
 /** With its rank, to choose between two readings of the same cards. */
 export function fullName(m: Move, level: number): string {

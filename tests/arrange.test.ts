@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, certain, follow, join, layColumns, layRows, meant, move, NONE, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -312,4 +312,75 @@ test('whoever taps every card of a play once, in any order, has chosen just thes
       expect(sorted([...order.reduce((c, x) => tap(c, x, false, h), NONE).chosen])).toEqual(sorted(these));
     }
   }
+});
+
+// ---- three decks, for six at once ----
+
+const all3 = Array.from({ length: 54 * 3 }, (_, i) => idOf(i % 54, Math.floor(i / 54)));
+const deal3 = (n: number): Id[] => {
+  const pool = [...all3];
+  return Array.from({ length: n }, () => pool.splice(below(pool.length), 1)[0]);
+};
+const strongAt = (level: number) => (c: number) => engine.read([c], level, null)[0].key;
+
+test('of three equal cards each has an id of its own, and those of two decks stay what they were', () => {
+  expect(new Set(all3).size).toBe(162);
+  for (const [i, x] of all3.entries()) expect(cardOf(x)).toBe(i % 54);
+  for (let c = 0; c < 54; c++) expect([idOf(c, 0), idOf(c, 1)]).toEqual([c * 2, c * 2 + 1]);
+  expect(rankOfId(idOf(51, 2))).toBe(12);
+});
+
+test('three decks: every card once by rank and by suit, equal ones side by side, moved and laid out', () => {
+  for (let n = 0; n < 120; n++) {
+    const level = n % 13;
+    // now and then all twelve of a rank, all six jokers and all three wild cards
+    const much = n % 4 ? [] : all3.filter((x) => rankOfId(x) === (level + 3) % 13 || cardOf(x) >= 52 || cardOf(x) === level * 4 + 1);
+    const ids = [...much, ...deal3(162).filter((x) => !much.includes(x))].slice(0, 27);
+    for (const habits of every.filter((h) => h.arrange !== 'type')) {
+      const cols = arrange(ids, [], level, habits, engine);
+      expect(all(cols)).toEqual(sorted(ids));
+      const line = cols.flatMap((c) => c.ids.map(cardOf));
+      if (habits.levels === 'strength') for (const c of new Set(line)) expect(line.lastIndexOf(c) - line.indexOf(c)).toBe(line.filter((x) => x === c).length - 1);
+      for (const laid of [layColumns(cols, { room: 400, most: 60, strip: 20, gap: 1 }), layRows(cols, { room: 400, most: 40, least: 20, gap: () => 2 })]) {
+        expect(sorted(laid.parts.flatMap((p) => p.cards.map((c) => c.id)))).toEqual(sorted(ids));
+        expect(laid.tall).toBeLessThanOrEqual(TALL);
+        for (const c of laid.parts.flatMap((p) => p.cards)) expect(Math.abs(c.x)).toBeLessThanOrEqual(201);
+      }
+    }
+    // a card is played and the third of its kind comes
+    const cols = arrange(ids, [], level, USUAL, engine);
+    const hand = ids.map(cardOf);
+    const out = hand.splice(below(hand.length), 1)[0];
+    const now = follow({ ids, own: [], fixed: cols }, [...hand, out], new Set(), cols, strongAt(level), () => false);
+    expect([now.fresh, now.gone]).toEqual([[], []]);
+    const less = follow({ ids, own: [], fixed: cols }, hand, new Set(), cols, strongAt(level), () => false);
+    const again = follow({ ids: less.ids, own: [], fixed: less.fixed }, [...hand, out], new Set(), less.fixed, strongAt(level), () => false);
+    expect(again.ids.map(cardOf).sort((a, b) => a - b)).toEqual([...hand, out].sort((a, b) => a - b));
+    expect(new Set(again.ids).size).toBe(ids.length);
+  }
+});
+
+test('the largest bombs stand side by side in stacks that are no higher than others', () => {
+  const twelve = all3.filter((x) => rankOfId(x) === 5), jokers = all3.filter((x) => cardOf(x) >= 52), wilds = all3.filter((x) => cardOf(x) === 1);
+  const whole = (ids: Id[]): Column => ({ ids, own: false, whole: true });
+  for (const [ids, stacks] of [[twelve, 3], [[...twelve, ...wilds], 3], [jokers, 2]] as [Id[], number][]) {
+    const laid = layColumns([whole(ids)], { room: 400, most: 60, strip: 20, gap: 1 });
+    expect(laid.parts).toHaveLength(stacks);
+    expect(laid.tall).toBe(ids.length / stacks);
+  }
+  // the three big jokers stand apart from the small ones
+  const laid = layColumns([whole([...jokers].sort((a, b) => cardOf(b) - cardOf(a)))], { room: 400, most: 60, strip: 20, gap: 1 });
+  for (const p of laid.parts) expect(new Set(p.cards.map((c) => cardOf(c.id))).size).toBe(1);
+});
+
+test('a hint takes nothing apart where something whole will do, and a bomb comes last', () => {
+  // level 2: a 5, three 6, a 9, four K
+  const hand = [12, 16, 18, 19, 28, 44, 45, 46, 47];
+  const single = engine.read([8], 0, null)[0];
+  const all = hints(hand, 0, single, engine);
+  expect(all.slice(0, 2).map((m) => m.cards)).toEqual([[12], [28]]);
+  expect(all[2].cards.map((c) => c >> 2)).toEqual([4]);
+  expect(all.at(-1)!.kind).toBe(Kind.Bomb);
+  expect(all).toHaveLength(engine.answers(hand, 0, single).length);
+  expect(hints(hand, 0, null, engine).at(-1)!.kind).toBe(Kind.Bomb);
 });
