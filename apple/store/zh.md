@@ -75,6 +75,9 @@ App Store 里的名称不能重复，光写“掼蛋”多半已经有人用了�
 
 ## 隐私
 
-- 是否收集数据：**否，不收集本应用的数据**（Data Not Collected）。开发者不接收玩家的牌局和设置。提交前复核网上邀请使用的第三方服务和隐私说明。
+见[问卷逐项说明和安装包检查](privacy.md)。[中文隐私选项](https://boyugou.github.io/guandan/privacy/#choices)和[英文隐私选项](https://boyugou.github.io/guandan/en/privacy/#choices)分别指向对应语言的操作说明。
+
+- 不能预填“不收集数据”。按 [Apple 的隐私问卷](https://developer.apple.com/app-store/app-privacy-details/) 逐项核对多人牌局、私聊、昵称、玩家标识、联机服务的网络记录和客服反馈。送审前对照 [联机服务清单](../../services/README.md) 和实际安装包核实用途、关联性和保留期限。
+- 首页进入“设置 → 隐私政策 → 清除本机数据”，可以清空本机存档及房间标识。请仅使用测试数据验证清除流程。
 - 跟踪：没有。
 - 出口合规：网上的房间用的是系统浏览器自带的标准加密（AES-GCM、ECDH），交之前按苹果的问卷核一遍；`ITSAppUsesNonExemptEncryption` 已经写成 `false`。

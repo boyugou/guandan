@@ -20,6 +20,8 @@ export interface Seating {
   /** At the end of a match: the winners before, the others behind. */
   front: readonly (readonly [number, number, number])[];
   back: readonly (readonly [number, number, number])[];
+  /** How far those may lean forwards who have their cards right before them. */
+  lean: number;
   /** Where beaten cards go. */
   pile: readonly [number, number];
 }
@@ -28,14 +30,15 @@ const FOUR: Seating = {
   n: 4,
   seats: [[0, 60], [25, -8], [0, -22], [-25, -8]],
   spots: [[0, 2.4, 0], [13.6, -6.4, -0.08], [0, -11.9, 0.02], [-13.6, -6.4, 0.08]],
-  feet: [[0, 60], [18, -14], [0, -16.6], [-18, -14]],
+  feet: [[0, 60], [18, -14], [0, -16.3], [-18, -14]],
   shown: [[-8.5, -11], [0, -9.6], [4.5, -12.5], [0, -9.6]],
   broad: 12.6,
-  moved: [[0, -10.5, -19, 0.2], [2, 1.5, -21]],
+  moved: [[0, -10.5, -19, 0.2], [2, 1.5, -22]],
   watch: [-12.5, 8.5, 2.2],
   front: [[-6.5, 2, 0.12], [6.5, 2, -0.12]],
   back: [[-19, -11, 0.5], [19, -11, -0.5]],
-  pile: [12.5, -18.5],
+  lean: 0.22,
+  pile: [11.3, -15.4],
 };
 
 /** Three along the far side and one at each end: the one opposite is of the other side, the partners sit beside it. */
@@ -43,14 +46,15 @@ const SIX: Seating = {
   n: 6,
   seats: [[0, 60], [26, -5], [13.5, -21], [0, -23], [-13.5, -21], [-26, -5]],
   spots: [[0, 2.4, 0], [16.5, -3.8, -0.08], [13, -10.9, -0.05], [0, -11.6, 0.02], [-13, -10.9, 0.05], [-16.5, -3.8, 0.08]],
-  feet: [[0, 60], [20, -11.5], [12.9, -16.4], [0, -17.9], [-12.9, -16.4], [-20, -11.5]],
+  feet: [[0, 60], [20, -11.5], [12.9, -15.8], [0, -17.6], [-12.9, -15.8], [-20, -11.5]],
   shown: [[0, -4], [0, -4.4], [0, -12.8], [0, -13.2], [0, -12.8], [0, -4.4]],
   broad: 7.4,
   moved: [[0, -6.6, -22, 0.16], [2, 19.4, -18], [3, 6.6, -22], [4, -19.4, -18]],
   watch: [0, 9, Math.PI],
   front: [[-12, 1.2, 0.2], [0, 3, 0], [12, 1.2, -0.2]],
   back: [[-24, -11, 0.5], [-6.2, -15, 0.15], [24, -11, -0.5]],
-  pile: [24.5, -18],
+  lean: 0.16,
+  pile: [21.4, -19.4],
 };
 
 export const seating = (n: number): Seating => (n === 6 ? SIX : FOUR);

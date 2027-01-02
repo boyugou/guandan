@@ -5,21 +5,11 @@ import type { ComponentChildren } from 'preact';
 import { ONLY_FOUR, Phase, RULES, type Look, type Rules, type Start } from '../engine/engine';
 import { t } from '../lang';
 import type { Lookup, Settings } from '../table/protocol';
-import { atEnd, chosen, SETTINGS, wanted } from '../table/settings';
+import { atEnd, mayUndo, planned, type Plan, same, SETS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
 import { mayCount, mayHint, mayRecall, RANKS } from './words';
 import './rules.css';
 
-/** Sets of rules that belong together. Whether people may type is left as it is. */
-type Plan = 'usual' | 'contest' | 'short';
-const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
-  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
-  // as at tournaments: docs/rules.md, sections 7 and 9 to 12
-  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false, hint: false },
-  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
-};
-const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
-  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
 const ABOUT = () => ({ usual: t('打到过 A，有记牌器，能回看'), contest: t('8 副，限时，没有记牌器，不能回看，不能用提示'), short: t('4 副分胜负，有记牌器，能回看') });
@@ -34,7 +24,7 @@ export function RulesForm({ settings, onChange, look: now, us = 0, robots }: { s
   const look = (x: Partial<Lookup & { rules: Rules }>) => onChange?.(now ? { ...settings, next: { ...may, ...x } } : { ...settings, ...x });
   const set = (r: Partial<Rules>) => look({ rules: { ...rules, ...r } });
   /** A rule that is another one from the next round on. */
-  const soon = (k: keyof Rules) => (now && rules[k] !== chosen(settings)[k] ? t('下一副生效') : undefined);
+  const soon = (k: keyof Rules) => (now && rules[k] !== planned(settings)[k] ? t('下一副生效') : undefined);
   // what has been played cannot be made shorter, and the last round stays the last
   const lengths = host && (!now || now.phase === Phase.MatchOver || (settings.early === undefined && !atEnd(settings, now)));
   const played = now && now.phase !== Phase.MatchOver ? now.round : 0;
@@ -75,13 +65,13 @@ export function RulesForm({ settings, onChange, look: now, us = 0, robots }: { s
   );
   return (
     <>
-      {free && <Group><Choice<string> label={t('规则方案')} value={plan ?? ''} options={(Object.keys(SETS) as Plan[]).map((k): [string, string] => [k, names[k]])} onChange={(k) => onChange({ ...settings, ...SETS[k as Plan], rules: { ...SETS[k as Plan].rules, people: rules.people } })} note={plan ? ABOUT()[plan] : t('已自定义。选择一种方案会替换下面的规则')} /></Group>}
+      {free && <Group><Choice<string> label={t('规则方案')} value={plan ?? ''} options={(Object.keys(SETS) as Plan[]).map((k): [string, string] => [k, names[k]])} onChange={(k) => onChange({ ...settings, ...SETS[k as Plan], undo: mayUndo(SETS[k as Plan]), rules: { ...SETS[k as Plan].rules, people: rules.people } })} note={plan ? ABOUT()[plan] : t('已自定义。选择一种方案会替换下面的规则')} /></Group>}
       <Group title={t('记牌器、回看和提示')} facts={!host}>
         {one(host, t('记牌器'), may.counter, [[true, t('允许')], [false, t('不允许')]], (counter) => look({ counter }), settings.next && settings.next.counter !== settings.counter ? t('下一副生效') : t('显示外面每种牌还剩几张'))}
         {one(host, t('回看出牌'), may.recall, [['all', t('所有轮')], ['last', t('只看上一轮')], ['none', t('不能回看')]], (recall) => look({ recall }), settings.next && settings.next.recall !== settings.recall ? t('下一副生效') : t('这一副里出过的牌'))}
         {one(host, t('提示'), may.hint, [[true, t('允许')], [false, t('不允许')]], (hint) => look({ hint }), settings.next && settings.next.hint !== settings.hint ? t('下一副生效') : t('点“提示”，显示推荐的出法'))}
       </Group>
-      <Group title={t('对局')} facts={!host}>{clock}{match}{(free || start) && from}</Group>
+      <Group title={t('对局')} facts={!host}>{clock}{yes(host, t('允许收回刚出的牌'), mayUndo(settings), (undo) => onChange?.({ ...settings, undo }), t('10 秒内，对手都同意才能收回，每人每副一次'))}{match}{(free || start) && from}</Group>
       <Group title={t('聊天')} facts={!host}>{yes(host, t('打字聊天'), settings.chat, (chat) => onChange?.({ ...settings, chat }))}</Group>
       {robots && <Group title={t('机器人')}>{robots}</Group>}
       {host ? (
@@ -95,8 +85,8 @@ export function RulesForm({ settings, onChange, look: now, us = 0, robots }: { s
 }
 
 /** What changes a whole match, where it is not as usual: nobody should find it out while playing. */
-export const unusual = ({ rules, recall, counter, hint, start }: Settings): string =>
-  [start && t('从指定级数打起'), rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall), !hint && mayHint(false)].filter(Boolean).join(' · ');
+export const unusual = ({ rules, recall, counter, hint, undo, start }: Settings): string =>
+  [start && t('从指定级数打起'), rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall), !hint && mayHint(false), mayUndo({ recall, undo }) !== (recall !== 'none') && (undo ? t('可以收回刚出的牌') : t('不能收回刚出的牌'))].filter(Boolean).join(' · ');
 
 const inWords: { [K in keyof Rules]?: (r: Rules) => string } = {
   rounds: (r) => (r.rounds ? t('打 {n} 副', { n: r.rounds }) : t('打到过 A')),

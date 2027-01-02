@@ -2,13 +2,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseAst } from 'vite';
-import { each, find, lang, LANGS, t, wanted, type Lang, type Word } from '../src/lang';
+import { each, find, lang, LANGS, learn, t, wanted, type Lang, type Word } from '../src/lang';
 
 const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
 
 /** Words of the discs, by which they are known in the program, and a stand-in for a picture that is always there. */
-const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续再]+$/.test(text) && /^(scene\/|ui\/(live|practice))/.test(file) || file === 'scene/faces.ts';
+const names = (file: string, text: string) => /^[出过帮理组拆聊摆开续再重]+$/.test(text) && /^(scene\/|ui\/(live|practice))/.test(file) || file === 'scene/faces.ts';
 
 /** The texts in t(...) and zh(...), and the Chinese outside of them. */
 const keys = new Map<string, string>();
@@ -46,6 +46,7 @@ for (const file of readdirSync(src, { recursive: true }).map(String).filter((f) 
 }
 
 const others = (Object.keys(LANGS) as Lang[]).filter((l) => l !== 'zh');
+await Promise.all(others.map(learn));
 const forms = (w: Word) => (typeof w === 'string' ? [w] : Object.values(w));
 const holes = (s: string) => [...new Set(s.match(/\{\w+\}/g))].sort().join();
 
@@ -86,4 +87,10 @@ test('a language is found by its own name, by the one in the language that is on
   expect(find('越南', 'zh', some)).toEqual(['vi']);
   expect(find(' ', 'en', some)).toEqual(some);
   expect(find('klingon', 'en', some)).toEqual([]);
+});
+
+test('a translator of the browser leaves the page alone', () => {
+  const page = readFileSync(new URL('../index.html', src), 'utf8');
+  expect(page).toMatch(/<html [^>]*translate="no"/);
+  expect(page).toContain('<meta name="google" content="notranslate" />');
 });

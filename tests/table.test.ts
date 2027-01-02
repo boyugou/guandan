@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
-import { parseAsk } from '../src/table/parse';
-import type { Recall, Settings } from '../src/table/protocol';
+import { parseAsk, parseTell } from '../src/table/parse';
+import { GUEST, type Recall, type Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
-import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
+import { chosen, played, recalled, SETS, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
 import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
@@ -79,6 +79,24 @@ test('no scene ever holds what its seat may not know', async () => {
   await until(() => looked > 400, 30_000);
   expect(apart).toBeGreaterThan(100);
 }, 40_000);
+
+test('lots are drawn for the teams: each partner comes as often as the others, and not during a round', () => {
+  open();
+  const all = ['甲', '乙', '丙', '丁'].map((name, i) => new Guest(table, name, !i));
+  const partner = { 乙: 0, 丙: 0, 丁: 0 } as Record<string, number>;
+  for (let i = 0; i < 1200; i++) {
+    table.mix();
+    const { seats, me } = all[0].scene;
+    expect(new Set(all.map((g) => g.scene.me)).size).toBe(4);
+    partner[seats[(me! + 2) % 4].name]++;
+  }
+  // 400 each, and 16 is one standard deviation
+  for (const n of Object.values(partner)) expect(Math.abs(n - 400)).toBeLessThan(90);
+  table.begin();
+  const was = all.map((g) => g.scene.me);
+  for (let i = 0; i < 5; i++) table.mix();
+  expect(all.map((g) => g.scene.me)).toEqual(was);
+});
 
 test('seats can be changed before the match and between two rounds only', async () => {
   open();
@@ -283,7 +301,7 @@ test('another page of the same person, or the host who sends them away: each is 
   more({ do: 'hello', v: 1, key, name: '乙', face: 1 });
   expect(b.no).toEqual(['closed']);
   table.dismiss(2);
-  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host' });
+  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host', refused: true });
 });
 
 test('whoever left on purpose finds the same seat after the host has loaded the page anew, and nobody sees two hands', () => {
@@ -649,6 +667,18 @@ test('where hints are not allowed the table gives none, and answers all the same
   expect([settle({}).hint, settle({ hint: false }).hint]).toEqual([true, false]);
 });
 
+test('tournament rules kept before hints could be forbidden are the tournament rules of today', () => {
+  const { hint: _, ...old } = { ...SETS.contest, chat: false };
+  expect(chosen(old)).toEqual({ ...SETS.contest, chat: false });
+  expect(chosen({ ...old, rules: { ...old.rules, people: 6 } })).toMatchObject({ hint: false, rules: { people: 6 } });
+  // other rules keep their hints, and so do those of today in which the host allows them
+  expect(chosen({ ...old, clock: 60 }).hint).toBe(true);
+  expect(chosen({ ...old, hint: true }).hint).toBe(true);
+  expect(chosen(null).hint).toBe(true);
+  // a match that was put away goes on as it was played
+  expect(settle(old).hint).toBe(true);
+});
+
 test('the next round is played by what was chosen during the last one', async () => {
   open(SETTINGS);
   const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
@@ -660,6 +690,80 @@ test('the next round is played by what was chosen during the last one', async ()
   const looks = b.heard.flatMap((t) => (t.at === 'scene' && t.scene.look && !t.scene.look.result ? [t.scene] : []));
   for (const s of looks) expect([s.look!.round, 'out' in s.look!, s.settings.recall]).toEqual(s.look!.round === 1 ? [1, true, 'all'] : [2, false, 'none']);
 }, 40_000);
+
+test('filter on the sender, at the table and on receipt from an older host, including names', () => {
+  for (const text of ['去 死 吧', '操\u200b你妈', 'kill your.self', 'ＦＵＣＫ you', 'hTtps://example.invalid']) {
+    expect(cleanWords(text)).toBe('');
+    expect(cleanName(text)).toBe('');
+    expect(parseTell(JSON.stringify({ at: 'write', seat: 1, text }))).toBeNull();
+  }
+  for (const words of ['大小王炸弹', 'This bomb wins the trick!', '好牌，别急', 'a class act', 'Scunthorpe']) {
+    expect(cleanWords(words)).toBe(words);
+  }
+  open();
+  const host = new Guest(table, '甲', true);
+  const other = new Guest(table, '去死吧', false, 'other'.padEnd(16, 'x'));
+  expect(host.scene.seats[2].name).toBe(GUEST);
+  const scene = structuredClone(host.scene);
+  scene.seats[2].name = '去死吧';
+  const old = parseTell(JSON.stringify({ at: 'scene', scene }));
+  expect(old?.at === 'scene' && old.scene.seats[2].name).toBe(GUEST);
+  new Guest(table, '乙');
+  new Guest(table, '丙');
+  let waiting: string[] = [];
+  table.onqueue = (names) => { waiting = names; };
+  new Guest(table, 'ＦＵＣＫ you', false, 'queue'.padEnd(16, 'x'));
+  expect(waiting).toEqual([GUEST]);
+  table.begin();
+  other.say({ do: 'write', text: '去 死 吧' });
+  other.say({ do: 'write', text: '好牌' });
+  expect(host.heard.filter((m) => m.at === 'write')).toEqual([{ at: 'write', seat: 2, text: '好牌' }]);
+  const saved = table.saved();
+  saved.chairs[2].person!.name = '去死吧';
+  const restored = Table.restore(saved, engine, quick, FAST)!;
+  try { expect(restored.saved().chairs[2].person!.name).toBe(GUEST); }
+  finally { restored.close(); }
+});
+
+test('who is removed stays out of the queue too, whatever they are called, and others with the same name come in', () => {
+  open();
+  const host = new Guest(table, '甲', true);
+  const guest = new Guest(table, '乙');
+  table.dismiss(guest.scene.me!);
+  const other = new Guest(table, '乙', false, 'another'.padEnd(16, 'x'));
+  expect(other.scene.seats[2].name).toBe('乙');
+  new Guest(table, '丙');
+  new Guest(table, '丁');
+  const again = new Guest(table, '改名字', false, guest.key);
+  // both times it is said, also to a page of the version before, that they are not let in
+  expect([guest, again].map((g) => g.heard.at(-1))).toEqual(Array(2).fill({ at: 'no', why: 'closed', by: 'host', refused: true }));
+  expect(again.heard.some((t) => t.at === 'scene')).toBe(false);
+  table.dismiss(2);
+  expect(host.scene.seats[2].kind).not.toBe('person');
+  table.readmit(guest.key);
+  expect(new Guest(table, '乙').scene.me).toBe(2);
+});
+
+test('a host sends a room alias that stays through reloads and changes on the next invitation', () => {
+  open();
+  const host = new Guest(table, '甲', true);
+  table.invite(false);
+  const b = new Guest(table, '乙');
+  const alias = b.scene.seats[0];
+  expect(alias.kind === 'person' && alias.id).toMatch(/^h-/);
+  expect(JSON.stringify(b.scene)).not.toContain(badge(host.key));
+  const restored = Table.restore(table.saved(), engine, quick, FAST)!;
+  try {
+    restored.invite(true);
+    new Guest(restored, '甲', true);
+    const other = new Guest(restored, '乙');
+    expect(other.scene.seats[0]).toEqual(alias);
+    restored.closeDoor();
+    restored.invite(false);
+    const again = new Guest(restored, '乙');
+    expect(again.scene.seats[0]).not.toEqual(alias);
+  } finally { restored.close(); }
+});
 
 test('people are told apart without giving their keys away', () => {
   open();
@@ -845,4 +949,70 @@ test('a robot that fails after its match was ended asks nothing of the closed ga
   await new Promise((r) => setTimeout(r, 20));
   process.off('unhandledRejection', error);
   expect(errors).toEqual([]);
+});
+
+/** A match whose first to play holds what `is` asks for, out of thousands of deals. */
+function deal(is: (hand: number[]) => boolean, from = 0) {
+  for (let seed = from; seed < from + 20_000; seed++) {
+    const game = engine.open(RULES, [seed, 7]);
+    const { current } = game.look(0);
+    if (is(game.look(current).hand)) return { game, seat: current, seed };
+    game.close();
+  }
+  throw new Error('no such deal');
+}
+const jokers = (hand: number[]) => hand.filter((c) => c >= 52).length;
+/** As it comes over a line. */
+const plain = (o: object) => parseAsk(JSON.stringify(o))!;
+
+test('a card held once or twice is never played four times', () => {
+  open();
+  const guests = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  table.begin();
+  let tried = 0;
+  for (let n = 0, from = 0; n < 300; n++) {
+    const { game, seat, seed } = deal((hand) => jokers(hand) < 4, from);
+    from = seed + 1;
+    table.game!.close();
+    table.game = game;
+    const g = guests.find((x) => x.scene.me === seat)!;
+    const { turn } = g.scene;
+    const before = game.save();
+    const { hand } = game.look(seat);
+    for (const c of new Set(hand)) for (const key of new Set([3, c >> 2])) {
+      const heard = g.heard.length;
+      g.say(plain({ do: 'play', turn, move: { kind: Kind.Bomb, key, cards: [c, c, c, c] } }));
+      expect(g.heard.slice(heard)).toEqual([{ at: 'no', why: 'move' }]);
+      tried++;
+    }
+    const heard = g.heard.length;
+    g.say(plain({ do: 'play', turn, move: { kind: Kind.JokerBomb, key: 0, cards: [52, 52, 53, 53] } }));
+    g.say(plain({ do: 'play', turn, move: { kind: Kind.Tribute, key: 0, cards: [hand[0]] } }));
+    expect(g.heard.slice(heard)).toEqual([{ at: 'no', why: 'move' }, { at: 'no', why: 'move' }]);
+    expect(game.save()).toEqual(before);
+  }
+  expect(tried).toBeGreaterThan(5000);
+});
+
+test('who holds all four jokers may play them, and what they say for that turn afterwards is too late', () => {
+  open();
+  const guests = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  table.begin();
+  const { game, seat } = deal((hand) => jokers(hand) === 4);
+  table.game!.close();
+  table.game = game;
+  const g = guests.find((x) => x.scene.me === seat)!;
+  const { turn } = g.scene;
+  const { hand } = game.look(seat);
+  const say = (kind: Kind, key: number, cards: number[]) => g.say(plain({ do: 'play', turn, move: { kind, key, cards } }));
+  say(Kind.JokerBomb, 0, [52, 52, 53, 53]);
+  // the jokers were accepted, and nothing but the jokers has left the hand
+  expect(g.no).toEqual([]);
+  expect(g.scene.turn).toBe(turn + 1);
+  expect(g.scene.look!.hand).toEqual(hand.filter((c) => c < 52));
+  // the three answers on which tests/browser/room.mjs stumbled once: refused, but for the turn and not for the move
+  say(Kind.Bomb, 3, [hand[0], hand[0], hand[0], hand[0]]);
+  say(Kind.Tribute, 0, [hand[0]]);
+  expect(g.no).toEqual(['turn', 'turn']);
+  expect(g.scene.look!.hand).toHaveLength(23);
 });

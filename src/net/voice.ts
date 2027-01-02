@@ -3,7 +3,7 @@
 // direct connection there is no voice: the brokers carry the game, and nothing so heavy.
 
 import { computed, effect, signal, untracked } from '@preact/signals';
-import { tabMutes } from '../mutes';
+import { blocked as blocks, kept } from '../mutes';
 import { parseVoice } from '../table/parse';
 import type { Direct } from './direct';
 import type { Door } from './link';
@@ -43,7 +43,7 @@ const WAIT = 30_000;
 const STILL = 6000;
 /** ms until somebody is told that a voice has broken off: most of the time it is back by then. */
 const CUT = 2500;
-const shunned = tabMutes('guandan.muted');
+const shunned = kept('guandan.muted');
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -57,10 +57,21 @@ export class Voice {
   readonly open = signal<ReadonlySet<number>>(new Set());
   /** Who is speaking right now; -1 is oneself. */
   readonly speaking = signal<ReadonlySet<number>>(new Set());
+  /** A shared microphone can carry any of the voices at that location. */
+  readonly blockedSeats = computed(() => {
+    const seats = [0, 1, 2, 3, 4, 5];
+    const ids = blocks.value;
+    const blocked = new Set(seats.filter((i) => ids.has(this.name(i))));
+    if (this.sits && blocked.size) {
+      const places = new Set([...blocked].map((i) => this.sits!(i).place).filter((x) => x !== undefined && x >= 0));
+      for (const i of seats) if (places.has(this.sits(i).place)) blocked.add(i);
+    }
+    return blocked;
+  });
   /** Seats change. If a voice arrives before the seats, wait for the badge before playing it. */
   readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3, 4, 5].filter((s) => {
     const id = this.name(s);
-    return !id || shunned.value.has(id);
+    return !id || this.blockedSeats.value.has(s) || shunned.value.has(id);
   })));
   private readonly ears = new Map<number, Ear>();
 
@@ -79,7 +90,7 @@ export class Voice {
   private readonly watch = setInterval(() => this.listen(), 120);
   private readonly stop: () => void;
 
-  constructor(private readonly name: (seat: number) => string, make: (v: Voice) => Side) {
+  constructor(private readonly name: (seat: number) => string, make: (v: Voice) => Side, private readonly sits?: Sits) {
     this.side = make(this);
     const mutes = effect(() => {
       const muted = this.muted.value;
@@ -229,7 +240,7 @@ export class Voice {
   }
   mute(seat: number) {
     const id = this.name(seat);
-    if (!id) return;
+    if (!id || this.blockedSeats.value.has(seat)) return;
     const now = new Set(shunned.value);
     if (!now.delete(id)) now.add(id);
     shunned.value = now;
@@ -320,6 +331,11 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
   let mine: MediaStreamTrack | null = null;
   const on = new Set<number>();
   const told = new Map<number, string>();
+  const hushed = (no: number) => {
+    const d = web.direct(no);
+    d?.voices.forEach((_, i) => put(d, i, null));
+    told.delete(no);
+  };
   const arrange = () => {
     const seats = [...door.seats()].sort(([a], [b]) => a - b);
     for (const no of on) if (!seats.some(([n]) => n === no)) on.delete(no);
@@ -331,6 +347,8 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
       const l = line(no);
       if (l && hears(own(), seat)) lines.set(seat, l);
     }
+    // who has no seat any more, and may still hold the line, hears nobody
+    for (const no of web.numbers()) if (!at.has(no)) hushed(no);
     for (const [no, me] of seats) {
       const d = web.direct(no);
       if (!d?.voices.length) {
@@ -377,10 +395,10 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
       web.onvoice = web.ondirect = door.onseats = () => {};
     },
   };
-});
+}, sits);
 
 /** In somebody else's room: one line to the table, on which all voices come. */
-export const asGuest = (way: WebWay, name: (seat: number) => string, take: () => void) => new Voice(name, (v) => {
+export const asGuest = (way: WebWay, name: (seat: number) => string, take: () => void, sits?: Sits) => new Voice(name, (v) => {
   let mine: MediaStreamTrack | null = null;
   let who: [number, boolean][] = [];
   const arrange = () => {
@@ -416,4 +434,4 @@ export const asGuest = (way: WebWay, name: (seat: number) => string, take: () =>
       way.onvoice = way.ondirect = () => {};
     },
   };
-});
+}, sits);

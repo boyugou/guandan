@@ -16,7 +16,7 @@ const inline = (s) =>
     .replace(/〔(\d)〕/g, '<a class="from" href="#from-$1" aria-label="〔$1〕">$1</a>');
 
 /** @returns {{ html: string, heads: { id: string, text: string }[] }} */
-export function markdown(source) {
+export function markdown(source, ids = []) {
   const heads = [];
   const out = [];
   /** Open lists, the innermost last. */
@@ -30,7 +30,7 @@ export function markdown(source) {
     let m;
     if ((m = /^(#+) (.*)/.exec(line))) {
       close();
-      const id = `s${heads.length}`;
+      const id = ids[heads.length] ?? `s${heads.length}`;
       if (m[1].length === 2) heads.push({ id, text: m[2] });
       out.push(m[1].length === 2 ? `<h2 id="${id}">${inline(m[2])}</h2>` : `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
     } else if ((m = /^( *)(\d+\.|-) (.*)/.exec(line))) {

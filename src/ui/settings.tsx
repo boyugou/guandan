@@ -11,24 +11,31 @@ import { play } from '../audio';
 import { PictureChoices } from './picture';
 import { NameField } from './home';
 import { Ending } from './ending';
+import { connected, Lines } from './lines';
+import { Removed } from './removed';
+import { Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
+import { canMove, Seats } from './seats';
+import { Shared } from './share';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { ORDER, Reset } from './reset';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
+import { Safety } from './safety';
+import { Privacy } from './privacy';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { endsAfter, mayGoOn } from '../table/settings';
 import { LEVELS, team } from './words';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
+import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, queue, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
 import './settings.css';
 
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
-const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面') }));
+const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面'), net: t('联机') }));
 type Part = keyof typeof PARTS;
 function Parts() {
   const bar = useRef<HTMLElement>(null);
@@ -37,7 +44,7 @@ function Parts() {
   const going = useRef(0);
   const body = () => bar.current!.closest<HTMLElement>('.body')!;
   const of = (id: string) => body().querySelector<HTMLElement>(`[data-part="${id}"]`);
-  const all = Object.keys(PARTS) as Part[];
+  const all = (Object.keys(PARTS) as Part[]).filter((id) => id !== 'net' || canOpenWeb());
   useEffect(() => {
     const box = body();
     // the one that was asked for, as long as it can be seen; otherwise the first under the line
@@ -67,12 +74,16 @@ function Parts() {
 /** What is one's own. In a match the sound comes first: one wants it at once then, and a name hardly ever. */
 function Own({ playing }: { playing: boolean }) {
   const p = prefs.value;
+  /** How the room that one is in was entered. */
+  const now = (session.value?.way ?? session.value?.door?.web.value)?.allowDirect;
   const me = (
-    <Group class="own-line" title={playing ? t('名字和语言') : undefined}>
+    <Group class="own-line" title={playing ? t('昵称和语言') : undefined}>
       <NameField still={playing} />
       {/* readable also for whoever does not know the language that is on */}
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
       {!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}
+      {!playing && <Players />}
+      {!playing && <Online />}
     </Group>
   );
   return (
@@ -104,11 +115,40 @@ function Own({ playing }: { playing: boolean }) {
           <Reset part={t('手牌')} of={['big', 'four', 'jokers', ...ORDER, 'shape', 'gap', 'stay', 'begin']} />
         </Group>
         <PictureChoices />
+        {/* the answer to the question that comes before one goes online: kept apart from what can be set back */}
+        {canOpenWeb() && <Group part="net" title={t('网上联机')}>
+          <Choice label={t('连接方式')} value={online.value ?? 'ask'} options={[['direct', t('直接连接')], ['relay', t('只用中转')], ['ask', t('先询问')]]} onChange={(way) => goOnlineBy(way === 'ask' ? null : way)}
+            note={[{ direct: t('可以语音，同桌可能看到你的 IP 地址'), relay: t('不能语音，可能慢一些'), ask: '' }[online.value ?? 'ask'], now !== undefined && online.value && now !== (online.value === 'direct') && t('下次进入房间时生效')].filter(Boolean).join(' · ')} />
+        </Group>}
       </div>
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
+      <Group title={t('关于')}>
+        <Privacy controls={!session.value} />
+        <Licenses />
+      </Group>
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
-      <Licenses />
+    </>
+  );
+}
+
+/** Somebody else is there, or was sent away. */
+const others = () => {
+  const s = session.value;
+  const scene = s?.link.scene.value;
+  return !!scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || !!s!.table?.removed().length);
+};
+/** Whom one does not want to hear. */
+function Players() {
+  return others() ? <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go> : null;
+}
+/** Wanted less often. */
+function Online() {
+  if (!others()) return null;
+  return (
+    <>
+      {REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}
+      {connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接状态')}</Go>}
     </>
   );
 }
@@ -121,17 +161,21 @@ function Match({ close }: { close: () => void }) {
   return (
     <>
       <Group class="menu">
+        {canMove(scene) && <Go onClick={() => (sheet.value = 'seats')}>{t('换座位')}</Go>}
+        {s.table && look.phase === Phase.MatchOver && queue.value.length > 0 && s.table.losers > 0 && <Go onClick={() => (s.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
-        {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
-        <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
+        <Players />
+        <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
       <Group class="menu">
+        {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
+        <Online />
+        <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
         {s.table && endsAfter(scene.settings, look) !== null && <Go still onClick={() => (s.table!.finish(true), close())}>{look.phase === Phase.RoundOver ? t('再打一副就结束') : t('打完这一副就结束')}</Go>}
         {s.table && mayGoOn(scene.settings, look) && <Go still onClick={() => (s.table!.finish(false), close())}>{t('不提前结束，继续打')}</Go>}
         {s.table && <Go onClick={() => (look.phase === Phase.MatchOver ? (giveUp(s.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{look.phase === Phase.MatchOver ? (s.door ? t('返回好友对战') : t('返回人机对战')) : s.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
-        <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
       {roomFailed.value && !s.door && <p class="lost-net">{failed()}</p>}
     </>
@@ -168,10 +212,21 @@ export function Settings() {
   useLayoutEffect(() => {
     for (const x of document.querySelectorAll('.settings .body')) x.scrollTop = 0;
   }, [at]);
+  if (sheet.value === 'safety' && scene) return <Safety scene={scene} onClose={close} />;
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'report' && REPORT_TO) return <Report onClose={close} />;
+  if (sheet.value === 'lines' && s) return <Lines onClose={close} />;
+  if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;
+  if (sheet.value === 'picture' && scene?.look) return <Shared scene={scene} onClose={close} />;
+  if (sheet.value === 'seats') {
+    if (playing && canMove(scene!)) return <Seats scene={scene!} onClose={close} />;
+    // the next round has begun
+    queueMicrotask(close);
+    return null;
+  }
   if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={() => settings()} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;

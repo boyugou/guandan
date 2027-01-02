@@ -16,11 +16,11 @@ const lookup = (kept: Partial<Lookup> | null | undefined): Lookup => {
   return { recall, counter: typeof kept?.counter === 'boolean' ? kept.counter : recall === 'all', hint: kept?.hint !== false };
 };
 /** The length of the match as it was chosen, also where the host has ended it early. */
-export const chosen = ({ rules, early }: Settings): Rules => (early === undefined ? rules : { ...rules, rounds: early });
+export const planned = ({ rules, early }: Settings): Rules => (early === undefined ? rules : { ...rules, rounds: early });
 /** What may be looked up, and the rules, as the host wants them now, perhaps only from the next round on. */
 export const wanted = (s: Settings): Lookup & { rules: Rules } => {
   const { recall, counter, hint, rules } = s.next ?? s;
-  return { recall, counter, hint, rules: (s.next && rules) || chosen(s) };
+  return { recall, counter, hint, rules: (s.next && rules) || planned(s) };
 };
 /** As it is from the next round on. */
 export const onward = (s: Settings): Settings => {
@@ -32,7 +32,7 @@ export const onward = (s: Settings): Settings => {
 /** As it is for the next match. */
 export const anew = (s: Settings): Settings => {
   const { early: _, ...settings } = onward(s);
-  return { ...settings, rules: chosen(onward(s)) };
+  return { ...settings, rules: planned(onward(s)) };
 };
 /** Whether the length can no longer change after this round: it is the last one, or there is an extra one. */
 export const atEnd = ({ rules: { rounds } }: Settings, { round }: Pick<Look, 'round'>) => rounds > 0 && round >= rounds;
@@ -49,6 +49,9 @@ const rulesOf = (kept: Partial<Rules> | null | undefined): Rules => ({ ...RULES,
 const isStart = (s: Partial<Start> | null | undefined): s is Start =>
   Array.isArray(s?.levels) && s.levels.length === 2 && s.levels.every((l) => Number.isInteger(l) && l >= 0 && l < 13) && (s.banker === 0 || s.banker === 1);
 
+/** Whether a misclick may be taken back. Where nobody chose: unless it is played as at tournaments, where nothing may be looked up. */
+export const mayUndo = ({ undo, recall }: Pick<Settings, 'undo' | 'recall'>) => undo ?? recall !== 'none';
+
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
@@ -56,10 +59,31 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     clock: kept?.clock ?? SETTINGS.clock,
     ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
+    ...(typeof kept?.undo === 'boolean' && { undo: kept.undo }),
     ...(kept?.next && { next: { ...lookup(kept.next), ...(kept.next.rules && { rules: rulesOf(kept.next.rules) }) } }),
     ...(LENGTHS.includes(kept?.early as number) && { early: kept!.early }),
     ...(isStart(kept?.start) && { start: kept.start }),
   };
+}
+
+/** Sets of rules that belong together. Whether people may type is left as it is. */
+export type Plan = 'usual' | 'contest' | 'short';
+export const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
+  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
+  // as at tournaments: docs/rules.md, sections 7 and 9 to 12
+  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false, hint: false },
+  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
+};
+export const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
+  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && mayUndo(a) === mayUndo(b) && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
+
+/**
+ * What was chosen for the next table. Tournament rules that were kept before hints could be forbidden are still those rules,
+ * which are without hints now. Only for a table that has not begun: a match that was put away goes on as it was played.
+ */
+export function chosen(kept: Partial<Settings> | null | undefined): Settings {
+  const now = settle(kept);
+  return kept && kept.hint === undefined && same({ ...now, hint: false }, SETS.contest) ? { ...now, hint: false } : now;
 }
 
 /** What a seat may look up. The trick on the table is always told, for its cards lie there. */
@@ -80,6 +104,12 @@ export function recalled(look: Look, { recall: may, counter }: Pick<Lookup, 'rec
     // who gave what is seen until the first card is played
     tribute: look.log.length ? [] : look.tribute,
   };
+}
+
+/** What everybody sees, made out of what seat 0 is shown. `other` is what somebody else is shown, for whom seat 0 is one of the others. */
+export function open(look: Look, other: Look): Look {
+  const { can, give, out, hand, ...rest } = look;
+  return { ...rest, hand: [], left: look.left.map((n, i) => (i === look.me ? other.left[i] : n)) };
 }
 
 /** How many plays there have been, with those that are not told any more. */

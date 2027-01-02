@@ -4,11 +4,13 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, Phase, type Card, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Move, type Seat } from '../engine/engine';
 import { lang, t } from '../lang';
 import type { Verdict } from '../practice/record';
-import { alone, back, canTakeBack, hands, latest, nextProblem, noteSolved, noteTry, onceMore, opened, playAgain, problemKey, problems, rewind, reviewNow, reviewRound, reviewTry, rounds, sceneAt, slip, solve, solved, takeBack, type Looking, type Playing, type Practice, type Solving } from '../practice/session';
+import { alone, back, canTakeBack, hands, latest, miss, nextProblem, noteSolved, noteTry, onceMore, playAgain, problemKey, problems, rewind, reviewNow, reviewRound, reviewTry, rounds, sceneAt, slip, solve, solved, takeBack, type Looking, type Playing, type Practice, type Solving } from '../practice/session';
 import type { Outcome, Round } from '../practice/record';
+import { needed } from '../practice/endgame';
+import { opened } from '../practice/opened';
 import { facts } from '../practice/why';
 import type { Scene } from '../table/protocol';
 import { blast, gone } from './fx';
@@ -19,7 +21,7 @@ import { DiscButton, live, places } from './live';
 import { Podium } from './plain';
 import { engine, session } from './state';
 import { insets, stage } from './stage';
-import { around, nameOf, placeOf, RANKS, team } from './words';
+import { around, placeOf, RANKS, strength, team } from './words';
 import './practice.css';
 
 // ---- the way in ----
@@ -55,7 +57,7 @@ export function PracticeSheet() {
       </section>
       <section>
         <h3>{t('残局')}</h3>
-        <p class="fine">{t('四家手牌全部公开，只有一种出法能达成目标。其他三家不会出错。')}</p>
+        <p class="fine">{t('四家手牌全部公开。第一手只有一种正确出法，其他三家不会出错。')}</p>
         <div class="rows tiers">
           {problems.map((list, of) => {
             const clean = list.filter((_, at) => solved.value[problemKey(of, at)] === 2).length;
@@ -103,7 +105,7 @@ export function PracticeLayer({ scene }: { scene: Scene }) {
 /** How far the hand reaches up from the lower edge, in px. */
 function useEdge() {
   const { w, h } = stage.value;
-  if (live.value && places.value) return h - places.value.top;
+  if (live.value && places.value) return h - places.value.raisedTop;
   return layFlat(columns.value, w - 24 - insets.value / 2, h).high + 2;
 }
 
@@ -130,7 +132,6 @@ function Hands({ scene, onClose }: { scene: Scene; onClose: () => void }) {
     </Sheet>
   );
 }
-export const strength = (c: Card, level: number) => (c >= 52 ? c * 4 : c >> 2 === level ? 200 - (c & 3) : (c >> 2) * 4 + 3 - (c & 3));
 
 function Choice({ name, move, level, on, onClick }: { name: string; move: Move; level: number; on: boolean; onClick: () => void }) {
   return (
@@ -210,8 +211,11 @@ function Look({ p }: { p: Looking }) {
     : !v ? (done < 0 ? t('AI 加载失败，只能查看出牌记录') : t('AI 正在分析'))
     : v.gap === 0 ? t('与 AI 建议相同')
     : !v.sure ? t('两种出法差不多')
+    : v.best.kind === Kind.Pass ? t('AI 建议不出，预计多得 {n} 级', { n: loss(v) })
     : t('AI 建议这样出，预计多得 {n} 级', { n: loss(v) });
   const edge = useEdge();
+  // what one was left with at the end lies there on the plain table
+  const low = !here && (!!live.value || !look.hand.length);
   const from = () => playAgain(review, at.peek() < end ? at.peek() : 0);
   const finished = !!review.round.outcome;
   const onward = here ? t('从这里重新打') : t('重新打');
@@ -219,7 +223,7 @@ function Look({ p }: { p: Looking }) {
 
   return (
     <div class="practice-layer">
-      <section class={`review-bar ${here ? '' : 'at-end'}`} style={{ bottom: `${here ? edge + 6 : 0}px` }} aria-label={t('复盘')}>
+      <section class={`review-bar ${low ? 'at-end' : ''}`} style={{ bottom: `${low ? 0 : edge + 6}px` }} aria-label={t('复盘')}>
         <div class="line-of">
           <IconButton name="back" label={t('上一手')} disabled={i <= 0} onClick={() => step(-1)} />
           <div class="dots" role="group" aria-label={t('你的每一手')}>
@@ -239,7 +243,7 @@ function Look({ p }: { p: Looking }) {
           {!live.value && <Button kind="main" class="from-here" disabled={!there} onClick={onwards}>{onward}</Button>}
         </div>
       </section>
-      {there && live.value && <DiscButton word="续" label={onward} class={here ? 'from-here' : ''} onClick={onwards} />}
+      {there && live.value && <DiscButton word="重" label={onward} class={here ? 'from-here' : ''} onClick={onwards} />}
       {hands.value && <Hands scene={link.scene.value!} onClose={() => (hands.value = false)} />}
       {open.value === 'again' && <From p={p} at={at.value} onClose={() => (open.value = null)} />}
     </div>
@@ -303,8 +307,6 @@ function End({ scene, won, title, children, actions, word, main, onMain }: { sce
 /** So that nobody takes it for the match. */
 export const Trying = ({ practice: p, over }: { practice: Practice; over: boolean }) => (p.kind !== 'again' || over ? null : <p class="trying">{p.round.outcome ? t('重新打，不计入战绩') : t('重新打，不计入战绩。其他三家的牌是重新发的')}</p>);
 
-const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
-
 function Again({ p, scene }: { p: Playing; scene: Scene }) {
   const over = scene.look!.phase >= Phase.RoundOver;
   const now = useSignal<Outcome | null>(null);
@@ -317,15 +319,15 @@ function Again({ p, scene }: { p: Playing; scene: Scene }) {
   const more = was ? o.gain - was.gain : 0;
   const swapped = !!then && o.seat !== then.seat;
   return (
-    <End scene={scene} won={was ? more > 0 || (!more && o.gain > 0) : o.gain > 0} title={!was ? (o.gain > 0 ? t('这样打赢了') : t('这样打没有赢')) : more > 0 ? t('结果比原来好') : more < 0 ? t('结果比原来差') : t('结果和原来一样')} word="再" main={t('再打一次')} onMain={onceMore}
+    <End scene={scene} won={was ? more > 0 || (!more && o.gain > 0) : o.gain > 0} title={!was ? (o.gain > 0 ? t('这样打赢了') : t('这样打没有赢')) : more > 0 ? t('结果比原来好') : more < 0 ? t('结果比原来差') : t('结果和原来一样')} word="重" main={t('再打一次')} onMain={onceMore}
       actions={<><Button kind="quiet" onClick={() => reviewTry(p)}>{t('复盘这一次')}</Button><Button kind="quiet" onClick={back}>{t('返回复盘')}</Button></>}>
-      <p><b>{t('这次')}</b> {placesOf(o)} <em>{signed(o.gain)}</em></p>
-      {was && <p><b>{swapped ? t('原来这手牌') : t('原来')}</b> {swapped ? t('{mine}，队友{partner}', { mine: placeOf(was.order.indexOf(was.seat), 4), partner: placeOf(was.order.indexOf(((was.seat + 2) % 4) as Seat), 4) }) : placesOf(was)} <em>{signed(was.gain)}</em></p>}
+      <p><b>{t('这次')}</b> {placesOf(o)}{t('，')}{gainOf(o)}</p>
+      {was && <p><b>{swapped ? t('原来这手牌') : t('原来')}</b> {swapped ? t('{mine}，队友{partner}', { mine: placeOf(was.order.indexOf(was.seat), 4), partner: placeOf(was.order.indexOf(((was.seat + 2) % 4) as Seat), 4) }) : placesOf(was)}{t('，')}{gainOf(was)}</p>}
     </End>
   );
 }
 
-const goalOf = (goal: number) => (goal === 3 ? t('目标：你和队友拿头游、二游') : t('目标：我们拿头游'));
+const goalOf = (goal: number) => (goal === 3 ? t('目标：你和队友拿头游、二游') : t('目标：你或队友拿头游'));
 
 /** The open hands of the others, each beside its owner. On the plain table they belong to the players themselves. */
 function Open({ scene }: { scene: Scene }) {
@@ -347,8 +349,9 @@ function Open({ scene }: { scene: Scene }) {
 function Problem({ p, scene }: { p: Solving; scene: Scene }) {
   const look = scene.look!;
   const over = look.phase >= Phase.RoundOver;
-  const won = over && (look.result!.team === (look.me & 1) ? look.result!.gain : -look.result!.gain) >= p.goal;
-  useEffect(() => void (won && noteSolved(p)), [won]);
+  const won = over && (look.result!.team === (look.me & 1) ? look.result!.gain : -look.result!.gain) >= needed(p.goal);
+  useEffect(() => void (over && (won ? noteSolved(p) : miss(p))), [over]);
+  const shown = useSignal(false);
   const wrong = useMemo(() => (over && !won ? slip(p) : null), [over]);
   // the goal is gone before the round is: nobody has to play that to its end
   const out = (by: number) => look.left[(look.me + by) % 4] === null;
@@ -364,18 +367,33 @@ function Problem({ p, scene }: { p: Solving; scene: Scene }) {
   }
   const next = nextProblem(p);
   const o: Outcome = { seat: look.me, order: look.result!.order, gain: 0, from: 0, at: 0 };
-  const again = <Button kind="quiet" onClick={() => solve(p.of, p.at)}>{t('重新开始')}</Button>;
   return (
-    <End scene={scene} won={won} title={won ? t('解题成功') : t('没有达成目标')} word={won ? '续' : '再'} main={won ? (next ? t('下一题') : t('已全部完成')) : wrong ? t('回到出错的一手') : t('重新开始')}
+    <End scene={scene} won={won} title={won ? t('解题成功') : t('没有达成目标')} word={won ? '续' : '重'} main={won ? (next ? t('下一题') : t('返回练牌')) : wrong ? t('回到出错的一手') : t('重新开始')}
       onMain={() => (won ? (next ? solve(...next) : back()) : wrong ? rewind(p, wrong.at) : solve(p.of, p.at))}
-      actions={<>{(won || wrong) && again}{!won && next && <Button kind="quiet" onClick={() => solve(...next)}>{t('换一题')}</Button>}<Button kind="quiet" onClick={back}>{t('退出')}</Button></>}>
-      {live.value && <p>{placesOf(o)}</p>}
-      {wrong && <p>{t('第 {n} 手出{move}后，已无法达成目标', { n: ownMoves(p, wrong.at), move: nameAt(p, wrong.at) })}</p>}
+      actions={<>
+        {wrong && !shown.value && <Button kind="quiet" onClick={() => (shown.value = true)}>{t('显示正确出法')}</Button>}
+        {(won || wrong) && <Button kind="quiet" onClick={() => solve(p.of, p.at)}>{t('重新开始')}</Button>}
+        {!won && next && <Button kind="quiet" onClick={() => solve(...next)}>{t('换一题')}</Button>}
+      </>}>
+      {live.value && !wrong && <p>{placesOf(o)}</p>}
+      {won && !next && <p>{t('全部残局已完成')}</p>}
+      {wrong && <Plays text={t('第 {n} 手出错：', { n: ownMoves(p, wrong.at) })} moves={[moveAt(p, wrong.at)]} level={look.level} />}
+      {wrong && shown.value && <Plays text={t('正确出法：')} moves={wrong.way} level={look.level} />}
     </End>
   );
 }
+/** How often in a row one passes from there on. */
+const passes = (moves: Move[], i: number) => {
+  const end = moves.findIndex((m, k) => k > i && m.kind !== Kind.Pass);
+  const n = (end < 0 ? moves.length : end) - i;
+  return n > 1 ? t('连续 {n} 次不出', { n }) : t('不出');
+};
+/** What was played or should have been, one after the other, as small cards. */
+const Plays = ({ text, moves, level }: { text: string; moves: Move[]; level: number }) => (
+  <p class="plays"><b>{text}</b>{moves.map((m, i) => m.kind === Kind.Pass && moves[i - 1]?.kind === Kind.Pass ? null : <span key={i}>{m.kind === Kind.Pass ? passes(moves, i) : <Cards cards={spread(m, level)} level={level} />}</span>)}</p>
+);
 const ownMoves = (p: Solving, at: number) => p.table.round!.moves.slice(0, at + 1).filter((m) => m[0] === p.table.round!.moves[at][0]).length;
-const nameAt = (p: Solving, at: number) => {
+const moveAt = (p: Solving, at: number): Move => {
   const [, kind, key, , ...cards] = p.table.round!.moves[at];
-  return nameOf({ kind, key, cards });
+  return { kind, key, cards };
 };

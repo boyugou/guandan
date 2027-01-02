@@ -3,7 +3,7 @@
 .own-words .write { flex: 1; min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(13px * var(--u)); text-align: left; color: var(--soft); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; background: #8881; }
 .own-words .lately { min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(10px * var(--u)); white-space: nowrap; font-weight: 600; }
 .lately-list { display: grid; gap: calc(6px * var(--u)); }
-.silence { display: flex; gap: calc(6px * var(--u)); } .silence button { flex: 1; min-width: 0; min-height: max(34px, calc(32px * var(--u))); padding: 0 calc(6px * var(--u)); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; color: var(--soft); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .silence b { color: var(--ink); margin-right: .5em; } .silence .off { background: var(--red); color: #fff6e4; } .silence .off b { color: inherit; }
+.silence { display: flex; flex-wrap: wrap; gap: calc(6px * var(--u)); } .silence button { flex: 1 1 calc(70px * var(--u)); min-width: 0; min-height: max(34px, calc(32px * var(--u))); padding: 0 calc(6px * var(--u)); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; color: var(--soft); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .silence b { color: var(--ink); margin-right: .5em; } .silence .off { background: var(--red); color: #fff6e4; } .silence .off b { color: inherit; }
 .lately-list ol { height: calc(150px * var(--u)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; line-height: 1.5; } .turned .lately-list ol { touch-action: pan-x; }
 .lately-list li { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: calc(8px * var(--u)); padding: calc(3px * var(--u)) calc(4px * var(--u)); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .lately-list li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lately-list .mine { color: #ffd76e; } #stage:not(.deep) .lately-list .mine { color: var(--red); } .lately-list .none { display: block; color: var(--soft); text-align: center; padding-top: 2em; }
 
@@ -29,7 +29,7 @@
 .writer input:focus-visible { outline: none; }
 
 /* Wide and low, above the buttons: on a phone one plays while it is open. */
-#stage .talk.low { width: calc(620px * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
+:root:not(:lang(zh)) .talk.low { --wide: 656px; } #stage .talk.low { width: calc(var(--wide, 620px) * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
 .talk.low .phrases { grid-template-columns: repeat(4, auto); } .talk.low .phrases button { min-height: calc(30px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
 /* On a tablet no larger than it must be: it ends above the cards of whoever sits at the right. */
 #stage .talk:not(.low) { --u: var(--talk); font-size: calc(13px * var(--u)); } #stage .live .talk:not(.low) { top: calc(54px * var(--u) + var(--top)); }

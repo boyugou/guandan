@@ -69,6 +69,8 @@ export function written(r: Book, scene: Scene, now: number, played: string): Boo
       done.add(side);
       continue;
     }
+    // nobody knows who that was, and the next one without a name is somebody else
+    if (who.kind !== 'person' || who.nameless) continue;
     // in another room the same friend has another key: it is the name by which one knows them
     const i = people.findIndex((p) => p.name === who.name);
     const old = i < 0 ? { name: who.name, with: [0, 0] as Tally, against: [0, 0] as Tally } : people.splice(i, 1)[0];

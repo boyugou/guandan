@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { t } from '../lang';
 import { qr } from '../net/qr';
 import { play } from '../audio';
+import { inChat } from './chat';
 import { Button, IconButton, Sheet } from './kit';
 import { canOpenWeb, openWeb, queue, session } from './state';
 
@@ -60,7 +61,7 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
   const app = window.guandanApp?.share;
   const share = app ? () => app(link) : navigator.share ? () => void navigator.share({ title: t('掼蛋'), text: six ? t('来打六人掼蛋，打开链接就能加入。') : t('来打掼蛋，打开链接就能加入。'), url: link }).catch(() => {}) : null;
   // whoever waits is more important than how one gets in
-  const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}正在排队', { names: queue.value.join(t('、')) })}{t('。')}{session.value!.link.scene.value?.look ? t('有人离开后会自动入座。') : t('移出一位玩家后会自动入座。')}</p>;
+  const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}正在排队', { names: queue.value.join(t('、')) })}{t('。')}{t('有空座位后自动入座。')}</p>;
   return (
     <div class={`invitation ${web ? 'far' : ''}`}>
       {link && <Code text={link} off={web && !up} />}
@@ -72,7 +73,7 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
         )}
         {web && !link ? offer || <p role="status">{title}{t('正在开房间，请稍等。')}</p> : web ? (
           <>
-            {full || <p role="status">{title}{up ? t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
+            {full || <p role="status">{title}{up && door.web.value?.barred.value ? t('当前网络可能限制了连接，部分好友可能无法加入。请改用手机流量或热点。') : up ? inChat() ? t('请点右上角“…”，选择在浏览器中打开，再开房间。') : t('把链接发给好友，或让好友扫码加入。请保持本页面打开。') : door.web.value?.barred.value ? t('当前网络可能限制了开房间。请改用手机流量或热点，之后会自动继续。') : late.value ? t('网络连接失败，正在重试。好友暂时无法加入。') : t('正在开房间，请稍等。')}</p>}
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('邀请好友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('已复制') : t('复制链接')}</Button>

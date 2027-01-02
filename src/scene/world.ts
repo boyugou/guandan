@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
-import { enliven, type Life } from './life';
+import type { Life } from './life';
 import { pack } from './pack';
 import { sized } from './sized';
 import { leaves, painted, shaded, sunFrom, white } from './light';
@@ -23,12 +23,21 @@ interface Notes {
   /** By how much the painted light was made smaller to fit into a picture. */
   bakeScale?: number;
   leaves?: number;
+  /** How sharply the sun falls through them onto the table. */
+  pools?: number;
   env?: number;
+  /** How strong the patch of light before the one whose turn it is. */
+  turn?: number;
+  /** How strong the light from behind the one who plays is. */
+  fill?: number;
+  /** Coloured light from the left and from the right, as of signs or of a fire, for what stands on the table. */
+  sides?: { left: [number, number, number]; right: [number, number, number]; intensity: number };
 }
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
-/** By how many cm, for each of the things that an egg would touch there. */
-const BEHIND: Record<string, number> = { basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
+/** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
+const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
+const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 2.5, box: 5, noodles: 4, kaki: 5.6 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -226,7 +235,9 @@ export class World {
     if (place === this.place) return;
     this.place = place;
     const n = notes[`../assets/world/${place}.json`] ?? PLAIN;
-    const [model, env, gobo] = await Promise.all([
+    // what moves there is fetched with it, and the place is not shown before all of it has come
+    const [lives, model, env, gobo] = await Promise.all([
+      import('./life'),
       has(place) ? load(`${place}.glb`, tell) : null,
       file(`${place}-env.hdr`) ? new HDRLoader().loadAsync(file(`${place}-env.hdr`)) : null,
       n.leaves !== 0 && picture('leaves') ? new THREE.TextureLoader().loadAsync(picture('leaves')) : null,
@@ -249,7 +260,8 @@ export class World {
     this.seeds = [];
     this.strewn?.dispose();
     this.strewn = null;
-    this.life = model && enliven(place, model.scene, n.bakeScale ?? 1);
+    this.moves = lives;
+    this.life = model && lives.enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -272,7 +284,7 @@ export class World {
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
       if (seed) this.strew(seed);
       this.group.add(model.scene);
-      if (this.cleared) this.clear(true);
+      this.clear(this.people);
       if (!this.lives) this.lives = true, this.live(false);
     } else this.group.add(planks());
     const sky = this.around;
@@ -286,16 +298,25 @@ export class World {
       sky?.dispose();
     } else if (!scene.environment) scene.environment = plainSky(this.renderer);
     scene.environmentIntensity = n.env ?? 1;
-    this.sky.intensity = env ? 0 : 0.5;
+    this.sky.intensity = n.sides?.intensity ?? (env ? 0 : 0.5);
+    this.sky.position.set(n.sides ? -1 : 0, n.sides ? 0.25 : 1, n.sides ? 0.1 : 0);
+    if (n.sides) this.sky.color.setRGB(...n.sides.left), this.sky.groundColor.setRGB(...n.sides.right);
+    else this.sky.color.set(0xcfe0ff), this.sky.groundColor.set(0x6b4a30);
+    this.fill.intensity = n.fill ?? 1.7;
+    this.turn = n.turn ?? 1;
+    lives.struck.value.set(0, -100, 0);
+    lives.scared.value.set(0, -100, 0);
     if (shade) {
       shade.wrapS = shade.wrapT = THREE.RepeatWrapping;
       leaves.uLeaves.value?.dispose();
       leaves.uLeaves.value = shade;
     }
     leaves.uWind.value.set(1 / 100, n.leaves ?? 0.62, 0);
+    leaves.uPools.value = n.pools ?? 0;
     const d = new THREE.Vector3(...n.sun.direction).normalize();
     sunFrom(d);
-    this.sun.position.copy(d).multiplyScalar(90);
+    this.home.copy(d).multiplyScalar(90);
+    this.sun.position.copy(this.home);
     this.sun.color.setRGB(...n.sun.color);
     this.sun.intensity = n.sun.intensity;
     this.exposure = (n.exposure ?? 1) * 1.14;
@@ -325,29 +346,63 @@ export class World {
     this.group.add(all);
     for (let i = 0; i < 16; i++) {
       const now = new THREE.Object3D();
-      const a = Math.random() * 7;
-      const r = 20.5 + Math.random() * 5;
-      const at = new THREE.Vector3(Math.cos(a) * r, 0.15, -4 + Math.sin(a) * r * 0.62);
-      if (at.z > 8) at.z = -14 - Math.random() * 6;
       now.scale.copy(seed.scale);
-      now.position.copy(at);
       now.rotation.y = Math.random() * 7;
-      this.seeds.push({ now, at, speed: new THREE.Vector3(), spin: 0 });
-      now.updateMatrix();
-      all.setMatrixAt(i, now.matrix);
+      this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), speed: new THREE.Vector3(), spin: 0 });
     }
+    this.keep(this.taken);
   }
-  /** With six at the table three sit along the far side: what stands there goes back a little. */
-  clear(on: boolean) {
-    this.cleared = on;
-    for (const [name, by] of Object.entries(BEHIND)) {
+  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
+  keep(taken: World['taken']) {
+    this.taken = taken;
+    this.stands.clear();
+    const v = new THREE.Vector3();
+    this.group.updateMatrixWorld();
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m === this.strewn || !m.visible || /^(table|wet|layer|sky)/.test(m.name || m.parent!.name)) return;
+      const at = m.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        if (v.y > 0.08 && v.y < 4 && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+      }
+    });
+    for (const [i, s] of this.seeds.entries()) {
+      if (this.free(s.at.x, s.at.z)) continue;
+      for (let n = 0; n < 400; n++) {
+        const [x, z] = [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
+        if (this.free(x, z)) { s.at.set(x, 0.15, z); break; }
+      }
+      s.speed.set(0, 0, 0);
+      s.now.position.copy(s.at);
+      s.now.rotation.x = 0;
+      s.now.updateMatrix();
+      this.strewn!.setMatrixAt(i, s.now.matrix);
+    }
+    if (this.strewn) this.strewn.instanceMatrix.needsUpdate = true;
+  }
+  private taken: readonly (readonly [x: number, z: number, far: number])[] = [];
+  /** The square centimetres on which something stands. */
+  private stands = new Set<number>();
+  /** The middle belongs to the cards that are played. */
+  private free(x: number, z: number) {
+    return !(Math.abs(x) < 22.5 && z > -16 && z < 9) && this.taken.every(([u, v, far]) => Math.hypot(x - u, z - v) > far) && ![-1, 0, 1].some((a) => [-1, 0, 1].some((b) => this.stands.has((Math.round(x) + a) * 100 + Math.round(z) + b)));
+  }
+  /** So many sit at the table, 0 for nobody: what stands where they and the cards are goes back a little. With six three sit along the far side. */
+  clear(people: number) {
+    this.people = people;
+    if (this.group.children.every((o) => o.userData.cleared === people)) return;
+    for (const o of this.group.children) o.userData.cleared = people;
+    for (const name of Object.keys(BEHIND)) {
       const o = this.group.getObjectByName(name);
       if (!o) continue;
-      o.userData.home ??= o.position.z;
-      o.position.z = o.userData.home - (on ? by : 0);
+      const home: THREE.Vector3 = (o.userData.home ??= o.position.clone());
+      const [back, right] = people > 4 ? [BEHIND[name], 0] : (people && FOUR[name]) || [0, 0];
+      o.position.set(home.x + right, home.y, home.z - back);
     }
+    this.keep(this.taken);
   }
-  private cleared = false;
+  private people = 0;
   /** Shadows of what moves; those of the place itself are painted on. */
   shade(on: boolean) {
     this.sun.castShadow = this.catcher.visible = on;
@@ -361,13 +416,40 @@ export class World {
   private lives = true;
   jolt(strength: number) {
     for (const s of this.seeds) {
-      s.speed.set((Math.random() - 0.5) * 9, (11 + Math.random() * 17) * strength, (Math.random() - 0.5) * 9);
+      const up = (11 + Math.random() * 17) * strength;
+      // not onto what stands or lies there: where it comes down is known before it goes up
+      let [x, z] = [s.at.x + (Math.random() - 0.5) * 3, s.at.z + (Math.random() - 0.5) * 3];
+      if (!this.free(x, z)) [x, z] = [s.at.x, s.at.z];
+      // all its bounces together take so many seconds, and it is slower after each
+      const far = ((2 * up) / 130) * (1 + 0.4 * 0.32 + (0.4 * 0.32) ** 2);
+      s.speed.set((x - s.now.position.x) / far, up, (z - s.now.position.z) / far);
       s.spin = (Math.random() - 0.5) * 24;
     }
   }
+  /** The program for what moves in the places, a file of its own: it is there as soon as the first of them is. */
+  private moves: typeof import('./life') | null = null;
+  turn = 1;
+  /** Where the sun stands when nothing makes it swing. */
+  private home = new THREE.Vector3();
+  private swung = false;
+  /** How many bombs there have been of late: what comes again and again is done more quietly. */
+  private used = { to: 0, many: 0 };
+  /** A bomb has come down `x` cm to the right, and the place answers it: see life.ts. */
+  strike(x: number, strength: number) {
+    if (!this.moves) return;
+    const { struck, scared } = this.moves;
+    const now = leaves.uWind.value.z;
+    const many = this.used.many * Math.exp(-Math.max(0, now - this.used.to) / 45);
+    this.used = { to: now, many: many + 1 };
+    struck.value.set(x, now, Math.min(1, 0.35 + strength * 0.35) / (1 + 0.45 * many));
+    if (now - scared.value.y > 10 || now < scared.value.y) scared.value.copy(struck.value);
+  }
   step(dt: number, base: THREE.PerspectiveCamera) {
     this.life?.(base);
-    this.busy = false;
+    const swing = this.moves?.answer(this.shown) ?? 0, struck = this.moves?.struck.value;
+    if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
+    this.swung = !!swing;
+    this.busy = !!struck && leaves.uWind.value.z - struck.y < 2.2 && struck.z > 0;
     for (const [i, s] of this.seeds.entries()) {
       if (!s.speed.lengthSq()) continue;
       this.busy = true;

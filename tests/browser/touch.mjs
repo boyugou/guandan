@@ -59,7 +59,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   if (hinted) {
     await page.waitForTimeout(500);
     await page.mouse.click(...(await disc('play')));
-    await page.waitForFunction((n) => document.querySelectorAll('.unseen .card').length === n, ids.length - hinted, { timeout: 5000 }).catch(() => say(false, 'the disc did not play'));
+    // with a wild card it may ask what is meant, and whether a bomb is to be broken
+    await page.waitForFunction((n) => (document.querySelector('.readings button')?.click(), document.querySelectorAll('.unseen .card').length === n), ids.length - hinted, { timeout: 5000 }).catch(() => say(false, 'the disc did not play'));
   }
   const fps = await page.evaluate(() => new Promise((ok) => { let n = 0; const t = performance.now(); const f = () => (++n, performance.now() - t > 2000 ? ok(n / 2) : requestAnimationFrame(f)); f(); }));
   console.log(`${width}x${height}: ${ids.length} cards, narrowest strip ${narrow.toFixed(1)} px, hint chose ${hinted}, ${fps.toFixed(0)} frames a second`);

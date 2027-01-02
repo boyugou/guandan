@@ -62,7 +62,7 @@ effect(() => {
   if (more) say(t('{names}正在排队', { names: more }));
 });
 
-effect(() => void (unheard.value && say(t('新名字还没有同步，其他人看到的仍是旧名字'))));
+effect(() => void (unheard.value && say(t('新昵称还没有同步，其他人看到的仍是旧昵称'))));
 
 // The table is gone with this device. Only some browsers say how much is left in it.
 interface Battery extends EventTarget { level: number; charging: boolean }
