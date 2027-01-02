@@ -88,6 +88,19 @@ const readableMenu = (page) => stage(page, (s) => {
   must((await game()) === was && (await page.locator('.instead').count()) === 0, 'and whoever thinks again still has it');
   await start(page);
   must(await asks() && (await game()) === was, 'and is asked again');
+  // a key that comes before the first picture of the question counts too
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.instead'));
+  await page.evaluate(() => new MutationObserver((_, o) => {
+    if (!document.querySelector('.instead')) return;
+    o.disconnect();
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  }).observe(document.body, { childList: true, subtree: true }));
+  await start(page);
+  await page.waitForTimeout(700);
+  must((await page.locator('.instead').count()) === 0 && (await game()) === was, 'Escape closes the question from its first moment on');
+  await start(page);
+  must(await asks(), 'and it can be asked once more');
   await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await press(page, '菜单');
@@ -536,7 +549,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.renderer.render = function (...a) { n++; return render.apply(this, a); };
     setTimeout(() => ((s.renderer.render = render), ok(n / 2)), 2000);
   }));
-  must(calm > 1 && calm < 32, 'at rest few pictures are drawn');
+  must(calm > 1 && calm < 32, `at rest few pictures are drawn: ${calm} a second`);
   const wide = () => stage(page, (s) => s.canvas.width);
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');

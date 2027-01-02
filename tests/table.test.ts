@@ -843,3 +843,69 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   expect(new Guest(again, 'cleo', false, 'stranger'.padEnd(16, 'x')).no).toEqual(['full']);
   again.close();
 });
+
+/** A match whose first to play holds what `is` asks for, out of thousands of deals. */
+function deal(is: (hand: number[]) => boolean, from = 0) {
+  for (let seed = from; seed < from + 20_000; seed++) {
+    const game = engine.open(RULES, [seed, 7]);
+    const { current } = game.look(0);
+    if (is(game.look(current).hand)) return { game, seat: current, seed };
+    game.close();
+  }
+  throw new Error('no such deal');
+}
+const jokers = (hand: number[]) => hand.filter((c) => c >= 52).length;
+/** As it comes over a line. */
+const plain = (o: object) => parseAsk(JSON.stringify(o))!;
+
+test('a card held once or twice is never played four times', () => {
+  open();
+  const guests = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  table.begin();
+  let tried = 0;
+  for (let n = 0, from = 0; n < 300; n++) {
+    const { game, seat, seed } = deal((hand) => jokers(hand) < 4, from);
+    from = seed + 1;
+    table.game!.close();
+    table.game = game;
+    const g = guests.find((x) => x.scene.me === seat)!;
+    const { turn } = g.scene;
+    const before = game.save();
+    const { hand } = game.look(seat);
+    for (const c of new Set(hand)) for (const key of new Set([3, c >> 2])) {
+      const heard = g.heard.length;
+      g.say(plain({ do: 'play', turn, move: { kind: Kind.Bomb, key, cards: [c, c, c, c] } }));
+      expect(g.heard.slice(heard)).toEqual([{ at: 'no', why: 'move' }]);
+      tried++;
+    }
+    const heard = g.heard.length;
+    g.say(plain({ do: 'play', turn, move: { kind: Kind.JokerBomb, key: 0, cards: [52, 52, 53, 53] } }));
+    g.say(plain({ do: 'play', turn, move: { kind: Kind.Tribute, key: 0, cards: [hand[0]] } }));
+    expect(g.heard.slice(heard)).toEqual([{ at: 'no', why: 'move' }, { at: 'no', why: 'move' }]);
+    expect(game.save()).toEqual(before);
+  }
+  expect(tried).toBeGreaterThan(5000);
+});
+
+test('who holds all four jokers may play them, and what they say for that turn afterwards is too late', () => {
+  open();
+  const guests = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  table.begin();
+  const { game, seat } = deal((hand) => jokers(hand) === 4);
+  table.game!.close();
+  table.game = game;
+  const g = guests.find((x) => x.scene.me === seat)!;
+  const { turn } = g.scene;
+  const { hand } = game.look(seat);
+  const say = (kind: Kind, key: number, cards: number[]) => g.say(plain({ do: 'play', turn, move: { kind, key, cards } }));
+  say(Kind.JokerBomb, 0, [52, 52, 53, 53]);
+  // the jokers were accepted, and nothing but the jokers has left the hand
+  expect(g.no).toEqual([]);
+  expect(g.scene.turn).toBe(turn + 1);
+  expect(g.scene.look!.hand).toEqual(hand.filter((c) => c < 52));
+  // the three answers on which tests/browser/room.mjs stumbled once: refused, but for the turn and not for the move
+  say(Kind.Bomb, 3, [hand[0], hand[0], hand[0], hand[0]]);
+  say(Kind.Tribute, 0, [hand[0]]);
+  expect(g.no).toEqual(['turn', 'turn']);
+  expect(g.scene.look!.hand).toHaveLength(23);
+});

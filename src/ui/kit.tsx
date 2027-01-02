@@ -1,6 +1,6 @@
 import { out } from './out';
 import type { ComponentChildren, ComponentProps } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
 import type { Dressed } from '../looks';
@@ -111,7 +111,8 @@ export const tagOf = (s: Sitter) => (s.kind === 'empty' ? null : s.kind === 'rob
 /** A sheet over everything. Closes by its button, Escape, or a tap beside it. */
 export function Sheet({ title, head, onClose, children, class: more = '' }: { title: string; /** beside the title */ head?: ComponentChildren; onClose: () => void; children: ComponentChildren; class?: string }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // at once and not after the next picture: a key pressed until then would be lost
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     box.current?.focus();
     const key = (e: KeyboardEvent) => {
