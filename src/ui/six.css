@@ -19,3 +19,6 @@
 .room.real.six .moving .sitter { background: #fff6e4; }
 .over-disc.off { cursor: default; }
 .sitter:disabled { cursor: default; }
+/* who has come is said in the middle of the table, where nobody sits */
+#stage:has(.room.six) .comings { top: 56%; bottom: auto; left: 32%; translate: -50% -50%; max-width: 30%; }
+.missing { gap: calc(2px * var(--u)); } .missing b { font: 400 1.7em/1.2 var(--display); color: #ffd76e; } .plain .missing b { color: var(--yolk); }
