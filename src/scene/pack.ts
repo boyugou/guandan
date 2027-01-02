@@ -267,8 +267,10 @@ function readable(renderer: THREE.WebGLRenderer) {
     renderer.render(quad, camera);
     renderer.readRenderTargetPixels(target, 0, 0, 1, 1, px);
   } finally {
-    renderer.setRenderTarget(was);
     for (const item of [linear, srgb, slopes, material, quad.geometry, target]) item?.dispose();
+    // The next startup check samples a depth texture on unit zero.
+    renderer.resetState();
+    renderer.setRenderTarget(was);
   }
   // The same red is 192 after conversion from sRGB.
   return { linear: astc && Math.abs(px[0] - 225) < 4, srgb: astc && Math.abs(px[1] - 192) < 4, slopes: etc && Math.abs(px[2] - 225) < 4 };
