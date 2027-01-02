@@ -150,6 +150,7 @@ export const en: Words = {
   '机器人打得多好': 'Robots’ skill',
   '{names}在等位子': '{names} waiting for a seat', '有人离开，就轮到他坐。': 'They get the next one that is free.', '请谁离座，就轮到他坐。': 'Ask somebody to leave theirs, and they sit down.',
   '换座位，改规矩': 'Change seats or rules',
+  '这台设备只剩 {n}% 的电，它一关，牌桌就停。': '{n}% battery left. The table stops when this device does.',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
