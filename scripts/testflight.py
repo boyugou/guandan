@@ -91,6 +91,8 @@ def instructions(platform, locale):
                 if spatial else '试试提示和退出续局。')
         room = '六人桌在窗口里打。' if spatial else ''
         return (f'{opening}点选手牌两端，看看点数和花色是否完整，选牌是否准确。'
+                '把手牌调到「大一些」，出牌键放在左边。几家连续打出三连对时，检查每组第一张的点数和花色。'
+                '换到「简洁」画面，确认名字和提示没有挡住刚打出的牌。\n\n'
                 '观察左右两家摇摆时，手牌会不会遮住眼睛或眼镜。'
                 f'按住「下一副」再松开，确认只发一次牌。{turn}'
                 '收到贡牌后切换两种理牌方式，确认 28 张都在，还贡后剩 27 张。\n\n'
@@ -105,6 +107,8 @@ def instructions(platform, locale):
             'check that Cancel keeps the cards selected. ' if spatial else 'Try hints and resuming after quitting. ')
     room = 'Six-player games stay in the window. ' if spatial else ''
     return (f'{opening} Select both ends of your hand. Check that each rank and suit is visible and the right card lifts. '
+            'Choose Larger cards and put the play buttons on the left. When several players play three consecutive pairs, '
+            'check the first rank and suit in each row. Switch to Simple and check that names and hints leave the latest play visible.\n\n'
             'Check that the side players’ cards stay clear of their eyes and glasses as they lean in. '
             f'Hold Next round, then release. Check that the game deals exactly once. {turn}'
             'After receiving tribute, switch between rank and combo order. Check for 28 cards before returning one and 27 afterward.\n\n'

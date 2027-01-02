@@ -112,7 +112,7 @@ export class Path {
       const c = on(r);
       const to = pose(c.x, 0.08 + r * 0.004, c.z, new THREE.Quaternion().setFromAxisAngle(Y, c.turn).multiply(FLAT), SIZE);
       // black and red by turns, and the ace of hearts at the end
-      const card = deck.add(r * 4 + (r % 2 ? 0 : 1), still ? to : pose(12.5, 0.6, -18.5, new THREE.Quaternion().setFromAxisAngle(Y, 2).multiply(FLAT), SIZE));
+      const card = deck.add(r * 4 + (r % 2 ? 0 : 1), still ? to : pose(12.5, 2.6 + (12 - r) * 0.06, -18.5, new THREE.Quaternion().setFromAxisAngle(Y, 2).multiply(FLAT), SIZE));
       if (!still) card.fly(to, { seconds: 0.5, wait: r * 0.045, arc: 4 });
       card.dimTo = r > far ? 1.15 : 0;
       card.warm = r === 12 ? 1 : 0;
