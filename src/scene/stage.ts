@@ -80,8 +80,6 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
-  /** A card was thrown onto the table. */
-  flick(id: number): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
   /** Of the cards that the finger goes over: those that it chooses. */
@@ -1550,6 +1548,13 @@ export class Stage {
   private discAt(x: number, y: number): Disc | null {
     return Object.values(this.discs).find((d) => d.shown && !d.wait && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
   }
+  /** The disc that a finger means there. A chosen card that stands up before the edge of one is the card, so that whoever puts it back does not pass. */
+  private pressAt(x: number, y: number): Disc | null {
+    const d = this.discAt(x, y);
+    if (!d || Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 0.7) return d;
+    const id = this.view === 'table' ? this.cardAt(x, y) : null;
+    return id !== null && this.chosen.has(id) ? null : d;
+  }
   /** The card of the hand or of the menu under a point, the uppermost first. */
   private cardAt(x: number, y: number): number | null {
     this.aim(x, y);
@@ -1587,7 +1592,7 @@ export class Stage {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       const [x, y] = this.local(e);
-      const d = this.discAt(x, y);
+      const d = this.pressAt(x, y);
       if (d) {
         if (disc) return;
         disc = { pointer: e.pointerId, d };
@@ -1627,7 +1632,7 @@ export class Stage {
       if (!begin) {
         if (e.pointerType !== 'mouse') return;
         const on = e.target === this.canvas;
-        const d = on ? this.discAt(x, y) : null;
+        const d = on ? this.pressAt(x, y) : null;
         for (const q of Object.values(this.discs)) q.over = q === d;
         this.over = on && !d ? this.cardAt(x, y) : null;
         this.canvas.style.cursor = d || this.over !== null ? 'pointer' : '';
@@ -1669,7 +1674,11 @@ export class Stage {
       if (e.type === 'pointercancel') return;
       // taken up and not moved: a slow tap
       if (c && b.way) return this.touches.drop?.(c.ids, c.at, c.into);
-      if (b.way === 'up' && b.y - y > 38) return this.view === 'home' ? this.touches.menu?.(-b.id) : this.touches.flick?.(b.id);
+      if (b.way === 'up' && b.y - y > 38) {
+        if (this.view === 'home') return this.touches.menu?.(-b.id);
+        // cards are played by the disc alone: a finger that slips upwards while it chooses must not send them off
+        return b.on ? this.touches.tap?.(b.id) : undefined;
+      }
       if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
       if (b.way === 'along' && swept.length > 1) this.touches.sweep?.(swept, b.on);
       else this.touches.tap?.(b.id);
