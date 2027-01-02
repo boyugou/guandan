@@ -194,6 +194,8 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
         this.stuck = 0;
       }
       if (auto) return void (chance(0.05) && this.say({ do: 'auto', on: false }));
+      // the question stands where the buttons are
+      if (scene.plea?.waits.includes(look.me)) return void (chance(0.4) && this.say({ do: 'agree', yes: chance(0.85) }));
       if (look.current !== look.me || this.sent === scene.turn) return;
       this.sent = scene.turn;
       this.say({ do: 'play', move: this.move(look), turn: scene.turn });
@@ -318,6 +320,8 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     'the end is taken back': () => table.finish(false),
     'changes places': (g) => (g ?? host).say({ do: 'sit', seat: Math.floor(random() * people) as Seat }),
     'the host changes places': () => table.swap(Math.floor(random() * people) as Seat, Math.floor(random() * people) as Seat),
+    'taken back': () => { for (const g of [host, ...guests]) if (g.scene?.undo) g.say({ do: 'undo' }); },
+    'lots are drawn': () => table.mix((n) => Math.floor(random() * n)),
     'let it go on': () => table.stand(Math.floor(random() * people) as Seat, chance(0.5)),
     'the host loads anew': () => away(some(300, 6000), false),
     'the host goes and comes back': () => away(some(5000, AWAY), true),
@@ -332,11 +336,12 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   const wild = one([0.02, 0.08, 0.3]);
   /** It comes in gusts: in the quiet after one nothing else sets going again what has come to a stand. */
   let gust = 0;
-  const inside = () => table as unknown as { turn: number; due: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null; stand: boolean }[] };
+  const inside = () => table as unknown as { turn: number; due: unknown; plea: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null; stand: boolean }[] };
   /** What the table waits for right now. null: for nothing that could ever come. */
   const waits = (): 'time' | 'the host' | string | null => {
     const t = inside(), look = table.game!.look(0);
-    if (t.due || t.busy === t.epoch) return 'time';
+    // no answer to somebody who wants a play back is an answer after a while
+    if (t.due || t.plea || t.busy === t.epoch) return 'time';
     const here = t.chairs.flatMap(({ person: p }, i) => (p?.port ? [{ ...p, i }] : []));
     if (look.phase >= Phase.RoundOver) return here.find((p) => !t.ready.has(p.i))?.name ?? (here.some((p) => p.host) && t.chairs.some(({ person: p, stand }, i) => !t.ready.has(i) && !p?.auto && !stand) ? 'the host' : null);
     const { person: p, stand } = t.chairs[look.current];
@@ -367,6 +372,8 @@ ${log.slice(-25).join('\n')}`;
       rounds = look.round;
       if (look.phase === Phase.MatchOver) break;
     }
+    // the host who is away is not waiting, and the turns of a table that is taken up again are counted anew
+    if (!dealing) since = { who: '', at: 0 };
     if (Date.now() - moved > STILL) throw new Error(say(`nothing has been played for ${STILL / 1000} s`));
     if (dealing && table.game) {
       const who = waits();

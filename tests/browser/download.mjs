@@ -69,7 +69,7 @@ try {
     return page.locator('.hand .card').evaluateAll((cards) => cards.map((c) => c.dataset.id).sort());
   };
   const dealt = await hand();
-  assert(dealt.length >= 26 && dealt.length <= 28);
+  assert(dealt.length >= 26 && dealt.length <= 28, `${dealt.length} cards: ${dealt}`);
   assert.equal(new Set(dealt).size, dealt.length);
   assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();

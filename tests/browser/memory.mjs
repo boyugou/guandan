@@ -132,7 +132,7 @@ for (const [size, options] of Object.entries(SIZES)) {
   await page.waitForFunction(() => document.querySelectorAll('.hand .card').length > 20, null, { timeout: 60000 });
   await page.waitForTimeout(5000);
   await show(page, 'match', true);
-  for (const place of ['lamp', 'feast', 'lake', 'train', 'stove', 'market', 'yard']) {
+  for (const place of ['lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk', 'yard']) {
     await page.evaluate((p) => document.querySelector('canvas.world').stage.enter(p), place);
     await page.waitForTimeout(2500);
     await show(page, place);

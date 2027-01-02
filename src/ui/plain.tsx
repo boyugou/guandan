@@ -24,7 +24,7 @@ import { prefs } from './state';
 import { insets, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
-import { around, isBomb, nameOf, placeOf, RANKS, strength, team } from './words';
+import { around, isBomb, nameOf, placeOf, RANKS, strength, team, isMe } from './words';
 import './plain.css';
 
 /** What lies under everything. It stands still: a phone draws it once. */
@@ -124,8 +124,8 @@ export function Pile({ scene, look, plan: bare }: { scene: Scene; look: Look; pl
         return (
           <div key={n} class={`laid from${sideOf(i, people)} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--k': k, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': sx, '--sy': sy, '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={size} />
-            <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
-            {moved && deep < 3 && <small class="whose">{p === look.me ? t('你') : scene.seats[p].name}</small>}
+            <span class="kind"><small>{isMe(scene, p) ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
+            {moved && deep < 3 && <small class="whose">{isMe(scene, p) ? t('你') : scene.seats[p].name}</small>}
           </div>
         );
       })}
@@ -275,7 +275,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   const now = kept.current;
   if (!now || now.round !== look.round) return begun || look.anti || look.phase !== Phase.Play ? null : <Opening key={look.round} look={look} plan={all} />;
   if (begun && (look.leads.length > 1 || look.phase > Phase.Play)) return null;
-  const name = (s: Seat) => (s === look.me ? t('你') : scene.seats[s].name);
+  const name = (s: Seat) => (isMe(scene, s) ? t('你') : scene.seats[s].name);
   const gifts = now.gifts.filter((g) => !g.back);
   const back = gifts.map((g) => now.gifts.find((x) => x.back && x.from === g.to) ?? { from: g.to, to: g.from, card: undefined, back: true });
   const wide = Math.min(cw * 0.8, 74 * u + Math.max(0, stage.value.h - 390 * u) * 0.06);

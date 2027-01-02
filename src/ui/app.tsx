@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
 import { Phase } from '../engine/engine';
@@ -26,7 +26,7 @@ import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
-import { Comings } from './comings';
+import { Comings, fromSeat } from './comings';
 import { Spoken } from './spoken';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
@@ -248,6 +248,7 @@ export function App() {
   if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  const told = useMemo(() => scene && fromSeat(scene), [scene]);
   // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
   const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
@@ -285,7 +286,7 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={scene} /> : on === false ? <Table key={sits} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={told!} /> : on === false ? <Table key={sits} scene={told!} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}

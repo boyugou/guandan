@@ -26,6 +26,8 @@ interface Notes {
   /** How sharply the sun falls through them onto the table. */
   pools?: number;
   env?: number;
+  /** Where loose things lie, in cm, if not strewn by chance. */
+  loose?: [number, number][];
   /** How strong the patch of light before the one whose turn it is. */
   turn?: number;
   /** How strong the light from behind the one who plays is. */
@@ -37,7 +39,10 @@ const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.
 
 /** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
 const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
-const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 2.5, box: 5, noodles: 4, kaki: 5.6 };
+const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 2.5, box: 5, noodles: 4, kaki: 5.6, milk: 4.2 };
+
+/** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
+const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -187,7 +192,7 @@ export class World {
   /** From behind the one who plays, as from a bright wall: the hand and the faces would be dark against the sun. */
   private fill = new THREE.DirectionalLight(0xffeedb, 1.7);
   private catcher = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), new THREE.ShadowMaterial({ color: 0x160a04, opacity: 0.62, depthWrite: false }));
-  private seeds: { now: THREE.Object3D; at: THREE.Vector3; speed: THREE.Vector3; spin: number }[] = [];
+  private seeds: { now: THREE.Object3D; at: THREE.Vector3; home?: [number, number]; speed: THREE.Vector3; spin: number }[] = [];
   /** All of them in one draw call. */
   private strewn: THREE.InstancedMesh | null = null;
   /** Something flies. */
@@ -261,6 +266,7 @@ export class World {
     this.strewn?.dispose();
     this.strewn = null;
     this.moves = lives;
+    lives.weather.value = this.rain;
     this.life = model && lives.enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
@@ -282,7 +288,7 @@ export class World {
       });
       const seed = model.scene.getObjectByName('seed') as THREE.Mesh | undefined;
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
-      if (seed) this.strew(seed);
+      if (seed) this.strew(seed, n.loose);
       this.group.add(model.scene);
       this.clear(this.people);
       if (!this.lives) this.lives = true, this.live(false);
@@ -339,16 +345,18 @@ export class World {
   }
 
   /** A few seeds that lie loose, so that something jumps when the table shakes. */
-  private strew(seed: THREE.Mesh) {
-    const all = (this.strewn = new THREE.InstancedMesh(seed.geometry, seed.material, 16));
+  private strew(seed: THREE.Mesh, loose?: [number, number][]) {
+    const many = loose?.length ?? 16;
+    const all = (this.strewn = new THREE.InstancedMesh(seed.geometry, seed.material, many));
     all.castShadow = true;
     all.frustumCulled = false;
     this.group.add(all);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < many; i++) {
       const now = new THREE.Object3D();
       now.scale.copy(seed.scale);
       now.rotation.y = Math.random() * 7;
-      this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), speed: new THREE.Vector3(), spin: 0 });
+      const home = loose?.[i];
+      this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), home, speed: new THREE.Vector3(), spin: 0 });
     }
     this.keep(this.taken);
   }
@@ -368,9 +376,10 @@ export class World {
       }
     });
     for (const [i, s] of this.seeds.entries()) {
-      if (this.free(s.at.x, s.at.z)) continue;
+      if (s.at.y > 0 && this.free(s.at.x, s.at.z)) continue;
       for (let n = 0; n < 400; n++) {
-        const [x, z] = [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
+        // what has a place of its own lies there, or as near to it as it can
+        const [x, z] = s.home ? [s.home[0] + Math.cos(n * 2.4) * n * 0.05, s.home[1] + Math.sin(n * 2.4) * n * 0.05] : [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
         if (this.free(x, z)) { s.at.set(x, 0.15, z); break; }
       }
       s.speed.set(0, 0, 0);
@@ -444,7 +453,15 @@ export class World {
     struck.value.set(x, now, Math.min(1, 0.35 + strength * 0.35) / (1 + 0.45 * many));
     if (now - scared.value.y > 10 || now < scared.value.y) scared.value.copy(struck.value);
   }
+  /** How far the match has come: the higher of the two levels, 0 for a 2 and 12 for an ace. The rain follows it, so it is the same after the page is loaded anew. */
+  tell(level: number, now: boolean) {
+    this.rain = RAIN[level] ?? RAIN[0];
+    if (now && this.moves) this.moves.weather.value = this.rain;
+  }
+  private rain = RAIN[0];
   step(dt: number, base: THREE.PerspectiveCamera) {
+    const weather = this.moves?.weather;
+    if (weather) weather.value += (this.rain - weather.value) * (1 - Math.exp(-dt / 4));
     this.life?.(base);
     const swing = this.moves?.answer(this.shown) ?? 0, struck = this.moves?.struck.value;
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
