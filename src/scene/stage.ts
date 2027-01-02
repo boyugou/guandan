@@ -1503,9 +1503,11 @@ export class Stage {
     const step = W * size * 0.5;
     const rise = 0.25 + (H / 2) * size * Math.sin(PRIZE.lean);
     const mid = at(rise);
+    const up = new THREE.Vector3(0, 0, 1).applyQuaternion(turn(X, PRIZE.lean - Math.PI / 2));
     this.prize.forEach((c, i) => {
       const d = i - (n - 1) / 2;
-      c.goal.at.set(mid.x + d * step, rise + i * 0.03, mid.z + d * d * 0.03);
+      // each lies on the one before it, by more than the cards are bent
+      c.goal.at.set(mid.x + d * step, rise, mid.z + d * d * step * 0.015).addScaledVector(up, i * 0.11 * size);
       c.goal.turn.copy(turn(Y, -d * 0.03)).multiply(turn(X, PRIZE.lean - Math.PI / 2));
       c.goal.size = size;
     });
