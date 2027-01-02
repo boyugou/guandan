@@ -281,7 +281,7 @@ export class WebLine {
       via = from;
       const direct = way.allowDirect && w!.direct === true;
       way.voiceAllowed.value = direct;
-      const pair = (this.pair = new Pair(id, keys, (f, all) => hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true, canPress && w!.z === true, direct));
+      const pair = (this.pair = new Pair(id, keys, (f, all) => !this.left && hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true, canPress && w!.z === true, direct));
       pair.ontext = (data) => this.onmessage({ data });
       pair.onvoice = (text) => this === way.line && way.onvoice(text);
       pair.ondirect = () => this === way.line && way.ondirect();
@@ -304,8 +304,12 @@ export class WebLine {
         void this.pair.hear(rest);
       }
     };
+    way.leave();
     hub.subscribe(at);
-    this.forget = () => hub.unsubscribe(at);
+    way.leave = () => {
+      if (!this.left) (this.left = true), hub.unsubscribe(at);
+    };
+    this.forget = way.leave;
     const began = Date.now();
     const call = () => {
       hub.publish(`${room.topic}/h`, word);
@@ -320,6 +324,8 @@ export class WebLine {
     this.knocking = every(call, 2000);
   }
   private forget = () => {};
+  /** The address was given back. The relay takes nothing more from it, and cuts a line that tries. */
+  private left = false;
   send(text: string) {
     this.pair?.send('t', text);
   }
@@ -328,7 +334,8 @@ export class WebLine {
     this.readyState = 3;
     if (this === this.way.line) this.way.slow.value = false;
     stop(this.knocking);
-    this.forget();
+    // the last words are still on their way; the next line takes the address sooner
+    once(this.forget, 3000);
     this.onclose();
   }
   close() {
@@ -346,6 +353,8 @@ export class WebWay {
   readonly who = hex(few(8));
   hear: (topic: string, body: Bytes, from: Way) => void = () => {};
   onup: (which: Way) => void = () => {};
+  /** Gives back the address of the line before. There is one at a time. */
+  leave: () => void = () => {};
   readonly ready: Promise<{ hub: Hub; room: Room }>;
   /** What has to be done before the first word. */
   before: Promise<void> = Promise.resolve();
