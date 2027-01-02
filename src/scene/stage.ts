@@ -104,6 +104,8 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
+  /** Whether a card is chosen at this moment: what is drawn can be a frame or more behind. */
+  picked?(id: number): boolean;
   /** Chosen cards were thrown onto the table; only there if one wants to play like that. */
   toss?(): void;
   disc(id: DiscId): void;
@@ -1741,7 +1743,7 @@ export class Stage {
       if (begin) return;
       const id = this.cardAt(x, y);
       if (id !== null) {
-        begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
+        begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !(this.touches.picked?.(id) ?? this.chosen.has(id)) };
         this.over = id;
         clearTimeout(rest);
         if (this.view === 'table') rest = window.setTimeout(() => {

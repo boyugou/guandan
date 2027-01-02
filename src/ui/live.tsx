@@ -173,6 +173,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
     stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
+      picked: (id) => chosen.peek().has(id),
       ...(swipe && { toss: () => now.current.playChosen() }),
       disc: (id) => now.current.act(id),
       means,
