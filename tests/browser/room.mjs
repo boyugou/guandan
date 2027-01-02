@@ -1,6 +1,6 @@
-// A room on the local network with one to four people, in real browsers over scripts/relay.mjs: who sits where, lines
+// A room on the local network with one to six people, in real browsers over scripts/relay.mjs: who sits where, lines
 // that break, strangers, whole rounds, and whether anybody is ever sent what they must not see.
-//   node tests/browser/room.mjs [the folder of a build] [alone two three four clock solid webkit …]
+//   node tests/browser/room.mjs [the folder of a build] [alone two three four six resume clock solid webkit …]
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -30,14 +30,14 @@ async function until(what, name, ms = LONG) {
 
 const wasm = readFileSync(join(root, 'assets', readdirSync(join(root, 'assets')).find((f) => /^rules.*\.wasm$/.test(f))));
 const { exports: x } = (await WebAssembly.instantiate(wasm, { env: { now: () => performance.now() } })).instance;
-/** What each of the four seats sees of a kept match: all four hands. */
+/** What each seat sees of a kept match: all hands. */
 function looks(saved) {
   const bytes = Buffer.from(JSON.parse(saved).game, 'base64');
   // the memory may grow, and is then another one
   const at = x.gd_room(bytes.length);
   new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
   const id = x.gd_load();
-  const all = [0, 1, 2, 3].map((s) => {
+  const all = Array.from({ length: JSON.parse(saved).settings.rules.people ?? 4 }, (_, s) => {
     const n = x.gd_look(id, s);
     const at = x.gd_answer();
     return JSON.parse(Buffer.from(x.memory.buffer, at, n).toString());
@@ -230,7 +230,7 @@ async function inspect(r) {
     only(look, LOOK, 'look');
     if (look.me !== t.scene.me) wrong.add('the look of another seat');
     if (!same(look.hand, all[look.me].hand)) wrong.add('not their own hand');
-    const others = [0, 1, 2, 3].filter((s) => s !== look.me);
+    const others = all.map((_, s) => s).filter((s) => s !== look.me);
     if (look.phase < 2) {
       if ('rest' in look) wrong.add('the rest of the cards before the end');
       for (const s of others) {
@@ -486,6 +486,74 @@ const T = {
     await Promise.all(r.people.map((p) => until(async () => !(await over(p)), 'the next round')));
     say((await roundOf(r)).round === 2, 'now it goes on');
     await play(r.people);
+    return r;
+  },
+
+  /** Six people, each with a browser of their own, until somebody's line breaks. */
+  async six() {
+    const r = await room();
+    await press(r.host, '六人');
+    for (const name of ['小丁', '老魏', '燕子', '阿梅']) await r.join(name);
+    say(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled)) && (await r.host.page.locator('.skill').count()) === 1, 'five could begin, with one robot');
+    await r.join('大刘');
+    await begin(r);
+    const [, b, c] = r.people;
+    await until(() => r.people.slice(1).every((p) => scene(p)?.look), 'cards for all');
+    say(r.people.slice(1).every((p) => scene(p).look.hand.length === 27), '27 cards for each of six');
+    let n = 0;
+    await play(r.people, () => ++n > 300);
+    const seat = scene(b).me;
+    const id = (await r.out()).findLast((o) => o.guest !== undefined && JSON.parse(o.text).scene?.me === seat).guest;
+    const lines = b.lines.length;
+    await r.host.page.evaluate((id) => guandanLan.drop(id), id);
+    await until(() => b.lines.length > lines && scene(b)?.look, 'a new line');
+    say(scene(b).me === seat, 'a broken line mends by itself');
+    await play(r.people);
+    say(scene(c).look.result.order.length === 6, 'the round is over for all six');
+    for (const p of r.people) await press(p, '下一副', '.result button');
+    await until(() => scene(c).look.round === 2, 'the second round');
+    return r;
+  },
+
+  /** The page that deals ends and comes back, as an app that is quit: the room opens with the match, unless the host had closed it. */
+  async resume() {
+    const r = await room();
+    const b = await r.join('小丁');
+    await begin(r);
+    let n = 0;
+    await play(r.people, () => ++n > 20);
+    await until(() => scene(b)?.look, 'the match');
+    const seat = scene(b).me;
+    // the record of what was sent goes with the page
+    const home = async () => {
+      await secrets(r);
+      await r.host.page.reload();
+      b.lines.splice(0);
+      await r.host.page.waitForSelector('.home, .front', { timeout: LONG });
+    };
+    await home();
+    await sees(b, '连接已断开');
+    await press(r.host, '继续牌局');
+    await until(() => b.lines.length && scene(b)?.look, 'the guest is back');
+    await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the notice goes away');
+    say(scene(b).me === seat, 'the match goes on, and the guest is back at their seat without doing anything');
+    // at the seats the host closes the room: the match that is kept does not open it again
+    const kept = () => r.host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table')));
+    say((await kept()).lan === true, 'the match knows that its room was open');
+    await press(r.host, '菜单');
+    await press(r.host, '牌局', '.sides-of button');
+    await press(r.host, '结束牌局', '.sheet button');
+    await pause(400);
+    await press(r.host, '结束牌局', '.sheet button');
+    await press(r.host, '关闭房间');
+    await sees(b, '房间已关闭');
+    await home();
+    await press(r.host, '继续牌局');
+    await r.host.page.waitForSelector('.hand .card');
+    await pause(1500);
+    say((await kept()).lan === false && !b.lines.length, 'a room that the host has closed stays closed');
+    await b.context.close();
+    r.people.pop();
     return r;
   },
 
