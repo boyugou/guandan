@@ -13,6 +13,7 @@ const late = vi.hoisted(() => {
 vi.mock('../src/ui/state', () => ({ hooks: late.hooks, sheet: {}, dressing: {} }));
 vi.mock('../src/practice/opened', () => ({ opened: {} }));
 vi.mock('../src/ui/kit', () => ({}));
+vi.mock('../src/ui/lending', () => ({}));
 const rounds: Round[] = [];
 // like `write` in src/practice/session.ts
 const write = (t: Ended, s: Saved) => {

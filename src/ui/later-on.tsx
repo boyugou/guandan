@@ -10,7 +10,8 @@ import { t } from '../lang';
 import { opened } from '../practice/opened';
 import { Button, Sheet } from './kit';
 import type { Ended, Saved } from '../table/table';
-import { dressing, hooks, sheet } from './state';
+import { refuse } from './lending';
+import { dressing, elsewhere, hooks, sheet } from './state';
 
 type More = typeof import('./more');
 const more = signal<More | null>(null);
@@ -72,6 +73,8 @@ export const Settings = part('Settings', () => <Empty title={t('设置')} onClos
 export const PracticeSheet = part('PracticeSheet', () => <Empty title={t('练牌')} onClose={() => (opened.value = false)} />);
 export const OnlineNotice = part('OnlineNotice', ({ decide }) => <Empty title={t('网上联机')} onClose={() => decide(false)} />);
 export const Wardrobe = part('Wardrobe', () => <Empty title={t('更换形象')} onClose={() => (dressing.value = false)} />);
+export const Offered = part('Offered', () => <Empty title={t('正在接管房间')} onClose={refuse} />);
+export const Elsewhere = part('Elsewhere', () => <Empty title={t('邀请好友')} onClose={() => (elsewhere.value = null)} />);
 export const PracticeLayer = part('PracticeLayer');
 export const PracticeTools = part('PracticeTools');
 export const Trying = part('Trying');
