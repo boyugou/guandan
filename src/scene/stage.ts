@@ -82,6 +82,8 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
+  /** Chosen cards were thrown onto the table; only there if one wants to play like that. */
+  toss?(): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
   /** Of the cards that the finger goes over: those that it chooses. */
@@ -1679,7 +1681,9 @@ export class Stage {
       if (c && b.way) return this.touches.drop?.(c.ids, c.at, c.into);
       if (b.way === 'up' && b.y - y > 38) {
         if (this.view === 'home') return this.touches.menu?.(-b.id);
-        // cards are played by the disc alone: a finger that slips upwards while it chooses must not send them off
+        // whoever has asked for it throws chosen cards onto the table with a long and quick stroke. Otherwise the disc alone
+        // plays: a finger that slips upwards while it chooses must not send them off
+        if (!b.on && b.y - y > Math.min(140, this.size.h * 0.24) && performance.now() - b.t < 420 && this.touches.toss) return this.touches.toss();
         return b.on ? this.touches.tap?.(b.id) : undefined;
       }
       if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
