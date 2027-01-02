@@ -34,12 +34,14 @@ export interface Rules {
   tribute: boolean;
   /** The ace is passed only by taking the first and the second place. Without meaning for six. */
   aceDouble: boolean;
-  /** After so many rounds the higher level wins. 0: until somebody passes the ace. */
-  rounds: 0 | 4 | 8;
+  /** After so many rounds the higher level wins. 0: until somebody passes the ace. Chosen as 0, 4 or 8; another number where the host has ended the match early. */
+  rounds: number;
   /** Hardly mixed: more bombs. */
   bunched: boolean;
 }
 export const RULES: Rules = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false };
+/** A match that goes on from elsewhere: the ranks of both teams, and the team whose level is played first. */
+export interface Start { levels: [number, number]; banker: 0 | 1 }
 /** Options that are not to be offered to six people: the engine does not look at them then. */
 export const ONLY_FOUR: (keyof Rules)[] = ['double', 'aceDouble'];
 
@@ -116,6 +118,8 @@ interface Exports {
   gd_room(n: number): number;
   gd_answer(): number;
   gd_open(low: number, high: number): number;
+  gd_open_at(low: number, high: number, level0: number, level1: number, banker: number): number;
+  gd_change(id: number): number;
   gd_load(): number;
   gd_close(id: number): void;
   gd_save(id: number): number;
@@ -178,9 +182,12 @@ export class Engine {
     return this.json(this.x.gd_ahead(...look.levels, ...look.fails, look.banker, look.round));
   }
 
-  open(rules: Rules, seed: [number, number]): Game {
+  open(rules: Rules, seed: [number, number], start?: Start): Game {
+    this._rules(rules);
+    return new Game(start ? this.x.gd_open_at(...seed, ...start.levels, start.banker) : this.x.gd_open(...seed), this.x, this);
+  }
+  /** @internal */ _rules(rules: Rules) {
     this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, +rules.tribute, +rules.aceDouble, rules.rounds, +rules.bunched, rules.people ?? 4]);
-    return new Game(this.x.gd_open(seed[0], seed[1]), this.x, this);
   }
   /** null for what is not a whole game of this version or the one before. */
   load(saved: Uint8Array): Game | null {
@@ -222,6 +229,11 @@ export class Game {
     return !!this.x.gd_play(this.id, seat, m.kind, m.key);
   }
   next() { this.x.gd_next(this.id); }
+  /** Other rules from the next round on; while a round is played only after how many rounds the match ends. False if they may not be: then nothing has happened. */
+  change(rules: Rules): boolean {
+    this.e._rules(rules);
+    return !!this.x.gd_change(this.id);
+  }
   save(): Uint8Array { return this.e._bytes(this.x.gd_save(this.id)); }
   /** What the one to move knows, and nothing more: the hands of the others are dealt anew. Empty with six people. */
   blind(seed: number): Uint8Array { return this.e._bytes(this.x.gd_save_blind(this.id, seed)); }
