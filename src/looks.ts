@@ -75,7 +75,7 @@ const twin = (look: string) => {
  * jade, e straw, wood and earth; n goes with all. What draws the eye by itself has a `!`.
  */
 const COLOURS = {
-  s: 'e bg e r n e en b e bg br! e br! g r! r! r br! r!',
+  s: 'er bg e r n er en b er bg br! er br! g r! r! r br! r!',
   h: 'n b eg gn n n rbe e b r! n g gr! be e rg! er! r! r! r! rg!',
   b: 'n en e eg nr b eg e er e er r! rg! g r! b er r! b! er r!',
   g: 'n n n',
@@ -97,13 +97,15 @@ export function surprise(random: () => number = Math.random): Dressed {
   const colour = pick([...(own.includes('n') ? 'rbge' : own.replace('!', ''))]);
   let quiet = loud('s', s);
   const any = (slot: Slot) => {
-    const n = pick(Array.from({ length: LAST[slot] }, (_, i) => i + 1).filter((i) => (colours(slot, i).includes(colour) || colours(slot, i).includes('n')) && !(quiet && loud(slot, i)))) ?? 0;
+    // what goes with all would come too often, and the one loud thing is what people remember
+    const often = (i: number) => (quiet && loud(slot, i) ? 0 : colours(slot, i).includes(colour) ? (loud(slot, i) ? 4 : 2) : +colours(slot, i).includes('n'));
+    const n = pick(Array.from({ length: LAST[slot] }, (_, i) => i + 1).flatMap((i) => Array<number>(often(i)).fill(i))) ?? 0;
     quiet ||= loud(slot, n);
     return n;
   };
   const o: Outfit = { s, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0 };
   // whichever is chosen first may be the loud one
-  for (const slot of pick<Slot[]>([['h', 'b'], ['b', 'h']])) o[slot] = any(slot);
+  for (const slot of pick<Slot[]>([['h', 'b'], ['h', 'b'], ['b', 'h']])) o[slot] = any(slot);
   const small = (['g', 'f', 'n', 'e'] as const).map((slot) => ({ slot, by: random() })).sort((a, b) => a.by - b.by);
   // a painted face has enough on it already
   for (const { slot } of small.slice(0, Math.floor(random() * 3))) if (!(s === 12 && slot === 'f')) o[slot] = any(slot);
