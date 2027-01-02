@@ -261,6 +261,8 @@ function player(r, n) {
     const [plain, bombs] = [all.filter((m) => m.kind < 8), all.filter((m) => m.kind >= 8)];
     if (!l.last) return (Math.random() < 0.25 ? all[Math.floor(Math.random() * all.length)] : plain.reverse()[0] ?? bombs[0]).cards;
     if (l.lastPlayer % 2 === l.me % 2 && Math.random() < 0.7) return null;
+    // one side plays worse, so that the other comes to the ace
+    if (l.me % 2 && Math.random() < Number(process.env.BIAS ?? 0)) return null;
     return (plain[0] ?? (Math.random() < 0.3 || l.hand.length < 9 ? bombs[0] : null))?.cards ?? null;
   };
   const look = async (p) => {
@@ -1283,9 +1285,36 @@ const T = {
    */
   async whole() {
     const n = Number(process.env.PLAYERS ?? 6);
-    const r = await room({ direct: false, tempo: 0.05, init: `if (location.protocol !== 'about:' && !localStorage.getItem('guandan.setup')) localStorage.setItem('guandan.setup', '${JSON.stringify({ settings: { rules: { people: n, rounds: 4 } } })}')` });
+    const long = Number(process.env.ROUNDS ?? 4), direct = !!process.env.DIRECT;
+    const r = await room({ direct, tempo: 0.05, init: `if (location.protocol !== 'about:' && !localStorage.getItem('guandan.setup')) localStorage.setItem('guandan.setup', '${JSON.stringify({ settings: { rules: { people: 4, rounds: long } } })}')` });
     // large and small phones at one table
-    for (const [i, name] of ['小丁', '老魏', '大伟', '阿琴', '小满'].slice(0, n - 1).entries()) await r.join(name, i % 2 ? {} : { view: { width: 568, height: 320 } });
+    for (const [i, name] of ['小丁', '老魏', '大伟', '阿琴', '小满'].slice(0, n - 1).entries()) {
+      if (i === 3) {
+        // four sit there, and the host makes up their mind, twice
+        const four = async (k) => {
+          await until(async () => (await Promise.all(r.people.slice(1).map(scene))).every((s) => s?.seats.length === k), `everybody sees ${k} seats`);
+          const all = await Promise.all(r.people.slice(1).map(scene));
+          const sits = all[0].seats.map((x) => x.name);
+          say(new Set(all.map((x) => x.me)).size === 3 && all.every((x, j) => x.seats[x.me].name === r.people[j + 1].name) && all[0].seats.filter((x) => x.kind === 'person' && x.here).length === 4, `${k} seats, the four still sit there: ${sits}`);
+          for (const p of r.people) await until(() => p.page.evaluate((k) => document.querySelectorAll('.room .seat').length === k, k), `${p.name} is shown ${k} seats`);
+        };
+        await press(r.host, '六人');
+        await four(6);
+        say(!(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled))), 'four cannot begin a game of six');
+        for (const p of r.people) await shot(p, `whole-four-of-six-${p.name}`);
+        // one goes to a chair that is taken away again
+        const sat = r.people[2];
+        await sat.page.locator('.seat.empty .sitter').last().click();
+        await until(async () => (await scene(sat)).me > 3, `${sat.name} sits on one of the two new chairs`);
+        await press(r.host, '四人');
+        await four(4);
+        say(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled)), 'four can begin a game of four');
+        await shot(r.host, 'whole-four-again');
+        await press(r.host, '六人');
+        await four(6);
+      }
+      await r.join(name, i % 2 ? {} : { view: { width: 568, height: 320 } });
+    }
     const people = async () => (await scene(r.people[1])).seats.filter((s) => s.kind === 'person').length;
     await until(async () => (await people()) === n, `${n} people at the table`);
     const places = await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me));
@@ -1331,14 +1360,17 @@ const T = {
     };
     const rounds = new Map();
     /** With six: who pays whom after which order, what, and who begins. */
-    const paid = (l, at) => {
+    const paid = (l, at, hands) => {
       const was = rounds.get(l.round - 1)?.result;
       if (!was || n !== 6) return;
       const [o, gifts, backs] = [was.order, l.tribute.filter((g) => !g.back), l.tribute.filter((g) => g.back)];
-      const swept = o[0] % 2 === o[1] % 2 && o[0] % 2 === o[2] % 2;
+      const payers = (o[0] % 2 === o[1] % 2 && o[0] % 2 === o[2] % 2) ? o.slice(3) : o.slice(5);
+      if (!l.log.length) {
+        const big = sum(payers.map((p) => hands[p].filter((c) => c === 53).length)) + gifts.filter((g) => g.card === 53).length;
+        holds(l.anti === (big === 3), `${at}: who should pay has ${big} big jokers, and tribute is ${l.anti ? 'refused' : 'paid'}`);
+      }
       if (l.anti) holds(!l.tribute.length, `${at}: tribute is refused and paid`);
       else {
-        const payers = swept ? o.slice(3) : o.slice(5);
         holds(String(gifts.map((g) => g.from).sort()) === String([...payers].sort()), `${at}: ${gifts.map((g) => g.from)} pay after ${o}`);
         holds(String(gifts.map((g) => g.to).sort()) === String(o.slice(0, payers.length).sort()), `${at}: ${gifts.map((g) => g.to)} are paid after ${o}`);
         const worth = (c) => (c > 51 ? c : c >> 2 === l.level ? 51 : c >> 2);
@@ -1364,7 +1396,7 @@ const T = {
       for (const c of cards) each[c]++;
       holds(each.every((k) => k === n / 2), `${at}: not every card is there ${n / 2} times: ${each}`);
       const left = follow(a, at);
-      paid(a, at);
+      paid(a, at, hands);
       // while cards are given one has 26 or 28 for a moment
       if (a.phase === 1 || over) holds(hands.every((h, i) => h.length === left[i]), `${at}: hands of ${hands.map((h) => h.length)}, by the plays ${left}`);
       if (!a.log.length && a.phase === 1) holds(hands.every((h) => h.length === 27), `${at}: ${hands.map((h) => h.length)} cards at the beginning`);
@@ -1381,16 +1413,30 @@ const T = {
       known.states++;
       known.tribute = a.tribute.map((g) => `${g.from}${g.back ? ' back' : ''} to ${g.to}`);
       known.anti = a.anti;
+      if (a.phase < 2) Object.assign(known, { level: a.level, banker: a.banker, fails: a.fails });
       if (a.result) known.result = a.result;
       rounds.set(a.round, known);
     };
-    const result = ({ round, result: e, winner }) => {
+    const result = ({ round, result: e, winner, fails }) => {
       holds(e.order.length === n && new Set(e.order).size === n, `round ${round}: the order is ${e.order}`);
       holds(e.team === e.order[0] % 2, `round ${round}: team ${e.team} wins, and seat ${e.order[0]} was first`);
       if (n === 6) {
         const points = [5, 4, 3, 3, 1, 0];
         const more = sum(points.filter((_, i) => e.order[i] % 2 === e.team)) * 2 - 16;
-        holds(e.gain === (more >= 7 ? 3 : more >= 4 ? 2 : more >= 1 ? 1 : 0), `round ${round}: ${e.order} gains ${e.gain}`);
+        const known = rounds.get(round);
+        if (known?.level !== undefined) {
+          const ace = known.level === 12 && known.banker >= 0, b = known.banker;
+          const passes = ace && b === e.team && e.order[5] % 2 !== b;
+          holds(!!e.passed === passes, `round ${round}: ${e.order}, level ${known.level} of ${b}: ${e.passed ? 'the ace is passed' : 'the ace is not passed'}`);
+          if (ace && !passes) {
+            known.failed = true;
+            const k = known.fails[b] + 1;
+            holds(fails[b] === k % 3 && (k < 3 || e.after[b] === 0), `round ${round}: failure ${k} at the ace: ${fails}, levels ${e.after}`);
+          }
+          if (passes) holds(e.over && winner === b, `round ${round}: the ace is passed by ${b}, and ${winner} wins`);
+          else if (!(ace && b === e.team)) holds(e.after[e.team] === Math.min(12, e.before[e.team] + e.gain), `round ${round}: gain ${e.gain}, and levels ${e.before} to ${e.after}`);
+        }
+        holds(e.passed || e.gain === (more >= 7 ? 3 : more >= 4 ? 2 : more >= 1 ? 1 : 0), `round ${round}: ${e.order} gains ${e.gain}`);
       }
       holds(e.passed || e.reset || e.after[1 - e.team] === e.before[1 - e.team], `round ${round}: who has lost goes up: ${e.before} to ${e.after}`);
       if (e.over) holds(winner === 0 || winner === 1, `round ${round}: over without a winner`);
@@ -1465,6 +1511,27 @@ const T = {
     };
     await within(1);
     await shot(r.people[1], 'whole-play');
+    const lines = async (what) => direct && (await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), `${what}: direct connections`, 40_000).then(() => say(true, `${what}: five direct connections`), (e) => wrong(e.message)));
+    await lines('from the beginning');
+    const five = async (what) => {
+      for (const p of r.people.slice(1)) {
+        await until(() => p.page.evaluate(() => !document.querySelector('.line') && !!document.querySelector('.table, .live:not(.front)')), `${what}: ${p.name} is at the table`, 40_000).catch((e) => shot(p, `whole-lost-${p.name}`).then(() => wrong(e.message)));
+        await agrees(r, p).catch((e) => wrong(`${what}: ${e.message}`));
+      }
+      say(true, `${what}: everybody is at the table`);
+    };
+    const at = async () => (await now()).log.length;
+    if (n === 6) {
+      // the page that deals
+      const [seats, was] = [await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me)), await at()];
+      away.add(r.host);
+      await r.host.page.reload();
+      await ready(r.host.page);
+      await five('the host loads anew');
+      say(String(await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me))) === String(seats) && ((await at()) >= was || (await now()).round > 1), 'the same seats, and no play is lost');
+      await lines('the host has loaded anew');
+      away.delete(r.host);
+    }
     await within(2);
     await again(r.people[2], 'a page is loaded anew', async () => (await r.people[2].page.reload(), ready(r.people[2].page)));
     await within(3);
@@ -1493,7 +1560,7 @@ const T = {
       await until(async () => (await now()).log.length > at, 'it is played for the chair');
       await shot(r.host, 'whole-stand-host');
       say(true, 'the host lets it be played for the chair');
-      const late = await person('来晚了', r.link, r.brokers, { direct: false, face: 7 });
+      const late = await person('来晚了', r.link, r.brokers, { direct, face: 7 });
       await press(late, '进房间');
       await until(() => scene(late), 'who comes late is in');
       say((await scene(late)).me === seat, 'who comes late has the empty chair');
@@ -1503,7 +1570,28 @@ const T = {
       await gone.context.close();
       hands.push(hand(late));
     }
-    await until(async () => (await now())?.result?.over, 'the end of the match', 20 * 60e3);
+    if (n === 6) {
+      // the host goes, and comes back later
+      await until(async () => { const l = await now(); return l?.phase === 1 && l.log.length > 6; }, 'a round goes on', 120_000);
+      r.people.forEach((p) => away.add(p));
+      await pause(1500);
+      const [was, seats] = [await now(), await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me))];
+      await press(r.host, '菜单');
+      await press(r.host, '离开，下回接着打');
+      await press(r.host, '先停下，离开');
+      for (const p of r.people.slice(1)) await sees(p, '房主先走了');
+      await shot(r.people[1], 'whole-host-gone');
+      for (const p of r.people.slice(1)) await press(p, '在这儿等他');
+      await pause(5000);
+      await press(r.host, '接着上回打');
+      await five('the host is back');
+      const is = await now();
+      say(String(await Promise.all(r.people.slice(1).map(async (p) => (await scene(p)).me))) === String(seats) && is.round === was.round && is.log.length === was.log.length, 'the same seats and the same moment when the host is back');
+      await lines('the host is back');
+      away.clear();
+      moved = Date.now();
+    }
+    await until(async () => (await now())?.result?.over, 'the end of the match', 40 * 60e3);
     await pause(1500);
     stop = true;
     await Promise.all([watch, ...hands]);
@@ -1518,7 +1606,7 @@ const T = {
       holds(l.winner === end[0].winner && String(l.result.after) === String(end[0].result.after), 'not everybody was told the same end');
     }
     rounds.get(end[0].round).result = end[0].result;
-    for (const [k, { states, tribute, anti, result: e }] of rounds) console.log(`  round ${k}: ${states} moments, tribute ${anti ? 'refused' : tribute.join(', ') || 'none'}; out ${e?.order}, levels ${e?.before} to ${e?.after}`);
+    for (const [k, { states, tribute, anti, result: e, failed }] of rounds) console.log(`  round ${k}: ${states} moments, tribute ${anti ? 'refused' : tribute.join(', ') || 'none'}; out ${e?.order}, levels ${e?.before} to ${e?.after}${e?.passed ? ', passes the ace' : failed ? ', fails at the ace' : ''}`);
     say(rounds.size >= 4 && [...rounds.values()].some((x) => x.tribute.length || x.anti), `a match of ${rounds.size} rounds, with tribute`);
     say(!bad.size, `${sum([...rounds.values()].map((x) => x.states))} moments at the host, ${agreed} looks at pages: cards, counts, order and partners are right`);
     await secrets(r);
