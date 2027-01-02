@@ -1824,9 +1824,16 @@ const T = {
     await again(r.people[2], 'a page is loaded anew', async () => (await r.people[2].page.reload(), ready(r.people[2].page)));
     await within(3);
     await again(r.people.at(-1), 'a line is lost for 8 s', async () => {
-      for (const b of r.brokers) b.cut(r.people.at(-1).name, true);
+      const gone = r.people.at(-1), { me } = await scene(gone);
+      const here = async () => (await scene(r.people[1])).seats[me].here;
+      for (const b of r.brokers) b.cut(gone.name, true);
       await pause(8000);
-      for (const b of r.brokers) b.cut(r.people.at(-1).name, false);
+      await until(async () => !(await here()), 'the others see that one is gone', 30_000);
+      for (const b of r.brokers) b.cut(gone.name, false);
+      // the page itself may not have noticed anything yet
+      const began = Date.now();
+      await until(here, 'the others see that one is back', 60_000);
+      say(true, `back after ${((Date.now() - began) / 1000).toFixed(1)} s`);
     });
     if (n === 6) {
       // one goes for good in the middle of a round, and somebody who comes late takes the chair
