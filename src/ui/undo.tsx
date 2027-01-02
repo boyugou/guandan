@@ -6,7 +6,6 @@ import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { session } from './state';
-import './undo.css';
 
 /** What is said of it in the place for words above the hand. `asks`: a question to whoever sits here, and it stands there instead of the buttons. */
 export function useUndo(scene: Scene): { asks: boolean; words: VNode } | null {

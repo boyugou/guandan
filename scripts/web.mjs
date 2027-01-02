@@ -38,6 +38,16 @@ export const web = () => ({
   name: 'web',
   apply: 'build',
   enforce: 'post',
+  // The style of the page stands at the end of its body: see below. Vite puts a style that comes later into the head, and so
+  // before it, where it loses against every rule that is as strong. The order has to be the one of the program, whatever
+  // comes when: first what is there from the beginning, then what comes later. tests/browser/styles.mjs compares the two.
+  transform: {
+    filter: { id: /^\0vite\/preload-helper\.js$/ },
+    handler(code) {
+      if (!code.includes('document.head.appendChild(link)')) this.error('Vite loads styles in another way now: what comes later has to stand after the style of the page');
+      return { code: code.replace('document.head.appendChild(link)', '(isCss ? document.body : document.head).appendChild(link)'), map: null };
+    },
+  },
   transformIndexHtml: {
     order: 'post',
     handler(html, { bundle }) {
@@ -60,6 +70,9 @@ export const web = () => ({
     },
   },
   async generateBundle(_, bundle) {
+    // two of them would stand in the order in which they happen to come
+    const styles = Object.keys(bundle).filter((id) => id.endsWith('.css') && !bundle['index.html'].source.includes(id));
+    if (styles.length > 1) throw new Error(`only one style may come later than the page, or their order is left to chance: ${styles.join(', ')}`);
     const small = SMALL.filter((f) => existsSync(at('public/' + f)));
     // The page comes last: if the files it needs have gone from the server, it is not kept without them.
     const built = Object.keys(bundle).filter((id) => id.startsWith('assets/')).sort();

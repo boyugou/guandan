@@ -8,7 +8,6 @@ import { sendable } from './invite';
 import { Avatar, Button, Group, Sheet, tagOf } from './kit';
 import { queue, session, sheet } from './state';
 import { play } from '../audio';
-import './replace.css';
 
 const may = (s: Sitter) => s.kind === 'empty' || (s.kind === 'person' && !s.host);
 export const canReplace = (scene: Scene) => scene.seats.some(may);
