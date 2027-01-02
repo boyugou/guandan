@@ -8,7 +8,7 @@ import type { DiscId } from '../scene/discs';
 import { asPlayed } from './comings';
 import type { Places, Stage } from '../scene/stage';
 import { Climax, Gone, Opening } from './climax';
-import { stage as size, unit } from './stage';
+import { insets, stage as size, unit } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
@@ -228,6 +228,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const speaksAt = (at: Places) => {
     if (auto && !over) return { left: `${at.discs.play[0]}px`, top: `${at.discs.play[1]}px` };
     if (look.finished.includes(look.me)) return { top: 'calc(100% - 16px * var(--u) - var(--bottom))' };
+    // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
+    const side = at.mine && !acting && !giving && waits.value && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
+    if (side > 150) return { top: `${at.top - 6}px`, translate: '0 -100%', maxWidth: `${side}px`, ...(prefs.value.lefty ? { left: 'auto', right: `${w - at.mine![0] + 8}px` } : { left: `${at.mine![2] + 8}px` }) };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
     return { left: `${prefs.value.lefty ? x + r : x - r}px`, top: `${y}px` };
@@ -296,7 +299,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
               <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || (back && i > 2)) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
-                <b>{i ? who.name : t('你')}</b>
+                <b>{!i ? t('你') : who.kind === 'empty' ? t('空位') : who.name}</b>
                 {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}

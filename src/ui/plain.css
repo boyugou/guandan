@@ -62,24 +62,24 @@
 
 /*
  * Six at the table: two at the sides and three at the top. Whose cards are red when they are played has a red label, and
- * the others a black one, like what they play. What one of the three says or does stands on the egg, where nobody else is.
+ * the others a black one, like what they play. What one of the three does stands beside the egg, on the side without cards.
  */
 .six .about { background: #1d1a17; } .six.ours .about { background: #c8321f; }
 .six.at2 .about { max-width: min(calc(150px * var(--u)), calc(var(--row) - 6px * var(--u))); } .six.at2 .about:has(.pass) { min-width: 0; }
-.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 12%; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
+.six.at2 .pass { right: auto; left: 68%; top: auto; bottom: 4%; translate: none; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
 .six.at2 .wind { background: var(--ivory); }
 .six.at2 .shout { right: auto; left: 50%; top: 100%; }
 .six.at2 .bubble { right: auto; left: 50%; top: calc(100% + 18px * var(--u)); translate: -50%; }
 
 .absent .egg { opacity: .3; }
-/* below the names of those at the top */ .plain .table:has(.six) .counter { top: calc(68px * var(--u) + var(--top)); }
+/* below the names of those at the top */ .plain .table:has(.six) .counter { top: calc(var(--count) + var(--top)); }
 .six.at1 .rest, .six.at3 .rest { top: 36%; }
 /* five or six cards in a row: whom one goes to stands below whom it is from */ .tribute.crowded figcaption { flex-wrap: wrap; line-height: 1.15; } .tribute.crowded figcaption span:first-child { width: 100%; text-align: center; }
 
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
 .laid { position: absolute; translate: -50% -50%; transition: transform .42s var(--land), opacity .3s, translate .3s var(--land); }
-.deep1 { transform: translate(calc(var(--sx) * var(--back-to)), calc(var(--sy) * var(--off))) scale(.56) rotate(var(--tilt)); opacity: .8; } .deep2 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15)) scale(.54) rotate(var(--tilt)); opacity: .45; } .deep3 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15)) scale(.46); opacity: 0; }
+.deep1 { transform: translate(calc(var(--sx) * var(--back-to)), calc(var(--sy) * var(--off) + var(--down))) scale(.56) rotate(var(--tilt)); opacity: .8; } .deep2 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15 + var(--down))) scale(.54) rotate(var(--tilt)); opacity: .45; } .deep3 { transform: translate(calc(var(--sx) * var(--back-to) * 1.04), calc(var(--sy) * var(--off) * 1.15)) scale(.46); opacity: 0; }
 .laid .kind { z-index: 20; } .swept .laid { transform: translate(var(--wx), var(--wy)) scale(.24) rotate(var(--tilt)); opacity: 0; transition: transform .45s .5s cubic-bezier(.6, 0, .9, .5), opacity .2s .78s; } .pile.over .laid { opacity: 0; transition-delay: .6s; }
 .throw:not(.mine) { animation: thrown .32s backwards; } .throw .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 3px #2a070359, 0 5px 14px #2a070359; }
 @keyframes thrown { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(calc(var(--sx) * 24deg - 8deg)) scale(.5); animation-timing-function: cubic-bezier(.3, .4, .4, 1); } 20% { opacity: 1; } 66% { transform: translateY(-7%) scale(1.17) rotate(2deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } to { transform: none; } }

@@ -350,7 +350,7 @@ export function Table({ scene }: { scene: Scene }) {
   // upright the cards of the tribute reach higher than a play
   const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--talk': talk }}
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--count': `${at.count}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
       onPointerDown={(e) => scene.watch || e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
       {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
