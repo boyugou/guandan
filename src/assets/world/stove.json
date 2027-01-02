@@ -50,5 +50,6 @@
    72
   ]
  },
- "leaves": 0
+ "leaves": 0,
+ "sides": {"left": [0.18, 0.3, 0.75], "right": [1.0, 0.3, 0.06], "intensity": 0.8}
 }

@@ -8,6 +8,15 @@ import { leaves } from './light';
 export type Life = (base: THREE.PerspectiveCamera) => void;
 
 const time = { get value() { return leaves.uWind.value.z; } };
+/** The last bomb that came down: how far to the right, when, and how hard, from 0 to 1. What a place answers comes from this alone. */
+export const struck = { value: new THREE.Vector3(0, -100, 0) };
+/** The same for what takes longer: a new bomb does not call back birds that are in the air. */
+export const scared = { value: new THREE.Vector3(0, -100, 0) };
+/** Needs `time`. `since`: seconds after it; `jolt`: what is left of it. */
+const STRUCK = /* glsl */ `
+uniform vec3 struck;
+float since() { return max(0., time - struck.y); }
+float jolt(float fast) { return struck.z * exp(-since() * fast); }`;
 const NOISE = /* glsl */ `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -18,6 +27,8 @@ float noise(vec2 p) {
 const BURST = /* glsl */ `
 float roll(float n) { return fract(sin(n * 78.233) * 43758.5453); }
 vec4 burst(float i, float time, out vec3 color) {
+  // the fourth answers a bomb, and goes up behind whoever has played it
+  if (i > 2.5) { color = vec3(1., .66, .24); return vec4(struck.x * 2.2, 15., max(0., time - struck.y - .1), step(.001, struck.z) * step(time - struck.y, 4.) * (.55 + .6 * struck.z)); }
   float t = time / 5.4 + i * .37 + .13, n = floor(t) + i * 31.;
   float k = roll(n + 3.);
   // it goes on for hours: some twenty seconds of it, and then a minute of night
@@ -31,16 +42,16 @@ const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
 /** Warm breath above something hot. It always turns to the camera, but stays upright. */
 export function steam(at: [number, number, number], wide: number, high: number, strength = 0.4, color = 0xffffff): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high).translate(0, high / 2, 0), new THREE.ShaderMaterial({
-    uniforms: { time, strength: { value: strength }, tint: { value: new THREE.Color(color) }, seed: { value: at[0] * 0.37 } },
+    uniforms: { time, struck, strength: { value: strength }, tint: { value: new THREE.Color(color) }, seed: { value: at[0] * 0.37 } },
     vertexShader: /* glsl */ `varying vec2 v; void main() {
       v = uv; vec4 p = modelMatrix * vec4(0., 0., 0., 1.);
       vec2 to = normalize(cameraPosition.xz - p.xz);
       p.xyz += vec3(to.y, 0., -to.x) * position.x + vec3(0., 1., 0.) * position.y;
       gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: /* glsl */ `uniform float time, strength, seed; uniform vec3 tint; varying vec2 v; ${NOISE}
+    fragmentShader: /* glsl */ `uniform float time, strength, seed; uniform vec3 tint; varying vec2 v; ${NOISE} ${STRUCK}
       void main() {
         float t = time * .55, y = v.y;
-        float bend = (noise(vec2(y * 1.7 - t * .9, seed)) - .5) * y * 1.1;
+        float bend = (noise(vec2(y * 1.7 - t * .9, seed)) - .5) * y * (1.1 + 2.2 * jolt(1.1));
         float x = (v.x - .5 - bend * .6) * 2.;
         vec2 p = vec2(x * 2.1 + seed, y * 3. - t * 1.5);
         float n = noise(p + 1.3 * noise(p * 1.6 + vec2(0., -t))) * .65 + .35 * noise(p * 3.1 - vec2(t * .3, t));
@@ -93,7 +104,7 @@ function train(model: THREE.Object3D, scale: number): Life {
       vec4 strip(sampler2D s, vec2 d, float away, float period, float high) {
         float y = (EYE + d.y * away) / high;
         // a little out of focus, like what lies behind the other tables
-        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)), 1.4);
+        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)), 1.9);
         c.a *= step(0., y) * step(y, 1.);
         return c;
       }
@@ -106,30 +117,50 @@ function train(model: THREE.Object3D, scale: number): Life {
         else {
           float away = EYE / max(-d.y, .0012);
           vec2 p = vec2(d.x * away + time * SPEED, away);
-          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170., 1.);
+          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170., 1.6);
           // water shows the sky, and what stands behind it
           vec2 m = vec2(d.x, -d.y);
           vec3 wet = above(d.x + .004 * sin(p.y * 3. + time * 2.), m.y) * .78;
           vec4 row = strip(mid, vec2(m.x, m.y - 2. * EYE / 270.), 270., 620., 30.);
           wet = mix(wet, row.rgb * light[1] * .6, row.a * .8 * step(p.y, 265.));
           c = mix(wet, g.rgb * light[3], smoothstep(.3, .7, g.a));
-          c = mix(c, haze, 1. - exp(-away / 1500.));
+          c = mix(c, haze, 1. - exp(-away / 620.));
         }
         vec4 s = strip(far, d, 950., 1800., 72.);
-        c = mix(c, mix(s.rgb * light[0], haze, .36), s.a);
+        c = mix(c, mix(s.rgb * light[0], haze, .60), s.a);
         s = strip(mid, d, 270., 620., 30.);
-        c = mix(c, mix(s.rgb * light[1], haze, .10), s.a);
+        c = mix(c, mix(s.rgb * light[1], haze, .30), s.a);
         s = strip(near, d, 95., 260., 15.);
-        c = mix(c, s.rgb * light[2], s.a);
+        c = mix(c, mix(s.rgb * light[2], haze, .10), s.a);
         // the sun is on its way down
         c *= mix(vec3(1.10, .98, .84), vec3(1.), smoothstep(-.02, .12, d.y));
         gl_FragColor = vec4(c, 1.);${END}}`,
   }));
   out.position.set(0, 20, -62);
-  model.add(out, steam([-16.5, 9.6, -28], 9, 17, 0.5));
+  // another train on the next track: it is there and gone
+  const other = new THREE.Mesh(new THREE.PlaneGeometry(190, 62), new THREE.ShaderMaterial({
+    uniforms: { time, struck },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform float time; varying vec2 v; ${STRUCK}
+      void main() {
+        // cars of 26 m, whose windows run into one band at this speed
+        float t = since() - .12, x = v.x * 190. + 900. * t, car = fract(x / 380.);
+        float in_ = smoothstep(0., .14, t - v.x * -.05 - .12) * (1. - smoothstep(1.25, 1.42, t + v.x * .05));
+        float pane = .62 * smoothstep(.03, .10, car) * smoothstep(.97, .90, car);
+        float y = v.y, band = smoothstep(.34, .37, y) * smoothstep(.76, .73, y);
+        vec3 c = mix(vec3(.80, .83, .85), vec3(.10, .28, .46), smoothstep(.20, .22, y) * smoothstep(.30, .28, y)) * (.62 + .4 * y);
+        c = mix(c, mix(vec3(.16, .17, .18), vec3(1.02, .84, .56), .62) * (.9 + .1 * sin(x * .02)), band * pane * .9);
+        gl_FragColor = vec4(c, in_ * .97);${END}}`,
+    transparent: true, depthWrite: false,
+  }));
+  other.position.set(0, 14, -60);
+  other.renderOrder = 1;
+  model.add(other, out, steam([-16.5, 9.6, -28], 9, 17, 0.5));
   // Whole trees pass before the sun now and then, rather than leaves that tremble.
   leaves.uDrift.value.set(46, 0, 0);
   return (base) => {
+    const t = time.value - struck.value.y;
+    other.visible = struck.value.z > 0.45 && t > 0 && t < 1.8;
     // From above one would see nothing but sleepers. So the horizon always lies in the upper part of what the window shows.
     const pitch = Math.asin(base.getWorldDirection(way).y);
     const top = Math.tan(pitch + THREE.MathUtils.degToRad(base.fov / 2));
@@ -160,8 +191,8 @@ function follow(model: THREE.Object3D, height: number, up: number): (base: THREE
   };
 }
 
-/** Flakes between the edge of the table and the view behind it, the near ones large and soft. */
-function snow(count: number): THREE.Points {
+/** Flakes between the edge of the table and the view behind it, the near ones large and soft. `slides`: what comes off the roof when a bomb shakes it. */
+function snow(count: number, slides = false): THREE.Points {
   const at = new Float32Array(count * 3), kind = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     at.set([(Math.random() - 0.5) * 2, Math.random(), Math.random() ** 1.4], i * 3);
@@ -172,18 +203,32 @@ function snow(count: number): THREE.Points {
   g.setAttribute('kind', new THREE.BufferAttribute(kind, 1));
   const px = { value: 1000 };
   const points = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { time, px },
-    vertexShader: /* glsl */ `attribute float kind; uniform float time, px; varying float a; void main() {
+    uniforms: { time, struck, px },
+    defines: slides ? { SLIDES: 1 } : {},
+    vertexShader: /* glsl */ `attribute float kind; uniform float time, px; ${STRUCK} varying float a; void main() {
       float z = mix(-38., -142., position.z), fast = 7. + 6. * kind;
       vec3 p = vec3(position.x * (70. - z * .75), 0., z);
       p.x += 5. * sin(time * (.35 + .3 * kind) + kind * 40.) + 2. * sin(time * 1.1 + kind * 90.);
       p.y = mix(-95. + 45. * (1. - position.z), 75., fract(position.y - time * fast / 150.));
+      #ifdef SLIDES
+        // along the eaves, one stretch after the other, and it turns to powder on its way
+        float f = since() - .15 - .9 * abs(position.x - struck.x * .01) - .5 * kind, at = fract(kind * 17.3);
+        // one half from the roof over the yard, one half from the eaves above, just behind the table
+        float near = step(.5, fract(kind * 5.7));
+        z = mix(-128., -37. - 6. * at, near);
+        p = vec3(position.x * mix(150., 62., near) + 7. * sin(kind * 90.) * f, mix(66., 34., near) - mix(52., 30., near) * f * f * (.45 + .25 * at), z);
+      #endif
       vec4 e = viewMatrix * vec4(p, 1.);
       gl_Position = projectionMatrix * e;
       // a flake of 4 to 9 mm, and wider by what the lens makes of it
       float size = mix(.42, .9, fract(kind * 7.3)) + .55 * (1. - position.z);
       gl_PointSize = max(1.5, size * projectionMatrix[1][1] * px / -e.z);
-      a = mix(.95, .42, 1. - position.z) * (.6 + .4 * kind); }`,
+      a = mix(.95, .42, 1. - position.z) * (.6 + .4 * kind);
+      #ifdef SLIDES
+        gl_PointSize *= 1.6 + 2.4 * at;
+        a = step(0., f) * smoothstep(2.1, .7, f) * .5 * min(1., struck.z * 1.3);
+      #endif
+    }`,
     fragmentShader: /* glsl */ `varying float a; void main() {
       float d = length(gl_PointCoord - .5) * 2.;
       gl_FragColor = vec4(vec3(.86, .92, 1.05), a * smoothstep(1., .45, d));${END}}`,
@@ -199,12 +244,15 @@ function snow(count: number): THREE.Points {
 /** Light that is not quite still, laid over what was painted: embers, a flame. */
 function flicker(at: [number, number, number], wide: number, high: number, color: number, strength: number, flat = true): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.ShaderMaterial({
-    uniforms: { time, tint: { value: new THREE.Color(color) }, strength: { value: strength } },
+    uniforms: { time, struck, tint: { value: new THREE.Color(color) }, strength: { value: strength } },
     vertexShader: PLACE,
-    fragmentShader: /* glsl */ `uniform float time, strength; uniform vec3 tint; varying vec2 v; ${NOISE}
+    fragmentShader: /* glsl */ `uniform float time, strength; uniform vec3 tint; varying vec2 v; ${NOISE} ${STRUCK}
       void main() {
         float d = length(v - .5) * 2.;
         float beat = .55 + .45 * noise(vec2(time * 1.7, 3.)) + .2 * (noise(vec2(time * 7., 9.)) - .5);
+        // it ducks, and then flares up
+        float gust = jolt(1.5);
+        beat *= 1. - .7 * struck.z * exp(-pow((since() - .12) * 9., 2.)) + 1.5 * gust * smoothstep(.1, .5, since()) * (.8 + .2 * sin(time * 16.));
         gl_FragColor = vec4(tint * strength * beat * pow(max(0., 1. - d), 2.), 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
@@ -216,7 +264,13 @@ function flicker(at: [number, number, number], wide: number, high: number, color
 
 /** A yard in the snow at the blue hour, and a stove that is hot. */
 function stove(model: THREE.Object3D): Life {
-  model.add(snow(900), steam([33, 21, -22], 9, 22, 0.8), steam([-15, 4, -27.5], 7, 12, 0.6),
+  // embers that fly up from the grate
+  const embers = sparks(46, /* glsl */ `
+    float f = (since() - .1 - .5 * k.x) / (.8 + 1.1 * k.y), on = step(0., f) * step(f, 1.) * step(k.z * .8, struck.z);
+    p = vec3(37. + (k.x - .5) * 15. + 5. * f * sin(f * 7. + k.y * 40.), 15. + 34. * f * (1.2 - .4 * f) * (.5 + .8 * k.y), -23. + 5. * (k.y - .5));
+    size = .55 * (1. - .5 * f) * on;
+    tint = mix(vec3(1., .34, .05), vec3(.9, .09, .01), f) * (1. - f) * on;`, 0.7);
+  model.add(embers, snow(240, true), snow(900), steam([33, 21, -22], 9, 22, 0.8), steam([-15, 4, -27.5], 7, 12, 0.6),
     flicker([35, 0.12, -14.5], 24, 20, 0xff5a18, 0.55), flicker([34.9, 5.4, -16.2], 11, 9, 0xff4a10, 0.85, false));
   return follow(model, -40, 0.62);
 }
@@ -229,14 +283,17 @@ function market(model: THREE.Object3D, scale: number): Life {
   const { neon } = layers(model, scale);
   const sky = model.getObjectByName('sky') as THREE.Mesh;
   const signs = new THREE.Mesh(sky.geometry, new THREE.ShaderMaterial({
-    uniforms: { time, map: { value: neon.map }, light: { value: neon.light } },
+    uniforms: { time, struck, map: { value: neon.map }, light: { value: neon.light } },
     vertexShader: PLACE,
-    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float time, light; varying vec2 v; ${NOISE}
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float time, light; varying vec2 v; ${NOISE} ${STRUCK}
       void main() {
-        float beat = noise(vec2(floor(time * 18.), 1.));
+        float beat = noise(vec2(floor(time * 5.), 1.));
         float buzz = 1. - step(.80, noise(vec2(time * .7, 5.))) * step(.45, beat) * .8;
         float slow = smoothstep(.0, .08, sin(time * 1.3) + .55);
         float on = v.x < .5 ? 1. : v.x < .625 ? .12 + .88 * slow : buzz;
+        // the mains give way for a moment, and everything comes back brighter
+        float t = since() - .09 * v.x;
+        on = on * (1. - struck.z * .85 * (smoothstep(.03, .08, t) * smoothstep(.34, .26, t) + smoothstep(.58, .66, t) * smoothstep(1.05, .92, t))) + .9 * jolt(1.1) * smoothstep(.7, 1.1, since());
         gl_FragColor = vec4(texture2D(map, v).rgb * light * on, 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
@@ -267,24 +324,40 @@ function market(model: THREE.Object3D, scale: number): Life {
   return follow(model, -20, 0.42);
 }
 
-/** Leaves that come down from the tree, one here and one there. */
-function falling(count: number): THREE.Points {
+/** Leaves that come down from the tree, one here and one there. `shaken`: many at once, when a bomb has shaken it. */
+function falling(count: number, shaken = false): THREE.Points {
   const kind = new Float32Array(count * 3).map(() => Math.random());
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(kind, 3));
   const px = { value: 1000 };
   const points = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { time, px },
-    vertexShader: /* glsl */ `uniform float time, px; varying vec3 k; varying vec2 turn; varying float a; void main() {
+    uniforms: { time, struck, px },
+    defines: shaken ? { SHAKEN: 1 } : {},
+    vertexShader: /* glsl */ `uniform float time, px; ${STRUCK} varying vec3 k; varying vec2 turn; varying float a; void main() {
       k = position;
       float z = mix(-44., -140., k.z), t = time * (.055 + .03 * k.y) + k.x * 7., n = floor(t), f = fract(t);
+      #ifdef SHAKEN
+        f = (since() - .05 - .7 * k.x) / (2.6 + 1.8 * k.y); n = floor(struck.y);
+      #endif
       float at = fract(sin(n * 12.9898 + k.y * 78.233) * 43758.5453);
       // it swings from side to side on its way, and is not there all the time
       vec3 p = vec3((at * 1.5 - .95) * (62. - z * .62) + f * 26. + 6. * sin(f * 21. + k.x * 9.), 0., z);
       p.y = mix(72., -75., f) - 2.5 * abs(cos(f * 21. + k.x * 9.));
+      #ifdef SHAKEN
+        // every second one comes down on the table, beside where one plays, lies there for a moment and is gone
+        if (fract(k.z * 31.) < .5) {
+          f = (since() - .05 - .8 * k.x) / (1.3 + .7 * k.y);
+          float side = fract(k.y * 13.) < .5 ? -1. : 1.;
+          p = vec3(side * mix(15., 46., at) + 4. * sin(f * 9. + k.x * 9.) * (1. - min(f, 1.)), mix(44., .5, min(f, 1.)), mix(-33., -14., fract(k.y * 5.3)));
+          f = min(f, 1.) + max(0., f - 1.) * .0001 - step(2.1, f) * 9.;
+        }
+      #endif
       float s = f * 17. + k.y * 20.;
       turn = vec2(cos(s), sin(s));
       a = step(.35, fract(at * 7.7));
+      #ifdef SHAKEN
+        a = step(0., f) * step(f, 1.001) * step(k.z * .9, struck.z);
+      #endif
       vec4 e = viewMatrix * vec4(p, 1.);
       gl_Position = projectionMatrix * e;
       gl_PointSize = a * 4.4 * projectionMatrix[1][1] * px / -e.z; }`,
@@ -318,8 +391,8 @@ function flock({ map, light }: Layer): THREE.Mesh {
   g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b.slice(3))), 3));
   g.instanceCount = all.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { time, map: { value: map }, light: { value: light } },
-    vertexShader: /* glsl */ `attribute vec3 spot, kind; uniform float time; varying vec2 v, c; varying float on;
+    uniforms: { time, struck, scared, map: { value: map }, light: { value: light } },
+    vertexShader: /* glsl */ `attribute vec3 spot, kind; uniform float time; uniform vec3 scared; varying vec2 v, c; varying float on; ${STRUCK}
       float h(float n) { return fract(sin(n * 91.7) * 43758.5453); }
       void main() {
         float small = step(.5, kind.x), air = step(1.5, kind.x);
@@ -333,12 +406,18 @@ function flock({ map, light }: Layer): THREE.Mesh {
         float stepping = mod(floor(time * mix(3.6, 7., small) + kind.z), 2.);
         float cell = small < .5 ? mix(mix(3., 2., picks), stepping, walks) : air < .5 ? picks * (1. - walks) : 2. + picks * (1. - walks);
         float left = a > b ? 1. : 0.;
+        // a bomb: the sparrows are up and away, and come back one by one
+        float flight = (time - scared.y - .25 * h(kind.y)) / (6.5 + 3. * h(kind.y + 3.));
+        float gone = air * smoothstep(.0, .16, flight) * (1. - smoothstep(.80, 1., flight)) * step(.001, scared.z), side = h(kind.y + 5.) < .5 ? -1. : 1.;
+        if (gone > 0.) cell = 2., left = (flight < .5 ? side : -side) < 0. ? 1. : 0.;
         vec2 p = position.xy;
         v = p;
         c = vec2((cell + mix(1. - p.x, p.x, left) * .98 + .01) / 4., (.99 - p.y * .98 + small) * .5);
         on = 1. - air;
         float hop = air * walks * 9. * go * (1. - go) + (1. - air) * walks * small * .7 * abs(sin(time * 15. + kind.z * 9.));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(x + (p.x - .5) * spot.z, spot.y + (p.y - .03) * spot.z + hop, 0., 1.);
+        hop += (1. - air) * spot.z * .55 * jolt(2.2) * abs(sin(since() * 8. + kind.z));
+        float flap = gone > 0. ? 1. + .45 * sin(time * 46. + kind.y) : 1.;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(x + side * gone * (70. + 60. * h(kind.y + 7.)) + (p.x - .5) * spot.z, spot.y + 95. * gone * gone + 6. * gone + (p.y - .03) * spot.z * flap + hop, 0., 1.);
       }`,
     fragmentShader: /* glsl */ `uniform sampler2D map; uniform float light; varying vec2 v, c; varying float on;
       void main() {
@@ -360,31 +439,34 @@ function breeze(sky: THREE.Mesh, mask: THREE.Texture, scale: number, sway: numbe
   const old = sky.material as THREE.MeshBasicMaterial;
   for (const t of [mask, old.map!]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   sky.material = new THREE.ShaderMaterial({
-    uniforms: { time, map: { value: old.map }, mask: { value: mask }, light: { value: old.color.r * scale }, sway: { value: sway }, glint: { value: glint } },
-    defines: { [green]: 1 },
+    uniforms: { time, struck, map: { value: old.map }, mask: { value: mask }, light: { value: old.color.r * scale }, sway: { value: sway }, glint: { value: glint } },
+    defines: { [green]: 1, GUST: green === 'FIRE' ? '5.5' : '2.' },
     vertexShader: PLACE,
-    fragmentShader: /* glsl */ `uniform sampler2D map, mask; uniform float time, light, sway; uniform vec3 glint; varying vec2 v; ${NOISE} ${BURST}
+    fragmentShader: /* glsl */ `uniform sampler2D map, mask; uniform float time, light, sway; uniform vec3 glint; varying vec2 v; ${NOISE} ${STRUCK} ${BURST}
       void main() {
         vec2 m = texture2D(mask, v).rg;
         vec2 p = v * vec2(2.5, 1.);
-        float gust = .45 + .9 * noise(vec2(p.x * 1.3 - time * .35, 2.));
+        float gust = .45 + .9 * noise(vec2(p.x * 1.3 - time * .35, 2.)) + GUST * jolt(.8) * smoothstep(0., .25, since());
         vec2 by = vec2(sin(time * 1.15 + p.x * 9. + p.y * 5.) + .5 * sin(time * 2.7 + p.x * 31.), .45 * sin(time * 1.7 + p.x * 17.));
         vec2 to = v + m.r * sway * gust * by * vec2(.4, 1.);
         #ifdef WATER
           // ripples lie closer together the further away they are
           float wet = m.g * (1. - m.r), near = max(.004, v.y - .683);
+          // a ring that runs out from below the table, and waves behind it
+          float away = length((v - vec2(.5 + struck.x / 410., .80)) * vec2(2.5, 5.)), front = away - since() * .42;
+          float ring = sin(front * 70.) * exp(-front * front * 22.) * jolt(.75) * step(.001, since());
           vec2 w = vec2(p.x * 9., 1.9 / (near + .045));
           float a = noise(w * vec2(1., 2.2) + vec2(time * .25, time * .9)) - .5, b = noise(w * vec2(2.3, 5.) + vec2(-time * .4, time * 1.3)) - .5;
-          vec3 c = texture2D(map, to + wet * vec2(.0032, .030) * vec2(1., .55) * (a + .6 * b) * smoothstep(0., .12, near)).rgb * light;
+          vec3 c = texture2D(map, to + wet * vec2(.0032, .030) * vec2(1., .55) * ((a + .6 * b) * (1. + 1.2 * jolt(.5)) + 1.1 * ring) * smoothstep(0., .12, near)).rgb * light;
           // the low sun, on the edge of a wave here and there
           float line = exp(-pow((p.x - 1.36) * 1.9, 2.));
           c += wet * glint * (.25 + .75 * line) * smoothstep(.02, .42, a * .7 + b * .75) * smoothstep(.01, .12, near) * .42;
-          c *= 1. + wet * .10 * a;
+          c *= 1. + wet * (.10 * a + .30 * ring);
           gl_FragColor = vec4(c, 1.);
         #elif defined(FIRE)
           vec3 c = texture2D(map, to).rgb * light, color;
           vec2 at = vec2(v.x * 410. - 205., 72. - v.y * 164.);
-          for (int i = 0; i < 3; i++) {
+          for (int i = 0; i < 4; i++) {
             vec4 b = burst(float(i), time, color);
             float flash = b.w * exp(-b.z * 1.9) * smoothstep(0., .08, b.z);
             vec2 d = (at - b.xy) / 34.;
@@ -412,8 +494,12 @@ function yard(model: THREE.Object3D, scale: number): Life {
   them.position.z = -149;
   them.renderOrder = 1;
   sky.add(smoke, them);
-  model.add(falling(16));
-  return follow(model, -49, 0.5);
+  const passing = shadows(), follows = follow(model, -49, 0.5);
+  model.add(falling(16), falling(54, true), passing);
+  return (base) => {
+    passing.visible = time.value - scared.value.y < 2.2 && scared.value.z > 0;
+    follows(base);
+  };
 }
 
 /** A boat, ducks and an egret, each with its picture in the water: one draw call. */
@@ -434,8 +520,8 @@ function fleet({ map, light }: Layer): THREE.Mesh {
   g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b[2])), 3));
   g.instanceCount = all.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { time, map: { value: map }, light: { value: light } },
-    vertexShader: /* glsl */ `attribute vec3 spot, kind; attribute vec4 cell; uniform float time; varying vec2 v; varying vec4 c; varying float seed;
+    uniforms: { time, struck, map: { value: map }, light: { value: light } },
+    vertexShader: /* glsl */ `attribute vec3 spot, kind; attribute vec4 cell; uniform float time; ${STRUCK} varying vec2 v; varying vec4 c; varying float seed;
       void main() {
         v = position.xy; c = cell; seed = kind.y * 3. + kind.z;
         float crosses = step(.5, kind.x) * step(kind.x, 1.5), swims = step(1.5, kind.x);
@@ -444,6 +530,9 @@ function fleet({ map, light }: Layer): THREE.Mesh {
         vec3 at = vec3(spot.x + swims * (26. * sin(t) + 9. * sin(t * 2.3)), spot.y + swims * (.9 * sin(t * 1.7) + .07 * sin(time * 1.9 + seed)), 0.);
         at.x += crosses * (300. - mod(time * 2.3 + 222., 600.));
         at.y += crosses * .12 * sin(time * .9);
+        // ducks hurry off and bob on the wave
+        at.x += swims * sign(at.x - struck.x + .01) * 7. * (1. - exp(-since() * 1.6)) * jolt(.3);
+        at.y += (swims * .8 + crosses * .35) * jolt(.7) * sin(since() * 5. - abs(at.x) * .05);
         if (swims * (26. * cos(t) + 20.7 * cos(t * 2.3)) > 0.) v.x = 1. - v.x;
         float tilt = crosses * .008 * sin(time * .8);
         vec2 p = vec2(position.x - .5, position.y * cell.w / cell.z * .5) * spot.z;
@@ -486,8 +575,8 @@ function sparks(count: number, place: string, blur: number, more: Record<string,
   g.setAttribute('index', new THREE.BufferAttribute(new Float32Array(count).map((_, i) => i), 1));
   const px = { value: 1000 };
   const points = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { time, px, blur: { value: blur }, ...more },
-    vertexShader: /* glsl */ `attribute float index; uniform float time, px; uniform sampler2D mask; varying vec3 tint; ${BURST}
+    uniforms: { time, struck, px, blur: { value: blur }, ...more },
+    vertexShader: /* glsl */ `attribute float index; uniform float time, px; uniform sampler2D mask; varying vec3 tint; ${STRUCK} ${BURST}
       void main() {
         vec3 k = position, p; float size;
         ${place}
@@ -522,7 +611,9 @@ function lamp(model: THREE.Object3D, scale: number): Life {
   const flies = sparks(18, /* glsl */ `
     float z = mix(-42., -128., k.z), n = index;
     p = vec3((k.x - .5) * (110. - z) + 7. * sin(time * .23 + n) + 3. * sin(time * .61 + n * 2.), mix(-30., 22., k.y) * (.3 - z / 150.) + 3. * sin(time * .37 + n * 4.), z);
-    float on = smoothstep(.25, .95, sin(time * (.7 + .5 * k.y) + n * 2.4));
+    // all of them light up and rise
+    p.y += 15. * (1. - exp(-since() * 1.2)) * jolt(.45);
+    float on = max(smoothstep(.25, .95, sin(time * (.7 + .5 * k.y) + n * 2.4)), smoothstep(0., .5, since()) * min(1., 1.6 * jolt(.5)));
     size = mix(.9, 1.7, k.x);
     tint = vec3(.72, 1., .22) * on * .9;`, 0.95);
   afloat.renderOrder = 1;
@@ -536,18 +627,19 @@ function feast(model: THREE.Object3D, scale: number): Life {
   const { mask } = layers(model, scale);
   const sky = model.getObjectByName('sky') as THREE.Mesh;
   breeze(sky, mask.map, scale, 0.005, 'FIRE');
-  const rockets = sparks(330, /* glsl */ `
-    float i = mod(index, 3.), n = floor(index / 3.);
+  // each ray is four points that follow one another
+  const rockets = sparks(4 * 64 * 4, /* glsl */ `
+    float i = mod(index, 4.), n = floor(index / 16.), late = floor(mod(index, 16.) / 4.);
     vec3 color; vec4 b = burst(i, time, color);
     // directions spread over a ball, seen from the side
-    float up = k.x * 2. - 1., a = k.y * 6.2832;
-    vec2 d = vec2(cos(a) * sqrt(1. - up * up), up) * mix(.86, 1.05, k.z);
-    float out_ = 1. - exp(-b.z * 2.3);
-    p = vec3(b.xy + d * 25. * out_ - vec2(0., 1.5 * b.z * b.z), -149.2);
+    float up = roll(n + i * 7. + .1) * 2. - 1., a = roll(n + i * 7. + .6) * 6.2832, own = roll(n + i * 7. + .9), big = step(2.5, i);
+    vec2 d = vec2(cos(a) * sqrt(1. - up * up), up) * mix(.80, 1.05, own);
+    float age = max(0., b.z - late * .085), out_ = 1. - exp(-age * 2.3);
+    p = vec3(b.xy + d * mix(25., 34., big) * out_ - vec2(0., 1.5 * age * age), -149.2);
     float seen = texture2D(mask, vec2((p.x + 205.) / 410., (72. - p.y) / 164.)).g;
-    float left = smoothstep(2.9, .7, b.z + k.z * .7) * b.w * smoothstep(0., .05, b.z);
-    size = mix(2.4, 1.5, out_) * step(.001, left);
-    tint = mix(color, vec3(1., .9, .7), .5 * exp(-b.z * 2.5)) * left * seen * (.62 + .5 * step(1.4, b.z) * sin(time * 30. + k.x * 50.));`, 0.6, { mask: { value: mask.map } });
+    float left = smoothstep(2.9, .7, b.z + own * .7) * b.w * smoothstep(0., .05, b.z) * exp(-late * .75);
+    size = mix(3., 1.7, out_) * (1. - .13 * late) * step(.001, left);
+    tint = mix(color, vec3(1., .9, .7), .5 * exp(-b.z * 2.5)) * left * seen * (.8 + .5 * step(1.4, b.z) * sin(time * 30. + own * 50.));`, 0.7, { mask: { value: mask.map } });
   rockets.renderOrder = 1;
   const sparklers = sparks(54, /* glsl */ `
     float i = mod(index, 3.), t = time * 2.6 + k.x * 9., f = fract(t), a = roll(floor(t) + index) * 6.2832;
@@ -559,6 +651,82 @@ function feast(model: THREE.Object3D, scale: number): Life {
   sky.add(rockets, sparklers);
   model.add(steam([-16.5, 9, -28.5], 9, 18, 0.35));
   return follow(model, -34, 0.5);
+}
+
+const [LEFT, MIDDLE, RIGHT] = leaves.uBath.value;
+/** What the light on the table does after a bomb, for each place: that is what one sees while one looks down on it. Returns how far a hanging lamp swings, from -1 to 1. */
+export function answer(place: string): number {
+  const t = time.value - struck.value.y, hard = struck.value.z;
+  for (const k of leaves.uBath.value) k.set(1, 1, 1);
+  leaves.uBars.value = 0;
+  leaves.uRipple.value = place === 'lake' ? 0.2 : 0;
+  if (!hard || t < 0 || t > 6) return 0;
+  const fades = (fast: number) => hard * Math.exp(-t * fast);
+  const rises = (from: number, to: number) => THREE.MathUtils.smoothstep(t, from, to);
+  switch (place) {
+    case 'lamp': {
+      // it ducks, flares up and swings
+      const k = 1 - 0.6 * hard * Math.exp(-(((t - 0.12) * 9) ** 2)) + 0.75 * fades(0.9) * rises(0.15, 0.4);
+      const aside = Math.sin(t * 4.2) * fades(0.6) * 0.6;
+      for (const [i, q] of leaves.uBath.value.entries()) q.setScalar(k * (1 + (i - 1) * aside));
+      return Math.sin(t * 4.2) * fades(0.75) * rises(0, 0.2);
+    }
+    case 'feast': {
+      // the rocket over the roofs is seen on the cloth
+      const k = (1.5 * fades(1.7) * rises(0.05, 0.16) + 0.55 * hard * rises(0.9, 1.2) * (1 - rises(1.7, 2.8)) * (0.75 + 0.25 * Math.sin(t * 13))) * 0.9;
+      for (const q of leaves.uBath.value) q.set(1 + k, 1 + k * 0.72, 1 + k * 0.3);
+      return 0;
+    }
+    case 'lake':
+      leaves.uRipple.value += 2.4 * fades(0.45) * rises(0.1, 0.7);
+      return 0;
+    case 'train':
+      leaves.uBars.value = 0.62 * Math.min(1, hard * 1.3) * rises(0.1, 0.24) * (1 - rises(1.3, 1.5));
+      return 0;
+    case 'stove': {
+      const k = 2.4 * fades(0.8) * rises(0.05, 0.3) * (0.85 + 0.15 * Math.sin(t * 15));
+      RIGHT.set(1 + k, 1 + k * 0.5, 1 + k * 0.1);
+      MIDDLE.set(1 + k * 0.34, 1 + k * 0.14, 1);
+      return 0;
+    }
+    case 'market': {
+      // the mains give way twice, as the signs do: nothing may flash more than three times a second
+      const step = THREE.MathUtils.smoothstep, back = 0.3 * fades(1.1) * rises(0.95, 1.3);
+      const dip = (t: number) => hard * 0.7 * (step(t, 0.03, 0.08) * (1 - step(t, 0.26, 0.34)) + step(t, 0.58, 0.66) * (1 - step(t, 0.92, 1.05)));
+      LEFT.setScalar(1 + back - dip(t));
+      RIGHT.setScalar(1 + back - dip(t - 0.09));
+      MIDDLE.setScalar(1 - 0.12 * dip(t));
+      return 0;
+    }
+  }
+  return 0;
+}
+
+/** Birds that fly up throw their shadow on the table: across it in a second. */
+function shadows(): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(150, 76), new THREE.ShaderMaterial({
+    uniforms: { time, scared },
+    vertexShader: PLACE,
+    fragmentShader: /* glsl */ `uniform float time; uniform vec3 scared; varying vec3 at;
+      void main() {
+        float t = time - scared.y, a = 0.;
+        for (int i = 0; i < 5; i++) {
+          float k = float(i), own = fract(k * .618 + .2), go = t - .12 - .13 * k;
+          vec2 p = at.xz - vec2(-62. + (96. + 30. * own) * go, -4. - 26. * own + (18. * own - 14.) * go);
+          p = mat2(.95, -.3, .3, .95) * p * .5;
+          float beat = .45 + .55 * abs(sin(t * 17. + k * 2.));
+          float body = length(p * vec2(.42, 1.15)), wing = length((p - vec2(-.4 - .25 * abs(p.y), 0.)) * vec2(1.25, .42 / beat));
+          a = max(a, smoothstep(1.35, .35, min(body, wing)) * step(0., go));
+        }
+        gl_FragColor = vec4(.03, .015, .01, a * .55 * step(.001, scared.z));
+      }`,
+    transparent: true, depthWrite: false,
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.06, 4);
+  mesh.renderOrder = 1;
+  mesh.userData.passing = true;
+  return mesh;
 }
 
 const LIVES: Record<string, (model: THREE.Object3D, scale: number) => Life> = { yard, lamp, feast, lake, train, stove, market };
