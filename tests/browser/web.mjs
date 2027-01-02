@@ -1265,6 +1265,8 @@ const T = {
     }, `${what}: ${p.name} is ${away ? 'away' : 'back'} for the others`, 30_000);
     const looksAway = async (p, what, meanwhile) => {
       asleep.add(p);
+      // a card that is being played says that somebody is there
+      await pause(800);
       try {
         await turns(p, true);
         await told(p, true, what);
@@ -1388,6 +1390,8 @@ const T = {
     const end = began + Number(process.env.MINUTES ?? 12) * 60e3;
     for (let k = 0; Date.now() < end; k++) for (const [what, run] of Object.entries(things)) {
       if (Date.now() > end || (process.env.THING && !what.includes(process.env.THING))) continue;
+      // it ends the match: not each time, or none would be played to its end
+      if (what.startsWith('one is sent away') && k % 2 === 0 && !process.env.THING) continue;
       try { await run(what); } catch (e) { wrong(`${what}: ${e.message.split('\n')[0]}`); for (const p of r.people) await p.page.screenshot({ path: join(SHOTS ?? '/tmp', `evening-${k}-${p.name}.png`) }).catch(() => {}); asleep.clear(); }
       await pause(4000);
     }

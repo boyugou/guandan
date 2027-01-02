@@ -97,7 +97,10 @@ export const canPress = (() => {
   }
 })();
 async function through(bytes: Bytes, by: CompressionStream | DecompressionStream): Promise<Bytes> {
-  const reader = new Blob([bytes]).stream().pipeThrough(by as ReadableWritablePair<Bytes, Bytes>).getReader();
+  // not by way of a Blob: Safari can fail to read one
+  const into = (by.writable as WritableStream<Bytes>).getWriter();
+  for (const done of [into.write(bytes), into.close()]) done.catch(() => {});
+  const reader = (by.readable as ReadableStream<Bytes>).getReader();
   const parts: Bytes[] = [];
   for (let size = 0; ; ) {
     const { done, value } = await reader.read();
@@ -118,7 +121,7 @@ const unpress = (b: Bytes) => through(b.slice(3, 3 + ((b[1] << 8) | b[2])), new 
 /** `where` is not hidden, but the message opens only in the place for which it was sealed. `small`: the other side can read what was pressed. */
 export async function seal(key: CryptoKey, where: string, what: unknown, small = false): Promise<Bytes> {
   let text = utf8.encode(JSON.stringify(what));
-  if (small && text.length > STEP) text = await press(text);
+  if (small && text.length > STEP) text = await press(text).catch(() => text);
   // JSON does not mind blanks at its end
   const padded = new Uint8Array(Math.ceil(text.length / STEP) * STEP).fill(32);
   padded.set(text);
