@@ -1,14 +1,15 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Seat } from '../engine/engine';
+import { once, stop } from '../beat';
+import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Rules, type Seat } from '../engine/engine';
 import { phrase, zh } from '../lang';
 import { FIRST, FIRST_COUNT } from '../lang/phrases';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak, objectionable } from './say';
-import { onward, recalled, settle, wanted, mayUndo, open } from './settings';
+import { anew, atEnd, endsAfter, mayGoOn, mayUndo, onward, open, planned, recalled, settle, wanted } from './settings';
 import { begun, count, isTally, moved, tell, type Story, type Tally } from './story';
 
 export interface Thinker {
@@ -122,7 +123,7 @@ export class Table {
   /** How it was before the last play of a person, and from when that is. */
   private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number } | null = null;
   /** That person asks to have it back. */
-  private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: ReturnType<typeof setTimeout> } | null = null;
+  private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: number } | null = null;
   /** Whoever waits is looking on. */
   private shown = false;
   /** Who has taken something back in this round. */
@@ -140,10 +141,11 @@ export class Table {
   private readonly out = new Map<string, Gone>();
   /** The last number given to a room that people sit in. */
   private places = 0;
-  private readonly hinting = new Set<Person>();
+  /** Whose hint is being thought about, and whether they have asked again since. */
+  private readonly hinting = new Map<Person, boolean>();
   private turn = 0;
   private broadcast = 0;
-  private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
+  private due: { timer: number; at: number } | null = null;
   private clockAt: number | null = null;
   /** Since when somebody is waited for, and the knocks for them in this turn. */
   private since = 0;
@@ -491,10 +493,18 @@ export class Table {
     // the button is not there then; a page of an older version has it, and waits for an answer
     if (!this.settings.hint) return p.port?.({ at: 'hint', moves: [], turn });
     // one question at a time, or the robots have no time left to think
-    if (this.hinting.has(p)) return;
-    this.hinting.add(p);
-    const moves = await this.thinker.hint(game.blind(this.seed())).finally(() => this.hinting.delete(p));
-    if (this.turn === turn && !this.shut) p.port?.({ at: 'hint', moves, turn });
+    if (this.hinting.has(p)) return void this.hinting.set(p, true);
+    this.hinting.set(p, false);
+    const still = () => this.turn === turn && this.game === game && !this.shut;
+    const ask = () => this.thinker.hint(game.blind(this.seed()));
+    // the button waits for an answer: who thinks may fail once, and after that the simplest move has to do
+    const moves = await ask().catch(() => (still() ? ask() : [])).catch(() => (still() ? game.legal().slice(0, 1) : []));
+    const again = this.hinting.get(p);
+    this.hinting.delete(p);
+    if (still()) return p.port?.({ at: 'hint', moves, turn });
+    // the answer comes too late, and they have asked again when it was their turn once more
+    const now = this.seatOf(p);
+    if (again && now !== null) void this.hint(p, now);
   }
 
   // ---- what the host does ----
@@ -649,17 +659,44 @@ export class Table {
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
-    // rules are fixed while a match goes on. What may be looked up is not, but a round is played to its end as it began
-    const { recall, counter, hint, rules } = this.settings, want = wanted(settings);
-    if (!this.game) this.settings = onward(settings);
-    else if (this.over()) this.settings = { ...onward(settings), rules };
+    const { game } = this, now = this.settings;
+    if (!game) this.settings = anew(settings);
     else {
-      const { next: _, ...now } = settings;
-      this.settings = { ...now, rules, recall, counter, hint, ...((want.recall !== recall || want.counter !== counter || want.hint !== hint) && { next: want }) };
+      // a round is played to its end as it began, and so is what is told of a match that is over
+      const look = game.look(0), want = wanted(settings), was = wanted(now);
+      const { next: _, early: __, start: ___, ...rest } = settings;
+      const { rounds } = want.rules;
+      const fine = look.phase === Phase.MatchOver || (now.early === undefined && !atEnd(now, look) && (!rounds || rounds > look.round));
+      const rules = { ...want.rules, people: now.rules.people, rounds: fine ? rounds : was.rules.rounds };
+      const same = (Object.keys(rules) as (keyof Rules)[]).every((k) => rules[k] === planned(now)[k]);
+      const keep = { ...rest, rules: now.rules, recall: now.recall, counter: now.counter, hint: now.hint, ...(now.early !== undefined && { early: now.early }) };
+      const looks = want.recall !== now.recall || want.counter !== now.counter || want.hint !== now.hint;
+      this.settings = same && !looks ? keep : { ...keep, next: { recall: want.recall, counter: want.counter, hint: want.hint, ...(!same && { rules }) } };
+      if (look.phase === Phase.RoundOver) this.settled();
+      else if (look.phase === Phase.MatchOver) this.settings = { ...this.settings, recall: want.recall, counter: want.counter, hint: want.hint };
     }
     this.fit();
     this.room();
     this.go();
+    this.tell();
+  }
+  /** What was chosen for the next round holds from now on: between two rounds, and the engine is told. */
+  private settled() {
+    const settings = onward(this.settings);
+    // what the engine does not take is not said to hold either
+    this.settings = this.game!.change(settings.rules) ? settings : { ...settings, rules: this.settings.rules };
+  }
+  /** The host ends the match after this round, or between two rounds after the next one; or has thought better of it. */
+  finish(on: boolean) {
+    const { game, settings } = this;
+    if (!game) return;
+    const look = game.look(0), after = endsAfter(settings, look);
+    if (on ? after === null : !mayGoOn(settings, look)) return;
+    const { early, ...rest } = settings;
+    const rules = { ...settings.rules, rounds: on ? after! : early! };
+    if (!game.change(rules)) return;
+    this.settings = on ? { ...rest, rules, early: settings.rules.rounds } : { ...rest, rules };
+    this.room();
     this.tell();
   }
   /** Whether four or six play, before a match. */
@@ -681,8 +718,9 @@ export class Table {
     this.forget();
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
-    this.settings = onward(this.settings);
-    this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
+    const { start, ...settings } = anew(this.settings);
+    this.settings = settings;
+    this.game = this.engine.open(settings.rules, [seed[0], seed[1]], start);
     this.story = begun();
     // what was seen in the match before is over
     for (const x of this.sat.values()) x.round = 0, delete x.name;
@@ -704,22 +742,25 @@ export class Table {
   }
   private another() {
     this.forget();
-    this.settings = onward(this.settings);
-    this.game!.next();
+    const game = this.game!;
+    // after the last round of a match comes the first of another
+    if (game.look(0).phase === Phase.MatchOver) this.settings = anew(this.settings);
+    this.settled();
+    game.next();
   }
   /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
   rise() {
     for (const p of [...this.people.values()]) this.leave(p);
   }
   private forget() {
-    if (this.plea) clearTimeout(this.plea.timer);
+    if (this.plea) stop(this.plea.timer);
     this.plea = this.before = null;
     this.undone.clear();
   }
   /** Back into the room. */
   end() {
     this.forget();
-    this.settings = onward(this.settings);
+    this.settings = anew(this.settings);
     this.game?.close();
     this.game = null;
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);
@@ -739,7 +780,7 @@ export class Table {
     this.shut = true;
     this.forget();
     this.epoch++;
-    if (this.due) clearTimeout(this.due.timer);
+    if (this.due) stop(this.due.timer);
     this.game?.close();
     this.game = null;
   }
@@ -765,7 +806,7 @@ export class Table {
   private begs(seat: Seat) {
     if (!this.undoes(seat)) return;
     const waits = this.seats.filter((s) => { const { person: p, stand } = this.chairs[s]; return (s & 1) !== (seat & 1) && p?.port && !p.auto && !stand; });
-    this.plea = { seat, at: Date.now(), waits: new Set(waits), timer: setTimeout(() => this.answer(false), UNDO) };
+    this.plea = { seat, at: Date.now(), waits: new Set(waits), timer: once(() => this.answer(false), UNDO) };
     if (!waits.length) return this.answer(true);
     // meanwhile no robot plays
     this.go();
@@ -774,7 +815,7 @@ export class Table {
   private answer(yes: boolean) {
     const { plea, before } = this;
     if (!plea) return;
-    clearTimeout(plea.timer);
+    stop(plea.timer);
     this.plea = null;
     // nobody's time has run while it was decided
     if (this.clockAt) this.clockAt += Date.now() - plea.at;
@@ -783,6 +824,8 @@ export class Table {
     this.before = null;
     const game = yes && before && this.engine.load(before.save);
     if (!game) return this.go(), this.tell();
+    // the host may have decided meanwhile after which round the match ends
+    game.change(this.settings.rules);
     this.game?.close();
     this.game = game;
     this.story = before.story;
@@ -795,7 +838,7 @@ export class Table {
     const { story } = this, moves = this.round?.moves.length ?? 0;
     if (!this.game?.play(seat, move)) return false;
     if (!robot) {
-      if (this.plea) clearTimeout(this.plea.timer), (this.plea = null);
+      if (this.plea) stop(this.plea.timer), (this.plea = null);
       this.before = save ? { seat, at: Date.now(), save, story, moves } : null;
     }
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
@@ -831,7 +874,7 @@ export class Table {
       this.clockAt = null;
       this.since = Date.now();
     }
-    if (this.due) clearTimeout(this.due.timer);
+    if (this.due) stop(this.due.timer);
     this.due = null;
     const epoch = ++this.epoch;
     const { game } = this;
@@ -839,7 +882,7 @@ export class Table {
     if (this.plea) return;
     const look = game.look(0);
     const after = (ms: number, f: () => void) => {
-      this.due = { at: Date.now() + ms, timer: setTimeout(() => epoch === this.epoch && f(), ms) };
+      this.due = { at: Date.now() + ms, timer: once(() => epoch === this.epoch && f(), ms) };
     };
     if (look.phase === Phase.RoundOver || look.phase === Phase.MatchOver) {
       // whoever lets a robot play for them does not keep the others waiting
@@ -901,6 +944,8 @@ export class Table {
       // no robot knows the game of six: the simplest move is made, a pass where one may
       move = this.six ? game.legal()[0] : await this.thinker.move(game.blind(this.seed()), level);
     } catch {
+      // the match may have been ended meanwhile, and its game closed
+      if (epoch !== this.epoch) return;
       move = game.legal()[0];
     }
     // the game may have been closed while the robot was thinking
@@ -910,7 +955,7 @@ export class Table {
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
-    if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+    if (pause > 0) await new Promise<void>((r) => once(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
     if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);

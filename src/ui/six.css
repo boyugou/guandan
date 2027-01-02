@@ -12,15 +12,19 @@
   /* with the button to talk and the microphone the line is full */
   .room.real:has(.how-many):has(.talk-button) .close-room { padding-inline: .55em; margin-left: .25em; }
   .room.real:lang(en):has(.how-many):has(.talk-button) .close-room { width: 4.3em; margin-left: .2em; padding-inline: .25em; }
+  /* three of them beside the invitation: each in two lines */
+  .room.real > header:has(.close-room ~ .close-room ~ .close-room) .close-room { padding: .2em .35em; margin-left: .35em; line-height: 1.14; min-height: 34px; border-radius: 12px; white-space: normal; text-wrap: balance; }
+  .room.real > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.9em; }
+  .room.real:lang(en) > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 4em; padding-inline: .1em; margin-left: .25em; font-size: .94em; }
 }
 @media (min-width: 901px) and (max-width: 1400px) {
-  .room.real:lang(en):has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 5em; padding: .25em; line-height: 1.14; text-wrap: balance; white-space: normal; }
+  .room.real:lang(en) > header:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 5em; padding: .25em; line-height: 1.14; text-wrap: balance; white-space: normal; }
 }
 @media (max-width: 900px) {
-  /* three buttons with words beside it: two short lines each, in every language */
-  .room.real:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.4em; margin-left: .2em; padding: .2em .1em; line-height: 1.14; min-height: 34px; text-wrap: balance; white-space: normal; }
-  .room.real:lang(en):has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 4.45em; margin-left: .15em; font-size: .84em; letter-spacing: -.01em; }
-  .room.real:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) > header .icon-button { width: 34px; }
+  /* and the three with the button to talk and the microphone beside them */
+  .room.real > header:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.4em; margin-left: .2em; padding: .2em .1em; line-height: 1.14; min-height: 34px; text-wrap: balance; white-space: normal; }
+  .room.real:lang(en) > header:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 4.45em; margin-left: .15em; font-size: .84em; letter-spacing: -.01em; }
+  .room.real > header:has(.how-many):has(.talk-button):has(.close-room ~ .close-room ~ .close-room) .icon-button { width: 34px; }
 }
 .plain .room:not(.six):has(.how-many) .places {
   padding-top: max(38px, 42px * var(--u)); grid-template-rows: repeat(3, auto); align-content: space-evenly;

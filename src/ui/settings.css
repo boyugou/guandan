@@ -7,6 +7,11 @@
 .rows-of > * { box-sizing: border-box; width: 100%; min-height: max(48px, calc(46px * var(--u))); padding: calc(6px * var(--u)) var(--side); }
 /* on the smallest phone the way out of a match is seen without scrolling */ .menu .rows-of > * { min-height: max(44px, calc(46px * var(--u))); padding-block: 0; }
 .rows-of > * + * { border: 0 !important; background: linear-gradient(var(--rule), var(--rule)) 50% 0 / calc(100% - 2 * var(--side)) 1px no-repeat; }
+@media (max-height: 359px) and (min-width: 500px) {
+  .menu:first-child .rows-of:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .menu:first-child .rows-of > :nth-child(2):not(:last-child) { background: none; }
+  .menu:first-child .rows-of > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .rows-of > .choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(7px * var(--u)) calc(16px * var(--u)); }
 .rows-of .label { flex: 1 1 0; white-space: nowrap; text-align: left; font-weight: 500; font-size: 1.05em; line-height: 1.3; }
 .rows-of .note-of { display: block; min-width: 11em; margin-top: 1px; white-space: normal; font-weight: 400; font-size: .86em; color: var(--soft); }
@@ -50,3 +55,5 @@ dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(
 @media (prefers-reduced-motion: reduce) { .rows-of .switch i, .rows-of .switch i::after, .rows-of > ::after { transition: none !important; } }
 /* where the page is higher than wide the sides have a line of their own, for in other languages their names are longer */ .narrow .settings > header { flex-wrap: wrap; row-gap: calc(4px * var(--u)); } .narrow .settings .sides-of { order: 3; flex: 1 0 100%; max-width: none; margin: 0; }
 .narrow .rows-of .options { grid-auto-columns: auto; }
+/* All thirteen levels in one row, and the rows of both sides alike. */
+.options:has(> :nth-child(13)) { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); flex: 0 1 max(390px, calc(404px * var(--u))); } .options:has(> :nth-child(13)) button { padding-inline: 0; }

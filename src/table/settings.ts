@@ -1,6 +1,6 @@
 // What the host chooses for the table, and what of it each seat is then shown.
 
-import { RULES, type Look, type Rules } from '../engine/engine';
+import { Phase, RULES, type Look, type Rules, type Start } from '../engine/engine';
 import type { Lookup, Recall, Settings } from './protocol';
 
 /**
@@ -15,10 +15,39 @@ const lookup = (kept: Partial<Lookup> | null | undefined): Lookup => {
   const recall = RECALLS.includes(kept?.recall as Recall) ? kept!.recall! : SETTINGS.recall;
   return { recall, counter: typeof kept?.counter === 'boolean' ? kept.counter : recall === 'all', hint: kept?.hint !== false };
 };
-/** What may be looked up as the host wants it now, perhaps only from the next round on. */
-export const wanted = ({ recall, counter, hint, next }: Settings): Lookup => next ?? { recall, counter, hint };
+/** The length of the match as it was chosen, also where the host has ended it early. */
+export const planned = ({ rules, early }: Settings): Rules => (early === undefined ? rules : { ...rules, rounds: early });
+/** What may be looked up, and the rules, as the host wants them now, perhaps only from the next round on. */
+export const wanted = (s: Settings): Lookup & { rules: Rules } => {
+  const { recall, counter, hint, rules } = s.next ?? s;
+  return { recall, counter, hint, rules: (s.next && rules) || planned(s) };
+};
 /** As it is from the next round on. */
-export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
+export const onward = (s: Settings): Settings => {
+  const { next, ...settings } = s;
+  if (!next?.rules) return { ...settings, ...next };
+  // a match that is to end early does so whatever else has changed; the length is then for when that is taken back
+  return s.early === undefined ? { ...settings, ...next, rules: next.rules } : { ...settings, ...next, rules: { ...next.rules, rounds: s.rules.rounds }, early: next.rules.rounds };
+};
+/** As it is for the next match. */
+export const anew = (s: Settings): Settings => {
+  const { early: _, ...settings } = onward(s);
+  return { ...settings, rules: planned(onward(s)) };
+};
+/** Whether the length can no longer change after this round: it is the last one, or there is an extra one. */
+export const atEnd = ({ rules: { rounds } }: Settings, { round }: Pick<Look, 'round'>) => rounds > 0 && round >= rounds;
+/** The round after which the match ends if the host says so now: this one, or between two rounds the next. null where it ends then anyway, or is over. */
+export function endsAfter(s: Settings, look: Pick<Look, 'round' | 'phase'>): number | null {
+  const round = look.round + +(look.phase === Phase.RoundOver);
+  return s.early !== undefined || look.phase === Phase.MatchOver || atEnd(s, look) || round === s.rules.rounds || round > 99 ? null : round;
+}
+/** Whether that can still be taken back: until the round is over. */
+export const mayGoOn = (s: Settings, look: Pick<Look, 'round' | 'phase'>) => s.early !== undefined && (look.round < s.rules.rounds || (look.round === s.rules.rounds && look.phase < Phase.RoundOver));
+
+const LENGTHS = [0, 4, 8];
+const rulesOf = (kept: Partial<Rules> | null | undefined): Rules => ({ ...RULES, ...kept });
+const isStart = (s: Partial<Start> | null | undefined): s is Start =>
+  Array.isArray(s?.levels) && s.levels.length === 2 && s.levels.every((l) => Number.isInteger(l) && l >= 0 && l < 13) && (s.banker === 0 || s.banker === 1);
 
 /** Whether a misclick may be taken back. Where nobody chose: unless it is played as at tournaments, where nothing may be looked up. */
 export const mayUndo = ({ undo, recall }: Pick<Settings, 'undo' | 'recall'>) => undo ?? recall !== 'none';
@@ -26,12 +55,14 @@ export const mayUndo = ({ undo, recall }: Pick<Settings, 'undo' | 'recall'>) => 
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
-    rules: { ...RULES, ...kept?.rules },
+    rules: rulesOf(kept?.rules),
     clock: kept?.clock ?? SETTINGS.clock,
     ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
     ...(typeof kept?.undo === 'boolean' && { undo: kept.undo }),
-    ...(kept?.next && { next: lookup(kept.next) }),
+    ...(kept?.next && { next: { ...lookup(kept.next), ...(kept.next.rules && { rules: rulesOf(kept.next.rules) }) } }),
+    ...(LENGTHS.includes(kept?.early as number) && { early: kept!.early }),
+    ...(isStart(kept?.start) && { start: kept.start }),
   };
 }
 

@@ -92,6 +92,8 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
       return stringify(x, ...a);
     };
   }, { name: called, face, flat, tempo, sound, voice, skip, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  // WebKit has none, and the page asks only once whether there is one
+  await context.addInitScript(() => void (navigator.vibrate ||= () => true));
     if (init) await context.addInitScript(init);
   if (recall) await context.addInitScript((may) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: may })), typeof recall === 'string' ? { recall } : recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
@@ -184,6 +186,32 @@ const open = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectionS
 
 /** Who opens a room finds it for six, as on a device that had one the last time. */
 const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
+/** The timers of a page, which fire only at every `window.held` ms once that is set, also those that run already. */
+const HOLD = () => {
+  const [wait, drop] = [window.setTimeout.bind(window), window.clearTimeout.bind(window)];
+  const all = new Map();
+  let n = 0;
+  const due = (ms) => (window.held ? Math.ceil((performance.now() + ms) / window.held) * window.held - performance.now() : ms);
+  const set = (f, ms = 0, again, a) => {
+    const id = ++n;
+    const go = () => {
+      // one that was set before the page was held back waits for the next moment too
+      const look = () => (window.held && performance.now() % window.held > 100 ? all.set(id, wait(run, due(0))) : run());
+      const run = () => {
+        if (!all.has(id)) return;
+        if (again) go();
+        else all.delete(id);
+        f(...a);
+      };
+      all.set(id, wait(look, due(ms)));
+    };
+    go();
+    return id;
+  };
+  window.setTimeout = (f, ms, ...a) => set(f, ms, false, a);
+  window.setInterval = (f, ms, ...a) => set(f, ms, true, a);
+  window.clearTimeout = window.clearInterval = (id) => (drop(all.get(id)), all.delete(id));
+};
 async function room(o = {}) {
   // the last one is that of HiveMQ, which only older pages know
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
@@ -1479,6 +1507,47 @@ const T = {
     await c.context.close();
     await r.close();
   },
+  /**
+   * The host in a tab that nobody sees, where browsers hold back what the page itself is to do later: to whole seconds, and
+   * after some minutes to whole minutes. Nobody touches that tab: its turns end by the limit. NOBEAT=1 shows it without src/beat.ts,
+   * ALL=1 tries more.
+   */
+  async behind() {
+    for (const [held, direct] of [[60_000, false], ...(process.env.ALL ? [[60_000, true], [1000, false]] : [])]) {
+      const how = `${direct ? 'direct' : 'relay'}, timers of the page every ${held / 1000} s`;
+      const r = await room({ direct, tempo: 1, recall: { clock: 15 }, init: HOLD });
+      const b = await r.join('小丁');
+      if (direct) await until(() => open(b), 'a direct connection');
+      await r.begin();
+      await pause(4000);
+      await r.host.page.evaluate(([held, without]) => {
+        if (without) window.Worker = class { constructor() { throw new Error('none'); } };
+        for (const [name, value] of [['hidden', true], ['visibilityState', 'hidden']]) Object.defineProperty(document, name, { configurable: true, get: () => value });
+        window.held = held;
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, [held, !!process.env.NOBEAT]);
+      let [was, at, lost, gone] = [await scene(b), Date.now(), 0, 0];
+      const robots = [], limits = [];
+      for (const end = Date.now() + 90_000; Date.now() < end && (await scene(b)).look.phase < 2; await pause(60)) {
+        const now = await scene(b);
+        if (now.look.log.length > was.look.log.length) {
+          const { kind, host } = was.seats[was.look.current];
+          if (kind === 'robot') robots.push(Date.now() - at);
+          else if (host) limits.push(Date.now() - at);
+        }
+        if (now.look.log.length !== was.look.log.length) [was, at] = [now, Date.now()];
+        lost += await b.page.evaluate(() => +!!document.querySelector('.line'));
+        gone += now.seats.filter((x) => x.kind === 'person' && !x.here).length;
+        await act(b.page, { next: false });
+      }
+      const s = (all) => all.map((x) => (x / 1000).toFixed(1)).join(' ');
+      say(robots.length > 8 && Math.max(...robots) < 6000, `${how}: ${robots.length} moves of robots, the slowest after ${s([Math.max(...robots)])} s`);
+      say(limits.length > 0 && Math.max(...limits) < 19_000, `${how}: the turns of the host end after ${s(limits)} s`);
+      say(!lost && !gone, `${how}: the guest has its line all the time, and nobody is taken for gone`);
+      await secrets(r);
+      await r.close();
+    }
+  },
   /** Somebody looks away: what they are told, what the others see, and that knocking is no nuisance. */
   async away() {
     const r = await room({ flat: process.env.REAL !== '1', view: { width: 568, height: 320 } });
@@ -2373,8 +2442,8 @@ const T = {
         say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        const words = await host.page.evaluate(() => document.querySelector('.waits')?.textContent);
-        say(words?.includes('邀请好友'), `${of}: without a room it is said how friends get in: ${words}`);
+        // what one has just played can be taken back for a while, and that is offered first
+        say(await until(() => host.page.evaluate(() => [...document.querySelectorAll('.waits')].some((x) => x.textContent.includes('邀请好友'))), 'how friends get in', 15_000).catch(() => false), `${of}: without a room it is said how friends get in`);
         await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
