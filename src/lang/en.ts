@@ -147,7 +147,7 @@ export const en: Words = {
   '没能和朋友直接连上，话筒先关了。牌照常打，过一会儿可以再试。': 'No direct connection to your friends, so your mic is off. Keep playing, and try again later.',
   '还没和朋友直接连上，话传不过去。牌照常打。': 'No direct connection to your friends yet, so they can’t hear you. You can keep playing.',
   '先自己玩': 'Play alone for now',
-  '请朋友进来': 'Invite friends', '进房间的二维码': 'QR code to join the room',
+  '请朋友进来': 'Invite friends', '房间没开着': 'The room is closed', '房间没开成': 'The room did not open', '进房间的二维码': 'QR code to join the room',
   '没有连上网络。先连 Wi-Fi，或者打开个人热点。': 'No network. Connect to Wi-Fi, or turn on a personal hotspot.',
   '连同一个 Wi-Fi，用相机扫一扫就能进来。': 'On the same Wi-Fi, scan this with the camera and join in the browser.',
   '复制': 'Copy', '复制好了': 'Copied', '进不来？换个地址': 'Can’t get in? Try another address',

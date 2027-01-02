@@ -15,7 +15,7 @@ import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, mayLeave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 import { SkillSheet } from './room';
 
 /** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
@@ -142,12 +142,10 @@ export function Settings() {
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   // the one who deals chooses for the table; at home, for the next one
-  const settings = scene?.settings ?? setup.value.settings;
-  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: x }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
-  const invite = async () => {
-    if (!s!.door) await openRoom();
-    if (session.value?.door) sheet.value = 'invite';
-  };
+  // at home that is a table of four: how many play is chosen in the room
+  const next = setup.value.settings;
+  const settings = scene?.settings ?? { ...next, rules: { ...next.rules, people: 4 } };
+  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: { ...x, rules: { ...x.rules, people: next.rules.people } } }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
   const side = (of: 'settings' | 'rules', name: string, about: string) => {
     const on = common === (of === 'rules');
     return <button type="button" role="tab" aria-selected={on} class={on ? 'on' : ''} onClick={() => (play('tap'), (sheet.value = of))}><b>{name}</b><small>{about}</small></button>;

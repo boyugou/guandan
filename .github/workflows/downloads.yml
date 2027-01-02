@@ -8,6 +8,8 @@ permissions:
 jobs:
   downloads:
     name: Verify the public downloads and checksums
+    # a pre-release does not have all the files yet
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

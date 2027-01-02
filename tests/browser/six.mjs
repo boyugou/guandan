@@ -32,6 +32,10 @@ for (const g of others) g.on = () => {
 
 const b = await browser();
 const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat, name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
+// The Vision Pro window can play this match, but the native table only knows four seats.
+await page.evaluate(() => {
+  window.guandanTable = json => { if (json) window.sentSix = true; };
+});
 let line;
 await page.routeWebSocket(/\/ws$/, (ws) => {
   const say = (line = table.enter((t) => ws.send(JSON.stringify(t)), false));
@@ -74,6 +78,7 @@ const look = async () => {
   return false;
 };
 const did = await play(page, { until: look, minutes: 12 });
+must('six stays out of the four-seat spatial table', await page.evaluate(() => !window.sentSix && !window.guandanInput));
 await page.waitForTimeout(3000);
 if (shots) await page.screenshot({ path: `${shots}/six-match.png` });
 console.log(JSON.stringify(did), [...seen].join(', '), `${table.game.look(0).round} rounds`);

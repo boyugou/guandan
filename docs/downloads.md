@@ -49,3 +49,5 @@ shasum -a 256 guandan.html guandan.dmg guandan.apk guandan-windows-x64.zip > SHA
 ```
 
 Attach the four downloads and `SHA256SUMS` to a draft release targeting the tested commit. Check each uploaded digest before publishing. The **Release downloads** workflow then fetches all five public files without credentials. It checks their GitHub digests and reproduces the checksum file. It can also be run manually for the latest release.
+
+While a signed package is missing, publish the files that are ready as a **pre-release**: the links of the website follow the latest full release and keep working. Once all four files and a new `SHA256SUMS` are there, take the mark away and run the workflow by hand.
