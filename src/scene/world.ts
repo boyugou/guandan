@@ -150,7 +150,7 @@ function compares(renderer: THREE.WebGLRenderer): boolean {
 }
 
 /** Places where the wind does no more than play: they need no more pictures than leaves do. */
-const QUIET = /^(yard|lake)$/;
+const QUIET = /^(yard|lamp|feast|lake)$/;
 
 export class World {
   readonly group = new THREE.Group();
