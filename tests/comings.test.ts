@@ -9,7 +9,7 @@ const scene = (seats: Sitter[], playing = true) => ({ seats, me: 0, look: playin
 test('who comes and who goes is said by name, and who changes the seat or the name is not', () => {
   const [a, b, c, d] = ['甲', '乙', '丙', '丁'].map((n) => person(n));
   const all = scene([a, b, c, d]);
-  expect(changes(all, scene([a, b, c, robot('小周')]))).toBe('丁走了，小周来替');
+  expect(changes(all, scene([a, b, c, robot('小周')]))).toBe('丁走了，小周（常客）来替');
   expect(changes(scene([a, b, c, d], false), scene([a, b, c, robot('小周')], false))).toBe('丁走了');
   expect(changes(all, scene([a, b, c, person('戊')]))).toBe('丁走了，戊来了');
   expect(changes(all, scene([a, b, robot('小周'), robot('九爷')]))).toBe('丙、丁走了');

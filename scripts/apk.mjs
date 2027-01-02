@@ -42,7 +42,7 @@ function check(apk) {
   const permissions = [...info.matchAll(/^uses-permission[^:]*: name='([^']+)'/gm)].map((m) => m[1]);
   if (!app.startsWith("package: name='" + id + "' ") || !app.includes(" versionName='" + version + "'")
       || !app.includes(" versionCode='" + code + "'") || info.includes('application-debuggable')
-      || permissions.join() !== 'android.permission.INTERNET') throw Error('Unexpected APK metadata or permissions.');
+      || permissions.sort().join() !== 'android.permission.INTERNET,android.permission.VIBRATE') throw Error('Unexpected APK metadata or permissions.');
   console.log(id, version, code, 'signer SHA-256', hashes[0]);
 }
 if (verifyOnly) {
