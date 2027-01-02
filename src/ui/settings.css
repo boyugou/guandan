@@ -23,6 +23,7 @@
 dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(7px * var(--u)); } .fact dd { margin: 0; text-align: right; } .fact dt { flex: 1 1 auto; }
 .rows-of .now { color: var(--soft); text-align: right; } .rows-of .now + * { margin: 0; }
 .group h3 small { margin-left: .8em; font: 400 .78em/1.3 inherit; font-family: 'PingFang SC', system-ui, sans-serif; }
+/* the field stays where it is while the list gets shorter */ .languages:has(.look-for) { height: 100%; }
 .languages .look-for { box-sizing: border-box; width: 100%; min-height: max(44px, calc(42px * var(--u))); margin-bottom: calc(10px * var(--u)); padding: 0 calc(14px * var(--u)); border: 0; border-radius: calc(12px * var(--u)); background: #fff1d81a; color: inherit; font: inherit; font-size: max(16px, 1em); }
 
 /* What leads on, what opens more, and a whole set of rules. */
