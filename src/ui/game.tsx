@@ -330,7 +330,7 @@ export function Table({ scene }: { scene: Scene }) {
   const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
   const at = panel ? plan(steady.current.high, counting, panel) : bare;
   // upright the cards of the tribute reach higher than a play
-  const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.5 : 0);
+  const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
