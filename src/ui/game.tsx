@@ -16,7 +16,7 @@ import { RoomSheet } from './invite';
 import { PracticeTools, Trying } from './later-on';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
-import { knocked, lookBack, PastButton, Waiting, waits } from './call';
+import { knocked, lookBack, PastButton, Waiting, vacant, waits } from './call';
 import { tookPart } from './record';
 import { useUndo } from './undo';
 import { prefer, prefs, session, settings } from './state';
@@ -403,7 +403,7 @@ export function Table({ scene }: { scene: Scene }) {
                 {look.can !== false && scene.settings.hint && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
-            ) : taking ? taking.words
+            ) : taking && !(taking.may && vacant.value) ? taking.words
             : !over && waits.value ? <Waiting />
             : !over && !scene.watch && look.finished.includes(look.me) ? <p class="note">{t('你已出完，请等这一副结束')}</p> : null}
           </div>
