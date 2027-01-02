@@ -55,6 +55,9 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   // the title before the first card is over by then
   await page.waitForTimeout(3000);
   await clear('the table', '.levels', '.tools button', '.counter', '.player:not(.at0) .egg', '.player:not(.at0) .name', '.player .left', '.player .pass', '.deep0 .fan', '.playing .button', '.sorting .button', '.talk-button');
+  // the row of buttons has its three places: how to sort at the left, what one plays in the middle
+  const row = await page.evaluate(() => { const at = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [r.left, r.right]; }; return { all: at('.acts'), sort: at('.acts .sorting'), play: at('.acts .playing') }; });
+  if (width > height) say(Math.abs(row.play[0] + row.play[1] - row.all[0] - row.all[1]) < width * .12 && row.sort[0] - row.all[0] < 30, `the buttons have their places ${JSON.stringify(row)}`);
   // names of eight characters are read in full at every seat, and reach over nothing
   const names = await page.$$eval('.player:not(.at0) .name', (all) => all.map((x) => { const was = x.textContent; x.textContent = '一二三四五六七八'; return was; }));
   const cut = await page.$$eval('.player:not(.at0) .name', (all) => all.filter((x) => x.scrollWidth > x.clientWidth + 1).length);

@@ -5,7 +5,7 @@
 .plain .room .how-many { background: #3d0c06; } .plain .room .how-many button.on.on { background: var(--yolk); color: #47140a; }
 .room > header:has(.how-many) { overflow: visible; gap: 0; }
 /* What does not fit is measured where it would stand, and not seen: src/ui/room.tsx. */
-.acts { display: flex; align-items: center; } .acts.crowded { position: absolute; visibility: hidden; }
+.room .acts { display: flex; align-items: center; } .room .acts.crowded { position: absolute; visibility: hidden; }
 /* Leave a row for the host's controls without moving the right seat into the invitation. */
 @media (max-width: 900px) and (max-height: 900px) {
   .room:not(:lang(zh)) .how-many button.many-of { padding-inline: .38em; }
