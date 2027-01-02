@@ -138,7 +138,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await guest.locator('.write').click();
   await guest.keyboard.type('这句不能丢');
   await guest.keyboard.press('Enter');
-  must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
+  must(await guest.waitForFunction(() => document.body.innerText.includes('稍后自动发送'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
   // The host still has the conversation open. With cards on the table there is no second copy above it.
   const latest = host.locator('.lately-list li:last-child span').filter({ hasText: /^这句不能丢$/ });
   must(await latest.waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and it does come');

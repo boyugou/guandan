@@ -55,7 +55,7 @@ for (const flat of [false, true]) {
     if (!flat && !asked && (await breaks(page))) {
       await page.waitForTimeout(300);
       await shoot('asked');
-      asked = await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆了炸弹'));
+      asked = await page.evaluate(() => document.querySelector('.readings')?.textContent.includes('拆开炸弹'));
       must(asked, 'one is asked before a bomb is taken apart');
       await page.evaluate(() => [...document.querySelectorAll('.readings button')].at(-1).click());
       asked = true;
@@ -64,7 +64,7 @@ for (const flat of [false, true]) {
   }
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
-  must(/打满了|过 A|过了 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  must(/已打满副数|过 A|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
   const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')));
   const r = await book();
   must(r.matches[0] === 1 && r.rounds[0] >= 1 && r.places.reduce((a, b) => a + b) === r.rounds[0] && !r.people.length, `it is in one's own record: ${JSON.stringify(r)}`);
@@ -75,7 +75,7 @@ for (const flat of [false, true]) {
   must((await page.textContent('.record .sums')).includes(`/${r.rounds[0]}`), 'and can be read there');
   await press('清除战绩');
   await press('确认清除');
-  must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('还没有'), 'and is thrown away');
+  must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('暂无战绩'), 'and is thrown away');
   await page.close();
 }
 await b.close();

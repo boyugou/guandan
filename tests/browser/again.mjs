@@ -19,7 +19,7 @@ const must = (ok, what) => {
 const shoot = (page, name) => shots && page.screenshot({ path: `${shots}/again-${name}.png` });
 const table = async (options = {}, { clock = 0 } = {}) => {
   const page = await open(b, url, options);
-  await press(page, '挑对手');
+  await press(page, '牌局设置');
   await page.waitForSelector('.begin');
   if (clock) await page.evaluate(() => document.querySelector('.gist').click()), await press(page, `${clock} 秒`), await page.evaluate(() => document.querySelector('.shade .icon-button').click());
   await page.evaluate(() => document.querySelector('.begin').click());
@@ -63,7 +63,7 @@ const readableMenu = (page) => stage(page, (s) => {
   must(await readableMenu(page), 'with a saved game all home labels are visible and selectable');
   await shoot(page, 'home');
   must(await page.evaluate(() => !!localStorage.getItem('guandan.table')), 'the match is put away');
-  await press(page, '挑对手');
+  await press(page, '牌局设置');
   await page.waitForSelector('.begin');
   await press(page, '离开');
   await page.waitForSelector('.front');
@@ -85,14 +85,14 @@ const readableMenu = (page) => stage(page, (s) => {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(700);
   must((await game()) === was && (await page.locator('.front').count()) === 1, 'and whoever thinks again still has it');
-  await press(page, '挑对手');
+  await press(page, '牌局设置');
   await page.waitForSelector('.begin');
   await press(page, '开始');
   must(await asks() && (await game()) === was, 'from the seats as well');
   await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await press(page, '菜单');
-  await press(page, '不打了');
+  await press(page, '结束牌局');
   await page.waitForSelector('.begin');
   must(!!(await game()), 'back at the seats it is kept');
   await press(page, '开始');
@@ -316,7 +316,7 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
 for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   // a finger on the disc in the room, where it is seen: its button once lay beyond the edge of the page
   const page = await open(b, url, { viewport: { width, height }, hasTouch: true });
-  await press(page, '挑对手');
+  await press(page, '牌局设置');
   await page.waitForSelector('.begin');
   await page.waitForTimeout(1600);
   const { x, y } = await stage(page, (s) => s.discs.play.seen);
@@ -538,7 +538,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
 {
   // the seats of the real room, with a finger on the smallest screen
   const page = await open(b, url, { viewport: { width: 568, height: 320 } });
-  await press(page, '挑对手');
+  await press(page, '牌局设置');
   await page.waitForSelector('.real .seat .sitter');
   await page.waitForTimeout(2500);
   // one's own egg is touched in the picture, its button is for a screen reader
@@ -573,7 +573,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await page.goto(url);
   const again = page.locator('#veil button');
   await again.waitFor({ timeout: 15000 });
-  must((await page.locator('#veil').innerText()).includes('没下载完'), 'a download that failed is called that');
+  must((await page.locator('#veil').innerText()).includes('下载没有完成'), 'a download that failed is called that');
   await shoot(page, 'missed');
   await again.click();
   await page.waitForTimeout(500);

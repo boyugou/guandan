@@ -34,7 +34,7 @@ try {
   assert(await page.locator('.settings .body').evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
   await page.keyboard.press('Escape');
   await page.waitForSelector('.settings', { state: 'detached' });
-  await press('挑对手');
+  await press('牌局设置');
   await page.waitForSelector('.begin', { state: 'attached' });
   // Deal and Next round share a moving disc. Make its movement deterministic by resizing
   // during a press. Moving the pointer off must still cancel, even if the disc itself moves.

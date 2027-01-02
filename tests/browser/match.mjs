@@ -5,7 +5,7 @@ const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const page = await open(b, url);
 const press = (q, text) => page.evaluate(([q, text]) => [...document.querySelectorAll(q)].find((x) => x.textContent.includes(text)).click(), [q, text]);
-await press('.unseen button, .home button', '挑对手');
+await press('.unseen button, .home button', '牌局设置');
 await page.waitForSelector('.skill');
 // beginners, so that it takes its time
 await page.locator('.skill').first().click();
