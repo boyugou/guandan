@@ -2646,7 +2646,7 @@ const T = {
         // after the last round nothing is kept, and the others may still be asleep
         if (asleep.size) moved = Math.max(moved, Date.now() - 45_000);
         if (!asleep.has(r.host)) await r.host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.table'))?.game ?? null).then((game) => {
-          const l = game && looks({ game })[0];
+          const l = game && looks({ game, chairs: [0] })[0];
           const now = l && { round: l.round, n: l.log.length, phase: l.phase };
           if (!now || (last && now.round === last.round && now.n === last.n && now.phase === last.phase)) return;
           if (last && now.round < last.round && now.round !== 1) wrong(`round ${last.round} is followed by ${now.round}`);
