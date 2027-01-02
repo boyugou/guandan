@@ -2,7 +2,7 @@
 // else. `window.made` then tells what is still alive; things are held weakly, so that counting them keeps none.
 export const count = () => {
   if (window.made) return;
-  const made = (window.made = { nodes: [], buffers: [], memories: [], calls: [], channels: [], sounds: [], contexts: [], listeners: new Map(), beats: new Set(), timers: new Set(), sent: { direct: 0, relay: 0 }, bombs: 0 });
+  const made = (window.made = { nodes: [], buffers: [], memories: [], calls: [], channels: [], sounds: [], contexts: [], listeners: new Map(), beats: new Set(), timers: new Set(), sent: { direct: 0, relay: 0 }, bombs: 0, unpacked: 0 });
   const watch = (name, list) => {
     const Own = window[name];
     if (Own) window[name] = new Proxy(Own, { construct: (T, a, N) => { const o = Reflect.construct(T, a, N); list.push(new WeakRef(o)); return o; } });
@@ -11,6 +11,13 @@ export const count = () => {
   watch('AudioBuffer', made.buffers);
   watch('Audio', made.sounds);
   watch('AudioContext', made.contexts);
+  if (window.OfflineAudioContext) {
+    const P = OfflineAudioContext.prototype;
+    for (const [n, k] of [['decodeAudioData', 'unpacked'], ['startRendering', '']]) {
+      const own = P[n];
+      P[n] = async function (...a) { const b = await own.apply(this, a); made.buffers.push(new WeakRef(b)); if (k) made[k]++; return b; };
+    }
+  }
   // broker.mjs keeps every connection in a list; here that would be the leak that is looked for
   Object.defineProperty(window, 'calls', { configurable: true, get: () => ({ push: (c) => made.calls.push(new WeakRef(c)), some: (f) => made.calls.some((x) => x.deref() && f(x.deref())), forEach: (f) => made.calls.forEach((x) => x.deref() && f(x.deref())) }), set() {} });
   if (window.RTCPeerConnection) {
@@ -70,6 +77,7 @@ export const census = async () => {
     attached, lasting: made.listeners.size, kinds: [...made.listeners.values()].sort().join(' '), beats: made.beats.size, timers: made.timers.size,
     calls: calls.length, open: calls.filter((c) => c.connectionState !== 'closed').length, channels: channels.length, channelsOpen: channels.filter((c) => c.readyState === 'open').length,
     sounds: alive(made.sounds).length, contexts: alive(made.contexts).filter((c) => c.state !== 'closed').length, nodes: alive(made.nodes).length,
+    pcm: alive(made.buffers).reduce((n, b) => n + b.length * b.numberOfChannels * 4, 0) / 1e6, unpacked: made.unpacked,
     engine: made.memories.reduce((n, x) => n + x.buffer.byteLength, 0) / 1e6,
     geometries: s?.renderer.info.memory.geometries, textures: s?.renderer.info.memory.textures, programs: s?.renderer.info.programs.length,
     match: (localStorage['guandan.table'] ?? '').length, seats: (localStorage['guandan.seats'] ?? '').length, direct: made.sent.direct, relay: made.sent.relay, voice: voice.bytes, bombs: made.bombs,

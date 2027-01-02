@@ -2,6 +2,7 @@
 // deals, or that of a guest who just plays, get slower or larger? One guest loads anew every few rounds, one looks away again
 // and again, there is talk. The brokers are in this process and nothing leaves the computer.
 //   node tests/browser/friends.mjs [the folder of a build]   BROWSER=webkit ROUNDS=40 EVERY=5 RELOAD=5 MIC=1
+//   QUIET=1: no sound, to tell its memory from the rest
 //   PEOPLE=6: three decks, and five guests
 //   MIC: all microphones are open; only Chromium has one that beeps, so with WebKit the guests are in Chromium and the host passes their voices on
 //   BREAK=2: every so many rounds the lines of the guest who just plays break, the direct one and those to the brokers
@@ -60,7 +61,7 @@ async function person(name, url) {
   const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(count);
   await context.addInitScript(detour({ urls: brokers.map((x) => `${x.url}?${encodeURIComponent(name)}`) }));
-  await context.addInitScript((prefs) => location.protocol === 'about:' || localStorage.getItem('guandan.prefs') || localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face: people.length, tempo: 0.02, sound: 0.8, music: 0.5, voice: 2, place: 'yard', counter: true });
+  await context.addInitScript((prefs) => location.protocol === 'about:' || localStorage.getItem('guandan.prefs') || localStorage.setItem('guandan.prefs', JSON.stringify(prefs)), { name, face: people.length, tempo: 0.02, ...(process.env.QUIET ? { sound: 0, music: 0, voice: 0 } : { sound: 0.8, music: 0.5, voice: 2 }), place: 'yard', counter: true });
   if (seats === 6) await context.addInitScript(() => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
@@ -115,7 +116,7 @@ async function measure(round) {
     const since = round - (was?.round ?? 0);
     const x = { round, heap: m.JSHeapUsedSize / 1e6, size: Math.max(0, ...p.pids.map(footprint)), detached: m.Nodes - c.attached, listeners: m.JSEventListeners, ...c, perRound: (c.direct - (was?.direct ?? 0)) / since / 1000, relayed: (c.relay - (was?.relay ?? 0)) / since / 1000 };
     p.rows.push(x);
-    console.log(`| ${[p === host ? 'host' : 'guest', round, f((Date.now() - begun) / 60e3, 1), f(x.heap, 1), f(x.size), f(x.detached), x.lasting, f(x.listeners), x.beats, x.timers, `${x.open}/${x.calls}`, `${x.channelsOpen}/${x.channels}`, x.sounds, x.contexts, x.nodes, f(x.engine, 1), `${x.geometries}/${x.textures}/${x.programs}`, `${x.match}+${x.seats}`, f(x.perRound, 1), f(x.relayed, 1), f(x.voice / 1000), f(x.gap, 1), f(x.slowest, 1)].join(' | ')} |`);
+    console.log(`| ${[p === host ? 'host' : 'guest', round, f((Date.now() - begun) / 60e3, 1), f(x.heap, 1), f(x.size), f(x.detached), x.lasting, f(x.listeners), x.beats, x.timers, `${x.open}/${x.calls}`, `${x.channelsOpen}/${x.channels}`, x.sounds, x.contexts, x.nodes, `${f(x.pcm)}/${x.unpacked}`, f(x.engine, 1), `${x.geometries}/${x.textures}/${x.programs}`, `${x.match}+${x.seats}`, f(x.perRound, 1), f(x.relayed, 1), f(x.voice / 1000), f(x.gap, 1), f(x.slowest, 1)].join(' | ')} |`);
   }
 }
 /** Something typed, or a phrase, by one after the other. */
@@ -182,7 +183,7 @@ const things = async (round) => {
   }
 };
 
-console.log(`${engine}, ${seats} people, the real table, ${mic ? 'all microphones open' : 'no microphones'}, one loads anew every ${reload} rounds\n| whose page | round | min | JS heap MB | process MB | nodes off the page | on window | listeners | intervals | timeouts | connections open/alive | channels open/alive | sound elements | audio contexts | audio nodes | engine MB | geometries/textures/programs | match + seats, characters | KB said directly a round | KB over brokers a round | KB of voice in all | ms between pictures | slowest 5% |\n|${'---|'.repeat(23)}`);
+console.log(`${engine}, ${seats} people, the real table, ${mic ? 'all microphones open' : 'no microphones'}, one loads anew every ${reload} rounds\n| whose page | round | min | JS heap MB | process MB | nodes off the page | on window | listeners | intervals | timeouts | connections open/alive | channels open/alive | sound elements | audio contexts | audio nodes | MB of sound/files unpacked | engine MB | geometries/textures/programs | match + seats, characters | KB said directly a round | KB over brokers a round | KB of voice in all | ms between pictures | slowest 5% |\n|${'---|'.repeat(24)}`);
 for (let round = 1; round <= rounds; round++) {
   const beside = things(round).catch((e) => { did.missed++; for (const p of people) p.asleep = false; console.log(`missed in round ${round}: ${e.message.split('\n')[0]}`); });
   let moved = Date.now();
