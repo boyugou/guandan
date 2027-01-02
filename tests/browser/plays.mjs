@@ -125,6 +125,24 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     await p.locator('.talk-button').tap({ timeout: 3000 });
     await p.locator('.talk').waitFor({ state: 'hidden', timeout: 3000 });
     assert.deepEqual(await selection(), before, 'reading a message keeps the same cards selected');
+
+    // A guest takes over the same cards while the previous speaker's words are still on screen.
+    const seat = (me + 1) % people, was = seats[seat];
+    assert.equal(await note.count(), 1);
+    seats[seat] = { ...was, id: 'new', name: '新来的' };
+    tell(moves.at(-1));
+    await p.getByText('新来的', { exact: true }).first().waitFor({ timeout: 3000 });
+    assert.equal(await note.count(), 0, 'a replacement never inherits a message');
+    line.send(JSON.stringify({ at: 'write', seat, text: '我来了' }));
+    const fresh = p.locator('.remark').filter({ hasText: '我来了' });
+    assert.equal(await fresh.locator('b').textContent({ timeout: 3000 }), '新来的');
+    await fresh.tap({ timeout: 3000 });
+    await p.waitForSelector('.lately-list');
+    const names = await p.locator('.lately-list li b').allTextContents();
+    assert.deepEqual(names.slice(-2), [was.name, '新来的']);
+    await p.locator('.talk-button').tap({ timeout: 3000 });
+    seats[seat] = was;
+    tell(moves.at(-1));
   }
 }
 await b.close();
