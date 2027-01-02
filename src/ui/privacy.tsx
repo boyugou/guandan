@@ -3,6 +3,7 @@
 import { useSignal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { lang, t } from '../lang';
+import type { Online } from './state';
 import { Button, Sheet } from './kit';
 import { Later } from './later';
 import './privacy.css';
@@ -56,7 +57,7 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       <summary>{t('隐私政策')}</summary>
       {controls && <div class="erase-game" ref={panel}>
         {step.value === 'confirm' ? <>
-          <p role="alert">{t('请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
+          <p role="alert">{t('请先关闭其他掼蛋页面。昵称、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
           <Button kind="quiet" onClick={() => (step.value = 'ready')}>{t('取消')}</Button>
           <Button kind="main" onClick={reset}>{t('清除并重新打开')}</Button>
         </> : <>
@@ -69,15 +70,16 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
   );
 }
 
-export function OnlineNotice({ decide }: { decide: (yes: boolean) => void }) {
+export function OnlineNotice({ decide }: { decide: (way: Online | false) => void }) {
   return (
     <Sheet class="online-notice" title={t('网上联机')} onClose={() => decide(false)}>
-      <p>{t('消息加密后，由 EMQ、HiveMQ、Mosquitto 的服务器中转。Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接的双方也能看到彼此的 IP 地址。')}</p>
-      <p>{t('请只把链接发给信任的人。同桌能看到你的名字和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。')}</p>
+      <p>{t('消息加密后，由 EMQ、HiveMQ、Mosquitto 的服务器中转，Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接时，同桌也可能看到。')}</p>
+      <p>{t('请只把链接发给信任的人。同桌能看到你的昵称和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。本机会记住你的选择，可以在“个人设置”中更改。')}</p>
       <Privacy />
       <div class="decide">
         <Button onClick={() => decide(false)}>{t('暂不连接')}</Button>
-        <Button class="accept-online" kind="main" onClick={() => decide(true)}>{t('同意并连接')}</Button>
+        <Button class="relay-online" onClick={() => decide('relay')}><span>{t('只用中转')}</span><small>{t('不能语音，可能慢一些')}</small></Button>
+        <Button class="accept-online" kind="main" onClick={() => decide('direct')}>{t('同意并连接')}</Button>
       </div>
     </Sheet>
   );

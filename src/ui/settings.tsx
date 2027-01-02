@@ -23,7 +23,7 @@ import type { Settings as TableSettings } from '../table/protocol';
 import { wanted } from '../table/settings';
 import { mayCount, mayRecall } from './words';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 import { SkillSheet } from './room';
 import './settings.css';
 
@@ -90,6 +90,8 @@ function Parts() {
 /** What is one's own. */
 function Own({ playing }: { playing: boolean }) {
   const p = prefs.value;
+  /** How the room that one is in was entered. */
+  const now = (session.value?.way ?? session.value?.door?.web.value)?.allowDirect;
   return (
     <>
       <Group class="own-line"><NameField still={playing} />{!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}</Group>
@@ -117,6 +119,10 @@ function Own({ playing }: { playing: boolean }) {
           <Switch label={t('环境音')} value={p.air} onChange={(air) => prefer({ air })} />
           <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
         </Group>
+        {canOpenWeb() && <Group title={t('网上联机')}>
+          <Choice label={t('连接方式')} value={online.value ?? 'ask'} options={[['direct', t('直接连接')], ['relay', t('只用中转')], ['ask', t('先询问')]]} onChange={(way) => goOnlineBy(way === 'ask' ? null : way)}
+            note={[{ direct: t('可以语音，同桌可能看到你的 IP 地址'), relay: t('不能语音，可能慢一些'), ask: '' }[online.value ?? 'ask'], now !== undefined && online.value && now !== (online.value === 'direct') && t('下次进入房间时生效')].filter(Boolean).join(' · ')} />
+        </Group>}
         <Group part="view" title={t('画面和语言')}>
           <Choice label={t('画面')} value={p.flat ? 'flat' : p.drive} options={[['auto', t('自动')], ['save', t('省电')], ['full', t('高清')], ['flat', t('简洁')]]} onChange={(x) => prefer(x === 'flat' ? { flat: true } : { flat: false, drive: x })}
             note={p.flat ? t('平面牌桌，适合较旧的手机') : { auto: '', save: t('降低画质，减少耗电'), full: t('画质最高，耗电较多') }[p.drive]} />
@@ -155,6 +161,9 @@ export function Settings() {
   const next = setup.value.settings;
   const settings = scene?.settings ?? { ...next, rules: { ...next.rules, people: 4 } };
   const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: { ...x, rules: { ...x.rules, people: next.rules.people } } }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
+  const safety = scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || (s?.door && excluded.value.size > 0)) && (
+    <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go>
+  );
   const side = (of: 'settings' | 'rules', name: string, about: string) => {
     const on = common === (of === 'rules');
     return <button type="button" role="tab" aria-selected={on} class={on ? 'on' : ''} onClick={() => (play('tap'), (sheet.value = of))}><b>{name}</b><small>{about}</small></button>;
@@ -172,17 +181,19 @@ export function Settings() {
           {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
           {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
           {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
+          {safety}
+          <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
+        </Group>
+        <Group class="menu">
           {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Go onClick={() => (sheet.value = 'skill')}>{t('机器人水平')}</Go>}
           {s!.table && <Go onClick={() => (playing.phase === Phase.MatchOver ? (giveUp(s!.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{playing.phase === Phase.MatchOver ? (s!.door ? t('返回好友对战') : t('返回人机对战')) : s!.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
-          <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
+          <Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go>
+          <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
         </Group>
-        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
         </>
       )}
-      {!common && scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || (s?.door && excluded.value.size > 0)) && (
-        <Group class="menu"><Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go></Group>
-      )}
+      {!playing && !common && safety && <Group class="menu">{safety}</Group>}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (
         <>
