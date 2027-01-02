@@ -164,7 +164,7 @@ const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('
 async function room(o = {}) {
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
   const host = await person('阿庄', o.page ?? AT, brokers, o);
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.page.waitForSelector('.invitation .code:not(.off)');
   await host.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
   await press(host, '复制链接');
@@ -477,7 +477,7 @@ const T = {
     const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
     for (const x of brokers) x.cut('阿庄', true);
     const host = await person('阿庄', AT, brokers);
-    await press(host, '开房间');
+    await press(host, '好友对战');
     await sees(host, '改用手机流量', 25_000);
     await pause(400);
     await shot(host, 'barred-host');
@@ -1359,7 +1359,7 @@ const T = {
     await press(r.host, '菜单');
     say((await page.evaluate(() => document.querySelector('.sheet .menu').textContent.includes('邀请好友'))) && r.brokers.every((x) => !x.clients.size) && r.brokers.map((x) => x.log.length).join() === said, 'a match alone goes on without opening the room of another day');
     await press(r.host, '保存并离开');
-    await press(r.host, '开房间');
+    await press(r.host, '好友对战');
     await page.waitForSelector('.invitation');
     await pause(500);
     await page.reload();
@@ -1427,7 +1427,7 @@ const T = {
       await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
-      await press(host, '开房间');
+      await press(host, '好友对战');
       const same = until(async () => (await seats()) === (six ? 6 : 4) && host.page.evaluate(() => !!document.querySelector('.invitation')), 'another room', 10_000);
       say(await same.then(() => true, () => false), `${of}: another room is for as many again`);
       await press(host, '关闭房间');

@@ -43,7 +43,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   };
   const shoot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/talk-${name}-${width}x${height}.png` });
   const host = await person('阿庄', [hostScript(relay.port), keyboard], at);
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
