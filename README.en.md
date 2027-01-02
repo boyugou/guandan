@@ -50,6 +50,8 @@ At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or 
 
 Play with friends or alone: tap **FRIENDS** or **VS ROBOTS**, then choose **6 players** at the top left. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** Bots take the empty seats. They have three levels: Beginner, Regular and Expert. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
 
+<p align="center"><img src="site/pictures/en/six-small.webp" width="80%" alt="A table of six at sunrise above the clouds. Three friends wear New Year outfits."></p>
+
 ### Staying connected
 
 Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
