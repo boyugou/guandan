@@ -151,7 +151,7 @@ const roundOf = async (r) => {
 
 // ---- nobody is told what they must not know ----
 
-const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn', 'rounds', 'waited'];
+const SCENE = ['host', 'left', 'look', 'me', 'ready', 'seats', 'settings', 'turn', 'rounds', 'waited', 'undo', 'plea'];
 const LOOK = ['anti', 'banker', 'can', 'current', 'fails', 'finished', 'give', 'gone', 'goneTricks', 'hand', 'last', 'lastPlayer', 'leads', 'left', 'level', 'levels', 'log', 'me', 'out', 'phase', 'relay', 'rest', 'result', 'round', 'rules', 'tribute', 'winner'];
 const SITTER = ['auto', 'away', 'face', 'here', 'host', 'id', 'kind', 'level', 'look', 'loud', 'name', 'place'];
 const same = (a, b) => JSON.stringify([...a].sort((m, n) => m - n)) === JSON.stringify([...b].sort((m, n) => m - n));
@@ -198,6 +198,18 @@ async function inspect(r) {
     if (t.at === 'hint' && all && !t.moves.every((m) => m.cards.every((c) => all[all[0].current].hand.includes(c)))) wrong.add('a hint with cards of others');
     if (t.at === 'hint') hints++;
     if (t.at === 'here') continue;
+    if (t.at === 'watch') {
+      // whoever waits for a seat sees what lies open, and is told of nobody's hand
+      only(t, ['at', 'scene'], 'watch');
+      if (!t.scene) continue;
+      only(t.scene, [...SCENE, 'watch'], 'the scene of somebody who looks on');
+      t.scene.seats.forEach((s) => only(s, SITTER, 'seat'));
+      const { look } = t.scene;
+      only(look, LOOK, 'look');
+      if (t.scene.me !== null || t.scene.undo || look.hand.length || ['can', 'give'].some((k) => k in look)) wrong.add('a hand for somebody who looks on');
+      if (look.phase < 2 && ('rest' in look || look.left.some((n) => n !== null && n > 6))) wrong.add('the cards of others for somebody who looks on');
+      continue;
+    }
     if (t.at !== 'scene') {
       only(t, { hint: ['at', 'moves', 'turn'], say: ['at', 'seat', 'what'], write: ['at', 'seat', 'text'], no: ['at', 'why'] }[t.at] ?? [], t.at);
       continue;
@@ -205,7 +217,12 @@ async function inspect(r) {
     only(t, ['at', 'scene'], 'message');
     // who won the rounds before is known to all; the rest of the story of a match is told when it is over, and not before
     for (const r of t.scene.rounds ?? []) only(r, ['levels', 'order', 'team'], 'round');
-    only(t.scene, t.scene.look?.phase === 3 ? [...SCENE, 'story'] : SCENE, 'scene');
+    only(t.scene, t.scene.look?.phase === 3 ? [...SCENE, 'story', 'evening'] : SCENE, 'scene');
+    // what can be taken back is one's own last play, for some seconds; who asks for it and who has not answered is known to all
+    const { undo, plea, evening } = t.scene;
+    if (undo !== undefined && !(typeof undo === 'number' && undo > 0 && undo <= 10_000)) wrong.add('undo is not a time');
+    if (plea) only(plea, ['seat', 'waits'], 'plea');
+    if (evening) only(evening, ['matches', 'people'], 'evening'), evening.people.forEach((x) => only(x, ['id', 'name', 'won'], 'evening'));
     t.scene.seats.forEach((s) => only(s, SITTER, 'seat'));
     const { look } = t.scene;
     if (!look || !all || look.round !== all[0].round) continue;
@@ -265,14 +282,18 @@ const T = {
     await send(last(b), 'recorded');
     say([...astray(arrived(r), early).keys()].join() === '小丁 got what was not meant for them', 'a record that is read too early accuses a frame that was meant for them');
     say(!astray(arrived(r), await r.out()).size && (await found()) === '', 'the same frame is in the record a moment later, and nothing is found');
-    await send(last(c), 'recorded');
+    const slipped = last(c);
+    await send(slipped, 'recorded');
     say((await found()).includes('小丁 got the scene of somebody else'), 'the table sends one guest the scene of another: found');
-    mine(b).pop();
-    await r.host.page.evaluate(() => window.out.splice(window.out.findLastIndex((o) => o.text), 1));
+    // just what was slipped in: the table may have said something since
+    const drop = (text) => mine(b).splice(mine(b).lastIndexOf(text), 1);
+    drop(slipped);
+    await r.host.page.evaluate(([guest, text]) => window.out.splice(window.out.findLastIndex((o) => o.guest === guest && o.text === text), 1), [guest, slipped]);
     say((await found()) === '', 'and it was only that');
-    await send(last(c), 'past the record');
+    const strayed = last(c);
+    await send(strayed, 'past the record');
     say((await found()).includes('小丁 got what was not meant for them'), 'the line brings one guest what was sent to another: found');
-    mine(b).pop();
+    drop(strayed);
     return r;
   },
 
