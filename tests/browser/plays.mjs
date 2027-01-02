@@ -1,7 +1,7 @@
 // Runs of three pairs all the way around the table. Check the printed corners after the last
 // throw lands and when the browser changes the room it gives the table. node tests/browser/plays.mjs [address]
 import assert from 'node:assert/strict';
-import { E, engine } from './fingers.mjs';
+import { E, engine, fingers } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -110,6 +110,13 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     await p.waitForTimeout(550);
   }
   async function read(p) {
+    const { hand, tap } = await fingers(p);
+    const cards = await hand();
+    await tap(cards[Math.floor(cards.length / 2)].p);
+    const chosen = p.locator('.hand .card.chosen');
+    await chosen.first().waitFor({ state: 'attached', timeout: 3000 });
+    const selection = () => chosen.evaluateAll((all) => all.map((e) => e.dataset.id));
+    const before = await selection();
     const note = p.getByRole('button').filter({ hasText: message });
     assert.equal(await note.locator('b').textContent(), seats[(me + 1) % people].name);
     await note.tap({ timeout: 3000 });
@@ -117,6 +124,7 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     assert.deepEqual(await p.locator('.lately-list li span').allTextContents(), ['打得好！', message]);
     await p.locator('.talk-button').tap({ timeout: 3000 });
     await p.locator('.talk').waitFor({ state: 'hidden', timeout: 3000 });
+    assert.deepEqual(await selection(), before, 'reading a message keeps the same cards selected');
   }
 }
 await b.close();
