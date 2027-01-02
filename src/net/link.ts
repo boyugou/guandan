@@ -6,7 +6,7 @@ import { parseAsk, parseTell } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
-export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host';
+export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'later';
 
 export interface Link {
   scene: Signal<Scene | null>;
@@ -47,7 +47,7 @@ function hearer(link: Link) {
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
     else {
-      link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host') && t.by) || t.why;
+      link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
     }
   };
@@ -77,6 +77,8 @@ export function far(where: string | WebWay, me: Me): Link {
   let tries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let heard = Date.now();
+  /** Scenes in a row that could not be read. */
+  let odd = 0;
   const link: Link = {
     ...blank(),
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
@@ -115,9 +117,11 @@ export function far(where: string | WebWay, me: Me): Link {
     s.onmessage = (e: { data: string }) => {
       heard = Date.now();
       const t = s === socket && !over && parseTell(e.data);
-      if (t) hear(t);
-      // a table whose scenes make no sense here: nothing would ever be seen of it
-      else if (s === socket && !over && !link.scene.value && /^\{"at":"scene"/.test(e.data)) hear({ at: 'no', why: 'version' });
+      if (t) {
+        if (t.at === 'scene') odd = 0;
+        hear(t);
+        // A table whose scenes make no sense here, perhaps since its page was loaded anew: nothing more would be seen of it.
+      } else if (s === socket && !over && /^\{"at":"scene"/.test(e.data) && (link.state.value !== 'open' || ++odd > 2)) hear({ at: 'no', why: 'version' });
     };
     s.onclose = () => {
       clearTimeout(late);

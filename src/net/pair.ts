@@ -203,7 +203,8 @@ export class Pair {
   check(ms = ANSWER) {
     if (this.over) return;
     const asked = this.limit !== Infinity;
-    this.limit = Math.min(this.limit, Date.now() + ms);
+    // on a bad line an answer takes longer than that, and giving it up would cost far more
+    this.limit = Math.min(this.limit, Date.now() + Math.max(ms, this.trip && 2 * this.again));
     if (!asked) this.ask();
   }
   private ask() {
