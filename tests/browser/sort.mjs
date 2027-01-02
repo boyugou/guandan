@@ -122,6 +122,9 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await tap([r.x + r.width / 2, r.y + r.height / 2]);
     await page.waitForTimeout(800);
   };
+  const seen = () => page.evaluate(() => { const b = document.querySelector('.sorter .body'); return [b.scrollHeight <= b.clientHeight + 1, b.clientHeight]; });
+  const few = await seen();
+  must(few[0] || Math.min(width, height) < 400, `what most people need has to be scrolled: ${few}`);
   // what fewer people need is one tap further
   await press('更多理法');
   for (const [shape, text] of [['fan', '一排'], ['rows', '两排'], ['columns', '竖排']]) {
@@ -154,8 +157,9 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   await press('自动');
   await press('按牌型');
   // on a phone it leaves the buttons free, and one scrolls in it
-  const all = await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return [b.scrollHeight <= b.clientHeight + 1, b.clientHeight]; });
-  must(all[0] || (Math.min(width, height) < 400 && all[1] > 60), `the panel does not show enough at once: ${all}`);
+  // open, it may also be scrolled where it stands beside the play instead of over it
+  const all = await seen();
+  must(all[0] || (Math.min(width, height) < 400 && all[1] > 60) || all[1] > 240, `the panel does not show enough at once: ${all}`);
   for (const text of ['按牌型', '手数少', '炸弹不拆', '同花顺', '按花色']) {
     await press(text);
     await hits(`columns ${text}`);
