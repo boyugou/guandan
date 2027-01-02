@@ -5,9 +5,9 @@ import { lineOf } from '../src/audio/calls';
 import type { Desk } from '../src/audio/desk';
 import { dice } from '../src/audio/studio';
 import { RECORDED } from '../src/audio/sounds';
-import { findBlip, type Cut, type Sprite } from '../src/audio/sprite';
+import { findBlip, type Cut } from '../src/audio/sprite';
 import { compose, NAMES, program } from '../src/audio/tune';
-import { Voices } from '../src/audio/voice';
+import { cut, Voices, type Clips } from '../src/audio/voice';
 import { Kind, PASS, type Move } from '../src/engine/engine';
 import { PHRASES } from '../src/ui/words';
 
@@ -113,23 +113,21 @@ it('does nothing, quietly, where there is no sound', async () => {
 describe('say', () => {
   let said: [face: number, line: string][], stopped: number, sources: { end(): void }[], fetched: number[];
   const ctx = { state: 'running', currentTime: 0 };
-  const lineAt = (face: number, from: number) => Object.entries(FACES[face]).find(([, [start]]) => start === from)![0];
-  const faces = new Map<AudioBuffer, number>();
+  const lines = FACES.map((f) => Object.keys(f));
+  vi.stubGlobal('AudioBuffer', class { data: Float32Array; constructor(o: { length: number }) { this.data = new Float32Array(o.length); } getChannelData() { return this.data; } });
   const desk = {
     ctx,
-    start: (buffer: AudioBuffer, _: number, o: { from: number }) => {
-      const face = faces.get(buffer)!;
-      said.push([face, lineAt(face, o.from)]);
+    start: (buffer: AudioBuffer) => {
+      const [face, line] = Array.from(buffer.getChannelData(0), (x) => Math.round(x * 32767));
+      said.push([face, lines[face][line]]);
       let end = () => {};
       sources.push({ end: () => end() });
       return { src: { stop: () => { stopped++; }, addEventListener: (_: string, f: () => void) => { end = f; } }, gain: { gain: { setTargetAtTime() {} } } };
     },
   } as unknown as Desk;
-  const load = async (face: number): Promise<Sprite> => {
+  const load = async (face: number): Promise<Clips> => {
     fetched.push(face);
-    const buffer = {} as AudioBuffer;
-    faces.set(buffer, face);
-    return { buffer, zero: 0 };
+    return { rate: 32000, clips: new Map(lines[face].map((id, i) => [id, Int16Array.of(face, i)])) };
   };
   const settle = () => vi.advanceTimersByTimeAsync(0);
   let v: Voices;
@@ -141,6 +139,16 @@ describe('say', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('keeps each clip as it was, without what lies between them', () => {
+    const rate = 1000, all = Float32Array.from({ length: 200_000 }, (_, i) => Math.sin(i) * 1.02);
+    const { clips } = cut(0, { buffer: { sampleRate: rate, getChannelData: () => all } as unknown as AudioBuffer, zero: 0.1 });
+    expect([...clips.keys()]).toEqual(lines[0]);
+    for (const [id, [start, length]] of Object.entries(FACES[0])) {
+      const clip = clips.get(id)!, from = Math.round((0.1 + start) * rate);
+      expect(Math.abs(clip.length - length * rate)).toBeLessThan(1);
+      expect(clip.every((x, i) => Math.abs(x / 32767 - Math.max(-1, Math.min(1, all[from + i]))) < 1e-4)).toBe(true);
+    }
+  });
   it('keeps no more than two waiting, the latest', async () => {
     v.say(0, 's3'); await settle();
     for (const line of ['s4', 's5', 's6']) v.say(1, line);

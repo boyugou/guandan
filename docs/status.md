@@ -61,6 +61,7 @@
 | 牌桌样式、画质和更多画面设置；打到一半换样式，手牌不变；系统要求减少动态效果；没有 WebGL 2 | `node tests/browser/picture.mjs 地址`，`npx vitest run tests/picture.test.ts` | 844 × 390，Chromium 和 WebKit 都过。每一项改了都真的生效，改回去就是原来的名字，以前存的选择照旧 |
 | 设置的三页 | `node tests/browser/settings.mjs 地址` | 568×320、390×844、1440×900：打牌时先到“牌局”，再打开回到上次那页，声音两下就到，改不了的是文字；恢复默认和撤销；键盘；换语言；旧版本留下的设置意思不变 |
 | 新规则和新设置 | `node tests/browser/options.mjs 地址` | 打 4 副、不进贡、不洗牌、四色花色、从小到大理牌、左手，打到一场结束，战绩记下了、也擦得掉，实景和简洁。Chromium 和 WebKit 都过 |
+| 两场牌不会记混、存不下时会说、旧浏览器 | `npx vitest run tests/matches.test.ts tests/audio.test.ts`、`node tests/browser/again.mjs 地址` | 两场各一副的结算轮流重新出现，各记一次；换了发牌的设备、换了座位也记得对；存档写不进去时牌桌上有一行字；拿掉 `Array.at`（Chrome 90、91 没有）照样能打，没有在真的旧浏览器上试过。1.1.0 的代码存下的一副牌，新版本打开后座位、手牌、出过的牌都一样（一次性的对比，没有留成测试）。语音在内存里改成 16 位，每个角色 5.3 到 7.4 MB（算出来的，原来 11.3 到 15.6 MB） |
 | 一到四个人的房间 | `node tests/browser/room.mjs 构建的目录` | 59 项全过：换座位、断线、机器人代打、重连、乱发消息；客人收到的每条消息都和真牌比对过，没有泄露 |
 | 机器人强弱，同一副牌换边，每组 2000 副 | `cargo run --release --bin arena -- …`，见 [ai.md](ai.md) | 七档，相邻两档强的赢 73.65%、61.00%、61.02%、60.02%、61.50%、52.83%，误差都不超过 1.4；大师对规则机器人 93.97% ± 0.72（95% 置信区间） |
 | 大师一步多久 | `node scripts/bench-think.mjs 2 1400 7 webkit` | 在 M5 Max 上，WebKit 中位 2 毫秒，最长 1.38 秒 |

@@ -47,6 +47,8 @@ export interface Settings extends Lookup {
 
 /** Everything a page shows, for one seat. */
 export interface Scene {
+  /** Another one for each match, also when two begin alike. Tables of older versions do not say it. */
+  match?: string;
   /** Four or six: everything that depends on the number of people goes by the length of this. */
   seats: Sitter[];
   settings: Settings;
