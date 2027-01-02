@@ -27,10 +27,15 @@ try {
   const initial = await page.evaluate(() => window.seat);
   assert.equal(new Set(initial.hand).size, 27);
   assert.ok(!('rest' in initial) && !('log' in initial));
-  await page.evaluate(() => window.guandanInput(window.seat.revision, 'card', window.seat.hand[0]));
-  await page.waitForFunction(() => window.seat?.selected.length === 1);
+  // Answering a trick can raise matching cards along with the one we touched.
+  const first = initial.hand[0];
+  await page.evaluate(id => window.guandanInput(window.seat.revision, 'card', id), first);
+  await page.waitForFunction(id => window.seat?.selected.includes(id), first);
+  const selected = await page.evaluate(() => window.seat.selected);
+  assert.equal(new Set(selected).size, selected.length);
+  assert.ok(selected.every(id => initial.hand.includes(id)));
   await page.evaluate((old) => window.guandanInput(old, 'clear', 0), initial.revision);
-  assert.equal(await page.evaluate(() => window.seat.selected.length), 1);
+  assert.deepEqual(await page.evaluate(() => window.seat.selected), selected);
   await page.evaluate(() => window.guandanInput(window.seat.revision, 'clear', 0));
   await page.waitForFunction(() => window.seat?.selected.length === 0);
   await page.waitForFunction(() => {
