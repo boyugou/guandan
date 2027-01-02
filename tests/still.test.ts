@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Kind, PASS, Phase, RULES, type Look, type Move, type People, type Seat } from '../src/engine/engine';
 import { far, near, type Link } from '../src/net/link';
 import type { WebWay } from '../src/net/web';
-import { parseAsk } from '../src/table/parse';
+import { rekeyed } from '../src/table/handover';
+import { parseAsk, parseTell } from '../src/table/parse';
 import type { Ask, Level, Scene } from '../src/table/protocol';
 import { SETTINGS, wanted } from '../src/table/settings';
 import { Table, type Saved, type Thinker } from '../src/table/table';
@@ -33,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks(), vi.useRealTimers()));
 
-async function match(seed: number, people: People): Promise<{ plays: number; rounds: number; events: number }> {
+async function match(seed: number, people: People): Promise<{ plays: number; rounds: number; events: number; passed: number }> {
   const random = dice(seed);
   const chance = (p: number) => random() < p;
   const some = (a: number, b: number) => a + random() * (b - a);
@@ -134,9 +135,16 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     gone = false;
     /** Their line breaks with the next thing that they play. */
     trips = false;
-    constructor(readonly name: string, readonly host: boolean) {}
+    constructor(readonly name: string, public host: boolean) {}
+    /** What others go by, and the key that never leaves the device of whoever deals. */
+    get own() {
+      return this.name.padEnd(16, 'x');
+    }
+    get raw() {
+      return `raw-${this.own}`;
+    }
     get me() {
-      return { key: this.name.padEnd(16, 'x'), name: this.name, face: this.name.length % 8 };
+      return { key: this.host ? this.raw : this.own, name: this.name, face: this.name.length % 8 };
     }
     get scene(): Scene | null {
       return this.link?.scene.value ?? null;
@@ -204,7 +212,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     }
   }
 
-  const host = new Person('host', true);
+  let host = new Person('host', true);
   const guests = Array.from({ length: Math.floor(random() * people) }, (_, i) => new Person(`guest${i}`, false));
   let count = guests.length;
   const watch = (t: Table) => {
@@ -239,6 +247,77 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     }, ms);
   };
   let back: ReturnType<typeof setTimeout> | undefined;
+
+  /** The room is on its way to another device: nothing goes on until that is decided. */
+  let passing = false;
+  let passed = 0;
+  /** What everybody knows of a match, and where they sit: the same on whichever device it is. */
+  const whole = (t: Table, key: (k: string) => string) => {
+    const s = t.saved();
+    return JSON.stringify({
+      looks: Array.from({ length: people }, (_, i) => t.game!.look(i as Seat)), settings: s.settings, story: s.story,
+      chairs: s.chairs.map((c) => ({ ...c, face: c.person ? 0 : c.face, person: c.person && { ...c.person, host: false, key: key(c.person.key) } })),
+      sat: (s.sat ?? []).map((x) => ({ key: key(x.key), seat: x.seat, place: x.place, round: x.round })), evening: s.evening && { ...s.evening, people: s.evening.people.map((p) => ({ ...p, key: key(p.key) })) },
+    }, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  };
+  const seated = (t: Table) => t.saved().chairs.flatMap((c) => (c.person ? [c.person.key] : []));
+  /** As in src/ui/lending.ts, without what the browser has to do with it. */
+  const handOver = () => {
+    if (!dealing || passing || !table.game) return;
+    if (!table.between) {
+      if (table.given()) throw new Error(say('in the middle of a round', 'hands are given away'));
+      return;
+    }
+    const to = one(guests.filter((g) => seated(table).includes(g.own) && g.link?.state.value === 'open' && g.line?.readyState === 1));
+    if (!to) return;
+    const from = table, was = host;
+    passing = true;
+    from.hold(true);
+    const stays = (why: string) => (note(`the room stays: ${why}`), (passing = false), (moved = Date.now()), from.hold(false));
+    setTimeout(() => {
+      if (table !== from || !dealing) return void (passing = false);
+      if (!guests.includes(to) || !seated(from).includes(to.own)) return stays('the friend has gone');
+      if (chance(0.3)) return stays('the friend says no');
+      const mine = (k: string) => (k === was.raw ? was.own : k);
+      const before = whole(from, mine), all = from.saved(), sent = from.given();
+      if (!sent) throw new Error(say('between two rounds', 'nothing can be given'));
+      const coordinate = 'x'.repeat(43);
+      const text = JSON.stringify({ at: 'handover', step: 'state', given: { saved: rekeyed(sent, mine, null), room: { x: coordinate, y: coordinate, d: coordinate }, out: from.removed().slice(0, 100), loan: null } });
+      if (text.includes('raw-')) throw new Error(say('in what is sent', 'the key of a device'));
+      setTimeout(() => {
+        if (table !== from || !dealing) return void (passing = false);
+        if (chance(0.1)) return (passing = false), from.halt(), (kept = all), (dealing = true), away(20_000, false);
+        const tell = parseTell(text);
+        const got = tell?.at === 'handover' && tell.step === 'state' ? tell.given : null;
+        if (!got) throw new Error(say(text, 'what is sent is not understood'));
+        const next = Table.restore(rekeyed(got.saved, (k) => (k === to.own ? to.raw : k), to.raw), engine, thinker);
+        if (!next?.between) throw new Error(say('at the other device', 'the match cannot be taken up'));
+        next.taken(to.own);
+        next.shutOut(got.out);
+        const after = whole(next, (k) => (k === to.raw ? to.own : k));
+        if (after !== before) {
+          const at = [...before].findIndex((c, i) => c !== after[i]);
+          throw new Error(say(`…${[before, after].map((x) => x.slice(Math.max(0, at - 200), at + 200)).join('\n…')}`, 'another match'));
+        };
+        note(`${to.name} has the room of ${was.name}`);
+        from.halt();
+        for (const g of [was, ...guests]) g.line?.cut(some(0, 4000), 0);
+        was.go();
+        to.go();
+        [to.host, was.host] = [true, false];
+        host = to;
+        guests.splice(guests.indexOf(to), 1, was);
+        table = next;
+        watch(next);
+        kept = structuredClone(next.saved());
+        host.come();
+        was.come();
+        passing = false;
+        passed++;
+        moved = Date.now();
+      }, some(0, 3000));
+    }, some(200, 8000));
+  };
 
   const happens: Record<string, (g: Person | undefined) => void> = {
     'a line breaks': (g) => g?.line?.cut(some(0, 8000), some(0, 15_000)),
@@ -317,6 +396,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     'lots are drawn': () => table.mix((n) => Math.floor(random() * n)),
     'the host loads anew': () => away(some(300, 6000), false),
     'the host goes and comes back': () => away(some(5000, AWAY), true),
+    'the room is handed over': handOver,
     'the host sleeps': () => {
       // no timer runs there, and then all that are due at once
       vi.setSystemTime(Date.now() + 40_000);
@@ -359,7 +439,11 @@ ${log.slice(-25).join('\n')}`;
     if (dealing && table.game) {
       const look = table.game.look(0);
       const now = `${look.round} ${look.phase} ${look.log.length} ${look.tribute.length}`;
-      if (now !== was) [was, moved] = [now, Date.now()], turns++;
+      if (now !== was) {
+        [was, moved] = [now, Date.now()], turns++;
+        // between two rounds there is not much time for it
+        if (look.phase === Phase.RoundOver && chance(0.5)) handOver();
+      }
       rounds = look.round;
       // whatever has come together: the engine plays by what everybody reads, and each sees their own cards and no others
       const { rules: r, early } = table.settings;
@@ -376,9 +460,10 @@ ${log.slice(-25).join('\n')}`;
       if (look.phase === Phase.MatchOver) break;
     }
     // the host who is away is not waiting, and the turns of a table that is taken up again are counted anew
-    if (!dealing) since = { who: '', at: 0 };
+    if (!dealing || passing) since = { who: '', at: 0 };
+    if (passing) moved = Date.now();
     if (Date.now() - moved > STILL) throw new Error(say(`nothing has been played for ${STILL / 1000} s`));
-    if (dealing && table.game) {
+    if (dealing && table.game && !passing) {
       const who = waits();
       if (!who) throw new Error(say('and nobody can do anything'));
       const p = [host, ...guests].find((g) => g.name === who);
@@ -401,19 +486,19 @@ ${log.slice(-25).join('\n')}`;
   table.close();
   for (const g of [host, ...guests]) g.go();
   vi.clearAllTimers();
-  return { plays: turns, rounds, events };
+  return { plays: turns, rounds, events, passed };
 }
 
 const seeds = process.env.SEED ? [Number(process.env.SEED)] : Array.from({ length: MATCHES }, (_, i) => i + Number(process.env.FROM ?? 0));
 test(`no match stands still: ${seeds.length} of them`, { timeout: 24 * 3600e3 }, async () => {
-  const all = { plays: 0, rounds: 0, events: 0 };
+  const all = { plays: 0, rounds: 0, events: 0, passed: 0 };
   const bad: string[] = [];
   for (const seed of seeds) {
     const got = await match(seed, seed % 2 ? 6 : 4).catch((e: Error) => (vi.clearAllTimers(), bad.push(e.message.startsWith('seed ') ? e.message : e.stack!), null));
-    if (got) for (const k of ['plays', 'rounds', 'events'] as const) all[k] += got[k];
+    if (got) for (const k of ['plays', 'rounds', 'events', 'passed'] as const) all[k] += got[k];
     if (bad.length > 4) break;
   }
-  if (process.env.STILL) process.stderr.write(`${seeds.length} matches, ${all.rounds} rounds, ${all.plays} plays, ${all.events} events, ${bad.length} stood still\n`);
+  if (process.env.STILL) process.stderr.write(`${seeds.length} matches, ${all.rounds} rounds, ${all.plays} plays, ${all.events} events, ${all.passed} times to another device, ${bad.length} stood still\n`);
   expect(bad.join('\n\n')).toBe('');
 });
 

@@ -3,7 +3,7 @@
 import type { Saved } from '../table/table';
 
 /** A match as it is kept: besides what the table says, when it was played, and the room on the web, if it was open to friends. `lan`: in the app, whether its room on the local network was open. */
-export interface Kept extends Saved { at?: number; friends?: boolean; room?: unknown; lan?: boolean }
+export interface Kept extends Saved { at?: number; friends?: boolean; room?: unknown; lan?: boolean; /** it was played in a friend's room: what is public of its key */ lent?: string }
 /** The one that was played last, and the other one. */
 export type Both = [Kept | null, Kept | null];
 

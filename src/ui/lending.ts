@@ -7,11 +7,11 @@ import { every, once, stop } from '../beat';
 import type { Seat } from '../engine/engine';
 import { markIn, type Kept, nameAt, fromText, sealOf } from '../net/seal';
 import { t } from '../lang';
-import { BACK, type Given, type Loan, OPENS, rekeyed } from '../table/handover';
+import { BACK, type Given, type Loan, OPENS, rekeyed, SPENT } from '../table/handover';
 import { GUEST, type Ask, type Tell } from '../table/protocol';
 import { cleanName, type Gone, type Saved, Table } from '../table/table';
 import { say } from './comings';
-import { adopt, borrowed, canDealHere, decline, engine, get, giveAway, hooks, leave, leaveOff, lent, type Lent, myKey, openRoom, put, robots, prefs, roomKey, type Session, session, sheet } from './state';
+import { adopt, backToRoom, borrowed, canDealHere, decline, engine, get, giveAway, hooks, leave, leaveOff, lent, type Lent, myKey, openRoom, ownRoom, put, rescue, robots, prefs, roomKey, type Session, session, sheet } from './state';
 
 type Told = Extract<Tell, { at: 'handover' }>;
 type Step = Extract<Ask, { do: 'handover' }>['step'];
@@ -53,6 +53,11 @@ export function fail(step: Failed | null) {
   }
   giving.value = step && { ...g, step };
 }
+/** The words of the loans before. A page that has slept since then wakes up while another friend deals, and has to hear that its own is over. */
+const spentAt = (mark: string) => {
+  const l = lent();
+  return l?.mark === mark ? [...(l.spent ?? []), l.word].slice(-SPENT) : [];
+};
 async function answered(key: string, step: Step) {
   const g = giving.peek();
   if (!g || key !== g.key) return;
@@ -68,7 +73,7 @@ async function answered(key: string, step: Step) {
     const own = await nameAt(myKey, fromText(mark)!);
     const mine = cleanName(prefs.peek().name) || GUEST;
     // it is lent once: a friend gives it back, and to nobody else
-    const loan = borrowed.peek() ? null : { owner: own, name: mine, seal: await sealOf(g.word) };
+    const loan = borrowed.peek() ? null : { owner: own, name: mine, seal: await sealOf(g.word), spent: spentAt(mark) };
     if (giving.peek()?.step !== 'sends') return;
     const given: Given = { loan, saved: rekeyed(saved, (k) => (k === myKey ? own : k), null), room, out: g.table.removed().slice(0, 100) };
     if (!g.table.hand(key, { at: 'handover', step: 'state', given })) fail('gone');
@@ -81,7 +86,7 @@ async function answered(key: string, step: Step) {
     giving.value = null;
     const handed: Handed = { mark, name: g.name, at: Date.now(), saved: g.table.saved(), room, out: g.table.removed(), loan: borrowed.peek() };
     put('handed', handed);
-    if (!borrowed.peek()) put('lent', { mark, name: g.name, word: g.word } satisfies Lent);
+    if (!borrowed.peek()) put('lent', { mark, name: g.name, word: g.word, spent: spentAt(mark) } satisfies Lent);
     g.table.hand(key, { at: 'handover', step: 'go' });
     giveAway(mark);
   }
@@ -93,7 +98,12 @@ async function answered(key: string, step: Step) {
 interface Handed { mark: string; name: string; at: number; saved: Saved; room: Kept; out: Gone[]; loan: Loan | null }
 /** ms after which nobody takes anything back: by then it is the room of somebody else. */
 const KEPT = 600_000;
-const forget = () => void ((get<Handed>('handed')?.at ?? Infinity) < Date.now() - KEPT && put('handed', null));
+/** Nobody has answered, and it is not taken back: the match stays here with those that were put away. */
+const putAway = (h: Handed) => (put('handed', null), h.loan || rescue(h.saved, h.room));
+const forget = () => {
+  const h = get<Handed>('handed');
+  if (h && h.at < Date.now() - KEPT) putAway(h);
+};
 forget();
 // a page may stay open for days, and the key in it may be that of a friend
 setInterval(forget, 60_000);
@@ -102,7 +112,7 @@ export const passing = signal<string | null>(null);
 hooks.entered = (s: Session, mark: string) => {
   s.link.onhandover = (x) => offered(s, x);
   let handed = get<Handed>('handed');
-  if (handed && (handed.mark !== mark || !(Date.now() - handed.at < KEPT))) put('handed', (handed = null));
+  if (handed && (handed.mark !== mark || !(Date.now() - handed.at < KEPT))) putAway(handed), (handed = null);
   const l = lent(), own = l?.mark === mark && !l.back ? l : null;
   if (own) {
     // the friend has closed it: then nobody has to be asked before it is opened again
@@ -123,7 +133,7 @@ hooks.entered = (s: Session, mark: string) => {
       stop(beat);
       passing.value = null;
       // whoever gives a friend's room back and goes away keeps nothing of it
-      if (over && handed?.loan) put('handed', null);
+      if (over && handed) putAway(handed);
       // somebody has answered under this key, and it was not this device
       if (!over && handed) put('handed', null), state === 'open' && say(t('房间现在由{name}管理。', { name: handed.name }));
       return;
@@ -139,8 +149,8 @@ hooks.entered = (s: Session, mark: string) => {
     // the friend has gone, and whoever lent the room opens their own link
     put('lent', { ...own!, back: true });
     leave();
-    decline();
-    void openRoom().then(() => say(t('{name}已离开，房间由你管理。', { name: own!.name })));
+    // with the match that came back from there, if there is one
+    void ownRoom(mark).then((mine) => (mine?.match ? backToRoom(mine) : (decline(), openRoom()))).then(() => say(t('{name}已离开，房间由你管理。', { name: own!.name })));
   }, 250);
 };
 hooks.back = (b) => {

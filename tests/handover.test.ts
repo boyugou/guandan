@@ -238,3 +238,13 @@ test('what the host has decided goes along: the early end, which can still be ta
   expect(odd({ next: { recall: 'all', counter: true, hint: true, rules: { people: 6 } } })).toBeNull();
   expect(odd({ next: { rules: 'x' } })).toBeNull();
 });
+
+test('the words of earlier loans go along, and only what can be one', async () => {
+  const { table } = await over(4);
+  const good = JSON.parse(JSON.stringify(send(table))) as Given, word = 'a1'.repeat(24);
+  const spent = (x: unknown) => line({ ...good, loan: { ...good.loan, spent: x } });
+  expect(spent([word])!.loan!.spent).toEqual([word]);
+  expect(line(good)!.loan).not.toHaveProperty('spent');
+  for (const x of ['x', [1], ['<b>'], Array(9).fill(word)]) expect(spent(x)).toBeNull();
+  table.close();
+});

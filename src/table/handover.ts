@@ -18,11 +18,13 @@ import { isTally } from './story';
 import { cleanName, type Gone, type Saved } from './table';
 
 export interface Given { saved: Saved; /** the key of the room, which its link leads to */ room: Kept; /** whom the host has removed, the last one first */ out: Gone[]; /** the room is lent: null when it goes back to whoever it belongs to */ loan: Loan | null }
-/** Whose room it is: how they are called in it, and by what the page that borrowed it knows that they deal again (seal.ts, `sealOf`). */
-export interface Loan { owner: string; name: string; seal: string }
+/** Whose room it is: how they are called in it, and by what the page that borrowed it knows that they deal again (seal.ts, `sealOf`). `spent`: the words of earlier loans, said to whoever had the room then and does not know yet that it is over. */
+export interface Loan { owner: string; name: string; seal: string; spent?: string[] }
 
 /** ms within which the other device has to open the room, and after which the first one takes it back if nobody has. */
 export const OPENS = 12_000, BACK = 20_000;
+/** So many earlier loans are remembered. */
+export const SPENT = 8;
 
 /** The same match, where people go by other keys. `host`: who deals. */
 export function rekeyed(s: Saved, key: (k: string) => string, host: string | null): Saved {
@@ -48,7 +50,7 @@ const coordinate = (x: unknown): x is string => typeof x === 'string' && /^[\w-]
 export function parseGiven(g: unknown): Given | null {
   if (!some(g) || !some(g.saved) || !some(g.room) || !list(g.out, 100, isOne)) return null;
   const { saved: s, room: r, loan: l } = g;
-  if (l !== null && !(some(l) && isKey(l.owner) && isName(l.name) && typeof l.seal === 'string' && /^[0-9a-f]{64}$/.test(l.seal))) return null;
+  if (l !== null && !(some(l) && isKey(l.owner) && isName(l.name) && typeof l.seal === 'string' && /^[0-9a-f]{64}$/.test(l.seal) && (l.spent === undefined || list(l.spent, SPENT, (x) => typeof x === 'string' && /^[0-9a-f]{48}$/.test(x))))) return null;
   if (!coordinate(r.x) || !coordinate(r.y) || !coordinate(r.d)) return null;
   const { settings } = s;
   if (!some(settings) || !areRules(settings.rules) || ![0, 15, 30, 60].includes(settings.clock as number) || !['all', 'last', 'none'].includes(settings.recall as string) || ![settings.counter, settings.hint, settings.chat].every((x) => typeof x === 'boolean') || !flag(settings.undo)) return null;
@@ -81,6 +83,6 @@ export function parseGiven(g: unknown): Given | null {
     },
     room: { kty: 'EC', crv: 'P-256', x: r.x, y: r.y, d: r.d, ext: true, key_ops: ['deriveBits'] },
     out: (g.out as Record<string, unknown>[]).map(dressed),
-    loan: l && { owner: l.owner as string, name: cleanName(l.name as string) || GUEST, seal: l.seal as string },
+    loan: l && { owner: l.owner as string, name: cleanName(l.name as string) || GUEST, seal: l.seal as string, ...(l.spent !== undefined && { spent: l.spent as string[] }) },
   };
 }

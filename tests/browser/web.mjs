@@ -3531,6 +3531,131 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
     say((await copied(host)) === r.link && Date.now() - began < 6000, `the link is its owner's again at once (${Date.now() - began} ms)`);
     await r.close();
   },
+  // more than one page of a browser while the room goes to a friend, and more than one friend, one after the other
+  async lentpages() {
+    const boss = async (p) => (await scene(p))?.seats.find((x) => x.host)?.name;
+    const under = (p, name) => until(async () => (await boss(p)) === name && (await p.page.evaluate(() => !document.querySelector('.line'))), `${p.name} is in the room of ${name}`, 60_000);
+    const gives = async (from, to, where = '菜单') => {
+      await press(from, where);
+      await press(from, '移交房间');
+      await press(from, to.name, '.whom');
+      await press(to, '接管房间', '.sheet .button');
+    };
+    const another = async (p, url = AT) => {
+      const page = await p.context.newPage();
+      page.on('pageerror', (e) => errors.push(`${p.name}, the other tab: ${e.stack ?? e.message}`));
+      await page.goto(url);
+      await ready(page);
+      return { ...p, page };
+    };
+    const cards = (p) => until(() => p.page.evaluate(() => !!document.querySelector('.hand .card')), `${p.name} has cards`, 30_000);
+    const held = (p) => p.page.evaluate(() => ['table', 'other'].map((k) => JSON.parse(localStorage.getItem(`guandan.${k}`) ?? 'null')).map((m) => m && { friends: !!m.friends, room: !!m.room }));
+    const o = { view: { width: 568, height: 320 } };
+    {
+      // ---- the friend's page goes, and the other page of the host has begun a match alone ----
+      const r = await room(o);
+      const b = await r.join('小丁');
+      const { host } = r;
+      await r.begin();
+      await play(r.people);
+      await b.page.evaluate(() => {
+        const { parse } = JSON;
+        JSON.parse = (t, f) => {
+          const x = parse(t, f);
+          if (x?.at === 'handover' && x.step === 'go') throw (location.href = 'about:blank', new Error('gone'));
+          return x;
+        };
+      });
+      const two = await another(host);
+      await gives(host, b);
+      await sees(host, '正在移交房间', 20_000);
+      await press(two, '人机对战');
+      await press(two, '开始', '.begin');
+      await cards(two);
+      await sees(host, '牌局正在另一个页面进行', 60_000);
+      await play([two], async () => two.page.evaluate(() => document.querySelectorAll('.hand .card').length < 25));
+      const both = await held(host);
+      say(both.some((m) => m?.friends && m.room) && both.some((m) => m && !m.friends), `the match that comes back is kept beside the one alone: ${JSON.stringify(both)}`);
+      await two.page.close();
+      await press(host, '取消', '.sheet button').catch(() => {});
+      await host.page.reload();
+      await ready(host.page);
+      await pause(700), await shot(host, 'lentpages-back');
+      await press(host, '回到房间');
+      await until(() => host.page.evaluate(() => document.body.innerText.includes('下一副')), 'the match is as it was', 30_000);
+      const again = await another(b, r.link);
+      await press(again, '进房间').catch(() => {});
+      await until(async () => (await scene(again))?.look?.round === 1 && (await boss(again)) === '阿庄', 'the friend is back in it', 60_000);
+      say(true, 'and it goes on behind the same link');
+      await r.close();
+    }
+    {
+      // ---- the friend goes on in another page, which was open before, and then in a new one ----
+      const r = await room(o);
+      const b = await r.join('小丁', { rounds: 8 });
+      const { host } = r;
+      await r.begin();
+      await play(r.people);
+      const two = await another(b);
+      await b.page.bringToFront();
+      await gives(host, b);
+      await under(host, '小丁');
+      const { levels } = (await scene(host)).look;
+      await press(two, '人机对战');
+      await press(two, '改在这里继续');
+      // the line of the host to the first page breaks
+      await pause(5000);
+      await under(host, '小丁');
+      const same = async () => JSON.stringify((await scene(host))?.look?.levels) === JSON.stringify(levels);
+      await until(same, 'the same match');
+      say(true, 'the other page of the friend goes on in the room that was lent');
+      const mine = () => two.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup') ?? 'null')?.settings.rules.rounds);
+      say((await mine()) === 8, `the rules of the friend are not one's own for the next time: ${await mine()}`);
+      await two.page.close();
+      await b.page.close();
+      await sees(host, '房主', 40_000);
+      const three = await another(b, r.link);
+      await until(() => three.page.evaluate(() => [...document.querySelectorAll('button')].some((x) => /回到|继续|进房间/.test(x.textContent))), 'the first page');
+      await pause(700), await shot(three, 'lentpages-own');
+      await three.page.goto('about:blank');
+      await three.page.goto(AT);
+      await ready(three.page);
+      await press(three, '继续牌局');
+      await until(async () => (await boss(host)) === '小丁' && (await host.page.evaluate(() => !document.querySelector('.line'))) && (await same()), 'the host is back in the match', 60_000);
+      say(true, 'a page that was closed by mistake is opened again, and the match goes on in the same room');
+      await r.close();
+    }
+    if (process.env.BROWSER === 'webkit') return console.log('  --  the rest needs Chromium');
+    {
+      // ---- the first friend sleeps, the host has the room again and gives it to somebody else ----
+      const r = await room(o);
+      const b = await r.join('小丁'), c = await r.join('老魏');
+      const { host } = r;
+      await gives(host, b, '设置');
+      await under(c, '小丁');
+      await under(host, '小丁');
+      const cdp = await b.context.newCDPSession(b.page);
+      await cdp.send('Debugger.enable');
+      await cdp.send('Debugger.pause');
+      // the lines of a phone that sleeps are dead: what is said meanwhile does not wait for it
+      for (const x of r.brokers) x.cut('小丁', true);
+      await host.page.goto('about:blank');
+      await host.page.goto(AT);
+      await ready(host.page);
+      await press(host, '好友对战');
+      await under(c, '阿庄');
+      await gives(host, c, '设置');
+      await under(host, '老魏');
+      for (const x of r.brokers) x.cut('小丁', false);
+      await cdp.send('Debugger.disable');
+      await until(async () => (await boss(b)) === '老魏', 'the first friend is a guest of the second one', 60_000);
+      await pause(3000);
+      say((await boss(host)) === '老魏' && (await scene(host)).seats.filter((x) => x.kind === 'person' && x.here).length === 3, 'a friend who wakes up after the room has gone on to another one gives way: all three are in one room');
+      const d = await host.page.evaluate(() => JSON.parse(localStorage.getItem('guandan.room')).d);
+      say(!(await b.page.evaluate((d) => JSON.stringify(localStorage).includes(d), d)), 'and keeps no key');
+      await r.close();
+    }
+  },
   // guests of older versions stay in the room while it goes to a friend: OLD=an older build/,another/
   async passed() {
     for (const i of OLD.keys()) {

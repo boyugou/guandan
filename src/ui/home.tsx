@@ -14,7 +14,7 @@ import { live } from './live';
 import { Poster } from './plain';
 import { Last } from './choosing';
 import { pasting } from './paste';
-import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, settings, sitAlone, webRoom } from './state';
+import { backToRoom, borrowed, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, settings, sitAlone, webRoom } from './state';
 import { OwnEgg } from './own';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -143,7 +143,7 @@ export function Guest() {
     <main class="home guest">
       <Newer />
       {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
-      {own ? <div class="ways"><p class="slip">{t('这是你开的房间')}</p><Button kind="main" onClick={() => backToRoom(own)}>{t('回到房间')}</Button><Button kind="quiet" onClick={decline}>{t('返回首页')}</Button></div>
+      {own ? <div class="ways"><p class="slip">{own.room === borrowed.peek()?.room ? t('现在由你管理房间。请保持本页面打开。') : t('这是你开的房间')}</p><Button kind="main" onClick={() => backToRoom(own)}>{t('回到房间')}</Button><Button kind="quiet" onClick={decline}>{t('返回首页')}</Button></div>
       : own === null && <div class="ways"><p class="slip">{t('好友邀请你加入房间')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('返回首页')}</Button>}</div>}
     </main>
   );
