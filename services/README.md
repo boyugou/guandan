@@ -44,6 +44,8 @@ The browser checks use only loopback and fictional reports. Export `SUPPORT_LOCA
 
 Assign a responsible person to check the queue at least daily and respond promptly before opening it to players. Use a private terminal without session recording or shared logs. Access is through a separately authenticated Wrangler session. No administrator secrets or inbox endpoints are shipped to players.
 
+Use the review tool for all inbox access. It disables Wrangler’s local debug files, which can otherwise retain receipt codes and message text past the deletion deadline. After changing Wrangler versions run the browser checks with `SUPPORT_LOCAL` set. The checks exercise both listing and replying with disk logging enabled in the parent process and fail if Wrangler writes a log.
+
 - `node services/support/review.mjs --local list` displays pending test cases. Use `--remote` only for an approved live deployment with `GUANDAN_INBOX_ID` set to its dedicated namespace. Never copy receipts, credentials, transcripts, IPs or reports into issues or source control.
 - For a response, run `node services/support/review.mjs --local reply` and supply the receipt on line one and the plain-text reply below it through standard input, then EOF. Avoid history, screenshots and shell arguments containing private data. The reply cannot extend the initial deadline.
 - Triage safety and deletion requests first. Explain blocking and revoking the link, address reproducible gaps in filtering or access control, and reply using the receipt. Never ask for a room key or recordings. There is no account directory or server-side transcript to search. Local blocking cannot identify a returning person using a new identity. Publish only generic fixes with synthetic tests.
