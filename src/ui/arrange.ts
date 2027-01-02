@@ -392,6 +392,12 @@ export interface Part {
 }
 export interface Laid { parts: Part[]; /** how far the cards of a row are from one another */ step: number; rows: number; /** the most cards one above the other */ tall: number }
 
+/** How much of a card is seen from its left edge, before one further right in the same row lies on it. */
+export function shown({ parts }: Laid, id: Id): number {
+  const row = parts.find((p) => p.cards.some((c) => c.id === id))!, x = row.cards.find((c) => c.id === id)!.x;
+  return Math.min(Infinity, ...parts.filter((p) => p.row === row.row).flatMap((p) => p.cards).map((c) => c.x - x).filter((d) => d > 0.001));
+}
+
 /** What is seen of a 10 has to be wider. */
 export const broad = (id: Id) => (rankOfId(id) === 8 ? 1.22 : 1);
 export const rowUnits = (row: Column[]) => row.reduce((n, c) => n + c.ids.reduce((m, id) => m + broad(id), 0), 0);
