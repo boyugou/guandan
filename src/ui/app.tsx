@@ -97,6 +97,20 @@ function Busy() {
   );
 }
 
+/** A guest who goes back in the browser may not have meant to leave. */
+function Going() {
+  const scene = session.value!.link.scene.value;
+  const close = () => (sheet.value = null);
+  const on = !!scene?.look && scene.look.phase !== Phase.MatchOver;
+  return (
+    <Sheet title={t('离开房间？')} onClose={close} class="instead">
+      <p>{on && scene!.seats.length <= 4 && t('离开后，你的牌由机器人代打。')}{t('打开同一个链接可以重新加入。')}</p>
+      <Button kind="main" onClick={close}>{t('不离开')}</Button>
+      <Button onClick={leave}>{t('离开')}</Button>
+    </Sheet>
+  );
+}
+
 /** The cards are dealt here: without this page there is no table. */
 function Leaving() {
   const s = session.value!;
@@ -261,7 +275,7 @@ export function App() {
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
-      {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
+      {sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {busy.value && !s && <Busy />}
       {/* During a hand the notice shares the header with chat. */}

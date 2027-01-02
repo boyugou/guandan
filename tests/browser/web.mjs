@@ -1360,6 +1360,42 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** The gesture from the edge of a phone: it closes what is open, asks, and leaves, one thing each time. Nobody is kept. */
+  async back() {
+    const r = await room();
+    const b = await r.join('小丁丁');
+    await r.begin();
+    const back = async (p) => (await p.page.evaluate(() => history.back()), pause(700));
+    const has = (p, text) => p.page.evaluate((text) => !!document.querySelector('#stage')?.innerText.includes(text), text);
+    const seated = (p) => p.page.evaluate(() => !!document.querySelector('.table .hand, .live .hand'));
+    for (const [p, question, stay] of [[b, '离开房间？', '不离开'], [r.host, '离开后牌局会暂停', '不离开，开启托管']]) {
+      await press(p, '菜单');
+      await p.page.waitForSelector('.sheet');
+      await pause(400);
+      await back(p);
+      say(!(await p.page.evaluate(() => !!document.querySelector('.shade'))) && (await seated(p)), `${p.name}: going back closes the panel`);
+      await back(p);
+      await shot(p, `back-${p === b ? 'guest' : 'host'}`);
+      say((await has(p, question)) && (await seated(p)), `${p.name}: going back asks before leaving`);
+      if (p === b) await press(p, stay);
+      // whoever goes back at the question means it; the host keeps the match
+      else break;
+      await pause(300);
+      say((await seated(p)) && !(await has(p, question)), `${p.name}: and can stay`);
+    }
+    await back(r.host);
+    await until(() => has(r.host, '人机对战'), 'the host is on the first page');
+    say((await kept(r))?.game, 'going back once more leaves, and the match is kept');
+    await pause(1500);
+    await r.host.page.evaluate(() => history.back());
+    await until(() => r.host.page.url() === 'about:blank', 'the host goes back to where they came from', 8000);
+    say(true, 'from the first page one step leads out of the game');
+    await sees(b, '房主已离开');
+    await back(b);
+    await until(() => has(b, '进房间'), 'the guest is out');
+    say(true, 'when there is nothing to lose nobody is asked');
+    await r.close();
+  },
   /** One match, two tabs of the host: one of them deals, and friends go on at that one. Also where the other slept meanwhile. */
   async tabs() {
     const r = await room({ rounds: 4 });
