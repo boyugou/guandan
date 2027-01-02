@@ -5,7 +5,7 @@ import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
 import { before } from '../fresh';
-import { keep, withFriends, type Kept as Match } from './kept';
+import { keep, shutIn, withFriends, type Kept as Match } from './kept';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -493,7 +493,8 @@ export function closeRoom() {
   s.table!.closeDoor();
   s.door.close();
   queue.value = [];
-  // nobody comes back by the old link
+  // nobody comes back by the old link, nor by going on with the match that was played there
+  [saved.value, other.value] = shutIn([saved.peek(), other.peek()], get('room'));
   put('room', null);
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
