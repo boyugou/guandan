@@ -219,6 +219,9 @@ platforms 36 screenshots were checked against the local files. Release remains m
 
 ### Online play and the first review
 
+Compare each signed app with the [privacy answers and package checks](../apple/store/privacy.md).
+The manifest, privacy label and review submission are three separate steps.
+
 From the home screen open **Settings → Privacy Policy → Clear local game data**.
 Cancel first and check that the unfinished game remains. Confirm on a disposable profile only.
 The page removes the game's local and session storage keys. The Apple bridge waits for the app to write
