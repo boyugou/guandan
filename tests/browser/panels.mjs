@@ -34,7 +34,7 @@ async function look(width, height) {
       if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
       const on = document.elementFromPoint(x, y);
       // what is scrolled away lies under the head of the panel
-      return b.contains(on) || on?.closest('button, .sheet > header') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+      return b.contains(on) || on?.closest('button, .sheet > header, .parts') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});

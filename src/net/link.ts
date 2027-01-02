@@ -147,7 +147,11 @@ export function far(where: string | WebWay, me: Me): Link {
     dial();
     old?.close();
   }
-  const pulse = setInterval(() => socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT && anew(), BEAT / 2);
+  const pulse = setInterval(() => {
+    // the clock of the device may have been set back
+    heard = Math.min(heard, Date.now());
+    if (socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT) anew();
+  }, BEAT / 2);
   const waiting = setInterval(() => link.state.value === 'full' && link.ask(hello(me)), ASK);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);

@@ -72,7 +72,7 @@ export const en: Words = {
   '过 A，我们赢了': 'We pass the ace and win!', '过 A，他们赢了': 'They pass the ace and win', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',
   '最大的炸弹': 'Biggest bomb', '{name}的{bomb}': '{name}: {bomb}', '第 {n} 副': 'Round {n}',
   '最多落后 {m} 级，第 {n} 副反超': 'Up to {m} levels behind, ahead from round {n}', '级数从未落后': 'Never behind in level', '{name}拿了 {n} 次头游': '{name} finished first {n} times', '{name}各拿了 {n} 次头游': '{name} each finished first {n} times',
-  '共 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
+  '已打满 {n} 副': { one: 'After {n} round', other: 'After {n} rounds' }, '双下，': '1-2 win! ', '级数不变': 'Same level', '升 {n} 级': { one: 'Up {n} level', other: 'Up {n} levels' },
   '我们三次没过 A，退回 {rank}': 'Three misses at the ace: we drop to {rank}', '他们三次没过 A，退回 {rank}': 'Three misses at the ace: they drop to {rank}',
   '等 {names}': 'Waiting for {names}', '正在发牌': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
@@ -231,11 +231,12 @@ export const en: Words = {
   '从 {day} 开始记录。': 'Since {day}. ', '只保存在本机，不会上传。由托管打完的一副不计入。': 'Kept on this device only. Rounds finished on autoplay do not count.', '确认清除': 'Erase all', '清除战绩': 'Clear the record', '出牌按钮': 'Play button', '更多选项': 'More options', '排在王的后面': 'Right after the jokers', '放在原来点数的位置': 'At the place of their rank', '逢人配放在一端，其他级牌按大小': 'Wild cards at one end, the others by strength', 
   '不等待，直接开始': 'Start without waiting', '通用规则': 'Usual rules', '比赛规则': 'Tournament rules',
   '与通用规则不同：{rules}': 'Different from the usual rules: {rules}', '更多规则': 'More rules', '收起': 'Fewer rules', '过 A 的条件': 'To pass the ace', '队友不是末游': 'Partner not last', '队友是二游': 'Partner 2nd', '队友是二游才过 A': 'Ace needs partner 2nd',
-  '已打满副数，我们赢了': 'All rounds played. We win!', '已打满副数，他们赢了': 'All rounds played. They win', '加赛由头游决定胜负，': 'The extra round decides. ', '级数高的队获胜，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
+  '加赛由头游决定胜负，': 'The extra round decides. ', '级数高的队获胜，': 'The higher level wins. ', '级数一样，加赛一副': 'Levels are equal: one extra round', '加赛': 'Extra round', '第 {n}/{all} 副': 'Round {n} of {all}',
   '牌局': 'Match', '名字和语言': 'Name and language', '搜索语言': 'Search languages', '没有找到“{text}”。': 'Nothing found for “{text}”.',
   '音效音量': 'Effects', '包括语音和环境音': 'With voices and ambience', '语音和环境音也已关闭': 'Voices and ambience are off as well', '快捷短句配音': 'Spoken phrases in chat', '振动提醒': 'Vibration', '再次提醒时振动；音效关闭时，轮到你就振动': 'With the second reminder, and at each turn while effects are off',
   '没有牌能压过时，不用点“不出”': 'Passes for you when no card can beat the play', '拆炸弹前确认': 'Ask before breaking a bomb', '出牌会拆开炸弹时，先问一次': 'When a play would take a bomb apart', '再次提醒': 'Second reminder', '和好友一起玩时，轮到你后一直没有操作，就再提醒一次': 'With friends, when it is your turn and you do nothing for a while',
   '手牌': 'Your hand', '大号手牌': 'Large cards', '四色花色': 'Four-color suits', '梅花绿色，方块蓝色': 'Clubs green, diamonds blue',
   '恢复默认设置': 'Restore defaults', '已恢复默认设置': 'Defaults restored', '{part}：恢复默认设置': '{part}: restore defaults', '{part}：撤销恢复默认设置': '{part}: undo restoring defaults',
   '各不相同': 'Different', '出牌速度': 'Speed', '已自定义。选择一种方案会替换下面的规则': 'Custom. Choosing a set replaces the rules below', '本场规则': 'Rules of this match', '下一场开始前可以修改': 'They can change before the next match',
+  '打完了，我们赢了': 'All rounds played. We win!', '打完了，他们赢了': 'All rounds played. They win',
 };

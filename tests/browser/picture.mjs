@@ -1,6 +1,6 @@
 // What one chooses for the picture does what it says, in the middle of a round and without losing anything of it:
 // node tests/browser/picture.mjs [address]. SHOTS=<folder> for pictures.
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -8,6 +8,7 @@ const must = (ok, what) => (console.log(`  ${ok ? 'ok ' : 'BAD'} ${what}`), ok |
 const table = async (o) => {
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, pace: 1, ...o, prefs: { sound: 0, ...o?.prefs } });
   await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent === '人机对战').click());
+  await start(page);
   await page.waitForSelector('.hand .card');
   for (let n = 0; n < 1; ) if (/play|pass/.test((await act(page)) ?? '')) n++; else await page.waitForTimeout(40);
   await page.waitForFunction(() => [...document.querySelectorAll('.playing button')].some((x) => ['出牌', '要不起'].includes(x.textContent)), null, { timeout: 60000 });
@@ -38,6 +39,8 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   const page = await table();
   const had = await hand(page);
   await menu(page);
+  // materials that differ only in what is added to them must not share a program: each card would show all of them
+  must(await S(page, `(s) => { const g = s.renderer.getContext(); return g.getShaderSource(s.renderer.properties.get(s.deck.mesh.material).currentProgram.fragmentShader).includes('corner_'); }`), 'the cards are drawn by a program of their own');
   await page.waitForSelector('.styles');
   must(!(await page.$('.more[aria-expanded=true]')) && (await chosen(page)) === '自动', 'one sees the names first, and the rest is folded away');
   const wide = () => S(page, '(s) => s.canvas.width');
