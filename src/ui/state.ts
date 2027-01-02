@@ -255,10 +255,21 @@ export function store(table: Table, s: Saved | null) {
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
 window.addEventListener('storage', (e) => {
+  // only what is given away and comes to nothing is put there by a page that does not deal
+  if (e.key === 'guandan.other' || e.key === null) other.value = get<Match>('other');
   if (session.peek()?.table?.game) return;
   if (e.key === 'guandan.table' || e.key === null) saved.value = get<Match>('table');
-  if (e.key === 'guandan.other' || e.key === null) other.value = get<Match>('other');
 });
+
+/** Keeps a match that was on its way to another device and has nobody to deal it. One that was begun since then is not lost by it. */
+export function rescue(s: Saved, room: Kept | null) {
+  const m = { ...s, at: Date.now(), friends: true, room };
+  const look = s.game && lookInto(m);
+  if (!look || look.phase === Phase.MatchOver || matches().some(withFriends)) return;
+  // another page may be playing alone, and writes down only its own
+  if (saved.peek()) other.value = m;
+  else saved.value = m;
+}
 
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
@@ -770,20 +781,17 @@ export function giveAway(mark: string, keeps = false) {
 /** Deals from here on what another device has dealt, or this one before it gave it away. `loan`: in a friend's room. `own`: what this device was called in it. */
 export async function adopt(s: Saved, room: Kept, out: Gone[], loan: Loan | null, own?: string) {
   session.peek()?.link.close();
-  if (!(await claim())) return void ((session.value = null), (busy.value = true));
+  // it is this device's own room again, whether it can deal there now or not
+  const l = lent();
+  if (!loan && l) put('lent', { ...l, back: true });
+  if (!(await claim())) return void (rescue(s, loan ? null : room), tab.set(null), (session.value = null), (busy.value = true));
   decline();
   callRobots();
   const table = Table.restore(s, engine, robots, pace);
   if (!table) return void (session.value = null);
-  if (loan) borrow({ ...loan, room, at: Date.now() });
-  else {
-    const l = lent();
-    if (l) put('lent', { ...l, back: true });
-  }
-  if (own) {
-    if (loan) adopted.add(table);
-    table.taken(own);
-  }
+  if (loan) adopted.add(table), borrow({ ...loan, room, at: Date.now() });
+  else giveBack();
+  if (own) table.taken(own);
   keepOut(out);
   if (!table.game) table.rise();
   shared.add(table);
