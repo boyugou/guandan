@@ -103,6 +103,7 @@ export class Table {
   private places = 0;
   private readonly hinting = new Set<Person>();
   private turn = 0;
+  private broadcast = 0;
   private due: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
   private clockAt: number | null = null;
   /** Since when somebody is waited for, and the knocks for them in this turn. */
@@ -646,12 +647,15 @@ export class Table {
   }
 
   private tell() {
+    const broadcast = ++this.broadcast;
     this.gather();
     const seats = this.sitters();
     const now = Date.now();
     const waited = this.game && !this.over() && this.chairs[this.game.look(0).current].person?.port ? { ms: now - this.since, knocks: this.knocks.map((k) => now - k) } : undefined;
     const left = this.settings.clock && this.clockAt ? Math.max(0, this.clockAt - Date.now()) : null;
     for (const p of this.people.values()) {
+      // The local host can answer immediately. A nested tell has already sent everyone the newer seats.
+      if (broadcast !== this.broadcast) return;
       const me = this.seatOf(p);
       p.port?.({
         at: 'scene',
