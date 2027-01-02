@@ -7,7 +7,7 @@ import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
-import { onward, recalled, settle, wanted } from './settings';
+import { onward, recalled, settle, wanted, mayUndo } from './settings';
 import { begun, count, isTally, moved, tell, type Story, type Tally } from './story';
 
 export interface Thinker {
@@ -62,6 +62,8 @@ export interface Saved {
 type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** Asked to leave for somebody else: does not get the seat back before this, as long as nobody has taken it. */ until?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
+/** ms for which a play can be taken back, and for which the others are asked. */
+const UNDO = 10_000;
 /** ms for which others have the chance to take a seat from which somebody was asked to rise. */
 export const OFFER = 180_000;
 
@@ -111,6 +113,12 @@ export class Table {
   /** null where the beginning of the match is not known. */
   private story: Story | null = null;
   private evening: Tally | null = null;
+  /** How it was before the last play of a person, and from when that is. */
+  private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number } | null = null;
+  /** That person asks to have it back. */
+  private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** Who has taken something back in this round. */
+  private undone = new Set<Seat>();
   /** The round that goes on, to look back at. */
   round: Played | null = null;
   private chairs: Chair[];
@@ -346,6 +354,14 @@ export class Table {
       }
       case 'hint':
         return void this.hint(p, seat);
+      case 'undo':
+        return this.begs(seat);
+      case 'agree': {
+        const { plea } = this;
+        if (!plea?.waits.has(seat)) return;
+        plea.waits.delete(seat);
+        return ask.yes && plea.waits.size ? this.tell() : this.answer(ask.yes);
+      }
       case 'ready':
         if (this.over() && !this.ready.has(seat)) {
           this.ready.add(seat);
@@ -580,6 +596,7 @@ export class Table {
   /** False, and nothing happens, if six are to play and not all of them are here. */
   begin(): boolean {
     if (this.six && !this.chairs.every((c) => c.person?.port)) return false;
+    this.forget();
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
     this.settings = onward(this.settings);
@@ -604,6 +621,7 @@ export class Table {
     this.changed();
   }
   private another() {
+    this.forget();
     this.settings = onward(this.settings);
     this.game!.next();
   }
@@ -611,8 +629,14 @@ export class Table {
   rise() {
     for (const p of [...this.people.values()]) this.leave(p);
   }
+  private forget() {
+    if (this.plea) clearTimeout(this.plea.timer);
+    this.plea = this.before = null;
+    this.undone.clear();
+  }
   /** Back into the room. */
   end() {
+    this.forget();
     this.settings = onward(this.settings);
     this.game?.close();
     this.game = null;
@@ -631,6 +655,7 @@ export class Table {
     for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
     this.refuse(later);
     this.shut = true;
+    this.forget();
     this.epoch++;
     if (this.due) clearTimeout(this.due.timer);
     this.game?.close();
@@ -649,8 +674,48 @@ export class Table {
     this.round = this.game && !this.six ? { start: text(this.game.save()), moves: [] } : null;
   }
 
+  /** ms for which this seat can take back what it played: its last play, until another person has played, once a round. */
+  private undoes(seat: Seat): number {
+    const { before } = this;
+    if (before?.seat !== seat || this.plea || this.undone.has(seat) || this.over() || !mayUndo(this.settings)) return 0;
+    return Math.max(0, before.at + UNDO - Date.now());
+  }
+  private begs(seat: Seat) {
+    if (!this.undoes(seat)) return;
+    const waits = this.seats.filter((s) => { const { person: p, stand } = this.chairs[s]; return (s & 1) !== (seat & 1) && p?.port && !p.auto && !stand; });
+    this.plea = { seat, at: Date.now(), waits: new Set(waits), timer: setTimeout(() => this.answer(false), UNDO) };
+    if (!waits.length) return this.answer(true);
+    // meanwhile no robot plays
+    this.go();
+    this.tell();
+  }
+  private answer(yes: boolean) {
+    const { plea, before } = this;
+    if (!plea) return;
+    clearTimeout(plea.timer);
+    this.plea = null;
+    // nobody's time has run while it was decided
+    if (this.clockAt) this.clockAt += Date.now() - plea.at;
+    // asked and refused: not again and again
+    this.undone.add(plea.seat);
+    this.before = null;
+    const game = yes && before && this.engine.load(before.save);
+    if (!game) return this.go(), this.tell();
+    this.game?.close();
+    this.game = game;
+    this.story = before.story;
+    if (this.round) this.round.moves.length = before.moves;
+    this.changed();
+  }
+
   private play(seat: Seat, move: Move, robot = false): boolean {
+    const save = !robot && this.game?.look(0).phase === Phase.Play && this.game.save();
+    const { story } = this, moves = this.round?.moves.length ?? 0;
     if (!this.game?.play(seat, move)) return false;
+    if (!robot) {
+      if (this.plea) clearTimeout(this.plea.timer), (this.plea = null);
+      this.before = save ? { seat, at: Date.now(), save, story, moves } : null;
+    }
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     const { phase, winner } = this.game.look(seat);
     if (phase === Phase.MatchOver) this.evening = count(this.evening, this.chairs.flatMap(({ person: p }, i) => (p ? [{ key: p.key, name: p.name, won: (i & 1) === winner }] : [])), Date.now());
@@ -689,6 +754,7 @@ export class Table {
     const epoch = ++this.epoch;
     const { game } = this;
     if (!game || this.shut) return;
+    if (this.plea) return;
     const look = game.look(0);
     const after = (ms: number, f: () => void) => {
       this.due = { at: Date.now() + ms, timer: setTimeout(() => epoch === this.epoch && f(), ms) };
@@ -817,6 +883,8 @@ export class Table {
           ready: [...this.ready],
           ...(this.story && this.game && me !== null && { rounds: this.story.rounds }),
           ...(waited && { waited }),
+          ...(me !== null && this.undoes(me) && { undo: this.undoes(me) }),
+          ...(this.plea && { plea: { seat: this.plea.seat, waits: [...this.plea.waits] } }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
           ...(this.evening && this.evening.matches > 1 && this.game?.look(0).phase === Phase.MatchOver && { evening: { matches: this.evening.matches, people: this.evening.people.map(({ key, name, won }) => ({ id: badge(key), name, won })) } }),
         },

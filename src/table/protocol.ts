@@ -32,6 +32,8 @@ export interface Settings extends Lookup {
   clock: 0 | 15 | 30 | 60;
   /** People may type messages. */
   chat: boolean;
+  /** A misclick may be taken back if all opponents agree. Missing where nobody chose: see `mayUndo`. */
+  undo?: boolean;
   /** Chosen while a round is played, and so that it is fair to all: from the next one on. */
   next?: Lookup;
 }
@@ -60,6 +62,10 @@ export interface Scene {
   story?: Story;
   /** Who has won how many of the matches that were played one after another in this room. Once a match is over, from the second on. */
   evening?: Evening;
+  /** One's own last play can still be taken back, for so many ms. */
+  undo?: number;
+  /** Somebody asks to take back what they played. Those in `waits` have not said whether they agree; no answer is a no. */
+  plea?: { seat: Seat; waits: Seat[] };
   /** Only to be looked at: nobody is to move. */
   watch?: true;
 }
@@ -86,6 +92,9 @@ export type Ask =
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }
   | { do: 'ready' }
+  /** Asks to take back one's last play, or answers somebody who asks. */
+  | { do: 'undo' }
+  | { do: 'agree'; yes: boolean }
   | { do: 'auto'; on: boolean }
   | { do: 'say'; what: number }
   | { do: 'write'; text: string }

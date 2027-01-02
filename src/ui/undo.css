@@ -1,0 +1,7 @@
+.undo { position: absolute; z-index: 20; left: 50%; top: calc(58px * var(--u) + var(--top)); translate: -50%; display: flex; align-items: center; gap: calc(8px * var(--u)); width: max-content; max-width: 62%; margin: 0; padding: calc(7px * var(--u)) calc(14px * var(--u)); border-radius: 40px; background: #24140cf2; color: #fff1d8; box-shadow: 0 0 0 1px #fff1d824, 0 10px 30px #0a030099; font-size: calc(14px * var(--u)); animation: fade .25s both; }
+.undo span { min-width: 0; } .undo button { flex: none; position: relative; min-height: calc(32px * var(--u)); padding: 0 calc(14px * var(--u)); border-radius: 30px; background: #fff1d81f; color: inherit; font: inherit; white-space: nowrap; }
+.undo button::after { content: ''; position: absolute; inset: -7px 0; }
+.undo.asks button:first-of-type { background: #d6452b; }
+/* an offer, and no question: it stands where nobody looks for cards */
+.undo.may { left: auto; right: calc(12px * var(--u) + var(--right)); top: calc(96px * var(--u) + var(--top)); translate: none; padding: 0; background: none; box-shadow: none; } .undo.may button { background: #24140cd9; box-shadow: 0 0 0 1px #fff1d824; }
+.lefty .undo.may { right: auto; left: calc(12px * var(--u) + var(--left)); }

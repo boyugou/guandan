@@ -1363,6 +1363,36 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** A misclick: the opponent is asked, and the cards come back. */
+  async undo() {
+    for (const flat of [true, false]) {
+      const r = await room({ flat, view: { width: 568, height: 320 } });
+      await r.join('小丁丁');
+      await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
+      const b = r.people[1];
+      // the two are opponents
+      if (((await scene(b)).me & 1) === 0) await r.host.page.evaluate(() => 0), await press(r.host, (await scene(b)).seats[1].name, '.seat .sitter');
+      await until(async () => ((await scene(b)).me & 1) === 1, 'they sit in two teams');
+      await r.begin();
+      const mine = async () => { const { look, me } = await scene(b); return look?.phase === 1 && look.current === me; };
+      await play(r.people, mine);
+      const before = (await scene(b)).look.hand.length;
+      for (let i = 0; i < 40 && (await scene(b)).look.hand.length === before; i++) await act(b.page, { next: false }), await pause(60);
+      await sees(b, '收回这手牌', 5000);
+      await shot(b, `undo-offer-${flat ? 'plain' : 'real'}`);
+      await press(b, '收回这手牌');
+      await sees(r.host, '小丁丁想收回刚才出的牌');
+      await shot(r.host, `undo-asked-${flat ? 'plain' : 'real'}`);
+      await press(r.host, '同意', '.undo button');
+      await until(async () => (await scene(b)).look.hand.length === before, 'the cards are back');
+      await sees(r.host, '小丁丁收回了刚才出的牌');
+      await pause(900);
+      say((await b.page.evaluate(() => document.querySelectorAll('.hand .card').length)) === before, `${flat ? 'plain' : 'real'}: the cards are in the hand again`);
+      await agrees(r, b);
+      await play(r.people);
+      await r.close();
+    }
+  },
   /** Between two rounds the host changes the teams, and the match goes on with them. */
   async teams() {
     for (const flat of [true, false]) {
@@ -1483,7 +1513,8 @@ const T = {
     say(true, 'the room goes on in the other tab');
     r.host = r.people[0] = own;
     // in the middle of a match, and nothing else is open
-    await r.begin();
+    await press(own, '开始', '.begin');
+    await until(async () => (await scene(b)).look, 'the match has begun');
     await play(r.people, async () => (await scene(b)).look?.log.length > 3);
     await page.goto('about:blank');
     await page.goto(r.link);

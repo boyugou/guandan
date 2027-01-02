@@ -20,6 +20,9 @@ export const wanted = ({ recall, counter, next }: Settings): Lookup => next ?? {
 /** As it is from the next round on. */
 export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
 
+/** Whether a misclick may be taken back. Where nobody chose: unless it is played as at tournaments, where nothing may be looked up. */
+export const mayUndo = ({ undo, recall }: Settings) => undo ?? recall !== 'none';
+
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
@@ -27,6 +30,7 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     clock: kept?.clock ?? SETTINGS.clock,
     ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
+    ...(typeof kept?.undo === 'boolean' && { undo: kept.undo }),
     ...(kept?.next && { next: lookup(kept.next) }),
   };
 }

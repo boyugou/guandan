@@ -27,6 +27,7 @@ import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
 import { Spoken } from './spoken';
+import { Undo } from './undo';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
@@ -286,6 +287,7 @@ export function App() {
       {pasting.value && !s && <Paste />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
+      {s && scene?.look && !s.practice && !scene.watch && <Undo scene={scene} />}
       {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
