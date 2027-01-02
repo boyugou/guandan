@@ -2331,7 +2331,8 @@ const T = {
         say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('邀请好友')), `${of}: without a room it is said how friends get in`);
+        const words = await host.page.evaluate(() => document.querySelector('.waits')?.textContent);
+        say(words?.includes('邀请好友'), `${of}: without a room it is said how friends get in: ${words}`);
         await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
@@ -2899,7 +2900,7 @@ const T = {
       await r.begin();
       const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
       await press(late, '进房间');
-      await sees(late, '座位已满');
+      await sees(late, '正在观看');
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
