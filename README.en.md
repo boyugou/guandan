@@ -56,16 +56,18 @@ Keep the host’s tab open and share the link only with the people at your table
 
 The [web game](https://boyugou.github.io/guandan/play/?lang=en) works offline once the table and bots finish loading. On iPhone and iPad, you can [add it to the Home Screen](https://boyugou.github.io/guandan/en/#take). Open it there once while online.
 
-All four [v1.0.0 downloads](https://github.com/boyugou/guandan/releases/tag/v1.0.0) support four seats only. For six, have everyone use the web game. You can also [save the current web build as one HTML file](https://boyugou.github.io/guandan/guandan.html).
+**Playing with six people or on a phone?** [Open the web game](https://boyugou.github.io/guandan/play/?lang=en) or [save it as one HTML file](https://boyugou.github.io/guandan/guandan.html). Both include the latest fixes for the ends of your hand and the seat controls.
 
-| Download | Get started |
+The [v1.1.0 prerelease](https://github.com/boyugou/guandan/releases/tag/v1.1.0) also comes in all four formats below. It adds six-player tables and keeps the outer cards in view on phones. In this version, switch Picture to **Simple** before using **Ask to leave** on a small screen.
+
+| [v1.0.0 stable](https://github.com/boyugou/guandan/releases/tag/v1.0.0) · Four players | Get started |
 | --- | --- |
 | [Single HTML file](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | Save the file to your computer and double-click it to play offline. |
 | [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Notarized by Apple for Intel and Apple silicon Macs with macOS 13.3 or later. Drag Guandan to Applications. |
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed for Android 8.0 or later. Keep Android System WebView up to date. |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the entire ZIP and run `Guandan.exe`. The app is unsigned and needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
 
-The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The web game and all three apps also let you play on a train or by the fire on a snowy evening.
+The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The apps also let you play on a train or by the fire on a snowy evening. The web game and v1.1.0 apps add the [Night market](src/assets/places/thumb-market.webp).
 
 <p align="center">
   <img src="src/assets/places/thumb-yard.webp" width="32%" alt="Courtyard">
