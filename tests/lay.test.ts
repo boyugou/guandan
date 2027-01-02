@@ -3,7 +3,7 @@ import { Kind, PASS, type Look, type Move, type Seat } from '../src/engine/engin
 import { lay, plan } from '../src/ui/lay';
 import { stage } from '../src/ui/stage';
 
-const SIZES = [[568, 320], [667, 375], [678, 380], [678, 466], [844, 390], [932, 430], [951, 580], [951, 669], [760, 320], [1180, 820], [1440, 900], [669, 951], [820, 1180], [1024, 1366]];
+const SIZES = [[568, 320], [667, 375], [669, 390], [669, 470], [678, 380], [678, 466], [844, 390], [932, 430], [951, 580], [951, 669], [760, 320], [1180, 820], [1440, 900], [669, 951], [820, 1180], [1024, 1366]];
 let seed = 7;
 const below = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
 const move = (n: number, kind = Kind.Bomb): Move => ({ kind, key: 1, cards: Array.from({ length: n }, (_, i) => i) });

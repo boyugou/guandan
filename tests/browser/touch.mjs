@@ -3,7 +3,7 @@ import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [678, 466], [951, 669], [669, 951], [466, 678]]) {
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [669, 390], [669, 470], [678, 380], [678, 466], [951, 580], [951, 669], [669, 951], [466, 678]]) {
   const page = await open(b, url, { pace: 0.1, viewport: { width, height } });
   const say = (ok, what) => {
     if (!ok) errors.push(`${width}x${height}: ${what}`);
