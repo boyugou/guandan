@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { type Bytes, Cutter, packet } from '../src/net/mqtt';
+import { Broker, type Bytes, Cutter, packet } from '../src/net/mqtt';
 import { Pair } from '../src/net/pair';
 import { between, isMark, keep, markOf, newKeys, restore, roomOf, seal, toText, unseal } from '../src/net/seal';
 import { linkTo, roomIn } from '../src/net/web';
@@ -182,4 +182,37 @@ test('what a strange table or guest says is looked at first', () => {
   for (const bad of [wrote('好', 4), wrote(['好']), wrote('\u200b'), wrote('好'.repeat(501))]) expect(bad).toBeNull();
   expect(parseSignal({ no: 1, sdp: { type: 'offer', sdp: 'v=0' } })).toBeTruthy();
   for (const bad of [null, 1, {}, { no: -1, ice: {} }, { no: 1, sdp: { type: 'rollback', sdp: '' } }, { no: 1, ice: { candidate: 'x'.repeat(600) } }]) expect(parseSignal(bad)).toBeNull();
+});
+
+test('where every broker takes longer to be ready than it is given at first, one still gets through', async () => {
+  vi.useFakeTimers();
+  let dialled = 0;
+  // ready 9 s after it was dialled, as on a mobile network that hardly holds
+  vi.stubGlobal('WebSocket', class {
+    static OPEN = 1;
+    readyState = 0;
+    onopen = () => {};
+    onmessage = (_: { data: ArrayBuffer }) => {};
+    private readonly timers = [
+      setTimeout(() => ((this.readyState = 1), this.onopen()), 7500),
+      setTimeout(() => this.onmessage({ data: new Uint8Array([0x20, 2, 0, 0, 0x90, 3, 0, 1, 0]).buffer }), 9000),
+    ];
+    constructor() {
+      dialled++;
+    }
+    send() {}
+    close() {
+      this.timers.forEach(clearTimeout);
+    }
+  });
+  const broker = new Broker('wss://x', () => ['a'], null, { change() {}, hear() {}, up: 0 });
+  try {
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(broker.up).toBe(true);
+    expect(dialled).toBeLessThan(4);
+  } finally {
+    broker.close();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });

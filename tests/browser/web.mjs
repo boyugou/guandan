@@ -830,6 +830,10 @@ const T = {
     await hide(y, true);
     for (const end = Date.now() + 40_000; Date.now() < end && (await look()).log.length < before + 5 && (await look()).phase < 2; await pause(80)) for (const q of all) await act(q.page, { next: false });
     await pause(4200);
+    // what the page plays by itself, as where nothing can be played, does not mean that somebody is there
+    const other = [guest, all[2]].find((p) => p !== y);
+    const sits = (await scene(other)).seats[y === r.host ? 0 : (await scene(y)).me];
+    say(sits.away === true && (await text(other)).includes('走开了'), 'who is away stays so, whatever their page plays by itself');
     await hide(y, false);
     await until(async () => /你走开的时候打了 \d+ 手/.test(await text(y)), 'told what was missed', 10_000);
     await pause(500);
