@@ -1,6 +1,6 @@
 // What the host chooses for the table, and what of it each seat is then shown.
 
-import { RULES, type Look } from '../engine/engine';
+import { RULES, type Look, type Rules } from '../engine/engine';
 import type { Lookup, Recall, Settings } from './protocol';
 
 /**
@@ -29,6 +29,26 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     chat: kept?.chat ?? SETTINGS.chat,
     ...(kept?.next && { next: lookup(kept.next) }),
   };
+}
+
+/** Sets of rules that belong together. Whether people may type is left as it is. */
+export type Plan = 'usual' | 'contest' | 'short';
+export const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
+  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
+  // as at tournaments: docs/rules.md, sections 7 and 9 to 12
+  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false, hint: false },
+  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
+};
+export const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
+  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
+
+/**
+ * What was chosen for the next table. Tournament rules that were kept before hints could be forbidden are still those rules,
+ * which are without hints now. Only for a table that has not begun: a match that was put away goes on as it was played.
+ */
+export function chosen(kept: Partial<Settings> | null | undefined): Settings {
+  const now = settle(kept);
+  return kept && kept.hint === undefined && same({ ...now, hint: false }, SETS.contest) ? { ...now, hint: false } : now;
 }
 
 /** What a seat may look up. The trick on the table is always told, for its cards lie there. */

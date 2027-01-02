@@ -5,21 +5,11 @@ import type { ComponentChildren } from 'preact';
 import { ONLY_FOUR, RULES, type Rules } from '../engine/engine';
 import { t } from '../lang';
 import type { Lookup, Settings } from '../table/protocol';
-import { SETTINGS, wanted } from '../table/settings';
+import { type Plan, same, SETS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
 import { mayCount, mayHint, mayRecall } from './words';
 import './rules.css';
 
-/** Sets of rules that belong together. Whether people may type is left as it is. */
-type Plan = 'usual' | 'contest' | 'short';
-const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
-  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
-  // as at tournaments: docs/rules.md, sections 7 and 9 to 12
-  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false, hint: false },
-  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
-};
-const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
-  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
 const ABOUT = () => ({ usual: t('打到过 A，有记牌器，能回看'), contest: t('8 副，限时，没有记牌器，不能回看，不能用提示'), short: t('4 副分胜负，有记牌器，能回看') });

@@ -3,7 +3,7 @@ import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
 import { parseAsk } from '../src/table/parse';
 import type { Recall, Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
-import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
+import { chosen, played, recalled, SETS, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
 import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
@@ -649,6 +649,18 @@ test('where hints are not allowed the table gives none, and answers all the same
   }
   // kept by an older version, which knew no such choice
   expect([settle({}).hint, settle({ hint: false }).hint]).toEqual([true, false]);
+});
+
+test('tournament rules kept before hints could be forbidden are the tournament rules of today', () => {
+  const { hint: _, ...old } = { ...SETS.contest, chat: false };
+  expect(chosen(old)).toEqual({ ...SETS.contest, chat: false });
+  expect(chosen({ ...old, rules: { ...old.rules, people: 6 } })).toMatchObject({ hint: false, rules: { people: 6 } });
+  // other rules keep their hints, and so do those of today in which the host allows them
+  expect(chosen({ ...old, clock: 60 }).hint).toBe(true);
+  expect(chosen({ ...old, hint: true }).hint).toBe(true);
+  expect(chosen(null).hint).toBe(true);
+  // a match that was put away goes on as it was played
+  expect(settle(old).hint).toBe(true);
 });
 
 test('the next round is played by what was chosen during the last one', async () => {

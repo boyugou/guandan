@@ -14,7 +14,7 @@ import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
-import { onward, SETTINGS, settle } from '../table/settings';
+import { chosen, onward, SETTINGS } from '../table/settings';
 import { cleanName, NAMES, PACE, Table, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
@@ -116,7 +116,7 @@ const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
 const setups = get<Setup & { of?: number }>('setup');
-export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: settle(setups.settings) } : SETUP);
+export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: chosen(setups.settings) } : SETUP);
 effect(() => put('setup', { ...setup.value, of: OF }));
 
 export const pace = { ...PACE };
