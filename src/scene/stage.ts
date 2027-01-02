@@ -848,6 +848,7 @@ export class Stage {
   }
   private seat() {
     const six = this.view === 'room' && this.sits.n > 4;
+    this.world.clear(this.view === 'table' && this.sits.n > 4);
     this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
       const own = this.eggs[0];

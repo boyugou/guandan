@@ -85,7 +85,7 @@ export class Rites {
       this.gaze = c;
       o.eggs[g.from].feel('bow', 0.85);
       o.cue('gift', g.from);
-      c.fly(pose(g.aside === undefined ? (a[0] + b[0]) * 0.27 : g.aside * 10, 6.5, g.aside === undefined ? (a[1] + b[1]) * 0.27 - 1 : -6, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
+      c.fly(pose(g.aside === undefined ? (a[0] + b[0]) * 0.27 : g.aside * 10, 6.5, g.aside === undefined ? (a[1] + b[1]) * 0.27 - 1 : -0.5, tilt((b[0] - a[0]) * -0.0022), 1.3), { seconds: UP, arc: 1.5, spin: g.from === 1 ? 0.8 : -0.8 });
     });
     this.later(begin + UP + SHOWN, () => this.settle(gift, OVER));
   }
