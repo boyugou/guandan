@@ -175,6 +175,26 @@ export function certain(chosen: Id[], hand: Id[], level: number, answers: Move[]
   return taken;
 }
 
+/**
+ * What could be played, the cheapest first: whole combinations of the hand as it falls into them, low before high, then
+ * what takes some apart, and bombs last, the smallest first. For a table at which nobody thinks of something better.
+ */
+export function hints(hand: Card[], level: number, last: Move | null, engine: Pick<Engine, 'answers' | 'sort'>): Move[] {
+  const groups = engine.sort(hand, level);
+  if (!last) groups.sort((a, b) => +BOMBS.includes(a.kind) - +BOMBS.includes(b.kind) || a.key - b.key);
+  const held = groups.map((m) => ({ n: tally(m.cards, level), size: m.cards.length, bomb: BOMBS.includes(m.kind) })).sort((a, b) => b.size - a.size);
+  const cost = (m: Move) => {
+    const left = tally(m.cards, level);
+    // groups that go as a whole cost nothing
+    for (const g of held) if ([...g.n].every(([k, x]) => (left.get(k) ?? 0) >= x)) for (const [k, x] of g.n) left.set(k, left.get(k)! - x);
+    const loose = [...left].reduce((n, [, x]) => n + x, 0);
+    const apart = held.some((g) => g.bomb && [...g.n].some(([k]) => (left.get(k) ?? 0) > 0));
+    const bomb = m.kind === Kind.JokerBomb ? 20 : m.kind === Kind.StraightFlush ? 5.5 : BOMBS.includes(m.kind) ? m.cards.length : 0;
+    return bomb * 1000 + +apart * 500 + loose * 8 + m.cards.filter((c) => c === level * 4 + 1).length * 60 + m.key;
+  };
+  return last ? engine.answers(hand, level, last).map((m) => [cost(m), m] as const).sort((a, b) => a[0] - b[0]).map(([, m]) => m) : groups;
+}
+
 /** What is chosen, and what the last tap has brought along, so that the same tap again takes it all back. */
 export interface Choice {
   chosen: ReadonlySet<Id>;

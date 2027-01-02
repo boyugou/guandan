@@ -4,6 +4,7 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type People, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
+import { hints as cheapest } from './arrange';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
@@ -158,14 +159,6 @@ export function resultOf(scene: Scene, look: Look) {
   return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
-/** What could be played, the cheapest first: what takes no bomb apart, needs no wild card and is low. */
-function simple({ hand, level, last }: Look): Move[] {
-  const moves = last ? engine.answers(hand, level, last) : engine.sort(hand, level);
-  const cost = (m: Move) => (m.kind === Kind.JokerBomb ? 9000 : m.kind === Kind.StraightFlush ? 3550 : isBomb(m) ? 1000 + m.cards.length * 500 : 0)
-    + +breaks(m.cards, hand, level) * 500 + m.cards.filter((c) => c === level * 4 + 1).length * 60 + m.key;
-  return moves.sort((a, b) => cost(a) - cost(b));
-}
-
 /** What one can do now, and doing it: the same for both pictures of the table. */
 export function useTurn(scene: Scene) {
   const look = scene.look!;
@@ -247,7 +240,7 @@ export function useTurn(scene: Scene) {
     if (!acting) return;
     if (hints.current?.turn === scene.turn) return showHint();
     // who would think of something better plays with four only
-    if (people.peek() > 4) return (hints.current = { moves: simple(look), turn: scene.turn, at: -1 }), showHint();
+    if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
     if (waiting.current) return;
     waiting.current = true;
     link.ask({ do: 'hint' });
