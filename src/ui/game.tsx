@@ -130,7 +130,10 @@ export function resultOf(scene: Scene, look: Look) {
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
-  const waiting = scene.seats.filter((s, i) => s.kind === 'person' && s.here && !s.auto && !scene.ready.includes(i as Seat)).map((s) => s.name);
+  // six wait for everybody, also for whoever is not there
+  const all = scene.seats.length > 4;
+  const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
+    .map((s) => (s.kind === 'empty' ? t('空位') : s.kind === 'person' && !s.here ? `${s.name} (${t('掉线了')})` : s.name));
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const mine = tookPart(scene);
