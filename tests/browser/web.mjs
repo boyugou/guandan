@@ -1447,7 +1447,7 @@ const T = {
       await pause(1500);
       await clear(r.host);
       await shot(r.host, `undo-asked-${flat ? 'plain' : 'real'}`);
-      say(!!(await scene(r.host)).plea, `${flat ? 'plain' : 'real'}: the question stays until it is answered`);
+      say(await r.host.page.evaluate(() => document.body.innerText.includes('小丁丁想收回刚才出的牌')), `${flat ? 'plain' : 'real'}: the question stays until it is answered`);
       await press(r.host, '同意', '.undo button');
       await until(async () => (await scene(b)).look.hand.length === before, 'the cards are back');
       await sees(r.host, '小丁丁收回了刚才出的牌');
