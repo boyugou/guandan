@@ -40,7 +40,7 @@ const SHOTS: Record<View, Shot> = {
   self: { at: [0, 12, 47], to: [0, 5.2, 14], fov: 27, side: 0.26, shift: 0.29 },
 };
 /** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
-const ROOM: [number, number][] = [[0, 14], [17, 11], [17, -12], [0, -15], [-17, -12], [-17, 11]];
+const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -12], [-22, 4]];
 const SIZE = 1.62;
 /** With six at the table: how many played cards still lie in one row. */
 const ROW = 8;
