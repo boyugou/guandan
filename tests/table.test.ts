@@ -613,18 +613,18 @@ test('what may be looked up is changed from one round to the next, and everybody
   const now = (g: Guest) => [g.scene.settings.recall, g.scene.settings.counter, g.scene.settings.next, !!g.scene.look!.out];
   table.set({ ...table.settings, recall: 'none', counter: false });
   // this round goes on as it began
-  const next = { recall: 'none', counter: false };
+  const next = { recall: 'none', counter: false, hint: true };
   for (const g of [a, b]) expect(now(g)).toEqual(['all', true, next, true]);
   // the clock changed in between takes nothing back, and a change taken back is none
   table.set({ ...table.settings, clock: 60 });
   expect(b.scene.settings).toMatchObject({ clock: 60, next });
-  table.set({ ...table.settings, next: { recall: 'all', counter: true } });
+  table.set({ ...table.settings, next: { recall: 'all', counter: true, hint: true } });
   expect(b.scene.settings).not.toHaveProperty('next');
-  table.set({ ...table.settings, next: { recall: 'last', counter: false }, clock: 0 });
+  table.set({ ...table.settings, next: { recall: 'last', counter: false, hint: true }, clock: 0 });
   // it is kept with the match, and so are the rules, which stay
   table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
   expect(table.settings.rules.rounds).toBe(0);
-  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false });
+  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false, hint: true });
   // the next match, like the next round, is played by it
   table.begin();
   for (const g of [a, b]) expect(now(g)).toEqual(['last', false, undefined, false]);
@@ -633,6 +633,22 @@ test('what may be looked up is changed from one round to the next, and everybody
   table.set({ ...table.settings, counter: true });
   expect(b.scene.settings).toMatchObject({ recall: 'last', counter: true });
   expect(b.scene.settings).not.toHaveProperty('next');
+});
+
+test('where hints are not allowed the table gives none, and answers all the same', async () => {
+  for (const hint of [true, false]) {
+    open({ ...SETTINGS, hint });
+    const a = new Guest(table, '甲', true);
+    table.begin();
+    for (let i = 0; i < 400 && a.scene.look!.current !== a.scene.me; i++) await new Promise((r) => setTimeout(r, 5));
+    a.say({ do: 'hint' });
+    for (let i = 0; i < 200 && !a.heard.some((t) => t.at === 'hint'); i++) await new Promise((r) => setTimeout(r, 5));
+    const told = a.heard.filter((t) => t.at === 'hint') as { moves: unknown[] }[];
+    expect(told).toHaveLength(1);
+    expect(told[0].moves.length > 0).toBe(hint);
+  }
+  // kept by an older version, which knew no such choice
+  expect([settle({}).hint, settle({ hint: false }).hint]).toEqual([true, false]);
 });
 
 test('the next round is played by what was chosen during the last one', async () => {

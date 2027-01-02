@@ -7,22 +7,22 @@ import { t } from '../lang';
 import type { Lookup, Settings } from '../table/protocol';
 import { SETTINGS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
-import { mayCount, mayRecall } from './words';
+import { mayCount, mayHint, mayRecall } from './words';
 import './rules.css';
 
 /** Sets of rules that belong together. Whether people may type is left as it is. */
 type Plan = 'usual' | 'contest' | 'short';
 const SETS: Record<Plan, Omit<Settings, 'chat'>> = {
-  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter },
+  usual: { rules: RULES, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
   // as at tournaments: docs/rules.md, sections 7 and 9 to 12
-  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false },
-  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter },
+  contest: { rules: { ...RULES, ace: 1, report: 10, rounds: 8 }, clock: 30, recall: 'none', counter: false, hint: false },
+  short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall, counter: SETTINGS.counter, hint: SETTINGS.hint },
 };
 const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
-  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
+  a.clock === b.clock && a.recall === b.recall && a.counter === b.counter && a.hint === b.hint && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
-const ABOUT = () => ({ usual: t('打到过 A，有记牌器，能回看'), contest: t('8 副，限时，没有记牌器，不能回看'), short: t('4 副分胜负，有记牌器，能回看') });
+const ABOUT = () => ({ usual: t('打到过 A，有记牌器，能回看'), contest: t('8 副，限时，没有记牌器，不能回看，不能用提示'), short: t('4 副分胜负，有记牌器，能回看') });
 const RARE: (keyof Rules)[] = ['ace', 'streak', 'aceDouble', 'report', 'double', 'giveLevel'];
 
 /** `onChange` only for the host. During a match the rules stay; the clock, typing and what may be looked up do not have to. What one cannot change is there to be read, and not as a button that does nothing. */
@@ -64,9 +64,10 @@ export function RulesForm({ settings, onChange, fixed, robots }: { settings: Set
   return (
     <>
       {free && <Group><Choice<string> label={t('规则方案')} value={plan ?? ''} options={(Object.keys(SETS) as Plan[]).map((k): [string, string] => [k, names[k]])} onChange={(k) => onChange({ ...settings, ...SETS[k as Plan], rules: { ...SETS[k as Plan].rules, people: rules.people } })} note={plan ? ABOUT()[plan] : t('已自定义。选择一种方案会替换下面的规则')} /></Group>}
-      <Group title={t('记牌器和回看')} facts={!host}>
+      <Group title={t('记牌器、回看和提示')} facts={!host}>
         {one(host, t('记牌器'), may.counter, [[true, t('允许')], [false, t('不允许')]], (counter) => look({ counter }), settings.next && settings.next.counter !== settings.counter ? t('下一副生效') : t('显示外面每种牌还剩几张'))}
         {one(host, t('回看出牌'), may.recall, [['all', t('所有轮')], ['last', t('只看上一轮')], ['none', t('不能回看')]], (recall) => look({ recall }), settings.next && settings.next.recall !== settings.recall ? t('下一副生效') : t('这一副里出过的牌'))}
+        {one(host, t('提示'), may.hint, [[true, t('允许')], [false, t('不允许')]], (hint) => look({ hint }), settings.next && settings.next.hint !== settings.hint ? t('下一副生效') : t('点“提示”，显示推荐的出法'))}
       </Group>
       <Group title={t('对局')} facts={!host}>{clock}{!(host && fixed) && match}</Group>
       <Group title={t('聊天')} facts={!host}>{yes(host, t('打字聊天'), settings.chat, (chat) => onChange?.({ ...settings, chat }))}</Group>
@@ -82,8 +83,8 @@ export function RulesForm({ settings, onChange, fixed, robots }: { settings: Set
 }
 
 /** What changes a whole match, where it is not as usual: nobody should find it out while playing. */
-export const unusual = ({ rules, recall, counter }: Settings): string =>
-  [rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall)].filter(Boolean).join(' · ');
+export const unusual = ({ rules, recall, counter, hint }: Settings): string =>
+  [rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡'), !counter && mayCount(false), recall !== 'all' && mayRecall(recall), !hint && mayHint(false)].filter(Boolean).join(' · ');
 
 /** The rules in a few words: what people ask first, and whatever differs from the usual; or only what `unusual` has not said. */
 export function gist(settings: Settings, rest = false): string {

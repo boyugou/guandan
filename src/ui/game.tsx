@@ -248,7 +248,7 @@ export function useTurn(scene: Scene) {
     play('pick');
   };
   const hint = () => {
-    if (!acting) return;
+    if (!acting || !scene.settings.hint) return;
     if (hints.current?.turn === scene.turn) return showHint();
     // who would think of something better plays with four only
     if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
@@ -396,7 +396,7 @@ export function Table({ scene }: { scene: Scene }) {
             : acting ? (
               <>
                 {look.last && <Button onClick={pass}>{look.can === false ? t('要不起') : t('不出')}</Button>}
-                {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
+                {look.can !== false && scene.settings.hint && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
             ) : !over && waits.value ? <Waiting />

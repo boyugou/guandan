@@ -7,16 +7,16 @@ import type { Lookup, Recall, Settings } from './protocol';
  * Played cards can all be looked up unless the host says otherwise: everybody saw them, all four seats get the same,
  * and whoever was called away from a phone, or has a worse memory, is not left behind. Tournaments allow nothing.
  */
-export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', counter: true, chat: true };
+export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', counter: true, hint: true, chat: true };
 
 const RECALLS: Recall[] = ['all', 'last', 'none'];
 /** Older versions had one choice for both: who could look up everything had the counter, and nobody else. */
 const lookup = (kept: Partial<Lookup> | null | undefined): Lookup => {
   const recall = RECALLS.includes(kept?.recall as Recall) ? kept!.recall! : SETTINGS.recall;
-  return { recall, counter: typeof kept?.counter === 'boolean' ? kept.counter : recall === 'all' };
+  return { recall, counter: typeof kept?.counter === 'boolean' ? kept.counter : recall === 'all', hint: kept?.hint !== false };
 };
 /** What may be looked up as the host wants it now, perhaps only from the next round on. */
-export const wanted = ({ recall, counter, next }: Settings): Lookup => next ?? { recall, counter };
+export const wanted = ({ recall, counter, hint, next }: Settings): Lookup => next ?? { recall, counter, hint };
 /** As it is from the next round on. */
 export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
 
@@ -32,7 +32,7 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
 }
 
 /** What a seat may look up. The trick on the table is always told, for its cards lie there. */
-export function recalled(look: Look, { recall: may, counter }: Lookup): Look {
+export function recalled(look: Look, { recall: may, counter }: Pick<Lookup, 'recall' | 'counter'>): Look {
   // once the round is over all hands lie open
   if (look.result || (may === 'all' && counter)) return look;
   const { out, ...bare } = look;

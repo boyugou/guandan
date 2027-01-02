@@ -18,11 +18,13 @@ export type Sitter =
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
 export type Recall = 'all' | 'last' | 'none';
-/** What one may look up while a round is played. Once it is over, all of it lies open. */
+/** What one may be helped with while a round is played. Once it is over, all of it lies open. */
 export interface Lookup {
   recall: Recall;
   /** How many of each rank are still out. */
   counter: boolean;
+  /** What to play is suggested to whoever asks for it. */
+  hint: boolean;
 }
 
 export interface Settings extends Lookup {

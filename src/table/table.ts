@@ -446,6 +446,8 @@ export class Table {
   private async hint(p: Person, seat: Seat) {
     const { game, turn } = this;
     if (!game || this.six || game.look(seat).current !== seat || this.over()) return;
+    // the button is not there then; a page of an older version has it, and waits for an answer
+    if (!this.settings.hint) return p.port?.({ at: 'hint', moves: [], turn });
     // one question at a time, or the robots have no time left to think
     if (this.hinting.has(p)) return;
     this.hinting.add(p);
@@ -535,12 +537,12 @@ export class Table {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
     // rules are fixed while a match goes on. What may be looked up is not, but a round is played to its end as it began
-    const { recall, counter, rules } = this.settings, want = wanted(settings);
+    const { recall, counter, hint, rules } = this.settings, want = wanted(settings);
     if (!this.game) this.settings = onward(settings);
     else if (this.over()) this.settings = { ...onward(settings), rules };
     else {
       const { next: _, ...now } = settings;
-      this.settings = { ...now, rules, recall, counter, ...((want.recall !== recall || want.counter !== counter) && { next: want }) };
+      this.settings = { ...now, rules, recall, counter, hint, ...((want.recall !== recall || want.counter !== counter || want.hint !== hint) && { next: want }) };
     }
     this.fit();
     this.room();

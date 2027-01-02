@@ -140,7 +140,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
   useEffect(() => stage.setShape(shape, gap), [stage, shape, gap]);
 
   const { discs } = stage;
-  const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false };
+  const can = { play: acting && (look.can !== false || giving), pass: acting && !giving && !!look.last, hint: acting && !giving && look.can !== false && scene.settings.hint };
   useEffect(() => {
     if (!over && !scene.watch) Object.assign(discs.play, { shown: can.play, ready: turn.readings.length > 0 });
     discs.pass.shown = can.pass;
