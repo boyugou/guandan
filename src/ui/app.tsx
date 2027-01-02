@@ -20,7 +20,7 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Elsewhere, Offered, OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
-import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, get, goOn, instead, leave, left, permission, prefer, prefs, put, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -54,7 +54,7 @@ function Line() {
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
-    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
+    const words = alone ? t('本机网络已断开，好友的牌暂由机器人代打') : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
   if (state === 'full' && s.link.scene.value?.watch) {
@@ -132,7 +132,7 @@ function Leaving() {
   const on = !!look && look.phase !== Phase.MatchOver && !borrowed.value;
   return (
     <Sheet title={on ? t('离开后牌局会暂停') : t('离开后房间会关闭')} onClose={close} class="instead">
-      <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('牌局会保存。回来后点“继续牌局”，再重新开房间。') : t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。'))}</p>
+      <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。')}</p>
       {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不离开，开启托管')}</Button> : <Button kind="main" onClick={close}>{t('不离开')}</Button>}
       {on && <p class="hint">{t('请保持本页面打开，不要锁屏或切换到其他应用。')}</p>}
       {canGive() && <Button onClick={() => (sheet.value = 'give')}>{t('移交房间')}</Button>}
@@ -213,6 +213,8 @@ export function App() {
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = anew;
+        made.kept = get('pace');
+        made.onfound = (found) => put('pace', found);
         made.still = calm.peek();
         if (live.peek() === null) return void (live.value = made);
         waiting = made;

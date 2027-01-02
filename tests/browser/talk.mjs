@@ -59,6 +59,44 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must((await guest.locator('.gist b').textContent()).includes('不洗牌') && !(await host.locator('.gist b').allTextContents()).join().includes('不洗牌'), 'the guest reads first what is not as usual');
   await guest.waitForTimeout(600);
   await shoot(guest, 'room');
+  // at the seats one talks as at the table
+  const clear = (page, q) => page.evaluate((q) => {
+    const a = document.querySelector(q)?.getBoundingClientRect();
+    if (!a) return [`no ${q}`];
+    const out = a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight ? ['the edge'] : [];
+    for (const x of document.querySelectorAll('.begin, .code, .room aside button, .room > header > *, .sitter b, .self-name')) {
+      if (x.contains(document.querySelector(q)) || document.querySelector(q).contains(x)) continue;
+      const r = x.getBoundingClientRect();
+      if (r.width && Math.min(a.right, r.right) - Math.max(a.left, r.left) > 2 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 2) out.push(x.className || x.textContent);
+    }
+    return out;
+  }, q);
+  await guest.locator('.talk-button').click();
+  await guest.waitForTimeout(400);
+  const lies = (await clear(guest, '.talk')).filter((x) => /edge|begin|code/.test(x));
+  must(lies.length === 0, `at the seats the panel leaves the start and the code free ${lies}`);
+  must((await guest.locator('.usual button').first().textContent()) === '来来来，坐下打一局', 'and offers first what one says while waiting');
+  await shoot(guest, 'seats-panel');
+  await guest.locator('.usual button').first().click();
+  for (const p of [host, guest]) await p.waitForFunction(() => document.querySelector('.says')?.textContent.includes('坐下打一局'), null, { timeout: 5000 });
+  // both at once, for it goes away by itself
+  const seen = await Promise.all([clear(host, '.says'), clear(guest, '.says')]);
+  for (const [i, who] of ['the host', 'the guest'].entries()) {
+    const over = seen[i];
+    must(over.length === 0, `${who} sees it over an egg, and it covers nothing ${over}`);
+  }
+  await host.waitForTimeout(500);
+  await shoot(host, 'seats-said');
+  await guest.waitForTimeout(1000);
+  await guest.locator('.talk-button').click();
+  await guest.locator('.write').click();
+  await guest.keyboard.type('小美还在路上，再等她五分钟');
+  await guest.keyboard.press('Enter');
+  await host.waitForFunction(() => document.querySelector('.says')?.textContent.includes('五分钟'), null, { timeout: 5000 }).catch(() => must(false, 'what is typed comes to the seats'));
+  const typed = await clear(host, '.says');
+  must(typed.length === 0, `what is typed covers nothing either ${typed}`);
+  await host.waitForTimeout(500);
+  await shoot(host, 'seats-typed');
   await host.evaluate(() => document.querySelector('.begin').click());
   for (const p of [host, guest]) await p.waitForSelector('.hand .card');
   await host.waitForTimeout(2200);
@@ -68,6 +106,20 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await guest.locator('.talk-button').click();
   await guest.waitForTimeout(400);
   await shoot(guest, 'panel');
+  const groups = await guest.locator('.purposes button').count();
+  must(groups === 5, 'the phrases are in five groups');
+  for (let i = 0; i < groups; i++) {
+    await guest.locator('.purposes button').nth(i).click();
+    const out = await guest.evaluate(() => {
+      const box = document.querySelector('.talk').getBoundingClientRect();
+      return [...document.querySelectorAll('.talk .phrases button')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return b.scrollWidth > b.clientWidth + 1 || r.left < box.left || r.right > box.right + 1 || r.top < box.top || r.bottom > box.bottom + 1 || r.bottom > innerHeight;
+      }).map((b) => b.textContent);
+    });
+    must(out.length === 0, `every phrase of group ${i + 1} is whole and in sight ${out}`);
+    await shoot(guest, `group${i + 1}`);
+  }
   await guest.locator('.write').click();
   must(await guest.evaluate(() => document.activeElement?.matches('.writer input')), 'the field is ready to type in at once');
   // the keyboard of a phone: half of the screen
@@ -126,6 +178,8 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
 
   // phrases count as well: what is typed after many of them comes a little later, and is not lost
   // all in the page itself, so that a busy machine does not stretch them over more time than is counted
+  // and what was said before is no longer counted
+  await guest.waitForTimeout(15_500);
   await guest.evaluate(async () => {
     const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
     for (let i = 0; i < 5; i++) {
@@ -190,7 +244,8 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   // The next lead can remove the older trick during the sheet animation.
   // Check and use the button in the same event loop turn, before another room update.
   await back.evaluate((button) => { if (!button.disabled) button.click(); });
-  must(!(await back.isEnabled()), 'and nothing before it');
+  // the page draws the change a moment after the click
+  must(await guest.waitForFunction(() => document.querySelector('.past footer button')?.disabled, null, { timeout: 2000 }).then(() => true, () => false), 'and nothing before it');
   await shoot(guest, 'past');
   for (const p of [host, guest]) await p.context().close();
   await relay.close();

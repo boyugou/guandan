@@ -3,22 +3,24 @@
 // one more line below; docs/languages.md says what else belongs to it.
 
 import { signal } from '@preact/signals';
+import type { Phrases } from './phrases';
+import { zh as zhPhrases } from './zh.phrases';
 
 /** Where the number `{n}` changes the words, each form has its own: `{ one: '{n} card left', other: '{n} cards left' }`. */
 export type Word = string | (Partial<Record<Intl.LDMLPluralRule, string>> & { other: string });
 export type Words = Record<string, Word>;
 export type Lang = 'zh' | 'en';
 /** What each language calls itself. */
-export const LANGS: Record<Lang, { name: string; html: string; words: Words; /** brings the words, which are a file of their own: nobody waits for those of others */ get?: () => Promise<Words> }> = {
-  zh: { name: '中文', html: 'zh-Hans', words: {} },
-  en: { name: 'English', html: 'en', words: {}, get: () => import('./en').then((m) => m.en) },
+export const LANGS: Record<Lang, { name: string; html: string; words: Words; /** what the chat offers; the Chinese ones until its own are here */ phrases: Phrases; /** brings the words and phrases, which are a file of their own: nobody waits for those of others */ get?: () => Promise<{ words: Words; phrases: Phrases }> }> = {
+  zh: { name: '中文', html: 'zh-Hans', words: {}, phrases: zhPhrases },
+  en: { name: 'English', html: 'en', words: {}, phrases: zhPhrases, get: () => import('./en').then((m) => ({ words: m.en, phrases: m.phrases })) },
 };
 export const learnt = (l: Lang) => !LANGS[l].get;
 /** Before a language is shown, its words have to be here. */
 export async function learn(l: Lang) {
   const one = LANGS[l];
   if (!one.get) return;
-  one.words = await one.get();
+  Object.assign(one, await one.get());
   delete one.get;
 }
 /** Everything that shows words follows it. */
@@ -40,6 +42,9 @@ export function say(l: Lang, zh: string, put: Record<string, string | number> = 
   const text = typeof word === 'string' ? word : (word[new Intl.PluralRules(html).select(Number(put.n))] ?? word.other);
   return text.replace(/\{(\w+)\}/g, (all, k) => `${put[k] ?? all}`);
 }
+
+/** What stands for a number in docs/phrases.md, in the language of whoever reads it. */
+export const phrase = (n: number): string | undefined => LANGS[lang.value].phrases.says[n];
 
 /** Marks a Chinese text that is kept or sent as it is, and shown by `t(...)` in the language of whoever reads it. */
 export const zh = (text: string) => text;

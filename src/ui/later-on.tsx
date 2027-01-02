@@ -4,10 +4,12 @@
 import { signal } from '@preact/signals';
 import { h, type ComponentChildren, type ComponentProps, type ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { Phase } from '../engine/engine';
 import { renewed } from '../fresh';
 import { t } from '../lang';
 import { opened } from '../practice/opened';
 import { Button, Sheet } from './kit';
+import type { Ended, Saved } from '../table/table';
 import { refuse } from './lending';
 import { dressing, elsewhere, hooks, sheet } from './state';
 
@@ -18,7 +20,12 @@ let coming: Promise<void> | null = null;
 
 /** Quietly: whoever does not wait for it is not told that it did not come. */
 export const fetchMore = () => (coming ??= import('./more').then(
-  (m) => void ((failed.value = false), (more.value = m)),
+  (m) => {
+    failed.value = false;
+    more.value = m;
+    // from now on it is the one of src/practice/session.ts
+    for (const [table, saved] of ended.splice(0)) hooks.write!(table, saved);
+  },
   (e) => {
     console.warn(e);
     coming = null;
@@ -39,9 +46,15 @@ export function fetchSoon() {
   );
   setTimeout(go, 600);
 }
-// a round that is over before this has come is written down as well
-const later: typeof hooks.write = (table, saved) => void fetchMore().then(() => hooks.write !== later && hooks.write!(table, saved), () => {});
-hooks.write = later;
+// A round that is over before this has come is kept as it ended, and written down then: the table goes on meanwhile.
+const ended: [Ended, Saved][] = [];
+hooks.write = (table, saved) => {
+  const look = table.game!.look(0);
+  if (look.phase < Phase.RoundOver) return;
+  const sitters = table.sitters();
+  ended.push([{ game: { look: () => look }, sitters: () => sitters }, saved]);
+  void fetchMore().catch(() => {});
+};
 
 function Wait() {
   useEffect(() => void want(), []);

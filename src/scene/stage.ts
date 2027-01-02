@@ -25,7 +25,7 @@ import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
-import { early, Pace, PRESETS, ratio, tickOf, type Picture } from '../picture';
+import { early, Pace, pixelsOf, PRESETS, ratio, recall, shareOf, tickOf, type Found, type Picture } from '../picture';
 import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
@@ -45,6 +45,8 @@ const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -
 /** On the front page, one's own first. */
 const HOME: [number, number][] = [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]];
 const SIZE = 1.62;
+/** What the widest stand of an egg and a seed beside it take from the middle of the egg, in cm. */
+const STANDS = 7.4;
 /** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
 /** On a phone suits in so long a row would be too narrow to tell a heart from a diamond. */
@@ -140,6 +142,9 @@ export interface Touches {
 /** Seconds between two pictures while nothing but a little breathing is to be seen: less than a tenth of a pixel moves in them. */
 const CALM = 1 / 20;
 const LOOKING = 1 / 30;
+declare const __VERSION__: string;
+/** The name of this file changes with what is in it; the one of the single file does not. */
+const VERSION = `${__VERSION__} ${import.meta.url.replace(/[?#].*/, '').split('/').pop()}`;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
 
@@ -355,6 +360,9 @@ export class Stage {
   }
   private fit() {
     const { w, h } = this.size;
+    // only now one knows how large the picture is
+    if (this.kept !== undefined) this.pace.begin(recall(this.kept, pixelsOf(w, h, devicePixelRatio), VERSION, Date.now())), (this.kept = undefined);
+    this.pace.hold(shareOf(this.picture, w, h, devicePixelRatio));
     this.renderer.setPixelRatio(ratio(this.picture, w, h, devicePixelRatio, this.pace.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
@@ -366,7 +374,7 @@ export class Stage {
     this.picture = picture;
     if (picture.shadow !== was.shadow) this.world.shade(picture.shadow), (this.cast = -1);
     if (!picture.effects) this.burst.hush(), (this.flare = 0);
-    if (picture.sharp !== was.sharp || picture.rate !== was.rate) this.pace.reset(), this.fit();
+    if (picture.sharp !== was.sharp || picture.rate !== was.rate || picture.gives !== was.gives) this.pace.again(), this.fit();
     this.pace.settle(this.clock);
     this.stir();
   }
@@ -414,6 +422,12 @@ export class Stage {
     const aspect = this.size.w / this.size.h;
     // on an upright page the panel is below
     if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 66], to: [0, -5.3, 14], shift: 0 });
+    if (this.view === 'self') {
+      // a tree on the head has to be seen too
+      const more = Math.max(0, this.eggs[0].tall * SIZE - 11.2);
+      s.at = [s.at[0], s.at[1] + more * 0.5, s.at[2] + more * 2.6];
+      s.to = [s.to[0], s.to[1] + more * (aspect < 1 ? 0.25 : 0.5), s.to[2]];
+    }
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
   }
   private get beside() {
@@ -575,7 +589,12 @@ export class Stage {
     if (early(gone, every, this.tick)) return;
     const woken = this.rested && !resting;
     this.rested = resting;
-    if (!resting && !woken && gone < 0.2 && !this.picture.sharp && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
+    if (!resting && !woken && gone < 0.2 && (!this.picture.sharp || this.picture.gives) && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
+    if (this.pace.times !== this.written) {
+      this.written = this.pace.times;
+      const { w, h } = this.size, { known } = this.pace;
+      this.onfound(known < 1 ? { sharp: known, pixels: pixelsOf(w, h, devicePixelRatio), version: VERSION, at: Date.now() } : null);
+    }
     // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
     const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;
@@ -989,7 +1008,7 @@ export class Stage {
     const s = this.sits;
     // wherever somebody sits, holds cards or plays them, before, during and after a round
     this.world.keep([
-      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 6.6]),
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, STANDS]),
       ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
       [...s.pile, 5.2],
       ...WAY,
@@ -1270,7 +1289,7 @@ export class Stage {
     const many = this.sits.n > 4;
     [...cards].reverse().forEach((c, k) => {
       const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.16, 0, noise(s + k) * 0.15).applyQuaternion(all);
-      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 10 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
+      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 11.5 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
       c.dimTo = c.curl = 0;
       this.pile.push(c);
     });
@@ -1813,6 +1832,10 @@ export class Stage {
   }
   /** Called when the system has taken the graphics chip away: everything has to be built again. */
   onlost: () => void = () => {};
+  /** What the device keeps of how many pixels it can afford, until it has been used, and where to write it down. */
+  kept: Partial<Found> | null | undefined;
+  onfound: (found: Found | null) => void = () => {};
+  private written = 0;
   private listen() {
     const o = { signal: this.gone.signal };
     // Two thumbs are two gestures: one on a disc, one on the cards.

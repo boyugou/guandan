@@ -87,6 +87,7 @@ AIRS = {
     "lake": (-36, lambda: piece(614299, 20, 150, 7000, -30) + piece(727609, 40, 900, 9000, -38, True)),
     "lamp": (-39, lambda: piece(857163, 120, 300, 7500, -32)),
     "desk": (-37, lambda: piece(473555, 2, 120, 8000, -31, even=4) + piece(81818, 2, 200, 6000, -37, True, even=4)),
+    "summit": (-37, lambda: piece(670307, 150, 60, 1300, -31, even=5) + piece(670307, 240, 900, 6500, -42, True, even=5)),
     "feast": (-37, lambda: piece(456201, 90, 40, 700, -33, even=7) + murmur(452973, 30, 130, -35)),
 }
 

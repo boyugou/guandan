@@ -253,6 +253,8 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     const t = a.of + ' ' + b.of;
     if (/table/.test(t)) return !(a.card || b.card);
     if (/\bmat\b/.test(t)) return true;
+    // the water on the market's table is no more than its surface, and what lies there lies in it
+    if (/seed/.test(t) && /\bwet\b/.test(t)) return true;
     // an egg and the cards in the picture of the next: cards that lie are looked at by lie.mjs
     if (a.card && b.card && !a.card.flight && !b.card.flight && Math.abs(new V(0, 0, 1).applyQuaternion(a.card.now.turn).dot(new V(0, 0, 1).applyQuaternion(b.card.now.turn))) > 0.995) return true;
     return !a.card && !b.card && !egg(a) && !egg(b) && !/disc|seed|pawn/.test(t);
@@ -302,6 +304,16 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     return out;
   }
 
+  /** What a loose seed goes through, seen or not. Some things are open below, so to be inside of them says nothing by itself. */
+  function seeds() {
+    const things = all(), out = [];
+    for (const a of things) if (a.part === 'seed') for (const b of things) if (b.part !== 'seed' && touch(a.box, b.box) && !apart(a, b) && lines(a, b).length) {
+      const depth = Math.max(0.01, sunk(corners(a, b.box), b.card ? { ...b, box: [1, 1, 1, -1, -1, -1] } : b), sunk(b.card ? b.grid : corners(b, a.box), a));
+      out.push({ name: label(b), depth, at: [(a.box[0] + a.box[3]) / 2, a.box[1], (a.box[2] + a.box[5]) / 2].map((x) => x.toFixed(1)).join(' ') });
+    }
+    return out;
+  }
+
   // ---- how long, and what was worst ----
   let found = new Map(), pictures = 0;
   const label = (o) => (o.card ? `${o.of} ${o.part}` : egg(o) ? `${o.of}.${o.part}` : o.of);
@@ -321,12 +333,9 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     return c.toDataURL('image/jpeg', 0.85);
   }
   window.solid = {
-    stage: s, cuts, all,
-    /** From here on everything that is left to chance, and every clock, goes the same way for the same number. */
-    seed(from) {
-      let n = from;
-      Math.random = () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32);
-      for (let i = 0; i < 9; i++) Math.random();
+    stage: s, cuts, all, seeds,
+    /** Every clock and all that eggs and seeds have been doing begins anew, so that the same chance leads to the same. */
+    begin() {
       const on = 100 - s.clock;
       for (const p of s.plans) p.at += on;
       for (const k of ['clock', 'awake', 'news']) s[k] += on;

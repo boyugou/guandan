@@ -28,7 +28,7 @@
 
 /* Wide and low, above the buttons: on a phone one plays while it is open. */
 :root:not(:lang(zh)) .talk.low { --wide: 656px; } #stage .talk.low { width: calc(var(--wide, 620px) * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
-.talk.low .phrases { grid-template-columns: repeat(4, auto); } .talk.low .phrases button { min-height: calc(30px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
+.talk.low .all { grid-template-columns: repeat(4, 1fr); } .talk.low .phrases button { min-height: calc(30px * var(--u)); padding: 0 calc(6px * var(--u)); } .low .purposes { grid-column: 1 / -1; } .low .usual b { max-width: none; width: auto; white-space: nowrap; } .talk.low .all { min-height: calc(60px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
 /* On a tablet no larger than it must be: it ends above the cards of whoever sits at the right. */
 #stage .talk:not(.low) { --u: var(--talk); font-size: calc(13px * var(--u)); } #stage .live .talk:not(.low) { top: calc(54px * var(--u) + var(--top)); }
 .live .talk.low { top: calc(42px * var(--u) + var(--top)); }
@@ -58,3 +58,13 @@ button.remark::after { content: ''; flex: none; width: .38em; height: .38em; bor
 .remark .says::after { display: none; }
 .remarks .remark .says.face { font-size: 1.65em; }
 .live:has(.remarks:not(:empty)) .speaks.above { top: calc(var(--top) + max(45px, 55px * var(--u))); }
+
+/* At the seats: in the half without the invitation, and the bubbles over the eggs, never above the edge of the screen. */
+.room > header:has(.talk) { overflow: visible; z-index: 30; }
+#stage .room { --talk: var(--u); } #stage .room .talk.talk { pointer-events: auto; inset: calc(46px * var(--u)) auto auto 0; max-height: none; transform-origin: 50% 0; text-shadow: none; text-align: left; }
+.room .says.at-seat { translate: -50% -100%; padding: calc(6px * var(--u)) calc(12px * var(--u)); font-size: 1.1em; font-weight: 500; transform-origin: 50% 120%; animation: speak 3.2s both; z-index: 4; left: clamp(calc(70px * var(--u) + var(--left)), var(--head-x), calc(100% - 20px)); top: max(var(--head-y), calc(96px * var(--u) + var(--top))); }
+.room .says.at-seat::after { left: 50%; top: auto; bottom: -5px; margin: 0 0 0 -6px; }
+.room .says.at-seat.typed { white-space: normal; overflow-wrap: anywhere; width: max-content; max-width: min(15em, 34vw); text-align: left; line-height: 1.35; animation: typed-in .35s var(--spring), typed-out .4s var(--stay) forwards; }
+.room .says.at-seat.face { font-size: calc(44px * var(--u)); }
+@media (prefers-reduced-motion: reduce) { .room .says.at-seat.at-seat { animation: none; } }
+.room:not(.real) .says.at-seat { left: 50%; top: calc(14px * var(--u)); }

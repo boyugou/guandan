@@ -30,6 +30,8 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ---- the real place ---- */
 .live::before { content: ''; position: absolute; inset: 0 0 auto; height: 24%; background: linear-gradient(#1a0a0285, transparent); } .front::before { display: none; }
+/* above the clouds the sky between the scores and the buttons keeps its own light: the sun rises there */
+[data-place=summit] .live::before { background: linear-gradient(90deg, #1a0a0285 8%, transparent 24% 68%, #1a0a0285 82%); mask-image: linear-gradient(#000, transparent); -webkit-mask-image: linear-gradient(#000, transparent); }
 .ground { position: absolute; inset: 0; padding: var(--top) var(--right) var(--bottom) var(--left); background: #2a1a10; }
 .ground::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 60%, #0d050280 130%); }
 .world { position: absolute; inset: 0; display: block; touch-action: none; } .world[hidden] { display: none; }
@@ -182,7 +184,10 @@ main { position: absolute; inset: 0; }
 .talk { position: absolute; z-index: 40; right: calc(12px * var(--u) + var(--right)); width: calc(330px * var(--u)); padding: calc(8px * var(--u)); box-shadow: var(--lift); animation: rise .3s var(--spring); transform-origin: 100% 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 .faces { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 1.75em; padding-bottom: calc(5px * var(--u)); margin-bottom: calc(5px * var(--u)); border-bottom: 1px solid var(--rule); } .faces button { min-height: calc(36px * var(--u)); transition: transform .3s var(--spring); } .faces button:active { transform: scale(1.35); }
-.phrases { display: grid; grid-template-columns: 1fr 1fr; } .phrases button { min-height: calc(31px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: 4px; text-align: left; white-space: nowrap; } .phrases button:active { background: var(--ink); color: var(--stock); }
+.phrases { display: grid; grid-template-columns: 1fr 1fr; } .phrases.all { min-height: calc(124px * var(--u)); align-content: start; }
+.phrases.usual { display: flex; align-items: center; gap: calc(5px * var(--u)); } .usual b { flex: none; width: max-content; max-width: 2.2em; color: var(--soft); font-size: .8em; line-height: 1.2; } .phrases.usual button { flex: 1 1 auto; padding: 0 calc(5px * var(--u)); text-align: center; border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; }
+.purposes { display: flex; margin: calc(3px * var(--u)) 0 calc(2px * var(--u)); border-bottom: 1px solid var(--rule); } .purposes button { flex: 1 1 auto; min-height: calc(30px * var(--u)); padding: 0 calc(4px * var(--u)); color: var(--soft); white-space: nowrap; } .purposes [aria-pressed='true'] { color: var(--ink); font-weight: 700; box-shadow: 0 -2px 0 var(--red) inset; }
+.phrases button { min-height: calc(31px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: 4px; text-align: left; white-space: nowrap; } .phrases button:active { background: var(--ink); color: var(--stock); }
 
 /* ---- sheets ---- */
 .shade { position: absolute; inset: 0; z-index: 50; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(8px + var(--top)) calc(10px + var(--right)) calc(8px + var(--bottom)) calc(10px + var(--left)); background: #140a0480; animation: fade .18s; }

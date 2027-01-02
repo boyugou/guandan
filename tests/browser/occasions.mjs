@@ -73,6 +73,23 @@ export function occasions(people) {
   return out;
 }
 
+/** The end of a round after which `many` cards are paid, and what follows until all have been given back, as the `n`th seat sees it. */
+export function tribute(people, many, n) {
+  for (let seed = 1 + n * 40; seed < 4000; seed++) {
+    const g = engine.open({ ...E.RULES, people }, [seed, 77]), me = n % people;
+    try {
+      const before = until(g, (l) => l.phase >= E.Phase.RoundOver, seed % 2 ? long : () => g.legal()[0]) && g.look(me);
+      if (before?.phase !== E.Phase.RoundOver) continue;
+      g.next();
+      const after = [g.look(me)];
+      if (after[0].tribute.length !== many) continue;
+      while (g.look(0).phase === E.Phase.Return) g.play(g.look(0).current, g.legal().at(-1)), after.push(g.look(me));
+      return { before, after };
+    } finally { g.close(); }
+  }
+  throw new Error(`no round after which ${many} are paid`);
+}
+
 /** A page at which these are seen, one after the other. */
 export async function guest(b, url, prefs, options = {}) {
   let line, turn = 100, last;
@@ -88,7 +105,7 @@ export async function guest(b, url, prefs, options = {}) {
     if (!s) return document.querySelector('.hand, .table') && !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations < 9);
     return !s.dealing && !s.busy && [...s.deck.cards].every((c) => !c.flight && c.now.at.distanceTo(c.goal.at) < 0.03);
   }, null, { timeout: 25000 }).catch(() => {});
-  return { page, still, async show(o) {
+  return { page, still, tell: send, async show(o) {
     const joined = !!last;
     last = o;
     // each is another round for the page
@@ -216,7 +233,7 @@ export const faces = () => {
       if (suit) { // wide and high: aslant it is flatter than it is printed
         const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
         size = Math.sqrt(far(see(suit[0] - suit[2], suit[1]), see(suit[0] + suit[2], suit[1])) * far(see(suit[0], suit[1] - suit[3]), see(suit[0], suit[1] + suit[3]))); }
-      out.push({ name: `${wild ? 'wild' : joker ? 'joker' : '♠♥♣♦'[c.cell & 3] + ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][c.cell >> 2]}`, where: of.get(c) ?? 'shown', many: s.spots.get(Number(of.get(c)?.slice(5)))?.cards.length ?? 1, rank: r, /* the heart of the wild card tells nothing new, and what it stands for is written there */ suit: wild ? 0 : h, size: wild ? null : size });
+      out.push({ id: [...s.deck.cards].indexOf(c), name: `${wild ? 'wild' : joker ? 'joker' : '♠♥♣♦'[c.cell & 3] + ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][c.cell >> 2]}`, where: of.get(c) ?? 'shown', many: s.spots.get(Number(of.get(c)?.slice(5)))?.cards.length ?? 1, rank: r, /* the heart of the wild card tells nothing new, and what it stands for is written there */ suit: wild ? 0 : h, size: wild ? null : size });
     }
   }
   style.remove();

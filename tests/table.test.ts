@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
+import { phrase } from '../src/lang';
+import { COUNT, FIRST, FIRST_COUNT } from '../src/lang/phrases';
 import { parseAsk, parseTell } from '../src/table/parse';
 import { GUEST, type Recall, type Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
 import { chosen, played, recalled, SETS, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
-import { breaks } from '../src/ui/words';
+import { breaks, fitting } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const SETTINGS: Settings = { ...USUAL, rules: RULES, clock: 0 };
@@ -624,6 +626,30 @@ test('what somebody types reaches everybody, unless the host has switched it off
   expect(JSON.stringify(table.saved())).not.toContain('好牌');
 });
 
+test('a page that does not know a phrase gets its words', () => {
+  // also where nobody may type: it is a phrase all the same
+  open({ ...SETTINGS, chat: false });
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  const last = (g: Guest) => g.heard.filter((t) => t.at === 'say' || t.at === 'write').at(-1);
+  // the other one is a page of an older version, which says nothing about phrases
+  a.say({ do: 'hello', v: 1, key: a.key, name: '甲', face: 1, seats: 6, phrases: COUNT });
+  table.begin();
+  a.say({ do: 'say', what: FIRST + FIRST_COUNT });
+  expect(last(a)).toEqual({ at: 'say', seat: 0, what: FIRST + FIRST_COUNT });
+  expect(last(b)).toEqual({ at: 'write', seat: 0, text: phrase(FIRST_COUNT) });
+  b.say({ do: 'say', what: FIRST + FIRST_COUNT - 1 });
+  expect([last(a), last(b)]).toEqual(Array(2).fill({ at: 'say', seat: 2, what: FIRST + FIRST_COUNT - 1 }));
+});
+
+test('the phrases that are offered first do not depend on the cards in the hand', () => {
+  const at = (more: object) => fitting({ me: 0, look: { me: 0, phase: Phase.Play, current: 1, lastPlayer: 1, last: null, left: [20, 20, 20, 20], log: [], ...more } as unknown as Look });
+  const scenes = [{}, { current: 0 }, { left: [20, 3, 20, 20] }, { log: [{ p: 0, m: { kind: Kind.Pass, key: 0, cards: [] } }] }, { last: { kind: Kind.Bomb, key: 3, cards: [12, 13, 14, 15] } }, { phase: Phase.RoundOver }];
+  expect(new Set(scenes.map((s) => String(at(s)))).size).toBe(scenes.length);
+  for (const s of scenes) for (const hand of [[], [0, 1, 2, 3, 52, 53]]) expect(at({ ...s, hand, can: !!hand.length })).toEqual(at(s));
+  // a bomb of one's own is no reason to praise it
+  expect(at({ ...scenes[4], lastPlayer: 0 })).toEqual(at({}));
+});
+
 test('what may be looked up is changed from one round to the next, and everybody is told before', () => {
   open({ ...SETTINGS, clock: 0 });
   const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
@@ -920,7 +946,7 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   expect(early.no).toEqual(['full']);
   early.say(null);
   table.anew();
-  expect(table.sitters().filter((s) => s.kind === (people === 4 ? 'robot' : 'empty')).length).toBe(2);
+  expect(table.sitters().filter((s) => s.kind === 'robot').length).toBe(2);
   expect(cleo.no).toEqual([]);
   // also when the page that deals was loaded anew in between
   const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
@@ -1015,4 +1041,21 @@ test('who holds all four jokers may play them, and what they say for that turn a
   say(Kind.Tribute, 0, [hand[0]]);
   expect(g.no).toEqual(['turn', 'turn']);
   expect(g.scene.look!.hand).toHaveLength(23);
+});
+
+test('a robot that fails after its match was ended asks nothing of the closed game', async () => {
+  let fail = () => {};
+  const slow = { move: () => new Promise<never>((_, no) => (fail = () => no(new Error('late')))), hint: async () => [] };
+  const errors: unknown[] = [];
+  const error = (e: unknown) => void errors.push(e);
+  process.on('unhandledRejection', error);
+  table = new Table(engine, slow, SETTINGS, undefined, FAST);
+  new Guest(table, '甲', true).say({ do: 'auto', on: true });
+  table.begin();
+  await new Promise((r) => setTimeout(r, 20));
+  table.end();
+  fail();
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', error);
+  expect(errors).toEqual([]);
 });

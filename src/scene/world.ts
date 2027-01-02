@@ -39,10 +39,14 @@ const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.
 
 /** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
 const FOUR: Record<string, [number, number]> = { basin: [8, 4.5], pot: [3, 0], mug: [1.5, 0], noodles: [3, 0], beer: [1, 0] };
-const BEHIND: Record<string, number> = { mug: 3, basin: 10.5, beer: 3.2, bowl: 6, glass: 3, cup: 3, eggs: 5.8, pot: 5.5, box: 5, noodles: 5, kaki: 5.6, milk: 4.2, globe: 3 };
+const BEHIND: Record<string, number> = { mug: 3, basin: 10.5, beer: 3.2, bowl: 6, glass: 3, cup: 3, eggs: 5.8, pot: 5.5, box: 5, noodles: 5, kaki: 5.6, milk: 4.2, globe: 4 };
+/** As high as a seed jumps, in cm. */
+const HIGH = 7;
 
 /** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
 const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];
+/** And how late it is above the clouds: night at the 2, the first light in the middle of the match, red at the jack, the sun up at the ace. */
+const HOUR = [0, 0.06, 0.13, 0.21, 0.3, 0.39, 0.48, 0.56, 0.64, 0.72, 0.8, 0.89, 1];
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -198,6 +202,8 @@ export class World {
   /** Something flies. */
   busy = false;
   private place = '';
+  /** How strong the sun, the light from all round and the light on the faces are, as the place has them. */
+  private lights = [1, 1, 1];
   /** The place one sees, while the next may still be on its way. */
   shown = '';
   private life: Life | null = null;
@@ -259,6 +265,7 @@ export class World {
       return;
     }
     this.shown = place;
+    document.documentElement.dataset.place = place;
     const old = [...this.group.children];
     this.group.clear();
     old.forEach(free);
@@ -266,7 +273,7 @@ export class World {
     this.strewn?.dispose();
     this.strewn = null;
     this.moves = lives;
-    lives.weather.value = this.rain;
+    this.tell(this.level, true);
     this.life = model && lives.enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
@@ -321,6 +328,7 @@ export class World {
     leaves.uPools.value = n.pools ?? 0;
     const d = new THREE.Vector3(...n.sun.direction).normalize();
     sunFrom(d);
+    this.lights = [n.sun.intensity, n.env ?? 1, n.fill ?? 1.7];
     this.home.copy(d).multiplyScalar(90);
     this.sun.position.copy(this.home);
     this.sun.color.setRGB(...n.sun.color);
@@ -358,25 +366,34 @@ export class World {
       const home = loose?.[i];
       this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), home, speed: new THREE.Vector3(), spin: 0 });
     }
-    this.keep(this.taken);
   }
-  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
-  keep(taken: World['taken']) {
-    this.taken = taken;
+  /** What stands or lies there, and so low that a seed would meet it when it jumps. */
+  private stand() {
     this.stands.clear();
-    const v = new THREE.Vector3();
+    const [a, b, c, v] = [0, 1, 2, 3].map(() => new THREE.Vector3());
     this.group.updateMatrixWorld();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m === this.strewn || !m.visible || /^(table|wet|layer|sky)/.test(m.name || m.parent!.name)) return;
-      const at = m.geometry.getAttribute('position');
-      for (let i = 0; i < at.count; i++) {
-        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
-        if (v.y > 0.08 && v.y < 4 && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+      const at = m.geometry.getAttribute('position'), { index } = m.geometry, many = index ? index.count : at.count;
+      for (let i = 0; i < many; i += 3) {
+        [a, b, c].forEach((p, k) => p.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+        if (Math.max(a.y, b.y, c.y) < 0.08 || Math.min(a.y, b.y, c.y) > HIGH || Math.max(a.x, b.x, c.x) < -33 || Math.min(a.x, b.x, c.x) > 33 || Math.max(a.z, b.z, c.z) < -26 || Math.min(a.z, b.z, c.z) > 14) continue;
+        // the whole of it, not only its corners: a skewer that lies there has none between its ends
+        const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.8);
+        for (let k = 0; k <= n; k++) for (let l = 0; l <= n - k; l++) {
+          v.copy(a).addScaledVector(b, k / n).addScaledVector(c, l / n).addScaledVector(a, -(k + l) / n);
+          if (v.y > 0.08 && v.y < HIGH && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+        }
       }
     });
+  }
+  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
+  keep(taken: World['taken']) {
+    this.taken = taken;
     for (const [i, s] of this.seeds.entries()) {
-      if (s.at.y > 0 && this.free(s.at.x, s.at.z)) continue;
+      // it may have jumped a little way from where it was put, or still be in the air
+      if (s.at.y > 0 && !s.speed.lengthSq() && this.free(s.at.x, s.at.z) && this.free(s.now.position.x, s.now.position.z)) continue;
       for (let n = 0; n < 400; n++) {
         // what has a place of its own lies there, or as near to it as it can
         const [x, z] = s.home ? [s.home[0] + Math.cos(n * 2.4) * n * 0.05, s.home[1] + Math.sin(n * 2.4) * n * 0.05] : [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
@@ -409,6 +426,7 @@ export class World {
       const [back, right] = people > 4 ? [BEHIND[name], 0] : (people && FOUR[name]) || [0, 0];
       o.position.set(home.x + right, home.y, home.z - back);
     }
+    this.stand();
     this.keep(this.taken);
   }
   private people = 0;
@@ -425,12 +443,16 @@ export class World {
   private lives = true;
   jolt(strength: number) {
     for (const s of this.seeds) {
-      const up = (11 + Math.random() * 17) * strength;
+      // it may be in the air still: it gets no higher than from the table
+      const high = s.now.position.y - s.at.y, up = Math.min((11 + Math.random() * 17) * strength, Math.sqrt(260 * Math.max(0.1, HIGH - 1 - high)));
       // not onto what stands or lies there: where it comes down is known before it goes up
+      const { x: u, z: v } = s.now.position;
       let [x, z] = [s.at.x + (Math.random() - 0.5) * 3, s.at.z + (Math.random() - 0.5) * 3];
-      if (!this.free(x, z)) [x, z] = [s.at.x, s.at.z];
+      // nor through it on the way: otherwise straight up
+      if (![0.2, 0.4, 0.6, 0.8, 1].every((k) => this.free(u + (x - u) * k, v + (z - v) * k))) [x, z] = [u, v];
       // all its bounces together take so many seconds, and it is slower after each
-      const far = ((2 * up) / 130) * (1 + 0.4 * 0.32 + (0.4 * 0.32) ** 2);
+      const down = Math.sqrt(up * up + 260 * Math.max(0, high));
+      const far = (up + down * (1 + 2 * (0.4 * 0.32 + (0.4 * 0.32) ** 2))) / 130;
       s.speed.set((x - s.now.position.x) / far, up, (z - s.now.position.z) / far);
       s.spin = (Math.random() - 0.5) * 24;
     }
@@ -455,14 +477,23 @@ export class World {
   }
   /** How far the match has come: the higher of the two levels, 0 for a 2 and 12 for an ace. The rain follows it, so it is the same after the page is loaded anew. */
   tell(level: number, now: boolean) {
-    this.rain = RAIN[level] ?? RAIN[0];
+    this.level = level;
+    this.rain = (this.place === 'summit' ? HOUR : RAIN)[level] ?? RAIN[0];
     if (now && this.moves) this.moves.weather.value = this.rain;
   }
   private rain = RAIN[0];
+  private level = 0;
   step(dt: number, base: THREE.PerspectiveCamera) {
     const weather = this.moves?.weather;
     if (weather) weather.value += (this.rain - weather.value) * (1 - Math.exp(-dt / 4));
     this.life?.(base);
+    const now = this.moves?.hour(this.shown);
+    if (now) {
+      this.sun.color.setRGB(now.sun.x, now.sun.y, now.sun.z);
+      this.sun.intensity = this.lights[0] * now.power.x;
+      (this.sun.parent as THREE.Scene).environmentIntensity = this.lights[1] * now.power.y;
+      this.fill.intensity = this.lights[2] * now.power.z;
+    }
     const swing = this.moves?.answer(this.shown) ?? 0, struck = this.moves?.struck.value;
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
     this.swung = !!swing;
@@ -483,7 +514,7 @@ export class World {
       s.now.updateMatrix();
       this.strewn!.setMatrixAt(i, s.now.matrix);
     }
-    if (this.busy) this.strewn!.instanceMatrix.needsUpdate = true;
+    if (this.busy && this.strewn) this.strewn.instanceMatrix.needsUpdate = true;
   }
 }
 

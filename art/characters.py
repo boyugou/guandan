@@ -876,7 +876,7 @@ def scarf(tint, stripe, z0=1.66):
     out.append(tube(pts, 0.36 * np.sqrt(np.clip(1.05 - k * k * 0.6, 0.1, 1)), "knit", 10, (0.9, 1.6), tint, up=np.repeat(kn[None], 9, 0), flat=0.55, along=True))
     for lo, L, lean in ((0.50, 0.82, -0.10), (0.84, 0.66, 0.16)):
         k = np.linspace(0, 1, 12)
-        pts, nn = on_egg(lo + lean * k, z0 - 0.2 - L * k * 0.93, 0.16 + 0.12 * np.sin(k * math.pi) + 0.34 * k)
+        pts, nn = on_egg(lo + lean * k, z0 - 0.2 - L * k * 0.93, 0.16 + 0.1 * np.sin(k * math.pi) + 0.14 * k)
         g = tube(pts, 0.31 + 0.05 * k, "knit", 10, (1.6, 1.5), tint, up=nn, flat=0.3, along=True)
         band = (np.repeat((k > 0.62) & (k < 0.86), 10))
         g.tint[:120][band] = E.lin(stripe)[:3]
@@ -1019,13 +1019,13 @@ def pencil():
     out = [grid([ring(0.14, -1.0), ring(0.14, 0.75)], "paint", tint="#c8321f", cap0=True, smooth=False, flip=False),
            grid([circle(0.14, 0.75), circle(0.05, 1.12)], "wood", (0.4, 0.3), "#ffe2b8", smooth=False),
            grid([circle(0.05, 1.12), circle(0.008, 1.24)], "matte", tint="#26242a", cap1=True, smooth=False)]
-    return by_ear(out)
+    return by_ear(out, size=1.45)
 
 
-def by_ear(pieces, lon=1.12, z=3.74, off=0.34, tilt=-24):
+def by_ear(pieces, lon=1.12, z=3.74, off=0.34, tilt=-24, size=1.0):
     """Lies along the side of the head, below every hat; x runs towards the face and a little away from it."""
     p, _ = on_egg(lon, z, off)
-    m = Matrix.Translation(p) @ Matrix.Rotation(lon + math.pi + math.radians(64), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Translation((0.3, 0, 0))
+    m = Matrix.Translation(p) @ Matrix.Rotation(lon + math.pi + math.radians(64), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Scale(size, 4) @ Matrix.Translation((0.3, 0, 0))
     return [q.move(m) for q in pieces]
 
 
@@ -1080,8 +1080,8 @@ def jar_lid():
     a = np.arange(20) / 20 * TAU
     red = "#b3201a"
     out.append(tube(np.stack([np.sin(a) * 0.26, -np.cos(a) * 0.26, float(high(1.39)) + 0 * a], -1), 0.055, "yarn", 6, (5, 1), red, closed=True))
-    dirn = np.array([math.sin(0.95), -math.cos(0.95), 0])
-    path = [(0.27, 1.40), (0.5, 1.33), (0.9, 1.24), (1.25, 1.09), (1.52, 0.86), (1.68, 0.60), (1.82, 0.42), (2.02, 0.30), (2.1, 0.12), (2.1, -0.18)]
+    dirn = np.array([math.sin(1.42), -math.cos(1.42), 0])
+    path = [(0.27, 1.40), (0.5, 1.33), (0.9, 1.24), (1.25, 1.09), (1.52, 0.86), (1.68, 0.60), (1.82, 0.42), (2.04, 0.34), (2.4, 0.2), (2.5, -0.12)]
     k = np.linspace(0, len(path) - 1, 24)
     r, z = (np.interp(k, range(len(path)), [q[c] for q in path]) for c in (0, 1))
     z = high(z)
@@ -1100,10 +1100,55 @@ def jar_lid():
 
 # ---------------------------------------------------------------- what each one stands in
 
+def stump():
+    """A slice of a tree with its bark on, and moss where the rain came from."""
+    n, rng = 132, np.random.default_rng(44)
+    a = np.arange(n) / n * TAU
+    out = []
+    ridge = np.abs(np.sin(a * 14 + 1.3 * np.sin(a * 5))) ** 0.6
+    shape = 0.05 * np.sin(a * 3 + 1) + 0.03 * np.sin(a * 5 + 2)
+    rows, tints = [], []
+    for t in np.linspace(0, 1, 9):
+        crack = ridge * (0.75 + 0.25 * np.sin(a * 9 + t * 7)) * (0.5 + 0.5 * np.sin(t * 9 + np.floor(a * 14 / math.pi) * 2.1) ** 2 + 0.3)
+        q = 2.28 + shape + 0.16 * (1 - t) ** 3 + 0.13 * crack
+        rows.append(np.stack([np.sin(a) * q, -np.cos(a) * q, np.full(n, 0.76 * t)], -1))
+        k = np.clip(crack, 0, 1)[:, None]
+        tints.append(np.array(E.lin("#33231a")[:3]) * (1 - k) + np.array(E.lin("#8a6a4c")[:3]) * k)
+    g = grid(rows, "matte")
+    g.tint = np.concatenate(tints)
+    out.append(g)
+    cut, tints = [], []
+    for q, c, z in ((1.045, "#5a3d28", 0.765), (0.985, "#7a5234", 0.79), (0.975, "#efd6a6", 0.8), (0.955, "#dfb983", 0.8), (0.935, "#efd6a6", 0.8), (0.915, "#d5ab73", 0.8), (0.895, "#eed3a0", 0.8), (0.87, "#e6c68f", 0.8), (0.855, "#cf9f66", 0.8), (0.84, "#e9cb95", 0.8), (0.8, "#d8ae76", 0.78), (0.55, "#c99a62", 0.5)):
+        cut.append(np.stack([np.sin(a) * (2.28 + shape) * q, -np.cos(a) * (2.28 + shape) * q, np.full(n, z)], -1))
+        tints.append(np.repeat([np.array(E.lin(c)[:3])], n, 0))
+    g = grid(cut, "matte")
+    g.tint = np.concatenate(tints)
+    out.append(g)
+    # a shoot with two leaves, left standing
+    at = np.array([math.sin(-1.15) * 2.4, -math.cos(-1.15) * 2.4, 0.42])
+    way = np.array([math.sin(-1.15), -math.cos(-1.15), 0])
+    k = np.linspace(0, 1, 6)
+    twig = at + way * (0.3 * k)[:, None] + np.array([0, 0, 0.5]) * (k ** 1.4)[:, None]
+    out.append(tube(twig, 0.05 * (1 - 0.4 * k), "leaf", 6, tint="#7d8f45"))
+    for turn in (-0.9, 0.7):
+        rows = []
+        for t, w in ((0, 0.05), (0.25, 0.85), (0.6, 0.95), (0.85, 0.5), (1, 0.03)):
+            rows.append([(-w * 0.2, 0.06 * w - 0.12 * t * t, 0.6 * t), (0, -0.12 * t * t, 0.6 * t), (w * 0.2, 0.06 * w - 0.12 * t * t, 0.6 * t)])
+        g = grid(rows, "leaf", closed=False, tint="#5f9a36")
+        out.append(g.move(Matrix.Translation(twig[-1]) @ Matrix.Rotation(-1.15, 4, "Z") @ Matrix.Rotation(turn, 4, "Y") @ Matrix.Rotation(0.5, 4, "X")))
+    for _ in range(190):  # moss
+        b, z = rng.normal(1.5, 0.42), rng.uniform(0.02, 0.6)
+        q = 2.34 + 0.14 * (1 - z) ** 3
+        out.append(ball((math.sin(b) * q, -math.cos(b) * q, z), rng.uniform(0.06, 0.12), "felt", rng.choice(["#6f8f35", "#7c9a3c", "#5f8030"]), 6, squash=0.6))
+    return out
+
+
 def ring_cup(i):
     r = lambda z: float(egg_r(z))
-    if i in (0, 5, 7):  # turned wood
-        tint = {0: "#7a5a48", 5: "#fff0d8", 7: "#7c4a3c"}[i]
+    if i == 5:
+        return stump()
+    if i in (0, 7):  # turned wood
+        tint = {0: "#7a5a48", 7: "#7c4a3c"}[i]
         prof = [(r(0.1) + 0.02, 0.06), (r(0.30) + 0.03, 0.30), (r(0.58) + 0.02, 0.60), (r(0.62) + 0.10, 0.68), (r(0.62) + 0.24, 0.66), (r(0.62) + 0.30, 0.56), (r(0.62) + 0.24, 0.45),
                 (r(0.62) + 0.16, 0.38), (r(0.62) + 0.20, 0.28), (r(0.62) + 0.38, 0.17), (r(0.62) + 0.42, 0.08), (r(0.62) + 0.38, 0.0)][::-1]
         out = [lathe(prof, "wood", 56, (3, 0.5), tint)]
@@ -1169,7 +1214,8 @@ def eye(i, s):
     out = [bead]
     if i in IVORY:  # ivory with a black centre
         bead.tint[:] = E.lin("#e6cf98")[:3]
-        front = ball((0, 0, 0), 1, "bead", "#0b0706", 18).move(Matrix.Translation((0, -0.26, 0)) @ Matrix.Diagonal((0.84, 0.84, 0.84, 1)))
+        # a cap that begins on a circle of the ivory, not where two balls happen to cut each other
+        front = lathe([(r * math.sin(a), r * math.cos(a)) for r, a in ((0.97, 0.86), (1.035, 0.83), (1.07, 0.74), (1.09, 0.6), (1.1, 0.42), (1.105, 0.22), (1.105, 0.02))], "bead", 32, tint="#0b0706", cap1=True).move(Matrix.Rotation(math.pi / 2, 4, "X"))
         out.append(front)
     return [p.move(m @ shape) for p in out], m
 

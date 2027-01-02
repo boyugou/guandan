@@ -1,9 +1,10 @@
 // Of every card in the hand the rank and the whole suit are seen: in every shape and order, on both tables, also when a
 // card is chosen. On the real table this is worked out from where the cards are; on the plain one the page is asked what
-// lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real, plain or seen, ALL=1: more deals
+// lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real, plain, seen or gifts, ALL=1: more deals
 import { E, arranging, engine, save, sit } from './fingers.mjs';
-import { faces, guest, occasions } from './occasions.mjs';
+import { faces, guest, occasions, tribute } from './occasions.mjs';
 import { browser, done, errors, open, start } from './player.mjs';
+import { measure } from './solids.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const SIZES = [[568, 320], [844, 390], [390, 844], [678, 466], [951, 669], [1440, 900], [820, 1180]];
@@ -86,7 +87,7 @@ await page.evaluate(() => {
     return { hidden: [...hidden], suit, rank };
   };
 });
-for (const [width, height] of ['plain', 'seen'].includes(process.env.ONLY) ? [] : SIZES) {
+for (const [width, height] of ['plain', 'seen', 'gifts'].includes(process.env.ONLY) ? [] : SIZES) {
   await page.setViewportSize({ width, height });
   const [w, h] = height > width && width < 500 ? [height, width] : [width, height];
   await page.waitForFunction(([w, h]) => { const { size } = document.querySelector('canvas.world').stage; return size.w === w && size.h === h; }, [w, h]);
@@ -101,10 +102,15 @@ for (const [width, height] of ['plain', 'seen'].includes(process.env.ONLY) ? [] 
 await page.context().close();
 
 // ---- the plain table ----
-for (const [width, height] of ['real', 'seen'].includes(process.env.ONLY) ? [] : SIZES) for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) {
+for (const [width, height] of ['real', 'seen', 'gifts'].includes(process.env.ONLY) ? [] : SIZES) for (const shape of ['auto', 'fan', 'rows', 'columns']) for (const arrange of arranging.WAYS) {
   const d = deals[(width + shape.length) % deals.length];
   const page = await sit(b, url, { ...d, size: [width, height], prefs: { flat: true, shape, arrange } });
-  await page.waitForTimeout(900);
+  // until every card of the hand has come to rest, however long this machine takes for it
+  const rest = () => page.evaluate(async () => {
+    const next = () => new Promise((r) => requestAnimationFrame(r));
+    for (let calm = 0; calm < 3; await next()) calm = document.querySelector('.hand').getAnimations({ subtree: true }).some((a) => a.playState === 'running') ? 0 : calm + 1;
+  });
+  await rest();
   const seen = () => page.evaluate(() => {
     const hidden = new Set();
     let [suit, rank] = [1e9, 1e9];
@@ -121,7 +127,8 @@ for (const [width, height] of ['real', 'seen'].includes(process.env.ONLY) ? [] :
   look(where, await seen());
   const p = await page.evaluate(() => { const r = document.querySelectorAll('.hand .card .index b')[12].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await page.mouse.click(...p);
-  await page.waitForTimeout(400);
+  await page.waitForSelector('.hand .card.chosen');
+  await rest();
   look(`${where} chosen`, await seen());
   await page.context().close();
 }
@@ -147,6 +154,39 @@ for (const people of process.env.ONLY && process.env.ONLY !== 'seen' ? [] : [4, 
     }
     await g.page.context().close();
   }
+}
+
+// ---- who gives what: while the card is in the air and when it lies ----
+for (const people of process.env.ONLY && process.env.ONLY !== 'gifts' ? [] : [4, 6]) for (const many of people === 4 ? [1, 2] : [1, 3]) for (const [width, height] of [[568, 320], [390, 844], [951, 669]]) for (const n of [0, 1]) {
+  const t = tribute(people, many, n), rules = { ...E.RULES, people };
+  const g = await guest(b, url, { flat: false }, { viewport: { width, height }, deviceScaleFactor: 1 });
+  await g.show({ look: t.before, people, rules });
+  await g.page.evaluate(measure, { depth: 1, seen: 1 });
+  for (const [k, look] of t.after.entries()) {
+    await g.tell({ look: { ...look, round: 900 }, people, rules });
+    await g.page.waitForFunction((n) => { const { rites, shown } = solid.stage; return shown?.look?.round === 900 && rites.given === n; }, look.tribute.length);
+    // the words about the level go on by the clock of the page, which the test does not hold
+    await g.page.waitForFunction(() => !document.querySelector('.opening'));
+    const told = await g.page.evaluate(`(() => {
+      const faces = ${faces}, { rites, deck } = solid.stage, id = (c) => [...deck.cards].indexOf(c), out = rites.gifts.map(({ card, to, done }) => ({ card, to, done, air: 0, lies: null }));
+      for (let i = 0; i < 1200 && (rites.busy || out.some((o) => o.card.flight)); i++) {
+        solid.step();
+        if (i % 3) continue;
+        const all = faces();
+        for (const o of out) { const f = all.find((f) => f.id === id(o.card)); if (f && o.card.now.at.y > 1 && f.suit <= 0.08 && f.rank <= 0.2 && (f.size ?? 99) >= 6.8) o.air += 1 / 20; }
+      }
+      for (let i = 0; i < 40; i++) solid.step();
+      const all = faces();
+      return out.map(({ card, to, done, air }) => { const f = all.find((f) => f.id === id(card)); return { cell: card.cell, to, done, air, lies: to ? !!f && f.suit <= 0.08 && f.rank <= 0.3 : true }; });
+    })()`);
+    for (const o of told) {
+      const where = `a gift of ${many}, ${people} people ${width}x${height}, step ${k}, cell ${o.cell} to ${o.to}`;
+      if (process.env.TABLE) console.log(`${where}: seen for ${o.air.toFixed(2)} s in the air${o.lies ? '' : ', hidden where it lies'}`);
+      if (!o.done && o.air < 0.7) errors.push(`${where}: rank and suit are seen for ${o.air.toFixed(2)} s only`);
+      if (!o.lies) errors.push(`${where}: hidden where it lies`);
+    }
+  }
+  await g.page.context().close();
 }
 await b.close();
 worst.sort((a, b) => a[0] - b[0]);

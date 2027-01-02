@@ -3,8 +3,8 @@
 // step under the test, which measures the real triangles against each other: how deep, for how many pictures, and how much
 // of the line in which two things meet the camera sees. What is hidden is no fault, nor is what rests on the table.
 //   node tests/browser/solid.mjs [address]   only=round,places   SHOTS=folder: pictures of the worst   TABLE=1: all of it
-// Hops, looks and dances are left to chance, but to the same chance in every run: SEED=8 tries another one.
-//   only=seeds SEEDS=40   many of them, with other outfits each time, for what stands on the table alone
+// Hops, looks and dances are left to chance, but to the same chance in every run: SEED=3 tries another one.
+//   only=chances SEEDS=40   many of them, with other outfits each time, for what stands on the table alone
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { E, engine } from './fingers.mjs';
@@ -18,7 +18,7 @@ const url = args.find((a) => a.startsWith('http')) ?? 'http://localhost:5199/';
 const only = args.find((a) => a.startsWith('only='))?.slice(5).split(',');
 const shots = process.env.SHOTS;
 /** What is left to chance in the page, and which of them failed. */
-const chance = Number(process.env.SEED ?? 7);
+const chance = Number(process.env.SEED ?? 0);
 if (shots) mkdirSync(shots, { recursive: true });
 /** In cm and px: less than this is the play of a hinge, not a cut. So many pictures, of 60 a second, are not noticed either. */
 const LEAST = { depth: 0.1, seen: 4, long: 3 };
@@ -64,6 +64,9 @@ async function guest({ people, looks = [], place = 'yard', size: [width, height]
   let turn = 1;
   const tell = (look, more = {}, other) => line.send(JSON.stringify(other ?? { at: 'scene', scene: { seats, settings, me: 0, host: false, left: null, turn: ++turn, ready: [], story: { rounds: [], bomb: null }, look, ...more } }));
   const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 2, prefs: { name: '我', place, voice: 0, sound: 0, music: 0, air: false, ...prefs } });
+  // chance begins anew with every step of the test: what the page does by its own clock in between changes nothing
+  await page.evaluate(() => { let n = 7; window.chance = (from) => (n = Math.imul(from + 1, 2654435761) >>> 0); Math.random = () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32); });
+  let step = chance * 1e5;
   let hello;
   const met = new Promise((r) => (hello = r));
   await page.routeWebSocket(/\/ws$/, (ws) => { line = ws; ws.onMessage((m) => JSON.parse(m).do === 'hello' && hello()); });
@@ -72,10 +75,15 @@ async function guest({ people, looks = [], place = 'yard', size: [width, height]
   tell(null);
   await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.view === 'room');
   await page.evaluate(measure, { ...LEAST, shots: !!shots });
-  await page.evaluate((n) => solid.seed(n), chance);
+  // the cards of the front page go by this clock as well: nobody is dealt cards while they still fade
+  await page.evaluate(() => { for (let i = 0; i < 60; i++) solid.step(); });
+  await page.evaluate((from) => (chance(from), solid.begin()), step);
   const t = {
     page, seats, tell,
-    go: (seconds, every = 1) => page.evaluate(([s, every]) => solid.go(s, every), [seconds, every]),
+    chance: () => ++step,
+    /** The same as a run with that seed. */
+    from: (seed) => (step = seed * 1e5),
+    go: (seconds, every = 1) => page.evaluate(([s, every, from]) => (chance(from), solid.go(s, every)), [seconds, every, ++step]),
     async show(look, seconds, every) {
       tell(look);
       await page.waitForFunction(([n, phase, current, round]) => { const l = document.querySelector('canvas.world').stage.shown?.look; return l && l.log.length === n && l.phase === phase && l.current === current && l.round === round; }, [look.log.length, look.phase, look.current, look.round], { polling: 5 });
@@ -111,7 +119,8 @@ async function wardrobe(t, n, name, feelings = true, from = 0) {
       for (const l of looks) await s.workshop.fetch(l);
       await new Promise((r) => setTimeout(r, 30));
     }, [k, LAST]);
-    await t.page.evaluate((feelings) => {
+    await t.page.evaluate(([feelings, from]) => {
+      chance(from);
       const { eggs } = solid.stage;
       for (const mood of ['calm', 'think', 'glad', 'sad', 'away']) {
         for (const e of eggs) e.mood = mood;
@@ -127,7 +136,7 @@ async function wardrobe(t, n, name, feelings = true, from = 0) {
       solid.go(2.5, 8);
       for (const e of eggs) e.doze = false, e.hop(1.3);
       solid.go(0.8, 2);
-    }, feelings);
+    }, [feelings, t.chance()]);
   }
   if (name) await t.found(name);
 }
@@ -195,10 +204,11 @@ function flat() {
   return { found, all: [...labels.map((l) => l.name), ...things.map((x) => x[0]).filter((x, i, l) => l.indexOf(x) === i)] };
 }
 
+const places = process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk', 'summit'];
 const jobs = {
   /** Every place with four and with six: at the table, in the room before, and after a round. */
   async places() {
-    for (const place of (process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk'])) for (const people of [4, 6]) {
+    for (const place of places) for (const people of [4, 6]) {
       const t = await guest({ people, place });
       await wardrobe(t, 4, `${place} ${people} room`, false);
       const all = match({ people, from: 21 + people });
@@ -215,7 +225,7 @@ const jobs = {
   },
   /** How far eggs lean in any mood, in every hat and at every seat, without waiting for chance: none reaches what stands there. */
   async reach() {
-    for (const place of process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk']) for (const people of [4, 6]) {
+    for (const place of places) for (const people of [4, 6]) {
       const t = await guest({ people, place, rules: { rounds: 4 } });
       const last = match({ people, from: 33, skip: 3, rules: { rounds: 4 } }), all = match({ people, from: 21 + people });
       await t.page.evaluate(() => solid.few(true));
@@ -234,7 +244,7 @@ const jobs = {
             for (const [lean, roll] of poses) for (const yaw of [-0.77, 0, 0.77]) {
               for (const e of s.eggs) e.body.rotation.set(Math.min(e.most, lean), e.home + yaw, roll, 'YXZ');
               for (const f of solid.cuts()) {
-                if (/^egg/.test(f.a.of) && /^egg/.test(f.b.of)) continue; // chance has to bring these together: see `seeds`
+                if (/^egg/.test(f.a.of) && /^egg/.test(f.b.of)) continue; // chance has to bring these together: see `chances`
                 const name = `${f.a.of}.${f.a.part} - ${f.b.of}`, was = found.get(name);
                 if (!was || f.depth > was.depth) found.set(name, { depth: f.depth, px: f.px, how: `h${h} lean ${lean} roll ${roll} yaw ${yaw}` });
               }
@@ -249,7 +259,7 @@ const jobs = {
     }
   },
   /** Everybody in all that they do, one chance after the other: in the room, at the table, after a round and at the end of a match. */
-  async seeds() {
+  async chances() {
     const many = Number(process.env.SEEDS ?? 6);
     for (const place of process.env.PLACES?.split(',') ?? ['yard', 'feast']) for (const people of [4, 6]) {
       const t = await guest({ people, place, rules: { rounds: 4 } });
@@ -260,22 +270,24 @@ const jobs = {
       await t.page.evaluate(() => solid.few(true));
       for (let k = 0; k < many; k++) {
         const at = chance + k, name = `${place} ${people} seed ${at}`;
-        await t.page.evaluate(async ([at, LAST, own]) => {
-          solid.seed(at);
+        t.from(at);
+        await t.page.evaluate(async ([at, from, LAST, own]) => {
+          chance(from), solid.begin();
           const s = solid.stage, n = (most, none) => Math.floor(Math.random() * (most + (none ? 1 : 0))) + (none ? 0 : 1);
           // every third time in what they wear when nobody has chosen anything
           const looks = s.eggs.map((_, i) => (at % 3 ? `s${n(LAST.s, true)}h${n(LAST.h)}b${n(LAST.b)}` : own[(i + 3) % 8]));
           s.eggs.forEach((e, i) => e.wear(looks[i]));
           for (const l of looks) await s.workshop.fetch(l);
           await new Promise((r) => setTimeout(r, 30));
-        }, [at, LAST, SETS]);
-        const moods = (feelings) => t.page.evaluate((feelings) => {
+        }, [at, t.chance(), LAST, SETS]);
+        const moods = (feelings) => t.page.evaluate(([feelings, from]) => {
+          chance(from);
           const { eggs } = solid.stage, some = (a) => a[Math.floor(Math.random() * a.length)];
           for (let i = 0; i < 6; i++) {
             for (const e of eggs) e.mood = some(['calm', 'think', 'glad', 'glad', 'sad', 'away']), feelings && Math.random() < 0.5 && e.feel(some(['bow', 'nod', 'startled', 'sour', 'glad', 'fidget']), 1), Math.random() < 0.3 && e.hop(1.3);
             solid.go(1.2);
           }
-        }, feelings);
+        }, [feelings, t.chance()]);
         const over = all.findIndex((l) => l.phase === E.Phase.RoundOver);
         for (const [what, ls] of [['room', [null]], ['table', all.slice(0, 2)], ['over', [all[over]]], ['gone', [all[0], ...gone]], ['final', last.slice(-3)]]) {
           for (const l of ls) l ? await t.show(l, l.phase === E.Phase.MatchOver ? 9 : 2, l.phase >= E.Phase.RoundOver ? 1 : 4) : (t.tell(null), await t.page.waitForFunction(() => solid.stage.view === 'room'), await t.go(0.5));
@@ -283,6 +295,39 @@ const jobs = {
           await wardrobe(t, 2, '', what === 'table', at * 2);
           report(`${name} ${what}`, await t.page.evaluate(() => solid.found()), at);
         }
+      }
+      await t.close();
+    }
+  },
+  /** What lies loose is strewn anew again and again, and jumps: it is in nothing, whether one sees that or not. */
+  async seeds() {
+    for (const place of places) for (const people of [4, 6]) {
+      const t = await guest({ people, place });
+      const all = match({ people, from: 21 + people });
+      for (const [view, look] of [['room'], ['table', all[0]], ['over', all.find((l) => l.phase === E.Phase.RoundOver)]]) {
+        if (look) await t.show(look, 5, 1e9);
+        const r = await t.page.evaluate(async ([LAST, from]) => {
+          chance(from);
+          const { stage: s } = solid, { world: w } = s, bad = new Map();
+          let n = 0;
+          const look = (when) => { n++; for (const f of solid.seeds()) { const k = `${f.name} ${when}`; if (f.depth > (bad.get(k)?.depth ?? 0)) bad.set(k, f); } };
+          // the widest stands there are, and all others in turn
+          for (let k = 0; k < 15; k++) {
+            const looks = s.eggs.map((_, i) => `s${i}h${((k + i * 3) % LAST.h) + 1}b${i % 2 ? ((k + i) % LAST.b) + 1 : 14}g0f0n0e0`);
+            s.eggs.forEach((e, i) => e.wear(looks[i]));
+            for (const l of looks) await s.workshop.fetch(l);
+            for (const x of w.seeds) x.at.y = -9;
+            w.keep(w.taken);
+            solid.step(), look('lies');
+            for (let j = 0; j < 3; j++) { w.jolt(1.4); for (let i = 0; i < 24; i++) solid.step(), i % 3 || look('jumps'); }
+            for (let i = 0; i < 90; i++) solid.step();
+            look('has come down');
+          }
+          return { n, many: w.seeds.length, still: w.seeds.every((x) => !x.speed.lengthSq()), bad: [...bad] };
+        }, [LAST, t.chance()]);
+        console.log(`seeds ${place} ${people} ${view}: ${r.many} in ${r.n} pictures, in something: ${r.bad.length}`);
+        if (!r.many || !r.still) errors.push(`seeds ${place} ${people} ${view}: ${r.many ? 'they never lie still' : 'there are none'}`);
+        for (const [k, f] of r.bad) errors.push(`seeds ${place} ${people} ${view}: ${k}, ${(f.depth * 10).toFixed(1)} mm deep at ${f.at}`);
       }
       await t.close();
     }

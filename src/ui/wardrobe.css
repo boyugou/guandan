@@ -8,6 +8,7 @@
 .wardrobe .sheet > footer { flex: none; display: flex; gap: calc(8px * var(--u)); padding: calc(8px * var(--u)) calc(14px * var(--u)) calc(10px * var(--u)); border-top: 1px solid var(--rule); }
 .wardrobe footer .button { flex: 1; min-height: calc(38px * var(--u)); border-radius: calc(9px * var(--u)); background: #fff1d814; color: var(--ink); box-shadow: 0 0 0 1px #fff1d824; } .wardrobe footer .button.main { background: var(--red); color: #fff6e4; }
 
+.wardrobe .body h3 { display: flex; align-items: center; gap: calc(8px * var(--u)); margin: calc(14px * var(--u)) 0 calc(8px * var(--u)); font: 400 1.2em/1 var(--display); color: #ffd76e; } .wardrobe .body h3::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
 .rack { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(8px * var(--u)); }
 .rack button { position: relative; min-width: 0; padding: calc(4px * var(--u)) calc(2px * var(--u)) calc(6px * var(--u)); display: grid; justify-items: center; border-radius: calc(10px * var(--u)); background: radial-gradient(circle at 50% 38%, #fff1d824, #fff1d80a 72%); box-shadow: 0 0 0 1px #fff1d81a; transition: box-shadow .2s, background .2s; }
 .rack .doll { position: relative; width: min(88%, calc(92px * var(--u))); aspect-ratio: 1; filter: drop-shadow(0 3px 4px #0a030080); transition: transform .3s var(--spring); } .doll img { position: absolute; inset: 0; width: 100%; height: 100%; } .rack span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92em; color: var(--soft); }

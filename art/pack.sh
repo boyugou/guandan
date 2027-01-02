@@ -11,5 +11,8 @@ if [ $# -gt 1 ]; then
   # a picture of 4096 points needs more than the usual 12 bits to say where on it one is
   for name; do pack "$from/$name.glb" "$here/world/$name.glb" --quantize-position 16 --quantize-texcoord 16; done
 else
-  for f in "$1"/*.glb; do pack "$f" "$here/parts/$(basename "$f")" --quantize-color 16; done
+  for f in "$1"/*.glb; do
+    pack "$f" "$here/parts/$(basename "$f")" --quantize-color 16
+    node "$(dirname "$0")/far.mjs" "$here/parts/$(basename "$f")"
+  done
 fi
