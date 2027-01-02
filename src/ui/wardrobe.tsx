@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { play, say } from '../audio';
 import { each, t } from '../lang';
-import { change, COMPOSE, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOICE, type Dressed, type Slot } from '../looks';
+import { change, COLLECTIONS, COMPOSE, LAST, lookOf, outfit, put as putOn, SETS, setOf, surprise, tidy, VOICE, type Dressed, type Slot } from '../looks';
 import { NAMES } from '../table/table';
 import { Avatar, Button, Icon, IconButton, Portrait } from './kit';
 import { live } from './live';
@@ -15,14 +15,16 @@ import './wardrobe.css';
 export const KINDS = () => [t('茶叶蛋'), t('咸鸭蛋'), t('鹌鹑蛋'), t('红蛋'), t('白煮蛋'), t('土鸡蛋'), t('松花蛋'), t('青花蛋')];
 /** What there is for each place, by its number; the first is nothing at all. */
 const WORDS: Record<Slot, string[]> = each(() => ({
-  s: [...KINDS(), t('卤蛋'), t('冰裂纹'), t('景泰蓝'), t('紫砂'), t('脸谱'), t('翡翠')],
-  h: [t('不戴'), t('瓜皮帽'), t('斗笠'), t('小苗'), t('发髻'), t('报纸帽'), t('绒线帽'), t('泥壳'), t('瓷盖'), t('虎头帽'), t('厨师帽'), t('荷叶'), t('西瓜皮'), t('棉帽'), t('小蒸笼'), t('花环'), t('小鸡')],
-  b: [t('不垫'), t('乌木座'), t('草绳圈'), t('鸟窝'), t('漆座'), t('瓷杯'), t('木座'), t('泥座'), t('红木座'), t('蒸笼'), t('月饼'), t('元宝'), t('莲花'), t('竹筒'), t('锦垫'), t('米饭'), t('铜钱')],
+  s: [...KINDS(), t('卤蛋'), t('冰裂纹'), t('景泰蓝'), t('紫砂'), t('脸谱'), t('翡翠'), t('金鳞'), t('锦鲤'), t('山楂'), t('蓝釉描金'), t('剪纸')],
+  h: [t('不戴'), t('瓜皮帽'), t('斗笠'), t('小苗'), t('发髻'), t('报纸帽'), t('绒线帽'), t('泥壳'), t('瓷盖'), t('虎头帽'), t('厨师帽'), t('荷叶'), t('西瓜皮'), t('棉帽'), t('小蒸笼'), t('花环'), t('小鸡'), t('狮头'), t('鱼灯'), t('糖葫芦'), t('金橘树')],
+  b: [t('不垫'), t('乌木座'), t('草绳圈'), t('鸟窝'), t('漆座'), t('瓷杯'), t('树桩'), t('泥座'), t('红木座'), t('蒸笼'), t('月饼'), t('元宝'), t('莲花'), t('竹筒'), t('锦垫'), t('米饭'), t('铜钱'), t('大鼓'), t('浪花'), t('草把'), t('糖果盒')],
   g: [t('不戴'), t('金丝镜'), t('玳瑁镜')],
   f: ['', t('白眉'), t('草眉'), t('剑眉'), t('白胡子'), t('腮红')],
-  n: ['', t('黄围巾'), t('长命锁'), t('铃铛'), t('珠串'), t('领结'), t('红围巾')],
-  e: ['', t('铅笔'), t('牡丹'), t('毛笔'), t('小葱')],
+  n: ['', t('黄围巾'), t('长命锁'), t('铃铛'), t('珠串'), t('领结'), t('红围巾'), t('毛领'), t('中国结')],
+  e: ['', t('铅笔'), t('牡丹'), t('毛笔'), t('小葱'), t('糖葫芦'), t('红灯笼')],
 }));
+/** The collections by their names, and their outfits. */
+const LATER = each(() => ({ newyear: { title: t('新年'), looks: [t('舞狮'), t('鱼灯'), t('糖葫芦'), t('金橘'), t('年画娃娃')] } }));
 const TABS = ['sets', 's', 'h', 'b', 'small', 'voice'] as const;
 type Tab = (typeof TABS)[number];
 const TITLES: Record<Tab, string> = each(() => ({ sets: t('整套'), s: t('蛋壳'), h: t('头上'), b: t('座子'), small: t('小物'), voice: t('嗓音') }));
@@ -113,7 +115,19 @@ export function Wardrobe() {
     const who = change(me, slot, n);
     return { key: slot + n, word: WORDS[slot][n], on: o[slot] === n, who, pick: () => put(who) };
   };
-  const all = (slot: Slot, first = 0) => Array.from({ length: LAST[slot] + 1 - first }, (_, i) => choice(slot, i + first));
+  const all = (slot: Slot, first: number, last: number) => Array.from({ length: last + 1 - first }, (_, i) => choice(slot, i + first));
+  /** What was there from the beginning, and then what came with each collection. */
+  const shelves = (slots: Slot[], first: number) => {
+    const early = (slot: Slot) => Math.min(LAST[slot] + 1, ...COLLECTIONS.flatMap((c) => c.parts[slot]?.[0] ?? [])) - 1;
+    return [
+      { id: 'first', title: '', all: slots.flatMap((slot) => all(slot, first, early(slot))) },
+      ...COLLECTIONS.map(({ id, parts }) => ({ id, title: LATER[id].title, all: slots.flatMap((slot) => (parts[slot] ? all(slot, ...parts[slot]) : [])) })),
+    ].filter((x) => x.all.length);
+  };
+  const sets = [
+    { id: 'first', title: '', all: SETS.map((_, face): Choice => ({ key: `set${face}`, word: KINDS()[face], on: setOf(me) === face, who: { face }, pick: () => put({ face }) })) },
+    ...(COMPOSE ? COLLECTIONS : []).map(({ id, looks }) => ({ id, title: LATER[id].title, all: looks.map((l, i): Choice => ({ key: id + i, word: LATER[id].looks[i], on: l === look, who: putOn(me, l), pick: () => put(putOn(me, l)) })) })),
+  ];
   return (
     <main class={`wardrobe ${stage === false ? 'plain' : ''}`}>
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
@@ -126,21 +140,24 @@ export function Wardrobe() {
           <IconButton name="close" label={t('关闭')} onClick={done} />
         </header>
         <div class="body" role={COMPOSE ? 'tabpanel' : undefined} aria-label={TITLES[tab]} ref={body}>
-          {tab === 'sets' && <Rack label={TITLES.sets} all={SETS.map((_, face) => ({ key: `set${face}`, word: KINDS()[face], on: setOf(me) === face, who: { face }, pick: () => put({ face }) }))} />}
-          {(tab === 's' || tab === 'h' || tab === 'b') && <Rack key={tab} label={TITLES[tab]} all={all(tab)} />}
-          {tab === 'small' && (
-            // everything in one row after another; what one wears is taken off by another tap
-            <div class="rack near" role="group" aria-label={TITLES.small}>
-              {SMALL.flatMap((slot) => all(slot, 1)).map((c) => {
-                const off = change(me, c.key[0] as Slot, 0);
-                return (
-                  <button type="button" key={c.key} data-part={c.key} aria-pressed={c.on} class={c.on ? 'on' : ''} onClick={() => (c.on ? put(off) : c.pick())}>
-                    <span class="doll" aria-hidden="true"><Portrait who={c.who!} /></span><span>{c.word}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {(tab === 'sets' ? sets : tab === 's' || tab === 'h' || tab === 'b' ? shelves([tab], 0) : tab === 'small' ? shelves(SMALL, 1) : []).map((shelf) => (
+            <section key={tab + shelf.id}>
+              {shelf.title && <h3>{shelf.title}</h3>}
+              {tab !== 'small' ? <Rack label={shelf.title || TITLES[tab]} all={shelf.all} /> : (
+                // everything in one row after another; what one wears is taken off by another tap
+                <div class="rack near" role="group" aria-label={shelf.title || TITLES.small}>
+                  {shelf.all.map((c) => {
+                    const off = change(me, c.key[0] as Slot, 0);
+                    return (
+                      <button type="button" key={c.key} data-part={c.key} aria-pressed={c.on} class={c.on ? 'on' : ''} onClick={() => (c.on ? put(off) : c.pick())}>
+                        <span class="doll" aria-hidden="true"><Portrait who={c.who!} /></span><span>{c.word}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ))}
           {tab === 'voice' && (
             <div class="voices" role="radiogroup" aria-label={TITLES.voice} onKeyDown={steer}>
               {NAMES.map((name, face) => (

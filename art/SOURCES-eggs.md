@@ -1,9 +1,10 @@
 # Eggs, card back and icon: where things come from
 
-Everything in `eggs.py`, `characters.py`, `wardrobe.py`, `icon.py` and `back.mjs` is computed there: shells, brushwork,
+Everything in `eggs.py`, `characters.py`, `wardrobe.py`, `newyear.py`, `icon.py` and `back.mjs` is computed there: shells, brushwork,
 crystals, cracks, cloth, wool, fur, straw, bamboo, petals, enamel, paper, the card back and the ace. Nothing in `src/assets/parts`,
 `src/assets/looks` and `src/assets/eggs` comes from anybody else. The signs on the opera face, the coins and the lock are drawn here
-and follow no particular role, coin or maker.
+and follow no particular role, coin or maker. The lion, the fish lantern, the paper cuts and the gold on blue glaze are drawings of our own
+after what is common at the new year; no picture or model of anybody was copied.
 
 From Poly Haven, all CC0 (https://polyhaven.com/license), 2K, used only to light and to render; none of them is in the repository:
 

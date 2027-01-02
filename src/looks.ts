@@ -13,11 +13,18 @@ export type Slot = (typeof SLOTS)[number];
 export type Outfit = Record<Slot, number>;
 
 /** The highest number of each. 0 is nothing, but a shell there always is. */
-export const LAST: Outfit = { s: 13, h: 16, b: 16, g: 2, f: 5, n: 6, e: 4 };
+export const LAST: Outfit = { s: 18, h: 20, b: 20, g: 2, f: 5, n: 8, e: 6 };
 /** The eight players, by their faces. */
 export const SETS = ['s0h1b1g1f1', 's1h2b2', 's2h3b3n1', 's3h4b4', 's4h5b5e1', 's5h6b6', 's6h7b7f2', 's7h8b8'];
+/**
+ * What came together later: whole outfits made of its parts and of older ones, and the numbers that are new in it. Each is
+ * shown under a heading of its own, and everything in it can be worn with everything else.
+ */
+export const COLLECTIONS: { id: 'newyear'; looks: string[]; parts: Partial<Record<Slot, [first: number, last: number]>> }[] = [
+  { id: 'newyear', looks: ['s14h17b17n7', 's15h18b18', 's16h19b19e5', 's17h20b20', 's18h9b20f5n2'], parts: { s: [14, 18], h: [17, 20], b: [17, 20], n: [7, 8], e: [5, 6] } },
+];
 /** Whose voice goes with a shell, as long as nobody chooses another. */
-export const VOICE = [0, 1, 2, 3, 4, 5, 6, 7, 5, 1, 7, 6, 0, 3];
+export const VOICE = [0, 1, 2, 3, 4, 5, 6, 7, 5, 1, 7, 6, 0, 3, 5, 1, 2, 7, 3];
 
 /** A look that came from outside, or undefined. It may have parts that are not known here. */
 export const cleanLook = (x: unknown) => (typeof x === 'string' && x.length <= 48 && /^s\d{1,3}(?:[a-rt-z]\d{1,3}){0,11}$/.test(x) && new Set(x.match(/[a-z]/g)).size === x.match(/[a-z]/g)!.length ? x : undefined);
@@ -43,6 +50,11 @@ export function change(who: Dressed, slot: Slot, to: number): Dressed {
   const o = outfit(who);
   const face = slot === 's' && who.face === VOICE[o.s] ? VOICE[to] : who.face;
   return tidy({ face, look: spell({ ...o, [slot]: to }) });
+}
+/** A whole outfit. The voice follows its shell, as above. */
+export function put(who: Dressed, look: string): Dressed {
+  const face = who.face === VOICE[outfit(who).s] ? VOICE[outfit({ face: 0, look }).s] : who.face;
+  return tidy({ face, look });
 }
 /** One of the eight needs no words. */
 export const tidy = ({ face, look }: Dressed): Dressed => (look === undefined || look === SETS[face] ? { face } : { face, look });

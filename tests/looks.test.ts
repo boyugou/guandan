@@ -1,7 +1,7 @@
 // What an egg wears: the text that says it, what may come over the line, and the files of every part.
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { change, COMPOSE, cleanLook, company, LAST, lookOf, outfit, partsOf, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
+import { change, COLLECTIONS, COMPOSE, cleanLook, company, LAST, lookOf, outfit, partsOf, put, SETS, setOf, SLOTS, spell, surprise, tidy, VOICE, type Slot } from '../src/looks';
 import { RULES } from '../src/engine/engine';
 import type { Settings } from '../src/table/protocol';
 import { parseAsk, parseTell } from '../src/table/parse';
@@ -19,7 +19,7 @@ test('a look is written and read again', () => {
     expect(setOf({ face })).toBe(face);
     expect(cleanLook(look)).toBe(look);
   }
-  const o = outfit({ face: 0, look: 's13h16b16g2f5n6e4' });
+  const o = outfit({ face: 0, look: 's18h20b20g2f5n8e6' });
   expect(SLOTS.map((k) => o[k])).toEqual(SLOTS.map((k) => LAST[k]));
   expect(VOICE.length).toBe(LAST.s + 1);
 });
@@ -33,6 +33,24 @@ test('one thing is changed and the rest stays; the voice follows the shell until
   expect(change(a, 'g', 0).look).toBe('s0h9b1f1');
   // one of the eight with the voice of another is not that other
   expect(tidy({ face: 3, look: SETS[1] })).toEqual({ face: 3, look: SETS[1] });
+});
+
+test('an outfit of a collection is worn whole, and the numbers of all collections follow one another', () => {
+  const next: Partial<Record<Slot, number>> = {};
+  for (const { looks, parts } of COLLECTIONS) {
+    for (const look of looks) {
+      expect(cleanLook(look)).toBe(look);
+      expect(spell(outfit({ face: 0, look }))).toBe(look);
+      expect(put({ face: 2 }, look)).toEqual({ face: VOICE[outfit({ face: 0, look }).s], look });
+      // who has chosen a voice keeps it
+      expect(put({ face: 2, look: SETS[1] }, look)).toEqual({ face: 2, look });
+    }
+    for (const [slot, [first, last]] of Object.entries(parts) as [Slot, [number, number]][]) {
+      if (next[slot]) expect(first).toBe(next[slot]);
+      next[slot] = last + 1;
+    }
+  }
+  for (const slot of SLOTS) if (next[slot]) expect(next[slot]).toBe(LAST[slot] + 1);
 });
 
 test('what nobody here knows is left off, and the egg still has a shell', () => {
@@ -129,7 +147,7 @@ test('four different eggs on the front page, whatever one wears', () => {
 test('every part is there, with its cloth and its picture', () => {
   const there = (f: string) => expect(existsSync(new URL(f, assets)), f).toBe(true);
   // these have a colour and no picture, see MATERIALS in art/characters.py and art/wardrobe.py
-  const plain = new Set(['bead', 'paint', 'matte', 'leaf', 'glaze', 'brass', 'glass', 'hair', 'petal', 'flesh', 'gilt', 'silver', 'drop', 'coin', 'horn']);
+  const plain = new Set(['bead', 'paint', 'matte', 'leaf', 'glaze', 'brass', 'glass', 'hair', 'petal', 'flesh', 'gilt', 'silver', 'drop', 'coin', 'horn', 'candy', 'amber', 'glowred']);
   for (const slot of SLOTS) for (let n = 1; n <= LAST[slot as Slot]; n++) {
     if (slot === 's') continue;
     const [id] = partsOf({ s: 0, h: 0, b: 0, g: 0, f: 0, n: 0, e: 0, [slot]: n });

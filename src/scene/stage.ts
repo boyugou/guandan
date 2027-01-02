@@ -397,6 +397,12 @@ export class Stage {
     const aspect = this.size.w / this.size.h;
     // on an upright page the panel is below
     if (this.view === 'self' && aspect < 1) Object.assign(s, { at: [0, 9, 66], to: [0, -5.3, 14], shift: 0 });
+    if (this.view === 'self') {
+      // a tree on the head has to be seen too
+      const more = Math.max(0, this.eggs[0].tall * SIZE - 11.2);
+      s.at = [s.at[0], s.at[1] + more * 0.5, s.at[2] + more * 2.6];
+      s.to = [s.to[0], s.to[1] + more * (aspect < 1 ? 0.25 : 0.5), s.to[2]];
+    }
     return { ...s, fov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), s.side / aspect))) };
   }
   private get beside() {
