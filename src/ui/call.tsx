@@ -25,11 +25,18 @@ effect(() => {
   document.title = (what === 'play' ? `${t('该你了')} · ` : what === 'ready' ? `${t('都在等你')} · ` : '') + t('掼蛋');
 });
 
-// the others learn that one is away: at once, and again over a new line
+/** Whether the table has one down as away: not once a card came from here, also one that the page played by itself, nor on a new line. */
+const noted = computed(() => {
+  const s = scene.value;
+  const own = s?.seats.find((_, i) => i === s.me);
+  return own?.kind === 'person' ? own.away : undefined;
+});
+// The others learn that one is away: at once, and again for as long as the table has it otherwise. One of an older version
+// has nothing down.
 effect(() => {
-  const s = session.value;
-  const on = hidden.value;
-  if (s?.link.state.value === 'open' && canKnock(s.link.scene.peek())) s.link.ask({ do: 'away', on });
+  const on = hidden.value, was = noted.value;
+  const link = session.value?.link;
+  if (link?.state.value === 'open' && was !== undefined && was !== on) link.ask({ do: 'away', on });
 });
 
 // ---- the second call ----
