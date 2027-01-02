@@ -157,12 +157,12 @@ const clash = await solo.evaluate(() => {
 must(`at the seats: ${clash.join('; ')}`, !clash.length);
 await press('', '.seat .skill');
 await solo.waitForSelector('.skills');
-must('three levels', (await solo.locator('.skills button').allTextContents()).map((x) => x.slice(0, 2)).join() === '简单,普通,困难');
-await press('困难', '.skills button');
+must('three levels', (await solo.locator('.skills button').allTextContents()).map((x) => x.slice(0, 2)).join() === '入门,普通,高手');
+await press('高手', '.skills button');
 await shoot('levels');
-await press('所有机器人都设为困难', '.alike');
+await press('所有机器人都设为高手', '.alike');
 await press('关闭');
-must('all robots have it', (await solo.locator('.seat .skill').allTextContents()).every((x) => x.startsWith('困难')));
+must('all robots have it', (await solo.locator('.seat .skill').allTextContents()).every((x) => x.startsWith('高手')));
 await press('开始', '.begin');
 let shown = 0;
 const alone = await play(solo, { minutes: 8, until: async (did) => {

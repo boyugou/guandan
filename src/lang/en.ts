@@ -190,7 +190,7 @@ export const en: Words = {
   '练牌': 'Practice', '复盘': 'Review', '逐手查看打过的牌，可以从任意一手重新打。': 'Go through a round play by play, and replay it from any point.',
   '暂无记录。单独和机器人打完一副后，会保存在这里。': 'Nothing yet. Rounds you finish alone with robots are kept here.',
   '残局': 'Endgames', '四家手牌全部公开，只有一种出法能达成目标。其他三家不会出错。': 'All hands are open, and only one play reaches the goal. The other three make no mistakes.',
-  '常漏看能出的牌，不留意别人剩几张': 'Often misses what it could play, and does not watch how many cards others have left', '会组合牌型，配合队友，记得出过的牌': 'Combines cards, works with its partners and remembers what was played', '最强。算牌更准，配合更好': 'The strongest. Better at counting cards and at playing with its partners',
+  '最容易。常漏看能出的牌，不留意别人剩几张': 'The easiest. Often misses what it could play, and does not watch how many cards others have left', '会组合牌型，配合队友，记得出过的牌': 'Combines cards, works with its partners and remembers what was played', '最强。算牌更准，配合更好': 'The strongest. Better at counting cards and at playing with its partners',
   '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
   '他们升 {n} 级': 'they go up {n}', '你{mine}，队友{partner}': 'You: {mine}, partner: {partner}', '{mine}，队友{partner}': '{mine}, partner: {partner}',
   '{n} 手与 AI 建议不同': { one: '{n} play differs from the AI’s advice', other: '{n} plays differ from the AI’s advice' }, '与 AI 建议基本一致': 'close to the AI’s advice',

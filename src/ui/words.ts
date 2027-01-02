@@ -13,18 +13,18 @@ const ABOUT: Record<Level, string> = each(() => ({
   6: t('记得所有出过的牌'),
   7: t('最强。记得所有出过的牌，还会推算后面的出法'),
 }));
-/** With six at the table three are told apart, each called by one of the numbers for which it stands. */
-const SIX: Partial<Record<Level, { name: string; about: string }>> = each(() => ({
-  1: { name: t('简单'), about: t('常漏看能出的牌，不留意别人剩几张') },
-  3: { name: t('普通'), about: t('会组合牌型，配合队友，记得出过的牌') },
-  6: { name: t('困难'), about: t('最强。算牌更准，配合更好') },
+/** With six at the table there are three, and they play in another way than those of four by the same names. */
+const SIX: Partial<Record<Level, string>> = each(() => ({
+  1: t('最容易。常漏看能出的牌，不留意别人剩几张'),
+  3: t('会组合牌型，配合队友，记得出过的牌'),
+  6: t('最强。算牌更准，配合更好'),
 }));
 /** The levels among which one chooses, for so many people. */
 export const levelsFor = (n: number): Level[] => (n > 4 ? [1, 3, 6] : [1, 2, 3, 4, 5, 6, 7]);
 /** What a level comes to there. */
 export const levelOf = (level: Level, n: number): Level => (n > 4 ? (level < 3 ? 1 : level < 6 ? 3 : 6) : level);
-export const levelName = (level: Level, n: number) => SIX[n > 4 ? levelOf(level, n) : 7]?.name ?? LEVELS[level];
-export const aboutLevel = (level: Level, n: number) => SIX[n > 4 ? levelOf(level, n) : 7]?.about ?? ABOUT[level];
+export const levelName = (level: Level, n: number) => LEVELS[levelOf(level, n)];
+export const aboutLevel = (level: Level, n: number) => (n > 4 ? SIX[levelOf(level, n)]! : ABOUT[level]);
 const PLACES = each(() => [t('头游'), t('二游'), t('三游'), t('四游'), t('五游')]);
 /** What the place is called in which somebody went out, 0 for the first, among `n` people. */
 export const placeOf = (place: number, n: number) => (place === n - 1 ? t('末游') : PLACES[place]);

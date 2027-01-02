@@ -184,7 +184,7 @@ Shuffle, tribute, giving back level cards, missing the ace, how misses count, sh
 - The first one’s team goes up by one level more than there are opponents at the very end, up to 4, and as many people pay tribute. This is the most complete text, but only one association in North Carolina plays so. 〔15〕
 - 3 levels for the first three places, 2 with the first and second and nobody last, 1 with somebody last; and except for triple tribute the last two pay. 〔16〕
 
-Robots and hints work for six as they do for four: a robot has every empty seat, and plays for whoever loses the connection or asks for it. There are three levels: easy, regular and hard. See [ai.md](ai.md) (in Chinese).
+Robots and hints work for six as they do for four: a robot has every empty seat, and plays for whoever loses the connection or asks for it. There are three levels: beginner, regular and expert. See [ai.md](ai.md) (in Chinese).
 
 ## Sources
 
