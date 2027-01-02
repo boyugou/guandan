@@ -7,6 +7,7 @@ import './pwa';
 import { t } from './lang';
 import { Missed } from './load';
 import { App } from './ui/app';
+import { watchBack } from './ui/back';
 import { left } from './arrive';
 import { early, live } from './ui/live';
 import { watchStage } from './ui/stage';
@@ -41,6 +42,7 @@ try {
   await begin();
   watchStage();
   render(<App />, document.getElementById('app')!);
+  watchBack();
   // who would wait long can begin before the place is there
   const slow = setInterval(() => {
     if (performance.now() < 4000 || left() < 6) return;

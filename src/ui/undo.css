@@ -1,0 +1,4 @@
+/* it takes the place of the buttons, and a tap that was meant for one of those is no answer */
+.undo.asks button { animation: undo-rests .6s; } #stage .undo.asks button:first-of-type { background: #d6452b; color: #fff; }
+@keyframes undo-rests { from, 99% { pointer-events: none; } }
+#stage .undo.may { padding: 0; background: none; } #stage .undo.may button { background: #1a0c05d9; color: #fff3dd; box-shadow: 0 0 0 1px #fff3dd40; }

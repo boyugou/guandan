@@ -83,7 +83,19 @@ export const en: Words = {
   '等 {names}': 'Waiting for {names}', '正在发牌': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
   // ---- at home ----
-  '上次的牌局还没打完': 'Your last match isn’t finished', '开始新牌局后，上次的牌局会被删除。': 'Starting a new match deletes the last one.', '开始新牌局': 'Start a new match',
+  '{name}：{what}': '{name}: {what}',
+  '随机分队': 'Random teams', '已随机分队': 'Teams drawn',
+  '结果图片': 'Result picture', '图片生成失败': 'The picture could not be made', '这一场的结果': 'The result of this match', '分享': 'Share', '图片在本机生成，不会上传。': 'Made on this device, not uploaded. ', '也可以长按图片保存。': 'You can also hold the picture to save it.', '获胜': 'Winners', '王': 'JK',
+  '{names} {n} 胜': '{names} won {n}', '共 {n} 场：': '{n} matches: ',
+  '收回这手牌': 'Take it back', '等待对手同意收回': 'Waiting for the other team to agree', '{name}想收回刚才出的牌': '{name} wants to take back the last play', '同意': 'Agree', '不同意': 'No', '{name}收回了刚才出的牌': '{name} took back the last play', '对手没有同意收回': 'The other team did not agree', '允许收回刚出的牌': 'Taking back a play', '10 秒内，对手都同意才能收回，每人每副一次': 'Within 10 seconds, if all opponents agree, once per round each',
+  '正在观看，画面以{name}的座位为准。有人离开后，你会自动入座。': 'You are watching from the seat of {name}. You get a seat as soon as somebody leaves.', '输方让座给排队的好友': 'Losers give their seats to those waiting',
+  '打到 {rank}': 'Reached {rank}',
+  '依次点两个人，互换座位。': 'Tap two people to swap their seats.', '级数不变：换到哪一方，就接着打哪一方的级数。': 'Levels stay: whoever changes sides plays on at the level of the new side.',
+  '上次：{match}': 'Last: {match}', '粘贴邀请链接': 'Paste invitation link', '邀请链接': 'Invitation link', '打开链接': 'Open link', '这不是有效的邀请链接。请复制好友发来的完整链接。': 'This is not a valid invitation link. Copy the whole link from your friend.', '请点右上角“…”，选择在浏览器中打开，再开房间。': 'Tap “…” at the top right, open this page in your browser, then open a room.',
+  '这是你开的房间': 'This is your own room', '回到房间': 'Back to the room',
+  '离开房间？': 'Leave the room?', '离开后，你的牌由机器人代打。': 'A robot plays your cards after you leave. ', '打开同一个链接可以重新加入。': 'You can join again by the same link.',
+  '牌局正在另一个页面进行': 'This match is being played on another page', '一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。': 'A match can only be played on one page at a time. If you go on here, the other page stops.', '改在这里继续': 'Continue here',
+  '上次的牌局还没打完': 'Your last match isn’t finished', '开始新牌局后，上次和好友的牌局会被删除。': 'Starting a new match deletes the last one with friends.', '开始新牌局后，上次的人机对战会被删除。': 'Starting a new match deletes the last one against robots.', '继续哪一场？': 'Continue which match?', '和好友的牌局': 'Match with friends', '和{names}的牌局': 'Match with {names}', '开始新牌局': 'Start a new match',
   '继续牌局': 'Continue', '人机对战': 'Play the robots', '好友对战': 'Play with friends',
   '机器人下载失败，暂时使用简单的机器人': 'The robots could not be downloaded. Simple robots play for now', '正在下载机器人 {n}%': 'Downloading robots, {n}%',
   '好友邀请你加入房间': 'A friend invites you to join a room', '进房间': 'Join',
@@ -93,7 +105,7 @@ export const en: Words = {
 
   // ---- the room ----
   '等待开始': 'Waiting to start', '座位': 'Seats', '关闭房间': 'Close room',
-  '换座位': 'change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '换到这里': 'Move here', '移出房间': 'Remove',
+  '换座位': 'Change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '换到这里': 'Move here', '移出房间': 'Remove',
   '{name}的水平': '{name}’s skill', '水平': 'Skill', '所有机器人都设为{level}': 'Set every robot to {level}', '{name}的水平：{level}，点击更改': '{name}’s skill: {level}. Tap to change',
   '好友用浏览器就能加入，不用安装应用。': 'Friends join in their browser. Nothing to install.',
   '点自己的头像可以更换形象，依次点两个座位可以互换。要邀请好友，请用网页版或 Mac、iPhone 应用开房间。': 'Tap your own egg to change its look, or two seats to swap them. To play with friends, open a room in the web version or in the app for Mac or iPhone.',
