@@ -34,6 +34,21 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
   const title = await page.locator('.finale h2').textContent();
   if (!title.includes('我们赢了')) throw new Error(`not the title it is about: ${title}`);
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown')));
+  // whoever taps and is in the next match at once, with the bomb still in the air
+  for (const wait of [400, 470, 540, 610, 680]) {
+    await page.waitForTimeout(wait);
+    tell([], SHORT, false);
+    await page.waitForFunction(() => !document.querySelector('.finale'));
+    await page.waitForTimeout(700);
+    const at = await page.evaluate(() => document.querySelector('canvas.world').stage.clock);
+    tell([], SHORT);
+    await page.waitForSelector('.finale.match');
+    const drawn = await page.waitForFunction((at) => document.querySelector('canvas.world').stage.clock > at + 0.5, at, { timeout: 5000 }).then(() => true, () => false);
+    if (!drawn) bad++;
+    console.log(`${drawn ? '  ok ' : '  BAD'} on to the next match ${wait} ms after the tap: the picture ${drawn ? 'goes on' : 'stands still'}`);
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown')));
+  }
+  await page.waitForTimeout(1500);
   for (const [width, height] of lefty ? [SIZES[0], SIZES[2]] : SIZES) {
     await page.setViewportSize({ width, height });
     for (const [state, ready] of Object.entries(STATES)) for (const names of !ready.length ? [SHORT] : ready[0] ? [LONG] : [SHORT, LONG]) {
