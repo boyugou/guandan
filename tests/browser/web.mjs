@@ -1926,26 +1926,30 @@ const T = {
       say(!on.length, `${p.name}: what is said of taking back lies on nothing ${on}`);
     };
     for (const flat of [true, false]) {
-      const r = await room({ flat, skip: true, view: { width: 568, height: 320 } });
+      // a deal in which seat 1 or 3 leads and the host, in seat 0, holds all four jokers: no play is out of reach, so that the
+      // page of the host never passes by itself, after which it would be too late to take anything back
+      const r = await room({ flat, skip: true, view: { width: 568, height: 320 }, init: () => {
+        const { getRandomValues } = crypto;
+        crypto.getRandomValues = function (a) {
+          if (!(a instanceof Uint32Array) || a.length !== 2) return getRandomValues.call(this, a);
+          return a.set([window.leads === 3 ? 4014 : 1490, 7]), a;
+        };
+      } });
       await r.join('小丁丁');
       await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
       const b = r.people[1];
       // the two are opponents
       if (((await scene(b)).me & 1) === 0) await r.host.page.evaluate(() => 0), await press(r.host, (await scene(b)).seats[1].name, '.seat .sitter');
       await until(async () => ((await scene(b)).me & 1) === 1, 'they sit in two teams');
+      await r.host.page.evaluate((me) => (window.leads = me), (await scene(b)).me);
       await r.begin();
       const mine = async () => { const { look, me } = await scene(b); return look?.phase === 1 && look.current === me; };
-      let before = 0;
-      // the host may have nothing to play and pass by themselves: then it is too late, and the next turn will do
-      for (let n = 0; ; n++) {
-        if (n > 7) throw new Error('never: a play that can be taken back');
-        await play(r.people, mine);
-        before = (await scene(b)).look.hand.length;
-        for (let i = 0; i < 40 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
-        if ((await scene(b)).look.hand.length === before) continue;
-        await pause(1200);
-        if (await b.page.evaluate(() => !!document.querySelector('.undo.may'))) break;
-      }
+      await until(mine, 'the guest leads');
+      const before = (await scene(b)).look.hand.length;
+      for (let i = 0; i < 100 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
+      say((await scene(b)).look.hand.length < before, 'and plays');
+      await until(() => b.page.evaluate(() => !!document.querySelector('.undo.may')), 'the play can be taken back');
+      await pause(600);
       await clear(b);
       await shot(b, `undo-offer-${flat ? 'plain' : 'real'}`);
       await press(b, '收回这手牌');
