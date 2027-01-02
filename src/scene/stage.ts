@@ -82,8 +82,6 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
-  /** A card was thrown onto the table. */
-  flick(id: number): void;
   disc(id: DiscId): void;
   /** A finger rests on a disc. True if that means something; then it is not a press any more. */
   /** Of the cards that the finger goes over: those that it chooses. */
@@ -1038,17 +1036,18 @@ export class Stage {
   }
   /** More cards than fit in a row that one can count lie in two, the further one seen above the nearer. */
   private stacked(at: number, n: number, i: number, seed: number, size: number): Pose {
-    const { spots, shown, broad } = this.sits;
+    const { shown, broad } = this.sits;
+    const [x, out, a] = this.spot(at);
     const far = Math.ceil(n / 2);
     const back = i < far;
     const [k, of] = back ? [i, far] : [i - far, n - far];
     size *= this.playedSize * (this.over_ ? 0.84 : 0.9);
     const step = Math.min(1.5, (this.over_ ? broad * 1.35 : broad) / Math.max(1, far - 1)) * size;
-    const q = turn(Y, spots[at][2] + noise(seed) * 0.04 + noise(seed + i) * 0.01);
+    const q = turn(Y, a + noise(seed) * 0.04 + noise(seed + i) * 0.01);
     const [by, away] = this.aside(at, ((far - 1) * step + W * size) / 2, size);
     const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (back ? -1.5 : 1.1) * size).applyQuaternion(q);
-    const z = (this.over_ ? shown[at][1] : at ? spots[at][1] : this.mine - 1) + away;
-    return pose(spots[at][0] - Math.sign(spots[at][0]) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    const z = (this.over_ ? shown[at][1] : at ? out : this.mine - 1) + away;
+    return pose(x - Math.sign(x) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1552,6 +1551,13 @@ export class Stage {
   private discAt(x: number, y: number): Disc | null {
     return Object.values(this.discs).find((d) => d.shown && !d.wait && Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 1.12) ?? null;
   }
+  /** The disc that a finger means there. A chosen card that stands up before the edge of one is the card, so that whoever puts it back does not pass. */
+  private pressAt(x: number, y: number): Disc | null {
+    const d = this.discAt(x, y);
+    if (!d || Math.hypot(d.seen.x - x, d.seen.y - y) < d.seen.r * 0.7) return d;
+    const id = this.view === 'table' ? this.cardAt(x, y) : null;
+    return id !== null && this.chosen.has(id) ? null : d;
+  }
   /** The card of the hand or of the menu under a point, the uppermost first. */
   private cardAt(x: number, y: number): number | null {
     this.aim(x, y);
@@ -1589,7 +1595,7 @@ export class Stage {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       const [x, y] = this.local(e);
-      const d = this.discAt(x, y);
+      const d = this.pressAt(x, y);
       if (d) {
         if (disc) return;
         disc = { pointer: e.pointerId, d };
@@ -1629,7 +1635,7 @@ export class Stage {
       if (!begin) {
         if (e.pointerType !== 'mouse') return;
         const on = e.target === this.canvas;
-        const d = on ? this.discAt(x, y) : null;
+        const d = on ? this.pressAt(x, y) : null;
         for (const q of Object.values(this.discs)) q.over = q === d;
         this.over = on && !d ? this.cardAt(x, y) : null;
         this.canvas.style.cursor = d || this.over !== null ? 'pointer' : '';
@@ -1671,7 +1677,11 @@ export class Stage {
       if (e.type === 'pointercancel') return;
       // taken up and not moved: a slow tap
       if (c && b.way) return this.touches.drop?.(c.ids, c.at, c.into);
-      if (b.way === 'up' && b.y - y > 38) return this.view === 'home' ? this.touches.menu?.(-b.id) : this.touches.flick?.(b.id);
+      if (b.way === 'up' && b.y - y > 38) {
+        if (this.view === 'home') return this.touches.menu?.(-b.id);
+        // cards are played by the disc alone: a finger that slips upwards while it chooses must not send them off
+        return b.on ? this.touches.tap?.(b.id) : undefined;
+      }
       if (this.view === 'home') return this.cardAt(...this.local(e)) === b.id ? this.touches.menu?.(-b.id) : undefined;
       if (b.way === 'along' && swept.length > 1) this.touches.sweep?.(swept, b.on);
       else this.touches.tap?.(b.id);
@@ -1703,7 +1713,11 @@ export class Stage {
     // left of what the partner plays, and beyond what the one at the left plays
     const [mate, left] = [lie[n - 2], this.spot(n - 1)];
     const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6 - 1.6 * this.upright))[1]];
-    const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    // what lies there of one's own, from the upper left to the lower right: words keep clear of it
+    const own = (this.spots.get(0)?.cards ?? []).map((c) => c.goal);
+    const ends = own.length > 0 && !this.over_ ? own.flatMap(({ at: p, size }) => [-1, 1].map((k) => see(new THREE.Vector3(p.x + (k * W * size) / 2, 0, p.z + (k * H * size) / 2)))) : null;
+    const mine = ends && [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))];
+    const at = { eggs, spots, mine, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1728,6 +1742,8 @@ export interface Places {
   free: [number, number];
   eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
+  /** What one has played oneself, while it lies there: left, top, right and bottom. */
+  mine: [number, number, number, number] | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */
