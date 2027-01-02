@@ -14,6 +14,8 @@ const ease = (now: number, to: number, dt: number, speed: number) => now + (to -
 export class Egg {
   readonly root = new THREE.Group();
   private body = new THREE.Group();
+  /** Tassels and the like: each hangs from a point of its own, or stands on a spring. */
+  private loose: { hinge: THREE.Group; x: number; z: number; vx: number; vz: number; quick: number }[] = [];
   private eyes: { mesh: THREE.Object3D; at: THREE.Vector3; size: THREE.Vector3 }[] = [];
   private cracks: THREE.Object3D | null = null;
   private stand: THREE.Object3D[] = [];
@@ -77,7 +79,19 @@ export class Egg {
     this.shell = shell;
     this.cracks = cracks;
     this.eyes = eyes.map((mesh) => ({ mesh, at: mesh.position.clone(), size: mesh.scale.clone() }));
-    const all = new THREE.Group().add(shell, ...eyes, ...body);
+    const all = new THREE.Group().add(shell, ...eyes, ...body.filter((t) => !t.userData.at));
+    const hinges = new Map<string, THREE.Group>();
+    for (const t of body) {
+      const { at, part } = t.userData as { at?: [number, number, number]; part: string };
+      if (!at) continue;
+      // what is of several materials comes in several pieces
+      const name = part + at.join();
+      let hinge = hinges.get(name);
+      if (!hinge) hinges.set(name, (hinge = new THREE.Group())), hinge.position.set(...at), all.add(hinge);
+      t.position.sub(hinge.position);
+      hinge.add(t);
+    }
+    this.loose = [...hinges.values()].map((hinge, i) => ({ hinge, x: 0, z: 0, vx: 0, vz: 0, quick: 8 + ((i * 1.7) % 3) }));
     this.tall = new THREE.Box3().setFromObject(all).max.y;
     this.body.add(all, cracks);
     if (base.length) this.root.add(...base);
@@ -136,6 +150,28 @@ export class Egg {
     else s.material = s.userData.own;
   }
 
+  /** Loose things stay behind when the egg moves, and then swing out. Nothing but the egg moves them. */
+  private swing(dt: number) {
+    const { x, z } = this.body.rotation, turn = this.yaw - this.was.yaw, rise = (this.up - this.was.up) / Math.max(dt, 1e-3);
+    const pull = THREE.MathUtils.clamp((rise - this.was.rise) * 0.05, -2, 2);
+    this.was = { yaw: this.yaw, up: this.up, rise };
+    for (const l of this.loose) {
+      const side = Math.sign(l.hinge.position.x) || 1;
+      l.vz += side * pull - turn * 2.5;
+      l.vx -= pull * 0.5;
+      // in short steps, or a slow machine would throw them about
+      for (let left = Math.min(dt, 0.1); left > 0; left -= 0.016) {
+        const d = Math.min(left, 0.016);
+        l.vx += (-(l.x + x * 0.8) * l.quick * l.quick - l.vx * 3) * d;
+        l.vz += (-(l.z + z * 0.8) * l.quick * l.quick - l.vz * 3) * d;
+        l.x = THREE.MathUtils.clamp(l.x + l.vx * d, -0.5, 0.25);
+        l.z = THREE.MathUtils.clamp(l.z + l.vz * d, -0.5, 0.5);
+      }
+      l.hinge.rotation.set(l.x, 0, l.z);
+    }
+  }
+  private was = { yaw: 0, up: 0, rise: 0 };
+
   step(dt: number, t: number) {
     const s = this.seed + t;
     if (this.felt && (this.felt.left -= dt) <= 0) this.felt = null;
@@ -189,6 +225,7 @@ export class Egg {
     for (const o of this.stand) o.position.y = o.userData.low + (this.way ? this.up : Math.max(0, Math.min(this.up, o.position.y - o.userData.low)));
     this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
+    if (this.loose.length) this.swing(dt);
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 4;
     const open = felt === 'startled' ? 1.45 : felt === 'wide' ? 1.25 : felt === 'bow' ? 0.3 : felt === 'sour' ? 0.45 : mood === 'away' ? 0.1 : this.blink < 0 ? 0.08 : mood === 'sad' ? 0.62 : mood === 'glad' ? 0.34 : 1 + this.tight * 0.16;
