@@ -7,7 +7,7 @@ import { cleanWords } from './say';
 import type { Story } from './story';
 
 /** Seats at the largest table. Whether a seat is at this one is for the table to say. */
-const SEATS = 6;
+export const SEATS = 6;
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
 export function parseAsk(text: string): Ask | null {
@@ -23,7 +23,7 @@ export function parseAsk(text: string): Ask | null {
     case 'hello':
       // a face or a look that is new to this table must not keep anybody out
       return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }) }
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }), ...(whole(a.seats, 100) && { seats: a.seats }) }
         : null;
     case 'sit':
       return whole(a.seat, SEATS) ? { do: 'sit', seat: a.seat as Seat } : null;

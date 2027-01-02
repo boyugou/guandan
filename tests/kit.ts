@@ -28,7 +28,7 @@ export class Guest {
   say: (a: Ask | null) => void;
   /** Called with each scene. */
   on: (g: Guest) => void = () => {};
-  constructor(table: Table, readonly name: string, host = false, readonly key = name.padEnd(16, 'x')) {
+  constructor(table: Table, readonly name: string, host = false, readonly key = name.padEnd(16, 'x'), seats = 6) {
     this.say = table.enter((t) => {
       this.heard.push(t);
       if (t.at === 'scene') {
@@ -36,7 +36,7 @@ export class Guest {
         queueMicrotask(() => this.on(this));
       }
     }, host);
-    this.say({ do: 'hello', v: 1, key: this.key, name, face: 1 });
+    this.say({ do: 'hello', v: 1, key: this.key, name, face: 1, seats });
   }
   get no() {
     return this.heard.filter((t) => t.at === 'no').map((t) => (t as { why: string }).why);
