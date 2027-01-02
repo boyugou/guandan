@@ -1,13 +1,13 @@
 // The table: who sits where, whose turn it is, what everybody may see. It runs on the device that deals, also when one
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
-import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Rules, type Seat } from '../engine/engine';
 import { zh } from '../lang';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
-import { onward, recalled, settle, wanted } from './settings';
+import { anew, atEnd, chosen, endsAfter, mayGoOn, onward, recalled, settle, wanted } from './settings';
 import { begun, moved, tell, type Story } from './story';
 
 export interface Thinker {
@@ -545,17 +545,44 @@ export class Table {
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
-    // rules are fixed while a match goes on. What may be looked up is not, but a round is played to its end as it began
-    const { recall, counter, hint, rules } = this.settings, want = wanted(settings);
-    if (!this.game) this.settings = onward(settings);
-    else if (this.over()) this.settings = { ...onward(settings), rules };
+    const { game } = this, now = this.settings;
+    if (!game) this.settings = anew(settings);
     else {
-      const { next: _, ...now } = settings;
-      this.settings = { ...now, rules, recall, counter, hint, ...((want.recall !== recall || want.counter !== counter || want.hint !== hint) && { next: want }) };
+      // a round is played to its end as it began, and so is what is told of a match that is over
+      const look = game.look(0), want = wanted(settings), was = wanted(now);
+      const { next: _, early: __, start: ___, ...rest } = settings;
+      const { rounds } = want.rules;
+      const fine = look.phase === Phase.MatchOver || (now.early === undefined && !atEnd(now, look) && (!rounds || rounds > look.round));
+      const rules = { ...want.rules, people: now.rules.people, rounds: fine ? rounds : was.rules.rounds };
+      const same = (Object.keys(rules) as (keyof Rules)[]).every((k) => rules[k] === chosen(now)[k]);
+      const keep = { ...rest, rules: now.rules, recall: now.recall, counter: now.counter, hint: now.hint, ...(now.early !== undefined && { early: now.early }) };
+      const looks = want.recall !== now.recall || want.counter !== now.counter || want.hint !== now.hint;
+      this.settings = same && !looks ? keep : { ...keep, next: { recall: want.recall, counter: want.counter, hint: want.hint, ...(!same && { rules }) } };
+      if (look.phase === Phase.RoundOver) this.settled();
+      else if (look.phase === Phase.MatchOver) this.settings = { ...this.settings, recall: want.recall, counter: want.counter, hint: want.hint };
     }
     this.fit();
     this.room();
     this.go();
+    this.tell();
+  }
+  /** What was chosen for the next round holds from now on: between two rounds, and the engine is told. */
+  private settled() {
+    const settings = onward(this.settings);
+    // what the engine does not take is not said to hold either
+    this.settings = this.game!.change(settings.rules) ? settings : { ...settings, rules: this.settings.rules };
+  }
+  /** The host ends the match after this round, or between two rounds after the next one; or has thought better of it. */
+  finish(on: boolean) {
+    const { game, settings } = this;
+    if (!game) return;
+    const look = game.look(0), after = endsAfter(settings, look);
+    if (on ? after === null : !mayGoOn(settings, look)) return;
+    const { early, ...rest } = settings;
+    const rules = { ...settings.rules, rounds: on ? after! : early! };
+    if (!game.change(rules)) return;
+    this.settings = on ? { ...rest, rules, early: settings.rules.rounds } : { ...rest, rules };
+    this.room();
     this.tell();
   }
   /** Whether four or six play, before a match. */
@@ -576,8 +603,9 @@ export class Table {
     if (this.six && !this.chairs.every((c) => c.person?.port)) return false;
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
-    this.settings = onward(this.settings);
-    this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
+    const { start, ...settings } = anew(this.settings);
+    this.settings = settings;
+    this.game = this.engine.open(settings.rules, [seed[0], seed[1]], start);
     this.story = begun();
     // what was seen in the match before is over
     for (const x of this.sat.values()) x.round = 0, delete x.name;
@@ -598,8 +626,11 @@ export class Table {
     this.changed();
   }
   private another() {
-    this.settings = onward(this.settings);
-    this.game!.next();
+    const game = this.game!;
+    // after the last round of a match comes the first of another
+    if (game.look(0).phase === Phase.MatchOver) this.settings = anew(this.settings);
+    this.settled();
+    game.next();
   }
   /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
   rise() {
@@ -607,7 +638,7 @@ export class Table {
   }
   /** Back into the room. */
   end() {
-    this.settings = onward(this.settings);
+    this.settings = anew(this.settings);
     this.game?.close();
     this.game = null;
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);

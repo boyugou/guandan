@@ -621,9 +621,7 @@ test('what may be looked up is changed from one round to the next, and everybody
   table.set({ ...table.settings, next: { recall: 'all', counter: true, hint: true } });
   expect(b.scene.settings).not.toHaveProperty('next');
   table.set({ ...table.settings, next: { recall: 'last', counter: false, hint: true }, clock: 0 });
-  // it is kept with the match, and so are the rules, which stay
-  table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
-  expect(table.settings.rules.rounds).toBe(0);
+  // it is kept with the match
   expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false, hint: true });
   // the next match, like the next round, is played by it
   table.begin();

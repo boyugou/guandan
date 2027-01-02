@@ -112,7 +112,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
         <ol class="rounds" ref={strip}>
           {rounds.map((r, i) => {
             const s = won(i);
-            const before = i ? rounds[i - 1].levels : [0, 0];
+            const before = i ? rounds[i - 1].levels : (r.from ?? [0, 0]);
             const up = r.levels[s] - before[s];
             // whose ace it was, and it was not passed
             const ace = i > 0 && rounds[i - 1].levels[won(i - 1)] === ACE ? won(i - 1) : null;
