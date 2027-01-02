@@ -324,6 +324,52 @@ function player(r, n) {
   };
 }
 const T = {
+  async erase() {
+    for (const lang of ['zh', 'en']) {
+      const p = await person('阿庄', AT, [], { lang, consent: false, view: { width: 568, height: 320 } });
+      const { page } = p;
+      try {
+        await press(p, lang === 'zh' ? '设置' : 'Settings');
+        await page.locator('.settings .privacy summary').click();
+        const box = page.locator('.erase-game');
+        const start = () => box.locator('.prepare').click();
+        const confirm = () => box.locator('.main').click();
+        const old = await page.evaluate(() => {
+          for (const store of [localStorage, sessionStorage]) {
+            store.setItem('unrelated.app', 'preserve');
+            store.setItem('guandan.probe', 'old');
+          }
+          localStorage.setItem('guandan.room', JSON.stringify({ expired: true }));
+          sessionStorage.setItem('guandan.blocked', '["test"]');
+          return localStorage.getItem('guandan.key');
+        });
+        await start();
+        await pause(350);
+        await box.locator('.main').scrollIntoViewIfNeeded();
+        await shot(p, 'erase-' + lang);
+        await box.locator('.quiet').click();
+        say(old && await page.evaluate((k) => localStorage.getItem('guandan.key') === k && !!localStorage.getItem('guandan.room') && !!sessionStorage.getItem('guandan.blocked'), old), 'cancelling the reset preserves game data');
+        await start();
+        await page.evaluate(() => {
+          window.guandanApp = { erase: () => new Promise((resolve, reject) => { window.finishErase = resolve; window.failErase = reject; }) };
+        });
+        await confirm();
+        await page.waitForFunction(() => window.failErase);
+        await page.evaluate(() => window.failErase(new Error('test')));
+        await box.locator('[role=alert]').waitFor();
+        await start();
+        await page.evaluate(() => { delete window.finishErase; });
+        await confirm();
+        await page.waitForFunction(() => window.finishErase);
+        say(await page.evaluate(() => !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && !localStorage.getItem('guandan.key')), 'waits for the native copy before restarting');
+        await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.finishErase())]);
+        await ready(page);
+        say(await page.evaluate((old) => [localStorage, sessionStorage].every((s) => s.getItem('unrelated.app') === 'preserve' && !s.getItem('guandan.probe')) &&
+          !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && localStorage.getItem('guandan.key') && localStorage.getItem('guandan.key') !== old, old),
+          'starts with a fresh ID, leaving unrelated storage intact');
+      } finally { await p.context.close(); }
+    }
+  },
   async safety() {
     const r = await room({ direct: false, view: { width: 568, height: 320 }, flat: !process.env.SAFETY_CLASSIC });
     const host = r.host;

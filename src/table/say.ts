@@ -3,7 +3,7 @@
 import filters from './filters.txt?raw';
 
 // These patterns are data for the filter. They are never displayed or included in the UI font.
-const abusive = new RegExp(filters.trim().split(/\s+/).join('|'));
+const [links, abusive] = filters.trim().split(/\r?\n\r?\n/).map((group) => new RegExp(group.split(/\r?\n/).join('|')));
 
 /** Characters in one message. */
 export const LONGEST = 60;
@@ -15,7 +15,7 @@ export const RATE = { many: 5, within: 15_000, pause: 900 };
 export function objectionable(text: string) {
   const norm = text.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}]/gu, '');
   const compact = norm.replace(/[^\p{L}\p{N}]/gu, '');
-  return /(?:https?|wss?):\s*\/|www\.|#r=|(?:微信|加群|扫码).{0,4}(?:返现|下注|赢钱|代充)/i.test(norm)
+  return links.test(norm)
     || abusive.test(compact)
     || /fuck(?:you|off|ing|er)|motherfuck|asshole|kill(?:yourself|urself)|iwillkillyou|gokillyourself|sendnudes|suckmydick|n[i1]gg(?:er|a)|faggot/.test(compact)
     || /(?:^|[^a-z])(?:fuck|bitch|cunt|kys|dickhead|shithead|whore)(?![a-z])/.test(norm);

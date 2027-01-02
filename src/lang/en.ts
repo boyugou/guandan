@@ -223,6 +223,8 @@ export const en: Words = {
   // ---- looking back, and typing ----
   '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Look back at the last trick only', '出过的牌不能翻看': 'No looking back at played cards',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
+  '清除本机数据': 'Clear local game data', '清除并重启': 'Erase and restart', '清除未完成，请重试': 'Could not finish deleting. Please try again.',
+  '请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。': 'Close other Guandan tabs first. This permanently erases your name, settings, room IDs, saved games and record here.',
   '请换个名字': 'Choose another name', '语音已屏蔽': 'Voice blocked', '换个说法再发': 'Rephrase your message before sending', '屏蔽玩家': 'Block players',
   '屏蔽后，这台设备不再显示对方的消息和催牌，也不播放对方和共用话筒的人的语音。': 'On this device, hide their messages and nudges and mute their voice, including anyone sharing their microphone.',
   '换座或重连后仍有效，关闭页面后清除。': 'Applies through seat changes and reconnects until you close this tab.',
