@@ -1,8 +1,10 @@
 # 掼蛋帮助
 
-[联系开发者](https://guandan-support.boyugou.workers.dev/) · [举报玩家](https://guandan-support.boyugou.workers.dev/#conduct) · [隐私或删除请求](https://guandan-support.boyugou.workers.dev/#privacy)
+我是掼蛋的开发者 Boyu Gou。无需注册或留下邮箱，表单只发给我。请勿发送私人信息、邀请链接或聊天记录。
 
-我是掼蛋的开发者 Boyu Gou。表单只发给我，无需注册或留下邮箱。请简述问题、设备和复现步骤。请勿粘贴邀请链接、聊天记录、回执码或个人信息。提交前可以预览。
+- [联系开发者](https://guandan-support.boyugou.workers.dev/)
+- [举报玩家](https://guandan-support.boyugou.workers.dev/#conduct)
+- [隐私或删除请求](https://guandan-support.boyugou.workers.dev/#privacy)
 
 ## 查看答复或删除
 

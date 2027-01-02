@@ -175,9 +175,9 @@ class TestFlight(unittest.TestCase):
     def test_localized_room_checks_match_the_platform(self):
         for platform in ('IOS', 'MAC_OS', 'VISION_OS'):
             for locale, controls, classic in [
-                ('zh-Hans', ('手牌两端', '下一副', '六人桌', '移出房间', '只看上一轮', '打字', '麦克风', '录音权限'), '经典牌桌'),
-                ('en-US', ('both ends', 'Next round', '6 players', 'Ask to leave', 'Last trick', 'typed chat',
-                           'microphone', 'recording permission'), 'Classic table'),
+                ('zh-Hans', ('手牌两端', '下一副', '六人桌', '移出房间', '只用中转', '举报玩家', '先询问', '只看上一轮', '打字', '麦克风', '录音权限'), '经典牌桌'),
+                ('en-US', ('both ends', 'Next round', '6 players', 'Remove', 'Relay only', 'Report a player', 'Ask first',
+                           'Last trick', 'typed chat', 'microphone', 'recording permission'), 'Classic table'),
             ]:
                 with self.subTest(platform=platform, locale=locale):
                     text = beta.instructions(platform, locale)
