@@ -61,6 +61,8 @@ const INDEX = W / 5;
 /** Where they stand one above the other it has the rank and the suit side by side, and needs more. */
 const PLACE = 1.8;
 const TAP = 20;
+/** The room below the suit for the band around a play, in cm. */
+const BAND = 0.85;
 /** From the last column of one play to the first of the next, in widths of a card: the table is seen between them. */
 const APART = 1.07;
 const DISC_DEPTH = 25;
@@ -104,6 +106,8 @@ export interface Touches {
   tap(id: number): void;
   /** A finger went over several cards. */
   sweep(ids: number[], on: boolean): void;
+  /** Whether a card is chosen at this moment: what is drawn can be a frame or more behind. */
+  picked?(id: number): boolean;
   /** Chosen cards were thrown onto the table; only there if one wants to play like that. */
   toss?(): void;
   disc(id: DiscId): void;
@@ -719,13 +723,20 @@ export class Stage {
       gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
     });
   }
+  /** Some of the cards are held as a play. */
+  private get banded() {
+    return !this.lookedAt && this.columns.some((c) => c.whole && c.ids.length > 1);
+  }
+  /** For the page, which writes on them: see `Places.hand`. */
+  private marks: Places['hand'] = null;
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
   private handArc(half: number, px: number, two: boolean) {
     const stacked = !this.lookedAt && this.shape === 'columns';
     // The suit ends 3 cm below the top (198 of 556 in art/faces/parts.mjs). Allow for the tilt.
     const inset = this.handInset / px;
-    const corner = 3.12 + inset;
-    const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : this.lookedAt ? 4.6 : 5.3);
+    // a band with the name of the play lies below the suit, 15 px high at least (`marks` in layHand)
+    const corner = 3.12 + inset + (this.banded ? Math.max(BAND, 16 / px) : 0);
+    const seen = Math.max(FRONT + inset, this.banded ? corner : 0, stacked ? LOW : two ? FRONT : this.lookedAt ? 4.6 : 5.3);
     // Limit the drop at the outside corner, not just at the centre of the last card.
     const curve = Math.min(stacked ? 0.002 : two ? 0.004 : this.lookedAt ? 0.003 : 0.0067, (seen - corner) / (half * half));
     return { seen, curve };
@@ -772,7 +783,15 @@ export class Stage {
     const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
+    const page = (x: number, y: number): [number, number] => [Math.round(this.size.w / 2 + x * px), Math.round(this.size.h / 2 - y * px)];
+    const stop = this.size.h - Math.round(Math.max(0, this.handInset - EDGE));
+    this.marks = c_ || this.view !== 'table' || this.lookedAt ? null : { cols: cols.map(() => null), top: Math.min(stop - 15, Math.max(page(0, -high + seen - 3.1)[1], stop - Math.max(18, this.size.h / 34))), bottom: stop, wild: [], cm: Math.round(px * 10) / 10 };
     for (const part of laid.parts) {
+      if (this.marks && !part.row) {
+        const [l, r] = [page(mid + part.cards[0].x - W / 2, 0)[0], page(mid + part.cards.at(-1)!.x + W / 2, 0)[0]];
+        const was = this.marks.cols[part.col];
+        this.marks.cols[part.col] = was ? [Math.min(was[0], l), Math.max(was[1], r)] : [l, r];
+      }
       const c = cols[part.col];
       const raised = c.ids.every((id) => this.chosen.has(id));
       const back = part.row > 0;
@@ -805,6 +824,7 @@ export class Stage {
           const k = less * (1 - (order * 0.062 - (back ? 0.4 : 0)) / far);
           const cx = mid + x + Math.sin(-a) * up;
           const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
+          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2)]);
           const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
           if (resized && !card.flight) card.put(p);
           else card.to(p);
@@ -1750,7 +1770,7 @@ export class Stage {
       if (begin) return;
       const id = this.cardAt(x, y);
       if (id !== null) {
-        begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !this.chosen.has(id) };
+        begin = { pointer: e.pointerId, x, y, t: performance.now(), id, way: '', on: !(this.touches.picked?.(id) ?? this.chosen.has(id)) };
         this.over = id;
         clearTimeout(rest);
         if (this.view === 'table') rest = window.setTimeout(() => {
@@ -1859,7 +1879,7 @@ export class Stage {
     const own = (this.spots.get(0)?.cards ?? []).map((c) => c.goal);
     const ends = own.length > 0 && !this.over_ ? own.flatMap(({ at: p, size }) => [-1, 1].map((k) => see(new THREE.Vector3(p.x + (k * W * size) / 2, 0, p.z + (k * H * size) / 2)))) : null;
     const mine = ends && [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))];
-    const at = { eggs, spots, mine, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const at = { eggs, spots, mine, free, hand: this.dealing ? null : this.marks, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1886,6 +1906,8 @@ export interface Places {
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;
+  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card, and how many px a cm of a card has. */
+  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number][]; cm: number } | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */

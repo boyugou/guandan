@@ -122,6 +122,8 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await tap([r.x + r.width / 2, r.y + r.height / 2]);
     await page.waitForTimeout(800);
   };
+  // what fewer people need is one tap further
+  await press('更多理法');
   for (const [shape, text] of [['fan', '一排'], ['rows', '两排'], ['columns', '竖排']]) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);

@@ -128,9 +128,9 @@ export function zones(cols: Column[], level: number, engine: Pick<Engine, 'read'
     out.push(zone);
     if (!c.whole) return;
     const cards = c.ids.map(cardOf);
-    // of two readings the one in whose order the cards stand
+    // of two readings the stronger one in whose order the cards stand: a straight flush with a wild card is a straight too
     const same = (m: Move, ids: Card[]) => reading(m, level).every((x, n) => x === ids[n]);
-    const all = engine.read(cards, level, null);
+    const all = engine.read(cards, level, null).sort((a, b) => +BOMBS.includes(b.kind) - +BOMBS.includes(a.kind) || b.key - a.key);
     const up = [...cards].reverse();
     zone.move = all.find((m) => same(m, cards) || same(m, up)) ?? all[0] ?? null;
     const places = zone.move && slots(zone.move, level);
