@@ -39,6 +39,9 @@ function Line() {
   const s = session.value!;
   const why = s.link.trouble?.value;
   const state = s.link.state.value;
+  // If it is this page that is old, it finds its way back into the room as the new one. Loading it by hand could bring
+  // the old one again, out of what is kept for times without a connection.
+  useEffect(() => void (state === 'version' && renewed()), [state]);
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);

@@ -97,10 +97,11 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
   await ready(page);
   return p;
 }
-/** Puts somebody under a weather, and keeps the direct way under the same one. Chromium only. */
+/** Puts somebody under a weather, and in Chromium keeps the direct way under the same one. */
 async function under(p, brokers, weather) {
   p.weather = weather;
   for (const b of brokers) b.weathers[p.name] = weather;
+  if (where.browserType().name() !== 'chromium') return;
   const line = await p.context.newCDPSession(p.page);
   await line.send('Network.enable');
   // it is felt only by connections that were made while there was some
@@ -1037,10 +1038,53 @@ const T = {
       await r?.close();
     }
   },
+  /** The host comes back on a version whose table the page of a guest cannot read: it is said, and a page that is old gets the new version by itself. */
+  async strange() {
+    const r = await room();
+    const b = await r.join('小丁');
+    await r.begin();
+    let n = 0;
+    await play(r.people, () => ++n > 8);
+    const seat = (await scene(b)).me;
+    await r.host.context.addInitScript(() => {
+      const { stringify } = JSON;
+      window.strange = !sessionStorage.getItem('plain');
+      JSON.stringify = (x, ...a) => stringify(x?.at === 'scene' && window.strange ? { ...x, scene: { ...x.scene, settings: { ...x.scene.settings, recall: 'some' } } } : x, ...a);
+    });
+    await r.host.page.reload();
+    await sees(b, '版本对不上', 30_000);
+    await pause(3000);
+    await shot(b, 'strange');
+    await shot(r.host, 'strange-host');
+    say(await b.page.evaluate(() => document.body.innerText.includes('版本对不上')), 'the guest reads that the versions do not match');
+    await press(b, '知道了');
+    await b.page.goto('about:blank');
+    await b.page.goto(r.link);
+    await ready(b.page);
+    await press(b, '进房间');
+    await sees(b, '版本对不上', 30_000);
+    say(true, 'and again on the way in');
+    await press(b, '知道了');
+    // now it is the page of the guest that is old
+    await b.page.route(/sw\.js/, async (q) => {
+      await r.host.page.evaluate(() => (sessionStorage.setItem('plain', '1'), (window.strange = false)));
+      await q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' });
+    });
+    await b.page.goto('about:blank');
+    await b.page.goto(r.link);
+    await ready(b.page);
+    await press(b, '进房间');
+    await until(async () => (await scene(b).catch(() => null))?.look && !(await b.page.evaluate(() => !!document.querySelector('.line'))), 'in on the new version', 40_000);
+    await agrees(r, b);
+    say((await scene(b)).me === seat, 'an old page gets the new version by itself, and the guest has their seat');
+    await play(r.people);
+    await r.close();
+  },
   /**
    * An evening of friends, MINUTES long (12): four pages play match after match, while phones are locked, lines change,
    * pages are loaded anew, opened twice, sent away. At every moment: the seat and hand that are theirs, no round lost,
-   * nobody stuck. Only when asked for.
+   * nobody stuck. One of them has a bad line (BAD: ms there and back, and how many of 100 packets get lost), in Chromium
+   * also directly, and now and then somebody looks at another page. Only when asked for.
    */
   async evening() {
     // matches of four rounds, so that several come to their end
@@ -1049,7 +1093,9 @@ const T = {
     const minute = () => ((Date.now() - began) / 60e3).toFixed(1);
     const log = (what) => console.log(`  ${minute()} ${what}`);
     const names = ['小丁', '老魏', '大伟'];
-    for (const n of names) await r.join(n, n === '大伟' ? { direct: false } : {});
+    const line = process.env.BAD?.split(',').map(Number);
+    const far = where.browserType().name() === 'chromium' ? '小丁' : '大伟';
+    for (const n of names) await r.join(n, { ...(n === '大伟' && { direct: false }), ...(line && n === far && { weather: new Weather(...line) }) });
     await r.begin();
     let [match, last, moved, rounds, stop] = [0, null, Date.now(), 0, false];
     /** Seats whose hands each of them has seen, by match and round. */
@@ -1123,6 +1169,31 @@ const T = {
       await p.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))).catch(quiet);
       asleep.delete(p);
     };
+    /** Another tab: the page goes on, but nobody sees it. */
+    const turns = (p, hidden) => p.page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    /** Whether everybody else is told that this one is away. */
+    const told = (p, away, what) => until(async () => {
+      const at = (await scene(p))?.me;
+      for (const q of r.people) if (q !== p && (!(await scene(q)) || (await scene(q)).seats[at]?.away !== away)) return false;
+      return true;
+    }, `${what}: ${p.name} is ${away ? 'away' : 'back'} for the others`, 30_000);
+    const looksAway = async (p, what, meanwhile) => {
+      asleep.add(p);
+      try {
+        await turns(p, true);
+        await told(p, true, what);
+        await meanwhile();
+        await told(p, true, `${what}, still`);
+      } finally {
+        await turns(p, false);
+        asleep.delete(p);
+      }
+      await told(p, false, what);
+    };
     const back = async (p, what, ms = 40_000) => {
       const at = Date.now();
       try {
@@ -1173,6 +1244,35 @@ const T = {
         await press(c, '知道了');
         await rejoin(c);
         return back(c, w);
+      },
+      'looks away for a while': async (w) => { for (const p of [b, r.host, d]) await looksAway(p, w, () => pause(7000)); return all(w); },
+      'looks away, and the line breaks': async (w) => {
+        await looksAway(b, w, async () => {
+          for (const x of r.brokers) x.cut(b.name, true);
+          await b.page.evaluate(() => window.calls.forEach((x) => x.close()));
+          await pause(6000);
+          for (const x of r.brokers) x.cut(b.name, false);
+          await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the line is back', 40_000);
+        });
+        return all(w);
+      },
+      'looks away, and the host loads anew': async (w) => {
+        await looksAway(d, w, async () => {
+          asleep.add(r.host); await r.host.page.reload(); await ready(r.host.page); asleep.delete(r.host);
+          await until(() => d.page.evaluate(() => !document.querySelector('.line')), 'the line is back', 40_000);
+        });
+        return all(w);
+      },
+      'looks away, and is knocked for': async (w) => {
+        await looksAway(c, w, async () => {
+          const knock = () => r.host.page.evaluate(() => { const b = [...document.querySelectorAll('.waits button')][0]; b?.click(); return !!b; });
+          const t = Date.now();
+          // it may be the end of the round before it is their turn
+          if (!(await until(knock, 'knocks', 50_000).catch(() => false))) return log(`${w}: it was not their turn`);
+          await until(() => r.host.page.evaluate(() => !document.querySelector('.waits button')), 'the knock counts', 5000);
+          log(`${w}: after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+        });
+        return all(w);
       },
       'a fifth person': async (w) => {
         const e = await person('老五', r.link, r.brokers);
@@ -1434,6 +1534,23 @@ const T = {
       await pause(3000);
       const { down } = await post(r, b);
       say(true, `  to the guest after that ${sum(down.slice(was))} (${down.length - was})`);
+    } });
+    // each time the table says that it is there again, and the guests see whether their line still holds
+    await go('k a line of the host comes and goes', { guest: [800, 20], direct: false, async then(r, b) {
+      await b.page.evaluate(() => setInterval(() => {
+        const lost = !!document.querySelector('.line');
+        if (lost && !window.was) window.breaks = (window.breaks ?? 0) + 1;
+        window.was = lost;
+      }, 50));
+      // nobody plays meanwhile: then only the answer to that question can come
+      for (let i = 0; i < 12; i++) {
+        r.brokers[i % 2].cut(r.host.name, true);
+        await pause(300);
+        r.brokers[i % 2].cut(r.host.name, false);
+        await pause(5700);
+      }
+      const n = await b.page.evaluate(() => window.breaks ?? 0);
+      say(n < 2, `  the line of the guest was given up ${n} times in 12`);
     } });
   },
   /** The real place, for looking at it. */
