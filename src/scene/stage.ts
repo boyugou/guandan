@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, cardOf, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -53,6 +53,8 @@ const RISE = 3.7;
 /** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
 const INDEX = W / 5;
 const TAP = 20;
+/** From the last column of one play to the first of the next, in widths of a card: the table is seen between them. */
+const APART = 1.07;
 const DISC_DEPTH = 25;
 /** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
 const EDGE = 6;
@@ -643,7 +645,8 @@ export class Stage {
     if (this.shape === 'columns' && this.columns.length) {
       // the hand takes half of the page, and no more
       const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1) - this.handInset / px);
-      const broad = (2.25 + W + 1.45 * (places(this.columns) - 1)) / (2 * wide - edges);
+      const ends = breaksIn(this.columns);
+      const broad = (2.25 + W + 1.45 * (places(this.columns) - 1 - ends) + (ends && W * APART) * ends) / (2 * wide - edges);
       return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 2);
     }
     const step = (2 * wide - edges - 2.25 - W - 12 * 0.28) / 27;
@@ -656,7 +659,7 @@ export class Stage {
     const cols = this.columns;
     const single = this.shape === 'fan' || cols.length === 1;
     if (!cols.length || (!single && (this.shape !== 'auto' || this.big || this.upright > 0.5))) return far;
-    const gaps = this.rowGap(cols.some((c) => c.whole)) * (cols.length - 1);
+    const gaps = (this.rowGap(cols.some((c) => c.whole)) + 0.55) * (cols.length - 1);
     const span = 2.25 + W + gaps + INDEX * (rowUnits(cols) - 1);
     const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
     return single || INDEX * px >= TAP * fit ? Math.max(far, near * fit) : far;
@@ -667,11 +670,11 @@ export class Stage {
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
     if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
-    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
+    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [W * APART, W * (APART + 0.2)] });
     const gap = this.rowGap(whole);
     return layRows(cols, {
       room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
-      gap: () => gap,
+      gap: (a, b) => (parted(a, b) ? gap + 0.55 : Math.min(gap, 0.28)),
     });
   }
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
