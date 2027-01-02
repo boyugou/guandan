@@ -2,8 +2,12 @@
 
 /** 0 to 51: rank × 4 + suit, ranks from the 2 to the ace, suits ♠ ♥ ♣ ♦. 52 is the small joker, 53 the big one. */
 export type Card = number;
-/** In the order of play, 0 to 3 or, with six at the table, to 5. Partners sit on every second one. */
+/** In order of play. The team is seat % 2. With four people there are no 4 and 5. */
 export type Seat = 0 | 1 | 2 | 3 | 4 | 5;
+/** Four with two decks, or six with three. Everybody gets 27 cards. */
+export type People = 4 | 6;
+/** What a message can hold at most, with six: a bomb of twelve and three wild cards; a hand before a card is given back. */
+export const MOST = { play: 15, key: 15, hand: 28, tribute: 6 };
 
 export enum Kind { Pass, Single, Pair, Triple, FullHouse, Straight, Tube, Plate, Bomb, StraightFlush, JokerBomb, Tribute }
 export interface Move { kind: Kind; key: number; cards: Card[] }
@@ -15,29 +19,36 @@ export enum Phase { Return, Play, RoundOver, MatchOver }
 
 /** What tables differ in. docs/rules.md says what each option means. */
 export interface Rules {
+  people: People;
   /** After failing at the ace: back to the 2 after three times, nothing, back to the king after three times. */
   ace: 0 | 1 | 2;
   /** Only failures in rounds directly after one another add up. */
   streak: boolean;
   /** From how many cards on the others are told how many are left. 27: always. */
   report: 6 | 10 | 27;
+  /** Levels for the first and the second place. Without meaning for six. */
   double: 3 | 4;
   /** Level cards may be given back. */
   giveLevel: boolean;
   /** Without it nobody pays, and whoever was first leads the next round. */
   tribute: boolean;
-  /** The ace is passed only by taking the first and the second place. */
+  /** The ace is passed only by taking the first and the second place. Without meaning for six. */
   aceDouble: boolean;
   /** After so many rounds the higher level wins. 0: until somebody passes the ace. */
   rounds: 0 | 4 | 8;
   /** Hardly mixed: more bombs. */
   bunched: boolean;
 }
-export const RULES: Rules = { ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false };
+export const RULES: Rules = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLevel: false, tribute: true, aceDouble: false, rounds: 0, bunched: false };
+/** Options that are not to be offered to six people: the engine does not look at them then. */
+export const ONLY_FOUR: (keyof Rules)[] = ['double', 'aceDouble'];
 
 export interface Result {
+  /** Everybody, from the first to the last. */
   order: Seat[];
+  /** That of the first one. */
   team: 0 | 1;
+  /** 0 to 4. 0 only with six. */
   gain: number;
   over: boolean;
   /** Over because the ace was passed, and not because all rounds were played. */
@@ -51,7 +62,7 @@ export interface Result {
 export interface Look {
   me: Seat;
   rules: number[];
-  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of the even seats and of the odd ones. */
+  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of seats 0 and 2, and 1 and 3. */
   levels: [number, number];
   fails: [number, number];
   /** The team whose level is played, -1 in the first round. */
@@ -61,12 +72,12 @@ export interface Look {
   phase: Phase;
   current: Seat;
   hand: Card[];
-  /** Cards left, null for those that need not be told yet. */
+  /** Cards left, null for those that need not be told yet. As many entries as there are people. */
   left: (number | null)[];
   finished: Seat[];
   last: Move | null;
   lastPlayer: Seat;
-  /** The one who would have paid tribute has both big jokers. */
+  /** Those who would have paid tribute have both big jokers, or all three. */
   anti: boolean;
   /** 接风: the partner of somebody who is out leads. */
   relay: boolean;
@@ -74,6 +85,7 @@ export interface Look {
   log: { p: Seat; m: Move }[];
   /** Where in `log` each trick begins. */
   leads: number[];
+  /** One entry for each who pays, then one for each card that came back: up to six. */
   tribute: { from: Seat; to: Seat; card: Card; back: boolean }[];
   /** How many of each rank this seat has not seen: 2 to A, small joker, big joker. Only where everything can be looked up. */
   out?: number[];
@@ -101,9 +113,9 @@ interface Exports {
   gd_next(id: number): void;
   gd_legal(id: number): number;
   gd_play(id: number, seat: number, kind: number, key: number): number;
-  gd_read(level: number, kind: number, key: number, count: number): number;
-  gd_answers(level: number, kind: number, key: number, count: number): number;
-  gd_sort(level: number, taste: number): number;
+  gd_read(level: number, kind: number, key: number, count: number, people: number): number;
+  gd_answers(level: number, kind: number, key: number, count: number, people: number): number;
+  gd_sort(level: number, taste: number, people: number): number;
   gd_learn(): number;
   gd_think(id: number, level: number, budget: number, seed: number): number;
   gd_hint(id: number, seed: number): number;
@@ -129,23 +141,23 @@ export class Engine {
   }
 
   /** What `cards` can be played as on top of `last`, or by whoever leads. */
-  read(cards: Card[], level: number, last: Move | null): Move[] {
+  read(cards: Card[], level: number, last: Move | null, people: People = 4): Move[] {
     this.put(cards);
-    return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
+    return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0, people));
   }
   /** Everything that a hand can play on top of `last`, or lead, but for passing. Each play with as few wild cards as it takes. */
-  answers(hand: Card[], level: number, last: Move | null): Move[] {
+  answers(hand: Card[], level: number, last: Move | null, people: People = 4): Move[] {
     this.put(hand);
-    return this.json(this.x.gd_answers(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
+    return this.json(this.x.gd_answers(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0, people));
   }
   /** A hand in combinations, bombs first, put together by taste. */
-  sort(hand: Card[], level: number, taste: Taste = Taste.Even): Move[] {
+  sort(hand: Card[], level: number, taste: Taste = Taste.Even, people: People = 4): Move[] {
     this.put(hand);
-    return this.json(this.x.gd_sort(level, taste));
+    return this.json(this.x.gd_sort(level, taste, people));
   }
 
   open(rules: Rules, seed: [number, number]): Game {
-    this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, +rules.tribute, +rules.aceDouble, rules.rounds, +rules.bunched]);
+    this.put([rules.ace, +rules.streak, rules.report, rules.double, +rules.giveLevel, +rules.tribute, +rules.aceDouble, rules.rounds, +rules.bunched, ...(rules.people === 6 ? [6] : [])]);
     return new Game(this.x.gd_open(seed[0], seed[1]), this.x, this);
   }
   /** null for what is not a whole game of this version or the one before. */
@@ -166,10 +178,14 @@ export class Engine {
   /** @internal */ _bytes(n: number): Uint8Array { return this.bytes(n); }
 }
 
-/** A match, with all four hands. It exists only on the device that deals. */
+/** A match, with all hands. It exists only on the device that deals. */
 export class Game {
   constructor(private readonly id: number, private readonly x: Exports, private readonly e: Engine) {}
   look(seat: Seat): Look { return this.e._json(this.x.gd_look(this.id, seat)); }
+  /**
+   * The first one is always the simplest: to pass if one may, else the lowest single card, or the lowest card that
+   * may be given back. It is what the clock plays for somebody who is gone.
+   */
   legal(): Move[] { return this.e._json(this.x.gd_legal(this.id)); }
   /** False if it is not the turn of `seat` or the move is not legal; then nothing has happened. */
   play(seat: Seat, m: Move): boolean {
@@ -180,8 +196,9 @@ export class Game {
   save(): Uint8Array { return this.e._bytes(this.x.gd_save(this.id)); }
   /** What the one to move knows, and nothing more: the hands of the others are dealt anew. */
   blind(seed: number): Uint8Array { return this.e._bytes(this.x.gd_save_blind(this.id, seed)); }
+  /** Only with four people. */
   think(level: number, budget: number, seed: number): Move { return this.e._json(this.x.gd_think(this.id, level, budget, seed)); }
-  /** Good moves for the one to move, the best first. */
+  /** Good moves for the one to move, the best first. None with six people. */
   hint(seed: number): Move[] { return this.e._json(this.x.gd_hint(this.id, seed)); }
   close() { this.x.gd_close(this.id); }
 }
