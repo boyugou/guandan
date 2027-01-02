@@ -1,0 +1,209 @@
+// Nothing at the real table goes through anything else where one sees it: cards in the air and in every hand, the eggs with
+// their hats, what stands in the places, the discs. Whole rounds are played by the engine, and the picture goes on step by
+// step under the test, which measures the real triangles against each other: how deep, for how many pictures, and how much
+// of the line in which two things meet the camera sees. What is hidden is no fault, nor is what rests on the table.
+//   node tests/browser/solid.mjs [address]   only=round,places   SHOTS=folder: pictures of the worst   TABLE=1: all of it
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { E, engine } from './fingers.mjs';
+import { browser, done, errors, open, say } from './player.mjs';
+import { measure } from './solids.mjs';
+
+const args = process.argv.slice(2);
+const url = args.find((a) => a.startsWith('http')) ?? 'http://localhost:5199/';
+const only = args.find((a) => a.startsWith('only='))?.slice(5).split(',');
+const shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+/** In cm and px: less than this is the play of a hinge, not a cut. So many pictures, of 60 a second, are not noticed either. */
+const LEAST = { depth: 0.1, seen: 4, long: 3 };
+
+let seed = 1;
+const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+
+/** Every scene of a match as one seat sees it: `skip` rounds are played unseen, then `rounds` are told. */
+function match({ people, from, skip = 0, rounds = 1, rules = {}, bombs = 0.25 }) {
+  seed = from;
+  const g = engine.open({ ...E.RULES, people, ...rules }, [from, 77]);
+  const out = [];
+  for (let r = 0; r < skip + rounds; r++) {
+    const told = r >= skip;
+    for (let look = g.look(0); ; ) {
+      if (told) out.push(look);
+      if (look.phase >= E.Phase.RoundOver) break;
+      const all = g.legal();
+      const real = all.filter((m) => m.kind !== E.Kind.Pass);
+      const strong = real.filter((m) => m.kind === E.Kind.Bomb || m.kind === E.Kind.StraightFlush || m.kind === E.Kind.JokerBomb);
+      const soft = real.filter((m) => !strong.includes(m));
+      // what goes is played more often than not, the longer plays too, and a bomb now and then
+      const from = strong.length && random() < bombs ? strong : soft.length && (look.last === null || random() < 0.75) ? soft : all.filter((m) => m.kind === E.Kind.Pass).concat(soft.length ? [] : real).slice(0, 1);
+      const long = Math.max(...from.map((m) => m.cards.length));
+      const pick = look.last === null && random() < 0.6 ? from.filter((m) => m.cards.length === long) : from;
+      if (!g.play(look.current, pick[Math.floor(random() * Math.min(pick.length, 8))])) throw new Error('not legal');
+      look = g.look(0);
+    }
+    if (g.look(0).phase === E.Phase.MatchOver) break;
+    g.next();
+  }
+  g.close();
+  return out;
+}
+
+const b = await browser();
+const names = ['我', '阿庄', '小丁', '大伟', '小雨', '安安'];
+/** A page as a guest, whose table is this test. */
+async function guest({ people, looks = [], place = 'yard', size: [width, height] = [844, 390], prefs = {}, rules = {} }) {
+  let line;
+  const seats = names.slice(0, people).map((name, i) => ({ kind: 'person', id: `p${i}`, name, face: (i + 3) % 8, ...(looks[i] && { look: looks[i] }), here: true, host: i === 1, auto: false, place: i, loud: true }));
+  const settings = { rules: { ...E.RULES, people, ...rules }, clock: 0, recall: 'all', chat: true };
+  let turn = 1;
+  const tell = (look, more = {}) => line.send(JSON.stringify({ at: 'scene', scene: { seats, settings, me: 0, host: false, left: null, turn: ++turn, ready: [], story: { rounds: [], bomb: null }, look, ...more } }));
+  const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 2, prefs: { name: '我', place, voice: 0, sound: 0, music: 0, air: false, ...prefs } });
+  await page.evaluate(() => { let n = 7; Math.random = () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32); });
+  let hello;
+  const met = new Promise((r) => (hello = r));
+  await page.routeWebSocket(/\/ws$/, (ws) => { line = ws; ws.onMessage((m) => JSON.parse(m).do === 'hello' && hello()); });
+  await page.evaluate((word) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(word)).click(), say('进房间'));
+  await met;
+  tell(null);
+  await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.view === 'room');
+  await page.evaluate(measure, { ...LEAST, shots: !!shots });
+  const t = {
+    page, seats, tell,
+    go: (seconds, every = 1) => page.evaluate(([s, every]) => solid.go(s, every), [seconds, every]),
+    async show(look, seconds, every) {
+      tell(look);
+      await page.waitForFunction(([n, phase, current, round]) => { const l = document.querySelector('canvas.world').stage.shown?.look; return l && l.log.length === n && l.phase === phase && l.current === current && l.round === round; }, [look.log.length, look.phase, look.current, look.round], { polling: 5 });
+      await t.go(seconds, every);
+    },
+    async found(name) { report(name, await page.evaluate(() => solid.found())); },
+    close: () => page.context().close(),
+  };
+  return t;
+}
+
+const total = [];
+function report(where, { found, pictures }) {
+  const bad = found.filter((f) => f.long > LEAST.long);
+  console.log(`${where}: ${pictures} pictures, ${found.length} kinds of cuts seen, ${bad.length} for longer than ${LEAST.long}`);
+  for (const f of found) {
+    const { shot, ...rest } = f;
+    total.push({ where, ...rest });
+    if (process.env.TABLE || f.long > LEAST.long) console.log(`  ${f.long > LEAST.long ? 'BAD' : '   '} ${f.name}: ${(f.depth * 10).toFixed(1)} mm deep, ${Math.round(f.seen)} px seen, ${f.long} pictures in a row, ${f.all} in all, ${f.how}`);
+    if (shots && shot) writeFileSync(`${shots}/${where}-${f.name}.jpg`.replace(/[^\w\-./]+/g, '_'), Buffer.from(shot.split(',')[1], 'base64'));
+  }
+  if (bad.length) errors.push(`${where}: ${bad.map((f) => f.name).join('; ')}`);
+}
+
+/** Eggs in everything there is to wear, changed `n` times, in every mood and with all that can happen to them. */
+async function wardrobe(t, n, name, feelings = true) {
+  for (let k = 0; k < n; k++) {
+    await t.page.evaluate(async (k) => {
+      const s = solid.stage, looks = s.eggs.map((_, i) => `s${(k * 3 + i * 5) % 14}h${((k * 5 + i * 3) % 16) + 1}b${((k * 7 + i * 5) % 16) + 1}g${(k + i) % 3}n${(k + i * 2) % 7}e${(k + i) % 5}`);
+      s.eggs.forEach((e, i) => e.wear(looks[i]));
+      for (const l of looks) await s.workshop.fetch(l);
+      await new Promise((r) => setTimeout(r, 30));
+    }, k);
+    await t.page.evaluate((feelings) => {
+      const { eggs } = solid.stage;
+      for (const mood of ['calm', 'think', 'glad', 'sad', 'away']) {
+        for (const e of eggs) e.mood = mood;
+        solid.go(1.4, 4);
+      }
+      for (const e of eggs) e.mood = 'calm';
+      if (!feelings) return;
+      for (const what of ['bow', 'nod', 'startled', 'sour']) {
+        for (const e of eggs) e.feel(what, 0.8);
+        solid.go(0.8, 3);
+      }
+      for (const e of eggs) e.doze = true;
+      solid.go(2.5, 8);
+      for (const e of eggs) e.doze = false, e.hop(1.3);
+      solid.go(0.8, 2);
+    }, feelings);
+  }
+  await t.found(name);
+}
+
+const jobs = {
+  /** Every place with four and with six: at the table, in the room before, and after a round. */
+  async places() {
+    for (const place of (process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market'])) for (const people of [4, 6]) {
+      const t = await guest({ people, place });
+      await wardrobe(t, 4, `${place} ${people} room`, false);
+      const all = match({ people, from: 21 + people });
+      for (const l of all.slice(0, 2)) await t.show(l, 2.5);
+      await wardrobe(t, place === 'yard' ? 16 : 5, `${place} ${people} table`);
+      // enough for the heap to be as large as it gets
+      const end = all.findIndex((l) => l.phase === E.Phase.RoundOver);
+      for (const l of all.slice(Math.max(2, end - 45), end)) await t.show(l, 0.5, 3);
+      await t.found(`${place} ${people} heap`);
+      await t.show(all[end], 5);
+      await wardrobe(t, 4, `${place} ${people} over`, false);
+      await t.close();
+    }
+  },
+  /** The end of a match, with the winners in gold. */
+  async final() {
+    for (const [people, size] of [[4, [844, 390]], [6, [844, 390]], [6, [1440, 900]]]) {
+      const t = await guest({ people, size, rules: { rounds: 4 } });
+      const all = match({ people, from: 33, skip: 3, rules: { rounds: 4 } });
+      for (const l of all.slice(-4)) await t.show(l, l.phase === E.Phase.MatchOver ? 9 : 1);
+      await t.found(`final ${people} ${size.join('x')}`);
+      await t.close();
+    }
+  },
+  /** Cards that a finger has taken up, chosen ones, other ways to hold them, the other hand, other windows in the middle of it. */
+  async fingers() {
+    for (const [people, size, prefs] of [[4, [844, 390], {}], [6, [568, 320], { lefty: true }], [4, [390, 844], {}], [6, [951, 669], { shape: 'columns' }], [4, [669, 951], { shape: 'rows', lefty: true }], [6, [1440, 900], { shape: 'columns', big: true }]]) {
+      const t = await guest({ people, size, prefs });
+      const all = match({ people, from: 41 });
+      const mine = all.findIndex((l, i) => i > people * 2 && l.current === 0 && l.can);
+      for (const l of all.slice(0, mine + 1)) await t.show(l, l.log.length ? 0.4 : 2.5);
+      await t.go(1.5);
+      const name = `fingers ${people} ${size.join('x')}`;
+      await t.page.evaluate(() => {
+        const s = solid.stage, ids = s.columns.flatMap((c) => c.ids), { w, h } = s.size;
+        for (const k of [1, 4, ids.length]) { s.chosen = new Set(ids.slice(0, k)); solid.go(0.5); }
+        s.chosen = new Set(ids.filter((_, i) => i % 3 === 0)), solid.go(0.5);
+        for (const k of [1, 5]) {
+          for (let i = 0; i <= 60; i++) s.carry(ids.slice(3, 3 + k), w * (0.1 + 0.8 * (i / 60)), h * (0.9 - 0.45 * Math.sin((i / 60) * Math.PI))), solid.go(1 / 60);
+          s.carried = null, solid.go(0.6);
+        }
+        s.chosen = new Set();
+      });
+      await t.found(`${name} held`);
+      for (const [i, [width, height]] of [[568, 320], [1440, 900], [390, 844], [669, 951], [951, 669], [844, 390]].entries()) {
+        await t.show(all[mine + 1 + i], 0.15);
+        await t.page.setViewportSize({ width, height });
+        await t.page.waitForFunction(([a, b]) => { const { w, h } = solid.stage.size; return Math.max(w, h) === Math.max(a, b); }, [width, height]);
+        await t.go(1.5);
+      }
+      await t.found(`${name} resized`);
+      await t.close();
+    }
+  },
+  /** A whole round, the end of it, tribute, and the next round for a while. */
+  async round() {
+    for (const [people, size, from] of [[4, [844, 390], 11], [6, [844, 390], 12], [4, [1440, 900], 13], [6, [1440, 900], 14]]) {
+      const t = await guest({ people, size });
+      const all = match({ people, from, rounds: 2 });
+      const name = `round ${people} ${size.join('x')}`;
+      await t.show(all[0], 2.5);
+      await t.found(`${name} dealt`);
+      const end = all.findIndex((l) => l.phase === E.Phase.RoundOver);
+      for (const [i, l] of all.slice(1, end).entries()) await t.show(l, i % 9 > 6 ? 0.2 : 0.62);
+      await t.found(`${name} played`);
+      await t.show(all[end], 5);
+      await t.found(`${name} over`);
+      const play = all.findIndex((l, i) => i > end && l.phase === E.Phase.Play && l.log.length > 0);
+      for (const l of all.slice(end + 1, play)) await t.show(l, 3.2);
+      await t.found(`${name} tribute`);
+      for (const l of all.slice(play, play + 30)) await t.show(l, 0.5);
+      await t.found(`${name} again`);
+      await t.close();
+    }
+  },
+};
+for (const [name, job] of Object.entries(jobs)) if (!only || only.includes(name)) await job();
+await b.close();
+if (shots) writeFileSync(`${shots}/all.json`, JSON.stringify(total, null, 1));
+done('nothing goes through anything');
