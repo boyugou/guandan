@@ -67,16 +67,19 @@ async function look(width, height) {
     const wrong = [];
     for (const b of document.querySelectorAll('.parts button')) {
       b.click();
-      for (let y = -1, n = 0; n < 40; n++) {
-        await new Promise((r) => setTimeout(r, 50));
-        const now = document.querySelector('.settings .body').scrollTop;
-        if (now === y && n > 4) break;
-        y = now;
-      }
       const r = (e) => e.getBoundingClientRect();
-      const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
-      const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
-      if (!at || at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height || !b.classList.contains('on')) wrong.push(b.textContent);
+      const there = () => {
+        const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
+        const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
+        return at && !(at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height) && b.classList.contains('on');
+      };
+      // it has to be there and to stay: a busy machine scrolls with pauses
+      let held = 0;
+      for (let n = 0; n < 80 && held < 5; n++) {
+        await new Promise((r) => setTimeout(r, 50));
+        held = there() ? held + 1 : 0;
+      }
+      if (held < 5) wrong.push(b.textContent);
     }
     return wrong;
   });
