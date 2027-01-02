@@ -9,13 +9,13 @@ import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
-import { GUEST, ME, type Level, type Settings } from '../table/protocol';
+import { GUEST, HOST, ME, type Level, type Settings } from '../table/protocol';
 import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
 import { SETTINGS, settle } from '../table/settings';
-import { NAMES, PACE, Table, type Saved } from '../table/table';
+import { cleanName, NAMES, PACE, Table, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
@@ -123,11 +123,47 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || ME, face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
+export const me = (): Me => ({ key, name: prefs.value.name || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
 export function wear({ face, look }: Dressed) {
   prefer({ face, look });
   session.value?.link.meet(me());
+}
+
+/** The field for one's own name is open. */
+export const naming = signal(false);
+/** The others still read the old name, although it has been said again. */
+export const unheard = signal(false);
+let again: ReturnType<typeof setTimeout> | undefined;
+/** Another name, for the next table and for the one where one sits. Every version of a table takes it from a second `hello`. */
+export function rename(text: string) {
+  const name = cleanName(text);
+  prefer({ name });
+  clearTimeout(again);
+  unheard.value = false;
+  const link = session.peek()?.link;
+  if (!link) return;
+  const own = () => {
+    const s = link.scene.peek();
+    return s && s.me !== null ? s.seats[s.me].name : null;
+  };
+  // somebody without a name is called by what they are
+  const worn = (now: string) => (name ? now.replace(/ \d$/, '') === name || now === name : [ME, HOST, GUEST].some((x) => now.replace(/ \d$/, '') === t(x)));
+  if (own() === name) return;
+  link.meet(me());
+  const look = (waits: number[]) => {
+    again = setTimeout(() => {
+      const now = own();
+      if (session.peek()?.link !== link) return;
+      // a broken line says it by itself when it is whole again
+      if (link.state.peek() !== 'open' || now === null) return look(waits.length ? waits : [6000]);
+      unheard.value = !worn(now) && waits.length < 2;
+      if (worn(now)) return;
+      link.meet(me());
+      if (waits.length) look(waits);
+    }, waits.shift());
+  };
+  look([2500, 4000, 11_000]);
 }
 
 // ---- the engine ----

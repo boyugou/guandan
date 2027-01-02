@@ -8,7 +8,7 @@ import { change, COMPOSE, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOI
 import { NAMES } from '../table/table';
 import { Avatar, Button, Icon, IconButton, Portrait } from './kit';
 import { live } from './live';
-import { dressing, prefs, sheet, wear } from './state';
+import { dressing, naming, prefs, session, sheet, wear } from './state';
 import './wardrobe.css';
 
 /** What the eight are, by their faces. */
@@ -117,6 +117,7 @@ export function Wardrobe() {
   return (
     <main class={`wardrobe ${stage === false ? 'plain' : ''}`}>
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
+      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('起个名字')}</b><Icon name="pen" /></button>}
       <section class="sheet" role="dialog" aria-label={t('换个样子')} ref={box}>
         <header>
           {!COMPOSE ? <h2>{t('换个样子')}</h2> : <div class="tabs" role="tablist" aria-label={t('换个样子')} onKeyDown={steer}>

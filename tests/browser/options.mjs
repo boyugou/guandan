@@ -33,7 +33,7 @@ for (const flat of [false, true]) {
   await press('全桌一样');
   await press('短场');
   await press('不洗牌，炸弹多');
-  await page.evaluate(() => document.querySelector('[aria-label="进贡"]').querySelectorAll('button')[1].click());
+  await page.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent === '进贡').click());
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.rules);
   must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
