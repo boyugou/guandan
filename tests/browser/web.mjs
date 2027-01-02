@@ -1400,13 +1400,14 @@ const T = {
       const s = await p.page.evaluate(() => {
         const s = window.scenes?.at(-1);
         if (!s?.look || !document.querySelector('.player')) return null;
-        return { look: s.look, me: s.me, shown: [...document.querySelectorAll('.player')].map((e) => ({ at: Number((/\bs(\d)/.exec(e.className) ?? /\bat(\d)/.exec(e.className))[1]), ours: e.classList.contains('ours'), left: e.querySelector('.left b')?.textContent ?? null, name: e.querySelector('.name').textContent })), names: s.seats.map((x) => x.name || '空位'), hand: document.querySelectorAll('.hand .card').length };
+        return { look: s.look, me: s.me, shown: [...document.querySelectorAll('.player')].map((e) => ({ at: Number((/\bs(\d)/.exec(e.className) ?? /\bat(\d)/.exec(e.className))[1]), ours: e.classList.contains('ours'), left: e.querySelector('.left b')?.textContent ?? null, name: e.querySelector('.name').textContent })), names: s.seats.map((x) => x.name || '空位'), hand: document.querySelectorAll('.hand .card').length, counter: document.querySelector('.counter') && getComputedStyle(document.querySelector('.counter')).visibility };
       }).catch(() => null);
       const l = s && all[s.me];
       if (!l || s.look.round !== l.round || s.look.log.length !== l.log.length || s.look.tribute.length !== l.tribute.length || s.look.phase !== l.phase) return 0;
       const at = `${p.name}, round ${l.round}, ${l.log.length} plays`;
       for (const k of ['hand', 'left', 'finished', 'current', 'levels', 'log', 'leads']) holds(JSON.stringify(s.look[k]) === JSON.stringify(l[k]), `${at}: was told ${k} ${JSON.stringify(s.look[k])}, and it is ${JSON.stringify(l[k])}`);
       if (l.phase > 1) return 1;
+      holds(!l.log.length || s.counter !== 'hidden', `${p.name}, round ${l.round}: somebody has played, and the counter is not seen`);
       holds(s.shown.length >= n - 1, `${at}: ${s.shown.length} players are seen`);
       holds(s.hand === l.hand.length, `${at}: ${s.hand} cards are seen in a hand of ${l.hand.length}`);
       for (const q of s.shown) {
