@@ -423,6 +423,10 @@ export class Table {
     this.tell();
     this.stir(seat);
   }
+  /** At a table of six in a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
+  anew() {
+    if (this.six) for (const seat of this.seats) if (!this.chairs[seat].person?.port) this.dismiss(seat);
+  }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
     for (const seat of this.seats) this.dismiss(seat, true);

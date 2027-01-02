@@ -1220,6 +1220,43 @@ const T = {
     }
   },
   /** Six people, three decks: a round and the next one with tribute, a page loaded anew, somebody who stays away, and a seventh at the door. */
+  /** The room of six is closed, the match is gone on with later, and another room is opened. */
+  async again() {
+    const r = await room({ flat: true, init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
+    const host = r.host;
+    const seats = () => host.page.locator('.places .seat').count();
+    for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
+    await r.begin();
+    let n = 0;
+    await play(r.people, () => ++n > 20);
+    await press(host, '菜单');
+    await press(host, '不打了');
+    await press(host, '关掉房间');
+    say((await seats()) === 4, 'who has closed the room sits at a table of four');
+    for (const p of r.people.slice(1)) await p.context.close();
+    await press(host, '开房间');
+    await until(async () => (await seats()) === 6, 'another room is for six again', 10_000).then(() => say(true, 'another room is for six again'), () => say(false, 'another room is for six again'));
+    await press(host, '关掉房间');
+    await press(host, '离开');
+    await press(host, '接着上回打');
+    await host.page.waitForSelector('.player.six');
+    // the host plays until it is the turn of somebody who is not there
+    await play([host], () => host.page.evaluate(() => !!document.querySelector('.waits')));
+    await host.page.waitForSelector('.waits');
+    await shot(host, 'again-no-room');
+    say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('请朋友进来')), 'without a room it is said how friends get in');
+    await host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+    await (await host.page.$('.waits button >> text=请朋友进来') ? press(host, '请朋友进来', '.waits button') : press(host, '菜单').then(() => press(host, '请朋友进来')));
+    await host.page.waitForSelector('.invitation .code:not(.off)');
+    await shot(host, 'again-invites');
+    await press(host, '复制链接');
+    const link = await until(() => host.page.evaluate(() => window.copied), 'the new link');
+    const b = await person('小丁', link, r.brokers, { face: 1 });
+    await press(b, '进房间');
+    await until(async () => (await scene(b))?.look, 'a friend sits in the match again', 15_000).then(() => say(true, 'a friend sits in the match again'), () => say(false, 'a friend sits in the match again'));
+    r.people.splice(1, 9, b);
+    await r.close();
+  },
   async six() {
     const r = await room({ flat: process.env.REAL !== '1', init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
