@@ -581,9 +581,9 @@ export class Stage {
     // Whatever moves by itself has to be named here, or it is seen at the rate of a picture that rests.
     const moving = this.deck.busy || this.burst.busy || this.world.busy || this.shake > 0.02 || this.path.busy || this.lamp.busy || this.dusk.busy || this.plans.length > 0 || this.rites.busy || this.hush.to > 0 || this.hush.now > 0.01 || this.flare > 0.01 || this.eggs.some((e) => e.root.visible && e.busy);
     if (moving) this.stir(0.4);
-    // the first hops of the winners are seen in full, not those of a whole evening
-    const hops = this.eggs.some((e) => e.hops);
-    if (hops && this.clock - this.news < 6) this.awake = Math.max(this.awake, this.clock + 0.1);
+    // winners are glad for some seconds only, and seen in full as long: between 60 pictures and 30 they would stutter
+    const hops = this.eggs.some((e) => e.root.visible && (e.hops || e.merry));
+    if (hops) this.awake = Math.max(this.awake, this.clock + 0.1);
     // while nothing happens but a little swaying, a few pictures are enough, and the phone stays cool
     const every = this.every(), resting = this.resting;
     if (early(gone, every, this.tick)) return;
@@ -629,7 +629,11 @@ export class Stage {
     this.renderer.toneMappingExposure = this.world.exposure * (1 - 0.55 * (this.bursts ? this.hush.now : 0)) * (1 - 0.1 * this.dusk.deep) * (1 + this.flare);
     // breathing moves a shadow by less than one can see
     // and on a screen of 120 the shadow of what flies may be that of the picture before
-    if (Math.abs(this.clock - this.cast) > (moving || hops ? 0.0105 : resting ? 0.09 : 0.03)) {
+    const due = Math.abs(this.clock - this.cast) > (moving || hops ? 0.0105 : resting ? 0.09 : 0.03);
+    // but no head may leave its own behind, or its hat is dark in every second picture
+    const outran = this.eggs.filter((e) => e.outran(due)).length > 0;
+    if (due || outran) {
+      if (!due) for (const e of this.eggs) e.outran(true);
       this.renderer.shadowMap.needsUpdate = true;
       this.cast = this.clock;
     }
@@ -1369,6 +1373,7 @@ export class Stage {
       this.eggs[0].root.visible = false;
     }
     this.shown = scene;
+    const ended = look.phase >= Phase.RoundOver && !this.over_;
     const rel = (s: number) => (s - look.me + n) % n;
     const over = look.phase >= Phase.RoundOver;
     if (over !== this.over_) this.gather(scene);
@@ -1396,6 +1401,7 @@ export class Stage {
       else if (look.current === s) mood = 'think';
       else if (look.finished.includes(s as 0)) mood = 'glad';
       egg.mood = mood;
+      if (ended) egg.cheer();
       if (look.phase !== Phase.MatchOver) egg.end(null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
       const [x, z] = eye === at ? this.spot(at) : eye ? seats[eye] : over ? [0, 0] : [0, 30];

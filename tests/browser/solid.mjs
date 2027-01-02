@@ -57,7 +57,7 @@ function match({ people, from, skip = 0, rounds = 1, rules = {}, bombs = 0.25 })
 const b = await browser();
 const names = ['我', '阿庄', '小丁', '大伟', '小雨', '安安'];
 /** A page as a guest, whose table is this test. */
-async function guest({ people, looks = [], place = 'yard', size: [width, height] = [844, 390], prefs = {}, rules = {} }) {
+async function guest({ people, looks = [], place = 'yard', size: [width, height] = [844, 390], prefs = {}, rules = {}, bare = false }) {
   let line;
   const seats = names.slice(0, people).map((name, i) => ({ kind: 'person', id: `p${i}`, name, face: (i + 3) % 8, ...(looks[i] && { look: looks[i] }), here: true, host: i === 1, auto: false, place: i, loud: true }));
   const settings = { rules: { ...E.RULES, people, ...rules }, clock: 0, recall: 'all', chat: true };
@@ -74,10 +74,17 @@ async function guest({ people, looks = [], place = 'yard', size: [width, height]
   await met;
   tell(null);
   await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.view === 'room');
-  await page.evaluate(measure, { ...LEAST, shots: !!shots });
+  if (!bare) await page.evaluate(measure, { ...LEAST, shots: !!shots });
   // the cards of the front page go by this clock as well: nobody is dealt cards while they still fade
-  await page.evaluate(() => { for (let i = 0; i < 60; i++) solid.step(); });
-  await page.evaluate((from) => (chance(from), solid.begin()), step);
+  if (!bare) {
+    await page.evaluate(() => { for (let i = 0; i < 60; i++) solid.step(); });
+    await page.evaluate((from) => (chance(from), solid.begin()), step);
+  } else await page.evaluate(() => {
+    // what is drawn is looked at, and only the clock is the one of the test
+    const s = document.querySelector('canvas.world').stage;
+    s.away = true, cancelAnimationFrame(s.asked), clearTimeout(s.sleep);
+    window.solid = { stage: s, go(seconds) { for (let i = 0; i < seconds * 60; i++) s.frame(s.last + 1000 / 60); } };
+  });
   const t = {
     page, seats, tell,
     chance: () => ++step,
@@ -426,6 +433,61 @@ const jobs = {
       await t.found(`${name} tribute`);
       for (const l of all.slice(play, play + 30)) await t.show(l, 0.5);
       await t.found(`${name} again`);
+      await t.close();
+    }
+  },
+  /**
+   * A hat never lies in the shadow it threw a moment ago: that flickers, dark in one picture and light in the next. Every
+   * picture as a screen of 60 or 120 gets it, against the same one with its own shadow, from one's last card on.
+   */
+  async hats() {
+    for (const [hz, looks, place] of [[60, [0, 1, 5, 6], 'yard'], [120, [1, 2, 7, 4], 'yard'], [120, [7, 3, 0, 1], 'lamp']]) {
+      const t = await guest({ people: 4, size: [844, 390], looks: looks.map((i) => SETS[i]), place, rules: { rounds: 1 }, bare: true });
+      let all;
+      // one is out before the round is
+      for (let from = 1; !all; from++) all = ((m) => (m.at(-1).finished.indexOf(0) === 0 || m.at(-1).finished.indexOf(0) === 1) && m)(match({ people: 4, from, rules: { rounds: 1 } }));
+      const out = all.findIndex((l) => l.finished.includes(0));
+      await t.show(all[out - 1], 2.5);
+      let pictures = 0, worst = 0, stutters = 0;
+      for (const l of [...all.slice(out, out + 4), all.at(-1)]) {
+        const over = l === all.at(-1);
+        await t.show(l, 0);
+        const seen = await t.page.evaluate(([hz, turns, from]) => {
+          chance(from);
+          const s = solid.stage, { canvas, renderer } = s, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), N = (c.width = c.height = 64);
+          const grab = ([x, y, r]) => (g.clearRect(0, 0, N, N), g.drawImage(canvas, x - r, y - r, 2 * r, 2 * r, 0, 0, N, N), g.getImageData(0, 0, N, N).data);
+          let ms = s.last, worst = 0, pictures = 0, stutters = 0;
+          s.tick = 1 / hz;
+          for (let i = 0; i < turns; i++) {
+            ms += 1000 / hz;
+            const { drawn } = s;
+            s.frame(ms);
+            if (s.drawn === drawn) { if (s.eggs.some((e) => e.root.visible && e.up > 0)) stutters++; continue; }
+            pictures++;
+            const heads = s.eggs.filter((e) => e.root.visible).map((e) => {
+              const V = s.camera.position.constructor, k = canvas.width / 2, h = canvas.height / 2;
+              const p = new V(0, e.tall * 0.78, 0).applyMatrix4(e.body.matrixWorld), q = p.clone().project(s.camera);
+              const r = new V(3.2, 0, 0).applyQuaternion(s.camera.quaternion).multiplyScalar(e.root.scale.x).add(p).project(s.camera);
+              return [(q.x + 1) * k, (1 - q.y) * h, Math.abs(r.x - q.x) * k];
+            });
+            const now = heads.map(grab);
+            renderer.shadowMap.needsUpdate = true;
+            renderer.render(s.scene, s.camera);
+            heads.forEach((h, j) => {
+              const a = now[j], b = grab(h);
+              let n = 0;
+              for (let p = 0; p < a.length; p += 4) if (Math.max(Math.abs(a[p] - b[p]), Math.abs(a[p + 1] - b[p + 1]), Math.abs(a[p + 2] - b[p + 2])) > 24) n++;
+              worst = Math.max(worst, n / N / N);
+            });
+          }
+          return { pictures, worst, stutters };
+        }, [hz, (over ? 9 : 1.2) * hz, t.chance()]);
+        pictures += seen.pictures, worst = Math.max(worst, seen.worst), stutters += seen.stutters;
+      }
+      const name = `hats ${place} ${hz} Hz`;
+      console.log(`${name}: ${pictures} pictures, at most ${(worst * 100).toFixed(1)} % of a head in an old shadow, ${stutters} pictures left out while somebody was in the air`);
+      if (worst > 0.01) errors.push(`${name}: hats flicker`);
+      if (stutters) errors.push(`${name}: hops stutter`);
       await t.close();
     }
   },

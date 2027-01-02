@@ -10,6 +10,9 @@ export type Mood = 'calm' | 'think' | 'glad' | 'sad' | 'away';
 export type Feeling = 'startled' | 'wide' | 'glad' | 'bow' | 'nod' | 'sour' | 'fidget';
 export const TALL = 5.7;
 
+/** How far a head may be from where its shadow was drawn, in cm. */
+const STALE = 0.03;
+const TOP = new THREE.Vector3(), SIDE = new THREE.Vector3();
 const ease = (now: number, to: number, dt: number, speed: number) => now + (to - now) * (1 - Math.exp(-dt * speed));
 
 export class Egg {
@@ -58,6 +61,11 @@ export class Egg {
   /** Its eyes fall shut, its head sinks, and up it comes again. */
   doze = false;
   private sleep = 0;
+  /** Seconds for which it has been glad: it rolls and hops for a while, and then only sways. */
+  private since = 0;
+  private joy = 0;
+  /** Where its head was when the shadows were drawn. */
+  private readonly head = { top: new THREE.Vector3(NaN), side: new THREE.Vector3(), loose: 0 };
   private pitch = 0;
 
   /** `changed` is called when something new has been put on. */
@@ -132,6 +140,29 @@ export class Egg {
   get hops() {
     return this.up > 0 || this.squash > 0.03;
   }
+  /** It rolls for joy: seen at every picture of the screen, or it stutters. */
+  get merry() {
+    return this.joy > 0.05;
+  }
+  /** There is something new to be glad about. */
+  cheer() {
+    this.since = 0;
+  }
+  /**
+   * Whether its head has gone so far since the shadows were drawn that a hat would lie in the shadow it threw a moment ago:
+   * that flickers, dark in one picture and light in the next. Asked once for each picture; `drawn` when they are drawn anyway.
+   */
+  outran(drawn: boolean) {
+    const { head, root, body } = this;
+    if (!root.visible) return false;
+    body.updateMatrix();
+    TOP.set(0, this.tall, 0).applyMatrix4(body.matrix).multiplyScalar(root.scale.x).add(root.position);
+    SIDE.set(5, this.tall * 0.75, 0).applyMatrix4(body.matrix).multiplyScalar(root.scale.x).add(root.position);
+    const loose = this.loose.reduce((n, l) => n + l.x + l.z, 0);
+    const far = !(Math.max(TOP.distanceTo(head.top), SIDE.distanceTo(head.side), Math.abs(loose - head.loose) * 3) < STALE);
+    if (far || drawn) head.top.copy(TOP), head.side.copy(SIDE), (head.loose = loose);
+    return far;
+  }
   /** For a moment, over the mood it is in. */
   feel(what: Feeling, seconds: number) {
     if (this.mood !== 'away') this.felt = { what, left: seconds, of: seconds };
@@ -167,6 +198,8 @@ export class Egg {
         l.vz += (-(l.z + z * 0.8) * l.quick * l.quick - l.vz * 3) * d;
         l.x = THREE.MathUtils.clamp(l.x + l.vx * d, -0.5, 0.25);
         l.z = THREE.MathUtils.clamp(l.z + l.vz * d, -0.5, 0.5);
+        // what hangs beside the head lies against the shell, and does not swing into it
+        if (Math.abs(l.hinge.position.x) > 1.5 && l.z * side < 0) (l.z = 0), (l.vz *= -0.3);
       }
       l.hinge.rotation.set(l.x, 0, l.z);
     }
@@ -190,6 +223,8 @@ export class Egg {
     /** How far it is through it, 0 to 1. */
     const part = this.felt ? 1 - this.felt.left / this.felt.of : 0;
     const mood = felt === 'glad' ? 'glad' : felt ? 'calm' : this.mood;
+    this.since = mood === 'glad' ? this.since + dt : 0;
+    this.joy = ease(this.joy, mood === 'glad' && this.since < 7 ? 1 : 0, dt, mood === 'glad' ? (this.since < 7 ? 18 : 1.5) : 18);
     this.sleep = ease(this.sleep, this.doze ? 1 : 0, dt, this.doze ? 0.7 : 9);
     const at = this.root.position;
     const on = this.follow ?? this.eyesOn;
@@ -200,14 +235,14 @@ export class Egg {
     this.glance = ease(this.glance, THREE.MathUtils.clamp(off, -0.9, 0.9), dt, 9);
     this.tight = ease(this.tight, mood === 'away' || mood === 'sad' ? 0 : this.nerve, dt, 3);
     const lean = felt === 'startled' ? -0.3 : felt === 'nod' ? 0.05 + 0.24 * Math.max(0, Math.sin(part * 4 * Math.PI)) : felt === 'sour' ? 0.12 : mood === 'think' ? 0.17 + Math.sin(s * 2.1) * 0.035 : mood === 'sad' ? 0.3 : mood === 'away' ? -0.12 : Math.sin(s * 0.8) * 0.018;
-    const roll = felt === 'sour' ? 0.13 : felt === 'fidget' ? Math.sin(part * 4 * Math.PI) * 0.15 : mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
+    const roll = felt === 'sour' ? 0.13 : felt === 'fidget' ? Math.sin(part * 4 * Math.PI) * 0.15 : mood === 'think' ? Math.sin(s * 2.7) * 0.085 : mood === 'glad' ? Math.sin(s * 9) * 0.16 * this.joy + Math.sin(s * 1.9) * 0.05 * (1 - this.joy) : mood === 'sad' ? 0.1 + Math.sin(s * 0.9) * 0.03 : mood === 'away' ? 0.42 : Math.sin(s * 0.57) * 0.03;
     this.lean = ease(this.lean, Math.min(this.most, felt === 'bow' ? 0.35 : lean + this.tight * 0.09 + this.sleep * (0.24 + Math.sin(s * 1.1) * 0.06)), dt, felt === 'nod' ? 16 : 6);
     this.roll = ease(this.roll, roll + this.sleep * 0.1, dt, mood === 'glad' || felt === 'fidget' ? 18 : 6);
     // up to what is in the air, down to what lies there
     const far = Math.hypot(on.x - at.x, on.z - at.z);
     this.pitch = ease(this.pitch, THREE.MathUtils.clamp((on.y - 4.5) / Math.max(6, far), -0.4, 0.5), dt, 9);
     this.jolt = ease(this.jolt, 0, dt, 5);
-    if (mood === 'glad' && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
+    if (mood === 'glad' && this.since < 7 && this.up <= 0 && Math.sin(s * 3.1) > 0.93) this.hop(0.8);
     if (this.way) {
       const w = this.way;
       w.t = Math.min(1, w.t + dt / 0.85);
