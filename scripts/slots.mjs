@@ -32,7 +32,9 @@ for (const [s, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(s, () 
 /** Waits for one of `count` places, and for a quarter of the memory to be free. Kept until the process ends, or until the returned function is called. */
 export async function slot(name, count = 1) {
   if (process.env.CI) return () => {};
-  for (let told = false; ; await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000))) {
+  // FIRST=1 for what a release waits for: it asks more often than the others and so gets the next place
+  const pace = process.env.FIRST ? 250 : 1000;
+  for (let told = false; ; await new Promise((r) => setTimeout(r, pace + Math.random() * pace))) {
     if ((await room()).free > 25) {
       for (let i = 0; i < count; i++) {
         const file = join(tmpdir(), `guandan-${name}-${i}`);

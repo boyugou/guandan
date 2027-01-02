@@ -97,7 +97,7 @@ async function play(who, stop = () => false) {
 const some = (n) => () => --n < 0;
 try {
   for (const [name, face, where, o] of [['小丁', 1, chromium], ['老魏', 2, webkit, { flat: false }], ['阿梅', 3, chromium, { width: 568, height: 320 }], ['大刘', 4, webkit], ['小周', 5, chromium, { width: 390, height: 844 }]]) {
-    if (people.length === 5) say(!(await app.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => b.textContent.includes('开始')))), 'five cannot begin');
+    if (people.length === 5) say((await app.evaluate(() => document.querySelectorAll('.skill').length)) === 1, 'five, and a robot on the empty seat');
     const p = await person(name, face, where, o);
     await until(() => scene(p), `${name} is in`);
     people.push(p);
@@ -132,10 +132,10 @@ try {
   await d.page.goto('about:blank');
   await until(() => !scene(w).seats[gone].here, 'the others read that one is gone');
   await play(people.filter((p) => p !== d), () => scene(w).look.current === gone);
-  const { turn } = scene(w);
-  await pause(8000);
-  say(scene(w).turn === turn && (await read(host)).includes(`${d.name}掉线了，正在等待重新连接`), 'the table waits for who is away, and says so');
+  const { turn } = scene(w), since = Date.now();
   await shot(host, 'waits');
+  await until(() => scene(w).turn > turn, 'a robot plays for who is away');
+  say(scene(w).seats[gone].kind === 'person', `a robot plays for who is away after ${Date.now() - since} ms, and the seat stays theirs`);
   await d.page.goto(url);
   await press(d, '进房间', '.guest button');
   await until(() => scene(d)?.look, 'back');
