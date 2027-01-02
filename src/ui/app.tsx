@@ -251,8 +251,9 @@ export function App() {
       {opened.value && !s && <PracticeSheet />}
       {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
+      {/* During a hand the notice shares the header with chat. */}
+      {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
       {/* over whatever is open: it has to be read and pressed */}
-      {s && <Comings />}
       {s && <Called />}
       {s && <Line />}
     </div>

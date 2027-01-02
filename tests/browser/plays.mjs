@@ -54,7 +54,7 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     if (width === 568 && lefty) await speak(page);
     const wrong = await page.evaluate(() => {
       const s = document.querySelector('canvas.world').stage;
-      const notes = [...document.querySelectorAll('.speaks p, .counter, .tag, .says, .remark')].map((e) => e.getBoundingClientRect());
+      const notes = [...document.querySelectorAll('.speaks p, .counter, .tag, .says, .remark, .comings')].map((e) => e.getBoundingClientRect());
       const plays = [...s.spots.values()].flatMap(({ cards }) => cards);
       const others = [...plays, ...s.hand.values(), ...[...s.fans.values()].flat()];
       const lost = new Set();
@@ -127,15 +127,28 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     assert.deepEqual(await selection(), before, 'reading a message keeps the same cards selected');
 
     // A guest takes over the same cards while the previous speaker's words are still on screen.
+    if (await p.locator('main.table').count()) await p.setViewportSize({ width: 480, height: 320 });
     const seat = (me + 1) % people, was = seats[seat];
     assert.equal(await note.count(), 1);
     seats[seat] = { ...was, id: 'new', name: '新来的' };
     tell(moves.at(-1));
     await p.getByText('新来的', { exact: true }).first().waitFor({ timeout: 3000 });
     assert.equal(await note.count(), 0, 'a replacement never inherits a message');
+    const arrival = p.locator('.comings').filter({ hasText: '新来的' });
+    await arrival.waitFor({ timeout: 3000 });
+    const apart = () => arrival.evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      return [...document.querySelectorAll('.remark, .speaks.above p, .scores, .levels, .tools, .deep0 .fan')].every((other) => {
+        const b = other.getBoundingClientRect();
+        return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      });
+    });
+    assert.ok(await apart(), 'the arrival leaves the play hint visible');
     line.send(JSON.stringify({ at: 'write', seat, text: '我来了' }));
     const fresh = p.locator('.remark').filter({ hasText: '我来了' });
     assert.equal(await fresh.locator('b').textContent({ timeout: 3000 }), '新来的');
+    assert.ok(await apart(), 'the arrival leaves the new message visible');
+    assert.ok(await fresh.locator('.says').isVisible(), 'the preview has room for text');
     await fresh.tap({ timeout: 3000 });
     await p.waitForSelector('.lately-list');
     const names = await p.locator('.lately-list li b').allTextContents();
