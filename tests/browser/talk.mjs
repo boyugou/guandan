@@ -145,9 +145,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
 
   // the host ends it for all
   await press(host, '菜单');
-  await press(host, '全桌一样');
+  await press(host, '房间设置');
   await host.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent === '打字聊天').click());
-  must(await host.evaluate(() => document.querySelector('[aria-label="出过的牌"] button').disabled), 'what may be looked up is fixed for the match');
+  must(await host.evaluate(() => document.querySelector('[aria-label="洗牌"] button').disabled && !document.querySelector('[aria-label="回看出牌"] button').disabled), 'the rules are fixed for the match, and what may be looked up is not');
   await host.keyboard.press('Escape');
   await guest.locator('.talk-button').click();
   await guest.waitForSelector('.own-words p');

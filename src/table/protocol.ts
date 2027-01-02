@@ -18,14 +18,21 @@ export type Sitter =
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
 export type Recall = 'all' | 'last' | 'none';
+/** What one may look up while a round is played. Once it is over, all of it lies open. */
+export interface Lookup {
+  recall: Recall;
+  /** How many of each rank are still out. */
+  counter: boolean;
+}
 
-export interface Settings {
+export interface Settings extends Lookup {
   rules: Rules;
   /** Seconds for one turn, 0: as long as you like. */
   clock: 0 | 15 | 30 | 60;
-  recall: Recall;
   /** People may type messages. */
   chat: boolean;
+  /** Chosen while a round is played, and so that it is fair to all: from the next one on. */
+  next?: Lookup;
 }
 
 /** Everything a page shows, for one seat. */

@@ -216,19 +216,19 @@ export const en: Words = {
   '出完理一理，你还剩 {a} 手，它还剩 {b} 手': 'Sorted afterwards, you have {a} plays left, the network {b}', '同样是{kind}，它出得更小': 'The same kind, {kind}, but a lower one', '外面没有比它更大的{kind}了': 'Nothing higher is out there: {kind}', '{name}这时只剩 {n} 张': 'only {n} left: {name}', '；': '; ',
 
   // ---- looking back, and typing ----
-  '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Look back at the last trick only', '出过的牌不能翻看': 'No looking back at played cards',
+  '记牌器和回看': 'Counting and looking back', '允许': 'Allowed', '不允许': 'Not allowed', '显示外面每种牌还剩几张': 'Shows how many of each card are still out', '下一副生效': 'From the next round on', '回看出牌': 'Looking back at plays', '这一副里出过的牌': 'The cards played in this round', '所有轮': 'Every trick', '只看上一轮': 'Last trick', '不能回看': 'None', '有记牌器': 'Card counter', '没有记牌器': 'No card counter', '能回看每一轮': 'Look back: every trick', '只能回看上一轮': 'Look back: last trick only', '不能回看出牌': 'No looking back', '房主修改了设置，下一副生效：{what}': 'Host changed, next round: {what}',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
-  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，大家都一样': 'You decide for everyone', '房主定的，大家都一样': 'Set by the host for everyone',
+  '只管自己': 'Just me', '只改这台设备': 'On this device only', '房间设置': 'Room settings', '下一桌照这样打': 'For your next table', '你来定，大家都一样': 'You decide for everyone', '房主定的，大家都一样': 'Set by the host for everyone',
   '几个人打': 'How many play', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打掼蛋，六个人一桌，三副牌。': 'Come and play Guandan: six players, three decks.',
   '队友': 'Partner', '等人来': 'Open seat', '空位子': 'Open seat', '谁坐这里？': 'Who sits here?', '坐过去': 'Move here', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人齐了，{name}就开局。': '{name} starts once everyone is here.',
-  '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
+  '现在可以修改时限和打字聊天；记牌器和回看的修改下一副生效；其他规则下一场才能修改。': 'The timer and typed chat can change now. Changes to the card counter and looking back count from the next round, other rules can change in the next match.', '这场已经开打。': 'The match has begun.',
   '打牌': 'Play', '上划出牌': 'Swipe up to play', '选好牌，往桌上快划一下就出': 'Choose cards, then flick them onto the table', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
-  '成套的规矩': 'Sets of rules', '怎么打': 'The match', '牌桌': 'At the table', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
+  '成套的规矩': 'Sets of rules', '怎么打': 'The match', '牌桌': 'At the table', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '打到过 A，有记牌器，能回看': 'Past the ace, with card counter and looking back', '8 副，限时，没有记牌器，不能回看': '8 rounds, timed, no card counter, no looking back', '4 副分胜负，有记牌器，能回看': '4 rounds, with card counter and looking back',
   '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '不进贡': 'No tribute',
   '战绩': 'Record', '还没有。打完一副就有了。': 'Nothing yet. Play a round.', '场赢了': 'matches won', '副赢了': 'rounds won', '双下对家': '1-2 wins', '被双下': '1-2 losses', '和谁打': 'With whom', '一队，赢': 'Together, won', '对面，赢': 'Against, won',
   '从 {day} 记起。': 'Since {day}. ', '只记在这台设备上，不发给谁。托管打完的那副不算。': 'Kept on this device only. Rounds finished on autoplay do not count.', '都擦掉': 'Erase all', '从头记': 'Start over', '出牌键': 'Play button', '更多理法': 'More ways', '排在王的后面': 'Right after the jokers', '打几就排在几的位置': 'Where their rank stands', '红桃级牌放在一头，别的按大小': 'Wild cards at one end, the others by strength', '平面的牌桌，旧手机也顺': 'A flat table, smooth on old phones', '没那么细，少耗电': 'Less detail, less power', '最细，多耗电': 'Most detail, more power',

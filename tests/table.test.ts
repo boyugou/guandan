@@ -516,9 +516,9 @@ test('a match put away without its settings goes on by the usual ones', () => {
   expect(new Guest(table, '甲', true).scene.settings).toEqual(SETTINGS);
 });
 
-for (const may of ['last', 'none'] as Recall[]) {
-  test(`a seat that may look up “${may}” is never sent more`, async () => {
-    open({ ...SETTINGS, recall: may });
+for (const may of ['all', 'last', 'none'] as Recall[]) for (const counter of [true, false]) {
+  test(`a seat that may look up “${may}”, ${counter ? 'with' : 'without'} the counter, is never sent more`, async () => {
+    open({ ...SETTINGS, recall: may, counter });
     const a = new Guest(table, '甲', true);
     const b = new Guest(table, '乙');
     table.begin();
@@ -533,9 +533,15 @@ for (const may of ['last', 'none'] as Recall[]) {
       if (!look) continue;
       if (!look.result) {
         looked++;
-        expect(Object.keys(look)).not.toContain('out');
-        expect(look.leads.length).toBeLessThanOrEqual(may === 'last' ? 2 : 1);
-        if (look.log.length) expect([look.leads[0], look.tribute]).toEqual([0, []]);
+        expect('out' in look).toBe(counter);
+        // the cards that all the others hold together, which one can count oneself, and nobody's in particular
+        if (look.out) expect(look.out.reduce((a, b) => a + b)).toBeLessThanOrEqual(108 - look.hand.length);
+        for (const k of ['rest', 'hands']) expect(Object.keys(look)).not.toContain(k);
+        if (may === 'all') expect(look.goneTricks).toBeUndefined();
+        else {
+          expect(look.leads.length).toBeLessThanOrEqual(may === 'last' ? 2 : 1);
+          if (look.log.length) expect([look.leads[0], look.tribute]).toEqual([0, []]);
+        }
         // from scene to scene nothing is missed that one has to hear and see
         heard = before?.round === look.round ? [...heard, ...words(since(before, look))] : words(look.log);
         expect(heard).toHaveLength(played(look));
@@ -556,11 +562,18 @@ test('what is told of the tricks', () => {
   const pass = { kind: Kind.Pass, key: 0, cards: [] };
   const log = Array.from({ length: 11 }, (_, i) => ({ p: (i % 4) as 0, m: { ...pass, key: i } }));
   const look = { log, leads: [0, 4, 8], out: [1], tribute: [{}] } as unknown as Look;
-  expect(recalled(look, 'all')).toBe(look);
-  expect(recalled(look, 'last')).toMatchObject({ log: log.slice(4), leads: [0, 4], gone: 4, goneTricks: 1, tribute: [] });
-  expect(recalled(look, 'none')).toMatchObject({ log: log.slice(8), leads: [0], gone: 8, goneTricks: 2 });
+  const with_ = (recall: Recall, counter = false) => ({ recall, counter });
+  expect(recalled(look, with_('all', true))).toBe(look);
+  const { out: _, ...uncounted } = look;
+  expect(recalled(look, with_('all'))).toEqual(uncounted);
+  for (const recall of ['last', 'none'] as Recall[]) {
+    expect(recalled(look, with_(recall, true))).toEqual({ ...recalled(look, with_(recall)), out: [1] });
+    expect(recalled(look, with_(recall))).not.toHaveProperty('out');
+  }
+  expect(recalled(look, with_('last'))).toMatchObject({ log: log.slice(4), leads: [0, 4], gone: 4, goneTricks: 1, tribute: [] });
+  expect(recalled(look, with_('none'))).toMatchObject({ log: log.slice(8), leads: [0], gone: 8, goneTricks: 2 });
   const first = { ...look, log: [], leads: [] } as Look;
-  expect(recalled(first, 'none')).toMatchObject({ log: [], leads: [], gone: 0, tribute: [{}] });
+  expect(recalled(first, with_('none'))).toMatchObject({ log: [], leads: [], gone: 0, tribute: [{}] });
 });
 
 test('sentences are plain text, short, and not too many', () => {
@@ -589,11 +602,50 @@ test('what somebody types reaches everybody, unless the host has switched it off
   table.set({ ...table.settings, chat: false });
   a.say({ do: 'write', text: '你好' });
   expect(got(b)).toHaveLength(1);
-  // neither of it is kept, and what may be looked up is fixed for the match
+  // neither of it is kept
   expect(JSON.stringify(table.saved())).not.toContain('好牌');
-  table.set({ ...table.settings, recall: 'none' });
-  expect(table.settings.recall).toBe('all');
 });
+
+test('what may be looked up is changed from one round to the next, and everybody is told before', () => {
+  open({ ...SETTINGS, clock: 0 });
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  const now = (g: Guest) => [g.scene.settings.recall, g.scene.settings.counter, g.scene.settings.next, !!g.scene.look!.out];
+  table.set({ ...table.settings, recall: 'none', counter: false });
+  // this round goes on as it began
+  const next = { recall: 'none', counter: false };
+  for (const g of [a, b]) expect(now(g)).toEqual(['all', true, next, true]);
+  // the clock changed in between takes nothing back, and a change taken back is none
+  table.set({ ...table.settings, clock: 60 });
+  expect(b.scene.settings).toMatchObject({ clock: 60, next });
+  table.set({ ...table.settings, next: { recall: 'all', counter: true } });
+  expect(b.scene.settings).not.toHaveProperty('next');
+  table.set({ ...table.settings, next: { recall: 'last', counter: false }, clock: 0 });
+  // it is kept with the match, and so are the rules, which stay
+  table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
+  expect(table.settings.rules.rounds).toBe(0);
+  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false });
+  // the next match, like the next round, is played by it
+  table.begin();
+  for (const g of [a, b]) expect(now(g)).toEqual(['last', false, undefined, false]);
+  // back at the seats it holds at once
+  table.end();
+  table.set({ ...table.settings, counter: true });
+  expect(b.scene.settings).toMatchObject({ recall: 'last', counter: true });
+  expect(b.scene.settings).not.toHaveProperty('next');
+});
+
+test('the next round is played by what was chosen during the last one', async () => {
+  open(SETTINGS);
+  const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
+  table.begin();
+  plays(a);
+  plays(b);
+  table.set({ ...table.settings, recall: 'none', counter: false });
+  await until(() => b.scene.look?.round === 2, 30_000);
+  const looks = b.heard.flatMap((t) => (t.at === 'scene' && t.scene.look && !t.scene.look.result ? [t.scene] : []));
+  for (const s of looks) expect([s.look!.round, 'out' in s.look!, s.settings.recall]).toEqual(s.look!.round === 1 ? [1, true, 'all'] : [2, false, 'none']);
+}, 40_000);
 
 test('people are told apart without giving their keys away', () => {
   open();
@@ -605,6 +657,10 @@ test('people are told apart without giving their keys away', () => {
 
 test('settings of an older version are completed', () => {
   expect(settle(undefined)).toEqual(USUAL);
+  // one choice was for both
+  expect(settle({ recall: 'last' })).toMatchObject({ recall: 'last', counter: false });
+  expect(settle({ recall: 'all' })).toMatchObject({ recall: 'all', counter: true });
+  expect(settle({ recall: 'none', counter: true })).toMatchObject({ recall: 'none', counter: true });
   expect(settle({ clock: 30, recall: 'x' as Recall, rules: { ...RULES, double: 4 } })).toEqual({ ...USUAL, clock: 30, rules: { ...RULES, double: 4 } });
 });
 
