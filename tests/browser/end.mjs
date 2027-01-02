@@ -1,7 +1,7 @@
 // The end of a match, as a guest sees it while others wait or are waited for: nothing that is written lies under the
 // cards of the biggest bomb or the disc, at any size and for either hand. The table is made up: node tests/browser/end.mjs [address]
 import { writeFile } from 'node:fs/promises';
-import { browser, done, open } from './player.mjs';
+import { browser, done, drawn, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
@@ -54,7 +54,7 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
     await page.setViewportSize({ width, height });
     for (const [state, ready] of Object.entries(STATES)) for (const names of !ready.length ? [SHORT] : ready[0] ? [LONG] : [SHORT, LONG]) {
       tell(ready, names);
-      await page.waitForTimeout(1700);
+      await drawn(page, 1700);
       const { over, prize, low } = await page.evaluate(() => {
         const s = document.querySelector('canvas.world').stage;
         const all = document.querySelector('#stage').getBoundingClientRect(), turned = !!document.querySelector('.turned');

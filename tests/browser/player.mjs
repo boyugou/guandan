@@ -135,6 +135,23 @@ export async function play(page, { until = () => false, minutes = 10 } = {}) {
   }
   throw new Error(`not over after ${minutes} minutes: ${JSON.stringify(did)}`);
 }
+/**
+ * Waits as long as the picture needs for `ms` of what goes on in it. Below twenty pictures a second the real table runs
+ * slower than the clock on the wall, and a busy machine may draw no picture at all for a while: then nothing has moved yet.
+ */
+export const drawn = (page, ms) => page.evaluate((ms) => new Promise((ok) => {
+  const clock = () => document.querySelector('canvas.world')?.stage.clock;
+  const from = clock(), t = performance.now();
+  let n = 0;
+  const look = () => {
+    const now = clock();
+    const through = from === undefined || now === undefined || now < from ? performance.now() - t : (now - from) * 1000;
+    // it may have been lost, or hidden behind another view
+    if ((++n > 3 && through >= ms) || performance.now() - t > ms * 20 + 5000) ok();
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}), ms);
 /** From the seats to the cards. */
 export async function start(page) {
   await page.waitForSelector('.room .begin');
