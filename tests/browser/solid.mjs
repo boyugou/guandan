@@ -163,7 +163,7 @@ function flat() {
   // whatever is written, or has a ground of its own
   const labels = [];
   for (const e of document.querySelectorAll('body *')) {
-    if (e.closest('canvas, svg, script, style, [hidden], .hand, .playing, .index, .seal') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    if (e.closest('canvas, svg, script, style, [hidden], .hand, .playing, .index, .seal, .sr') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
     if (!text) continue;
     let o = 1;
