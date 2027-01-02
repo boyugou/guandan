@@ -35,7 +35,7 @@ function Acts({ all, onMore }: { all: Act[]; onMore: () => void }) {
   }, []);
   return (
     <>
-      <div class={`acts ${crowded.value ? 'crowded' : ''}`} ref={box}>{all.map(({ name, act }) => <button type="button" class="close-room" onClick={act}><span role="status">{name}</span></button>)}</div>
+      <div class={`room-acts ${crowded.value ? 'crowded' : ''}`} ref={box}>{all.map(({ name, act }) => <button type="button" class="close-room" onClick={act}><span role="status">{name}</span></button>)}</div>
       {crowded.value && <IconButton name="more" label={t('更多选项')} onClick={onMore} />}
     </>
   );
