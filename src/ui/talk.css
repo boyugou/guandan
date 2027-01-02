@@ -55,3 +55,9 @@ button.remark::after { content: ''; flex: none; width: .38em; height: .38em; bor
 .remark .says::after { display: none; }
 .remarks .remark .says.face { font-size: 1.65em; }
 .live:has(.remarks:not(:empty)) .speaks.above { top: calc(var(--top) + max(45px, 55px * var(--u))); }
+
+/* At the seats: in the half without the invitation, and the bubbles over the eggs, never above the edge of the screen. */
+.room > header:has(.talk) { overflow: visible; z-index: 30; }
+#stage .room { --talk: var(--u); } #stage .room .talk.talk { pointer-events: auto; inset: calc(46px * var(--u)) auto auto 0; max-height: none; transform-origin: 50% 0; text-shadow: none; text-align: left; }
+.room .says.at-seat { pointer-events: none; z-index: 4; left: clamp(calc(70px * var(--u) + var(--left)), var(--head-x), calc(100% - 20px)); top: max(var(--head-y), calc(96px * var(--u) + var(--top))); }
+.room:not(.real) .says.at-seat { left: 50%; top: calc(14px * var(--u)); }

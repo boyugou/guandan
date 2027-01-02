@@ -52,6 +52,7 @@ Write from the intent, the moment and the tone below. **Do not translate the Chi
 | 32 | No harm done | The answer to 31, and also without it when all is lost | Calm, perhaps ironic | | 没事，问题不大 | Comforts, and is funny when it is plainly untrue |
 | 33 | I give up, you do it | A bad hand, or much faith in the partner | Cheerfully lazy | | 我躺平了，你来 | “Lying flat”: not taking part in the race |
 | **Before and after** | | | | | | |
+| 0 | Sit down and play | Only at the seats, in the row that fits the moment, while friends come in. Also the sample of a voice in the wardrobe | Inviting, hearty | | 来来来，坐下打一局 | What the host calls across the yard |
 | 10 | One more, and nobody leaves | After a match | Cannot stop | | 再来一局，不许走 | “Nobody leaves” |
 | 11 | We were lucky (we were not) | After winning | False modesty | Mock the losers | 承让，承让 | The phrase of old masters after a duel |
 | 34 | That one does not count | After losing | Shameless | | 刚才那把不算 | It never works, and everybody tries |
@@ -63,7 +64,6 @@ Still shown and spoken when an older page sends them.
 
 | | Intent | Chinese | Why it went |
 |---|---|---|---|
-| 0 | Sit down and play | 来来来，坐下打一局 | There is nothing to say it with before the cards are dealt. It is the sample of a voice in the wardrobe |
 | 2 | Well played | 这牌打得漂亮！ | 29 says it better |
 | 3 | You go out, I hold them off | 你先走，我来挡着 | Tells the partner a plan |
 | 4 | It is up to you now | 这把可就靠你了 | 33 is the same with a smile |

@@ -9,6 +9,9 @@
   .room:lang(en) .how-many button.many-of { padding-inline: .38em; }
   .room:lang(en) .how-many b { font-size: 1.12em; }
   .room.real:lang(en):has(.how-many) .close-room { width: 4.6em; padding: .25em; margin-left: .4em; line-height: 1.14; min-height: 34px; }
+  /* with the button to talk and the microphone the line is full */
+  .room.real:has(.how-many):has(.talk-button) .close-room { padding-inline: .55em; margin-left: .25em; }
+  .room.real:lang(en):has(.how-many):has(.talk-button) .close-room { width: 4.3em; margin-left: .2em; padding-inline: .25em; }
 }
 .plain .room:not(.six):has(.how-many) .places {
   padding-top: max(38px, 42px * var(--u)); grid-template-rows: repeat(3, auto); align-content: space-evenly;
