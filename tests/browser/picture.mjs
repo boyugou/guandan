@@ -50,7 +50,7 @@ const bomb = (page) => S(page, `async (s) => { s.land({ kind: 8, cards: [1, 2, 3
   const save = await wide(), slow = await rate(page);
   must(save < auto && slow > 27 && slow < 32, `to save power: ${save} instead of ${auto} pixels wide, ${slow.toFixed(0)} pictures a second`);
   await click(page, '[data-part=view] .more', '更多画面设置');
-  must(!(await page.$$eval('[data-part=view] .go', (x) => x.length)), 'there is no way back where nothing was changed');
+  must((await page.$$eval('[data-part=view] .go', (x) => x.map((e) => e.textContent).join())) === '恢复默认设置', 'one row leads back to how it was at first');
   await turn(page, '阴影');
   await page.waitForTimeout(300);
   must((await chosen(page)) === '自定义' && (await kept(page)).own.rate === 30 && !(await S(page, '(s) => s.world.sun.castShadow')), 'one change makes it one\'s own, and keeps the rest of the name it came from');
