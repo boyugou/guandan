@@ -2,7 +2,7 @@
 
 **[Play now](https://boyugou.github.io/guandan/play/?lang=en)** · [Downloads](#downloads) · [Rules](https://boyugou.github.io/guandan/en/rules/) · [中文](README.md)
 
-Guandan (掼蛋) is a Chinese card game for four. Two decks, 27 cards each. Your partner sits across from you. Go out first and your team moves up. The sooner your partner goes out, the faster you climb from 2 to ace.
+Guandan (掼蛋) is a Chinese climbing card game. At a four-player table, two decks give everyone 27 cards. Your partner sits across from you. Go out first and your team moves up. The sooner your partner goes out, the faster you climb from 2 to ace. Got six people? [Use three decks and play three against three](#six-player-table).
 
 Send friends a link to join in their browser. One player short? Old Qin, the tea egg in round glasses, can take a seat. Play offline against three bots. No account, ads, or fees.
 
@@ -36,17 +36,27 @@ At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or 
   <img src="src/assets/eggs/7.webp" width="11%" alt="Auntie Mei, a porcelain egg">
 </p>
 
+### Four-player table
+
 **On your own?** Tap **PLAY** to deal. Want a Master as your partner? Tap **TABLE**, then the level below your partner's name. Each bot has seven settings, from Beginner to Master.
 
-**Playing with friends?** Tap **FRIENDS** and share the link or QR code privately. The host can tap two seats to swap them. Seat your partner across from you, then tap **DEAL**. Bots take the empty seats. The host needs to keep the page open.
+**Playing with friends?** Tap **FRIENDS** and share the link or QR code privately. The host can tap two seats to swap them. Seat your partner across from you, then tap **DEAL**. Bots take the empty seats.
 
 **Have house rules?** Tap the rules beside the table before the deal. Choose how far to climb when you and your partner finish first and second, what happens if you miss the ace, and whether to play with tribute. For a shorter match, choose four or eight rounds.
 
-Online rooms use public test services and may lose their connection. The Mac app can also host on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
+### Six-player table
+
+In the [web game](https://boyugou.github.io/guandan/play/?lang=en), tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** This mode uses the simple table and waits for all six people before dealing. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
+
+### Staying connected
+
+Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 
 The [web game](https://boyugou.github.io/guandan/play/?lang=en) works offline once the table and bots finish loading. On iPhone and iPad, you can [add it to the Home Screen](https://boyugou.github.io/guandan/en/#take). Open it there once while online.
+
+All four [v1.0.0 downloads](https://github.com/boyugou/guandan/releases/tag/v1.0.0) support four seats only. For six, have everyone use the web game. You can also [save the current web build as one HTML file](https://boyugou.github.io/guandan/guandan.html).
 
 | Download | Get started |
 | --- | --- |
