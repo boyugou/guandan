@@ -2332,8 +2332,8 @@ const T = {
         say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        const words = await host.page.evaluate(() => document.querySelector('.waits')?.textContent);
-        say(words?.includes('邀请好友'), `${of}: without a room it is said how friends get in: ${words}`);
+        // what one has just played can be taken back for a while, and that is offered first
+        say(await until(() => host.page.evaluate(() => [...document.querySelectorAll('.waits')].some((x) => x.textContent.includes('邀请好友'))), 'how friends get in', 15_000).catch(() => false), `${of}: without a room it is said how friends get in`);
         await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
