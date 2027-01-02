@@ -7,7 +7,7 @@ import { far, near, type Link } from '../src/net/link';
 import type { WebWay } from '../src/net/web';
 import { parseAsk } from '../src/table/parse';
 import type { Ask, Level, Scene } from '../src/table/protocol';
-import { SETTINGS } from '../src/table/settings';
+import { SETTINGS, wanted } from '../src/table/settings';
 import { Table, type Saved, type Thinker } from '../src/table/table';
 import { engine, Guest, quick } from './kit';
 
@@ -210,7 +210,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   const watch = (t: Table) => {
     t.onsave = (s) => (kept = structuredClone(s));
   };
-  const settings = { ...SETTINGS, clock: one([0, 0, 15, 60] as const), rules: { ...RULES, people, rounds: 4 as const, bunched: chance(0.3), tribute: chance(0.9), giveLevel: chance(0.3) } };
+  const settings = { ...SETTINGS, clock: one([0, 0, 15, 60] as const), rules: { ...RULES, people, rounds: 4 as const, bunched: chance(0.3), tribute: chance(0.9), giveLevel: chance(0.3) }, ...(chance(0.5) && { start: { levels: [0, 1].map(() => Math.floor(random() * 13)) as [number, number], banker: one([0, 1] as const) } }) };
   table = new Table(engine, thinker, settings, [1, 2, 3, 4], undefined, random);
   watch(table);
   dealing = true;
@@ -304,6 +304,13 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     'not looking': (g) => g?.say({ do: 'away', on: chance(0.5) }),
     'another clock': () => table.set({ ...table.settings, clock: one([0, 15, 60] as const) }),
     'other lookups': () => table.set({ ...table.settings, recall: one(['all', 'last', 'none'] as const), counter: chance(0.5) }),
+    'other rules': () => {
+      const was = wanted(table.settings);
+      const rules = { ...was.rules, rounds: one([0, 4, 8]), ace: one([0, 1, 2] as const), tribute: chance(0.5), giveLevel: chance(0.5), double: one([3, 4] as const), aceDouble: chance(0.5), bunched: chance(0.5) };
+      table.set({ ...table.settings, next: { ...was, rules } });
+    },
+    'the end is announced': () => table.finish(true),
+    'the end is taken back': () => table.finish(false),
     'changes places': (g) => (g ?? host).say({ do: 'sit', seat: Math.floor(random() * people) as Seat }),
     'the host changes places': () => table.swap(Math.floor(random() * people) as Seat, Math.floor(random() * people) as Seat),
     'taken back': () => { for (const g of [host, ...guests]) if (g.scene?.undo) g.say({ do: 'undo' }); },

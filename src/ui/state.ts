@@ -16,7 +16,7 @@ import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
-import { chosen, onward, SETTINGS } from '../table/settings';
+import { anew, chosen, SETTINGS } from '../table/settings';
 import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
@@ -447,7 +447,7 @@ function sitDown(table: Table, door: Door | null = null) {
   table.onroom = () => {
     if (!still()) return;
     const s = table.saved();
-    setup.value = { settings: onward(s.settings), levels: [...s.chairs.map((c) => c.robot), ...setup.peek().levels.slice(s.chairs.length)] };
+    setup.value = { settings: anew(s.settings), levels: [...s.chairs.map((c) => c.robot), ...setup.peek().levels.slice(s.chairs.length)] };
   };
   table.onsave = (s) => {
     if (!still()) return;

@@ -639,9 +639,7 @@ test('what may be looked up is changed from one round to the next, and everybody
   table.set({ ...table.settings, next: { recall: 'all', counter: true, hint: true } });
   expect(b.scene.settings).not.toHaveProperty('next');
   table.set({ ...table.settings, next: { recall: 'last', counter: false, hint: true }, clock: 0 });
-  // it is kept with the match, and so are the rules, which stay
-  table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
-  expect(table.settings.rules.rounds).toBe(0);
+  // it is kept with the match
   expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false, hint: true });
   // the next match, like the next round, is played by it
   table.begin();
@@ -934,6 +932,23 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   // the chair of who only looked away is still theirs
   expect(new Guest(again, 'cleo', false, 'stranger'.padEnd(16, 'x')).no).toEqual(['full']);
   again.close();
+});
+
+test('a robot that fails after its match was ended asks nothing of the closed game', async () => {
+  let fail = () => {};
+  const slow = { move: () => new Promise<never>((_, no) => (fail = () => no(new Error('late')))), hint: async () => [] };
+  const errors: unknown[] = [];
+  const error = (e: unknown) => void errors.push(e);
+  process.on('unhandledRejection', error);
+  table = new Table(engine, slow, SETTINGS, undefined, FAST);
+  new Guest(table, '甲', true).say({ do: 'auto', on: true });
+  table.begin();
+  await new Promise((r) => setTimeout(r, 20));
+  table.end();
+  fail();
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', error);
+  expect(errors).toEqual([]);
 });
 
 /** A match whose first to play holds what `is` asks for, out of thousands of deals. */

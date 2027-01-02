@@ -462,6 +462,8 @@ struct Stats {
     reachable: u64,
     sampled: u64,
     refused: u64,
+    /// Rules changed, changes refused, ends announced, taken back, matches that ended so.
+    changed: [u64; 5],
     kinds: BTreeMap<(Kind, u8, u8), u64>, // kind, cards, wild cards among them
     three_wilds: [u64; 2],                // played as three level cards: alone, in a full house
     events: Vec<[u64; N_SLOTS]>,
@@ -481,6 +483,7 @@ impl Stats {
         self.reachable += o.reachable;
         self.sampled += o.sampled;
         self.refused += o.refused;
+        self.changed.iter_mut().zip(o.changed).for_each(|(a, b)| *a += b);
         (0..2).for_each(|i| self.three_wilds[i] += o.three_wilds[i]);
         self.combos.iter_mut().zip(&o.combos).for_each(|(a, b)| *a += b);
         self.dealt.iter_mut().flatten().zip(o.dealt.iter().flatten()).for_each(|(a, b)| *a += b);
@@ -521,6 +524,8 @@ struct Model {
     was_reset: bool,
     winner: Option<u8>,
     round_no: u32,
+    /// 12.4: the round after which the host ends the match.
+    ends_after: Option<u32>,
     passed_a: bool,
     gives: Vec<(u8, u8, u8)>, // from, to, card
     returns: Vec<(u8, u8, u8)>,
@@ -554,6 +559,47 @@ fn gain(order: &[u8; SEATS]) -> u8 {
 }
 
 impl Model {
+    /// 12: the round after which levels are compared, 0 for none.
+    fn limit(&self) -> u32 {
+        self.ends_after.unwrap_or(self.rules.rounds as u32)
+    }
+    /// 12.6 and 14: the last round has come, or has been played and another one is due.
+    fn at_the_end(&self) -> bool {
+        self.limit() > 0 && self.round_no >= self.limit()
+    }
+    fn between(&self) -> bool {
+        self.stage == Stage::RoundDone
+    }
+    /// 12.4: this round, or between two the next one.
+    fn end_early(&mut self) -> bool {
+        let round = self.round_no + self.between() as u32;
+        if self.ends_after.is_some() || self.at_the_end() || self.limit() == round {
+            return false;
+        }
+        self.ends_after = Some(round);
+        true
+    }
+    /// 12.5: until that round is over.
+    fn take_back(&mut self) -> bool {
+        let over = |n: u32| self.round_no > n || (self.round_no == n && self.between());
+        if self.ends_after.map_or(true, over) {
+            return false;
+        }
+        self.ends_after = None;
+        true
+    }
+    /// 14.1 to 14.3, between two rounds.
+    fn change(&mut self, rules: &Rules) -> bool {
+        if rules.rounds != self.rules.rounds && (self.at_the_end() || (rules.rounds > 0 && rules.rounds as u32 <= self.round_no)) {
+            return false;
+        }
+        self.rules = rules.clone();
+        if self.rules.a_fail_limit == 0 {
+            self.fails = [0; 2];
+        }
+        true
+    }
+
     fn owed(&self) -> Option<(u8, u8)> {
         // 13: first the head, then the second, then the third
         let done = self.returns.len();
@@ -760,7 +806,7 @@ impl Model {
         }
         self.banker = Some(head);
         // 12: the round after the last one is the extra one
-        let limit = self.rules.rounds as u32;
+        let limit = self.limit();
         let extra = limit > 0 && self.round_no > limit;
         // 13: neither partner is last
         if own_a == Some(head) && places[1] != 5 {
@@ -883,6 +929,7 @@ struct Duel<'a> {
     rng: Rng,
     id: u64,
     heap: Option<u8>, // who was given a special hand
+    changes: bool,
     st: Stats,
 }
 
@@ -1264,6 +1311,51 @@ impl<'a> Duel<'a> {
         }
     }
 
+    /// What the engine is told: it knows one number of rounds, whoever chose it.
+    fn tell(&mut self, mut rules: Rules, ends_after: Option<u32>) -> bool {
+        rules.rounds = ends_after.map_or(rules.rounds, |n| n as u8);
+        self.g.change(rules)
+    }
+    fn change_in_play(&mut self) {
+        // 14.1: nothing else changes while a round is played
+        let mut other = combo(self.rng.below(COMBOS)).0;
+        other.rounds = self.g.rules.rounds;
+        let before = self.g.save();
+        if other != self.g.rules {
+            same!(self, "rules changed in a round", self.g.change(other), false);
+            same!(self, "the game after that", self.g.save(), before);
+            self.st.changed[1] += 1;
+        }
+        if self.rng.below(12) == 0 {
+            self.end_or_not();
+        }
+    }
+    fn end_or_not(&mut self) {
+        if self.m.end_early() {
+            self.st.changed[2] += 1;
+        } else if self.m.take_back() {
+            self.st.changed[3] += 1;
+        } else {
+            return;
+        }
+        same!(self, "the end is changed", self.tell(self.m.rules.clone(), self.m.ends_after), true);
+    }
+    fn change_between(&mut self) {
+        if self.rng.below(3) == 0 {
+            self.end_or_not();
+        }
+        let rules = combo(self.rng.below(COMBOS)).0;
+        if self.rng.below(3) > 0 || (self.m.ends_after.is_some() && rules.rounds != self.m.rules.rounds) {
+            return;
+        }
+        // other people are another match
+        same!(self, "other people", self.g.change(Rules { people: 4, ..rules.clone() }), false);
+        let may = self.m.change(&rules);
+        same!(self, "the rules are changed", self.tell(rules, self.m.ends_after), may);
+        self.st.changed[!may as usize] += 1;
+        same!(self, "misses after a change", self.g.a_fail, self.m.fails);
+    }
+
     fn run(&mut self) {
         let mut who = styles(&mut self.rng);
         for _ in 0..30 {
@@ -1279,6 +1371,9 @@ impl<'a> Duel<'a> {
             }
             while matches!(self.m.stage, Stage::Returning | Stage::Playing) {
                 self.st.steps += 1;
+                if self.changes && self.rng.below(60) == 0 {
+                    self.change_in_play();
+                }
                 if self.m.stage == Stage::Returning {
                     self.step_return();
                 } else {
@@ -1290,10 +1385,14 @@ impl<'a> Duel<'a> {
             self.st.rounds += 1;
             self.st.combos[(self.id % COMBOS) as usize] += 1;
             if self.m.stage == Stage::MatchDone {
+                self.st.changed[4] += (self.m.ends_after.is_some() && !self.m.passed_a) as u64;
                 break;
             }
+            if self.changes {
+                self.change_between();
+            }
             // now and then put the teams back near the top, but leave the tie before an extra round
-            let limit = self.m.rules.rounds as u32;
+            let limit = self.m.limit();
             if limit > 0 && self.m.round_no == limit {
                 if self.rng.below(4) > 0 {
                     self.preset_fails();
@@ -1315,7 +1414,7 @@ impl<'a> Duel<'a> {
     }
 }
 
-fn one_match(id: u64, books: &[Book]) -> Stats {
+fn one_match(id: u64, books: &[Book], changes: bool) -> Stats {
     let mut rng = Rng::new(id ^ 0x5eed_0000_0000);
     let (rules, slots) = combo(id % COMBOS);
     let mut g = GameOfSix::new(rng.below(u64::MAX), rules.clone());
@@ -1324,9 +1423,7 @@ fn one_match(id: u64, books: &[Book]) -> Stats {
         let low = [0, 0, 8, 10, 12][rng.below(5) as usize];
         levels = [0, 1].map(|_| low + rng.below(13 - low as u64) as u8);
         banker = Some(rng.below(2) as u8);
-        g.set_levels(levels, banker.unwrap() as i8);
-        g.round_no = 0; // the round that `new` has dealt does not count
-        g.start_round();
+        g = GameOfSix::starting_at(rng.below(u64::MAX), rules.clone(), levels, banker.unwrap());
     }
     let m = Model {
         rules,
@@ -1348,6 +1445,7 @@ fn one_match(id: u64, books: &[Book]) -> Stats {
         was_reset: false,
         winner: None,
         round_no: 0,
+        ends_after: None,
         passed_a: false,
         gives: vec![],
         returns: vec![],
@@ -1355,7 +1453,7 @@ fn one_match(id: u64, books: &[Book]) -> Stats {
         slots,
         log: vec![],
     };
-    let mut d = Duel { g, m, books, rng, id, heap: None, st: Stats::new() };
+    let mut d = Duel { g, m, books, rng, id, heap: None, changes, st: Stats::new() };
     d.run();
     d.st
 }
@@ -1370,7 +1468,14 @@ fn threads() -> usize {
 
 #[test]
 fn whole_rounds() {
-    let goal = amount("ROUNDS", if cfg!(debug_assertions) { 1_000 } else { 60_000 });
+    rounds(amount("ROUNDS", if cfg!(debug_assertions) { 1_000 } else { 60_000 }), false);
+}
+/// The same while the host changes the rules, and ends matches early or thinks better of it.
+#[test]
+fn whole_rounds_with_changes() {
+    rounds(amount("ROUNDS", if cfg!(debug_assertions) { 1_000 } else { 60_000 }) / 2, true);
+}
+fn rounds(goal: u64, changes: bool) {
     let t0 = Instant::now();
     let books: Vec<Book> = (0..13).map(Book::new).collect();
     let (next, done) = (AtomicU64::new(0), AtomicU64::new(0));
@@ -1380,7 +1485,7 @@ fn whole_rounds() {
             s.spawn(|| {
                 let mut mine = Stats::new();
                 while done.load(Ordering::Relaxed) < goal {
-                    let st = one_match(next.fetch_add(1, Ordering::Relaxed), &books);
+                    let st = one_match(next.fetch_add(1, Ordering::Relaxed), &books, changes);
                     done.fetch_add(st.rounds, Ordering::Relaxed);
                     mine.add(&st);
                 }
@@ -1393,6 +1498,12 @@ fn whole_rounds() {
         "{} rounds, {} matches, {} steps in {:.1?}; {} listed moves checked, {} reachable plays looked up, {} sampled sets, {} illegal plays refused",
         st.rounds, st.matches, st.steps, t0.elapsed(), st.listed, st.reachable, st.sampled, st.refused
     );
+    println!("{} rules changed, {} changes refused, {} ends announced, {} taken back, {} matches ended early", st.changed[0], st.changed[1], st.changed[2], st.changed[3], st.changed[4]);
+    if changes {
+        // the table of events is about rules that stay
+        assert!(goal < 10_000 || st.changed.iter().all(|&n| n > 0));
+        return;
+    }
     for ((kind, n, w), c) in &st.kinds {
         println!("  played {kind:?} of {n}{}: {c}", ["", " with one wild", " with two", " with three"][*w as usize]);
     }

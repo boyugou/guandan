@@ -122,6 +122,13 @@ With a number of rounds:
 2. After the last round levels change by sections 8 and 9 first, then they are compared: the higher level wins. Whoever gets past the ace in that round wins by rule 1.
 3. If the levels are equal there is **one extra round**. 〔5〕 Its level, declarer, tribute and changes of level are as usual; when it is over the team of the first wins the match, whatever the levels. Getting past the ace counts as such there too. [Our choice: 〔5〕 ends it as soon as somebody is out, we play it to the end]
 
+**Ending early** [our choice]: whatever was chosen, the host may decide during a match that it ends after this round.
+
+4. Decided while a round is played, it means that round; decided between two rounds, it means the next one. That round counts as the last one, and rules 1 to 3 apply.
+5. Until that round is over it can be taken back, and the length is again the one that was chosen.
+6. In a round that is the last one anyway, or when an extra round is due, it can be neither decided nor taken back.
+
+
 ## 13. Six people
 
 We found no official tournament rules for six. Two game platforms publish much the same set 〔11〕〔12〕〔13〕, which we follow. What they leave open is carried over from four people.
@@ -186,6 +193,23 @@ Shuffle, tribute, giving back level cards, missing the ace, how misses count, sh
 
 Robots and hints work for six as they do for four: a robot has every empty seat, and plays for whoever loses the connection or asks for it. There are three levels: beginner, regular and expert. See [ai.md](ai.md) (in Chinese).
 
+## 14. Changing rules in a match, and beginning at given levels
+
+All of this section is our choice: at a real table people simply agree on it, and here it is written down how it counts.
+
+### Changing rules
+
+1. During a match the host may change the options of sections 7 to 10 and 12, and how the cards are mixed, from the next round on. The round being played keeps its rules to the end, also for going up and getting past the ace. The number of people cannot change.
+2. Levels, declarer and misses stay. Only when “stay at the ace” is chosen do the misses of both teams go back to none.
+3. The length counts from the first round of the match. It can only become “until somebody gets past the ace”, or more rounds than have begun. In the last round, or when an extra round is due, the length cannot change any more.
+
+### Beginning at given levels
+
+1. Before a match the host may say at which level each team begins, from 2 to the ace, and which team is the declarer: to go on with a match that was not finished.
+2. The first round is played at the declarer’s level. It is like any first round: no tribute, and chance decides who leads.
+3. There are no misses yet, and rounds are counted from this first one. If the declarer’s level is the ace, the ace can be passed in the first round.
+4. It holds for this match only: the next one begins at 2 again.
+
 ## Sources
 
 - 〔1〕 Competition rules for Guandan (trial), approved by the Board and Card Games Administration Center of the General Administration of Sport of China, 2022, in Chinese, [as reprinted by Sohu](https://www.sohu.com/a/621481154_121124679)
@@ -209,7 +233,7 @@ Robots and hints work for six as they do for four: a robot has every empty seat,
 
 - **Other ways to count for “no tribute”, who leads after tribute, the place of the straight flush, the number of wild cards**: all sources agree.
 - **The next player takes the lead instead of the partner**: only in early rules. 〔9〕
-- **Another level to begin or end with**: we found nobody who plays so. Section 12 makes a match short.
+- **Another level to end with**: we found nobody who plays so. Section 12 makes a match short.
 - **Changing partners every round**: a different kind of event, scored by person. 〔8〕
 - **Seeing the partner’s hand**: hands never leave the device that deals, and there is no exception.
 - **Back after two misses, no showing of the count**: one source, or very rare.

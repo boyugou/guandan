@@ -148,7 +148,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await press(host, '菜单');
   await press(host, '房间设置');
   await host.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent === '打字聊天').click());
-  must(await host.evaluate(() => !document.querySelector('[aria-label="洗牌"]') && [...document.querySelectorAll('.fact')].some((x) => x.textContent.startsWith('洗牌')) && !!document.querySelector('[aria-label="回看出牌"] button')), 'the rules are fixed for the match, and what may be looked up is not');
+  // a rule is changed from the next round on, and the guests read it before
+  await host.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent.startsWith('进贡')).click());
+  must(await guest.waitForFunction(() => document.querySelector('.comings')?.textContent.includes('下一副生效：不进贡'), null, { timeout: 5000 }).then(() => true, () => false), 'the guest reads which rule is another one from the next round on');
   await host.keyboard.press('Escape');
   await guest.locator('.talk-button').click();
   await guest.waitForSelector('.own-words p');
