@@ -779,7 +779,8 @@ export class Stage {
     const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = stacked ? 0.85 : two ? 0.55 : 1.55;
+    // while one looks back the strip lies right above them
+    const lift = this.lookedAt ? 0.6 : stacked ? 0.85 : two ? 0.55 : 1.55;
     const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
@@ -849,7 +850,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     // what is said about a play stands above the hand, and the cards that one has played above that
     const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
-    const edge = new THREE.Vector3(0, seenTop + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    const edge = new THREE.Vector3(0, (strip ? this.raisedTop : seenTop) + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.settle(near, far, (from, to) => {
       // only what stands right below them can hide them: a tall column at the side does not

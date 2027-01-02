@@ -104,7 +104,7 @@ export function PracticeLayer({ scene }: { scene: Scene }) {
 /** How far the hand reaches up from the lower edge, in px. */
 function useEdge() {
   const { w, h } = stage.value;
-  if (live.value && places.value) return h - places.value.top;
+  if (live.value && places.value) return h - places.value.raisedTop;
   return layFlat(columns.value, w - 24 - insets.value / 2, h).high + 2;
 }
 
@@ -377,8 +377,8 @@ function Problem({ p, scene }: { p: Solving; scene: Scene }) {
       </>}>
       {live.value && !wrong && <p>{placesOf(o)}</p>}
       {won && !next && <p>{t('全部残局已完成')}</p>}
-      {wrong && <Plays text={t('第 {n} 手出错，之后无法达成目标', { n: ownMoves(p, wrong.at) })} moves={[moveAt(p, wrong.at)]} level={look.level} />}
-      {wrong && shown.value && <Plays text={t('正确出法')} moves={wrong.way} level={look.level} />}
+      {wrong && <Plays text={t('第 {n} 手出错：', { n: ownMoves(p, wrong.at) })} moves={[moveAt(p, wrong.at)]} level={look.level} />}
+      {wrong && shown.value && <Plays text={t('正确出法：')} moves={wrong.way} level={look.level} />}
     </End>
   );
 }

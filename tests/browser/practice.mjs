@@ -155,12 +155,17 @@ for (let i = 0; i < 400 && !(await has(OVER)); i++) {
 await shot('wrong', 2500);
 check((await text()).includes('没有达成目标'), 'the lowest card first does not solve it');
 await press('显示正确出法');
-check((await page.$$eval('.plays .fan', (x) => x.length)) >= 2, 'the wrong play and the right ones are shown');
+check((await page.$$eval('.plays', (x) => x.length)) === 2, 'the wrong play and the right ones are shown');
 await shot('right', 600);
 await press('回到出错的一手');
 await page.waitForFunction(() => !document.querySelector('.practice-end, .practice-layer.result'));
 await until(OVER);
 check((await text()).includes('解题成功'), 'solved after going back');
 await shot('solved-after');
+await press('离开');
+await page.waitForSelector('.tiers');
+check((await page.textContent('.tiers button em')).startsWith('1 / '), 'the endgame counts as solved, and the list is there again');
+const first = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.problems')));
+check(Object.values(first).join() === '1', 'a hint and a mistake are not the first try');
 await b.close();
 done('practice');
