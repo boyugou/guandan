@@ -57,7 +57,8 @@ What the guest reads meanwhile: after 3 s without an answer a small “网有点
 - **A guest loads the page anew**: the tab remembers the room and goes back in without a question. Same key, same seat.
 - **The host loads the page anew**: the table that was kept comes back, and the room opens under the same link, because its key is kept too. Guests are told that the table is there and knock again. It ends with “关掉房间”: then the key is thrown away and the old link leads nowhere.
 - **A page is closed or loses its line**: the broker reads out its last will, and the other side asks whether anybody is still there. No answer within 3.5 seconds means gone. Without a will it takes 15.
-- **A phone sleeps**: lines are looked at when the page is seen again. While the phone of the host sleeps or shows another app, the table stands still. Guests read that the host does not answer.
+- **A phone sleeps**: lines are looked at when the page is seen again. While the phone of the host sleeps or shows another app, the table stands still. Guests read that the host is offline and that the cards wait.
+- **The host leaves in the middle of a match**: they are asked first, because the table goes with them, and may let a robot play for them instead. If they go, the match is kept, and guests are told so (`by: 'later'`, which an older page reads as a closed room) and can wait under the same link.
 
 ### Who can do what
 

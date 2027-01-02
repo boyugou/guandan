@@ -230,13 +230,58 @@ void main() {
 
 interface Press { scene: THREE.Scene; material: THREE.RawShaderMaterial }
 const camera = new THREE.Camera();
-const presses = new WeakMap<THREE.WebGLRenderer, Record<'colours' | 'slopes', Press | null>>();
+
+/** Some devices accept a packed picture but put its smaller copies in the wrong place. On the iOS simulator
+ * that can even put another rank on a card. Try the same upload and sampling as a real picture, once per renderer. */
+function readable(renderer: THREE.WebGLRenderer) {
+  const astc = renderer.extensions.has('WEBGL_compressed_texture_astc');
+  const etc = renderer.extensions.has('WEBGL_compressed_texture_etc');
+  if (!astc && !etc) return { linear: false, srgb: false, slopes: false };
+  // One constant block from each shader above, for (225, 138, 63). EAC holds the first two channels.
+  const sample = (slopes: boolean, srgb = false) => {
+    const block = new Uint8Array(16);
+    block.set(slopes ? [0xe2, 0x1d, 0, 0, 0, 0, 0, 0, 0x8b, 0x1d] : [0x51, 0x02, 0xc3, 0xc3, 0x15, 0x15, 0x7f, 0x7e]);
+    const base = new Uint8Array(64);
+    for (let i = 0; i < 4; i++) base.set(block, 16 * i);
+    const mips = [8, 4, 2, 1].map((width) => ({ data: width === 8 ? base : block, width, height: width }));
+    const t = new THREE.CompressedTexture(mips, 8, 8, slopes ? THREE.RG11_EAC_Format : THREE.RGBA_ASTC_4x4_Format);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  const linear = astc ? sample(false) : null, srgb = astc ? sample(false, true) : null, slopes = etc ? sample(true) : null;
+  const material = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: { a: { value: linear }, b: { value: srgb }, c: { value: slopes } },
+    vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `precision highp float; uniform highp sampler2D a, b, c; out vec4 result;
+      float red(highp sampler2D t) { return textureLod(t, vec2(.5), 1.).r; }
+      void main() { result = vec4(red(a), red(b), red(c), 1.); }`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const was = renderer.getRenderTarget(), px = new Uint8Array(4);
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(quad, camera);
+    renderer.readRenderTargetPixels(target, 0, 0, 1, 1, px);
+  } finally {
+    for (const item of [linear, srgb, slopes, material, quad.geometry, target]) item?.dispose();
+    // The next startup check samples a depth texture on unit zero.
+    renderer.resetState();
+    renderer.setRenderTarget(was);
+  }
+  // The same red is 192 after conversion from sRGB.
+  return { linear: astc && Math.abs(px[0] - 225) < 4, srgb: astc && Math.abs(px[1] - 192) < 4, slopes: etc && Math.abs(px[2] - 225) < 4 };
+}
+
+const presses = new WeakMap<THREE.WebGLRenderer, Record<'linear' | 'srgb' | 'slopes', Press | null>>();
 /** The first call gets it ready. */
 export function press(renderer: THREE.WebGLRenderer) {
   let all = presses.get(renderer);
   if (!all) {
-    const make = (extension: string, shader: string, more: Record<string, THREE.IUniform>): Press | null => {
-      if (!renderer.extensions.has(extension)) return null;
+    const make = (shader: string, more: Record<string, THREE.IUniform>): Press => {
       const material = new THREE.RawShaderMaterial({
         glslVersion: THREE.GLSL3,
         uniforms: { from: { value: null }, size: { value: new THREE.Vector2() }, corner: { value: new THREE.Vector2() }, level: { value: 0 }, srgb: { value: false }, ...more },
@@ -252,10 +297,13 @@ export function press(renderer: THREE.WebGLRenderer) {
       scene.add(quad);
       return { scene, material };
     };
-    all = { colours: make('WEBGL_compressed_texture_astc', COLOURS, { tables: { value: tables() } }), slopes: make('WEBGL_compressed_texture_etc', SLOPES, {}) };
+    const reads = readable(renderer);
+    const colours = reads.linear || reads.srgb ? make(COLOURS, { tables: { value: tables() } }) : null;
+    const slopes = reads.slopes ? make(SLOPES, {}) : null;
+    all = { linear: reads.linear ? colours : null, srgb: reads.srgb ? colours : null, slopes };
     presses.set(renderer, all);
     // in the background, while the pictures are on their way
-    for (const p of Object.values(all)) if (p) void renderer.compileAsync(p.scene, camera);
+    for (const p of [colours, slopes]) if (p) void renderer.compileAsync(p.scene, camera);
   }
   return all;
 }
@@ -269,7 +317,7 @@ const drop = (a: Uint8Array | Uint32Array) => void (a.buffer as ArrayBuffer & { 
  * of the graphics chip as well. What `map` held is given back at once.
  */
 export async function pack(renderer: THREE.WebGLRenderer, map: THREE.Texture, { slopes = false, widest = Infinity, again = false } = {}): Promise<THREE.Texture> {
-  const p = press(renderer)[slopes ? 'slopes' : 'colours'];
+  const p = press(renderer)[slopes ? 'slopes' : map.colorSpace === THREE.SRGBColorSpace ? 'srgb' : 'linear'];
   if (!p) return map;
   const image = map.image as { width: number; height: number };
   let first = 0;

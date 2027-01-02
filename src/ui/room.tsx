@@ -12,17 +12,22 @@ import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
-import { beginning, canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
+import { beginning, canHost, closeRoom, dressing, failed, mayLeave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
 
-function Skill({ scene, seat, choose, onClose }: { scene: Scene; seat: Seat; choose: (seat: Seat, level: Level) => void; onClose: () => void }) {
+export function Skill({ scene, seat, pick, choose, onClose }: { scene: Scene; seat: Seat; /** another robot, where one comes from the menu and not from a seat */ pick?: (seat: Seat) => void; choose: (seat: Seat, level: Level) => void; onClose: () => void }) {
   const s = scene.seats[seat];
   if (s.kind !== 'robot') return null;
   const robots = ([0, 1, 2, 3] as Seat[]).filter((i) => scene.seats[i].kind === 'robot');
   return (
     <Sheet title={t('{name}打得多好', { name: s.name })} onClose={onClose}>
+      {pick && robots.length > 1 && (
+        <div class="ways-in" role="tablist">
+          {robots.map((i) => <button type="button" role="tab" aria-selected={i === seat} class={i === seat ? 'on' : ''} onClick={() => (play('tap'), pick(i))}>{scene.seats[i].name}</button>)}
+        </div>
+      )}
       <div class="skills" role="radiogroup" aria-label={t('本事')}>
         {SKILLS.map((l) => (
           <button type="button" role="radio" aria-checked={s.level === l} class={s.level === l ? 'on' : ''} onClick={() => (play('tap'), choose(seat, l))}><b>{LEVELS[l]}</b><span>{ABOUT[l]}</span></button>
@@ -31,6 +36,17 @@ function Skill({ scene, seat, choose, onClose }: { scene: Scene; seat: Seat; cho
       {robots.length > 1 && <Button class="alike" disabled={robots.every((i) => (scene.seats[i] as { level: Level }).level === s.level)} onClick={() => robots.forEach((i) => choose(i, s.level))}>{t('机器人都用{level}', { level: LEVELS[s.level] })}</Button>}
     </Sheet>
   );
+}
+
+/** From the menu, while a match goes on: a friend has left, and whoever sits there now should fit the table. */
+export function SkillSheet({ onClose }: { onClose: () => void }) {
+  const { table, link } = session.value!;
+  const scene = link.scene.value!;
+  const at = useSignal<Seat | null>(null);
+  const robots = ([0, 1, 2, 3] as Seat[]).filter((i) => scene.seats[i].kind === 'robot');
+  const seat = at.value !== null && robots.includes(at.value) ? at.value : robots[0];
+  // somebody may take the last seat of a robot while this is open
+  return seat === undefined || !table ? null : <Skill scene={scene} seat={seat} pick={(i) => (at.value = i)} choose={(i, l) => table.robot(i, l)} onClose={onClose} />;
 }
 
 export function Room({ scene }: { scene: Scene }) {
@@ -69,7 +85,7 @@ export function Room({ scene }: { scene: Scene }) {
   return (
     <main class={`room ${real ? 'real' : ''}`}>
       <header class="slip-head slip" style={{ padding: 0 }}>
-        <IconButton name="back" label={t('离开')} onClick={leave} />
+        <IconButton name="back" label={t('离开')} onClick={mayLeave} />
         <h1>{table ? (door ? t('房间开着') : t('摆桌子')) : t('等开局')}</h1>
         <IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} />
         <MicButton />
@@ -115,8 +131,10 @@ export function Room({ scene }: { scene: Scene }) {
         ) : <p class="offer">{people < 4 ? t('等{name}开局。空位子机器人来坐。', { name: boss }) : t('人齐了，等{name}开局。', { name: boss })}</p>}
         <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={begin}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
-        {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
-        {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
+        {!real && (company.value || door) && <div class="pair">
+          {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
+          {door && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
+        </div>}
       </aside>
       {/* not inside: its place is counted from the edge of the page */}
       {table && real && (

@@ -92,6 +92,8 @@ export class Table {
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
+  /** Who has found the table full and waits at the door, by their lines. */
+  private readonly queue = new Map<Port, string>();
   /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
   private readonly sat = new Map<string, Sat>();
   /** The last number given to a room that people sit in. */
@@ -111,6 +113,9 @@ export class Table {
   onsave: (saved: Saved) => void = () => {};
   /** Called when who sits where has changed. */
   onroom: () => void = () => {};
+
+  /** Called with the names of those who wait for a seat, when they have changed. Only the host is told. */
+  onqueue: (names: string[]) => void = () => {};
 
   constructor(
     private readonly engine: Engine,
@@ -139,6 +144,7 @@ export class Table {
     return (ask) => {
       if (this.shut) return;
       if (!ask) {
+        this.waits(port, null);
         if (me?.port === port) this.lost(me);
         return;
       }
@@ -163,6 +169,7 @@ export class Table {
         : old && round && old.round === round ? undefined
         : empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
       if (seat === undefined) {
+        this.waits(port, cleanName(name) || GUEST);
         port({ at: 'no', why: 'full' });
         return null;
       }
@@ -179,6 +186,7 @@ export class Table {
       this.knocks = [];
     }
     p.port = port;
+    this.waits(port, null);
     p.missed = false;
     p.away = false;
     p.name = cleanName(name) || GUEST;
@@ -187,6 +195,13 @@ export class Table {
     this.tell();
     this.stir(this.seatOf(p));
     return p;
+  }
+
+  private waits(port: Port, name: string | null) {
+    if (this.queue.get(port) === (name ?? undefined)) return;
+    if (name) this.queue.set(port, name);
+    else this.queue.delete(port);
+    this.onqueue([...this.queue.values()]);
   }
 
   private lost(p: Person) {
@@ -362,6 +377,16 @@ export class Table {
     this.tell();
     this.stir(seat);
   }
+  /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
+  closeDoor() {
+    for (const seat of SEATS) this.dismiss(seat, true);
+    this.refuse();
+  }
+  private refuse(later = false) {
+    const ports = [...this.queue.keys()];
+    this.queue.clear();
+    for (const port of ports) port({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
+  }
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
@@ -402,8 +427,10 @@ export class Table {
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);
     this.changed();
   }
-  close() {
-    for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed' });
+  /** `later`: the match is kept, and goes on when the host comes back. */
+  close(later = false) {
+    for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
+    this.refuse(later);
     this.shut = true;
     this.epoch++;
     if (this.due) clearTimeout(this.due.timer);
@@ -551,6 +578,8 @@ export class Table {
   private tell() {
     this.gather();
     const seats = this.sitters();
+    const now = Date.now();
+    const waited = this.game && !this.over() && this.chairs[this.game.look(0).current].person?.port ? { ms: now - this.since, knocks: this.knocks.map((k) => now - k) } : undefined;
     const left = this.settings.clock && this.clockAt ? Math.max(0, this.clockAt - Date.now()) : null;
     for (const p of this.people.values()) {
       const me = this.seatOf(p);
@@ -565,6 +594,7 @@ export class Table {
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],
+          ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });

@@ -382,6 +382,46 @@ test('whoever comes back to the room finds the seat they had', () => {
   expect(new Guest(table, '乙', false, b.key).scene.me).toBe(1);
 });
 
+test('the host learns who waits for a seat, and for how long', () => {
+  open();
+  const seen: string[][] = [];
+  table.onqueue = (names) => seen.push(names);
+  const all = ['甲', '乙', '丙', '丁'].map((n, i) => new Guest(table, n, i === 0));
+  const [e, f] = ['戊', '<己>'].map((n) => new Guest(table, n));
+  expect(seen).toEqual([['戊'], ['戊', '己']]);
+  // asking again is no news
+  e.say({ do: 'hello', v: 1, key: e.key, name: '戊', face: 0 });
+  expect(seen).toHaveLength(2);
+  f.say(null);
+  all[1].say({ do: 'bye' });
+  e.say({ do: 'hello', v: 1, key: e.key, name: '戊', face: 0 });
+  expect(seen.slice(2)).toEqual([['戊'], []]);
+  expect(e.scene.me).toBe(2);
+});
+
+test('a host who keeps the match says so, and an older page reads a closed room', () => {
+  open();
+  const host = new Guest(table, '甲', true);
+  const tells: unknown[] = [];
+  table.enter((t) => tells.push(t))({ do: 'hello', v: 1, key: 'k'.repeat(20), name: '乙', face: 1 });
+  table.begin();
+  table.close(true);
+  expect(tells.at(-1)).toEqual({ at: 'no', why: 'closed', by: 'later' });
+  expect(host.no).toEqual([]);
+});
+
+test('who waits for a seat is told as well when the room closes or the host goes', () => {
+  for (const how of ['closeDoor', 'close', 'later'] as const) {
+    open();
+    const all = ['甲', '乙', '丙', '丁', '戊'].map((n, i) => new Guest(table, n, i === 0));
+    expect(all[4].no).toEqual(['full']);
+    if (how === 'closeDoor') table.closeDoor();
+    else table.close(how === 'later');
+    expect(all[4].heard.at(-1)).toEqual({ at: 'no', why: 'closed', ...(how === 'later' && { by: 'later' }) });
+    expect(all[0].no).toEqual([]);
+  }
+});
+
 test('before the match a broken line keeps the seat for a while, leaving does not', () => {
   open();
   const a = new Guest(table, '甲', true);

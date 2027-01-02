@@ -2,8 +2,9 @@
 
 import { computed, effect, signal } from '@preact/signals';
 import { asSeated, changes } from '../comings';
+import { t } from '../lang';
 import type { Scene, Sitter } from '../table/protocol';
-import { session } from './state';
+import { left, queue, session } from './state';
 
 const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -14,12 +15,37 @@ effect(() => {
   const was = last?.session === s?.link ? last?.scene : null;
   last = s && now ? { session: s.link, scene: now } : null;
   const text = was && now ? changes(was, now) : '';
-  if (text) {
-    told.value = { text, at: Date.now() };
-    clearTimeout(later);
-    later = setTimeout(() => (told.value = null), 6000);
-  } else if (!s) told.value = null;
+  if (text) say(text);
+  else if (!s) told.value = null;
 });
+function say(text: string, ms = 6000) {
+  told.value = { text, at: Date.now() };
+  clearTimeout(later);
+  later = setTimeout(() => (told.value = null), ms);
+}
+let waited: string[] = [];
+effect(() => {
+  const now = queue.value;
+  const more = now.length > waited.length ? now.at(-1)! : '';
+  waited = now;
+  if (more) say(t('{names}在等位子', { names: more }));
+});
+
+// The table is gone with this device. Only some browsers say how much is left in it.
+interface Battery extends EventTarget { level: number; charging: boolean }
+const LOW = 0.15;
+void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then((b) => {
+  let told = false;
+  const look = () => {
+    if (b.charging || b.level > LOW) return void (told = false);
+    if (told || !session.peek()?.door || !left().length) return;
+    told = true;
+    say(t('这台设备只剩 {n}% 的电，它一关，牌桌就停。', { n: Math.round(b.level * 100) }), 12_000);
+  };
+  for (const e of ['levelchange', 'chargingchange']) b.addEventListener(e, look);
+  // or when somebody comes
+  effect(() => (void session.value?.link.scene.value, look()));
+}, () => {});
 
 /** Who played a round, for as long as its result is shown: whoever leaves then still has the place they came in at. */
 let round: { link: unknown; result: string; seats: Sitter[] } | null = null;

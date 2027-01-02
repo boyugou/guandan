@@ -17,7 +17,7 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { dressing, goOn, instead, leave, prefer, prefs, session, sheet } from './state';
+import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Writer } from './talk';
@@ -27,11 +27,12 @@ import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次会慢一点。')],
-  lost: [t('线断了'), t('正在重新连。你的牌先由机器人照看。')],
+  lost: [t('线断了'), t('正在重新连。你的位子和牌都还在。')],
   full: [t('坐满了'), t('有人走了，你就能坐下。在这儿等着就行。')],
   version: [t('版本对不上'), t('你和房主都刷新一下页面，再进来。这场牌还在。')],
   elsewhere: [t('换到别的页面了'), t('你的位子在那边接着打。')],
   host: [t('房主请你离座了'), t('想再坐下，用同一个链接进来就行。')],
+  later: [t('房主先走了'), t('这场牌他存着，等他回来接着打。')],
   closed: [t('房间关了'), t('想再打，请朋友重新开一个。')],
 }));
 
@@ -50,12 +51,13 @@ function Line() {
   }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
-  const text = state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('这里的网好像不让网页连牌桌。换成手机流量或者热点，换好会自己接上。') : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
+  const away = state === 'lost' && why === 'nobody';
+  const text = away ? t('可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('这里的网好像不让网页连牌桌。换成手机流量或者热点，换好会自己接上。') : why === 'net' ? t('还没连上网，正在再试。') : why === 'nobody' ? t('房主还没应声。请他回到牌桌那一页，你在这儿等着就行。') : plain;
   // at a full table the line stays, and the seat comes by itself
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
-    <div class="shade line" role="alertdialog" aria-label={title}>
-      <div class="sheet"><h2>{title}</h2><p>{text}</p>{!out && <i class="wait" />}<Button kind={out ? 'main' : 'quiet'} onClick={leave}>{out ? t('知道了') : t('不等了')}</Button></div>
+    <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('在这儿等他')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('不等了')}</Button></div>
     </div>
   );
 }
@@ -75,6 +77,25 @@ function Instead() {
       <p>{t('开了新的，上回那场就没了。')}</p>
       {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('接着上回打')}</Button>}
       <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开新的')}</Button>
+    </Sheet>
+  );
+}
+
+/** The cards are dealt here: without this page there is no table. */
+function Leaving() {
+  const s = session.value!;
+  const close = () => (sheet.value = null);
+  const names = left();
+  // the last of them may go while this is read
+  useEffect(() => void (names.length || close()), [names.length]);
+  const look = s.link.scene.value?.look;
+  const on = !!look && look.phase !== Phase.MatchOver;
+  return (
+    <Sheet title={t('你一走，这桌就停了')} onClose={close} class="instead">
+      <p>{t('{names}还在，牌是从这台设备发的。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('这场会存着，回来点“接着上回打”，再把房间打开。') : t('这场会存着，回来点“接着上回打”，他们用原来的链接就能进。'))}</p>
+      {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不走，让机器人替我打')}</Button> : <Button kind="main" onClick={close}>{t('再坐会儿')}</Button>}
+      {on && <p class="hint">{t('这一页要开着，别锁屏，别切走。')}</p>}
+      <Button onClick={leave}>{on ? t('先停下，离开') : t('离开，关掉房间')}</Button>
     </Sheet>
   );
 }
@@ -221,7 +242,7 @@ export function App() {
       {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('画面马上回来')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable scene={scene} /> : on === false ? <Table scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s && scene && writing.value && <Writer scene={scene} />}
-      {sheet.value && <Settings />}
+      {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Comings />}
