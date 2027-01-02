@@ -175,7 +175,8 @@ async function secrets(r) {
       continue;
     }
     only(t, ['at', 'scene'], 'message');
-    only(t.scene, SCENE, 'scene');
+    // the story of a match is told when it is over, and not before
+    only(t.scene, t.scene.look?.phase === 3 ? [...SCENE, 'story'] : SCENE, 'scene');
     t.scene.seats.forEach((s) => only(s, SITTER, 'seat'));
     const { look } = t.scene;
     if (!look || !all || look.round !== all[0].round) continue;

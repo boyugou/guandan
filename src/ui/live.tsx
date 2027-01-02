@@ -85,10 +85,11 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
 function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const look = scene.look!;
   const r = resultOf(scene, look);
-  const { lines, bomb } = useMoments(scene, live.value as Stage);
+  const { lines, bomb } = useMoments(scene, live.value as Stage, places.value);
+  const { w } = size.value;
   return (
     <>
-      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
+      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 810 ? 'tight' : ''}`} aria-live="polite">
         <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
