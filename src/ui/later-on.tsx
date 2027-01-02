@@ -39,7 +39,8 @@ export function fetchSoon() {
   setTimeout(go, 600);
 }
 // a round that is over before this has come is written down as well
-hooks.write = (table, saved) => void fetchMore().then(() => hooks.write!(table, saved), () => {});
+const later: typeof hooks.write = (table, saved) => void fetchMore().then(() => hooks.write !== later && hooks.write!(table, saved), () => {});
+hooks.write = later;
 
 function Wait() {
   useEffect(() => void want(), []);

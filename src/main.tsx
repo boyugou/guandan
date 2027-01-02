@@ -16,8 +16,6 @@ import { watchStage } from './ui/stage';
 import { prefs, session, start } from './ui/state';
 
 const veil = document.getElementById('veil');
-// without its style it does not begin: index.html says so, and offers to try again
-if ((await window.guandanBoot?.came()) === false) await new Promise(() => {});
 /** Asks once more when something did not come, as often as one likes. */
 async function begin() {
   for (;;) {
@@ -42,32 +40,38 @@ async function begin() {
     }
   }
 }
-try {
-  await begin();
-  watchStage();
-  render(<App />, document.getElementById('app')!);
-  watchBack();
-  // who would wait long can begin before the place is there
-  const slow = setInterval(() => {
-    if (performance.now() < 4000 || left() < 6) return;
-    clearInterval(slow);
-    const box = document.createElement('div');
-    const button = Object.assign(document.createElement('button'), { textContent: t('先用简洁牌桌打牌'), onclick: () => (early.value = true) });
-    box.append(Object.assign(document.createElement('p'), { textContent: t('网络较慢，画面仍在下载。') }), button);
-    veil?.append(box);
-  }, 500);
-  // the veil stays until the place behind it is there
-  const stop = effect(() => {
-    if (live.value === null) return;
-    clearInterval(slow);
-    fetchSoon();
-    veil?.classList.add('gone');
-    setTimeout(() => (veil?.remove(), stop()), 700);
-  });
-} catch (e) {
-  console.error(e);
-  veil?.insertAdjacentHTML('beforeend', `<p>${t('游戏无法打开。浏览器版本可能过旧，请更新浏览器或换一个浏览器。')}</p>`);
+// Not waiting at the top of the file: what is imported meanwhile would be handed out by Safari before it has run.
+async function open() {
+  // without its style it does not begin: index.html says so, and offers to try again
+  if ((await window.guandanBoot?.came()) === false) return;
+  try {
+    await begin();
+    watchStage();
+    render(<App />, document.getElementById('app')!);
+    watchBack();
+    // who would wait long can begin before the place is there
+    const slow = setInterval(() => {
+      if (performance.now() < 4000 || left() < 6) return;
+      clearInterval(slow);
+      const box = document.createElement('div');
+      const button = Object.assign(document.createElement('button'), { textContent: t('先用简洁牌桌打牌'), onclick: () => (early.value = true) });
+      box.append(Object.assign(document.createElement('p'), { textContent: t('网络较慢，画面仍在下载。') }), button);
+      veil?.append(box);
+    }, 500);
+    // the veil stays until the place behind it is there
+    const stop = effect(() => {
+      if (live.value === null) return;
+      clearInterval(slow);
+      fetchSoon();
+      veil?.classList.add('gone');
+      setTimeout(() => (veil?.remove(), stop()), 700);
+    });
+  } catch (e) {
+    console.error(e);
+    veil?.insertAdjacentHTML('beforeend', `<p>${t('游戏无法打开。浏览器版本可能过旧，请更新浏览器或换一个浏览器。')}</p>`);
+  }
 }
+void open();
 
 // While cards are on the table the screen stays on, where the system lets us ask.
 let lock: WakeLockSentinel | null = null;

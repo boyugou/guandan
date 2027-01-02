@@ -28,4 +28,6 @@ test('nothing that is there from the beginning imports what comes later', () => 
   const wrong = late.filter((f) => from.has(f)).map((f) => `${name(from.get(f)!)} imports ${name(f)}: take it from ui/later-on.tsx, or with import()`);
   expect(wrong).toEqual([]);
   expect(from.size).toBeGreaterThan(50);
+  // what comes later imports from these files, and Safari hands it out before it has run while one of them still waits
+  expect([...from.keys()].filter((f) => /\.tsx?$/.test(f) && /^(?:await\b|(?:if|const|let|export const)\b(?:(?!=>|function).)*\bawait\b)/m.test(readFileSync(f, 'utf8'))).map(name)).toEqual([]);
 });
