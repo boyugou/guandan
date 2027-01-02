@@ -25,12 +25,12 @@ import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { LEVELS } from './words';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
+import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
 import './settings.css';
 
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
-const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面') }));
+const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面'), net: t('联机') }));
 type Part = keyof typeof PARTS;
 function Parts() {
   const bar = useRef<HTMLElement>(null);
@@ -39,7 +39,7 @@ function Parts() {
   const going = useRef(0);
   const body = () => bar.current!.closest<HTMLElement>('.body')!;
   const of = (id: string) => body().querySelector<HTMLElement>(`[data-part="${id}"]`);
-  const all = Object.keys(PARTS) as Part[];
+  const all = (Object.keys(PARTS) as Part[]).filter((id) => id !== 'net' || canOpenWeb());
   useEffect(() => {
     const box = body();
     // the one that was asked for, as long as it can be seen; otherwise the first under the line
@@ -69,8 +69,10 @@ function Parts() {
 /** What is one's own. In a match the sound comes first: one wants it at once then, and a name hardly ever. */
 function Own({ playing }: { playing: boolean }) {
   const p = prefs.value;
+  /** How the room that one is in was entered. */
+  const now = (session.value?.way ?? session.value?.door?.web.value)?.allowDirect;
   const me = (
-    <Group class="own-line" title={playing ? t('名字和语言') : undefined}>
+    <Group class="own-line" title={playing ? t('昵称和语言') : undefined}>
       <NameField still={playing} />
       {/* readable also for whoever does not know the language that is on */}
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
@@ -107,6 +109,11 @@ function Own({ playing }: { playing: boolean }) {
           <Reset part={t('手牌')} of={['big', 'four', 'jokers', ...ORDER, 'shape', 'gap', 'stay', 'begin']} />
         </Group>
         <PictureChoices />
+        {/* the answer to the question that comes before one goes online: kept apart from what can be set back */}
+        {canOpenWeb() && <Group part="net" title={t('网上联机')}>
+          <Choice label={t('连接方式')} value={online.value ?? 'ask'} options={[['direct', t('直接连接')], ['relay', t('只用中转')], ['ask', t('先询问')]]} onChange={(way) => goOnlineBy(way === 'ask' ? null : way)}
+            note={[{ direct: t('可以语音，同桌可能看到你的 IP 地址'), relay: t('不能语音，可能慢一些'), ask: '' }[online.value ?? 'ask'], now !== undefined && online.value && now !== (online.value === 'direct') && t('下次进入房间时生效')].filter(Boolean).join(' · ')} />
+        </Group>}
       </div>
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
@@ -137,12 +144,12 @@ function Match({ close }: { close: () => void }) {
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
         <Players />
-        {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
-        <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
+        <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
       <Group class="menu">
+        {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
+        <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
         {s.table && <Go onClick={() => (look.phase === Phase.MatchOver ? (giveUp(s.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{look.phase === Phase.MatchOver ? (s.door ? t('返回好友对战') : t('返回人机对战')) : s.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
-        <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
       {roomFailed.value && !s.door && <p class="lost-net">{failed()}</p>}
     </>
