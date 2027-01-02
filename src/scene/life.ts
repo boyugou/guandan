@@ -870,7 +870,9 @@ export function hour(place: string): { sun: THREE.Vector3; power: THREE.Vector3 
   if (place !== 'summit') return shade.set(1, 1, 1), sunny.set(1, 1, 1), null;
   mixed('shade', weather.value, shade), mixed('sunny', weather.value, sunny);
   // the torch lies at the left end and shines along the far edge until it is light enough
-  leaves.uTorch.value.set(-27.5, -29.6, 1 - THREE.MathUtils.smoothstep(weather.value, 0.3, 0.68));
+  const t = time.value - struck.value.y;
+  const rolls = t > 0 && t < 6 ? struck.value.z * Math.exp(-t * 0.7) * THREE.MathUtils.smoothstep(t, 0.1, 0.5) * 0.42 * Math.sin(t * 4.4) : 0;
+  leaves.uTorch.value.set(-27.5, -29.6, 1 - THREE.MathUtils.smoothstep(weather.value, 0.3, 0.68), 0.17 + rolls);
   return { sun: mixed('sun', weather.value, SUN_), power: mixed('power', weather.value, POWER) };
 }
 const SUN_ = new THREE.Vector3(), POWER = new THREE.Vector3();
@@ -916,6 +918,13 @@ function summit(model: THREE.Object3D, scale: number): Life {
       void main() {
         vec2 d = vec2((v.x - .5) * 2.1134, .5773 - v.y * .8454);
         vec3 l, k; at_(v, l, k);
+        float blow = jolt(.55) * smoothstep(.05, .5, since());
+        if (blow > .01) {
+          // what the wind bends is pine before or after: the picture of it is moved, and the rock stays
+          vec3 l1, k1; at_(v - vec2(blow * (.0036 + .0026 * sin(since() * 9. + d.x * 20.)), 0.), l1, k1);
+          float bends = smoothstep(.04, .16, max(k.r, k1.r));
+          l = mix(l, l1, bends), k = mix(k, k1, bends);
+        }
         // the sea flows: two copies drift and take turns, so that no one sees it begin again. Rock stays where it is
         float flows = smoothstep(.0, -.05, d.y) * (1. - smoothstep(.01, .06, l.b)) * (1. - k.b);
         if (flows > .01) {
@@ -925,11 +934,10 @@ function summit(model: THREE.Object3D, scale: number): Life {
           vec3 f = mix(mix(l, l1, ok1), mix(l, l2, ok2), w);
           l.rg = mix(l.rg, f.rg, flows);
         }
-        float blow = jolt(.55) * smoothstep(.05, .5, since());
         if (blow > .01) {
           float from = struck.x * .012, front = since() * .55, gap = abs(d.x - from) - front;
           float open = exp(-gap * gap / .02) + .45 * smoothstep(0., -.25, gap) * exp(-since() * .5);
-          l.rg *= 1. - blow * (1. - clamp(l.b * 8., 0., 1.)) * (1. - k.b) * open * (.35 + .5 * noise(d * vec2(14., 60.)));
+          l.rg *= 1. - blow * (1. - clamp(l.b * 8., 0., 1.)) * (1. - k.b) * open * (.55 + .45 * noise(d * vec2(14., 60.)));
         }
         float clear = clamp(k.b, 0., 1.), solid = 1. - clear, rock = clamp(l.b / max(solid, .05), 0., 1.);
         vec3 c = (l.r * tone[5] + l.g * tone[6]) * mix(vec3(1.), vec3(.34, .80, .50), clamp(k.r * 3., 0., 1.));
@@ -940,17 +948,18 @@ function summit(model: THREE.Object3D, scale: number): Life {
         c += heaven(d) * clear;
         if (blow > .01) {
           vec2 q = vec2(d.x * 3.2 - since() * 2.1, d.y * 15. + .8 * sin(d.x * 5. - since() * 2.));
-          float rag = smoothstep(.50, .86, noise(q) * .6 + noise(q * 2.3 + 4.) * .28 + noise(q * 5.1) * .12) * smoothstep(.20, .03, d.y) * smoothstep(-.08, .0, d.y);
-          c = mix(c, tone[5] * .62 + tone[6] * .22, min(.85, 1.25 * blow * rag));
+          float rag = smoothstep(.42, .72, noise(q) * .6 + noise(q * 2.3 + 4.) * .28 + noise(q * 5.1) * .12) * smoothstep(.20, .03, d.y) * smoothstep(-.08, .0, d.y);
+          c = mix(c, tone[5] * .95 + tone[6] * .30, min(.9, 1.7 * blow * rag));
         }
         gl_FragColor = vec4(c, 1.);${END}}`,
   });
   const follows = follow(model, -40, 0.2);
-  model.add(steam([31.5, 3.9, -27.2], 6.4, 12, 0.34));
+  model.add(steam([35, 3.9, -19.5], 6.4, 12, 0.34));
   // needles that the gust takes along: over the far half of the table, never over the hand
-  const many = 70, pine = new THREE.InstancedBufferGeometry();
-  pine.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  pine.setIndex([0, 1, 2, 0, 2, 3]);
+  const many = 84, pine = new THREE.InstancedBufferGeometry(), at: number[] = [];
+  // a tuft: four needles from one joint, each of them pointed
+  for (const a of [-0.34, -0.1, 0.12, 0.38]) at.push(0, 0, 0, Math.cos(a) * 0.5 - Math.sin(a) * 0.034, Math.sin(a) * 0.5 + 0.034, 0, Math.cos(a), Math.sin(a), 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, Math.cos(a) * 0.5 + Math.sin(a) * 0.034, Math.sin(a) * 0.5 - 0.034, 0);
+  pine.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at), 3));
   pine.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(many * 4).map(() => Math.random()), 4));
   pine.instanceCount = many;
   const needles = new THREE.Mesh(pine, new THREE.ShaderMaterial({
@@ -958,18 +967,33 @@ function summit(model: THREE.Object3D, scale: number): Life {
     vertexShader: /* glsl */ `attribute vec4 own; uniform float time; varying float fade, kind; ${STRUCK}
       void main() {
         float t = since() - .08 - .75 * own.x, go = t * (62. + 46. * own.y), turn = own.w * 6.2832 + t * (3. + 5. * own.z);
-        vec3 p = vec3(-66. + go, 1.2 + 11. * own.z * own.z + 2.2 * sin(t * 4. + own.w * 9.), mix(-33., -12., own.w) + 3. * sin(t * 2.3 + own.y * 8.));
+        vec3 p = vec3(-66. + go, 1.6 + 10. * own.z * own.z + 2.6 * sin(t * 5. + own.w * 9.), mix(-33., -12., own.w) + 3.4 * cos(t * 5. + own.w * 9.));
         vec3 way = normalize(vec3(1., .5 * sin(turn), .8 * cos(turn * .7))), side = normalize(cross(way, cameraPosition - p));
-        p += way * position.x * (.95 + .6 * own.y) + side * position.y * .055;
+        p += (way * position.x + side * position.y) * (2.3 + 1.5 * own.y);
         fade = step(0., t) * smoothstep(-66., -50., p.x) * smoothstep(70., 50., p.x) * step(own.x, .25 + .75 * struck.z); kind = own.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: /* glsl */ `uniform vec3 tone[2]; varying float fade, kind; void main() {
-      gl_FragColor = vec4(mix(vec3(.05, .13, .035), vec3(.28, .17, .06), step(.72, kind)) * (tone[0] + .6 * tone[1]), fade);${END}}`,
+      gl_FragColor = vec4(mix(vec3(.09, .24, .06), vec3(.46, .27, .09), step(.72, kind)) * (tone[0] * 1.3 + .6 * tone[1]), fade);${END}}`,
   }));
   needles.frustumCulled = false;
   needles.renderOrder = 4;
   needles.userData.passing = true;
   model.add(needles);
+  // and cloud that it throws over the edge: low over the far part of the table, gone before the plays
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(170, 30), new THREE.ShaderMaterial({
+    uniforms: { time, struck, tone: { value: tone } }, vertexShader: PLACE, transparent: true, depthWrite: false,
+    fragmentShader: /* glsl */ `uniform float time; uniform vec3 tone[7]; varying vec3 at; ${NOISE} ${STRUCK}
+      void main() {
+        float t = since(), far = smoothstep(-9., -30., at.z), come = smoothstep(.1, .6, t) * jolt(.75);
+        vec2 q = vec2(at.x * .045 - t * 1.7, at.z * .11 - t * .5 + .6 * sin(at.x * .05 - t));
+        float n = noise(q) * .55 + noise(q * 2.2 + 3.) * .3 + noise(q * 4.7) * .15;
+        gl_FragColor = vec4(tone[5] * 1.05 + tone[6] * .28, .78 * come * far * smoothstep(.34, .72, n));${END}}`,
+  }));
+  mist.rotation.x = -Math.PI / 2;
+  mist.position.set(0, 1.2, -22);
+  mist.renderOrder = 3;
+  mist.userData.passing = true;
+  model.add(mist);
   const shines = { value: 0 };
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShaderMaterial({
     uniforms: { shines }, vertexShader: PLACE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -980,7 +1004,7 @@ function summit(model: THREE.Object3D, scale: number): Life {
   return (base) => {
     KEYS.forEach((key, i) => mixed(key, weather.value, tone[i]));
     const t = time.value - struck.value.y;
-    needles.visible = struck.value.z > 0 && t > 0 && t < 3.2;
+    mist.visible = needles.visible = struck.value.z > 0 && t > 0 && t < 3.2;
     shines.value = leaves.uTorch.value.z;
     glare.visible = shines.value > 0.02;
     follows(base);

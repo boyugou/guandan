@@ -21,8 +21,8 @@ export const leaves = {
   uRipple: { value: 0 },
   /** What colour the painted light of the sky and of the sun has at this hour: both 1 where the hour does not change. */
   uHour: { value: [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1)] },
-  /** A torch that lies on the table and shines to the right: where, in cm, and how strong. */
-  uTorch: { value: new THREE.Vector3() },
+  /** A torch that lies on the table and shines to the right: where, in cm, how strong, and how far its beam is turned. */
+  uTorch: { value: new THREE.Vector4() },
   uBars: { value: 0 },
   /** How fast all of the shade goes by, in cm a second: on a train. */
   uDrift: { value: new THREE.Vector3() },
@@ -37,7 +37,8 @@ export const LEAVES = /* glsl */ `
 uniform sampler2D uLeaves;
 uniform vec3 uAcross, uDown, uWind, uDrift;
 uniform float uPools, uRipple, uBars;
-uniform vec3 uHour[2], uTorch;
+uniform vec3 uHour[2];
+uniform vec4 uTorch;
 uniform vec3 uBath[3];
 varying vec3 vAt;
 float throughLeaves() {
@@ -55,7 +56,7 @@ float throughLeaves() {
 }
 vec3 torch() {
   if (uTorch.z < .01) return vec3(0.);
-  vec2 q = vAt.xz - uTorch.xy; float far = q.x * .985 + q.y * .17, aside = (q.y * .985 - q.x * .17) / (1.5 + .24 * max(far, 0.));
+  vec2 q = vAt.xz - uTorch.xy; vec2 way = vec2(cos(uTorch.w), sin(uTorch.w)); float far = dot(q, way), aside = (q.y * way.x - q.x * way.y) / (1.5 + .24 * max(far, 0.));
   float beam = smoothstep(-.5, 2.5, far) * exp(-aside * aside) * 2.6 / (1. + far * far / 240.), round = .5 / (1. + dot(q, q) / 60.);
   return vec3(1., .66, .34) * uTorch.z * (beam + round);
 }

@@ -9,7 +9,7 @@ import { transformWithOxc } from 'vite';
 
 const LARGE = /\.(wasm|bin|glb|hdr|m4a)$/;
 /** Places that came later. With all of them it would be too large to be sent to a friend: src/ui/place.tsx does not offer them here. Nor the smaller pictures for phones. */
-const LEFT_OUT = /^(train|stove|market|desk)(-env)?\.|-phone\./;
+const LEFT_OUT = /^(train|stove|market|desk|summit)(-env)?\.|-phone\./;
 const at = (path) => new URL('../' + path, import.meta.url);
 /** The name of a file without the mark of its content. Two files of one name are told apart by their folder. */
 const nameOf = (file) => file.replace(/^.*\//, '').replace(/-[\w-]{8}(?=\.\w+$)/, '');

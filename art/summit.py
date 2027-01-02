@@ -288,6 +288,26 @@ def stone():
         lines = n.math("MULTIPLY", n.math("MULTIPLY", lines, rubbed), n.math("MULTIPLY", on_x, on_y))
         c = n.mix(n.math("MULTIPLY", lines, .27), c, (.070, .066, .060))
 
+        # the middle one is the largest: iron has coloured it in clouds, and the night has left a damp patch on it
+        own = n.math("MULTIPLY", n.smooth(left, -.002, .002), n.smooth(right, .002, -.002))
+        iron = n.smooth(n.noise(n.vmath("ADD", p, (3.1, 1.7, 0)), 4.6, 6, .62, .9), .44, .68)
+        c = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", iron, own), .46), c, (.335, .205, .110))
+        damp = n.math("MULTIPLY", own, n.smooth(n.noise(n.vmath("ADD", p, (.37, .52, 0)), 3.4, 5, .55, .4), .525, .560))
+        c = n.mix(n.math("MULTIPLY", damp, .50), c, n.vmath("MULTIPLY", c, (.42, .44, .50)))
+        # fallen needles, two by two; they are only painted, so nothing can lie in them
+        for turn, grid in ((.3, 9.5), (1.9, 7.3)):
+            q = n.mapping(p, rot=(0, 0, turn), loc=(turn, turn * .7, 0))
+            home = n.vmath("SUBTRACT", q, n.voronoi(q, grid, out="Position"))
+            pick = n.split(n.voronoi(q, grid, out="Color"))
+            hx, hy, _ = n.split(home)
+            for lean_ in (-.07, .07):
+                a = n.math("ADD", n.math("MULTIPLY", pick[0], 6.283), lean_)
+                co, si = n.math("COSINE", a), n.math("SINE", a)
+                la = n.math("ADD", n.math("MULTIPLY", hx, co), n.math("MULTIPLY", hy, si))
+                lb = n.math("SUBTRACT", n.math("MULTIPLY", hy, co), n.math("MULTIPLY", hx, si))
+                lb = n.math("ADD", lb, n.math("MULTIPLY", n.math("MULTIPLY", la, la), 2.2))
+                there = n.math("MULTIPLY", n.smooth(pick[1], .66, .68), n.math("MULTIPLY", n.smooth(dist(n.math("SUBTRACT", la, .017)), .0172, .0162), n.smooth(dist(lb), .00062, .00034)))
+                c = n.mix(n.math("MULTIPLY", there, .85), c, n.mix(n.smooth(pick[2], .45, .55), (.155, .075, .028), (.052, .088, .024)))
         # where sleeves lie it is smooth and a little lighter
         lean = n.smooth(n.vmath("LENGTH", n.vmath("MULTIPLY", p, (1, 1.15, 0))), .22, .46, 1, 0)
         c = n.mix(n.math("MULTIPLY", lean, .10), c, (.40, .37, .33))
@@ -503,8 +523,8 @@ def place():
         for o in groups[name]:
             if not o.data.uv_layers:
                 o.data.uv_layers.new(name="UVMap")
-    group("flask", lambda: flask(P(42.5, -25.5)))
-    group("lid", lambda: lid(P(31.5, -27.2), math.radians(-150)))
+    group("flask", lambda: flask(P(44.5, -27.0)))
+    group("lid", lambda: lid(P(35.0, -19.5), math.radians(-150)))
     group("torch", lambda: torch(P(-40.5, -28.6, 1.85), P(-27.5, -29.6, 1.85)))
     group("cakes", lambda: cakes(P(-44.5, -20.0)))
 

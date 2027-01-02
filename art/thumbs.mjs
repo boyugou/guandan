@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { browser, open } from '../tests/browser/player.mjs';
 
-// where the camera stands and where it looks, in cm; how wide it sees; how long after a bomb, if one comes down
+// where the camera stands and where it looks, in cm; how wide it sees; how long after a bomb, if one comes down;
+// which level is played, if the hour goes with it
 const SHOTS = {
   yard: { at: [-7, 13, 24], to: [1, 9, -30], fov: 36, after: 1.9 },
   lamp: { at: [-3, 12, 18], to: [-13, 8, -30], fov: 36, after: 0.9 },
@@ -16,6 +17,7 @@ const SHOTS = {
   train: { at: [10, 12, 24], to: [-5, 11, -30], fov: 36 },
   stove: { at: [8, 12, 22], to: [19, 9, -30], fov: 36, after: 0.7 },
   market: { at: [-8, 9, 24], to: [3, 11, -30], fov: 36 },
+  summit: { at: [2, 9, 22], to: [-5, 12, -30], fov: 36, hour: 11 },
   desk: { at: [-4, 10, 20], to: [-3, 10, -30], fov: 36, after: 1.2 },
 };
 const to = process.env.TO ?? mkdtempSync(join(tmpdir(), 'thumbs-'));
@@ -33,7 +35,11 @@ for (const place of process.argv.length > 3 ? process.argv.slice(3) : Object.key
     for (const o of [stage.eggs[0].root, ...Object.values(stage.discs).map((d) => d.mesh)]) Object.defineProperty(o, 'visible', { get: () => false, set: () => {} });
   }, SHOTS[place]);
   await page.waitForTimeout(3500);
-  const { after } = SHOTS[place];
+  const { after, hour } = SHOTS[place];
+  if (hour) {
+    await page.evaluate((hour) => document.querySelector('canvas.world').stage.world.tell(hour, true), hour);
+    await page.waitForTimeout(500);
+  }
   if (after) {
     await page.evaluate(() => {
       const { stage } = document.querySelector('canvas.world');

@@ -184,7 +184,7 @@ function flat() {
 const jobs = {
   /** Every place with four and with six: at the table, in the room before, and after a round. */
   async places() {
-    for (const place of (process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk'])) for (const people of [4, 6]) {
+    for (const place of (process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk', 'summit'])) for (const people of [4, 6]) {
       const t = await guest({ people, place });
       await wardrobe(t, 4, `${place} ${people} room`, false);
       const all = match({ people, from: 21 + people });
