@@ -74,7 +74,10 @@ const languages = (up, here, now) => [['', '中文', 'zh-CN'], ...Object.entries
 
 /** Beside the title sits one of the eggs. */
 const text = (title, source, here, egg, lead = '') => {
-  const { html: all, heads } = markdown(source);
+  // App Store Connect links directly to this section in both languages.
+  const privacy = here === 'privacy/';
+  const { html: all, heads } = markdown(source, privacy ? ['choices'] : []);
+  if (privacy && !['隐私选项', 'Privacy choices'].includes(heads[0]?.text)) throw Error('Missing #choices in ' + here);
   const html = all.replace(/<h1>.*?<\/h1>/, (h) => `<div class="title">${h}<img src="../eggs/${egg}.webp" width="256" height="256" alt=""></div>`);
   const toc = heads.length > 3 ? `<nav class="toc" aria-label="目录"><ol>${heads.map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\. /, '')}</a></li>`).join('')}</ol></nav>` : '';
   return page({ title: `${title} · 掼蛋`, description: lead || `掼蛋：${title}`, up: '../', here, kind: 'read', body: `<main class="text${toc ? ' with-toc' : ''}">${toc}<article>${html}</article></main>` });
