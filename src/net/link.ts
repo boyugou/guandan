@@ -39,7 +39,8 @@ function hearer(link: Link) {
     if (t.at === 'scene') {
       link.scene.value = named(t.scene);
       link.state.value = 'open';
-    } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
+    } else if ('seat' in t && !link.scene.value?.seats[t.seat]) return;
+    else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
     else if (t.at === 'nudge') link.onnudge(t.seat);
