@@ -1,6 +1,6 @@
 import { Kind, type Card, type Move, type Seat } from '../engine/engine';
 import { each, t } from '../lang';
-import type { Level } from '../table/protocol';
+import type { Level, Recall } from '../table/protocol';
 
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 export const LEVELS: Record<Level, string> = each(() => ({ 1: t('入门'), 2: t('新手'), 3: t('常客'), 4: t('熟手'), 5: t('老手'), 6: t('高手'), 7: t('大师') }));
@@ -65,3 +65,7 @@ export function breaks(cards: readonly Card[], hand: readonly Card[], level: num
     return had >= 4 && left > 0 && left < 4;
   });
 }
+
+/** What the host allows, in a few words: on the card of the rules, and when it is changed. */
+export const mayCount = (on: boolean) => (on ? t('有记牌器') : t('没有记牌器'));
+export const mayRecall = (r: Recall) => ({ all: t('能回看每一轮'), last: t('只能回看上一轮'), none: t('不能回看出牌') })[r];

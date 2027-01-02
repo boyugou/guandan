@@ -12,3 +12,4 @@
 .gist b { display: block; color: var(--red); } .plain .gist b { color: var(--yolk); } .real .gist b { color: #ffd76e; font-size: 1.1em; }
 /* Four colours: what is drawn here, src/scene/faces.ts does the same for the printed ones. */
 .four-colours .card.s2 { color: #16703c; } .four-colours .card.s3 { color: #1f4fb8; }
+/* the host: what can be set, and below it how it is, with nothing of it cut off */ .room aside .sets-room span { -webkit-line-clamp: 3; }

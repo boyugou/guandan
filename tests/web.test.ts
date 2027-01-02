@@ -175,7 +175,12 @@ test('what a strange table or guest says is looked at first', () => {
   expect(parseTell(JSON.stringify({ at: 'scene', scene }))).toBeTruthy();
   // as tables said it before there were messages to type
   const before = { ...scene, settings: { rules: scene.settings.rules, clock: 0 } };
-  expect(parseTell(JSON.stringify({ at: 'scene', scene: before }))).toMatchObject({ scene: { settings: { recall: 'all', chat: false } } });
+  expect(parseTell(JSON.stringify({ at: 'scene', scene: before }))).toMatchObject({ scene: { settings: { recall: 'all', counter: true, chat: false } } });
+  const told = (settings: object) => parseTell(JSON.stringify({ at: 'scene', scene: { ...scene, settings: { ...scene.settings, ...settings } } }));
+  // a table that knows one choice for both has the counter only where all may be looked up
+  expect(told({ recall: 'last' })).toMatchObject({ scene: { settings: { recall: 'last', counter: false } } });
+  expect(told({ recall: 'none', counter: true, next: { recall: 'all', counter: false } })).toMatchObject({ scene: { settings: { counter: true, next: { recall: 'all', counter: false } } } });
+  for (const bad of [{ counter: 1 }, { next: 3 }, { next: { recall: 'all' } }, { next: { recall: 'some', counter: true } }]) expect(told(bad)).toBeNull();
   for (const bad of ['', '{', 'null', '[]', '{"at":"x"}', '{"at":"scene"}', JSON.stringify({ at: 'scene', scene: { ...scene, seats: [sitter] } }), JSON.stringify({ at: 'scene', scene: { ...scene, look: { hand: [99] } } }), JSON.stringify({ at: 'hint', turn: 1, moves: [{ kind: 1, key: 1, cards: ['x'] }] })]) expect(parseTell(bad)).toBeNull();
   const wrote = (text: unknown, seat: unknown = 2) => parseTell(JSON.stringify({ at: 'write', seat, text, more: 1 }));
   expect(wrote(' <b>好</b>\u202e\n牌 ')).toEqual({ at: 'write', seat: 2, text: '<b>好</b> 牌' });

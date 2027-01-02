@@ -1,31 +1,43 @@
 // What the host chooses for the table, and what of it each seat is then shown.
 
 import { RULES, type Look } from '../engine/engine';
-import type { Recall, Settings } from './protocol';
+import type { Lookup, Recall, Settings } from './protocol';
 
 /**
  * Played cards can all be looked up unless the host says otherwise: everybody saw them, all four seats get the same,
  * and whoever was called away from a phone, or has a worse memory, is not left behind. Tournaments allow nothing.
  */
-export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', chat: true };
+export const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', counter: true, chat: true };
 
 const RECALLS: Recall[] = ['all', 'last', 'none'];
+/** Older versions had one choice for both: who could look up everything had the counter, and nobody else. */
+const lookup = (kept: Partial<Lookup> | null | undefined): Lookup => {
+  const recall = RECALLS.includes(kept?.recall as Recall) ? kept!.recall! : SETTINGS.recall;
+  return { recall, counter: typeof kept?.counter === 'boolean' ? kept.counter : recall === 'all' };
+};
+/** What may be looked up as the host wants it now, perhaps only from the next round on. */
+export const wanted = ({ recall, counter, next }: Settings): Lookup => next ?? { recall, counter };
+/** As it is from the next round on. */
+export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
 
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
     rules: { ...RULES, ...kept?.rules },
     clock: kept?.clock ?? SETTINGS.clock,
-    recall: RECALLS.includes(kept?.recall as Recall) ? kept!.recall! : SETTINGS.recall,
+    ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
+    ...(kept?.next && { next: lookup(kept.next) }),
   };
 }
 
 /** What a seat may look up. The trick on the table is always told, for its cards lie there. */
-export function recalled(look: Look, may: Recall): Look {
+export function recalled(look: Look, { recall: may, counter }: Lookup): Look {
   // once the round is over all hands lie open
-  if (may === 'all' || look.result) return look;
-  const { out: _, ...rest } = look;
+  if (look.result || (may === 'all' && counter)) return look;
+  const { out, ...bare } = look;
+  const rest = counter ? { ...bare, out } : bare;
+  if (may === 'all') return rest;
   const tricks = Math.max(0, look.leads.length - (may === 'last' ? 2 : 1));
   const gone = look.leads[tricks] ?? 0;
   return {

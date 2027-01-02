@@ -8,6 +8,11 @@ import { live } from './ui/live';
 /** Changes to the new version, which loads the page again. null while there is none. */
 export const update: Signal<(() => void) | null> = signal(null);
 
+let ask = () => {};
+/** Asks whether there is a new version, unless it has just been asked. */
+export const askAgain = () => ask();
+const EVERY = 10 * 60e3;
+
 /** Once there is something to see: before that, it would only take the line away from it. */
 const seen = () => new Promise<void>((done) => {
   const stop = live.subscribe((on) => on !== null && (done(), queueMicrotask(() => stop())));
@@ -35,11 +40,12 @@ async function keep() {
   void here.ready.then(({ active }) => setTimeout(() => active?.postMessage({ rest: lang.peek() }), 20_000));
   // An installed game can stay open for days.
   let asked = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || Date.now() - asked < 3600e3) return;
+  ask = () => {
+    if (document.hidden || update.peek() || Date.now() - asked < EVERY) return;
     asked = Date.now();
     reg.update().catch(() => {});
-  });
+  };
+  document.addEventListener('visibilitychange', ask);
 }
 
 if (import.meta.env.PROD && import.meta.env.MODE !== 'single' && !window.guandanApp && location.protocol === 'https:' && 'serviceWorker' in navigator) keep().catch(() => {});

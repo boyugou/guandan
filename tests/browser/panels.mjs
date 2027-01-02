@@ -76,7 +76,7 @@ async function look(width, height) {
     return wrong;
   });
   if (parts.length) faults.push(`${size} not led to: ${parts}`);
-  await press('全桌一样');
+  await press('房间设置');
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
@@ -135,7 +135,7 @@ async function look(width, height) {
   await check('counter', '.counter');
   await press('菜单');
   await check('menu', '.sheet');
-  await press('全桌一样');
+  await press('房间设置');
   await check('fixed-rules', '.sheet');
   await page.close();
   console.log(size);

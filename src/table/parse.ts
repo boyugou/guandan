@@ -97,6 +97,8 @@ export const isStory = (s: unknown): s is Story =>
   some(s) && areRounds(s.rounds) &&
   maybe((b) => some(b) && seat(b.seat) && move(b.move) && whole(b.round, 1e6) && whole(b.level, 13))(s.bomb);
 
+const isLookup = (x: unknown) => some(x) && ['all', 'last', 'none'].includes(x.recall as string) && typeof x.counter === 'boolean';
+
 /** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
 export function parseTell(text: string): Tell | null {
   if (text.length > 100_000) return null;
@@ -111,11 +113,11 @@ export function parseTell(text: string): Tell | null {
     case 'scene': {
       const s = t.scene;
       // a table of an older version does not know these yet, and is played with all the same
-      if (some(s) && some(s.settings)) s.settings = { recall: 'all', chat: false, ...s.settings, ...(some(s.settings.rules) && { rules: { people: 4, ...s.settings.rules } }) };
+      if (some(s) && some(s.settings)) s.settings = { recall: 'all', counter: (s.settings.recall ?? 'all') === 'all', chat: false, ...s.settings, ...(some(s.settings.rules) && { rules: { people: 4, ...s.settings.rules } }) };
       if (some(s) && Array.isArray(s.seats)) s.seats.forEach((x, i) => some(x) && x.kind === 'person' && (x.id ??= `seat ${i}`));
       const fine =
         some(s) && each(s.seats, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8)) || x.kind === 'empty') && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, SEATS))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud) && maybe((b) => typeof b === 'boolean')(x.away)) &&
-        some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && isLookup(s.settings) && maybe(isLookup)(s.settings.next) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
         maybe((n) => typeof n === 'number')(s.left) && list(s.ready, SEATS, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook((s.seats as unknown[]).length))(s.look) && [s.me, ...(s.ready as number[])].every((x) => x === null || x === undefined || (x as number) < (s.seats as unknown[]).length) && maybe(areRounds)(s.rounds) && maybe(isStory)(s.story);
       if (!fine) return null;
       // a look that makes no sense is left off, and the seat is still shown

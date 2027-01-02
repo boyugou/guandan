@@ -185,7 +185,7 @@ test('what one has missed: how many plays, those of the robot, and where to look
   expect(b.leads[m.trick! + 1] ?? 99).toBeGreaterThan(6);
   expect(missed(a, a)).toBeNull();
   // where only the trick on the table may be seen, no more is said than the table tells
-  const few = missed(recalled(a, 'none'), recalled(b, 'none'))!;
+  const few = missed(recalled(a, { recall: 'none', counter: false }), recalled(b, { recall: 'none', counter: false }))!;
   expect(few.plays).toBe(9);
   expect(few.mine === null || few.mine === m.mine).toBe(true);
   expect(missed(a, { ...b, round: 2 })).toEqual({ round: 2, plays: 0, mine: null, trick: null });
