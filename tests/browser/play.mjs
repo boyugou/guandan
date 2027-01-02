@@ -118,7 +118,8 @@ for (const flat of [true, false]) for (const lefty of [false, true]) for (const 
     await page.waitForTimeout(700);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name.replaceAll(' ', '-')}-${panel.slice(1)}.png` });
     const n = await covered(panel);
-    if (n) console.log(`  BAD ${name}: ${panel} covers ${n}`), errors.push(`${name}: ${panel} covers ${n} things that matter`);
+    // on a phone the arranging panel may have to stand over the buttons, right above high columns
+    if (n && !(phone && panel === '.sorter')) console.log(`  BAD ${name}: ${panel} covers ${n}`), errors.push(`${name}: ${panel} covers ${n} things that matter`);
   };
   if (flat) await tap(await at('ways', '.sort-button .icon-button'));
   else {

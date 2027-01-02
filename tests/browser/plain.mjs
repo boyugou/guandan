@@ -80,9 +80,21 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(!missed, `${missed} of ${ids.length} cards were not hit`);
   // one plays while the panel to talk is open, and a tap beside it takes no card out of the hand
   await page.mouse.click(...await on(ids[0]));
-  // what goes with the card may have come along
+  // the highest column as a whole, which rises the furthest
+  // what goes with the first card may have come along
+  let taken = await chosen();
+  say(taken.includes(ids[0]), 'a tap does not choose the card');
+  const column = await page.$$eval('.hand .card', (all) => { const of = all.map((x) => ({ id: +x.dataset.id, x: new DOMMatrix(getComputedStyle(x).transform) })); const top = of.reduce((a, c) => (c.x.f < a.x.f ? c : a)); return of.filter((c) => Math.abs(c.x.e - top.x.e) < 2).map((c) => c.id); });
+  // a tap may bring others along, or take back what it brought: as often as it takes
+  for (let i = 0; i < 12; i++) {
+    const open = column.filter((id) => !taken.includes(id));
+    if (!open.length) break;
+    await page.mouse.click(...await on(open[0]));
+    await page.waitForTimeout(500);
+    taken = await chosen();
+  }
+  say(await page.locator('.hand .card.raised').count() >= column.length, 'the highest column is not chosen');
   const held = (await chosen()).join();
-  say(held.split(',').includes(`${ids[0]}`), 'a tap does not choose the card');
   await page.locator('.talk-button').click();
   await page.waitForTimeout(500);
   await clear('while one talks', '.talk', '.acts button', '.hand .card.chosen');
@@ -111,7 +123,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   let flew = 0;
   for (let i = 0; i < 400 && !flew; i++) {
     const what = await act(page);
-    if (what === 'play') flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
+    // where the cards can be read in several ways nothing flies before one of them is chosen
+    if (what === 'play' && !(await page.waitForTimeout(60), await page.locator('.readings').count())) flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
     await page.waitForTimeout(30);
   }
   say(flew === 1, 'the cards do not fly from the hand');
