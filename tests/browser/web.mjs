@@ -450,6 +450,8 @@ const T = {
       say(await blocked() === 'true', 'the host can block a guest in the lobby');
       await close(host);
       await r.begin();
+      // there is such a button at the seats too, whose panel goes when the match begins
+      await guest.page.waitForSelector('.hand .card');
       await press(guest, '', '.talk-button');
       await press(guest, '输入文字');
       await write('去 死 吧');
