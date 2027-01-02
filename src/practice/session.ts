@@ -10,6 +10,7 @@ import { recalled, settle, SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
 import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, saved, session } from '../ui/state';
 import { t } from '../lang';
+import { needed, wayFrom } from './endgame';
 import PROBLEMS from './problems.json';
 import { KEEP, outcome, replay, roundOf, type Outcome, type Round } from './record';
 import { Review } from './review';
@@ -19,7 +20,7 @@ type Back = 'match' | 'home' | { review: Review; at: number; back: Back };
 
 export interface Looking { kind: 'review'; n: number; back: Back; review: Review; /** Where one looks now, by the number of the play. */ at: number }
 export interface Playing { kind: 'again'; n: number; back: Back; round: Round; from: number; table: Table }
-export interface Solving { kind: 'problem'; n: number; back: Back; of: number; at: number; table: Table; goal: number; /** A wrong move or help, and it does not count. */ clean: boolean }
+export interface Solving { kind: 'problem'; n: number; back: Back; of: number; at: number; table: Table; goal: number }
 export type Practice = Looking | Playing | Solving;
 
 /** The list of what there is to practise. */
@@ -192,7 +193,8 @@ export function rewind(p: Playing | Solving, at: number) {
   close();
   const table = sit(save.chairs.map((c) => ({ robot: c.robot, face: c.face! })), seat, save.settings, before, thinker, { start, moves: moves.slice(0, at) });
   perfectAt.set(thinker, table);
-  play(table, p.kind === 'again' ? { ...p, n: ++count, table } : { ...p, n: ++count, table, clean: false });
+  if (p.kind === 'problem') miss(p);
+  play(table, { ...p, n: ++count, table });
 }
 /** Whether there is a move of one's own to take back. */
 export const canTakeBack = (p: Playing | Solving) => {
@@ -213,14 +215,12 @@ export function reviewTry(p: Playing) {
 
 /** What a problem is worth, and its position in hexadecimal: three lists, the easiest first. engine/src/bin/practice.rs makes them. */
 export const problems = PROBLEMS as [number, string][][];
-/** 2: solved without help or a wrong move, 1: solved. By the position. */
-export const solved = signal<Record<string, 1 | 2>>(kept('problems') ?? {});
+/** 2: solved at the first try, 1: solved, 0: not yet, and the first try is over. By the position. */
+export const solved = signal<Record<string, 0 | 1 | 2>>(kept('problems') ?? {});
 solved.subscribe((all) => keep('problems', all));
 export const problemKey = (of: number, at: number) => problems[of][at][1].slice(-16);
 
 const perfectAt = new WeakMap<Thinker, Table>();
-/** Where one has asked for the way. */
-const helped = new WeakSet<Table>();
 /** The other three in a problem. All hands are open there, so this one alone looks at the real game. */
 function perfect(): Thinker {
   const best = (f: (g: Game) => Move): Move => {
@@ -231,7 +231,11 @@ function perfect(): Thinker {
       g.close();
     }
   };
-  const thinker: Thinker = { move: async () => best((g) => g.reply()), hint: async () => (helped.add(perfectAt.get(thinker)!), [best((g) => g.reply())]) };
+  const thinker: Thinker = { move: async () => best((g) => g.reply()), hint: async () => {
+    const p = session.peek()?.practice;
+    if (p?.kind === 'problem') miss(p);
+    return [best((g) => g.reply())];
+  } };
   return thinker;
 }
 const pose = (hex: string) => engine.pose(hex.match(/../g)!.map((x) => parseInt(x, 16)))!;
@@ -249,10 +253,10 @@ export function solve(of: number, at: number) {
   const thinker = perfect();
   const table = sit([0, 1, 2, 3].map((i) => ({ robot: 7 as Level, face: faces[i] })), seat, { ...SETTINGS, rules: { ...RULES, report: 27 } }, start, thinker, { start: text(start), moves: [] });
   perfectAt.set(thinker, table);
-  play(table, { kind: 'problem', n: ++count, back: 'home', of, at, table, goal, clean: true });
+  play(table, { kind: 'problem', n: ++count, back: 'home', of, at, table, goal });
 }
-/** The first move of one's own after which the goal could not be reached any more, as a number of the play. */
-export function slip(p: Solving): { at: number; best: Move } | null {
+/** The first move of one's own after which the goal could not be reached any more, as a number of the play, and how one's own plays would have gone on from there. */
+export function slip(p: Solving): { at: number; way: Move[] } | null {
   const { chairs, round } = p.table.saved();
   const seat = chairs.findIndex((c) => c.person);
   const positions = replay(engine, round!);
@@ -263,20 +267,26 @@ export function slip(p: Solving): { at: number; best: Move } | null {
     g.close();
     const now = all.find((x) => x.move.kind === m[1] && x.move.key === m[2] && String(x.move.cards) === String(m.slice(4)))
       ?? all.find((x) => x.move.kind === m[1] && x.move.key === m[2] && x.move.cards.length === m.length - 4);
-    const best = all.find((x) => x.value >= p.goal);
-    if (now && now.value < p.goal && best) return { at: i, best: best.move };
+    if (now && now.value < needed(p.goal) && all.some((x) => x.value >= needed(p.goal))) return { at: i, way: wayFrom(engine, positions![i], seat as Seat) };
   }
   return null;
 }
+const note = (p: Solving, what: 0 | 1 | 2) => void (solved.value = { ...solved.peek(), [problemKey(p.of, p.at)]: what });
+/** A goal that is out of reach, a play taken back or a hint: the first try is over. */
+export const miss = (p: Solving) => void (solved.peek()[problemKey(p.of, p.at)] === undefined && note(p, 0));
 export function noteSolved(p: Solving) {
-  const key = problemKey(p.of, p.at);
-  const was = solved.peek()[key] ?? 0;
-  const now = p.clean && !helped.has(p.table) ? 2 : 1;
-  if (now > was) solved.value = { ...solved.peek(), [key]: now };
+  const was = solved.peek()[problemKey(p.of, p.at)];
+  if (!was) note(p, was === 0 ? 1 : 2);
 }
-/** The next one that has not been solved, or simply the next. */
+/** The next one that has not been solved: in this list, then in the harder ones, then in the easier ones. */
 export function nextProblem({ of, at }: { of: number; at: number }): [number, number] | null {
-  const n = problems[of].length;
-  for (let i = 1; i < n; i++) if (!solved.peek()[problemKey(of, (at + i) % n)]) return [of, (at + i) % n];
-  return of + 1 < problems.length ? [of + 1, 0] : null;
+  for (let k = 0; k < problems.length; k++) {
+    const list = (of + k) % problems.length;
+    const n = problems[list].length;
+    for (let i = k ? 0 : 1; i < n; i++) {
+      const to = k ? i : (at + i) % n;
+      if (!solved.peek()[problemKey(list, to)]) return [list, to];
+    }
+  }
+  return null;
 }

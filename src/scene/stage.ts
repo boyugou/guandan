@@ -602,6 +602,7 @@ export class Stage {
     });
     this.world.step(dt, this.base);
     this.path.step(dt);
+    this.lamp.strength = this.world.turn;
     this.lamp.step(dt, this.clock, this.still);
     this.dusk.step(dt, this.still);
     for (const p of this.plans.filter((x) => x.at <= this.clock)) this.plans.splice(this.plans.indexOf(p), 1), p.what();
@@ -643,6 +644,8 @@ export class Stage {
   lookedAt = false;
   /** All hands lie open on the page: nobody holds anything. */
   open = false;
+  /** What is tried does not count: then nobody goes further at the end, and the way to the ace is not laid out. */
+  counts = true;
 
   private shape: Shape = 'auto';
   private gap: Gap = 1;
@@ -781,7 +784,8 @@ export class Stage {
     const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = stacked ? 0.85 : two ? 0.55 : 1.55;
+    // while one looks back the strip lies right above them
+    const lift = this.lookedAt ? 0.6 : stacked ? 0.85 : two ? 0.55 : 1.55;
     const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
@@ -851,7 +855,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     // what is said about a play stands above the hand, and the cards that one has played above that
     const strip = this.lookedAt ? (88 * THREE.MathUtils.clamp(Math.min(this.size.w / 844, this.size.h / 390), 0.82, 1.8)) / px : 0;
-    const edge = new THREE.Vector3(0, seenTop + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
+    const edge = new THREE.Vector3(0, (strip ? this.raisedTop : seenTop) + strip, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
     this.settle(near, far, (from, to) => {
       // only what stands right below them can hide them: a tall column at the side does not
@@ -985,7 +989,7 @@ export class Stage {
     const s = this.sits;
     // wherever somebody sits, holds cards or plays them, before, during and after a round
     this.world.keep([
-      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 5.9]),
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 6.6]),
       ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
       [...s.pile, 5.2],
       ...WAY,
@@ -1665,6 +1669,11 @@ export class Stage {
     for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % this.sits.n)].length) this.discard(spot.cards), this.spots.delete(at);
     const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
     const [from, to] = [mine(before), mine(after)];
+    if (!this.counts) {
+      const side = to[0] > from[0] ? 0 : 1;
+      if (!this.still) for (const at of this.side(side)) this.later(0.7, () => this.eggs[at].hop(1.1));
+      return;
+    }
     this.path.lay(this.deck, Math.max(...from), this.still, this.sits.n > 4 ? [12, -10.5] : this.sits.pile);
     if (this.still) return this.path.stand(to);
     this.later(1, () => this.path.stand(from));
@@ -1722,6 +1731,7 @@ export class Stage {
       if (!this.still) {
         this.burst.at(...this.where(at), strong, m.kind === Kind.JokerBomb ? 'gold' : m.kind === Kind.StraightFlush ? 'petal' : 'shell');
         this.flare = Math.min(0.55, 0.16 + strong * 0.15);
+        this.world.strike(this.where(at)[0], strong);
       }
       // everybody looks, whoever has been beaten starts back, and the partner is pleased
       this.eggs.forEach((e, i) => e.feel(i === hit ? 'startled' : mates(at, this.sits.n).includes(i) ? 'glad' : 'wide', i === hit ? 1.5 : 1.1));

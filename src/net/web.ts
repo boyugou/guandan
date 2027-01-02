@@ -187,8 +187,7 @@ export class WebRoom implements Lan {
     for (const g of this.guests.values()) g.pair.leave();
     this.guests.clear();
     this.up.value = false;
-    hub.onhear = (_, body) => void body;
-    hub.onchange = () => {};
+    hub.drain();
     this.onguest = () => {};
     // the last words are still on their way
     setTimeout(() => {
@@ -291,6 +290,7 @@ export class WebLine {
 
 /** The way of one guest to one room: its lines to the brokers stay while the line to the table is made anew. */
 export class WebWay {
+  private closed = false;
   readonly trouble = signal<Trouble>(null);
   /** In, but what was said last has no answer yet. */
   readonly slow = signal(false);
@@ -305,7 +305,7 @@ export class WebWay {
       const room = await roomOf(fromText(mark)!);
       const id = few(ID);
       const will = { topic: `${room.topic}/h`, body: frame(KNOCK, id, await seal(room.key, hex(id), { left: this.who })) };
-      const hub = new Hub([`${room.topic}/a`], will);
+      const hub = new Hub([`${room.topic}/a`], will, this.closed ? [] : undefined);
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
       return { hub, room };
@@ -320,8 +320,13 @@ export class WebWay {
     return (this.line = new WebLine(this));
   };
   close() {
+    if (this.closed) return;
+    this.closed = true;
     this.trouble.value = null;
-    // good-bye has to get there first
-    setTimeout(() => void this.ready.then(({ hub }) => hub.close()), 3200);
+    void this.ready.then(({ hub }) => {
+      hub.drain();
+      if (hub.up) setTimeout(() => hub.close(), 3200);
+      else hub.close();
+    });
   }
 }
