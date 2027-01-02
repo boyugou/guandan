@@ -163,7 +163,7 @@ export const en: Words = {
   '正在重新连接。你的座位和手牌会保留。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。': 'Their screen may be locked, or they are in another app. The match is paused and goes on when they are back.',
   '机器人水平': 'Robot skill',
   '{names}正在排队': '{names} waiting for a seat', '有空座位后自动入座。': 'They get the next free seat.',
-  '更换座位和规则': 'Change seats or rules',
+ 
   '本机电量只剩 {n}%。关机后牌局会中断，请及时充电。': '{n}% battery left. The match stops if this device turns off. Please charge it.',
   '掉线了': 'Offline',
 
