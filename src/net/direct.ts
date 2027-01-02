@@ -96,7 +96,10 @@ export class Direct {
     if (this.over) return;
     this.over = true;
     this.open = false;
-    this.pc.close();
+    // Safari keeps a connection for as long as somebody listens to it, also one that is closed
+    const { pc, channel } = this;
+    pc.onicecandidate = pc.onconnectionstatechange = channel.onopen = channel.onmessage = channel.onclose = null;
+    pc.close();
     this.onchange();
   }
 }
