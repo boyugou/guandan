@@ -20,7 +20,7 @@ const press = (text) => page.evaluate((text) => {
 const has = (q) => page.$(q).then(Boolean);
 const text = () => page.evaluate(() => document.body.textContent);
 const until = async (q) => {
-  for (let i = 0; i < 6000 && !(await has(q)); i++) (await act(page), await page.waitForTimeout(20));
+  for (let i = 0; i < 6000 && !(await has(q)); i++) (await act(page, { next: false }), await page.waitForTimeout(20));
   check(await has(q), `never came to ${q}`);
 };
 const OVER = '.practice-end, .practice-layer.result .sheet';
@@ -64,6 +64,9 @@ await turn();
 check((await kept()) === before, 'the arranged hand is written down as it was');
 check((await order()) === own, 'the hand lies as it was arranged');
 await until('.look-back-now');
+const record = () => page.evaluate(() => localStorage.getItem('guandan.record'));
+const counted = await record();
+check(JSON.parse(counted).rounds[0] === 1, 'the round of the match counts');
 await shot('over', 2500);
 await press('回看这一副');
 await page.waitForSelector('.look-back');
@@ -114,7 +117,7 @@ await press('回去接着看');
 await press('回到牌局');
 await page.waitForTimeout(600);
 check(await has('.look-back-now'), 'the match is as it was left');
-check(await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')).rounds[0]) === 1, 'only the round of the match stands in the record');
+check((await record()) === counted, 'what was tried does not count in the record');
 
 // the endgames: a wrong first play, back to it, and the right ones
 await page.evaluate(() => localStorage.removeItem('guandan.table'));
