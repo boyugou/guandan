@@ -26,6 +26,7 @@ import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
+import { Spoken } from './spoken';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
 import { Wardrobe } from './wardrobe';
@@ -283,6 +284,7 @@ export function App() {
       {choosing.value && !s && <Choosing />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
+      {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
       {s && <Line />}
