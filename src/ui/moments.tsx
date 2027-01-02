@@ -9,7 +9,7 @@ import type { Scene } from '../table/protocol';
 import { best } from '../table/story';
 import { prefs } from './state';
 import { stage as size } from './stage';
-import { around, nameOf, team } from './words';
+import { around, nameOf, team, isMe } from './words';
 
 /** Seconds until the cheering, or the silence, has had its time. */
 const AFTER = { won: 3.5, lost: 2.2 };
@@ -52,10 +52,10 @@ function room(): { at: [number, number, number] | null; over: number; edge?: num
 }
 
 /** How the matches of this room have gone so far, for each person: teams change. Those who won as many are named together. */
-export function evening({ evening: e, seats, look }: Scene, toMe = true): string {
+export function evening({ evening: e, seats, look, me: self }: Scene, toMe = true): string {
   if (!e || e.people.length < 2) return '';
   const me = seats[look!.me];
-  const own = toMe && me.kind === 'person' ? me.id : '';
+  const own = toMe && self !== null && me.kind === 'person' ? me.id : '';
   // at the table there is less room than in a picture
   const most = toMe ? 4 : 6;
   const all = e.people.map((p) => { const c = [...p.name]; return { won: p.won, own: p.id === own, name: p.id === own ? t('你') : c.length > most ? `${c.slice(0, most - 1).join('')}…` : p.name }; }).sort((a, b) => b.won - a.won || +b.own - +a.own);
@@ -110,7 +110,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
     stage.boast(move, level, around(seat, look.me, scene.seats.length));
     return () => stage.boast(null);
   }, [on]);
-  const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
+  const name = (s: number) => (isMe(scene, s) ? t('你') : scene.seats[s].name);
   /** The caption stands beside the disc and what is written there: a long name is cut, as on the labels. */
   const brief = (s: number) => { const c = [...name(s)]; return c.length > 6 ? `${c.slice(0, 5).join('')}…` : name(s); };
   // the title above says whose match it was
