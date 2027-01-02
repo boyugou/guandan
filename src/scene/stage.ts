@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, cardOf, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -889,7 +889,7 @@ export class Stage {
     const fresh = [...now].filter((id) => !this.hand.has(id));
     if (fresh.length > 5) this.dealt = this.clock + 0.7 + fresh.length * 0.034;
     fresh.forEach((id, i) => {
-      const t = id >> 1;
+      const t = cardOf(id);
       const many = fresh.length > 5;
       const c = this.deck.add(t, many ? this.stack(i) : pose(0, -30, 30));
       c.cell = t === level * 4 + 1 ? CELL.wild + level : t;
@@ -900,11 +900,11 @@ export class Stage {
     });
     for (const [id, c] of this.hand) {
       // another round may be played for another rank
-      const t = id >> 1;
+      const t = cardOf(id);
       c.cell = t === level * 4 + 1 ? CELL.wild + level : t;
       c.warm = t < 52 && t >> 2 === level && (t & 3) !== 1 ? 1 : 0;
     }
-    for (const [id, c] of this.hand) c.dimTo = give && !give.includes(id >> 1) ? 1 : 0;
+    for (const [id, c] of this.hand) c.dimTo = give && !give.includes(cardOf(id)) ? 1 : 0;
   }
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 

@@ -30,7 +30,7 @@ export const en: Words = {
   '都记得，还会往后算': 'Remembers everything, and thinks ahead',
 
   // ---- at the table ----
-  '头游': '1st', '二游': '2nd', '三游': '3rd', '末游': 'Last',
+  '头游': '1st', '二游': '2nd', '三游': '3rd', '四游': '4th', '五游': '5th', '末游': 'Last',
   '打|级': 'Level', '打 {level}，我们 {us}，他们 {them}': 'Playing level {level}. We are on {us}, they are on {them}',
   'A 失 {n}': 'A missed ×{n}', '打 A 没过的次数': 'Failed tries at the ace',
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '还不用报牌': 'Number of cards not shown yet',

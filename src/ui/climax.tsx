@@ -9,7 +9,7 @@ import './climax.css';
 import type { Scene } from '../table/protocol';
 import { Face } from './card';
 import { blast, gone } from './fx';
-import { nameOf, PLACES, RANKS } from './words';
+import { nameOf, placeOf, RANKS } from './words';
 
 const KIND: Partial<Record<Kind, string>> = { [Kind.JokerBomb]: 'kings', [Kind.StraightFlush]: 'flush' };
 /** How long it stands, after the last card has come down. */
@@ -54,7 +54,7 @@ export function Gone({ scene }: { scene: Scene }) {
   }, [g]);
   if (!g) return null;
   const mine = g.seat === scene.look!.me;
-  return <p key={g.key} class={`gone-out ${g.place ? '' : 'first'} ${mine ? 'mine' : ''} ${g.late ? 'late' : ''}`}>{!mine && <small>{scene.seats[g.seat].name}</small>}<b>{PLACES[g.place]}</b></p>;
+  return <p key={g.key} class={`gone-out ${g.place ? '' : 'first'} ${mine ? 'mine' : ''} ${g.late ? 'late' : ''}`}>{!mine && <small>{scene.seats[g.seat].name}</small>}<b>{placeOf(g.place, scene.seats.length)}</b></p>;
 }
 
 /** What this round is played for, while the cards are dealt. */

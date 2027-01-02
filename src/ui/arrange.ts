@@ -5,7 +5,9 @@ import { Kind, type Card, type Engine, type Move, type Taste } from '../engine/e
 
 /** A card of the two decks: type × 2, and one more for the second of a kind. */
 export type Id = number;
-export const cardOf = (id: Id): Card => id >> 1;
+export const cardOf = (id: Id): Card => (id < 108 ? id >> 1 : id - 108);
+/** One of the cards of this kind that is not there yet: two of each are told apart, and a third one where three decks are played. */
+const freeId = (c: Card, there: Id[]): Id => [c * 2, c * 2 + 1].find((id) => !there.includes(id)) ?? 108 + c;
 
 export interface Column { ids: Id[]; /** put together by the player */ own: boolean; /** a combination, chosen as a whole */ whole: boolean }
 
@@ -209,7 +211,7 @@ export function another(was: Choice, id: Id, h: Held): Choice {
   if (was.came.has(id)) return confirm(was, id);
   const next = new Set(was.chosen);
   const wild = h.level * 4 + 1, c = cardOf(id);
-  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? x >> 3 === id >> 3 : cardOf(x) === c));
+  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? cardOf(x) >> 2 === c >> 2 : cardOf(x) === c));
   // with a wild card somebody makes something else of it
   if (c === wild) was.came.forEach((x) => next.delete(x));
   else if (same !== undefined) next.delete(same);
@@ -270,7 +272,7 @@ export function follow(was: Made, hand: Card[], chosen: ReadonlySet<Id>, stay: C
     keep.push(id);
   }
   const fresh = left.map((c) => {
-    const id = keep.includes(c * 2) ? c * 2 + 1 : c * 2;
+    const id = freeId(c, keep);
     keep.push(id);
     return id;
   });
@@ -290,11 +292,11 @@ export function join(cols: Column[], fresh: Id[], strong: (c: Card) => number): 
   for (const id of fresh) {
     const k = strong(cardOf(id));
     // among the cards of its suit, where they stand by suits
-    const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => x >> 3)).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
+    const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => cardOf(x) >> 2)).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
     if (suit >= 0) {
       const { ids } = next[suit];
       const up = ids[0] >> 3 < ids.at(-1)! >> 3;
-      const i = ids.findIndex((x) => (up ? x >> 3 > id >> 3 : x >> 3 < id >> 3));
+      const i = ids.findIndex((x) => (up ? cardOf(x) >> 2 > id >> 3 : cardOf(x) >> 2 < id >> 3));
       const at = i < 0 ? ids.length : i;
       next = next.map((c, n) => (n === suit ? { ...c, ids: [...ids.slice(0, at), id, ...ids.slice(at)] } : c));
       continue;

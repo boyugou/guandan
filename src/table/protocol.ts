@@ -28,7 +28,8 @@ export interface Settings {
 
 /** Everything a page shows, for one seat. */
 export interface Scene {
-  seats: [Sitter, Sitter, Sitter, Sitter];
+  /** Four or six: everything that depends on the number of people goes by the length of this. */
+  seats: Sitter[];
   settings: Settings;
   /** Your seat; null while you have none and only the room can be seen. */
   me: Seat | null;
@@ -56,7 +57,7 @@ export const named = (scene: Scene): Scene => ({
     // two of the same name and look are told apart by a number
     const [, word, number] = /^(.*?)( \d)?$/s.exec(name)!;
     return s.kind === 'robot' || [ME, HOST, GUEST].includes(word) ? { ...s, get name() { return t(word) + (number ?? ''); } } : s;
-  }) as Scene['seats'],
+  }),
 });
 
 /** From a seat to the table. */

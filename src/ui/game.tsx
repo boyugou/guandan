@@ -20,7 +20,7 @@ import { engine, prefer, prefs, session, sheet } from './state';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
-import { breaks, fullName, isBomb, nameOf, PLACES, RANKS, team } from './words';
+import { breaks, fullName, isBomb, nameOf, placeOf, RANKS, seatsOf, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
 export function spread(m: Move, level: number): Card[] {
@@ -308,7 +308,7 @@ export function Table({ scene }: { scene: Scene }) {
   const { door } = session.value!;
   const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
-  const seats = [0, 1, 2, 3].map((i) => ((look.me + i) % 4) as Seat);
+  const seats = seatsOf(scene.seats.length).map((i) => ((look.me + i) % scene.seats.length) as Seat);
   // the next round has nothing to look back at yet
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   const width = stage.value.w - 24 - insets.value / 2;
@@ -378,7 +378,7 @@ export function Table({ scene }: { scene: Scene }) {
           </div>
         </div>
         <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0} />
-        {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
+        {look.finished.includes(look.me) && !over && <span class="done">{placeOf(look.finished.indexOf(look.me), scene.seats.length)}</span>}
       </div>
 
       {sorting.value && !over && <Sorter buttons={panels} hand={at.edge - 6} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}

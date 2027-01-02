@@ -31,9 +31,9 @@ export function best(story: Story, winner: 0 | 1) {
   const lead = story.rounds.map((r) => r.levels[winner] - r.levels[1 - winner]);
   const last = lead.map((d) => d < 0).lastIndexOf(true);
   const over = lead.findIndex((d, i) => i > last && d > 0);
-  const firsts = [0, 1, 2, 3].map((s) => story.rounds.filter((r) => r.order[0] === s).length);
+  const firsts = (story.rounds[0]?.order ?? []).map((_, s) => story.rounds.filter((r) => r.order[0] === s).length);
   const most = Math.max(...firsts);
-  const who = ([0, 1, 2, 3] as Seat[]).filter((s) => firsts[s] === most);
+  const who = firsts.flatMap((n, s) => (n === most ? [s as Seat] : []));
   return {
     bomb: story.bomb,
     /** From behind to the front for good: in which round, and how many levels they had been behind. */
