@@ -5,7 +5,11 @@ use crate::game::*;
 use crate::moves::*;
 
 /// 2 had six bytes of rules, and a match was over only when A was passed.
-const VERSION: u8 = 3;
+const FOUR: u8 = 3;
+/// Six people, who are in the rules. Games of four stay as they were, so that older versions read them too.
+const SIX: u8 = 4;
+/// The bytes of the rules in a game of four.
+const RULES: usize = 9;
 
 struct Out(Vec<u8>);
 impl Out {
@@ -45,8 +49,8 @@ impl<'a> In<'a> {
     fn ranks(&mut self) -> Option<[u8; 2]> {
         Some([self.below(13)?, self.below(13)?])
     }
-    fn hand(&mut self) -> Option<Hand> {
-        self.array::<54>().filter(|h| h.iter().all(|&c| c <= 2))
+    fn hand(&mut self, decks: u8) -> Option<Hand> {
+        self.array::<54>().filter(|h| h.iter().all(|&c| c <= decks))
     }
     fn list(&mut self, below: u8) -> Option<Vec<u8>> {
         let n = self.byte()? as usize;
@@ -56,17 +60,24 @@ impl<'a> In<'a> {
         let (kind, key) = (Kind::from_u8(self.byte()?)?, self.below(16)?);
         Some(Move { kind, key, cards: self.list(54)? })
     }
-    fn order(&mut self) -> Option<[u8; 4]> {
-        let o = self.array::<4>()?;
-        (0..4).all(|s| o.contains(&s)).then_some(o)
+    fn hands<const N: usize>(&mut self) -> Option<[Hand; N]> {
+        let mut all = [[0u8; 54]; N];
+        for h in &mut all {
+            *h = self.hand(N as u8 / 2)?;
+        }
+        Some(all)
+    }
+    fn order<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let o = self.array::<N>()?;
+        (0..N as u8).all(|s| o.contains(&s)).then_some(o)
     }
 }
 
-impl Game {
+impl<const N: usize> Table<N> {
     pub fn save(&self) -> Vec<u8> {
         let mut o = Out(Vec::with_capacity(2048));
-        o.0.push(VERSION);
-        o.all(&self.rules.to_bytes());
+        o.0.push(if N == 4 { FOUR } else { SIX });
+        o.all(&self.rules.to_bytes()[..if N == 4 { RULES } else { Rules::BYTES }]);
         o.all(&self.team_level);
         o.all(&self.a_fail);
         o.all(&[(self.banker + 1) as u8, self.level]);
@@ -82,7 +93,7 @@ impl Game {
         if let Some(m) = &self.last_move {
             o.mv(m);
         }
-        // four people who pass a lot can make more than 255 moves
+        // people who pass a lot can make more than 255 moves
         o.all(&(self.history.len() as u16).to_le_bytes());
         for (p, m) in &self.history {
             o.0.push(*p);
@@ -101,7 +112,7 @@ impl Game {
             o.all(&[a, b]);
         }
         o.0.push(self.prev_order.is_some() as u8);
-        o.all(&self.prev_order.unwrap_or_default());
+        o.all(&self.prev_order.unwrap_or([0; N]));
         o.0.push(self.last_result.is_some() as u8);
         if let Some(r) = &self.last_result {
             o.all(&r.order);
@@ -115,36 +126,39 @@ impl Game {
         o.0
     }
 
-    /// None for anything that is not a whole game of this version or the one before.
-    pub fn load(bytes: &[u8]) -> Option<Game> {
+    /// None for anything that is not a whole game of so many people, of this version or the one before.
+    pub fn load(bytes: &[u8]) -> Option<Self> {
         let mut i = In(bytes);
-        let version = i.byte().filter(|v| (2..=VERSION).contains(v))?;
-        let rules = Rules::from_bytes(i.take(if version == 2 { 6 } else { Rules::BYTES })?)?;
+        let version = i.byte().filter(|&v| if N == 4 { v == 2 || v == FOUR } else { v == SIX })?;
+        let size = match version {
+            2 => 6,
+            FOUR => RULES,
+            _ => Rules::BYTES,
+        };
+        let rules = Rules::from_bytes(i.take(size)?).filter(|r| r.people as usize == N)?;
         let team_level = i.ranks()?;
         let a_fail = [i.byte()?, i.byte()?];
         let banker = i.below(3)? as i8 - 1;
         let level = i.below(13)?;
         let round_no = u32::from_le_bytes(i.array()?);
-        let mut hands = [[0u8; 54]; 12];
-        for h in &mut hands {
-            *h = i.hand()?;
-        }
-        let current = i.below(4)?;
+        let (hands, dealt, played) = (i.hands::<N>()?, i.hands::<N>()?, i.hands::<N>()?);
+        let seats = N as u8;
+        let current = i.below(seats)?;
         let phase = [Phase::Return, Phase::Play, Phase::RoundOver, Phase::MatchOver][i.below(4)? as usize];
-        let (last_player, passes, anti_tribute, lead_after_tribute) = (i.below(4)?, i.below(4)?, i.flag()?, i.below(4)?);
+        let (last_player, passes, anti_tribute, lead_after_tribute) = (i.below(seats)?, i.below(seats)?, i.flag()?, i.below(seats)?);
         let (winner, jiefeng) = (i.below(3)? as i8 - 1, i.flag()?);
         let trick_id = u32::from_le_bytes(i.array()?);
         let bombs = i.array()?;
-        let finished = i.list(4)?;
+        let finished = i.list(seats)?;
         let last_move = if i.flag()? { Some(i.mv()?) } else { None };
-        let history = (0..u16::from_le_bytes(i.array()?)).map(|_| Some((i.below(4)?, i.mv()?))).collect::<Option<Vec<_>>>()?;
+        let history = (0..u16::from_le_bytes(i.array()?)).map(|_| Some((i.below(seats)?, i.mv()?))).collect::<Option<Vec<_>>>()?;
         let leads = (0..i.byte()?).map(|_| i.array().map(u16::from_le_bytes)).collect::<Option<Vec<_>>>()?;
         let tribute = (0..i.byte()?)
-            .map(|_| Some(TributeRec { from: i.below(4)?, to: i.below(4)?, card: i.below(54)?, is_return: i.flag()? }))
+            .map(|_| Some(TributeRec { from: i.below(seats)?, to: i.below(seats)?, card: i.below(54)?, is_return: i.flag()? }))
             .collect::<Option<Vec<_>>>()?;
-        let pending_returns = (0..i.byte()?).map(|_| Some((i.below(4)?, i.below(4)?))).collect::<Option<Vec<_>>>()?;
+        let pending_returns = (0..i.byte()?).map(|_| Some((i.below(seats)?, i.below(seats)?))).collect::<Option<Vec<_>>>()?;
         let had = i.flag()?;
-        let prev_order = if had { Some(i.order()?) } else { i.array::<4>().map(|_| None)? };
+        let prev_order = if had { Some(i.order()?) } else { i.array::<N>().map(|_| None)? };
         let last_result = if i.flag()? {
             let order = i.order()?;
             let (win_team, gain, match_over, a_reset) = (i.below(2)?, i.below(5)?, i.flag()?, i.flag()?);
@@ -157,11 +171,11 @@ impl Game {
         for x in &mut s {
             *x = u64::from_le_bytes(i.array()?);
         }
-        let all: u32 = hands[..4].iter().chain(&hands[8..]).map(hand_count).sum();
-        if !i.0.is_empty() || all != 108 || phase == Phase::Return && pending_returns.is_empty() || leads.iter().any(|&l| l as usize >= history.len()) {
+        let all: u32 = hands.iter().chain(&played).map(hand_count).sum();
+        if !i.0.is_empty() || all != 27 * N as u32 || phase == Phase::Return && pending_returns.is_empty() || leads.iter().any(|&l| l as usize >= history.len()) {
             return None;
         }
-        Some(Game {
+        Some(Table {
             rng: Rng { s },
             rules,
             team_level,
@@ -169,9 +183,9 @@ impl Game {
             banker,
             level,
             round_no,
-            hands: hands[..4].try_into().unwrap(),
-            dealt: hands[4..8].try_into().unwrap(),
-            played: hands[8..].try_into().unwrap(),
+            hands,
+            dealt,
+            played,
             current,
             phase,
             last_move,

@@ -4,6 +4,8 @@ The rules of the game live in one place, `engine/src/`. This document puts them 
 
 **[Option]** marks what differs from table to table and can be chosen before the match; `*` is the standard. **[Our choice]** marks what the sources leave open and we decided.
 
+Sections 1 to 12 are about four people with two decks. Six people with three decks are in section 13; whatever it does not mention is as with four.
+
 ## 1. Cards and seats
 
 1. Two decks, 108 cards, with two big (red) jokers and two small (black) ones. Four players hold 27 cards each.
@@ -120,6 +122,70 @@ With a number of rounds:
 2. After the last round levels change by sections 8 and 9 first, then they are compared: the higher level wins. Whoever gets past the ace in that round wins by rule 1.
 3. If the levels are equal there is **one extra round**. 〔5〕 Its level, declarer, tribute and changes of level are as usual; when it is over the team of the first wins the match, whatever the levels. Getting past the ace counts as such there too. [Our choice: 〔5〕 ends it as soon as somebody is out, we play it to the end]
 
+## 13. Six people
+
+We found no official tournament rules for six. Two game platforms publish much the same set 〔11〕〔12〕〔13〕, which we follow. What they leave open is carried over from four people.
+
+### Cards and seats
+
+1. Three decks, 162 cards, with three big and three small jokers. Six players hold 27 cards each. 〔11〕〔12〕〔13〕
+2. The seats are numbered 0 to 5 in the order of play. 0, 2 and 4 are one team, 1, 3 and 5 the other. 〔12〕
+3. There are twelve level cards, three of them wild. 〔11〕〔13〕
+4. A light shuffle is made as in rule 6 of section 1, with piles of twelve cards (six jokers) and forty-five cards moved; everybody takes five at a time for five turns and two in the last. [Our choice]
+
+### Combinations
+
+1. A bomb has four to fifteen cards: up to twelve of a rank and three wild cards. 〔11〕〔13〕
+2. The **joker bomb** is all six jokers. Fewer are no bomb: four or five jokers cannot be played together. Two equal jokers are a pair; three equal jokers are not a triple. 〔11〕〔12〕〔13〕 [Our choice for three equal jokers: where the sources rank triples they begin with the level cards and name no jokers]
+3. Bombs from high to low: six jokers, fifteen cards, fourteen, … six, straight flush, five, four. 〔11〕〔12〕〔13〕 〔14〕 alone also places “two big and two small jokers” below bombs of more than ten cards; we do not.
+4. Three wild cards together are three level cards: a triple, or the three of a full house. Every other combination still needs at least one natural card, by rule 5 of section 3. [Our choice]
+
+### Play
+
+1. A trick ends when everybody else who still has cards has passed in turn.
+2. **Taking over the lead**: if whoever played last is out, the nearest partner after them who still has cards leads: first the one two seats on, then the one four seats on. If both partners are out, the nearest opponent after them who still has cards leads. [Our choice: the sources only say that a partner takes over]
+3. If one team takes the first three places, the round ends at once, and the three others are ranked by seat from 0 to 5, which changes nothing since all of them pay tribute. Otherwise it goes on until five people are out, even if the last two are partners: the last one pays tribute, so it has to be settled who that is. [Our choice]
+
+### Tribute
+
+1. **Triple tribute**: if the first three are one team, each of the others gives a card. The highest goes to the first, the next to the second, the lowest to the third. 〔11〕〔13〕 Of equal ones, that of the player who comes sooner after the first goes first. [Our choice]
+2. **Single tribute**: otherwise only the last one gives a card to the first, also if they are partners. 〔11〕〔13〕 There is no double tribute.
+3. **No tribute** if those who would pay hold all three big jokers, whether in one hand or several. 〔11〕〔13〕〔15〕
+4. **Giving back**: the first, then the second, then the third, each to whoever paid them. What may be given back is as in rule 5 of section 7: ten or lower, no level card*. 〔14〕 says so too; 〔11〕〔13〕 allow any card, which we do not, as with four.
+5. After tribute, whoever paid the first leads. Without tribute the first leads. 〔12〕
+
+### Going up
+
+1. Points by place: 5 for the first, 4 for the second, 3 each for the third and fourth, 1 for the fifth, 0 for the last. 〔11〕〔12〕〔13〕〔14〕
+2. The points of the first one’s team less those of the others: 7 or more is 3 levels, 4 to 6 is 2, 1 to 3 is 1, less than 1 is none. 〔11〕〔13〕
+3. So with the partners of the first in these places:
+
+| Partners | Points | Levels |
+|---|---|---|
+| 2nd and 3rd, or 2nd and 4th | 12 : 4 | 3 |
+| 3rd and 4th | 11 : 5 | 2 |
+| 2nd and 5th | 10 : 6 | 2 |
+| 2nd and last; 3rd and 5th; 4th and 5th | 9 : 7 | 1 |
+| 3rd and last; 4th and last | 8 : 8 | none |
+| 5th and last | 6 : 10 | none |
+
+4. Only the team of the first can go up, and it is always the next declarer, even without going up. 〔11〕〔13〕 subtract from the points of “the side of the first”; if the others have more, they do not go up either. [Our choice: who is the declarer then is not written anywhere]
+
+### Getting past the ace
+
+At one’s own ace, a team gets past it if one of them is first and neither partner is last. 〔11〕〔12〕〔13〕 Anything else is a miss, and three misses lead back to 2, by section 9.
+
+### Options
+
+Shuffle, tribute, giving back level cards, missing the ace, how misses count, showing the count, looking back and the length of a match mean the same. **Levels for a double win** and **the ace only by a double win** do not exist with six: levels go by points, and we found nobody who says which places would be a double win.
+
+### What we left out
+
+- The first one’s team goes up by one level more than there are opponents at the very end, up to 4, and as many people pay tribute. This is the most complete text, but only one association in North Carolina plays so. 〔15〕
+- 3 levels for the first three places, 2 with the first and second and nobody last, 1 with somebody last; and except for triple tribute the last two pay. 〔16〕
+
+There are no robots and no hints for six. When time runs out for somebody who is away, the simplest move is made: pass if possible, lead the lowest single card, or give back the first card that may be given.
+
 ## Sources
 
 - 〔1〕 Competition rules for Guandan (trial), approved by the Board and Card Games Administration Center of the General Administration of Sport of China, 2022, in Chinese, [as reprinted by Sohu](https://www.sohu.com/a/621481154_121124679)
@@ -132,6 +198,12 @@ With a number of rounds:
 - 〔8〕 Guandan at the games of the veterans of Jinhu county, “no tribute”, in Chinese, [guandan.work](https://guandan.work/p/nmwnkc9f8f5b2)
 - 〔9〕 Guandan, [Chinese Wikipedia](https://zh.wikipedia.org/zh-hans/掼蛋)
 - 〔10〕 Two Guandan apps in the App Store, in Chinese, [Duole](https://apps.apple.com/app/id6443812311) and [Tencent](https://apps.apple.com/us/app/id6476842364)
+- 〔11〕 Six-player Guandan, in Chinese, [Tongchengyou](https://m.tcy365.com/article/dd13613.html), 2017
+- 〔12〕 How to play Guandan with six, in Chinese, [Bianfeng](https://wap.gameabc.com/project/201901/24.html), 2019
+- 〔13〕 Tips for six-player Guandan, in Chinese, [Bianfeng](https://wap.gameabc.com/project/201911/455.html), 2019; mostly the same text as 〔11〕, so the two are not independent
+- 〔14〕 Six-player Guandan, in Chinese, [tractorcardgame.com](https://tractorcardgame.com/2026/03/6%E4%BA%BA%E6%8E%BC%E8%9B%8B/), 2026
+- 〔15〕 Rules for Guandan with six, in Chinese, [PDF from ncccaf.org](http://ncccaf.org/docs/guandan/%E6%91%9C%E8%9B%8B%E5%85%AD%E4%BA%BA%E5%88%B6%E8%A6%8F%E5%89%87.pdf)
+- 〔16〕 Folk ways to play Guandan with more people, in Chinese, [Zhihu](https://zhuanlan.zhihu.com/p/673565567). The page could not be opened; we saw only the summary in search results. [Baidu Baike on six-player Guandan](https://baike.baidu.com/item/六人掼蛋/67756313) could not be opened either and was not used
 
 ## What is not an option
 
