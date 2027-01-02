@@ -38,11 +38,11 @@ def mat():
             return n.smooth(t, width / step, width / step * .55)
         fine = n.math("MAXIMUM", line(x, .01, .00022), line(y, .01, .00022))
         bold = n.math("MAXIMUM", line(x, .05, .00048), line(y, .05, .00048))
-        ink = n.math("MAXIMUM", n.math("MULTIPLY", fine, .16), n.math("MULTIPLY", bold, .40))
+        ink = n.math("MAXIMUM", n.math("MULTIPLY", fine, .10), n.math("MULTIPLY", bold, .24))
         ink = n.math("MULTIPLY", ink, n.smooth(worn, 0, 1, .55, 1.0))
         # two slanting lines, and the border
         slant = n.smooth(n.math("ABSOLUTE", n.math("SUBTRACT", y, n.math("MULTIPLY", n.math("ADD", x, .505), .577))), .0005, .0003)
-        ink = n.math("MAXIMUM", ink, n.math("MULTIPLY", slant, .34))
+        ink = n.math("MAXIMUM", ink, n.math("MULTIPLY", slant, .2))
         c = n.mix(ink, c, (.50, .66, .44))
         # cuts of the knife
         scars = n.noise(n.vmath("MULTIPLY", n.mapping(p, rot=(0, 0, .5)), (5, 260, 1)), 1.0, 2)
