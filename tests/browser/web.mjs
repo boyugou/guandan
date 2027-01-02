@@ -646,6 +646,89 @@ const T = {
     await c.context.close();
     await r.close();
   },
+  /** Somebody looks away: what they are told, what the others see, and that knocking is no nuisance. */
+  async away() {
+    const r = await room({ flat: process.env.REAL !== '1', view: { width: 568, height: 320 } });
+    const all = [r.host, await r.join('小丁丁'), await r.join('老魏')];
+    await r.begin();
+    for (const p of all) await p.page.evaluate(() => { window.felt = 0; navigator.vibrate = () => ++window.felt; });
+    const hide = (p, on) => p.page.evaluate((on) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, on);
+    const text = (p) => p.page.evaluate(() => document.body.innerText);
+    const title = (p) => p.page.title();
+    const guest = all[1];
+    const look = async () => (await scene(guest)).look;
+    const seats = { [(await scene(guest)).me]: guest, [(await scene(all[2])).me]: all[2], 0: r.host };
+    /** Whose turn it is, once it is that of a person; those before them play. */
+    const waited = async (not) => {
+      for (const end = Date.now() + 60_000; Date.now() < end; await pause(80)) {
+        const { current, phase, log } = await look();
+        const p = phase < 2 && log.length > 2 && seats[current];
+        if (p && p !== not) return p;
+        for (const q of all) await act(q.page, { next: false });
+      }
+      throw new Error('nobody is waited for');
+    };
+    const x = await waited();
+    const others = all.filter((p) => p !== x);
+    await hide(x, true);
+    say((await title(x)).startsWith('该你了'), 'the tab says that it is their turn');
+    say(!(await text(others[0])).includes('走开了'), 'nobody is reported for a glance');
+    for (const p of others) await sees(p, '走开了');
+    await until(() => others[0].page.evaluate(() => !!document.querySelector('.waits button')), 'one may knock', 25_000);
+    await pause(500);
+    await shot(others[0], 'away-knock');
+    await x.page.mouse.move(5, 300); // the second call is due 20 s from here
+    const due = Date.now() + 20_000;
+    await press(others[0], '叫一声');
+    await until(() => x.page.evaluate(() => window.felt > 0), 'the knock is felt');
+    await sees(others[1], '该你了');
+    await pause(700);
+    say(!(await others[0].page.evaluate(() => !!document.querySelector('.waits button'))) && !(await others[1].page.evaluate(() => !!document.querySelector('.waits button'))), 'and nobody knocks again right away');
+    await shot(others[1], 'away-knocked');
+    // a phone that was stopped over the moment of the second call: on waking its clocks come before the news that it is seen
+    await pause(due - 3000 - Date.now());
+    await x.page.evaluate(() => {
+      window.felt = 0;
+      setTimeout(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, 3200);
+      for (const end = Date.now() + 7500; Date.now() < end;);
+    });
+    await until(async () => !(await title(x)).includes('该你了'), 'the title is as before');
+    await until(async () => !(await text(others[0])).includes('走开了'), 'back again');
+    // in front of the page, but elsewhere with one's thoughts
+    await pause(15_000);
+    say(!(await x.page.evaluate(() => window.felt)), 'who comes back has the whole time anew');
+    await until(() => x.page.evaluate(() => window.felt === 1 && !!document.querySelector('.called')), 'called a second time', 10_000);
+    await pause(500);
+    await shot(x, 'away-called');
+    await pause(22_000);
+    say((await x.page.evaluate(() => window.felt)) === 1, 'and not a third time');
+    await x.page.mouse.move(9, 310);
+    await until(() => x.page.evaluate(() => !document.querySelector('.called')), 'quiet once one is there');
+    // somebody who is not waited for goes away, and the others play on
+    const y = await waited(x).then(() => others[0]);
+    const before = (await look()).log.length;
+    await hide(y, true);
+    for (const end = Date.now() + 40_000; Date.now() < end && (await look()).log.length < before + 5 && (await look()).phase < 2; await pause(80)) for (const q of all) await act(q.page, { next: false });
+    await pause(4200);
+    await hide(y, false);
+    await until(async () => /你走开的时候打了 \d+ 手/.test(await text(y)), 'told what was missed', 10_000);
+    await pause(500);
+    await shot(y, 'away-missed');
+    await press(y, '看一看');
+    await until(() => y.page.evaluate(() => !!document.querySelector('.sheet.past li')), 'and shown');
+    await pause(500);
+    await shot(y, 'away-past');
+    say(true, 'who comes back is told what was played, and may look at it');
+    await r.close();
+  },
   /** Four have played a match and one goes home: the fifth, who waits, gets that seat and plays the next one. */
   async relief() {
     const r = await room({ rounds: 4 });
