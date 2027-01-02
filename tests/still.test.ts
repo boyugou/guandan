@@ -339,10 +339,10 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     const { person: p } = t.chairs[look.current];
     return p?.port && !p.auto ? p.name : null;
   };
-  const say = (what: string) => {
+  const say = (what: string, fault = 'it stands still') => {
     const t = inside();
     const look = table.game?.look(0);
-    return `seed ${seed}, ${people} people: it stands still, ${what}
+    return `seed ${seed}, ${people} people: ${fault}, ${what}
 phase ${look?.phase}, round ${look?.round}, seat ${look?.current}, turn ${t.turn}, ${t.due ? 'a timer' : 'no timer'}, ${t.busy === t.epoch ? 'a robot thinks' : 'no robot thinks'}, ready ${[...t.ready]}, dealing ${dealing}
 ${t.chairs.map(({ person: p }, i) => `${i}: ${p ? `${p.name}${p.port ? '' : ' without a line'}${p.auto ? ' auto' : ''}` : 'nobody'}`).join('; ')}
 ${[host, ...guests].map((g) => `${g.name}: ${g.link?.state.value ?? 'gone'}, seat ${g.scene?.me}, turn ${g.scene?.turn}, line ${g.line?.readyState}${g.asleep ? ', asleep' : ''}`).join('\n')}
@@ -361,6 +361,18 @@ ${log.slice(-25).join('\n')}`;
       const now = `${look.round} ${look.phase} ${look.log.length} ${look.tribute.length}`;
       if (now !== was) [was, moved] = [now, Date.now()], turns++;
       rounds = look.round;
+      // whatever has come together: the engine plays by what everybody reads, and each sees their own cards and no others
+      const { rules: r, early } = table.settings;
+      const said = `${[r.ace, +r.streak, r.report, r.double, +r.giveLevel, +r.tribute, +r.aceDouble, r.rounds, +r.bunched]}`;
+      if (`${look.rules.slice(0, 9)}` !== said) throw new Error(say(`the engine plays by ${look.rules}, and the settings say ${said}`, 'two rules'));
+      if (r.rounds && look.round > r.rounds + 1) throw new Error(say(`the match goes on after round ${r.rounds}, announced: ${early !== undefined}`, 'no end'));
+      for (const g of [host, ...guests]) {
+        const { scene } = g;
+        // a page without a line may still show the table as it was before the host loaded it anew, which counts its turns afresh
+        if (!scene?.look || scene.turn !== inside().turn || look.result || (g.line && g.line.readyState !== 1) || g.link!.state.value !== 'open') continue;
+        const own = scene.me === null ? '' : `${table.game.look(scene.me).hand}`;
+        if (`${scene.look.hand}` !== own) throw new Error(say(`${g.name} in seat ${scene.me} is shown ${scene.look.hand}, and not ${own}`, 'another hand'));
+      }
       if (look.phase === Phase.MatchOver) break;
     }
     // the host who is away is not waiting, and the turns of a table that is taken up again are counted anew
@@ -397,7 +409,7 @@ test(`no match stands still: ${seeds.length} of them`, { timeout: 24 * 3600e3 },
   const all = { plays: 0, rounds: 0, events: 0 };
   const bad: string[] = [];
   for (const seed of seeds) {
-    const got = await match(seed, seed % 2 ? 6 : 4).catch((e: Error) => (vi.clearAllTimers(), bad.push(e.message.includes('it stands still') ? e.message : e.stack!), null));
+    const got = await match(seed, seed % 2 ? 6 : 4).catch((e: Error) => (vi.clearAllTimers(), bad.push(e.message.startsWith('seed ') ? e.message : e.stack!), null));
     if (got) for (const k of ['plays', 'rounds', 'events'] as const) all[k] += got[k];
     if (bad.length > 4) break;
   }

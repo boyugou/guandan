@@ -18,7 +18,7 @@ import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
 import { anew, chosen, SETTINGS } from '../table/settings';
-import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
+import { cleanName, NAMES, PACE, Table, type Ended, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
@@ -219,7 +219,7 @@ export const callRobots = () => void robots.call();
 /** At home, at a table of one's own, or at somebody else's. */
 export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay; /** not the match, but something beside it: src/practice */ practice?: Practice }
 /** Told when a round played here is over: src/practice/session.ts writes it down. */
-export const hooks: { write?: (table: Table, saved: Saved) => void; /** in the room of a link: src/ui/handover.tsx */ entered?: (s: Session, mark: string) => void; /** whoever this room belongs to deals in it again */ back?: (b: Borrowed) => void } = {};
+export const hooks: { write?: (table: Ended, saved: Saved) => void; /** in the room of a link: src/ui/handover.tsx */ entered?: (s: Session, mark: string) => void; /** whoever this room belongs to deals in it again */ back?: (b: Borrowed) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
