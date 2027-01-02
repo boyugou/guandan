@@ -1632,7 +1632,7 @@ const T = {
       await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
-      await press(host, '好友对战');
+      await press(host, '邀请好友', '.offer button');
       const same = until(async () => (await seats()) === (six ? 6 : 4) && host.page.evaluate(() => !!document.querySelector('.invitation')), 'another room', 10_000);
       say(await same.then(() => true, () => false), `${of}: another room is for as many again`);
       await press(host, '关闭房间');
