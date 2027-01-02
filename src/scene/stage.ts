@@ -571,7 +571,7 @@ export class Stage {
       const bottom = this.margins.bottom / px;
       // Under the title the menu gets the lower third. Leave room for the outside cards, which hang lower the more there are.
       const end = ((n - 1) / 2) * step;
-      const rise = H / 2 + Math.max(1.25, end * end * 0.0105 + Math.sin(end * 0.021) * (W / 2) + 0.25);
+      const rise = H / 2 + Math.max(1.25, end * end * 0.0105 + Math.sin(end * 0.021) * (W / 2) + 0.6);
       const scale = beside ? 1 : THREE.MathUtils.clamp((high * 2 / 3 - bottom) / (rise + H / 2), 0.5, 1);
       const mid = beside ? (this.shift + 0.235) * 2 * wide : 0;
       this.menu.forEach(({ cell, card }, i) => {

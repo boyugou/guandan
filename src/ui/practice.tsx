@@ -11,6 +11,7 @@ import { alone, back, canTakeBack, hands, latest, nextProblem, noteSolved, noteT
 import type { Outcome, Round } from '../practice/record';
 import { facts } from '../practice/why';
 import type { Scene } from '../table/protocol';
+import { blast, gone } from './fx';
 import { Cards, spread } from './game';
 import { choose, clear, columns, layFlat } from './hand';
 import { Button, IconButton, Sheet } from './kit';
@@ -172,7 +173,11 @@ function Look({ p }: { p: Looking }) {
       if (i) timers.current.push(setTimeout(f, i * quick)); else f();
     });
   };
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    // a bomb may just have been played in the match
+    blast.value = gone.value = null;
+    return () => timers.current.forEach(clearTimeout);
+  }, []);
   const there = link.scene.value!.turn === at.value;
   // the cards that are spoken of stand out of the hand
   useEffect(() => {
