@@ -161,6 +161,10 @@ export class WebRoom implements Lan {
   private find(no: number) {
     for (const g of this.guests.values()) if (g.no === no) return g;
   }
+  /** Everybody who holds a line, with a seat or without. */
+  numbers() {
+    return [...this.guests.values()].flatMap((g) => g.no || []);
+  }
   /** The direct connection of a guest, for voices. */
   direct(no: number) {
     return this.find(no)?.pair.direct ?? null;

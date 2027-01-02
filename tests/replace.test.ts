@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import { RULES, type Seat } from '../src/engine/engine';
 import { SETTINGS } from '../src/table/settings';
-import { OFFER, Table } from '../src/table/table';
+import { Table, type Saved } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const at = (n: number) => ({ ...SETTINGS, rules: { ...RULES, people: n as 4 | 6 } });
@@ -22,7 +22,7 @@ test.each([4, 6])('among %i, who waits at the door plays on with the same cards 
   let queue: string[] = [];
   table.onqueue = (q) => (queue = q);
   table.replace(seat);
-  expect(who.heard.at(-1)).toEqual({ at: 'no', why: 'closed', by: 'host', next: true });
+  expect(who.heard.at(-1)).toEqual({ at: 'no', why: 'closed', by: 'host' });
   expect(late.scene.me).toBe(seat);
   expect(late.scene.look!.hand).toEqual(hand);
   expect(later.scene).toBeUndefined();
@@ -34,31 +34,64 @@ test.each([4, 6])('among %i, who waits at the door plays on with the same cards 
   table.close();
 });
 
-test.each([4, 6])('among %i, who was asked to leave comes after the others, and back if nobody wants the seat', (n) => {
-  const now = vi.spyOn(Date, 'now');
-  try {
-    const { table, all } = full(n);
-    const who = all[n - 1], seat = who.scene.me as Seat;
-    table.replace(seat);
-    const back = new Guest(table, who.name);
-    expect(back.no).toEqual(['full']);
-    hello(back);
-    expect(back.scene).toBeUndefined();
-    const t = Date.now();
-    now.mockReturnValue(t + OFFER + 1);
-    hello(back);
-    expect(back.scene.me).toBe(seat);
-    now.mockRestore();
-    table.replace(seat);
-    const again = new Guest(table, who.name);
-    const other = new Guest(table, 'other');
-    expect(other.scene.me).toBe(seat);
-    hello(again);
-    expect(again.scene).toBeUndefined();
-    table.close();
-  } finally {
-    now.mockRestore();
-  }
+test.each([4, 6])('among %i, who was removed stays out until the host lets them in, and a friend plays on', (n) => {
+  const { table, all } = full(n);
+  const who = all[n - 1], seat = who.scene.me as Seat;
+  table.replace(seat);
+  const back = new Guest(table, who.name);
+  expect(back.heard).toEqual([{ at: 'no', why: 'closed', by: 'host' }]);
+  hello(back);
+  expect(back.scene).toBeUndefined();
+  const friend = new Guest(table, 'friend');
+  expect(friend.scene.me).toBe(seat);
+  expect(table.removed().map((p) => p.name)).toEqual([who.name]);
+  table.readmit(who.key);
+  expect(table.removed()).toEqual([]);
+  hello(back);
+  expect(back.no.at(-1)).toBe('full');
+  friend.say({ do: 'bye' });
+  hello(back);
+  expect(back.scene.me).toBe(seat);
+  table.close();
+});
+
+test('who was removed stays out of the seats, the queue, the next match and the table that was kept', () => {
+  let { table } = full(4, SETTINGS);
+  let saved: Saved | null = null;
+  table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.end();
+  const late = new Guest(table, 'late');
+  expect(late.no).toEqual(['full']);
+  table.dismiss(2);
+  hello(late);
+  expect(late.scene.me).toBe(2);
+  const out = () => expect(new Guest(table, 'p1').heard).toEqual([{ at: 'no', why: 'closed', by: 'host' }]);
+  out();
+  // another name does not help, and another seat does not either
+  const named = new Guest(table, 'somebody', false, 'p1'.padEnd(16, 'x'));
+  named.say({ do: 'sit', seat: 1 });
+  expect(named.scene).toBeUndefined();
+  table.begin();
+  out();
+  table.end();
+  out();
+  table.close();
+  table = Table.restore(saved!, engine, quick, FAST)!;
+  new Guest(table, 'p0', true);
+  out();
+  expect(table.removed()).toHaveLength(1);
+  table.closeDoor();
+  expect(saved!.out).toHaveLength(1);
+  expect(table.removed()).toEqual([]);
+  table.close();
+});
+
+test('a room with a new link begins without anybody removed', () => {
+  const { table } = full(4);
+  table.replace(2);
+  table.anew();
+  expect(new Guest(table, 'p1').scene.me).toBe(2);
+  table.close();
 });
 
 test('among four, who comes next gets the seat that was freed and not that of another robot', () => {

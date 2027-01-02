@@ -50,6 +50,7 @@
   position: absolute; pointer-events: auto; bottom: 0; right: 0; margin: 0;
   display: grid; gap: .1em; width: min(35%, 138px * var(--u)); min-height: 42px; padding: .35em .6em; line-height: 1.2;
 }
+.room .places > .dismiss.sent-off { width: auto; margin-right: calc(14px * var(--u)); }
 .room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
 .room.real.six .over-disc.off span { max-width: 175%; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; line-height: 1.2; }

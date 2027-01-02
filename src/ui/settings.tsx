@@ -9,6 +9,7 @@ import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Ending } from './ending';
+import { Removed } from './removed';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
@@ -142,6 +143,7 @@ export function Settings() {
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;
   if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;

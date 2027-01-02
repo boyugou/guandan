@@ -40,6 +40,16 @@ effect(() => {
   if (silent.value) untracked(() => voice.value?.hush());
 });
 
+// whoever is not in the room any more does not sit there with an open microphone
+effect(() => {
+  const state = session.value?.link.state.value ?? 'open';
+  if (state === 'open' || state === 'lost' || state === 'joining') return;
+  untracked(() => {
+    voice.value?.hush();
+    if (voice.value) voice.value.trouble.value = null;
+  });
+});
+
 /** As seats, oneself too. One microphone serves a whole room, and nobody knows who of them it was. */
 const speakers = computed(() => {
   const scene = session.value?.link.scene.value ?? null;

@@ -55,13 +55,15 @@ export interface Saved {
   /** Who has gone, and where they sat. */
   sat?: Sat[];
   round?: Played | null;
+  /** Whom the host has sent away from this room. */
+  out?: Gone[];
 }
+/** Somebody who was sent away, with what the host needs to know them again. */
+export interface Gone { key: string; name: string; face: number; look?: string }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
-type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** Asked to leave for somebody else: does not get the seat back before this, as long as nobody has taken it. */ until?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
+type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
-/** ms for which others have the chance to take a seat from which somebody was asked to rise. */
-export const OFFER = 180_000;
 
 /** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
 export interface Played { start: string; moves: number[][] }
@@ -108,6 +110,8 @@ export class Table {
   private readonly queue = new Map<Port, { name: string; /** asks for a seat once more */ sit?: () => void }>();
   /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
   private readonly sat = new Map<string, Sat>();
+  /** Who was sent away stays away from this room, by their keys, until the host lets them in again. */
+  private readonly out = new Map<string, Gone>();
   /** The last number given to a room that people sit in. */
   private places = 0;
   private readonly hinting = new Set<Person>();
@@ -204,6 +208,10 @@ export class Table {
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
         const sit = () => {
+          if (!host && this.out.has(ask.key)) {
+            this.waits(port, null);
+            return port({ at: 'no', why: 'closed', by: 'host' });
+          }
           me = this.hello(port, ask.key, ask.name, ask, host, sit);
           if (me) me.seats = ask.seats ?? 4;
         };
@@ -222,9 +230,7 @@ export class Table {
       const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.nth();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
-      const barred = !!old?.until && Date.now() < old.until && !this.chairs[old.seat]?.person;
-      const seat = barred ? undefined
-        : old && empty.includes(old.seat) ? old.seat
+      const seat = old && empty.includes(old.seat) ? old.seat
         : old && round && old.round === round ? undefined
         : empty.find((s) => this.chairs[s].offer) ?? empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
       if (seat === undefined) {
@@ -467,10 +473,29 @@ export class Table {
     this.room();
     this.tell();
   }
-  dismiss(seat: Seat, closing = false) {
+  /** They do not come back to this room before the host lets them, whatever they do with this device's page. */
+  dismiss(seat: Seat) {
     const p = this.chairs[seat]?.person;
     if (!p || p.host) return;
-    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host' }) });
+    this.expel(p);
+    this.free(p, { by: 'host' });
+  }
+  private expel({ key, name, face, look }: Person) {
+    this.out.set(key, { key, name, face, ...(look && { look }) });
+  }
+  /** Whom the host has sent away, the last one first. */
+  removed(): Gone[] {
+    return [...this.out.values()].reverse();
+  }
+  /** They may come back by the same link. Nobody fetches them. */
+  readmit(key: string) {
+    if (!this.out.delete(key)) return;
+    this.room();
+    this.tell();
+  }
+  private free(p: Person, why: { by?: 'host' } = {}) {
+    const seat = this.seatOf(p);
+    p.port?.({ at: 'no', why: 'closed', ...why });
     p.port = null;
     this.leave(p);
     this.room();
@@ -484,10 +509,10 @@ export class Table {
     if (!this.game || !chair || p?.host) return;
     chair.offer = true;
     if (p) {
-      p.port?.({ at: 'no', why: 'closed', by: 'host', next: true });
+      this.expel(p);
+      p.port?.({ at: 'no', why: 'closed', by: 'host' });
       p.port = null;
       this.leave(p);
-      this.sat.get(p.key)!.until = Date.now() + OFFER;
       // whoever comes has a whole turn
       if (!this.over() && this.game.look(0).current === seat) {
         this.clockAt = null;
@@ -502,10 +527,11 @@ export class Table {
   }
   /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
+    this.out.clear();
     for (const seat of this.seats) {
       const { person } = this.chairs[seat];
       if (!person || person.port) continue;
-      this.dismiss(seat);
+      this.free(person);
       const sat = this.sat.get(person.key);
       if (sat && person.name !== GUEST) sat.name = person.name;
     }
@@ -513,8 +539,10 @@ export class Table {
   }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
-    for (const seat of this.seats) this.dismiss(seat, true);
+    this.out.clear();
+    for (const p of [...this.people.values()]) if (!p.host) this.free(p);
     this.refuse();
+    this.room();
   }
   private refuse(later = false) {
     const ports = [...this.queue.keys()];
@@ -800,6 +828,7 @@ export class Table {
       story: this.game && this.story,
       sat: [...this.sat.values()],
       round: this.game && this.round,
+      ...(this.out.size && { out: [...this.out.values()] }),
     };
   }
 
@@ -834,6 +863,7 @@ export class Table {
         t.sat.set(x.key, x);
         t.places = Math.max(t.places, x.place);
       }
+      for (const x of saved.out ?? []) t.out.set(x.key, x);
       return t;
     } catch {
       return null;

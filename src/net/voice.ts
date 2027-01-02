@@ -3,7 +3,7 @@
 // direct connection there is no voice: the brokers carry the game, and nothing so heavy.
 
 import { computed, effect, signal, untracked } from '@preact/signals';
-import { tabMutes } from '../mutes';
+import { kept } from '../mutes';
 import { parseVoice } from '../table/parse';
 import type { Direct } from './direct';
 import type { Door } from './link';
@@ -43,7 +43,7 @@ const WAIT = 30_000;
 const STILL = 6000;
 /** ms until somebody is told that a voice has broken off: most of the time it is back by then. */
 const CUT = 2500;
-const shunned = tabMutes('guandan.muted');
+const shunned = kept('guandan.muted');
 
 export class Voice {
   readonly mic = signal<Mic>('off');
@@ -320,6 +320,11 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
   let mine: MediaStreamTrack | null = null;
   const on = new Set<number>();
   const told = new Map<number, string>();
+  const hushed = (no: number) => {
+    const d = web.direct(no);
+    d?.voices.forEach((_, i) => put(d, i, null));
+    told.delete(no);
+  };
   const arrange = () => {
     const seats = [...door.seats()].sort(([a], [b]) => a - b);
     for (const no of on) if (!seats.some(([n]) => n === no)) on.delete(no);
@@ -331,6 +336,8 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
       const l = line(no);
       if (l && hears(own(), seat)) lines.set(seat, l);
     }
+    // who has no seat any more, and may still hold the line, hears nobody
+    for (const no of web.numbers()) if (!at.has(no)) hushed(no);
     for (const [no, me] of seats) {
       const d = web.direct(no);
       if (!d?.voices.length) {
