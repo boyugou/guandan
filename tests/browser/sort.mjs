@@ -85,6 +85,16 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
         const el = document.elementFromPoint(...p);
         if (!stage) return Number(el?.closest('[data-id]')?.dataset.id) === id ? '' : `${el?.className}`;
         const q = document.querySelector('.turned') ? [p[1], innerWidth - p[0]] : p;
+        // The rank could still be tapped when its suit was completely below the screen.
+        const { at, size, turn } = stage.hand.get(id).now;
+        const { w, h } = stage.size;
+        const { left, right, bottom } = stage.margins;
+        for (const x of [-2.78, -1.76]) for (const y of [4, 1.32]) {
+          const v = at.clone().set(x, y, 0.006 * x * x).applyQuaternion(turn).multiplyScalar(size).add(at).project(stage.camera);
+          const u = (1 + v.x) * w / 2, down = (1 - v.y) * h / 2;
+          if (u < left || u > w - right || down < 0 || down > h - Math.max(bottom, stage.turned ? 24 : 0)) return `index outside at ${u},${down}`;
+        }
+        if (stage.discAt(...q)) return 'under a disc';
         return el !== stage.canvas ? `${el?.className}` : stage.cardAt(...q) === id ? '' : `card ${stage.cardAt(...q)}, over ${stage.over}`;
       }, [c.id, c.p]);
       if (other) missed.push(`${c.id} at ${c.p.map(Math.round)}: ${other}`);
@@ -95,6 +105,28 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   // a tap: the next way
   const sort = flat ? () => middle('.sort-button .button') : disc;
   await hits('rank');
+  if (!flat && turned) {
+    await page.setViewportSize({ width: 402, height: 714 });
+    await page.waitForFunction(() => document.querySelector('canvas.world').stage.size.w === 714);
+    await hits('portrait with browser controls');
+    const drift = await page.evaluate(() => {
+      const s = document.querySelector('canvas.world').stage;
+      const points = () => [...s.hand.keys()].flatMap((id) => s.cardOn(id));
+      const before = points();
+      s.thump(2.4, 0); // the four jokers
+      s.look(false, 1 / 60);
+      return Math.max(...points().map((v, i) => Math.abs(v - before[i])));
+    });
+    must(drift < 1, `a bomb moved the hand by ${drift} px`);
+    const edges = await page.addStyleTag({ content: '#stage:not(.turned) { --left: 62px; --right: 62px; --bottom: 21px }' });
+    await page.setViewportSize({ width: 874, height: 402 });
+    await page.waitForFunction(() => document.querySelector('canvas.world').stage.margins.bottom === 21);
+    await hits('landscape with safe areas');
+    await edges.evaluate((el) => el.remove());
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.querySelector('canvas.world').stage.turned);
+    await hand();
+  }
   for (const way of ['type', 'suit', 'rank']) {
     await tap(await sort());
     await page.waitForTimeout(900);
@@ -136,6 +168,20 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);
     await hits(`rank ${shape}`);
+    if (!flat && turned && shape === 'fan') {
+      // Pass isn't visible on every deal. Test its hit area even when we're leading.
+      const { x, y, r } = await page.evaluate(() => document.querySelector('canvas.world').stage.discs.pass.seen);
+      const distance = (c) => Math.hypot(c.x - x, c.y - y);
+      const nearest = (await hand()).sort((a, b) => distance(a) - distance(b))[0];
+      await tap(nearest.p);
+      await page.waitForTimeout(450);
+      const lifted = (await hand()).find((c) => c.id === nearest.id);
+      must((await chosen()) === 1 && lifted.y < nearest.y, 'the card below Pass did not rise');
+      must(distance(lifted) > r * 1.12, 'a second tap on the lifted card would pass');
+      await tap(lifted.p);
+      await page.waitForTimeout(450);
+      must(!(await chosen()), 'a second tap on the card did not put it back');
+    }
     const [r, cards] = [await page.locator('.sorter').boundingBox(), await hand()];
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);
