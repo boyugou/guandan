@@ -22,13 +22,16 @@ const did = await play(page, {
   until: async (did) => {
     if (again || (did.next ?? 0) < 2 || (did.play ?? 0) < 20) return false;
     again = true;
-    const before = await page.locator('.levels, .scores').getAttribute('aria-label');
+    // how far both sides are; which level is played changes when the next round begins, and that may be just now
+    const far = async () => (await page.locator('.levels, .scores').getAttribute('aria-label')).split(/[，,]/).slice(1).join();
+    const before = await far();
     await page.reload();
     await page.waitForSelector('.home, .front');
     await ready(page);
     await press('.unseen button, .home button', '接着');
     await page.waitForSelector('.levels, .scores');
-    if ((await page.locator('.levels, .scores').getAttribute('aria-label')) !== before) throw new Error('not the match it was');
+    const now = await far();
+    if (now !== before || !/\d|[JQKA]/.test(now)) throw new Error(`not the match it was: ${before}, now ${now}`);
     return false;
   },
 });
