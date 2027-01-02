@@ -442,10 +442,46 @@ const T = {
     await shot(c, 'nobody');
     say(true, 'a guest is told that the host does not answer');
     for (const x of q.brokers) x.die();
+    await c.context.setOffline(true);
     await sees(c, '还没连上网', 20_000);
     say(true, 'and that there is no network');
     await c.context.close();
     for (const x of q.brokers) await x.close();
+  },
+  /** A network that lets web pages through, and not the ports of the brokers: for the guest, and for the host. */
+  async barred() {
+    for (const how of ['refuses', 'swallows']) {
+      const r = await room();
+      const bar = (p, on) => r.brokers.forEach((x) => (how === 'refuses' ? x.cut(p, on) : ((x.weathers[p] ??= new Weather()).out = on)));
+      bar('小丁', true);
+      const b = await person('小丁', r.link, r.brokers);
+      let asked = 0;
+      b.page.on('request', (q) => q.method() === 'HEAD' && asked++);
+      const began = Date.now();
+      await press(b, '进房间');
+      await sees(b, '换成手机流量', 25_000);
+      say(asked === 1, `the network of the guest ${how} the brokers: after ${Date.now() - began} ms it is said what helps, and our own site was asked ${asked} times`);
+      await pause(400);
+      await shot(b, `barred-guest-${how}`);
+      bar('小丁', false);
+      const t = Date.now();
+      await until(() => scene(b), 'in by itself');
+      say(true, `on another network they are in by themselves after ${Date.now() - t} ms, though nobody told the page`);
+      await b.context.close();
+      await r.close();
+    }
+    const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+    for (const x of brokers) x.cut('阿庄', true);
+    const host = await person('阿庄', AT, brokers);
+    await press(host, '开房间');
+    await sees(host, '换成手机流量', 25_000);
+    await pause(400);
+    await shot(host, 'barred-host');
+    for (const x of brokers) x.cut('阿庄', false);
+    await host.page.waitForSelector('.invitation .code:not(.off)');
+    say(true, 'the host is told too, and the room opens by itself afterwards');
+    await host.context.close();
+    for (const x of brokers) await x.close();
   },
   async strangers() {
     const r = await room({ direct: false });
@@ -1220,6 +1256,73 @@ const T = {
     }
   },
   /** Six people, three decks: a round and the next one with tribute, a page loaded anew, somebody who stays away, and a seventh at the door. */
+  /** The room is closed, the match is gone on with later, and another room is opened. */
+  async again() {
+    for (const six of [false, true]) {
+      const of = six ? 'six' : 'four';
+      const r = await room({ flat: true, init: six ? SIX : undefined, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
+      const host = r.host;
+      const seats = () => host.page.locator('.places .seat').count();
+      const names = six ? ['小丁', '老魏', '阿梅', '大刘', '小周'] : ['小丁', '老魏', '阿梅'];
+      for (const n of names) await r.join(n);
+      await r.begin();
+      let n = 0;
+      await play(r.people, () => ++n > 20);
+      const was = {};
+      for (const p of r.people.slice(1)) was[p.name] = (await scene(p)).me;
+      await press(host, '菜单');
+      await press(host, '不打了');
+      await press(host, '关掉房间');
+      say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
+      for (const p of r.people.slice(1)) await p.context.close();
+      await press(host, '开房间');
+      const same = until(async () => (await seats()) === (six ? 6 : 4) && host.page.evaluate(() => !!document.querySelector('.invitation')), 'another room', 10_000);
+      say(await same.then(() => true, () => false), `${of}: another room is for as many again`);
+      await press(host, '关掉房间');
+      await press(host, '离开');
+      await press(host, '接着上回打');
+      await host.page.waitForSelector(six ? '.player.six' : '.table');
+      await host.page.evaluate(() => (window.copied = '', navigator.clipboard.writeText = async (t) => void (window.copied = t)));
+      if (six) {
+        // the host plays until it is the turn of somebody who is not there
+        await play([host], () => host.page.evaluate(() => !!document.querySelector('.waits')));
+        await shot(host, 'again-no-room');
+        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('请朋友进来')), `${of}: without a room it is said how friends get in`);
+        await press(host, '请朋友进来', '.waits button');
+      } else {
+        await press(host, '菜单');
+        await press(host, '请朋友进来');
+      }
+      await host.page.waitForSelector('.invitation .code:not(.off)');
+      await shot(host, `again-invites-${of}`);
+      await press(host, '复制链接');
+      const link = await until(() => host.page.evaluate(() => window.copied), 'the new link');
+      r.people.length = 1;
+      // not in the order in which they sat down before
+      for (const name of [...names].reverse()) {
+        const p = await person(name, link, r.brokers, { face: 1, flat: true });
+        r.people.push(p);
+        await press(p, '进房间');
+        const sits = await until(async () => (await scene(p))?.look, 'a seat', 15_000).then(() => true, () => false);
+        say(sits, `${of}: ${name} sits in the match again`);
+        if (!sits) break;
+        say((await scene(p)).me === was[name], `${of}: and on the old seat`);
+        await agrees(r, p);
+      }
+      if (r.people.length === names.length + 1 && (await scene(r.people.at(-1)))) {
+        // the same room: everybody keeps their seat
+        await host.page.reload();
+        for (const p of r.people.slice(1)) {
+          await until(async () => (await scene(p))?.seats.every((s) => s.kind === 'person' && s.here), `${p.name} sees everybody`);
+          say((await scene(p)).me === was[p.name], `${of}: ${p.name} has the seat still when the host has loaded anew`);
+          await agrees(r, p);
+        }
+        n = 0;
+        await play(r.people, () => ++n > 20);
+      }
+      await r.close();
+    }
+  },
   async six() {
     const r = await room({ flat: process.env.REAL !== '1', init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];

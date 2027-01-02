@@ -1,10 +1,11 @@
-// A whole match of six at the plain table, played with the mouse: the table is dealt here, five play from here, and the
-// page is the sixth and prefers the real table. Then whoever goes is waited for: node tests/browser/six.mjs [address]
+// A whole match of six at the plain table, or with REAL=1 at the real one, played with the mouse: the table is dealt
+// here, five play from here, and the page is the sixth. Then whoever goes is waited for: node tests/browser/six.mjs [address]
 import { createServer } from 'vite';
 import { browser, done, errors, open, play } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const shots = process.env.SHOTS;
+const flat = !process.env.REAL;
 const [width, height] = (process.env.SIZE ?? '568x320').split('x').map(Number);
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
 const { engine, Guest, FAST, quick } = await vite.ssrLoadModule('/tests/kit.ts');
@@ -30,7 +31,11 @@ for (const g of others) g.on = () => {
 };
 
 const b = await browser();
-const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat: true, name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
+const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat, name: '我', sound: 0, counter: true, ...(process.env.LEFTY && { lefty: true }) } });
+// The Vision Pro window can play this match, but the native table only knows four seats.
+await page.evaluate(() => {
+  window.guandanTable = json => { if (json) window.sentSix = true; };
+});
 let line;
 await page.routeWebSocket(/\/ws$/, (ws) => {
   const say = (line = table.enter((t) => ws.send(JSON.stringify(t)), false));
@@ -42,8 +47,8 @@ for (let i = 0; i < 400 && table.sitters().some((s) => s.kind === 'empty'); i++)
 must('everybody sits', table.sitters().every((s) => s.kind === 'person'));
 if (shots) await page.screenshot({ path: `${shots}/six-room.png` });
 must('the match begins', table.begin());
-await page.waitForSelector('.player.six');
-must('six at the plain table', (await page.locator('.plain .player').count()) === 6);
+await page.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
+must('six at the table', flat ? (await page.locator('.plain .player').count()) === 6 : !(await page.locator('.plain').count()) && (await page.locator('.who').count()) === 6);
 
 const seen = new Set();
 /** What is on the page now, for the first time. */
@@ -59,6 +64,11 @@ const look = async () => {
     if (q('.laid.deep0') && q('.laid.deep1') && q('.pass')) out.push('trick');
     if (q('.wind')) out.push('relay');
     if (q('.player.out')) out.push('somebody is out');
+    if (q('.live')) {
+      if (q('.says.short')) out.push('trick');
+      if (q('.who.six .p0')) out.push('somebody is out');
+      if (q('.live.over')) out.push('round over');
+    }
     return out;
   });
   for (const what of now) if (!seen.has(what)) {
@@ -68,17 +78,18 @@ const look = async () => {
   return false;
 };
 const did = await play(page, { until: look, minutes: 12 });
+must('six stays out of the four-seat spatial table', await page.evaluate(() => !window.sentSix && !window.guandanInput));
 await page.waitForTimeout(3000);
 if (shots) await page.screenshot({ path: `${shots}/six-match.png` });
 console.log(JSON.stringify(did), [...seen].join(', '), `${table.game.look(0).round} rounds`);
-must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
+if (flat) must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
 must('something was played', did.play > 10 && did.next > 0 && seen.has('trick'));
 
 // another match, and whoever goes in it is waited for
 busy = false;
 others.forEach((g) => g.say({ do: 'ready' }));
-await page.evaluate(() => [...document.querySelectorAll('.verdict button')].find((x) => x.textContent.includes('再来')).click());
-await page.waitForSelector('.verdict', { state: 'detached' });
+await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('再来')).click());
+await page.waitForSelector('.verdict, .live.over', { state: 'detached' });
 await page.waitForTimeout(800);
 const turn = () => table.game.look(0).current;
 // until it is the turn of somebody else than the page and the host

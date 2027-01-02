@@ -354,8 +354,11 @@ export class Stage {
     // three more sit along the far side: a little higher, and more of them is seen
     const many = this.sits.n > 4;
     if (this.view === 'table' && many) Object.assign(s, { at: [0, 36, 45], to: [0, 0.5, this.size.h < 360 ? -2.5 : -5], side: 0.57 });
+    // on an upright page one looks down more steeply: what lies on the table fills the height
+    const up = this.upright;
+    if (up) Object.assign(s, many ? { at: [0, 36 + 16 * up, 45 - 9 * up], to: [0, 0.5, -5 + 8 * up], side: 0.57 - 0.01 * up } : { at: [0, 33 + 17 * up, 43 - 9 * up], to: [0, 0.5, -4 + 7.5 * up], side: 0.56 - 0.03 * up });
     // when a round is over one leans back and looks at everybody
-    if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36, 49], to: [0, 0.2, -1.6], side: 0.56 });
+    if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36 + 17 * this.narrow, 49 - 12 * this.narrow], to: [0, 0.2, -1.6 + 4 * this.narrow], side: 0.56 });
     // where there is room beside the title, the menu is held there
     if (this.view === 'home') {
       s.shift = this.beside ? 0.17 : 0;
@@ -372,6 +375,18 @@ export class Stage {
   /** Here the hand is held so near that it would leave the picture if one looked from further to the side. */
   private get tall() {
     return this.size.w / this.size.h < 1.4;
+  }
+  /** How much the page is higher than wide, from none to all that matters. Then the plays lie larger and further apart, and the hand in two rows. */
+  private get upright() {
+    return this.view === 'table' && !this.over_ ? this.narrow : 0;
+  }
+  private get narrow() {
+    return THREE.MathUtils.clamp((1 - this.size.w / this.size.h) / 0.2, 0, 1);
+  }
+  /** Where the play of a seat lies. */
+  private spot(at: number): [number, number, number] {
+    const [x, z, a] = this.sits.spots[at];
+    return [x, z + (atEnd(at, this.sits.n) ? 5.4 : this.sits.n > 4 ? 1.2 : 0) * this.upright, a];
   }
   private look(now: boolean, dt = 0) {
     const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
@@ -617,7 +632,7 @@ export class Stage {
   }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
-    const near = this.big ? 24 : 27.5;
+    const near = (this.big ? 24 : 27.5) * (1 - (this.shape === 'fan' ? 0 : 0.3) * this.upright);
     const { wide, high, px } = this.frame_(near);
     const edges = (this.margins.left + this.margins.right) / px;
     if (this.shape === 'columns' && this.columns.length) {
@@ -635,7 +650,7 @@ export class Stage {
     // In Auto keep large cards large, and only move a normal hand back if it stays easy to tap.
     const cols = this.columns;
     const single = this.shape === 'fan' || cols.length === 1;
-    if (!cols.length || (!single && (this.shape !== 'auto' || this.big))) return far;
+    if (!cols.length || (!single && (this.shape !== 'auto' || this.big || this.upright > 0.5))) return far;
     const gaps = this.rowGap(cols.some((c) => c.whole)) * (cols.length - 1);
     const span = 2.25 + W + gaps + INDEX * (rowUnits(cols) - 1);
     const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
@@ -755,7 +770,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3);
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3 + (this.sits.n > 4 ? 11.5 : 7) * this.upright);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
@@ -788,7 +803,7 @@ export class Stage {
   }
   private get discRadius() {
     // Leave the middle clear for the trick. Even on a short phone Pass takes a 44 px tap.
-    return Math.max(20, Math.min(this.usableWidth / 32, 1.22 * this.frame_(DISC_DEPTH).px));
+    return Math.max(20, Math.min(this.usableWidth / (32 - 5 * this.upright), 1.22 * this.frame_(DISC_DEPTH).px));
   }
   private layDiscs(dt: number) {
     const wait = this.view === 'table' && this.dealing;
@@ -935,7 +950,7 @@ export class Stage {
   /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
   private aside(at: number, half: number, size: number): [x: number, z: number] {
     if (!atEnd(at, this.sits.n) || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z] = this.sits.spots[at];
+    const [x, z] = this.spot(at);
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
     const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
@@ -972,7 +987,7 @@ export class Stage {
 
   private get playedSize() {
     // On phones all four plays must share the strip between the controls.
-    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1;
+    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1 + 0.22 * this.upright;
   }
   /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
   private fist(cards: Card[], seconds: number, strong: boolean) {
@@ -990,8 +1005,8 @@ export class Stage {
     });
   }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
-    const { n: people, spots, shown, broad } = this.sits;
-    const [x, far, a] = spots[at];
+    const { n: people, shown, broad } = this.sits;
+    const [x, far, a] = this.spot(at);
     if (people > 4 && n > ROW) return this.stacked(at, n, i, seed, size);
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
     const z = this.over_ ? shown[at][1] : at ? far : this.mine;
@@ -1121,7 +1136,7 @@ export class Stage {
     const look = scene.look!;
     const n = scene.seats.length;
     this.people(n);
-    const { seats, spots } = this.sits;
+    const { seats } = this.sits;
     const all = scene.seats.map((_, i) => i);
     const before = this.shown?.look ?? null;
     const fresh = !before || before.round !== look.round || before.me !== look.me;
@@ -1158,7 +1173,7 @@ export class Stage {
       egg.mood = mood;
       if (look.phase !== Phase.MatchOver) egg.end(null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
-      const [x, z] = eye === at ? spots[at] : eye ? seats[eye] : over ? [0, 0] : [0, 30];
+      const [x, z] = eye === at ? this.spot(at) : eye ? seats[eye] : over ? [0, 0] : [0, 30];
       // at the end they look at the one who sits here
       if (over) this.final ? egg.eyesOn.set(0, 12, 50) : egg.eyesOn.set(0, 4, 24);
       else egg.eyesOn.set(x, 3, z);
@@ -1312,7 +1327,7 @@ export class Stage {
     this.thump(king ? 0.5 + n * 0.06 : 0.12, this.pan(at));
     if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
-  private where = (at: number): [number, number] => [this.sits.spots[at][0], at ? this.sits.spots[at][1] : this.mine];
+  private where = (at: number): [number, number] => [this.sits.spots[at][0], at ? this.spot(at)[1] : this.mine];
   /** From which side it is heard. */
   private pan = (at: number) => panOf(at, this.sits.n);
   private final = false;
@@ -1668,13 +1683,13 @@ export class Stage {
         // before the cards that it holds
         plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
-    const spots = lie.map(([x, z], i) => see(new THREE.Vector3(x, 0, i ? z : 0)));
+    const spots = lie.map(([x], i) => see(new THREE.Vector3(x, 0, i ? this.spot(i)[1] : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
     // left of what the partner plays, and beyond what the one at the left plays
-    const [mate, left] = [lie[n - 2], lie[n - 1]];
-    const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6))[1]];
+    const [mate, left] = [lie[n - 2], this.spot(n - 1)];
+    const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6 - 1.6 * this.upright))[1]];
     const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {

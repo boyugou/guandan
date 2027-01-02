@@ -2,7 +2,7 @@
 
 import type { Look, Move, Rules, Seat } from '../engine/engine';
 import { t, zh } from '../lang';
-import type { Story } from './story';
+import type { Round, Story } from './story';
 
 /** What those are called who gave no name: for themselves, whoever opened the room, and a guest. Sent like this, shown by `named`. */
 export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
@@ -44,6 +44,8 @@ export interface Scene {
   turn: number;
   /** Who is ready for the next round. */
   ready: Seat[];
+  /** The rounds of this match that are over, where the table has seen all of them. */
+  rounds?: Round[];
   /** While a person is to play: how long they have been waited for, and how long ago somebody knocked for them in this turn, in ms. */
   waited?: { ms: number; knocks: number[] };
   /** Only once the match is over, and where the table has seen all of it. */

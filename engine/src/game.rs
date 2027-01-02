@@ -534,6 +534,22 @@ impl<const N: usize> Table<N> {
         self.current = self.next_active(p);
     }
 
+    /// What the end of this round would bring, for each team if one of it goes out first. Of four the partner is second,
+    /// third or last; of six there is one order for each number of levels from 3 to 0, and in the last two one of them is
+    /// last. Nothing but the levels, the failures, the banker and the number of the round counts for it.
+    pub fn ahead(&self) -> [Vec<Self>; 2] {
+        let places: &[&[usize]] = if N == 4 { &[&[0, 1], &[0, 2], &[0, 3]] } else { &[&[0, 1, 2], &[0, 2, 3], &[0, 1, 5], &[0, 2, 5]] };
+        [0u8, 1].map(|t| {
+            places.iter().map(|places| {
+                let (mut ours, mut theirs) = ((t..N as u8).step_by(2), (1 - t..N as u8).step_by(2));
+                let mut g = self.clone();
+                g.finished = (0..N).map(|k| if places.contains(&k) { ours.next() } else { theirs.next() }.unwrap()).collect();
+                g.finish_round();
+                g
+            }).collect()
+        })
+    }
+
     fn finish_round(&mut self) {
         let mut order = [0u8; N];
         let mut k = 0;
@@ -871,6 +887,16 @@ mod tests {
             let g = ends(order, 0, [ACE, 5]);
             let last = order[5] % 2 == 0;
             assert_eq!((g.phase, g.winner, g.a_fail), if last { (Phase::RoundOver, -1, [1, 0]) } else { (Phase::MatchOver, 0, [0, 0]) });
+        }
+        // what it would bring is told before, and one of them is the last in the two that pass no ace
+        for (levels, fails) in [([3u8, 5], [0, 0]), ([ACE, 5], [2, 0])] {
+            let mut g = ends([0, 2, 4, 1, 3, 5], 0, levels);
+            (g.team_level, g.a_fail, g.banker, g.level, g.winner) = (levels, fails, 0, levels[0], -1);
+            let all = g.ahead();
+            let gains = |t: usize| all[t].iter().map(|g| g.last_result.as_ref().unwrap().gain).collect::<Vec<_>>();
+            assert_eq!((gains(0), gains(1)), (vec![3, 2, 1, 0], vec![3, 2, 1, 0]));
+            assert!(all.iter().flatten().all(|g| g.last_result.as_ref().unwrap().order.iter().map(|&p| 1 << p).sum::<u32>() == 63));
+            assert_eq!(all[0].iter().map(|g| g.winner == 0).collect::<Vec<_>>(), if levels[0] == ACE { vec![true, true, false, false] } else { vec![false; 4] });
         }
         // two of one team are left: who of them is the last one matters for the tribute
         assert_eq!(ends([1, 3, 0, 5, 4, 2], -1, [0, 0]).last_result.unwrap().order, [1, 3, 0, 5, 4, 2]);

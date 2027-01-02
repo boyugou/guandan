@@ -87,7 +87,7 @@ const plain = (file) => read(file).replace(/\]\(licenses\//g, '](./').replace(/\
 const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋 · 打开网页，和朋友开一桌', description: '四个人，两副牌，从 2 打到 A。发个链接约朋友，缺几个人就补几个机器人。也能下载到本机，离线练牌。不用注册，没有广告。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋 · 打开网页，和朋友开一桌', description: '四人两副牌，六人三副牌。发个链接约朋友打掼蛋，四人桌空位有机器人补。也能下载到本机离线练牌。免费，没有广告，不用注册。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。')],
   ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],

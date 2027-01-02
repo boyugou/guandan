@@ -1,10 +1,16 @@
-// What is told of a match when it is over: how each round went and the biggest bomb. Only what everybody saw.
+// What is told of a match: how each round went, and when it is over the biggest bomb. Only what everybody saw.
 
 import { Kind, Phase, type Engine, type Look, type Move, type People, type Seat } from '../engine/engine';
 
+/** Who went out in which order, and the levels when it was over. */
+export interface Round {
+  order: Seat[];
+  levels: [number, number];
+  /** The side that won it: people may have changed places since. Older matches do not tell. */
+  team?: 0 | 1;
+}
 export interface Story {
-  /** One for each round: who went out in which order, and the levels when it was over. */
-  rounds: { order: Seat[]; levels: [number, number] }[];
+  rounds: Round[];
   /** `round` counts from 1, `level` was played in it. */
   bomb: { seat: Seat; move: Move; round: number; level: number } | null;
 }
@@ -16,7 +22,7 @@ const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
 export function tell(story: Story, engine: Engine, look: Look, seat: Seat, move: Move): Story {
   let { rounds, bomb } = story;
   if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move, look.left.length as People).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
-  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after }];
+  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after, team: look.result.team }];
   return { rounds, bomb };
 }
 

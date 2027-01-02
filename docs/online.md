@@ -107,6 +107,17 @@ None of them promises anything, and three say that they are for testing. **It is
 
 STUN: `stun.cloudflare.com` (26 ms) and `stun.miwifi.com` (0.2 s, reachable in China). Neither publishes terms for it. They see the address of a device, and nothing about the game.
 
+### A network that lets only web pages through
+
+The networks of some firms, schools and hotels let out port 443 and not 8084, 8884 or 8081. None of our three operators takes MQTT over WebSocket on 443:
+
+- None of them lists it: [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) has 8084, [HiveMQ](https://www.mqtt-dashboard.com/) 8884, [Mosquitto](https://test.mosquitto.org/) 8081 and 8091.
+- One connection each, on 1 January 2027: all four addresses take TLS on 443, but an ordinary web server is there. Three answered the upgrade to WebSocket with 301, and Mosquitto with its front page.
+
+So the page says what helps. When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
+
+It cannot be told apart from all brokers being down, so the text says “好像”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “还没连上网”.
+
 There is no way in without any broker. Exchanging two codes by hand, as the sister project does it, was left out: it takes a step back from each guest to the host, and would only help when three operators are down at once.
 
 ## Trying it

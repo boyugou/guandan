@@ -95,16 +95,16 @@ export function HandChoices() {
 
 /**
  * Where there is room for it, at the left: no further right than `free[0]` and with its lower edge at `free[1]`, so that it
- * covers none of the plays. Else above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile, and
- * on a phone above the hand at `hand`.
+ * covers none of the plays. Else above the buttons, whose upper edge is at `buttons`, so that one can play meanwhile; on the
+ * smallest phones one scrolls in it.
  */
-export function Sorter({ free: [right, low], buttons, hand, level }: { free: [number, number]; buttons: number; hand: number; level: number }) {
+export function Sorter({ free: [right, low], buttons, level }: { free: [number, number]; buttons: number; level: number }) {
   const room = right - insets.value / 2 - 12 * unit() - 8;
   // two habits to a row, or one where that is too narrow and there is the height for it
   const score = 62 * unit();
   const wide = room >= 396 || (room >= 366 && low < 300 + score);
   const beside = room >= 276 && low >= (wide ? 200 : 300) + score;
-  const top = Math.round(beside ? low : buttons >= 166 * Math.max(1, unit()) ? buttons : hand);
+  const top = Math.round(beside ? low : buttons);
   const p = prefs.value;
   const body = useRef<HTMLDivElement>(null);
   const more = useSignal(false);

@@ -37,7 +37,7 @@ export class Weather {
   /** Until `size` bytes have arrived over there. */
   async carry(size = 1) {
     for (let n = Math.ceil(size / 1300); n; n--) {
-      for (let wait = this.delay + 200; this.out || Math.random() * 100 < this.loss; wait *= 2) await pause(wait);
+      for (let wait = this.delay + 200; this.out || Math.random() * 100 < this.loss; wait = Math.min(8000, wait * 2)) await pause(wait);
     }
     await pause(this.delay / 2);
   }
@@ -71,7 +71,7 @@ export class Broker {
       // TCP, TLS and the upgrade: three times there and back
       verifyClient: async ({ req }, ok) => {
         const w = this.weather(req);
-        for (let i = 0; w && i < 6; i++) await w.carry();
+        for (let i = 0; w && i < 6 && !req.socket.destroyed; i++) await w.carry();
         ok(true);
       },
     });
@@ -141,7 +141,8 @@ export class Broker {
   }
   async close() {
     this.die();
-    await new Promise((ok) => this.server.close(ok));
+    // whoever still waits at the door is not waited for
+    this.server.close();
   }
 }
 

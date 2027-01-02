@@ -4,7 +4,7 @@ import { Kind, MOST, type Seat } from '../engine/engine';
 import { cleanLook } from '../looks';
 import type { Ask, Tell } from './protocol';
 import { cleanWords } from './say';
-import type { Story } from './story';
+import type { Round, Story } from './story';
 
 /** Seats at the largest table. Whether a seat is at this one is for the table to say. */
 export const SEATS = 6;
@@ -90,8 +90,9 @@ const isLook = (n: number) => (l: unknown): boolean => {
 };
 
 const two = (x: unknown) => list(x, 2, (n) => whole(n, 13)) && (x as unknown[]).length === 2;
+const areRounds = (r: unknown): r is Round[] => list(r, 1000, (x) => some(x) && each(x.order, seat) && two(x.levels) && maybe((n) => whole(n, 2))(x.team));
 export const isStory = (s: unknown): s is Story =>
-  some(s) && list(s.rounds, 1000, (r) => some(r) && each(r.order, seat) && two(r.levels)) &&
+  some(s) && areRounds(s.rounds) &&
   maybe((b) => some(b) && seat(b.seat) && move(b.move) && whole(b.round, 1e6) && whole(b.level, 13))(s.bomb);
 
 /** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
@@ -113,7 +114,7 @@ export function parseTell(text: string): Tell | null {
       const fine =
         some(s) && each(s.seats, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8)) || x.kind === 'empty') && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, SEATS))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud) && maybe((b) => typeof b === 'boolean')(x.away)) &&
         some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
-        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, SEATS, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook((s.seats as unknown[]).length))(s.look) && [s.me, ...(s.ready as number[])].every((x) => x === null || x === undefined || (x as number) < (s.seats as unknown[]).length) && maybe(isStory)(s.story);
+        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, SEATS, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook((s.seats as unknown[]).length))(s.look) && [s.me, ...(s.ready as number[])].every((x) => x === null || x === undefined || (x as number) < (s.seats as unknown[]).length) && maybe(areRounds)(s.rounds) && maybe(isStory)(s.story);
       if (!fine) return null;
       // a look that makes no sense is left off, and the seat is still shown
       for (const x of s.seats as { face: number; look?: unknown }[]) if (x.look !== undefined && !cleanLook(x.look)) delete x.look;

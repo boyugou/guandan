@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { Kind, Phase, type Look } from '../src/engine/engine';
 import { missed, patience, waitsFor } from '../src/away';
+import { near } from '../src/net/link';
 import { parseAsk, parseTell } from '../src/table/parse';
 import type { Scene, Tell } from '../src/table/protocol';
 import { recalled, SETTINGS } from '../src/table/settings';
@@ -102,6 +103,33 @@ test('a page that is loaded anew learns how long somebody is waited for, and who
   for (const waited of [5, { ms: 'x', knocks: [] }, { ms: 1, knocks: 'x' }]) expect(parseTell(JSON.stringify({ at: 'scene', scene: { ...again.scene, waited } }))).toBeNull();
   table.end();
   expect(again.scene.waited).toBeUndefined();
+});
+
+test('a hidden host stays away on every guest screen after an automatic play', () => {
+  table = new Table(engine, quick, SETTINGS, [1, 1, 1, 1], FAST);
+  const host = near(table, { name: '甲', key: 'h'.repeat(16), face: 0 });
+  const guests = ['乙', '丙', '丁'].map(name => new Guest(table, name));
+  table.begin();
+  const game = table.game!;
+  // Get to the host's first turn, whoever has the lead.
+  for (let i = 0; i < 3 && game.look(0).current !== 0; i++) {
+    const next = guests.find(g => g.scene.me === game.look(0).current)!;
+    next.say({ do: 'play', turn: next.scene.turn, move: game.legal()[0] });
+  }
+  expect(game.look(0).current).toBe(0);
+  // The local page answers synchronously while the table is telling everyone about the play.
+  const stop = host.scene.subscribe(s => {
+    const me = s?.seats[0];
+    if (me?.kind === 'person' && !me.away) host.ask({ do: 'away', on: true });
+  });
+  const turn = host.scene.value!.turn;
+  host.ask({ do: 'play', turn, move: game.legal()[0] });
+  stop();
+  expect(host.scene.value!.turn).toBeGreaterThan(turn);
+  expect(table.sitters()[0]).toMatchObject({ away: true });
+  for (const g of guests) expect(g.scene.seats[0]).toMatchObject({ away: true });
+  host.ask({ do: 'away', on: false });
+  for (const g of guests) expect(g.scene.seats[0]).toMatchObject({ away: false });
 });
 
 test('who is away is told to all, changes nothing in the play, and is over with the next card', async () => {

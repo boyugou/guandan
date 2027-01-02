@@ -22,6 +22,7 @@ import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, sheet } from './state';
 import { nameOfCard } from './card';
+import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
@@ -179,7 +180,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         return ids;
       },
       drop,
-      miss: () => (sorting.peek() ? void (sorting.value = false) : clear()),
+      miss: () => putAway() || (sorting.peek() ? void (sorting.value = false) : clear()),
       egg: () => play('hop'),
       hopped: (last) => play(last ? 'levelup' : 'hop'),
       cue: (what, pan) => play(what, { pan }),
@@ -248,7 +249,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
   );
   return (
     <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></div>
+      <WayButton class="scores" off={over} label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></WayButton>
+      <Way scene={scene} look={look} />
       <nav class="tools">
         <MicButton />
         <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
@@ -275,7 +277,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const mid = n === 4 && i === 2;
         const beside = mid && !(over && look.phase === Phase.MatchOver);
         // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
-        const before = beside && tight && !prefs.value.lefty;
+        // — but at the end of a round one's own egg stands there
+        const before = beside && tight && !over && !prefs.value.lefty;
         const egg = at.eggs[i];
         const [fx, fy] = far ? egg.plate : !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
@@ -324,7 +327,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter buttons={clearTo} hand={handAt} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
+      {sorting.value && at && !over && <Sorter buttons={clearTo} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

@@ -259,7 +259,9 @@ function sitDown(table: Table, door: Door | null = null) {
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
-    setup.value = { settings: s.settings, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
+    // how many play is kept as it was in the last room: without one there are always four
+    const people = session.peek()?.door ? s.settings.rules.people : setup.peek().settings.rules.people;
+    setup.value = { settings: { ...s.settings, rules: { ...s.settings.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
     if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
@@ -318,6 +320,11 @@ export function goOn() {
 }
 
 export const openRoom = () => roomOpens(false);
+/** In the middle of a match: shows how friends get in, and opens a room if there is none. */
+export async function invite() {
+  if (!session.value?.door) await openRoom();
+  if (session.value?.door) sheet.value = 'invite';
+}
 async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
@@ -332,8 +339,12 @@ async function roomOpens(again: boolean) {
   opening = false;
   if (!door) return;
   if (lan instanceof WebRoom) door.web.value = lan;
-  if (session.value?.table === s.table) session.value = { ...s, door };
-  else door.close();
+  if (session.value?.table !== s.table) return door.close();
+  const { people } = setup.value.settings.rules;
+  session.value = { ...s, door };
+  if (again) return;
+  s.table.size(people);
+  if (lan instanceof WebRoom) s.table.anew();
 }
 let opening = false;
 export function closeRoom() {
@@ -341,12 +352,12 @@ export function closeRoom() {
   if (!s?.door) return;
   s.table!.closeDoor();
   s.door.close();
-  s.table!.size(4);
   queue.value = [];
   // nobody comes back by the old link
   put('room', null);
   tab.set(null);
   session.value = { ...s, door: null };
+  s.table!.size(4);
 }
 
 export function join() {
