@@ -346,7 +346,11 @@ export function LiveTable({ scene }: { scene: Scene }) {
           move && first && wide > 24 && <Band key={`band${columns.value[from].ids[0]}`} move={move} high={bottom - top} style={{ left: `${first[0] - 1}px`, width: `${wide + 2}px`, top: `${top}px` }} />,
           ...stands.map(([id, rank]) => {
             const w = wild.find((x) => x[0] === id);
-            return w && <Stands key={`for${id}`} rank={rank} style={{ left: `${w[1] + 1.25 * cm}px`, top: `${w[2] + 0.28 * cm}px`, height: `${1.15 * cm}px`, fontSize: `${Math.max(10, 0.78 * cm)}px` }} />;
+            if (!w) return null;
+            // right of the suit, or where the next card leaves no room for it, on the seal below the rank
+            const open = w[3] >= 4.7;
+            return <Stands key={`for${id}`} rank={rank} style={open ? { left: `${w[1] + 2.35 * cm}px`, top: `${w[2] + 0.28 * cm}px`, height: `${1.15 * cm}px`, fontSize: `${Math.max(10, 0.78 * cm)}px` }
+              : { left: `${w[1] + 0.08 * cm}px`, top: `${w[2] + 2.02 * cm}px`, width: `${(w[3] - 0.16) * cm}px`, height: `${1.1 * cm}px`, padding: '0', fontSize: `${Math.min(0.78, (w[3] - 0.2) / 2.1) * cm}px` }} />;
           }),
         ];
       })}
