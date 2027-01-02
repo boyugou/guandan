@@ -35,6 +35,8 @@ interface Person {
   loud: boolean;
   /** The page is not to be seen. */
   away: boolean;
+  /** At how large a table their page can show them. */
+  seats: number;
   /** When they spoke lately. */
   said: number[];
 }
@@ -142,6 +144,14 @@ export class Table {
   /** As many chairs as the rules want. Who loses theirs gets a free one; for whom there is none, they wait at the door. */
   private fit() {
     const n = this.settings.rules.people;
+    // an older page could not show this table, and would sit there without a word
+    for (const c of this.chairs) {
+      const p = c.person;
+      if (!p?.port || p.seats >= n) continue;
+      p.port({ at: 'no', why: 'version' });
+      p.port = null;
+      this.leave(p);
+    }
     while (this.chairs.length < n) this.chairs.push({ robot: 3, face: -1, person: null, stand: false });
     const over = this.chairs.splice(n).flatMap(({ person }) => person ?? []).sort((a, b) => +b.host - +a.host);
     for (const [key, x] of this.sat) if (x.seat >= n) this.sat.delete(key);
@@ -179,10 +189,11 @@ export class Table {
         return;
       }
       if (ask.do === 'hello') {
-        if (ask.v !== 1) return port({ at: 'no', why: 'version' });
+        if (ask.v !== 1 || (ask.seats ?? 4) < this.chairs.length) return port({ at: 'no', why: 'version' });
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
         me = this.hello(port, ask.key, ask.name, ask, host);
+        if (me) me.seats = ask.seats ?? 4;
       } else if (me?.port === port) this.hear(me, ask);
     };
   }
@@ -203,7 +214,7 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, said: [] };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [] };
       this.sat.delete(key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
@@ -696,7 +707,7 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, said: [] };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, said: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
