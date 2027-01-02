@@ -1363,6 +1363,77 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** On the first page of the game an invitation is pasted, also where the browser does not say what was copied. */
+  async paste() {
+    for (const flat of [true, false]) {
+      const r = await room();
+      const refuse = () => Object.defineProperty(navigator, 'clipboard', { value: { readText: () => Promise.reject(new Error('no')), writeText: () => Promise.resolve() } });
+      const b = await person('小丁丁', AT, r.brokers, { flat, init: refuse, view: { width: 568, height: 320 } });
+      await pause(800);
+      await shot(b, `paste-first-${flat ? 'plain' : 'real'}`);
+      await press(b, '粘贴邀请链接');
+      await b.page.locator('.paste input').fill('你好');
+      await press(b, '打开链接');
+      await sees(b, '这不是有效的邀请链接');
+      await shot(b, `paste-${flat ? 'plain' : 'real'}`);
+      await b.page.locator('.paste input').fill(`来打掼蛋，打开链接就能加入。 ${r.link}`);
+      await press(b, '打开链接');
+      await press(b, '进房间');
+      await until(() => scene(b), 'in by a pasted link');
+      say(true, `${flat ? 'plain' : 'real'}: who pastes the invitation gets in`);
+      await b.context.close();
+      if (flat) {
+        // where the browser says it, there is nothing to type
+        const c = await person('老魏', AT, r.brokers, { init: `Object.defineProperty(navigator, 'clipboard', { value: { readText: () => Promise.resolve(${JSON.stringify(r.link)}) } })` });
+        await press(c, '粘贴邀请链接');
+        await sees(c, '好友邀请你加入房间');
+        say(true, 'and with one tap where the clipboard can be read');
+        await c.context.close();
+      }
+      await r.close();
+    }
+  },
+  /** In the browser of a chat app the host is told to open the page elsewhere; a guest needs no such thing. */
+  async chat() {
+    const r = await room({ init: () => Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.50' }), view: { width: 568, height: 320 } });
+    await sees(r.host, '选择在浏览器中打开');
+    await shot(r.host, 'chat');
+    const b = await r.join('小丁丁');
+    say(!(await b.page.evaluate(() => document.body.innerText.includes('选择在浏览器中打开'))), 'only the host is told');
+    await r.close();
+  },
+  /** Lots for the teams at the seats; and at the table only P passes, not the key that takes back a letter. */
+  async lots() {
+    const r = await room({ view: { width: 568, height: 320 } });
+    for (const name of ['小丁丁', '老魏']) await r.join(name);
+    const [b, c] = r.people.slice(1);
+    const seats = async (p) => (await scene(p)).seats.map((s) => s.name).join();
+    const seen = new Set();
+    for (let i = 0; i < 8; i++) {
+      await press(r.host, i ? '随机分队' : '随机分队');
+      await sees(r.host, '已随机分队');
+      if (!i) await shot(r.host, 'lots');
+      await until(async () => (await seats(b)) === (await seats(c)), 'both see the same seats');
+      seen.add(await seats(b));
+      await until(() => r.host.page.evaluate(() => !document.body.innerText.includes('已随机分队')), 'the button is ready again');
+    }
+    say(seen.size > 1 && [...seen].every((x) => ['阿庄', '小丁丁', '老魏'].every((n) => x.split(',').filter((y) => y === n).length === 1)), `everybody sits somewhere, once: ${[...seen].slice(0, 3).join(' | ')}`);
+    await r.begin();
+    const me = async () => (await scene(b)).seats.findIndex((s) => s.name === '阿庄');
+    const mayPass = async () => { const { look } = await scene(b); return look?.current === (await me()) && look.last && look.lastPlayer !== look.current; };
+    await play(r.people, mayPass);
+    if (await mayPass()) {
+      await pause(600);
+      const n = (await scene(b)).look.log.length;
+      await r.host.page.keyboard.press('Backspace');
+      await pause(700);
+      say((await scene(b)).look.log.length === n, 'Backspace does not pass');
+      await r.host.page.keyboard.press('p');
+      await until(async () => (await scene(b)).look.log.length > n, 'P passes', 5000);
+      say(true, 'P passes');
+    } else say(false, 'nobody could pass');
+    await r.close();
+  },
   /** Whoever opened the room opens its link as well: they are led back, and do not sit down a second time. */
   async ownlink() {
     const r = await room();

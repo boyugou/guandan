@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
+import { canSeal } from '../net/seal';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { claim } from '../deals';
@@ -11,6 +12,7 @@ import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
 import { Last } from './choosing';
+import { pasting } from './paste';
 import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
@@ -83,7 +85,10 @@ export function Home() {
       <main class="live front">
         <h1 class="sr">{t('掼蛋')}</h1>
         <Newer />
-        {all.length === 1 && <p class="last"><Last m={all[0]} /></p>}
+        <div class="corner">
+          {all.length === 1 && <p><Last m={all[0]} /></p>}
+          {canSeal() && <button type="button" onClick={() => (play('tap'), (pasting.value = true))}>{t('粘贴邀请链接')}</button>}
+        </div>
         <div class="unseen">
           {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('继续牌局')}</button>}
           <button type="button" onClick={() => pick(CELL.start)}>{t('人机对战')}</button>
@@ -103,7 +108,10 @@ export function Home() {
         {s && <Button kind="main" onClick={() => (all.length > 1 ? (choosing.value = true) : goOn())}>{t('继续牌局')}{all.length === 1 && <Last m={all[0]} />}</Button>}
         <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(false)}>{t('人机对战')}</Button>
         {canHost() && <Button onClick={openRoom}>{t('好友对战')}</Button>}
-        <Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button>
+        <div class="pair">
+          <Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button>
+          {canSeal() && <Button kind="quiet" onClick={() => (pasting.value = true)}>{t('粘贴邀请链接')}</Button>}
+        </div>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人下载失败，暂时使用简单的机器人') : arrived.value < 1 && arrived.value > 0 ? t('正在下载机器人 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
       <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>

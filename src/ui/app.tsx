@@ -27,6 +27,7 @@ import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
 import { Spoken } from './spoken';
+import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
 import { Wardrobe } from './wardrobe';
@@ -282,6 +283,7 @@ export function App() {
       {instead.value && <Instead />}
       {busy.value && !s && <Busy />}
       {choosing.value && !s && <Choosing />}
+      {pasting.value && !s && <Paste />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
       {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}

@@ -79,7 +79,7 @@ export const en: Words = {
   // ---- at home ----
   '{name}：{what}': '{name}: {what}',
   '随机分队': 'Random teams', '已随机分队': 'Teams drawn',
-  '请点右上角“…”，选择在浏览器中打开，再开房间。': 'Tap “…” at the top right, open this page in your browser, then open a room.',
+  '粘贴邀请链接': 'Paste invitation link', '邀请链接': 'Invitation link', '打开链接': 'Open link', '这不是有效的邀请链接。请复制好友发来的完整链接。': 'This is not a valid invitation link. Copy the whole link from your friend.', '请点右上角“…”，选择在浏览器中打开，再开房间。': 'Tap “…” at the top right, open this page in your browser, then open a room.',
   '这是你开的房间': 'This is your own room', '回到房间': 'Back to the room',
   '离开房间？': 'Leave the room?', '离开后，你的牌由机器人代打。': 'A robot plays your cards after you leave. ', '打开同一个链接可以重新加入。': 'You can join again by the same link.',
   '牌局正在另一个页面进行': 'This match is being played on another page', '一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。': 'A match can only be played on one page at a time. If you go on here, the other page stops.', '改在这里继续': 'Continue here',
