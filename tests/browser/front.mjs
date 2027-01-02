@@ -9,11 +9,14 @@ for (const [width, height] of [[844, 390], [568, 320], [390, 844]]) for (const f
   const page = await open(b, url, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat } });
   const shoot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/front-${name}-${width}${flat ? '-flat' : ''}.png` });
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(text) || x.ariaLabel === text).click(), say(text));
-  const entries = () => page.evaluate(() => [...document.querySelectorAll('.unseen button, .ways .button, .home .tools button')].map((x) => x.textContent.trim() || x.ariaLabel));
+  const entries = () => page.evaluate(() => [...document.querySelectorAll('.unseen button, .corner button, .ways .button, .home .tools button')].map((x) => (x.firstChild?.nodeType === 3 ? x.firstChild.data : x.textContent).trim() || x.ariaLabel));
+  // what an invitation is for stands apart on the real table
+  const last = flat ? ['粘贴邀请链接', '设置'] : ['设置', '粘贴邀请链接'];
+  const which = () => page.evaluate(() => { const e = document.querySelector('.which span'), r = e?.getBoundingClientRect(); return e && r.width >= e.scrollWidth - 1 ? e.textContent : `cut off: ${e?.textContent}`; });
   const is = async (...texts) => JSON.stringify(await entries()) === JSON.stringify(texts.map(say));
   await page.waitForTimeout(2500);
   await shoot('first');
-  must(await is('人机对战', '好友对战', '练牌', '设置'), `${what}: what one can do is said once each: ${await entries()}`);
+  must(await is('人机对战', '好友对战', '练牌', ...last), `${what}: what one can do is said once each: ${await entries()}`);
   await press('人机对战');
   await page.waitForSelector('.room .begin');
   await page.waitForTimeout(2500);
@@ -35,13 +38,14 @@ for (const [width, height] of [[844, 390], [568, 320], [390, 844]]) for (const f
   await page.waitForSelector('.front, .home');
   await page.waitForTimeout(2500);
   await shoot('again');
-  must(await is('继续牌局', '人机对战', '好友对战', '练牌', '设置'), `${what}: a match that was left comes first: ${await entries()}`);
+  must(await is('继续牌局', '人机对战', '好友对战', '练牌', ...last), `${what}: a match that was left comes first: ${await entries()}`);
+  must((await which()).includes(say('人机对战')), `${what}: and is named: ${await which()}`);
   // the seats may be looked at without losing it, and another match asks first
   await press('人机对战');
   await page.waitForSelector('.room .begin');
   await press('离开');
   await page.waitForSelector('.front, .home');
-  must(await is('继续牌局', '人机对战', '好友对战', '练牌', '设置'), `${what}: who only looks at the seats keeps it`);
+  must(await is('继续牌局', '人机对战', '好友对战', '练牌', ...last), `${what}: who only looks at the seats keeps it`);
   await page.close();
 }
 await b.close();

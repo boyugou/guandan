@@ -62,6 +62,11 @@ export async function restore(kept: Kept): Promise<Keys | null> {
 
 export interface Room { mark: Bytes; topic: string; key: CryptoKey }
 export const markOf = async (open: Bytes): Promise<Bytes> => (await sha(utf8.encode('table'), open)).slice(0, MARK);
+/** The mark of a room that is kept here, as it stands in its link. */
+export const markIn = async (kept: Kept): Promise<string | null> => {
+  const keys = await restore(kept);
+  return keys && toText(await markOf(keys.open));
+};
 export const isMark = (s: string) => /^[\w-]{22}$/.test(s) && fromText(s)?.length === MARK;
 export async function roomOf(mark: Bytes): Promise<Room> {
   const none = new Uint8Array();

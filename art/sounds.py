@@ -7,24 +7,21 @@ stay in $GUANDAN_SOUNDS. Only src/assets/sounds.m4a, courtyard.m4a and sounds.js
 """
 import json
 import os
-import re
 import sys
-import time
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import freesound  # noqa: E402
 from voices import envelope, sprite  # noqa: E402
 
 WORK = Path(os.environ.get("GUANDAN_SOUNDS") or Path.home() / ".cache/guandan-sounds")
 OUT = Path(__file__).resolve().parent.parent / "src/assets"
-AGENT = {"User-Agent": "Mozilla/5.0 asset-fetch"}
 RATE = 44100
 
-# Every one checked on its page to be CC0 1.0; fetch() checks it again.
+# Every one checked on its page to be CC0 1.0: freesound.py does it again for all of them, and before it fetches one.
 SOURCES = {
     774754: "mmarin2358, Card Slap1",
     336353: "khiser83, cards thrown.wav",
@@ -56,21 +53,8 @@ COURTYARD = {
 }
 
 
-def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=90)
-
-
 def fetch():
-    (WORK / "src").mkdir(parents=True, exist_ok=True)
-    for i in (*SOURCES, *COURTYARD):
-        path = WORK / "src" / ("%d.mp3" % i)
-        if path.exists():
-            continue
-        page = get("https://freesound.org/s/%d/" % i).read().decode()
-        if "creativecommons.org/publicdomain/zero/" not in page:
-            raise SystemExit("%d is not CC0" % i)
-        path.write_bytes(get(re.search(r'data-mp3="([^"]+)"', page).group(1).replace("-lq", "-hq")).read())
-        time.sleep(0.5)
+    freesound.fetch((*SOURCES, *COURTYARD), WORK / "src")
 
 
 tapes = {}

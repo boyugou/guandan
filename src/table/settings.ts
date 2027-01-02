@@ -20,6 +20,9 @@ export const wanted = ({ recall, counter, next }: Settings): Lookup => next ?? {
 /** As it is from the next round on. */
 export const onward = ({ next, ...settings }: Settings): Settings => ({ ...settings, ...next });
 
+/** Whether a misclick may be taken back. Where nobody chose: unless it is played as at tournaments, where nothing may be looked up. */
+export const mayUndo = ({ undo, recall }: Settings) => undo ?? recall !== 'none';
+
 /** Settings that were kept, perhaps by an older version: what is missing or unknown is as usual. */
 export function settle(kept: Partial<Settings> | null | undefined): Settings {
   return {
@@ -27,6 +30,7 @@ export function settle(kept: Partial<Settings> | null | undefined): Settings {
     clock: kept?.clock ?? SETTINGS.clock,
     ...lookup(kept),
     chat: kept?.chat ?? SETTINGS.chat,
+    ...(typeof kept?.undo === 'boolean' && { undo: kept.undo }),
     ...(kept?.next && { next: lookup(kept.next) }),
   };
 }
@@ -49,6 +53,12 @@ export function recalled(look: Look, { recall: may, counter }: Lookup): Look {
     // who gave what is seen until the first card is played
     tribute: look.log.length ? [] : look.tribute,
   };
+}
+
+/** What everybody sees, made out of what seat 0 is shown. `other` is what somebody else is shown, for whom seat 0 is one of the others. */
+export function open(look: Look, other: Look): Look {
+  const { can, give, out, hand, ...rest } = look;
+  return { ...rest, hand: [], left: look.left.map((n, i) => (i === look.me ? other.left[i] : n)) };
 }
 
 /** How many plays there have been, with those that are not told any more. */

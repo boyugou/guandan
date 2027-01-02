@@ -41,6 +41,9 @@ function hearer(link: Link) {
     if (t.at === 'scene') {
       link.scene.value = named(t.scene);
       link.state.value = 'open';
+    } else if (t.at === 'watch') {
+      // the seat may have come first
+      if (link.state.value !== 'open') link.scene.value = t.scene && named({ ...t.scene, me: null, watch: true });
     } else if ('seat' in t && !link.scene.value?.seats[t.seat]) return;
     else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
