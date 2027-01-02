@@ -171,7 +171,7 @@ Run `npm run vision` on a Mac with the visionOS SDK. The simulator app is at
 `apple/build/vision-simulator/Guandan.app`. With the account configuration the export is
 `apple/build/guandan-<version>-vision.ipa`. Keep it separate from the iOS package.
 
-Start an untimed game. The volume places a tilted green felt table behind two rows of individually
+Start an untimed four-player game. The volume places a tilted green felt table behind two rows of individually
 selectable cards. A star marks the wild card. Pick a card to raise it, then use Play or Return.
 While you owe a return, the table shows the gift and who sent it. Both sorting modes keep all 28 cards.
 Only cards the engine allows are enabled on your turn. You can also wait for your partner to return first.
@@ -179,6 +179,7 @@ Tap Hint to select a suggested play. Ambiguous combinations open a list of readi
 list and keeps your selection. Classic table
 restores the complete interface, including settings and the play history. Switching views keeps
 the same game, worker, local save and room. Timed games, autoplay and results use the classic layout.
+Six-player games use the simple table in the window. The spatial table accepts four seats and two decks.
 
 The bridge in `src/ui/spatial.ts` projects only the current seat's hand and public table information.
 Distinct IDs preserve both copies of a card. The revision, current connection and turn are checked
