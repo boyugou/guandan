@@ -169,6 +169,11 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
     await Promise.all([act(host), act(guest)]);
     await guest.waitForTimeout(40);
   }
+  // the robots may still play, and a new trick begin: what is read stays
+  const title = () => guest.evaluate(() => document.querySelector('.past h2')?.textContent);
+  const read = await title();
+  await guest.waitForTimeout(600);
+  must((await title()) === read, `the trick that is read stays: ${read}, ${await title()}`);
   const last = await guest.evaluate(() => document.querySelector('.past')?.innerText.replace(/\s+/g, ' '));
   must((await guest.locator('.past li').count()) > 1, `the last trick can be looked up: ${last}`);
   const back = guest.locator('.past footer button').first();

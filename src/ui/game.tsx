@@ -103,12 +103,14 @@ export function Blast() {
 
 export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () => void }) {
   const done = look.leads.length - (look.last ? 1 : 0);
-  const at = useSignal(lookBack.peek() ?? Math.max(0, done - 1));
+  // counted from the first of the round: where only the last one is told, the others move up while somebody reads
+  const gone = look.goneTricks ?? 0;
+  const at = useSignal(gone + (lookBack.peek() ?? Math.max(0, done - 1)));
   useEffect(() => void (lookBack.value = null), []);
-  const n = Math.min(at.value, look.leads.length - 1);
+  const n = Math.max(0, Math.min(at.value - gone, look.leads.length - 1));
   const trick = look.log.slice(look.leads[n], look.leads[n + 1]);
   return (
-    <Sheet title={t('第 {n} 轮', { n: n + 1 + (look.goneTricks ?? 0) })} onClose={onClose} class="past">
+    <Sheet title={t('第 {n} 轮', { n: n + 1 + gone })} onClose={onClose} class="past">
       <ol>
         {trick.map(({ p, m }) => (
           <li>
@@ -118,8 +120,8 @@ export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClo
         ))}
       </ol>
       <footer>
-        <Button disabled={n === 0} onClick={() => at.value--}>{t('上一轮')}</Button>
-        <Button disabled={n >= look.leads.length - 1} onClick={() => at.value++}>{t('下一轮')}</Button>
+        <Button disabled={n === 0} onClick={() => (at.value = gone + n - 1)}>{t('上一轮')}</Button>
+        <Button disabled={n >= look.leads.length - 1} onClick={() => (at.value = gone + n + 1)}>{t('下一轮')}</Button>
       </footer>
     </Sheet>
   );
@@ -394,7 +396,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && !scene.watch && <Sorter buttons={panels} hand={at.edge - 6} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
+      {sorting.value && !over && !scene.watch && <Sorter buttons={panels} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
       {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

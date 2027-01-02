@@ -129,7 +129,7 @@ const TRIBUTE = (() => {
 const b = await browser();
 
 // ---- the panels, for either hand: what has to be beaten stays in sight where there is room, and the buttons always ----
-for (const flat of [true, false]) for (const lefty of [false, true]) for (const size of [[844, 390], [1024, 768], [1180, 820], [820, 1180]]) {
+for (const flat of [true, false]) for (const lefty of [false, true]) for (const size of [[568, 320], [844, 390], [1024, 768], [1180, 820], [820, 1180]]) {
   const name = `panels ${flat ? 'plain' : 'real'} ${lefty ? 'left' : 'right'} ${size.join('x')}`;
   const play = PLAYS[3], phone = size[1] < 500;
   const page = await sit(b, url, { ...play, size, prefs: { flat, lefty } });
@@ -149,8 +149,7 @@ for (const flat of [true, false]) for (const lefty of [false, true]) for (const 
     await page.waitForTimeout(700);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name.replaceAll(' ', '-')}-${panel.slice(1)}.png` });
     const n = await covered(panel);
-    // on a phone the arranging panel may have to stand over the buttons, right above high columns
-    if (n && !(phone && panel === '.sorter')) console.log(`  BAD ${name}: ${panel} covers ${n}`), errors.push(`${name}: ${panel} covers ${n} things that matter`);
+    if (n) console.log(`  BAD ${name}: ${panel} covers ${n}`), errors.push(`${name}: ${panel} covers ${n} things that matter`);
   };
   if (flat) await tap(await at('ways', '.sort-button .icon-button'));
   else {
