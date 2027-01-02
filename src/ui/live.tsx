@@ -26,7 +26,7 @@ import { nameOfCard } from './card';
 import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
-import { Talk } from './talk';
+import { Remark, Talk } from './talk';
 import { around, fullName, isBomb, placeOf, RANKS, seatsOf, team } from './words';
 
 /** The stage, once it is there. null while it comes, false where it cannot be. */
@@ -113,8 +113,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const at = places.value?.eggs.length === scene.seats.length ? places.value : null;
   const { w, h } = size.value;
   const tight = w / Math.max(0.82, Math.min(1.8, w / 844, h / 390)) < 810;
-  const open = useSignal<'past' | 'talk' | null>(null);
+  const open = useSignal<'past' | 'talk' | 'lately' | null>(null);
   const over = look.phase >= Phase.RoundOver;
+  const showTalk = open.value === 'talk' || open.value === 'lately';
   const { seats } = asPlayed(scene);
   const n = seats.length;
   const took = over && tookPart(scene);
@@ -261,27 +262,30 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const both = <>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></>;
   return (
     <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      {practice ? practice.kind !== 'problem' && <div class="scores" aria-label={scores}>{both}</div> : <WayButton class="scores" off={over} label={scores}>{both}</WayButton>}
+      <header class="table-head">
+        {practice ? practice.kind !== 'problem' && <div class="scores" aria-label={scores}>{both}</div> : <WayButton class="scores" off={over} label={scores}>{both}</WayButton>}
+        {!practice && !over && look.last && !showTalk && <Remark scene={scene} onRead={() => (open.value = 'lately')} />}
+        <nav class="tools">
+          <MicButton />
+          <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
+          {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
+          {practice ? <PracticeTools scene={scene} practice={practice} /> : (
+            <>
+              <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
+              {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+            </>
+          )}
+        </nav>
+      </header>
       {!practice && <Way scene={scene} look={look} />}
-      <nav class="tools">
-        <MicButton />
-        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
-        {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
-        {practice ? <PracticeTools scene={scene} practice={practice} /> : (
-          <>
-            <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
-            {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-            <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
-          </>
-        )}
-      </nav>
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
       {at && seatsOf(n).map((seat) => {
         const i = around(seat, look.me, n);
         const who = seats[seat];
         const place = over && look.result ? (took ? look.result.order.indexOf(seat) : -1) : look.finished.indexOf(seat);
         const left = look.left[seat];
-        const said = bubbles.value[seat];
+        const said = !over && look.last ? null : bubbles.value[seat];
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
@@ -358,7 +362,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {sorting.value && at && !over && !scene.watch && <Sorter buttons={clearTo} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
       {over && look.result && !practice && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {showTalk && <Talk scene={scene} history={open.value === 'lately'} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>
   );
 }

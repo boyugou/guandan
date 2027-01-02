@@ -7,6 +7,7 @@ import { Phase } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
+import { bubbles } from './fx';
 import { IconButton } from './kit';
 import { lately, silence, silenced, tell, write, writing } from './said';
 import { session } from './state';
@@ -17,8 +18,27 @@ import './talk.css';
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
 
-export function Talk({ scene, low, onSay, onClose }: { scene: Scene; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
-  const list = useSignal(false);
+/** With cards on the table the newest remark goes between the score and tools. A long message
+ * and earlier messages can be read in full without changing the hand. */
+export function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
+  const newest = Object.entries(bubbles.value).sort(([, a], [, b]) => b.key - a.key)[0];
+  if (!newest) return null;
+  const [seat, said] = newest;
+  const who = scene.seats[+seat];
+  if (!who || who.kind === 'empty' || (who.kind === 'person' && +seat !== scene.me && silenced.value.has(who.id))) return null;
+  const name = +seat === scene.me ? t('你') : who.name;
+  const words = <><b>{name}</b><span class={`says ${said.stay ? 'typed' : ''} ${said.face ? 'face' : ''}`}>{said.text}</span></>;
+  const canRead = said.stay && others(scene).length > 0;
+  return (
+    <div class="remarks" aria-live="polite">
+      {canRead ? <button type="button" class="remark" title={t('刚才说的')} onClick={onRead}>{words}</button>
+        : <div class="remark">{words}</div>}
+    </div>
+  );
+}
+
+export function Talk({ scene, low, history = false, onSay, onClose }: { scene: Scene; history?: boolean; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
+  const list = useSignal(history);
   const people = others(scene);
   useEffect(() => {
     const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
