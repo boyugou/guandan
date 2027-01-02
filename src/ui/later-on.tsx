@@ -45,7 +45,7 @@ function Wait() {
   useEffect(() => void want(), []);
   return failed.value ? <><p role="alert">{t('下载没有完成。请检查网络，然后重试。')}</p><Button onClick={want}>{t('重试')}</Button></> : <i class="wait" />;
 }
-const Empty = ({ title, onClose }: { title: string; onClose: () => void }) => <Sheet title={title} onClose={onClose} class="coming"><Wait /></Sheet>;
+const Empty = ({ title, onClose }: { title: string; onClose: () => void }) => <Sheet title={title} onClose={onClose} class="fetching"><Wait /></Sheet>;
 
 type Parts = { [K in keyof More as More[K] extends ComponentType<any> | ((p: any) => ComponentChildren) ? K : never]: More[K] };
 /** `before`: what stands there until it has come. Nothing, where nobody has asked for it. */

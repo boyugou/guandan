@@ -12,7 +12,7 @@ export const en: Words = {
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',
   '{suit}{rank}': '{rank} of {suit}',
-  '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': 'W',
+  '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': '★',
   '不出': 'Pass', '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full House', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '炸弹': 'Bomb',
   '同花顺': 'Straight Flush', '四大天王': 'Joker Bomb', '还贡': 'Give back',
   '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb', '十一张炸': '11-Card Bomb', '十二张炸': '12-Card Bomb', '十三张炸': '13-Card Bomb', '十四张炸': '14-Card Bomb', '十五张炸': '15-Card Bomb', '六大天王': 'Six Jokers',

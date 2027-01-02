@@ -101,11 +101,13 @@ async function speak(langs: string[]) {
   for (const file of wordsOf(langs)) if (!(await cache.match(file, ANY))) await cache.add(new Request(file, { cache: file.startsWith('assets/') ? 'force-cache' : 'reload' }));
 }
 
-/** One after the other, and again the next time if the connection breaks. Of what belongs to a language, only what belongs to this one. */
+/** One after the other, and again the next time if the connection breaks. Of the cards with words, only those this language shows. */
 async function rest(lang: string) {
   const cache = await caches.open(NAME);
+  const set = (file: string) => /\/words-([a-z]+)-[\w-]{8}\./.exec(file)?.[1];
+  const own = lang === 'zh' || LATER.some((file) => set(file) === lang) ? lang : 'world';
   try {
-    for (const file of LATER) if (!ASKED.includes(file) && (/\/words-([a-z]+)-/.exec(file)?.[1] ?? lang) === lang && !(await find(file))) await cache.add(file);
+    for (const file of LATER) if (!ASKED.includes(file) && (set(file) ?? own) === own && !(await find(file))) await cache.add(file);
   } catch {
     // no connection, or no room
   }

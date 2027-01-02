@@ -1,5 +1,5 @@
 // The two cards of the title and the seven cards of the menu: a word, and a small picture of it.
-import { INK, PAPER as P, RED, clip, egg, fill, fracture, line, pip, put, text, word, down, WORDS as OTHER } from './parts.mjs'
+import { INK, PAPER as P, RED, clip, egg, fill, fracture, line, pip, put, text, word, WORDS as OTHER } from './parts.mjs'
 
 const dot = (x, y, s, c, a = 0) => fill(egg(x, y, s, a), c)
 
@@ -63,7 +63,7 @@ const PLACE = [[268, 392, 0.98], [272, 404, 1.02], [272, 396, 0.86], [268, 414, 
 export function menu(i) {
   const w = [...WORDS[i]], gap = 13
   const size = w.length > 3 ? 120 : 138
-  const s = OTHER ? down(OTHER.menu[i], 24, 28, 92, 500, i ? INK : RED, 16) : w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
+  const s = w.map((ch, k) => text('smiley', ch, 24, 24 + k * (size + gap), w.length > 3 ? 122 : 134, size, i ? INK : RED, 20)).join('')
   const [x, y, k] = PLACE[i]
   return s + put(PICTURES[i](), x, y, k)
 }

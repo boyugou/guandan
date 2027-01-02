@@ -48,7 +48,7 @@ export const en = {
   '完整规则和来源': 'The full rules, with sources',
   '炸弹的大小顺序': 'How bombs rank',
   '图里是四人桌，越往后越大。六张起，张数越多越大，最多十张，四王最大。六人桌最多能凑十五张，王炸要集齐三张大王和三张小王。': 'These four-player hands go from weakest to strongest. Bombs of six to ten cards beat a straight flush. All four jokers beat everything. With six players, bombs can reach 15 cards and a joker bomb takes all six jokers.',
-  '四张': 'Four', '五张': 'Five', '同花顺': 'Straight Flush', '六张': 'Six', '四王': 'Joker Bomb', '大王': 'JOKER', '小王': 'JOKER', '配': 'W',
+  '四张': 'Four', '五张': 'Five', '同花顺': 'Straight Flush', '六张': 'Six', '四王': 'Joker Bomb', '大王': 'JOKER', '小王': 'JOKER', '配': '★',
   '打几，红桃几就是<strong>逢人配</strong>，可以当作除王以外的任何一张牌。': 'The heart of the level you are playing is a <strong>wild card</strong>. It stands for any card but a joker.',
   '支持手机、平板和电脑': 'Phones, tablets and computers',
   '手机建议横过来玩。手机竖着拿时，画面会横向显示。': 'On a phone, play with the screen held sideways. If it is upright, the picture is turned to lie sideways.',

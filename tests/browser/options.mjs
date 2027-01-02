@@ -26,7 +26,10 @@ const RULES = { people: 4, ace: 0, streak: false, report: 6, double: 3, giveLeve
 for (const flat of [false, true]) {
   console.log(flat ? 'plain' : 'real');
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat, four: true, rising: true, careful: true, lefty: true } });
-  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel === text).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
+  const press = async (text) => {
+    await page.waitForFunction((text) => [...document.querySelectorAll('button')].some((x) => x.textContent.includes(text) || x.ariaLabel === text), text, { timeout: 10_000 });
+    await page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel === text).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
+  };
   const shoot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/options-${name}${flat ? '-flat' : ''}.png` });
   // a set of rules is taken with one touch, and single ones are changed after it
   await press('设置');

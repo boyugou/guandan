@@ -1,6 +1,6 @@
 // The faces of the deck: two inks on ivory, and the yolk, a third ink that only
 // the wild cards get. Writes src/assets/world/faces.webp, 10 × 8 cells of 384 × 556.
-//   node art/faces.mjs --lang en      only the cells with words, into words-en.webp; the order is WORDED in src/scene/faces.ts
+//   node art/faces.mjs --lang world   only the cells with words, for every language but Chinese, into words-world.webp; the order is WORDED in src/scene/faces.ts
 //   node art/faces.mjs [--only 1,2,3] [--svg dir] [--png dir] [--fast]
 // art/faces/glyphs.json holds outlines taken from Oswald and Smiley Sans (both OFL).
 import { execFile, execFileSync } from 'node:child_process'
@@ -17,8 +17,8 @@ import { menu, title } from './faces/menu.mjs'
 import { wild } from './faces/wild.mjs'
 
 const art = dirname(fileURLToPath(import.meta.url))
-const [COLS, ROWS] = LANG ? [8, 3] : [10, 8]
-const WORDED = [52, 53, ...Array.from({ length: 22 }, (_, i) => 55 + i)]
+const [COLS, ROWS] = LANG ? [6, 3] : [10, 8]
+const WORDED = [52, 53, 55, 56, ...Array.from({ length: 13 }, (_, i) => 63 + i)]
 
 function card(t) {
   const rank = t >> 2, suit = t & 3
