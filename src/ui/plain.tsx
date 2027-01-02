@@ -58,7 +58,7 @@ export function plan(hand: number, counter: boolean, panel?: { width: number; ri
   // held upright there is more height than width: the three others sit in an arc above, and what is played has the whole width below them
   const tall = acts > w * 0.82;
   // with six three of them sit at the top: wide as it is between the score and the buttons, held upright in an arc
-  const left = side + 176 * u, band = w - 2 * left;
+  const left = side + 168 * u, band = w - 2 * left;
   const egg = Math.min(58 * u + more * (six ? 0.3 : 0.42), 240, w * (tall ? (six ? 0.19 : 0.24) : 0.19));
   const upper = six ? Math.min(egg * 0.84, tall ? egg : band / 3 - 32 * u) : egg * 0.84;
   const top = 3 * u + (six ? upper / 2 : egg * 0.42) + (tall ? acts * 0.045 : 0);
@@ -216,7 +216,9 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
   const playing = look.phase <= Phase.Play;
   const active = playing && look.current === seat;
   const left = look.left[seat];
-  const tag = who.kind === 'person' ? tagOf(who) : null;
+  // at a table of six: nobody is there, and the host lets the match go on without them
+  const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
+  const tag = alone && who.auto ? t('替他出') : who.kind === 'person' ? tagOf(who) : null;
   const said = bubbles.value[seat];
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
@@ -231,7 +233,7 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
   const room = Math.min(spots[spot][0], stage.value.w - spots[spot][0]) - insets.value / 2 - 5 * u;
   const few = at !== 0 && playing && (left === 1 || left === 2);
   return (
-    <div class={`player at${at} ${n > 4 ? `six s${spot}` : ''} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[spot][0]}px`, top: `${spots[spot][1]}px`, '--egg': `${at === 1 ? small : at === 2 ? upper : egg}px`, '--room': `${room}px`, '--row': `${row}px` }}>
+    <div class={`player at${at} ${n > 4 ? `six s${spot}` : ''} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''} ${alone ? 'absent' : ''}`} style={{ left: `${spots[spot][0]}px`, top: `${spots[spot][1]}px`, '--egg': `${at === 1 ? small : at === 2 ? upper : egg}px`, '--room': `${room}px`, '--row': `${row}px` }}>
       <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{placeOf(place, look.left.length)}</span>}
       {at !== 0 && playing && place < 0 && (
@@ -242,8 +244,8 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper
       {few && <em class="shout" key={`few${left}`} aria-hidden="true">{left === 1 ? t('报单') : t('报双')}</em>}
       {dealt && at !== 0 && <span class="dealt" aria-hidden="true" style={{ '--fx': `${pile[0] - spots[spot][0]}px`, '--fy': `${pile[1] - spots[spot][1]}px` }}>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${i * 110 + spot * 28}ms` }} />)}</span>}
       <div class="about">
-        <b class="name">{who.name}</b>
-        {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
+        <b class="name">{who.kind === 'empty' ? t('空位') : who.name}</b>
+        {tag && <small class={alone || (who.kind === 'person' && !who.here) ? 'away' : ''}>{tag}</small>}
         {at !== 0 && <Ear seat={seat} name={who.name} />}
         {active && <Clock scene={scene} />}
         {at === 2 && n < 5 && did}

@@ -66,9 +66,12 @@
  */
 .six .about { background: #1d1a17; } .six.ours .about { background: #c8321f; }
 .six.at2 .about { max-width: min(calc(150px * var(--u)), calc(var(--row) - 6px * var(--u))); } .six.at2 .about:has(.pass) { min-width: 0; }
-.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 0; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } .six.at2 .wind { background: var(--ivory); }
+.six.at2 .pass { right: auto; left: 50%; top: auto; bottom: 0; translate: -50% 0; z-index: 2; background: #1d1a17; box-shadow: 0 0 0 1.5px var(--ivory); } /* the small bars of the score would lie under the one at the left */ .table:has(.six) .levels .way { display: none; }
+.six.at2 .wind { background: var(--ivory); }
 .six.at2 .shout { right: auto; left: 50%; top: 100%; }
 .six.at2 .bubble { right: auto; left: 50%; top: calc(100% + 18px * var(--u)); translate: -50%; }
+
+.absent .egg { opacity: .3; }
 
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
