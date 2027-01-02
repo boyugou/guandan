@@ -112,8 +112,8 @@ export function Sorter({ free: [right, low], buttons, level }: { free: [number, 
   const room = right - insets.value / 2 - 12 * unit() - 8;
   // two habits to a row, or one where that is too narrow and there is the height for it
   const score = 62 * unit();
-  const wide = room >= 396 || (room >= 366 && low < 300 + score);
-  const beside = room >= 276 && low >= (wide ? 200 : 300) + score;
+  const wide = room >= 396 || (room >= 330 && low < 300 + score);
+  const beside = room >= 276 && low >= (wide ? 150 : 220) + score;
   const top = Math.round(beside ? low : buttons);
   const p = prefs.value;
   const body = useRef<HTMLDivElement>(null);
