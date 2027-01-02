@@ -108,6 +108,6 @@ if (!navigator.wakeLock && !window.guandanApp) {
 declare global {
   interface Window {
     /** Given by the app. */
-    guandanApp?: { awake?: (on: boolean) => void; share?: (link: string) => void };
+    guandanApp?: { erase?: () => Promise<void>; awake?: (on: boolean) => void; share?: (link: string) => void };
   }
 }

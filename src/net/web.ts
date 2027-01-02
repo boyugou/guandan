@@ -66,6 +66,7 @@ export class WebRoom implements Lan {
     private readonly page: string,
     private kept: Kept | null,
     private readonly onkept: (k: Kept) => void,
+    readonly allowDirect = false,
   ) {}
 
   async open(): Promise<{ links: string[] }> {
@@ -106,7 +107,7 @@ export class WebRoom implements Lan {
     const at = `${this.room.topic}/${id}`;
     // the answer was lost, or this is the same knock by way of another broker
     if (guest) return void (!guest.pair.met && this.hub?.publish(at, guest.welcome, from));
-    const word = (await unseal(this.room.key, id, rest)) as { open?: unknown; who?: unknown; left?: unknown; z?: unknown } | null;
+    const word = (await unseal(this.room.key, id, rest)) as { open?: unknown; who?: unknown; left?: unknown; z?: unknown; direct?: unknown } | null;
     if (!word || typeof word !== 'object') return;
     if (typeof word.left === 'string') {
       // The broker says that their line is broken. It may be an old message, so they are asked.
@@ -117,10 +118,12 @@ export class WebRoom implements Lan {
     if (!open || typeof word.who !== 'string' || this.coming.has(id) || this.guests.has(id)) return;
     this.coming.add(id);
     const keys = await between(this.keys, open, this.room.mark, false).catch(() => null);
-    const welcome = frame(WELCOME, tag, await seal(this.room.key, `${id} welcome`, { open: toText(this.keys.open), z: canPress }));
+    // Agree on direct transport before either peer gathers or sends an ICE candidate.
+    const direct = this.allowDirect && word.direct === true;
+    const welcome = frame(WELCOME, tag, await seal(this.room.key, `${id} welcome`, { open: toText(this.keys.open), z: canPress, direct }));
     this.coming.delete(id);
     if (this.closed || !keys || !this.hub || !this.makeRoom()) return;
-    const pair = new Pair(id, keys, (f, all) => this.hub?.publish(at, frame(SEALED, tag, f), all ? null : g.via), false, canPress && word.z === true);
+    const pair = new Pair(id, keys, (f, all) => this.hub?.publish(at, frame(SEALED, tag, f), all ? null : g.via), false, canPress && word.z === true, direct);
     const g: Guest = { no: 0, pair, who: word.who, frames: 0, via: from, welcome, since: Date.now() };
     this.guests.set(id, g);
     // Only now is it somebody: anyone can send an old knock again, but not go on from there.
@@ -187,8 +190,7 @@ export class WebRoom implements Lan {
     for (const g of this.guests.values()) g.pair.leave();
     this.guests.clear();
     this.up.value = false;
-    hub.onhear = (_, body) => void body;
-    hub.onchange = () => {};
+    hub.drain();
     this.onguest = () => {};
     // the last words are still on their way
     setTimeout(() => {
@@ -222,18 +224,20 @@ export class WebLine {
     const tag = few(ID);
     const id = hex(tag);
     const at = `${room.topic}/${id}`;
-    const word = frame(KNOCK, tag, await seal(room.key, id, { open: toText(own.open), who: way.who, z: canPress }));
+    const word = frame(KNOCK, tag, await seal(room.key, id, { open: toText(own.open), who: way.who, z: canPress, direct: way.allowDirect }));
     if (this.readyState > 1) return;
     let via: Broker | null = null;
     const greet = async (body: Bytes, from: Broker) => {
-      const w = (await unseal(room.key, `${id} welcome`, body)) as { open?: unknown; z?: unknown } | null;
+      const w = (await unseal(room.key, `${id} welcome`, body)) as { open?: unknown; z?: unknown; direct?: unknown } | null;
       const open = bytesOf(w?.open, OPEN);
       // the mark in the link is a hash of this key: nobody else can be the table
       if (!open || hex(await markOf(open)) !== hex(room.mark)) return;
       const keys = await between(own, open, room.mark, true);
       if (this.pair || this.readyState !== 0) return;
       via = from;
-      const pair = (this.pair = new Pair(id, keys, (f, all) => hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true, canPress && w!.z === true));
+      const direct = way.allowDirect && w!.direct === true;
+      way.voiceAllowed.value = direct;
+      const pair = (this.pair = new Pair(id, keys, (f, all) => hub.publish(`${room.topic}/h`, frame(SEALED, tag, f), all ? null : via), true, canPress && w!.z === true, direct));
       pair.ontext = (data) => this.onmessage({ data });
       pair.onvoice = (text) => this === way.line && way.onvoice(text);
       pair.ondirect = () => this === way.line && way.ondirect();
@@ -291,6 +295,7 @@ export class WebLine {
 
 /** The way of one guest to one room: its lines to the brokers stay while the line to the table is made anew. */
 export class WebWay {
+  private closed = false;
   readonly trouble = signal<Trouble>(null);
   /** In, but what was said last has no answer yet. */
   readonly slow = signal(false);
@@ -300,12 +305,13 @@ export class WebWay {
   readonly ready: Promise<{ hub: Hub; room: Room }>;
   /** What has to be done before the first word. */
   before: Promise<void> = Promise.resolve();
-  constructor(readonly mark: string) {
+  readonly voiceAllowed = signal(false);
+  constructor(readonly mark: string, readonly allowDirect = false) {
     this.ready = (async () => {
       const room = await roomOf(fromText(mark)!);
       const id = few(ID);
       const will = { topic: `${room.topic}/h`, body: frame(KNOCK, id, await seal(room.key, hex(id), { left: this.who })) };
-      const hub = new Hub([`${room.topic}/a`], will);
+      const hub = new Hub([`${room.topic}/a`], will, this.closed ? [] : undefined);
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
       return { hub, room };
@@ -320,8 +326,13 @@ export class WebWay {
     return (this.line = new WebLine(this));
   };
   close() {
+    if (this.closed) return;
+    this.closed = true;
     this.trouble.value = null;
-    // good-bye has to get there first
-    setTimeout(() => void this.ready.then(({ hub }) => hub.close()), 3200);
+    void this.ready.then(({ hub }) => {
+      hub.drain();
+      if (hub.up) setTimeout(() => hub.close(), 3200);
+      else hub.close();
+    });
   }
 }

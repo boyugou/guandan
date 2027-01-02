@@ -61,7 +61,7 @@ export function Invitation({ title }: { title?: ComponentChildren }) {
   const app = window.guandanApp?.share;
   const share = app ? () => app(link) : navigator.share ? () => void navigator.share({ title: t('掼蛋'), text: six ? t('来打六人掼蛋，打开链接就能加入。') : t('来打掼蛋，打开链接就能加入。'), url: link }).catch(() => {}) : null;
   // whoever waits is more important than how one gets in
-  const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}正在排队', { names: queue.value.join(t('、')) })}{t('。')}{session.value!.link.scene.value?.look ? t('有人离开后会自动入座。') : t('移出一位玩家后会自动入座。')}</p>;
+  const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}正在排队', { names: queue.value.join(t('、')) })}{t('。')}{t('有空座位后自动入座。')}</p>;
   return (
     <div class={`invitation ${web ? 'far' : ''}`}>
       {link && <Code text={link} off={web && !up} />}

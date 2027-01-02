@@ -2,8 +2,8 @@
 
 import { Kind, MOST, type Seat } from '../engine/engine';
 import { cleanLook } from '../looks';
-import type { Ask, Tell } from './protocol';
-import { cleanWords } from './say';
+import { GUEST, type Ask, type Tell } from './protocol';
+import { cleanWords, objectionable } from './say';
 import type { Round, Story } from './story';
 
 /** Seats at the largest table. Whether a seat is at this one is for the table to say. */
@@ -128,7 +128,10 @@ export function parseTell(text: string): Tell | null {
           && maybe((e) => some(e) && Number.isSafeInteger(e.matches) && list(e.people, 200, (p) => some(p) && typeof p.id === 'string' && typeof p.name === 'string' && Number.isSafeInteger(p.won)))(s.evening);
       if (!fine) return null;
       // a look that makes no sense is left off, and the seat is still shown
-      for (const x of s.seats as { face: number; look?: unknown }[]) if (x.look !== undefined && !cleanLook(x.look)) delete x.look;
+      for (const x of s.seats as { name: string; look?: unknown }[]) {
+        if (x.look !== undefined && !cleanLook(x.look)) delete x.look;
+        if (objectionable(x.name)) x.name = GUEST;
+      }
       return t as Tell;
     }
     case 'hint':

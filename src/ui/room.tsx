@@ -100,7 +100,7 @@ export function Room({ scene }: { scene: Scene }) {
   const typed = prefs.value.name;
   const asks = !typed.trim() && (!!door || !table);
   const now = scene.seats[me].name;
-  const own = naming.value && typed.trim() ? typed : asks ? t('输入名字') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
+  const own = naming.value && typed.trim() ? typed : asks ? t('输入昵称') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
   // the same teams may come again: then only the words say that something has happened
   const mix = () => {
     play('deal');
@@ -145,7 +145,7 @@ export function Room({ scene }: { scene: Scene }) {
                 // one's own egg gets another look, and under it one writes one's name
                 <div class="sitter self">
                   <button type="button" class="self-egg" aria-label={t('更换形象')} onClick={() => pick(seat)}><Avatar who={s} /></button>
-                  <span><button type="button" class={`self-name ${asks ? 'asks' : ''}`} aria-label={t('{name}，点击修改名字', { name: own })} onClick={() => (play('tap'), (naming.value = true))}>
+                  <span><button type="button" class={`self-name ${asks ? 'asks' : ''}`} aria-label={t('{name}，点击修改昵称', { name: own })} onClick={() => (play('tap'), (naming.value = true))}>
                     <b>{own}</b>{own !== t('你') && !asks && <small>{t('你')}</small>}<Icon name="pen" />
                   </button></span>
                 </div>

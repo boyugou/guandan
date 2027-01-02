@@ -1,7 +1,7 @@
 // What one's own egg looks like. The egg stands on the table, or as a picture where there is no real place, and beside
 // it is everything there is to choose: the eight players, or an egg of one's own, put together from parts.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { play, say } from '../audio';
 import { each, t } from '../lang';
 import { change, COMPOSE, LAST, lookOf, outfit, SETS, setOf, surprise, tidy, VOICE, type Dressed, type Slot } from '../looks';
@@ -88,7 +88,7 @@ export function Wardrobe() {
   const body = useRef<HTMLDivElement>(null);
   // who has put an egg together goes on with that
   const [tab, setTab] = useState<Tab>(me.look && setOf(me) < 0 ? 'h' : 'sets');
-  useEffect(() => {
+  useLayoutEffect(() => {
     box.current?.querySelector<HTMLElement>('.body [aria-checked=true]')?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), done());
     addEventListener('keydown', key, true);
@@ -117,7 +117,7 @@ export function Wardrobe() {
   return (
     <main class={`wardrobe ${stage === false ? 'plain' : ''}`}>
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
-      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('输入名字')}</b><Icon name="pen" /></button>}
+      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('输入昵称')}</b><Icon name="pen" /></button>}
       <section class="sheet" role="dialog" aria-label={t('更换形象')} ref={box}>
         <header>
           {!COMPOSE ? <h2>{t('更换形象')}</h2> : <div class="tabs" role="tablist" aria-label={t('更换形象')} onKeyDown={steer}>

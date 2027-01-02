@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Door, far } from '../src/net/link';
-import { WebRoom } from '../src/net/web';
+import { WebRoom, WebWay } from '../src/net/web';
 
 /** A line that the test holds at its other end. */
 class Line extends EventTarget {
@@ -117,10 +117,23 @@ test('a new room can still add an online invitation and close both ways in', asy
   expect(door.links.value).toEqual([local, expect.stringMatching(/^https:.*#r=/)]);
   expect(save).toHaveBeenCalledOnce();
   expect(Line.all.length).toBeGreaterThan(0);
+  const attempts = Line.all.length;
+  Line.all.forEach((line) => line.close());
+  await vi.advanceTimersByTimeAsync(1);
   door.close();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(door.links.value).toEqual([]);
   expect(wifi.close).toHaveBeenCalledOnce();
+  expect(Line.all).toHaveLength(attempts);
   expect(Line.all.every((line) => line.readyState === 3)).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('leaving a pending guest session before key setup finishes opens no connections', async () => {
+  const way = new WebWay('AAAAAAAAAAAAAAAAAAAAAA');
+  way.close();
+  await way.ready;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(Line.all).toHaveLength(0);
   expect(vi.getTimerCount()).toBe(0);
 });

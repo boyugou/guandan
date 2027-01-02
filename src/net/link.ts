@@ -6,7 +6,7 @@ import { parseAsk, parseTell, SEATS } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
-export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'next' | 'later';
+export type LineState = 'joining' | 'open' | 'lost' | 'full' | 'version' | 'closed' | 'elsewhere' | 'host' | 'next' | 'refused' | 'later';
 
 export interface Link {
   scene: Signal<Scene | null>;
@@ -53,7 +53,7 @@ function hearer(link: Link) {
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
     else {
-      link.state.value = t.by === 'host' && t.next === true ? 'next' : (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
+      link.state.value = t.by === 'host' && t.refused === true ? 'refused' : t.by === 'host' && t.next === true ? 'next' : (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
     }
   };

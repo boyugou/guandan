@@ -1,0 +1,14 @@
+{
+  "name": "guandan-support",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false, "logs": { "enabled": false }, "traces": { "enabled": false } },
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "kv_namespaces": [{ "binding": "INBOX" }],
+  "ratelimits": [
+    { "name": "SUBMIT", "namespace_id": "20352", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RECEIPTS", "namespace_id": "20353", "simple": { "limit": 30, "period": 60 } }
+  ]
+}

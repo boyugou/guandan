@@ -9,6 +9,8 @@ export class Lamp {
   private size = new THREE.Vector2(1, 1);
   private on = 0;
   shown = false;
+  /** Less of it on a table that lies in the sun: white cards have to stand out from it. */
+  strength = 1;
 
   constructor() {
     this.mesh = new THREE.Mesh(
@@ -45,7 +47,7 @@ export class Lamp {
     this.mesh.position.lerp(this.to, k);
     this.mesh.scale.x += (this.size.x - this.mesh.scale.x) * k;
     this.mesh.scale.y += (this.size.y - this.mesh.scale.y) * k;
-    this.mesh.material.uniforms.k.value = this.on * (still ? 0.34 : 0.34 + 0.07 * Math.sin(t * 2.6));
+    this.mesh.material.uniforms.k.value = this.strength * this.on * (still ? 0.34 : 0.34 + 0.07 * Math.sin(t * 2.6));
   }
 }
 

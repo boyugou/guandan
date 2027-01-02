@@ -18,7 +18,13 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
 2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
 3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when something is not confirmed in time: what an answer usually takes, and a little more.
-4. Meanwhile the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+4. If both players allow it, the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
+
+### Who can see network addresses
+
+Before a device goes online for the first time it asks once: connect (directly where that works), use the encrypted relay alone, or stay offline. The answer is kept in `guandan.online`, for this device and for the services named in the question (`SERVICES` in `src/ui/state.ts`: count it up when they change, and everybody is asked anew). It is changed under 个人设置 → 网上联机, from the next room on. [ICE may expose addresses](https://www.w3.org/TR/webrtc/#dom-rtcicecandidate-address) to the other party before a direct connection works. Relay only keeps both endpoints from gathering candidates or opening a voice path for that pair. The relay still handles connection metadata. A second guest can use a different setting.
+
+A tab can resume its room when it is loaded anew, as long as the answer is there. Both ends must explicitly enable the direct path in the handshake. An older game lacks the choice and can initiate its own handshake, so update all devices. A new device never sends its own candidates to an older version. Run `node tests/browser/web.mjs dist privacy relayChoice` to check both roles and reloads.
 
 ### Bad networks
 
@@ -30,7 +36,7 @@ What was lost must not hold up the rest for long:
 - Messages are made smaller (deflate) for whoever can read that. Late in a round the table is 3.2 KB without and 0.8 KB with it, so one packet and not three. Lengths still grow in steps of 512 bytes.
 - The guest looks for a new direct connection when the old one is silent for 7.5 s or the browser calls it broken. The old one serves until the new one is open.
 - When something stays without an answer, the lines to the brokers are tried too: after a change of network they may be dead without having said so.
-- The guest's page connects to the brokers as soon as the invitation is shown, not only after “进房间”. Without that it leaves them after three minutes.
+- Opening an invitation may fetch the game from its web host. The policy comes with the game and can be read before any relay or STUN connection. Only an accepted online session may reconnect on reload. An old tab or a saved match without the answer cannot authorize a connection.
 
 Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
 
@@ -68,6 +74,15 @@ What the guest reads meanwhile: after 3 s without an answer a small “网络较
 - **The key by which a player gets their seat back** is another one at every table, so that no host can use it elsewhere.
 - Everything that arrives goes through `src/table/parse.ts`, from the table as well as from a guest.
 
+### Blocking and moderation
+
+Player badges let the device follow a speaker through a rename, seat change or reconnect. The host uses a fresh random public alias for each new room. Online guests use a room-specific seat key. A saved table can restore the host alias for that invitation. These identifiers are for the game, never for tracking or authenticating a real-world identity.
+
+- The host can turn off typed chat in the rules. Each client checks common abusive language and links locally. The host also filters names before queueing or assigning a seat and filters text before forwarding. A receiving client checks older hosts' messages and names again. These checks cannot catch all abuse or moderate live audio.
+- Use **Settings → Block players** at the seats or **Menu → Block players** during play. **Recent** also has a shortcut. Text, reactions, nudges and voice are muted locally. A shared microphone is muted as a group. Separate text and voice mutes are preserved. On Apple Vision Pro, choose **Classic table** first.
+- A host can then remove the blocked player and prevent that ID from being seated again in the room. Re-admitting an ID leaves the local mute in place. These lists use tab storage, or page memory if storage is unavailable. A new tab, identity or device may evade a block. Close the room to revoke the invitation.
+- See the [support service](../services/README.md) for the operator procedure. A private report requires a deployed inbox. Never share an invite or identify a player in a public issue.
+
 ## Talking
 
 - **Off until tapped**, and off again when the page is loaded anew. Only rooms on the web have it: a page on plain http gets no microphone from a browser.
@@ -93,6 +108,8 @@ Two devices side by side would play everything twice, and each microphone would 
 
 ## Brokers and STUN servers
 
+See the [network and retention review](../services/README.md) for the host and guest paths, the legacy endpoints and the separate Workers for private rooms and support. The presence of server code alone does not change the endpoints in a client.
+
 Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subscribed:
 
 | Broker | Ready after | There and back, median | What its operator says |
@@ -105,7 +122,7 @@ Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subsc
 
 None of them promises anything, and three say that they are for testing. **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are three operators, why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
 
-STUN: `stun.cloudflare.com` (26 ms) and `stun.miwifi.com` (0.2 s, reachable in China). Neither publishes terms for it. They see the address of a device, and nothing about the game.
+The client now uses only [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) on port 3478. The service sees the public address and timing. Its provider does not promise a specific retention period for STUN logs in that FAQ. The old Xiaomi endpoint no longer has a fallback role.
 
 ### A network that lets only web pages through
 

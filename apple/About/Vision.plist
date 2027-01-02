@@ -32,7 +32,7 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Let friends join your table over local Wi-Fi.</string>
+	<string>Host a table for nearby friends on Wi-Fi. Local play uses an unencrypted connection, so choose a network you trust. Online invitations are a separate choice.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

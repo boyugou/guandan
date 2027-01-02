@@ -15,7 +15,7 @@ export const voice = signal<Voice | null>(null);
 effect(() => {
   const s = session.value;
   const web = s?.door?.web.value;
-  if (!s || !canTalk() || !(s.way || web)) return;
+  if (!s || !canTalk() || !(s.way ? s.way.voiceAllowed.value : web?.allowDirect)) return;
   // not by their names: those change with the language, and when somebody of the same name comes
   const name = (seat: number) => {
     const who = s.link.scene.value?.seats[seat];
@@ -27,7 +27,7 @@ effect(() => {
   };
   const take = () => void (silent.peek() && takeOver());
   // what it reads while it is made is no reason to make it anew
-  const v = untracked(() => (s.way ? asGuest(s.way, name, take) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name, sits, take)));
+  const v = untracked(() => (s.way ? asGuest(s.way, name, take, sits) : atTable(web!, s.door!, () => s.link.scene.peek()?.me ?? 0, name, sits, take)));
   voice.value = v;
   return () => {
     v.close();
@@ -100,8 +100,9 @@ export function Ear({ seat, name }: { seat: Seat; name: string }) {
   const v = voice.value;
   if (!v?.open.value.has(seat)) return null;
   const off = v.muted.value.has(seat);
+  const blocked = v.blockedSeats.value.has(seat);
   return (
-    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} aria-label={off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
+    <button type="button" class={`ear ${off ? 'off' : ''} ${speaks(seat) ? 'loud' : ''}`} aria-pressed={off} disabled={blocked} aria-label={blocked ? t('语音已屏蔽') : off ? t('取消静音：{name}', { name }) : t('静音：{name}', { name })}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), v.mute(seat))}><i /><i /><i /></button>
   );
 }
