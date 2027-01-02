@@ -23,8 +23,6 @@ const LEAST = 78;
  */
 function room(): { at: [number, number, number] | null; over: number; edge?: number } {
   const { w, h, turned } = size.value;
-  // a page that is not much wider than high has the most room between the eggs and the title
-  if (w / h < 1.2) return { at: [0.26, 0.74, 0.735], over: 1 };
   const all = document.querySelector('#stage')!.getBoundingClientRect();
   // as the stage has it: on a phone held upright the page lies on its side
   const seen = (q: string, box = false) => [...document.querySelectorAll(q)].flatMap((e) => {
@@ -36,6 +34,10 @@ function room(): { at: [number, number, number] | null; over: number; edge?: num
       : [{ from: (left - all.left) / all.width, to: (right - all.left) / all.width, top: (top - all.top) / all.height, low: (bottom - all.top) / all.height }];
   });
   const [title] = seen('.finale h2');
+  // the levels stand above the title
+  const top = Math.min(title?.top ?? 1, ...seen('.finale .changes', true).map((x) => x.top));
+  // a page that is not much wider than high has the most room between the eggs and the title, whose lines may push it up
+  if (w / h < 1.2) return { at: [0.26, 0.74, Math.min(0.735, top - 0.1)], over: 1 };
   if (!title) return { at: null, over: 1 };
   const words = [title, ...seen('.finale .gain')];
   const others = seen('.over-disc span, .finale-wait', true);
@@ -46,7 +48,19 @@ function room(): { at: [number, number, number] | null; over: number; edge?: num
   if ((to - from) * w < LEAST) return { at: null, over: 1 };
   const low = Math.max((title.top + title.low) / 2, 0.815);
   // beside the title, where there is more room than it needs
-  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top, edge: left ? a : b };
+  return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: top, edge: left ? a : b };
+}
+
+/** How the matches of this room have gone so far, for each person: teams change. Those who won as many are named together. */
+export function evening({ evening: e, seats, look }: Scene, toMe = true): string {
+  if (!e || e.people.length < 2) return '';
+  const me = seats[look!.me];
+  const own = toMe && me.kind === 'person' ? me.id : '';
+  // at the table there is less room than in a picture
+  const most = toMe ? 4 : 6;
+  const all = e.people.map((p) => { const c = [...p.name]; return { won: p.won, own: p.id === own, name: p.id === own ? t('你') : c.length > most ? `${c.slice(0, most - 1).join('')}…` : p.name }; }).sort((a, b) => b.won - a.won || +b.own - +a.own);
+  const sets = [...new Set(all.map((p) => p.won))].map((won) => t('{names} {n} 胜', { names: all.filter((p) => p.won === won).map((p) => p.name).join(t('、')), n: won }).replace(/ (?=\d)|(?<=\d) /g, '\u00a0'));
+  return t('共 {n} 场：', { n: e.matches }) + sets.join(t('，'));
 }
 
 /** What stands behind the number of rounds, and what stands over the bomb. */
@@ -65,7 +79,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const shown = useSignal<'' | 'on' | 'hurried'>('');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
-    if (!told) return;
+    if (!told && !evening(scene)) return;
     const show = (how: 'on' | 'hurried') => {
       if (!shown.peek()) shown.value = how;
       else if (how === 'hurried') shown.value = how;
@@ -100,13 +114,16 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   /** The caption stands beside the disc and what is written there: a long name is cut, as on the labels. */
   const brief = (s: number) => { const c = [...name(s)]; return c.length > 6 ? `${c.slice(0, 5).join('')}…` : name(s); };
   // the title above says whose match it was
-  const lines = told ? [
-    told.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
-    told.ahead && t('级数从未落后'),
-    told.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
+  const sum = evening(scene);
+  const lines = told || sum ? [
+    sum,
+    told?.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
+    // who has won how many may need two lines, and this one says least
+    told?.ahead && !sum && t('级数从未落后'),
+    told?.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(brief).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {
-    lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
+    lines: on && lines.map((l, i) => <span key={i} class={`moment ${l === sum ? 'sum' : ''} ${shown.value}`} style={{ '--i': i }}>{l}</span>),
     bomb: on && told?.bomb && above && <p class={`biggest ${shown.value}`} style={{ left: `${above[0]}px`, top: `min(${above[1]}px, ${over.value * size.value.h}px)`, '--aside': aside }}><small>{t('最大的炸弹')}</small>{t('{name}的{bomb}', { name: brief(told.bomb.seat), bomb: nameOf(told.bomb.move) })}<small>{t('第 {n} 副', { n: told.bomb.round })}</small></p>,
   };
 }

@@ -1,16 +1,20 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
+import { canSeal } from '../net/seal';
 import { objectionable } from '../table/say';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
+import { claim } from '../deals';
 import { opened } from '../practice/session';
 import { askAgain, update } from '../pwa';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, webRoom } from './state';
+import { Last } from './choosing';
+import { pasting } from './paste';
+import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, settings, sitAlone, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -44,7 +48,8 @@ function Newer() {
 }
 
 export function Home() {
-  const s = saved.value;
+  const all = matches();
+  const s = all.length > 0;
   const stage = live.value;
   const there = stage !== null;
   // the network comes while one still looks around, and not before there is something to look at: it is as large as all of that
@@ -56,15 +61,18 @@ export function Home() {
   const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.practice, CELL.settings];
   const key = cells.join();
   const going = useRef(false);
-  const pick = (cell: number) => {
+  const pick = async (cell: number) => {
     // a second press while the card still flies would sit down at a second table beside the first
     if (going.current) return;
     play('pick');
-    if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (cell === CELL.settings) return settings('own');
     if (cell === CELL.practice) return void (opened.value = true);
+    if (cell === CELL.goOn && all.length > 1) return void (choosing.value = true);
     going.current = true;
+    // the card does not fly where another page has the table
+    if (!(await claim())) return void ((going.current = false), (busy.value = true));
     if (stage) stage.throwMenu(cell);
-    const go = { [CELL.start]: () => sitAlone(false), [CELL.goOn]: goOn, [CELL.room]: openRoom }[cell];
+    const go = { [CELL.start]: () => sitAlone(false), [CELL.goOn]: () => goOn(), [CELL.room]: openRoom }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);
   };
   const act = useRef(pick);
@@ -87,6 +95,10 @@ export function Home() {
           <button type="button" onClick={() => pick(CELL.practice)}>{t('练牌')}</button>
           <button type="button" onClick={() => pick(CELL.settings)}>{t('设置')}</button>
         </div>
+        <div class="corner">
+          {all.length === 1 && <p><Last m={all[0]} alone /></p>}
+          {canSeal() && <button type="button" onClick={() => (play('tap'), (pasting.value = true))}>{t('粘贴邀请链接')}</button>}
+        </div>
       </main>
     );
   }
@@ -96,13 +108,16 @@ export function Home() {
       <Poster />
       <div class="ways">
         <NameField />
-        {s && <Button kind="main" onClick={goOn}>{t('继续牌局')}</Button>}
+        {s && <Button kind="main" onClick={() => (all.length > 1 ? (choosing.value = true) : goOn())}>{t('继续牌局')}{all.length === 1 && <Last m={all[0]} />}</Button>}
         <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(false)}>{t('人机对战')}</Button>
         {canHost() && <Button onClick={openRoom}>{t('好友对战')}</Button>}
-        <Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button>
+        <div class="pair">
+          <Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button>
+          {canSeal() && <Button kind="quiet" onClick={() => (pasting.value = true)}>{t('粘贴邀请链接')}</Button>}
+        </div>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人下载失败，暂时使用简单的机器人') : arrived.value < 1 && arrived.value > 0 ? t('正在下载机器人 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
-      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>
+      <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => settings('own')} /></nav>
     </main>
   );
 }
@@ -110,6 +125,16 @@ export function Home() {
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
   const room = webRoom();
+  // undefined until it is known whose room that is
+  const [own, setOwn] = useState<Awaited<ReturnType<typeof ownRoom>> | undefined>(undefined);
+  useEffect(() => {
+    let gone = false;
+    setOwn(undefined);
+    void (room ? ownRoom(room) : Promise.resolve(null)).then((o) => {
+      if (!gone) setOwn(o);
+    });
+    return () => void (gone = true);
+  }, [room]);
   const go = () => {
     prefer({ name: cleanName(prefs.value.name) });
     join();
@@ -118,7 +143,8 @@ export function Guest() {
     <main class="home guest">
       <Newer />
       {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
-      <div class="ways"><p class="slip">{t('好友邀请你加入房间')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('返回首页')}</Button>}</div>
+      {own ? <div class="ways"><p class="slip">{t('这是你开的房间')}</p><Button kind="main" onClick={() => backToRoom(own)}>{t('回到房间')}</Button><Button kind="quiet" onClick={decline}>{t('返回首页')}</Button></div>
+      : own === null && <div class="ways"><p class="slip">{t('好友邀请你加入房间')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('返回首页')}</Button>}</div>}
     </main>
   );
 }

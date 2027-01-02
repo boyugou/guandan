@@ -18,7 +18,8 @@ import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { prefer, prefs, session, sheet } from './state';
+import { useUndo } from './undo';
+import { prefer, prefs, session, settings } from './state';
 import { putAway, Way } from './way';
 import { plan } from './lay';
 import { insets, stage, unit } from './stage';
@@ -135,7 +136,8 @@ export function resultOf(scene: Scene, look: Look) {
   const us = team(look.me);
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
-  const ready = scene.ready.includes(look.me);
+  // whoever only looks on has nothing to be ready for
+  const ready = !!scene.watch || scene.ready.includes(look.me);
   // six wait for everybody, also for whoever is not there
   const all = scene.seats.length > 4;
   const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
@@ -164,7 +166,7 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order };
+  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: scene.watch ? '' : t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order };
   return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
@@ -248,7 +250,7 @@ export function useTurn(scene: Scene) {
     play('pick');
   };
   const hint = () => {
-    if (!acting) return;
+    if (!acting || !scene.settings.hint) return;
     if (hints.current?.turn === scene.turn) return showHint();
     // who would think of something better plays with four only
     if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
@@ -275,12 +277,13 @@ export function useTurn(scene: Scene) {
     link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
+  const taking = useUndo(scene);
   // nothing to play: no need to say so oneself, if one wants it that way
   useEffect(() => {
-    if (!acting || look.can !== false || giving || !prefs.value.skip) return;
+    if (!acting || look.can !== false || giving || !prefs.value.skip || taking?.asks) return;
     const timer = setTimeout(pass, 700);
     return () => clearTimeout(timer);
-  }, [scene, acting]);
+  }, [scene, acting, taking?.asks]);
 
   const sort = () => {
     nextWay();
@@ -295,7 +298,7 @@ export function useTurn(scene: Scene) {
       if (watch.current || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Enter') act.current.playChosen();
-      else if (k === 'p' || e.key === 'Backspace') act.current.pass();
+      else if (k === 'p') act.current.pass();
       else if (k === 'h') act.current.hint();
       else if (e.key === 'Escape') clear();
       else if (k === 's') act.current.sort();
@@ -315,13 +318,13 @@ export function useTurn(scene: Scene) {
     };
   }, []);
 
-  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort };
+  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, taking, send, playChosen, pass, hint, sort };
   useSpatialTable(scene, controls);
   return controls;
 }
 
 export function Table({ scene }: { scene: Scene }) {
-  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort } = useTurn(scene);
+  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, taking, send, playChosen, pass, hint, sort } = useTurn(scene);
   const { door, practice } = session.value!;
   const open = useSignal<'past' | 'talk' | 'lately' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
@@ -366,7 +369,7 @@ export function Table({ scene }: { scene: Scene }) {
             <>
               {/* robots play with four only */}
               {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+              <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}
         </nav>
@@ -388,7 +391,7 @@ export function Table({ scene }: { scene: Scene }) {
             {canGroup.value && <Button kind="quiet" onClick={group}><Icon name="group" />{grouped.value ? t('拆开') : t('成组')}</Button>}
           </div>
           <div class="playing" aria-live="polite">
-            {asking.value ? (
+            {taking?.asks ? taking.words : asking.value ? (
               <div class="readings">{warned.value && <b>{t('这样出会拆开炸弹')}</b>}{asking.value.map((m) => <Button kind="main" onClick={() => send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (asking.value = null)}>{t('取消')}</Button></div>
             ) : note.value ? <p class="note">{note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
@@ -396,10 +399,11 @@ export function Table({ scene }: { scene: Scene }) {
             : acting ? (
               <>
                 {look.last && <Button onClick={pass}>{look.can === false ? t('要不起') : t('不出')}</Button>}
-                {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
+                {look.can !== false && scene.settings.hint && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
-            ) : !over && waits.value ? <Waiting />
+            ) : taking ? taking.words
+            : !over && waits.value ? <Waiting />
             : !over && look.finished.includes(look.me) ? <p class="note">{t('你已出完，请等这一副结束')}</p> : null}
           </div>
           <div class="talking">

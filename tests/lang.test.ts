@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseAst } from 'vite';
-import { each, lang, LANGS, t, wanted, type Lang, type Word } from '../src/lang';
+import { each, find, lang, LANGS, t, wanted, type Lang, type Word } from '../src/lang';
 
 const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
@@ -78,4 +78,18 @@ test('words follow the language', () => {
   expect(list[0]).toBe('1st');
   lang.value = 'zh';
   expect([wanted(['fr', 'en-GB', 'zh']), wanted(['zh-Hant-TW']), wanted(['ja']), wanted([])]).toEqual(['en', 'zh', 'en', 'en']);
+});
+
+test('a language is found by its own name, by the one in the language that is on, in English and by its code', () => {
+  const some = ['zh', 'en', 'fr', 'vi', 'ja'];
+  for (const said of ['français', 'FRANC', '法语', 'french', 'fr']) expect(find(said, 'zh', some)).toContain('fr');
+  expect(find('越南', 'zh', some)).toEqual(['vi']);
+  expect(find(' ', 'en', some)).toEqual(some);
+  expect(find('klingon', 'en', some)).toEqual([]);
+});
+
+test('a translator of the browser leaves the page alone', () => {
+  const page = readFileSync(new URL('../index.html', src), 'utf8');
+  expect(page).toMatch(/<html [^>]*translate="no"/);
+  expect(page).toContain('<meta name="google" content="notranslate" />');
 });

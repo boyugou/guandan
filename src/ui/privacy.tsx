@@ -54,7 +54,7 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       if (box.open) box.scrollIntoView({ block: 'start' });
       else if (step.peek() === 'confirm') step.value = 'ready';
     }}>
-      <summary>{t('隐私政策')}</summary>
+      <summary><span>{t('隐私政策')}{controls && <small class="note-of">{t('也可以在这里清除本机数据')}</small>}</span></summary>
       {controls && <div class="erase-game" ref={panel}>
         {step.value === 'confirm' ? <>
           <p role="alert">{t('请先关闭其他掼蛋页面。昵称、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>

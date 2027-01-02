@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import { RULES, type Seat } from '../src/engine/engine';
 import { SETTINGS } from '../src/table/settings';
-import { Table, type Saved } from '../src/table/table';
+import { Table, type Gone, type Saved } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const at = (n: number) => ({ ...SETTINGS, rules: { ...RULES, people: n as 4 | 6 } });
@@ -58,7 +58,9 @@ test.each([4, 6])('among %i, who was removed stays out until the host lets them 
 test('who was removed stays out of the seats, the queue, the next match and the table that was kept', () => {
   let { table } = full(4, SETTINGS);
   let saved: Saved | null = null;
+  let kept: Gone[] = [];
   table.onsave = (s) => (saved = JSON.parse(JSON.stringify(s)));
+  table.onout = () => (kept = JSON.parse(JSON.stringify(table.removed())));
   table.end();
   const late = new Guest(table, 'late');
   expect(late.no).toEqual(['full']);
@@ -77,11 +79,13 @@ test('who was removed stays out of the seats, the queue, the next match and the 
   out();
   table.close();
   table = Table.restore(saved!, engine, quick, FAST)!;
+  // whichever match goes on in this room, it is told whom the room keeps out
+  table.shutOut(kept);
   new Guest(table, 'p0', true);
   out();
-  expect(table.removed()).toHaveLength(1);
+  expect(table.removed()).toEqual(kept);
   table.closeDoor();
-  expect(saved!.out).toHaveLength(1);
+  expect(kept).toHaveLength(1);
   expect(table.removed()).toEqual([]);
   table.close();
 });

@@ -18,7 +18,8 @@ export interface Throw {
 
 export const isStrong = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
-export function throwOf(m: Move): Throw {
+/** `own`: from one's own hand, where each card has a place of its own; the others throw theirs as one. */
+export function throwOf(m: Move, own = true): Throw {
   const n = m.cards.length;
   const how = (seconds: number, arc: number, wait: (i: number) => number): Throw => {
     const waits = Array.from({ length: n }, (_, i) => wait(i));
@@ -30,5 +31,5 @@ export function throwOf(m: Move): Throw {
   if (m.kind === Kind.StraightFlush) return how(0.46, 9, (i) => (i === n - 1 ? 0.4 : i * 0.072));
   // all at once, from high up
   if (m.kind === Kind.Bomb) return how(0.5, 13, () => 0);
-  return how(0.34, 4.5, (i) => i * 0.03);
+  return how(0.34, 4.5, (i) => (own ? i * 0.03 : 0));
 }

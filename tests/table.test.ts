@@ -3,7 +3,7 @@ import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
 import { parseAsk, parseTell } from '../src/table/parse';
 import { GUEST, type Recall, type Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
-import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
+import { chosen, played, recalled, SETS, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
 import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
@@ -79,6 +79,24 @@ test('no scene ever holds what its seat may not know', async () => {
   await until(() => looked > 400, 30_000);
   expect(apart).toBeGreaterThan(100);
 }, 40_000);
+
+test('lots are drawn for the teams: each partner comes as often as the others, and not during a round', () => {
+  open();
+  const all = ['甲', '乙', '丙', '丁'].map((name, i) => new Guest(table, name, !i));
+  const partner = { 乙: 0, 丙: 0, 丁: 0 } as Record<string, number>;
+  for (let i = 0; i < 1200; i++) {
+    table.mix();
+    const { seats, me } = all[0].scene;
+    expect(new Set(all.map((g) => g.scene.me)).size).toBe(4);
+    partner[seats[(me! + 2) % 4].name]++;
+  }
+  // 400 each, and 16 is one standard deviation
+  for (const n of Object.values(partner)) expect(Math.abs(n - 400)).toBeLessThan(90);
+  table.begin();
+  const was = all.map((g) => g.scene.me);
+  for (let i = 0; i < 5; i++) table.mix();
+  expect(all.map((g) => g.scene.me)).toEqual(was);
+});
 
 test('seats can be changed before the match and between two rounds only', async () => {
   open();
@@ -613,18 +631,18 @@ test('what may be looked up is changed from one round to the next, and everybody
   const now = (g: Guest) => [g.scene.settings.recall, g.scene.settings.counter, g.scene.settings.next, !!g.scene.look!.out];
   table.set({ ...table.settings, recall: 'none', counter: false });
   // this round goes on as it began
-  const next = { recall: 'none', counter: false };
+  const next = { recall: 'none', counter: false, hint: true };
   for (const g of [a, b]) expect(now(g)).toEqual(['all', true, next, true]);
   // the clock changed in between takes nothing back, and a change taken back is none
   table.set({ ...table.settings, clock: 60 });
   expect(b.scene.settings).toMatchObject({ clock: 60, next });
-  table.set({ ...table.settings, next: { recall: 'all', counter: true } });
+  table.set({ ...table.settings, next: { recall: 'all', counter: true, hint: true } });
   expect(b.scene.settings).not.toHaveProperty('next');
-  table.set({ ...table.settings, next: { recall: 'last', counter: false }, clock: 0 });
+  table.set({ ...table.settings, next: { recall: 'last', counter: false, hint: true }, clock: 0 });
   // it is kept with the match, and so are the rules, which stay
   table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
   expect(table.settings.rules.rounds).toBe(0);
-  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false });
+  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false, hint: true });
   // the next match, like the next round, is played by it
   table.begin();
   for (const g of [a, b]) expect(now(g)).toEqual(['last', false, undefined, false]);
@@ -633,6 +651,34 @@ test('what may be looked up is changed from one round to the next, and everybody
   table.set({ ...table.settings, counter: true });
   expect(b.scene.settings).toMatchObject({ recall: 'last', counter: true });
   expect(b.scene.settings).not.toHaveProperty('next');
+});
+
+test('where hints are not allowed the table gives none, and answers all the same', async () => {
+  for (const hint of [true, false]) {
+    open({ ...SETTINGS, hint });
+    const a = new Guest(table, '甲', true);
+    table.begin();
+    for (let i = 0; i < 400 && a.scene.look!.current !== a.scene.me; i++) await new Promise((r) => setTimeout(r, 5));
+    a.say({ do: 'hint' });
+    for (let i = 0; i < 200 && !a.heard.some((t) => t.at === 'hint'); i++) await new Promise((r) => setTimeout(r, 5));
+    const told = a.heard.filter((t) => t.at === 'hint') as { moves: unknown[] }[];
+    expect(told).toHaveLength(1);
+    expect(told[0].moves.length > 0).toBe(hint);
+  }
+  // kept by an older version, which knew no such choice
+  expect([settle({}).hint, settle({ hint: false }).hint]).toEqual([true, false]);
+});
+
+test('tournament rules kept before hints could be forbidden are the tournament rules of today', () => {
+  const { hint: _, ...old } = { ...SETS.contest, chat: false };
+  expect(chosen(old)).toEqual({ ...SETS.contest, chat: false });
+  expect(chosen({ ...old, rules: { ...old.rules, people: 6 } })).toMatchObject({ hint: false, rules: { people: 6 } });
+  // other rules keep their hints, and so do those of today in which the host allows them
+  expect(chosen({ ...old, clock: 60 }).hint).toBe(true);
+  expect(chosen({ ...old, hint: true }).hint).toBe(true);
+  expect(chosen(null).hint).toBe(true);
+  // a match that was put away goes on as it was played
+  expect(settle(old).hint).toBe(true);
 });
 
 test('the next round is played by what was chosen during the last one', async () => {
