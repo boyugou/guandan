@@ -47,6 +47,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
 - Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
+- When the page loads anew or the app is quit, the room is closed. 继续牌局 opens it again with the match, unless the host had closed it. Guests try the same address all the time and take their seats again by themselves.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
 `scripts/relay.mjs` does the same in Node. `npm run relay` prints the address for the page that deals, which ends in `?host`. In tests, `start({ port: 0, root })` and `hostScript(port)` do; `tests/relay.test.ts` shows how. With Vite, pass `/ws` on: `server.proxy = { '/ws': { target: 'ws://127.0.0.1:8899', ws: true } }`.
@@ -100,6 +101,8 @@ With the game itself, the 3D table on the host and one guest in Chrome with the 
 `node tests/browser/room.mjs <build>` tries the room over `scripts/relay.mjs`, not over the app's own server: one to four people, changing seats, lines that break, strangers who send nonsense, whole rounds, and every frame that a guest receives compared with the real hands.
 
 **A room on the web from the iPhone app in the simulator**: opened over the public brokers, two guests in Chromium on the same Mac were in after 1.7 s and had a direct connection within 0.3 s more. One of them spoke: the other one heard it through the app, and the app showed who it was.
+
+**A room of six in the app, over its own server** (version 1.2.0, the Mac app and the iPhone app in the simulator): five browsers joined, lost their lines, left and came back; the app was quit in the middle of a round and opened again, and all five were back by themselves. `tests/apple/app.mjs` builds a copy of the app with an id of its own, so that the saved matches of whoever owns the Mac are left alone, and a small driver in it that only this computer can reach; `tests/apple/six.mjs` and `tests/apple/alone.mjs` play with it. All of it went over 127.0.0.1: the macOS firewall let nobody in at the Wi-Fi address of the unsigned copy.
 
 Still to check on devices:
 
