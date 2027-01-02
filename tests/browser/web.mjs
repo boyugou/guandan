@@ -55,7 +55,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, skip = false, init } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
@@ -89,7 +89,7 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
       if (x?.do === 'play') note('asks', x.turn);
       return stringify(x, ...a);
     };
-  }, { name: called, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+  }, { name: called, face, flat, tempo, sound, voice, skip, counter: true, ...(look && { look }), ...(lang && { lang }) });
     if (init) await context.addInitScript(init);
   if (recall) await context.addInitScript((may) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: may })), typeof recall === 'string' ? { recall } : recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
@@ -1410,8 +1410,22 @@ const T = {
   },
   /** A misclick: the opponent is asked, and the cards come back. */
   async undo() {
+    /** What is said lies within the screen, and on no name, no card in the hand and no other button. */
+    const clear = async (p) => {
+      const on = await p.page.evaluate(() => {
+        const q = document.querySelector('.undo').getBoundingClientRect();
+        const bad = q.left < 0 || q.right > innerWidth || q.top < 0 || q.bottom > innerHeight ? ['the edge'] : [];
+        for (const x of document.querySelectorAll('.hand .card, .acts button, .who, .player .name, .player b, .tags span')) {
+          if (x.closest('.undo') || x.closest('.unseen')) continue;
+          const r = x.getBoundingClientRect();
+          if (r.width && r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) bad.push(x.className || x.textContent);
+        }
+        return bad;
+      });
+      say(!on.length, `${p.name}: what is said of taking back lies on nothing ${on}`);
+    };
     for (const flat of [true, false]) {
-      const r = await room({ flat, view: { width: 568, height: 320 } });
+      const r = await room({ flat, skip: true, view: { width: 568, height: 320 } });
       await r.join('小丁丁');
       await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
       const b = r.people[1];
@@ -1424,10 +1438,16 @@ const T = {
       const before = (await scene(b)).look.hand.length;
       for (let i = 0; i < 40 && (await scene(b)).look.hand.length === before; i++) await act(b.page, { next: false }), await pause(60);
       await sees(b, '收回这手牌', 5000);
+      await pause(1200);
+      await clear(b);
       await shot(b, `undo-offer-${flat ? 'plain' : 'real'}`);
       await press(b, '收回这手牌');
       await sees(r.host, '小丁丁想收回刚才出的牌');
+      // longer than it takes to pass by oneself when nothing can be played
+      await pause(1500);
+      await clear(r.host);
       await shot(r.host, `undo-asked-${flat ? 'plain' : 'real'}`);
+      say(!!(await scene(r.host)).plea, `${flat ? 'plain' : 'real'}: the question stays until it is answered`);
       await press(r.host, '同意', '.undo button');
       await until(async () => (await scene(b)).look.hand.length === before, 'the cards are back');
       await sees(r.host, '小丁丁收回了刚才出的牌');

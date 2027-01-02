@@ -27,7 +27,6 @@ import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
 import { Spoken } from './spoken';
-import { Undo } from './undo';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
@@ -245,6 +244,8 @@ export function App() {
   const on = live.value;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
+  const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
   useEffect(() => {
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
@@ -279,7 +280,7 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('正在恢复画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={scene} /> : on === false ? <Table key={sits} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
@@ -291,7 +292,6 @@ export function App() {
       {pasting.value && !s && <Paste />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
-      {s && scene?.look && !s.practice && !scene.watch && <Undo scene={scene} />}
       {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}

@@ -18,6 +18,7 @@ import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
+import { useUndo } from './undo';
 import { prefer, prefs, session, sheet } from './state';
 import { putAway, Way } from './way';
 import { plan } from './lay';
@@ -276,12 +277,13 @@ export function useTurn(scene: Scene) {
     link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
+  const taking = useUndo(scene);
   // nothing to play: no need to say so oneself, if one wants it that way
   useEffect(() => {
-    if (!acting || look.can !== false || giving || !prefs.value.skip) return;
+    if (!acting || look.can !== false || giving || !prefs.value.skip || taking?.asks) return;
     const timer = setTimeout(pass, 700);
     return () => clearTimeout(timer);
-  }, [scene, acting]);
+  }, [scene, acting, taking?.asks]);
 
   const sort = () => {
     nextWay();
@@ -316,13 +318,13 @@ export function useTurn(scene: Scene) {
     };
   }, []);
 
-  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort };
+  const controls = { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, taking, send, playChosen, pass, hint, sort };
   useSpatialTable(scene, controls);
   return controls;
 }
 
 export function Table({ scene }: { scene: Scene }) {
-  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort } = useTurn(scene);
+  const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, taking, send, playChosen, pass, hint, sort } = useTurn(scene);
   const { door, practice } = session.value!;
   const open = useSignal<'past' | 'talk' | 'lately' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
@@ -389,7 +391,7 @@ export function Table({ scene }: { scene: Scene }) {
             {canGroup.value && <Button kind="quiet" onClick={group}><Icon name="group" />{grouped.value ? t('拆开') : t('成组')}</Button>}
           </div>
           <div class="playing" aria-live="polite">
-            {asking.value ? (
+            {taking?.asks ? taking.words : asking.value ? (
               <div class="readings">{warned.value && <b>{t('这样出会拆开炸弹')}</b>}{asking.value.map((m) => <Button kind="main" onClick={() => send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (asking.value = null)}>{t('取消')}</Button></div>
             ) : note.value ? <p class="note">{note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
@@ -400,7 +402,8 @@ export function Table({ scene }: { scene: Scene }) {
                 {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
-            ) : !over && waits.value ? <Waiting />
+            ) : taking ? taking.words
+            : !over && waits.value ? <Waiting />
             : !over && look.finished.includes(look.me) ? <p class="note">{t('你已出完，请等这一副结束')}</p> : null}
           </div>
           <div class="talking">

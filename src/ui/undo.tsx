@@ -1,4 +1,5 @@
 // A misclick is taken back if all opponents agree: see `undoes` in src/table/table.ts.
+import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
@@ -7,8 +8,9 @@ import { played } from '../table/settings';
 import { session } from './state';
 import './undo.css';
 
-export function Undo({ scene }: { scene: Scene }) {
-  const { link } = session.value!;
+/** What is said of it in the place for words above the hand. `asks`: a question to whoever sits here, and it stands there instead of the buttons. */
+export function useUndo(scene: Scene): { asks: boolean; words: VNode } | null {
+  const { link, practice } = session.value!;
   const { plea, undo, seats, turn } = scene;
   const look = scene.look!;
   const me = look.me;
@@ -35,12 +37,13 @@ export function Undo({ scene }: { scene: Scene }) {
     return () => clearTimeout(timer);
   }, [told]);
   const say = (yes: boolean) => () => (play('tap'), link.ask({ do: 'agree', yes }));
-  if (plea?.waits.includes(me)) return (
-    <div class="undo asks" role="alertdialog" aria-label={t('{name}想收回刚才出的牌', { name: seats[plea.seat].name })}>
-      <span>{t('{name}想收回刚才出的牌', { name: seats[plea.seat].name })}</span><button type="button" onClick={say(true)}>{t('同意')}</button><button type="button" onClick={say(false)}>{t('不同意')}</button>
-    </div>
-  );
-  if (plea?.seat === me) return <p class="undo" role="status">{t('等待对手同意收回')}</p>;
-  if (told) return <p class="undo" role="status">{told}</p>;
-  return undo && late !== turn ? <div class="undo may"><button type="button" onClick={() => (play('tap'), link.ask({ do: 'undo' }))}>{t('收回这手牌')}</button></div> : null;
+  if (practice || scene.watch) return null;
+  if (plea?.waits.includes(me)) return { asks: true, words: (
+    <p class="waits undo asks" role="alertdialog" aria-label={t('{name}想收回刚才出的牌', { name: seats[plea.seat].name })}>
+      {t('{name}想收回刚才出的牌', { name: seats[plea.seat].name })}<button type="button" onClick={say(true)}>{t('同意')}</button><button type="button" onClick={say(false)}>{t('不同意')}</button>
+    </p>
+  ) };
+  if (plea?.seat === me) return { asks: false, words: <p class="waits undo" role="status">{t('等待对手同意收回')}</p> };
+  if (told) return { asks: false, words: <p class="waits undo" role="status">{told}</p> };
+  return undo && late !== turn ? { asks: false, words: <p class="waits undo may"><button type="button" onClick={() => (play('tap'), link.ask({ do: 'undo' }))}>{t('收回这手牌')}</button></p> } : null;
 }
