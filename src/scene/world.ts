@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { arrive, arriving } from '../arrive';
 import { picture } from './faces';
-import { answer, enliven, scared, struck, type Life } from './life';
+import { answer, enliven, scared, struck, weather, type Life } from './life';
 import { pack } from './pack';
 import { sized } from './sized';
 import { leaves, painted, shaded, sunFrom, white } from './light';
@@ -34,7 +34,10 @@ interface Notes {
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 /** By how many cm, for each of the things that an egg would touch there. */
-const BEHIND: Record<string, number> = { basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
+const BEHIND: Record<string, number> = { basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3, milk: 2.5 };
+
+/** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
+const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -380,7 +383,14 @@ export class World {
     struck.value.set(x, now, Math.min(1, 0.35 + strength * 0.35) / (1 + 0.45 * many));
     if (now - scared.value.y > 10 || now < scared.value.y) scared.value.copy(struck.value);
   }
+  /** How far the match has come: the higher of the two levels, 0 for a 2 and 12 for an ace. The rain follows it, so it is the same after the page is loaded anew. */
+  tell(level: number, now: boolean) {
+    this.rain = RAIN[level] ?? RAIN[0];
+    if (now) weather.value = this.rain;
+  }
+  private rain = RAIN[0];
   step(dt: number, base: THREE.PerspectiveCamera) {
+    weather.value += (this.rain - weather.value) * (1 - Math.exp(-dt / 4));
     this.life?.(base);
     const swing = answer(this.shown);
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
