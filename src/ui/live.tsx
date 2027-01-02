@@ -310,7 +310,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && <Sorter buttons={discsAt} hand={at.top - 4} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
+      {sorting.value && at && !over && <Sorter buttons={discsAt} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
       {over && look.result && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

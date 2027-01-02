@@ -381,7 +381,7 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter buttons={panels} hand={at.edge - 6} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
+      {sorting.value && !over && <Sorter buttons={panels} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
       {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}

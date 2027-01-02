@@ -331,8 +331,11 @@ export class Stage {
     const s = { ...SHOTS[this.view] };
     // on a small screen the hand takes more of it, and the table moves up
     if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
+    // on an upright page one looks down more steeply: what lies on the table fills the height
+    const up = this.upright;
+    if (up) Object.assign(s, { at: [0, 33 + 17 * up, 43 - 9 * up], to: [0, 0.5, -4 + 7.5 * up], side: 0.56 - 0.03 * up });
     // when a round is over one leans back and looks at everybody
-    if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36, 49], to: [0, 0.2, -1.6], side: 0.56 });
+    if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36 + 17 * this.narrow, 49 - 12 * this.narrow], to: [0, 0.2, -1.6 + 4 * this.narrow], side: 0.56 });
     // where there is room beside the title, the menu is held there
     if (this.view === 'home') {
       s.shift = this.beside ? 0.17 : 0;
@@ -349,6 +352,18 @@ export class Stage {
   /** Here the hand is held so near that it would leave the picture if one looked from further to the side. */
   private get tall() {
     return this.size.w / this.size.h < 1.4;
+  }
+  /** How much the page is higher than wide, from none to all that matters. Then the plays lie larger and further apart, and the hand in two rows. */
+  private get upright() {
+    return this.view === 'table' && !this.over_ ? this.narrow : 0;
+  }
+  private get narrow() {
+    return THREE.MathUtils.clamp((1 - this.size.w / this.size.h) / 0.2, 0, 1);
+  }
+  /** Where the play of a seat lies. */
+  private spot(at: number): [number, number, number] {
+    const [x, z, a] = SPOTS[at];
+    return [x, z + (at % 2 ? 5.4 : 0) * this.upright, a];
   }
   private look(now: boolean, dt = 0) {
     const from = this.hand.size ? this.camera.matrixWorldInverse.clone() : null;
@@ -587,7 +602,7 @@ export class Stage {
   }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
-    const near = this.big ? 24 : 27.5;
+    const near = (this.big ? 24 : 27.5) * (1 - 0.3 * this.upright);
     const { wide, high, px } = this.frame_(near);
     const edges = (this.margins.left + this.margins.right) / px;
     if (this.shape === 'columns' && this.columns.length) {
@@ -610,7 +625,7 @@ export class Stage {
     const wide = this.gap === 2 ? 1.7 : this.gap ? 1 : 0.25;
     if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
     return layRows(cols, {
-      room, most: whole ? 1.5 : 2.3, least: 20 / px, rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
+      room, most: whole ? 1.5 : 2.3, least: (this.upright && this.shape === 'auto' ? 36 : 20) / px, rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
       gap: () => (whole ? 0.75 : 0.28) * wide,
     });
   }
@@ -714,7 +729,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3);
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3 + 7 * this.upright);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
@@ -745,7 +760,7 @@ export class Stage {
   }
   private get discRadius() {
     // Leave the middle clear for the trick. Even on a short phone Pass takes a 44 px tap.
-    return Math.max(20, Math.min(this.usableWidth / 32, 1.22 * this.frame_(DISC_DEPTH).px));
+    return Math.max(20, Math.min(this.usableWidth / (32 - 5 * this.upright), 1.22 * this.frame_(DISC_DEPTH).px));
   }
   private layDiscs(dt: number) {
     const wait = this.view === 'table' && this.dealing;
@@ -888,7 +903,7 @@ export class Stage {
   /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
   private aside(at: number, half: number, size: number): [x: number, z: number] {
     if (at % 2 === 0 || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z] = SPOTS[at];
+    const [x, z] = this.spot(at);
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
     const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
@@ -925,7 +940,7 @@ export class Stage {
 
   private get playedSize() {
     // On phones all four plays must share the strip between the controls.
-    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1;
+    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1 + 0.22 * this.upright;
   }
   /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
   private fist(cards: Card[], seconds: number, strong: boolean) {
@@ -943,7 +958,7 @@ export class Stage {
     });
   }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
-    const [x, far, a] = SPOTS[at];
+    const [x, far, a] = this.spot(at);
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
     const z = at ? far - (this.over_ ? (at === 2 ? 0.6 : 3.2) : 0) : this.over_ ? -11 : this.mine;
     const compact = this.playedSize < 1 && !this.over_;
@@ -1071,7 +1086,7 @@ export class Stage {
       egg.mood = mood;
       if (look.phase !== Phase.MatchOver) egg.end(null);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
-      const [x, z] = eye === at ? SPOTS[at] : eye ? SEATS[eye] : over ? [0, 0] : [0, 30];
+      const [x, z] = eye === at ? this.spot(at) : eye ? SEATS[eye] : over ? [0, 0] : [0, 30];
       // at the end they look at the one who sits here
       if (over) this.final ? egg.eyesOn.set(0, 12, 50) : egg.eyesOn.set(0, 4, 24);
       else egg.eyesOn.set(x, 3, z);
@@ -1218,7 +1233,7 @@ export class Stage {
     this.thump(king ? 0.5 + n * 0.06 : 0.12, [0, 0.6, 0, -0.6][at]);
     if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
-  private where = (at: number): [number, number] => [SPOTS[at][0], at ? SPOTS[at][1] : this.mine];
+  private where = (at: number): [number, number] => [SPOTS[at][0], at ? this.spot(at)[1] : this.mine];
   private final = false;
   /** The biggest bomb of the match, where there is room for it between the title and the disc. */
   private prize: Card[] = [];
@@ -1550,11 +1565,11 @@ export class Stage {
       const p = e.root.position;
       return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)) };
     });
-    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
+    const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? this.spot(i)[1] : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
     // left of what the partner plays, and beyond what the one at the left plays
-    const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
+    const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, this.spot(3)[1] - 5.6 - 1.6 * this.upright))[1]];
     const at = { eggs, spots, free, top, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
