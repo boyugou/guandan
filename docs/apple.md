@@ -222,6 +222,10 @@ platforms 36 screenshots were checked against the local files. Release remains m
 On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
 and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
 
+- The LAN connection timeout in `App/Line.swift` uses `systemUptime` to measure the
+  interval since the last activity on that connection. It never sends the clock
+  reading. Keep the [elapsed time reason](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)
+  (`35F9.1`) in the privacy manifest in each packaged app.
 - [Apple's privacy guidance](https://developer.apple.com/app-store/app-privacy-details/) distinguishes
   real-time processing from data retained beyond a request. Check connection logs as well as payloads.
 - [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
