@@ -85,6 +85,8 @@ export interface Pace {
 }
 /** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
 export const NUDGE = { after: 15_000, pause: 20_000, most: 2 };
+/** As much of a table as tells how its round ended. */
+export interface Ended { game: Pick<Game, 'look'> | null; sitters: Table['sitters'] }
 export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000 };
 
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
