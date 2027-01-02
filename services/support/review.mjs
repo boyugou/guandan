@@ -18,7 +18,9 @@ function review() {
   const kv = (op, ...args) => {
     try {
       return execFileSync('wrangler', ['kv', 'key', op, ...args, ...auth], {
-        cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+        cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+        // Wrangler can copy KV results, including reports and receipts, into its own debug files.
+        env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_WRITE_LOGS: 'false', WRANGLER_LOG_SANITIZE: 'true' },
       });
     } catch { throw new Error('KV unavailable. Check the account, binding and connection.'); }
   };

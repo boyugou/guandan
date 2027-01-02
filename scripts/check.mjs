@@ -51,6 +51,7 @@ if (await built) {
     page('panels'),
     page('plays'),
     page('lie'),
+    job('solid', 'node', ['tests/browser/solid.mjs', url, quick ? 'only=round' : 'only=round,final,places']),
     page('suits'),
     page('plain'),
     page('sort'),
