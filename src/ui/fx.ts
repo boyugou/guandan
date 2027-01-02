@@ -133,8 +133,10 @@ export function react(before: Scene | null, now: Scene) {
     if (b.result.over && live.peek()) play('crack', { delay: 1.2 });
     if (voice) {
       const [first, last] = [b.result.order[0], b.result.order.at(-1)!];
-      setTimeout(() => tell(first === b.me ? (b.me + 2) % n : first, 'won'), 900);
-      if (voice === 2 && last !== b.me) setTimeout(() => tell(last, 'lost'), 1000);
+      const here = session.peek();
+      const then = (seat: number, line: Line, ms: number) => setTimeout(() => session.peek() === here && tell(seat, line), ms);
+      then(first === b.me ? (b.me + 2) % n : first, 'won', 900);
+      if (voice === 2 && last !== b.me) then(last, 'lost', 1000);
     }
   }
 }
