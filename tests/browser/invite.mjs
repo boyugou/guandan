@@ -50,7 +50,7 @@ const wrong = () => {
   return [...new Set(bad)];
 };
 
-for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [1180, 820], [1440, 900]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) for (const flat of [false, true]) for (const people of [4, 6].filter((n) => !process.env.PEOPLE || n === +process.env.PEOPLE)) {
+for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [1180, 820], [1440, 900], [678, 466], [951, 669], [669, 951]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) for (const flat of [false, true]) for (const people of [4, 6].filter((n) => !process.env.PEOPLE || n === +process.env.PEOPLE)) {
   const relay = await start({ port: 0, root, links: [...WIFI, ...TAIL] });
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: process.env.LOCALE ?? 'zh-CN' });
   await context.addInitScript(hostScript(relay.port));

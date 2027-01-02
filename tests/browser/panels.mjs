@@ -5,7 +5,7 @@ import { act, browser, done, locale, open, say } from './player.mjs';
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const faults = [];
-const SIZES = [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844]];
+const SIZES = [[568, 320], [667, 375], [844, 390], [956, 440], [1180, 820], [1440, 900], [390, 844], [669, 390], [669, 470], [678, 380], [678, 466], [951, 580], [951, 669], [669, 951]];
 // three at a time
 const next = async () => { for (let size; (size = SIZES.shift()); ) await look(...size); };
 async function look(width, height) {

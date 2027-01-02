@@ -55,6 +55,7 @@ if (await built) {
     page('sort'),
     page('play'),
     page('six'),
+    page('fold'),
     page('wardrobe'),
     page('options'),
     page('practice'),
@@ -66,7 +67,7 @@ if (await built) {
     room('alone', 'two'),
     job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}),
     ...(quick ? [] : [
-      ...['again', 'end', 'way', 'lost', 'panels', 'plays', 'lie', 'suits', 'plain', 'sort', 'play', 'six', 'wardrobe', 'options', 'practice'].map((name) => page(name, 'webkit')),
+      ...['again', 'end', 'way', 'lost', 'panels', 'plays', 'lie', 'suits', 'plain', 'sort', 'play', 'six', 'fold', 'wardrobe', 'options', 'practice'].map((name) => page(name, 'webkit')),
       page('touch'),
       page('match', 'webkit'),
       job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }),
