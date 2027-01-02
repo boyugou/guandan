@@ -7,6 +7,7 @@
 //! `deep:moves,within,deals,times,prior[@ms]`, with the network as a guide `netdeep:`, to try other numbers.
 //! `net` is the network of four people with six squeezed into its four seats, which NET=<file> gives.
 //! THREADS says how many deals are played at a time.
+//! `matches <how many> [seed]`: whole matches by all rules, a robot of any level in each seat, to see that none goes wrong.
 //! One deal is one round at a random level, mostly with tribute. The error is taken over deals, whose two rounds
 //! belong together.
 
@@ -100,6 +101,45 @@ fn round(seed: u64, who: [Player; 2], net: Option<&FastNet>, times: &mut [Vec<f6
     (r.win_team == 0, r.gain as f64 * if r.win_team == 0 { 1.0 } else { -1.0 }, points)
 }
 
+/// Whole matches of six robots, each of any level, by all kinds of rules. Whatever goes wrong ends the program.
+fn matches(many: u64, seed: u64, threads: usize) {
+    let net = std::env::var("NET").ok().map(|f| guandan_engine::net::load(std::fs::read(f).unwrap()).unwrap());
+    let (at, sums) = (AtomicUsize::new(0), Mutex::new([0u64; 4]));
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let n = at.fetch_add(1, Ordering::Relaxed) as u64;
+                if n >= many {
+                    return;
+                }
+                let mut dice = Rng::new((seed + n).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+                let rules = Rules { people: 6, rounds: [0, 4, 8][dice.below(3) as usize], bunched: dice.below(2) > 0, tribute: dice.below(4) > 0, ..Rules::default() };
+                let who: [&Skill; 6] = std::array::from_fn(|_| &SKILLS[dice.below(3) as usize]);
+                let mut g = GameOfSix::new(seed + n, rules);
+                let (mut moves, mut rounds, mut passes) = (0u64, 0, 0);
+                while g.phase != Phase::MatchOver {
+                    if g.phase == Phase::RoundOver {
+                        rounds += 1;
+                        assert!(rounds < 2000, "a match without an end: {n}");
+                        g.next_round();
+                        continue;
+                    }
+                    let all = g.legal_moves();
+                    let m = &all[choose(net.as_ref(), &g, who[g.current as usize], 1.0, dice.next_u64())];
+                    passes = if m.is_pass() { passes + 1 } else { 0 };
+                    assert!(passes < 6, "nobody plays: {n}");
+                    g.apply(m).unwrap();
+                    moves += 1;
+                }
+                let mut s = sums.lock().unwrap();
+                *s = [s[0] + 1, s[1] + rounds + 1, s[2] + moves, s[3].max(rounds + 1)];
+            });
+        }
+    });
+    let [n, rounds, moves, longest] = sums.into_inner().unwrap();
+    println!("{n} matches, {rounds} rounds, {moves} moves, the longest match {longest} rounds: nothing went wrong");
+}
+
 /// Changes a few numbers at a time and keeps what wins on new deals: `tune <file> <minutes>`. The file is read if it is
 /// there, and written whenever something is better.
 fn tune(file: &str, minutes: f64, threads: usize) {
@@ -160,8 +200,11 @@ fn tune(file: &str, minutes: f64, threads: usize) {
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    let threads = std::env::var("THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    if a[0] == "matches" {
+        return matches(a[1].parse().unwrap(), a.get(2).map_or(1, |s| s.parse().unwrap()), threads);
+    }
     if a[0] == "tune" {
-        let threads = std::env::var("THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
         return tune(&a[1], a[2].parse().unwrap(), threads);
     }
     let (x, y) = (player(&a[0]), player(&a[1]));

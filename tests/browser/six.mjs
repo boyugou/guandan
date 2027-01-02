@@ -48,7 +48,8 @@ must('everybody sits', table.sitters().every((s) => s.kind === 'person'));
 if (shots) await page.screenshot({ path: `${shots}/six-room.png` });
 table.begin();
 await page.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
-must('six at the table', flat ? (await page.locator('.plain .player').count()) === 6 : !(await page.locator('.plain').count()) && (await page.locator('.who').count()) === 6);
+const there = await page.evaluate(() => ({ plain: document.querySelectorAll('.plain').length, who: document.querySelectorAll('.who').length, says: document.body.innerText.slice(0, 200) }));
+must(`six at the table: ${JSON.stringify(there)}`, flat ? (await page.locator('.plain .player').count()) === 6 : !(await page.locator('.plain').count()) && (await page.locator('.who').count()) === 6);
 
 /** What of `names` lies under `over`, by more than a hair; `over` may be an element or what one has played oneself at the real table. */
 const under = (over, names) => page.evaluate(([over, names]) => {
