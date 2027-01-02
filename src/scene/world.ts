@@ -273,7 +273,7 @@ export class World {
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
       if (seed) this.strew(seed);
       this.group.add(model.scene);
-      if (this.cleared) this.clear(true);
+      this.clear(this.people);
     } else this.group.add(planks());
     const sky = this.around;
     if (env) {
@@ -369,6 +369,7 @@ export class World {
   }
   /** So many sit at the table, 0 for nobody: what stands where they and the cards are goes back a little. With six three sit along the far side. */
   clear(people: number) {
+    this.people = people;
     if (this.group.children.every((o) => o.userData.cleared === people)) return;
     for (const o of this.group.children) o.userData.cleared = people;
     for (const name of Object.keys(BEHIND)) {
@@ -380,6 +381,7 @@ export class World {
     }
     this.keep(this.taken);
   }
+  private people = 0;
   jolt(strength: number) {
     for (const s of this.seeds) {
       const up = (11 + Math.random() * 17) * strength;
