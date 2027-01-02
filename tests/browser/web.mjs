@@ -255,14 +255,17 @@ function player(r, n) {
     const size = x.gd_answers(l.level, l.last?.kind ?? 0, l.last?.key ?? 0, l.last?.cards.length ?? 0, n);
     return JSON.parse(Buffer.from(x.memory.buffer, x.gd_answer(), size).toString());
   };
+  let near = false, fell = false;
   const wants = (l) => {
     if (l.phase === 0) return [l.give[Math.floor(Math.random() * l.give.length)]];
     const all = answers(l).sort((a, b) => a.cards.length - b.cards.length || a.key - b.key);
     const [plain, bombs] = [all.filter((m) => m.kind < 8), all.filter((m) => m.kind >= 8)];
     if (!l.last) return (Math.random() < 0.25 ? all[Math.floor(Math.random() * all.length)] : plain.reverse()[0] ?? bombs[0]).cards;
     if (l.lastPlayer % 2 === l.me % 2 && Math.random() < 0.7) return null;
-    // one side plays worse, so that the other comes to the ace
-    if (l.me % 2 && Math.random() < Number(process.env.BIAS ?? 0)) return null;
+    // one side plays worse, so that the other comes to the ace; there it is worse itself, until it has failed three times
+    if (l.fails[0] === 2) near = true;
+    if (near && l.levels[0] < 12) fell = true;
+    if (l.me % 2 === (l.levels[0] === 12 && !fell ? 0 : 1) && Math.random() < Number(process.env.BIAS ?? 0)) return null;
     return (plain[0] ?? (Math.random() < 0.3 || l.hand.length < 9 ? bombs[0] : null))?.cards ?? null;
   };
   const look = async (p) => {
