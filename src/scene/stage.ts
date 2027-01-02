@@ -773,7 +773,8 @@ export class Stage {
     if (this.view === 'room' || this.over_) {
       // here the big one is for going on
       const size = Math.max(2.3, 40 / px);
-      const x = this.over_ ? s * (edgeR - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
+      // its rim is half a radius from the edge as it is; what is left beside it is for the biggest bomb
+      const x = this.over_ ? s * (edgeR + EDGE / px - size * 1.5) : this.size.w / this.size.h > 1.6 ? 0.62 * wide : 0.7 * wide;
       // On a tall page, allow one radius perpendicular to the lower plane of the view.
       const lift = size * Math.max(1.25, Math.hypot(1, high / far));
       const y = -high + (this.margins.bottom + EDGE) / px + lift;
