@@ -333,7 +333,7 @@ const jobs = {
       await t.close();
     }
   },
-  /** The end of a match, with the winners in gold. */
+  /** The end of a match, with the winners in front. */
   async final() {
     for (const [people, size] of [[4, [844, 390]], [6, [844, 390]], [6, [1440, 900]]]) {
       const t = await guest({ people, size, rules: { rounds: 4 } });

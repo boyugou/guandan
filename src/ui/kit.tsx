@@ -100,10 +100,10 @@ export const IconButton = ({ name, label, on, ...rest }: { name: keyof typeof IC
 );
 
 /** An egg as a picture, or as several that lie one over the other. */
-export const Portrait = ({ who, mood }: { who: Dressed; mood?: 'gold' | 'cracked' }) => <>{portrait(who, mood).map((src) => <img key={src} src={src} alt="" draggable={false} />)}</>;
-export const Avatar = ({ who, mood }: { who: Sitter; mood?: 'gold' | 'cracked' }) => (
+export const Portrait = ({ who, cracked }: { who: Dressed; cracked?: boolean }) => <>{portrait(who, cracked).map((src) => <img key={src} src={src} alt="" draggable={false} />)}</>;
+export const Avatar = ({ who, cracked }: { who: Sitter; cracked?: boolean }) => (
   <span class={`egg ${who.kind} ${who.kind === 'person' && !who.here ? 'away' : ''}`} aria-hidden="true">
-    <Portrait who={who} mood={mood} />
+    <Portrait who={who} cracked={cracked} />
   </span>
 );
 export const tagOf = (s: Sitter) => (s.kind !== 'person' ? null : !s.here ? t('掉线了') : s.auto ? t('托管') : out.value.has(s.id) ? t('暂时离开') : null);

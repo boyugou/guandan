@@ -309,13 +309,12 @@ export class Stage {
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
-    for (const e of this.eggs) e.end('gold');
     await this.renderer.compileAsync(this.scene, this.camera);
     this.burst.ring.visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     this.burst.ring.visible = false;
-    for (const e of this.eggs) e.end(null);
+    for (const e of this.eggs) e.end(false);
   }
   /** How wide the picture with the faces may be. */
   private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, PHONE ? 2880 : 3840);
@@ -1019,7 +1018,7 @@ export class Stage {
     if (this.view === 'self') {
       const own = this.eggs[0];
       own.sit(0, 14, SIZE, 0.16);
-      own.end(null);
+      own.end(false);
       own.mood = 'calm';
       own.eyesOn.set(4, 6, 60);
       own.root.visible = true;
@@ -1348,7 +1347,7 @@ export class Stage {
       if (s.empty) return;
       const e = this.eggs[(i - me + n) % n];
       e.wear(s.look);
-      e.end(null);
+      e.end(false);
       e.mood = s.here ? 'calm' : 'away';
       e.eyesOn.set(0, 3, -4);
     });
@@ -1396,7 +1395,7 @@ export class Stage {
       else if (look.current === s) mood = 'think';
       else if (look.finished.includes(s as 0)) mood = 'glad';
       egg.mood = mood;
-      if (look.phase !== Phase.MatchOver) egg.end(null);
+      if (look.phase !== Phase.MatchOver) egg.end(false);
       const eye = look.current === s || over ? (look.lastPlayer === null ? 0 : rel(look.lastPlayer)) : rel(look.current);
       const [x, z] = eye === at ? this.spot(at) : eye ? seats[eye] : over ? [0, 0] : [0, 30];
       // at the end they look at the one who sits here
@@ -1727,13 +1726,12 @@ export class Stage {
     if (!last) return;
     for (const at of this.side(side)) this.eggs[at].hop(1.1);
   }
-  /** The match is over: the winners come forward and turn to gold, the others stay behind and crack. */
+  /** The match is over: the winners come forward, the others stay behind and crack. */
   private crown(won: boolean) {
     for (const [at, spot] of this.spots) this.discard(spot.cards), this.spots.delete(at);
     const [front, back] = won ? [this.side(0), this.side(1)] : [this.side(1), this.side(0)];
     const end = () => {
-      for (const at of front) this.eggs[at].end('gold');
-      for (const at of back) this.eggs[at].end('cracked');
+      for (const at of back) this.eggs[at].end(true);
     };
     const places = [...this.sits.front, ...this.sits.back], all = [...front, ...back];
     const aside = bows(all.map((at, i) => ({ from: [this.eggs[at].root.position.x, this.eggs[at].root.position.z], to: [places[i][0], places[i][1]] })));

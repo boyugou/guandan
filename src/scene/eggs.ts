@@ -1,7 +1,6 @@
 // The players: eggs. They rock, look at the cards and at one another, hop and sulk.
 
 import * as THREE from 'three';
-import { shaded } from './light';
 import { bow } from './seating';
 import type { Workshop } from './workshop';
 
@@ -21,7 +20,7 @@ export class Egg {
   private cracks: THREE.Object3D | null = null;
   private stand: THREE.Object3D[] = [];
   private shell: THREE.Mesh | null = null;
-  private fate: 'gold' | 'cracked' | null = null;
+  private cracked = false;
   /** What it is to wear. What it wears may be behind, until everything has been fetched. */
   look = '';
   /** With hat and cup. */
@@ -52,7 +51,6 @@ export class Egg {
   private blink = 2;
   private seed = Math.random() * 100;
   private home = 0;
-  private gold: THREE.MeshStandardMaterial | null = null;
   private way: { from: THREE.Vector3; to: THREE.Vector3; aside: readonly [number, number]; t: number } | null = null;
   private felt: { what: Feeling; left: number; of: number } | null = null;
   /** Its eyes fall shut, its head sinks, and up it comes again. */
@@ -98,7 +96,7 @@ export class Egg {
     if (base.length) this.root.add(...base);
     for (const o of base) o.userData = { ...o.userData, low: o.position.y };
     this.stand = base;
-    this.end(this.fate);
+    this.end(this.cracked);
     this.changed();
   }
 
@@ -140,15 +138,10 @@ export class Egg {
   shake(strength = 1) {
     this.jolt = strength;
   }
-  /** The winner turns to gold, the loser cracks. */
-  end(how: 'gold' | 'cracked' | null) {
-    this.fate = how;
-    const s = this.shell;
-    if (!s) return;
-    if (this.cracks) this.cracks.visible = how === 'cracked';
-    s.userData.own ??= s.material;
-    if (how === 'gold') s.material = this.gold ??= shaded(new THREE.MeshStandardMaterial({ color: '#ffda95', metalness: 1, roughness: 0.22, vertexColors: true }));
-    else s.material = s.userData.own;
+  /** At the end of a match the loser cracks. Whoever wins keeps the shell they have chosen. */
+  end(cracked: boolean) {
+    this.cracked = cracked;
+    if (this.cracks) this.cracks.visible = cracked;
   }
 
   /** Loose things stay behind when the egg moves, and then swing out. Nothing but the egg moves them. */
