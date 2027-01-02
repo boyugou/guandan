@@ -695,6 +695,8 @@ test('a host can remove a badge from the room, including the queue, without bann
   new Guest(table, '丁');
   const again = new Guest(table, '改名字', false, guest.key);
   expect(again.no).toEqual(['closed']);
+  // and both times it is said that the same link does not help
+  expect([guest, again].map((g) => g.heard.at(-1))).toEqual(Array(2).fill({ at: 'no', why: 'closed', by: 'host', refused: true }));
   expect(again.heard.some((t) => t.at === 'scene')).toBe(false);
   table.dismiss(2);
   expect(host.scene.seats[2].kind).not.toBe('person');

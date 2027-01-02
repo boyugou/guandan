@@ -440,8 +440,9 @@ const T = {
       await menu(host);
       say(await blocked() === 'true', 'blocking follows the guest after both pages reload');
       await press(host, '不再允许加入', '.safety .go');
-      await sees(guest, '房主把你移出了房间', 15000);
-      await press(guest, '知道了');
+      await sees(guest, '暂时不能再次加入', 15000);
+      await press(guest, '返回首页');
+      say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
       const back = async () => {
         await guest.page.goto('about:blank');
         await guest.page.goto(r.link);
@@ -449,9 +450,10 @@ const T = {
         await press(guest, '进房间');
       };
       await back();
-      await sees(guest, '房主把你移出了房间', 15000);
+      await sees(guest, '暂时不能再次加入', 15000);
       say(!await scene(guest), 'a refused guest cannot retrieve another scene');
-      await press(guest, '知道了');
+      await press(guest, '返回首页');
+      say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
       await press(host, '允许已移出的玩家', '.safety .go');
       await back();
       await until(async () => (await scene(guest))?.look, 'the host allowed re-entry');
@@ -484,8 +486,16 @@ const T = {
     const host = await person('阿庄', AT, brokers, { consent: false, view: { width: 568, height: 320 } });
     try {
       await press(host, '设置');
+      // the policy is a file of its own, asked for when it is opened, and it can be asked for again
+      const asked = [];
+      host.page.on('request', (q) => /PRIVACY/.test(q.url()) && asked.push(q.url()));
+      await host.page.route(/PRIVACY/, (r) => r.abort());
       await host.page.locator('.settings .privacy summary').click();
-      await host.page.waitForSelector('.settings .privacy p');
+      await sees(host, '下载没有完成', 5000);
+      await host.page.unroute(/PRIVACY/);
+      await host.page.locator('.settings .privacy button', { hasText: '重试' }).click();
+      await host.page.waitForSelector('.settings .privacy h3');
+      say(asked.length === 2 && asked.every((u) => !u.includes('PRIVACY.en')), 'the policy comes when it is opened, in one language');
       await until(() => host.page.locator('.settings .privacy p').first().evaluate((p) => {
         const b = p.closest('.body').getBoundingClientRect();
         const r = p.getBoundingClientRect();

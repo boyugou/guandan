@@ -23,11 +23,12 @@ const four = needed([7, 2, 4, 6]);
 const parts = needed();
 const part = (f) => /\/([\w-]+)-[\w-]{8}\.(?:webp|glb)$/.exec(f)?.[1];
 const first = kept.filter((f) => (parts.has(part(f)) ? four.has(part(f)) : /\.(js|css|woff2|html|glb|hdr)$|\/(rules|faces|leaves)-/.test(f)));
-const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
+// The privacy policy and the licences are fetched when they are opened, or kept once the game runs.
+const code = first.filter((f) => !/\/(PRIVACY|notices)/.test(f) && /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
-  ['program, style and font', sum(code), 720],
+  ['program, style and font', sum(code), 700],
   ['until the table can be seen', sum([...first, ...sizes.large]), 15_000],
   ['the same on a phone', sum([...first, ...sizes.phone]), 7_000],
   ['everything for a match without a connection', sum([...kept, ...sizes.large]), 32_000],

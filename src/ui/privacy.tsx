@@ -1,10 +1,10 @@
-// The policy is part of the game. Reading it does not fetch a page, even on a guest's device.
-import zh from '../../PRIVACY.md?raw';
-import en from '../../PRIVACY.en.md?raw';
+// The policy is a file of the game, one for each language, and comes when it is opened. It is kept for times without a
+// connection like everything else, and nothing outside is asked for it. The question before going online does not wait for it.
 import { useSignal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { lang, t } from '../lang';
 import { Button, Sheet } from './kit';
+import { Later } from './later';
 import './privacy.css';
 
 const paragraph = (line: string) => line.replace(/^- /, '').split(/(\*\*.+?\*\*|\[.*?\]\(https:\/\/[^)]+\)|`[^`]+`)/g).map((s) => {
@@ -14,8 +14,19 @@ const paragraph = (line: string) => line.replace(/^- /, '').split(/(\*\*.+?\*\*|
   return link ? <a href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a> : s;
 });
 
+const POLICY = { zh: () => import('../../PRIVACY.md?raw'), en: () => import('../../PRIVACY.en.md?raw') };
+
+function Policy({ text }: { text: string }) {
+  const first = useRef<HTMLDivElement>(null);
+  // there was nothing to scroll to before
+  useLayoutEffect(() => first.current!.closest('details')!.scrollIntoView({ block: 'start' }), []);
+  return <div ref={first}>{text.trim().split('\n').slice(1).filter(Boolean).map((s) => s.startsWith('## ') ? <h3>{s.slice(3)}</h3> : <p>{paragraph(s)}</p>)}</div>;
+}
+
 export function Privacy({ controls = false }: { controls?: boolean }) {
   const step = useSignal<'ready' | 'confirm' | 'busy' | 'failed'>('ready');
+  const own = lang.value === 'en' ? 'en' : 'zh';
+  const open = useSignal(false);
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (step.value !== 'confirm') return;
@@ -35,10 +46,10 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       location.reload();
     } catch { step.value = 'failed'; }
   };
-  const policy = lang.value === 'en' ? en : zh;
   return (
     <details class="privacy" onToggle={(e) => {
       const box = e.currentTarget;
+      open.value = box.open;
       if (box.open) box.scrollIntoView({ block: 'start' });
       else if (step.peek() === 'confirm') step.value = 'ready';
     }}>
@@ -53,7 +64,7 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
           <Button class="prepare" disabled={step.value === 'busy'} onClick={() => (step.value = 'confirm')}>{t('清除本机数据')}</Button>
         </>}
       </div>}
-      {policy.trim().split('\n').slice(1).filter(Boolean).map((s) => s.startsWith('## ') ? <h3>{s.slice(3)}</h3> : <p>{paragraph(s)}</p>)}
+      {open.value && <Later key={own} get={POLICY[own]} show={(m) => <Policy text={m.default} />} />}
     </details>
   );
 }

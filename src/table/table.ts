@@ -236,7 +236,7 @@ export class Table {
   private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean, sit?: () => void): Person | null {
     if (!host && this.excluded(badge(key))) {
       this.waits(port, null);
-      port({ at: 'no', why: 'closed', by: 'host' });
+      port({ at: 'no', why: 'closed', by: 'host', refused: true });
       return null;
     }
     let p = this.people.get(key);
@@ -497,7 +497,7 @@ export class Table {
   dismiss(seat: Seat, closing = false) {
     const p = this.chairs[seat]?.person;
     if (!p || p.host) return;
-    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host' }) });
+    p.port?.({ at: 'no', why: 'closed', ...(!closing && { by: 'host', ...(this.excluded(badge(p.key)) && { refused: true }) }) });
     p.port = null;
     this.leave(p);
     this.room();

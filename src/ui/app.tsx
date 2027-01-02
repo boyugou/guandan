@@ -20,7 +20,7 @@ import { Room } from './room';
 import './record';
 import { Settings } from './settings';
 import { OnlineNotice } from './privacy';
-import { dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -36,6 +36,7 @@ const LOST = each(() => ({
   version: [t('版本不一致'), t('请你和房主都刷新页面，再重新加入。牌局会保留。')],
   elsewhere: [t('已在其他页面打开'), t('请在那个页面继续打牌。')],
   host: [t('房主把你移出了房间'), t('想再次加入，请打开同一个链接。')],
+  refused: [t('房主把你移出了房间'), t('暂时不能再次加入。')],
   next: [t('房主把你移出了房间'), t('你的座位会留给下一位好友。想再次加入，请过几分钟打开同一个链接。')],
   later: [t('房主已离开'), t('牌局已保存，房主回来后可以继续。')],
   closed: [t('房间已关闭'), t('想继续打，请好友重新开房间。')],
@@ -62,7 +63,7 @@ function Line() {
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'refused' ? () => (leave(), decline()) : leave}>{state === 'refused' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
