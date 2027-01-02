@@ -43,7 +43,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   };
   const shoot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/talk-${name}-${width}x${height}.png` });
   const host = await person('阿庄', [hostScript(relay.port), keyboard], at);
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.waitForSelector('.invitation');
   await host.locator('.gist').click();
   await press(host, '只看上一轮');
@@ -108,7 +108,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   must((await guest.locator('.writer').count()) === 0, 'the field has gone');
 
   await host.locator('.talk-button').click();
-  await press(host, '刚才说的');
+  await press(host, '聊天记录');
   must((await host.locator('.lately-list li').last().textContent()).includes(long), 'it can be read again');
   await host.waitForTimeout(300);
   await shoot(host, 'lately');
@@ -163,7 +163,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.talk', { state: 'detached' });
   for (let i = 0; i < 900; i++) {
     const n = await guest.evaluate(() => {
-      document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();
+      document.querySelector('[aria-label="回看出牌"]:not(:disabled)')?.click();
       return new Promise((ok) => setTimeout(() => {
         const title = document.querySelector('.past h2')?.textContent;
         // a trick that has only just begun shows one play

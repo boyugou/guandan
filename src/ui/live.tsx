@@ -40,7 +40,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note, off = false }: { word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label, off = false }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -83,7 +83,7 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => off || (play('tap'), onClick())}><span data-note={note || undefined}>{label}</span></button>
+      onClick={() => off || (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
   );
 }
 
@@ -99,8 +99,8 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
-      {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
-        : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length > 1 ? t('{n} 个人在等你', { n: r.eager.length }) : r.eager.length ? t('{names}在等你', { names: r.eager[0] }) : ''} onClick={ask} /></div>}
+      {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('正在发牌')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等待，直接开始')}</Button>}</div>
+        : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你准备', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length > 1 ? t('{n} 人在等你准备', { n: r.eager.length }) : r.eager.length ? t('{names}在等你准备', { names: r.eager[0] }) : ''} onClick={ask} /></div>}
     </>
   );
 }
@@ -271,7 +271,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
-              <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
+              <IconButton name="talk" label={t('聊天')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />
               {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
             </>
@@ -305,14 +305,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
               <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || (back && i > 2)) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
-                <b>{!i ? t('你') : who.kind === 'empty' ? t('空位') : who.name}</b>
+                <b>{!i ? t('你') : who.kind === 'empty' ? t('空座位') : who.name}</b>
                 {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
               </span>
             )}
             {said ? <span key={said.key} class={`says from${from} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${said.stay && mid ? 0 : y}px, calc(${mid ? (said.face ? 62 : said.stay ? 52 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${from}`} style={{ left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${y}px, calc(${mid ? 46 : 100}px * var(--u) + var(--top)))` }}>{t('不要')}</span> : null}
+              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${from}`} style={{ left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${y}px, calc(${mid ? 46 : 100}px * var(--u) + var(--top)))` }}>{t('不出')}</span> : null}
           </div>
         );
       })}
@@ -324,14 +324,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {acting && at && <Clock scene={scene} mine style={{ top: `${at.top + 4}px` }} />}
       {at && !dealing.value && !scene.watch && (
         <div class={`speaks ${auto && !over ? 'aside' : above ? 'above' : beside ? 'beside' : ''}`} style={speaksAt(at)} aria-live="polite">
-          {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样就拆了炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('算了')}</Button></div>
+          {turn.asking.value ? <div class="readings">{turn.warned.value && <b>{t('这样出会拆开炸弹')}</b>}{turn.asking.value.map((m) => <Button kind="main" onClick={() => turn.send(m)}>{fullName(m, look.level)}</Button>)}<Button kind="quiet" onClick={() => (turn.asking.value = null)}>{t('取消')}</Button></div>
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
-            : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>
+            : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('取消托管')}</Button>
             : !over && waits.value ? <Waiting />
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
-            : acting && look.can === false && !chosen.value.size ? <p>{t('没有牌压得过')}</p>
-            : !over && look.finished.includes(look.me) ? <p>{t('你出完了，看他们打')}</p>
+            : acting && look.can === false && !chosen.value.size ? <p>{t('没有能压过的牌')}</p>
+            : !over && look.finished.includes(look.me) ? <p>{t('你已出完，请等这一副结束')}</p>
             : !over && !look.log.length && look.tribute.length ? <p>{told.map(gift).join(t('，'))}{acting && !chosen.value.size ? t('。') + t('你先出') : ''}</p>
             : acting && !look.last && played(look) < 2 && !chosen.value.size ? <p>{t('你先出')}</p> : null}
         </div>

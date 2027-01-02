@@ -80,11 +80,11 @@ async function look(width, height) {
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  await press('挑对手');
+  await press('人机对战');
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');
-  await press('更多规矩');
+  await press('更多规则');
   await page.evaluate(() => document.querySelector('.sheet .body').scrollTo(0, 1e4));
   await check('more-rules', '.sheet');
   await page.keyboard.press('Escape');
@@ -123,14 +123,14 @@ async function look(width, height) {
   });
   for (const w of under) faults.push(`${size} ${w}`);
   // three moves may all have been passes on a round that has just begun
-  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('看出过的牌'));
-  await press('看出过的牌');
+  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  await press('回看出牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.querySelector('.past .icon-button')?.click());
-  await press('说句话');
+  await press('聊天');
   await check('talk', '.talk');
-  await press('说句话');
+  await press('聊天');
   await press('记牌器');
   await check('counter', '.counter');
   await press('菜单');

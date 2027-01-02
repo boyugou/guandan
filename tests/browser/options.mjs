@@ -1,7 +1,7 @@
 // A short match without tribute, hardly mixed cards, four colours, and a question before a bomb is taken apart:
 // node tests/browser/options.mjs [address]. SHOTS=<folder> for pictures.
 import { isDeepStrictEqual } from 'node:util';
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -37,7 +37,8 @@ for (const flat of [false, true]) {
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('guandan.setup')).settings.rules);
   must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
-  await press('和机器人打');
+  await press('人机对战');
+  await start(page);
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(3000);
   must((await page.textContent('.nth')) === '第 1/4 副', 'one sees which round it is');
@@ -73,8 +74,8 @@ for (const flat of [false, true]) {
   await press('菜单');
   await press('战绩');
   must((await page.textContent('.record .sums')).includes(`/${r.rounds[0]}`), 'and can be read there');
-  await press('从头记');
-  await press('都擦掉');
+  await press('清除战绩');
+  await press('确认清除');
   must((await book()).rounds[0] === 0 && (await page.textContent('.record')).includes('还没有'), 'and is thrown away');
   await page.close();
 }

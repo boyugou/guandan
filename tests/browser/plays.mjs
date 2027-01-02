@@ -45,7 +45,7 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
   await settled(people - 2);
   tell(moves.at(-1));
   await settled(people - 1);
-  if (lefty) await page.getByText('没有牌压得过', { exact: true }).waitFor();
+  if (lefty) await page.getByText('没有能压过的牌', { exact: true }).waitFor();
   for (const [width, height, inset = 0] of [[402, 714], [844, 390, 47], [568, 320], [834, 1194]]) {
     const style = await page.addStyleTag({ content: `#stage { --left: ${inset}px; --right: ${inset}px; --bottom: ${inset ? 21 : 0}px }` });
     await page.setViewportSize({ width, height });

@@ -5,7 +5,7 @@ const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 const page = await open(b, url);
 const press = (q, text) => page.evaluate(([q, text]) => [...document.querySelectorAll(q)].find((x) => x.textContent.includes(text)).click(), [q, text]);
-await press('.unseen button, .home button', '挑对手');
+await press('.unseen button, .home button', '人机对战');
 await page.waitForSelector('.skill');
 // beginners, so that it takes its time
 await page.locator('.skill').first().click();
@@ -28,7 +28,7 @@ const did = await play(page, {
     await page.reload();
     await page.waitForSelector('.home, .front');
     await ready(page);
-    await press('.unseen button, .home button', '接着');
+    await press('.unseen button, .home button', '继续牌局');
     await page.waitForSelector('.levels, .scores');
     const now = await far();
     const on = now.map((x, i) => x - before[i]);

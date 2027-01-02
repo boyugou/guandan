@@ -103,7 +103,7 @@ async function room({ levels = [1, 1, 1], flat = true, clock = 0 } = {}) {
     setup: { settings: { rules: { ace: 0, streak: false, report: 6, double: 3, giveLevel: false }, clock }, levels: [3, ...levels], of: 7 },
   });
   await host.page.waitForSelector('.home, .front', { timeout: LONG });
-  await press(host, '开房间');
+  await press(host, '好友对战');
   await host.page.waitForSelector('.invitation', { timeout: LONG });
   const people = [host];
   return {
@@ -377,7 +377,7 @@ const T = {
     say(Object.values(await seats(host)).sort().join() === '0,1,2,3', 'four people at four sides');
     const e = await person('迟来的', r.at);
     await press(e, '进房间', '.guest button');
-    await sees(e, '坐满了');
+    await sees(e, '座位已满');
     say(true, 'the fifth is told that it is full');
     await e.context.close();
     await begin(r);

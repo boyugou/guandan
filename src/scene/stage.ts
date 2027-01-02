@@ -11,7 +11,7 @@ import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
 import { beside, Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
-import { Disc, type DiscId } from './discs';
+import { Disc, discWords, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
@@ -244,7 +244,7 @@ export class Stage {
   }
   /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
   static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
-    await document.fonts.load('80px "GD Display"', '出过帮理组聊');
+    await document.fonts.load('80px "GD Display"', discWords());
     const s = new Stage();
     try {
       await s.fill(host, place, looks);

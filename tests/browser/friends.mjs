@@ -84,7 +84,7 @@ const direct = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectio
 const quiet = (e) => /closed|navigat|context|detached|Timeout/i.test(e.message) || Promise.reject(e);
 
 const host = await person('阿庄', AT);
-await press(host, '开房间');
+await press(host, '好友对战');
 await host.page.waitForSelector('.invitation .code:not(.off)');
 await host.page.evaluate(() => (navigator.clipboard.writeText = async (t) => void (window.copied = t)));
 await press(host, '复制链接');
@@ -96,7 +96,7 @@ for (const name of ['小丁', '老魏', '大伟', '阿梅', '小周'].slice(0, s
   await until(() => direct(p), `${name} is connected directly`);
 }
 const [, steady, anew, away] = people;
-await press(host, '开打', '.begin');
+await press(host, '开始', '.begin');
 for (const p of people) await p.page.waitForSelector('.live:not(.front)');
 const opens = (p) => press(p, '开话筒');
 if (mic) for (const p of people) if (p !== host || engine === 'chromium') await opens(p);

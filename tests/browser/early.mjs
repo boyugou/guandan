@@ -1,6 +1,6 @@
 // On a slow line one may begin at the plain table, and the real one comes between two hands, never within one:
 // node tests/browser/early.mjs [address]
-import { browser, done, errors, play } from './player.mjs';
+import { browser, done, errors, play, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -26,7 +26,8 @@ must(!asked.some((x) => /brain-[\w-]+\.bin/.test(x)), 'the network of the robots
 await page.locator('#veil button').click({ timeout: 10000 });
 await page.waitForSelector('#stage.plain .home');
 must(true, 'the plain front page is there');
-await page.getByRole('button', { name: '和机器人打' }).click();
+await page.getByRole('button', { name: '人机对战' }).click();
+await start(page);
 await page.waitForSelector('.hand .card');
 await play(page, { until: (did) => (did.play ?? 0) + (did.pass ?? 0) > 1 });
 come();

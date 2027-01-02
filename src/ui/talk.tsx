@@ -40,7 +40,7 @@ function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
   const name = seat === scene.me ? t('你') : who.name;
   const words = <><b>{name}</b><span class={`says ${said.stay ? 'typed' : ''} ${said.face ? 'face' : ''}`}>{said.text}</span></>;
   const canRead = said.stay && others(scene).length > 0;
-  return canRead ? <button type="button" class="remark" title={t('刚才说的')} onClick={onRead}>{words}</button>
+  return canRead ? <button type="button" class="remark" title={t('聊天记录')} onClick={onRead}>{words}</button>
     : <div class="remark">{words}</div>;
 }
 
@@ -56,8 +56,8 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
     <div class={`talk ${people.length ? 'with-people' : ''} ${low ? 'low' : ''}`}>
       {people.length > 0 && (
         <div class="own-words">
-          {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('写一句…')}</button> : <p>{t('房主关掉了打字')}</p>}
-          <button type="button" class="lately" aria-pressed={list.value} onClick={() => (play('tap'), (list.value = !list.value))}>{list.value ? t('表情和短句') : t('刚才说的')}</button>
+          {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('输入文字…')}</button> : <p>{t('房主已关闭打字聊天')}</p>}
+          <button type="button" class="lately" aria-pressed={list.value} onClick={() => (play('tap'), (list.value = !list.value))}>{list.value ? t('表情和短句') : t('聊天记录')}</button>
         </div>
       )}
       {list.value && people.length > 0 ? <Lately scene={scene} /> : (
@@ -82,7 +82,7 @@ function Lately({ scene }: { scene: Scene }) {
           return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
         })}
       </div>
-      <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('还没有人说话')}</li>}</ol>
+      <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('暂无消息')}</li>}</ol>
     </div>
   );
 }
@@ -149,7 +149,7 @@ export function Writer({ scene }: { scene: Scene }) {
   return (
     <div {...place}>
       <form onSubmit={(e) => (e.preventDefault(), send())}>
-        <input ref={field} value={words.value} aria-label={t('写给大家')} placeholder={t('写给大家，最多 {n} 个字', { n: LONGEST })} enterkeyhint="send" autocomplete="off" maxLength={LONGEST * 2}
+        <input ref={field} value={words.value} aria-label={t('发给所有人')} placeholder={t('发给所有人，最多 {n} 个字', { n: LONGEST })} enterkeyhint="send" autocomplete="off" maxLength={LONGEST * 2}
           onInput={(e) => {
             const el = e.currentTarget as HTMLInputElement;
             // what is being composed is still longer than what it will be
@@ -166,9 +166,9 @@ export function Writer({ scene }: { scene: Scene }) {
         {length > LONGEST - 15 && <small class={length > LONGEST ? 'much' : ''}>{LONGEST - length}</small>}
         {/* a finger on a button would take the keyboard away first */}
         <button type="submit" class="send" disabled={!words.value.trim()} onPointerDown={(e) => e.preventDefault()}>{t('发送')}</button>
-        <IconButton name="close" label={t('不写了')} onPointerDown={(e) => e.preventDefault()} onClick={close} />
+        <IconButton name="close" label={t('取消')} onPointerDown={(e) => e.preventDefault()} onClick={close} />
       </form>
-      <p class="beside" role="status">{hasty.value ? <em>{t('说得太快了，歇一下')}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
+      <p class="beside" role="status">{hasty.value ? <em>{t('发送太频繁，请稍等')}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
       {height > 130 && said.length > 0 && <ol>{said.map((s) => <li key={s.key}><b>{s.mine ? t('你') : s.name}</b>{s.text}</li>)}</ol>}
     </div>
   );

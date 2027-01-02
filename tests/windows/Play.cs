@@ -43,7 +43,7 @@ static class Play
             await page.CallDevToolsProtocolMethodAsync("Network.emulateNetworkConditions",
                 @"{""offline"":true,""latency"":0,""downloadThroughput"":0,""uploadThroughput"":0}");
             await Reload();
-            await Click("挑对手");
+            await Click("人机对战");
             await Wait("document.querySelector('.begin')");
             await page.ExecuteScriptAsync("document.querySelector('.begin').click()");
             await Wait(Count + " === 27");
@@ -61,7 +61,7 @@ static class Play
             })()");
             var count = int.Parse(await page.ExecuteScriptAsync(Count));
             await Reload();
-            await Click("接着上回打");
+            await Click("继续牌局");
             await Wait(Count + " === " + count);
             await Wait(Dealt);
             await Picture("restored");

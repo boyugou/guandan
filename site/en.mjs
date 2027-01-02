@@ -27,7 +27,7 @@ export const en = {
   '茶叶蛋': 'Tea egg', '咸鸭蛋': 'Salted egg', '鹌鹑蛋': 'Quail egg', '红鸡蛋': 'Red egg', '白煮蛋': 'Boiled egg', '土鸡蛋': 'Farm egg', '松花蛋': 'Century egg', '青花瓷蛋': 'Porcelain egg',
   '房间：你和两位朋友坐在桌边，旁边是请人进来的二维码': 'A room: you and two friends at the table, and the QR code that lets others in',
   '人不在一处，<br>也能开一桌': 'Friends far away?<br>Open a room',
-  '一个人打开网页版，点「开房间」，在左上角选「四人」或「六人」。': 'Open the web game, tap FRIENDS and choose 4 players or 6 players at the top left.',
+  '一个人打开网页版，点「好友对战」，在左上角选「四人」或「六人」。': 'Open the web game, tap FRIENDS and choose 4 players or 6 players at the top left.',
   '把链接私发给朋友，或者让他们扫码。大家用浏览器就能入座，房主记得开着网页。': 'Share the link privately or let friends scan the QR code. Everyone joins in a browser. Keep the host’s tab open.',
   '四人桌有机器人补位。六人桌要等六位真人到齐才发牌，三副牌，队友隔位坐。': 'Bots can fill empty seats at a table of four. For six, deal three decks once everyone joins. Teammates take alternating seats.',
   '牌局在开房间的设备上进行。连不上对方时，公共服务器会转发加密的牌局消息。': 'The host’s device runs the game. If players can’t connect directly, public servers relay encrypted moves.',

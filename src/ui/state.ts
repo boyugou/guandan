@@ -200,7 +200,7 @@ window.addEventListener('storage', (e) => {
 /** The last try to open a room came to nothing. */
 export const roomFailed = signal(false);
 export const canHost = () => !!window.guandanLan || canSeal();
-export const failed = () => (window.guandanLan ? t('房间没开成。看看有没有连上 Wi-Fi，系统设置里有没有允许“掼蛋”使用本地网络。') : t('房间没开成。过一会儿再试。'));
+export const failed = () => (window.guandanLan ? t('开房间失败。请连接 Wi-Fi，并在系统设置中允许“掼蛋”访问本地网络。') : t('开房间失败，请稍后重试。'));
 
 // ---- rooms on the web: any page can open one ----
 
@@ -367,18 +367,20 @@ export async function invite() {
   if (!session.value?.door) await openRoom();
   if (session.value?.door) sheet.value = 'invite';
 }
+/** The table for which a room is on its way: nobody can be invited yet. */
+export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
     sitAlone(false, true);
     s = session.value!;
   }
-  if (!s.table || s.door || !canHost() || opening) return;
-  opening = true;
+  if (!s.table || s.door || !canHost() || opening.value === s.table) return;
+  opening.value = s.table;
   roomFailed.value = false;
   const lan = window.guandanLan ?? newWeb(again);
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
-  opening = false;
+  if (opening.value === s.table) opening.value = null;
   if (!door) return;
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
@@ -388,7 +390,6 @@ async function roomOpens(again: boolean) {
   s.table.size(people);
   if (lan instanceof WebRoom) s.table.anew();
 }
-let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;

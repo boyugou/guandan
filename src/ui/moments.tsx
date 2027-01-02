@@ -95,8 +95,8 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
   // the title above says whose match it was
   const lines = told ? [
-    told.turn && t('第 {n} 副反超，落后过 {m} 级', { n: told.turn.round, m: told.turn.behind }),
-    told.ahead && t('从头到尾没落后过'),
+    told.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
+    told.ahead && t('级数从未落后'),
     told.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {

@@ -13,3 +13,5 @@
 /* Four colours: what is drawn here, src/scene/faces.ts does the same for the printed ones. */
 .four-colours .card.s2 { color: #16703c; } .four-colours .card.s3 { color: #1f4fb8; }
 /* the host: what can be set, and below it how it is, with nothing of it cut off */ .room aside .sets-room span { -webkit-line-clamp: 3; }
+/* what the page is for, above the words beside the code */ .invitation .vs { display: block; margin-bottom: .1em; font: 400 1.45em/1.2 var(--display); } .real .invitation .vs, .plain .invitation .vs { color: #fff1d8; }
+/* leads on, like a row of the menu */ .sets-room span { flex: 1; } .sets-room::after { content: ''; flex: none; width: .5em; height: .5em; margin-right: .2em; border: solid currentColor; border-width: 1.8px 1.8px 0 0; rotate: 45deg; opacity: .7; }

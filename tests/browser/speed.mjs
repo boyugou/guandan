@@ -135,7 +135,7 @@ for (const [size, options] of Object.entries(SIZES)) {
   await page.evaluate(watch);
   await measure(page, cdp, size, 'home');
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text)).click(), text);
-  await press('挑对手');
+  await press('人机对战');
   await page.waitForSelector('.begin');
   await measure(page, cdp, size, 'room');
   await page.evaluate(() => document.querySelector('.begin').click());

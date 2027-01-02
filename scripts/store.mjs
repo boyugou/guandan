@@ -198,11 +198,11 @@ const scenes = {
     await g.run(2600);
   },
   async turn(g) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3400);
   },
   async bomb(g, before) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3000);
     if (before) await before();
     await g.choose(position('bomb').move.cards);
@@ -211,7 +211,7 @@ const scenes = {
     for (let t = 0; t < 1500 && !(await stamped(g)); t += 33) await g.run(33);
   },
   async end(g) {
-    await g.press('接着上回打');
+    await g.press('继续牌局');
     await g.run(3000);
     await g.choose(position('end').move.cards);
     await g.run(300);
@@ -219,7 +219,7 @@ const scenes = {
     await g.run(4600);
   },
   async room(g) {
-    await g.press('开房间，和朋友打');
+    await g.press('好友对战');
     await g.run(700);
     await sleep(200);
     await g.run(700);
@@ -359,7 +359,7 @@ try {
       game,
       fade: 0.5,
       play: async (g, camera) => {
-        await g.press('接着上回打');
+        await g.press('继续牌局');
         await g.run(2600);
         camera.begin();
         await camera.run(1300);

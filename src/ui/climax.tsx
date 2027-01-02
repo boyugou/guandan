@@ -62,7 +62,7 @@ export function Opening({ level, soon }: { level: number; /** something else com
   return (
     <div class={`opening ${soon ? 'soon' : ''}`}>
       <Face card={level * 4 + 1} level={level} />
-      <p><b>{t('这一副打 {level}', { level: RANKS[level] })}</b><small>{t('红桃 {level} 是配，能当别的牌', { level: RANKS[level] })}</small></p>
+      <p><b>{t('这一副打 {level}', { level: RANKS[level] })}</b><small>{t('红桃 {level} 是逢人配，可以代替大小王以外的牌', { level: RANKS[level] })}</small></p>
     </div>
   );
 }

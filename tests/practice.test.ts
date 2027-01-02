@@ -140,14 +140,14 @@ test('what is said about two plays is true', () => {
   const four = [20, 21, 22, 23];
   lang.value = 'zh';
   // four sevens and a three: a single seven tears the bomb
-  expect(facts(engine, look([...four, 4]), read([20]), read([4]))).toContain('你这一手拆了一个炸弹');
+  expect(facts(engine, look([...four, 4]), read([20]), read([4]))).toContain('这一手拆开了一个炸弹');
   expect(facts(engine, look([...four, 4]), read([4]), read([4]))).toEqual([]);
   const partner = { last: read([4]), lastPlayer: 2 as Seat };
   const pass = { kind: Kind.Pass, key: 0, cards: [] };
-  expect(facts(engine, look([...four, 8], partner), read(four), pass)).toEqual(['这一圈已经是对家最大', '你用了一个炸弹，它没有用']);
-  expect(facts(engine, look([53, 4, 8]), read([4]), read([53]))).toContain('外面没有比它更大的单张了');
+  expect(facts(engine, look([...four, 8], partner), read(four), pass)).toEqual(['这一轮队友的牌已经最大', '你用了炸弹，AI 没有用']);
+  expect(facts(engine, look([53, 4, 8]), read([4]), read([53]))).toContain('别人手里没有更大的单张');
   expect(facts(engine, look([52, 4, 8]), read([4]), read([52])).join()).not.toContain('外面没有');
-  expect(facts(engine, look([4, 9], { left: [2, 3, null, null] }), read([9]), read([4]))).toContain('下家这时只剩 3 张');
+  expect(facts(engine, look([4, 9], { left: [2, 3, null, null] }), read([9]), read([4]))).toContain('下家只剩 3 张');
 });
 
 test('each endgame has one way, and it leads to where it says', () => {

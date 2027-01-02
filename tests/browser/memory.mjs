@@ -124,7 +124,7 @@ for (const [size, options] of Object.entries(SIZES)) {
   console.log(`\n${size} ${options.viewport.width} x ${options.viewport.height} x ${options.deviceScaleFactor}, MB held on the graphics chip\n| where | textures | geometry | other surfaces | the picture itself | in all | the most since the line before |\n|---|---|---|---|---|---|---|`);
   await show(page, 'home', true);
   const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text)).click(), text);
-  await press('挑对手');
+  await press('人机对战');
   await page.waitForSelector('.begin');
   await page.waitForTimeout(2500);
   await show(page, 'room');

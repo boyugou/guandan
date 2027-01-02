@@ -1,7 +1,7 @@
 // The plain table at every size: nothing lies over what one has to see or touch, every card answers to a finger, nothing
 // moves while one thinks, and nothing of the other table is fetched. node tests/browser/plain.mjs [address of a build]
 import { E, engine, save, sit } from './fingers.mjs';
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 // what still flies in is not measured
 const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 8000 }).catch(() => {});
@@ -214,10 +214,11 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
 // the result, with the longest texts there are, at every size: what one has to press is on the screen
 {
   const page = await open(b, url, { viewport: { width: 844, height: 390 }, prefs: { flat: true, sound: 0, air: false, tempo: 0.02 } });
-  await page.getByText('和机器人打').click();
+  await page.getByText('人机对战').click();
+  await start(page);
   for (let i = 0; i < 6000 && !(await page.$('.verdict')); i++) if (!(await act(page, { next: false }))) await page.waitForTimeout(30);
   await page.waitForTimeout(2500);
-  const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['打满了，他们赢了', '加赛的头游定胜负，一共打了 12 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
+  const LONG = [['这一副他们赢', '双下，升 3 级。级数一样，加赛一副', false], ['已打满副数，他们赢了', '加赛由头游决定胜负，共 12 副', true], ['这一副我们赢', '双下，级数不变。我们三次没过 A，退回 2', false]];
   for (const [width, height] of [[568, 320], [844, 390], [932, 430], [390, 844], [320, 568], [820, 1180], [768, 1024], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024], [1440, 900], [669, 390], [669, 470], [678, 380], [678, 466], [951, 580], [951, 669], [669, 951]]) {
     await page.setViewportSize({ width, height });
     for (const [title, gain, over] of LONG) {
