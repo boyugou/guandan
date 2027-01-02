@@ -380,7 +380,13 @@ if (!single) {
   for (const [width, height] of [[852, 393], [1180, 820]]) {
     const page = await open(b, url, { viewport: { width, height } });
     for (const place of PLACES) {
-      await stage(page, (s, place) => ((s.still = true), s.enter(place)), place);
+      await stage(page, async (s, place) => {
+        s.still = true;
+        await s.enter(place);
+        // strewn by chance, now and then just where the colour is taken
+        if (s.world.strewn) s.world.strewn.visible = false;
+        s.stir();
+      }, place);
       await page.waitForTimeout(500);
       // the middle of the lower edge of the table, without what stands on it
       const png = (await page.screenshot({ clip: { x: width * 0.05, y: height - 12, width: width * 0.2, height: 10 } })).toString('base64');
