@@ -1828,6 +1828,91 @@ const T = {
       await r.close();
     }
   },
+  /** The host gives the seat of somebody who is still there to another friend: to who waits at the door, and to who comes later. */
+  async replace() {
+    for (const n of [6, 4]) {
+      const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
+      const r = await room({ view, flat: process.env.REAL !== '1', ...(n === 6 && { init: SIX }) });
+      for (const x of ['小丁', '老魏', '阿梅', '大刘', '小周'].slice(0, n - 1)) await r.join(x);
+      const file = (what) => `replace-${n}-${view.width}${process.env.REAL === '1' ? '-real' : ''}-${what}`;
+      const w = r.people[1], b = r.people[2], c = r.people[3];
+      await r.begin();
+      const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
+      await press(late, '进房间');
+      await sees(late, '坐满了');
+      const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
+      const ask = async (name) => {
+        await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+        await press(r.host, '换人', '.go');
+        await r.host.page.waitForSelector('.sheet.replace .whom');
+        await pause(400);
+        await shot(r.host, file(`list-${name}`));
+        await press(r.host, name, '.whom');
+        await pause(400);
+      };
+      // it is just their turn
+      await play(r.people.filter((p) => p !== b), () => turnOf(b));
+      const seat = (await scene(b)).me, hand = (await scene(b)).look.hand;
+      await ask('老魏');
+      await sees(r.host, '他的牌留给下一位');
+      await shot(r.host, file('asked'));
+      await press(r.host, '请他离座', '.sheet.replace button');
+      await until(async () => (await scene(late))?.look, 'the one at the door sits down');
+      await sees(r.host, '新来的坐下了', 4000);
+      await shot(r.host, file('came'));
+      await sees(b, '这个位子留给下一位朋友');
+      await shot(b, file('asked-to-leave'));
+      const l = await scene(late);
+      say(l.me === seat && same(l.look.hand, hand), `${n}: who waits at the door has the seat and the cards at once, in the middle of a turn`);
+      await press(r.host, '回到牌桌');
+      // they come back by the link, and wait like everybody else
+      await press(b, '知道了');
+      await b.page.goto('about:blank');
+      await b.page.goto(r.link);
+      await ready(b.page);
+      await press(b, '进房间');
+      await sees(b, '坐满了');
+      r.people.splice(2, 1, late);
+      let k = 0;
+      await play(r.people, () => ++k > 15);
+      await play(r.people.filter((p) => p !== c), () => turnOf(c));
+      await b.context.close();
+      await pause(1500);
+      // nobody is at the door now
+      const then = (await scene(c)).me, cards = (await scene(c)).look.hand;
+      await ask('阿梅');
+      await press(r.host, '请他离座', '.sheet.replace button');
+      await sees(r.host, '位子空出来了');
+      await shot(r.host, file('free'));
+      await r.host.page.evaluate(() => (window.copied = ''));
+      await press(r.host, '复制链接', '.sheet.replace button');
+      say((await until(() => r.host.page.evaluate(() => window.copied), 'the link')) === r.link, `${n}: the link is there to copy`);
+      // the same person by the same link: others come first
+      await press(c, '知道了');
+      await c.page.goto('about:blank');
+      await c.page.goto(r.link);
+      await ready(c.page);
+      await press(c, '进房间');
+      await sees(c, '坐满了');
+      await pause(n === 6 ? 2500 : 400);
+      const s = await scene(w);
+      say(n === 6 ? s.seats[then].kind === 'empty' && s.look.current === then : s.seats[then].kind === 'robot', `${n}: ${n === 6 ? 'the table waits for the next one' : 'a robot plays until somebody comes'}, and who was asked to leave does not get the seat`);
+      const next = await person('后来的', r.link, r.brokers, { face: 5, view, flat: process.env.REAL !== '1' });
+      await press(next, '进房间');
+      await until(async () => (await scene(next))?.look, 'the next one is in');
+      const x = await scene(next);
+      say(x.me === then && x.look.hand.every((card) => cards.includes(card)) && (n === 4 || same(x.look.hand, cards)), `${n}: who opens the link next has that seat and its cards`);
+      await sees(r.host, '后来的坐下了');
+      await press(r.host, '回到牌桌');
+      r.people.splice(3, 1, next);
+      for (const p of r.people.slice(1)) await agrees(r, p);
+      await play(r.people);
+      say(true, `${n}: and the round is played to its end`);
+      await c.context.close();
+      await secrets(r);
+      await r.close();
+    }
+  },
   /** Six with microphones: everybody hears the five others, each on a line of their own. */
   async voices() {
     const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');

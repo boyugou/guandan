@@ -541,7 +541,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   await press(page, '挑对手');
   await page.waitForSelector('.real .seat .sitter');
   await page.waitForTimeout(2500);
-  const high = await page.evaluate(() => [...document.querySelectorAll('.real .seat button')].map((e) => {
+  const high = await page.evaluate(() => [...document.querySelectorAll('.real .seat button:not(.self-egg)')].map((e) => {
     const r = e.getBoundingClientRect();
     const hit = (y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
     let n = 0;

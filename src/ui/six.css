@@ -80,7 +80,7 @@
 .self-egg { display: contents; }
 .real .self-egg { position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .self-name { position: relative; display: flex; align-items: center; gap: .45em; min-width: 0; max-width: 100%; color: inherit; font: inherit; }
-.self-name::after { content: ''; position: absolute; inset: calc(-10px * var(--u)) calc(-10px * var(--u)); }
+.self-name::after { content: ''; position: absolute; inset: -16px -10px -12px; }
 .self-name .icon { flex: none; width: 1em; height: 1em; opacity: .7; }
 .self-name.asks b { color: inherit; } .self-name.asks { text-decoration: underline dashed 1px; text-underline-offset: .3em; }
 .self-name:focus-visible { outline: 2px solid #fff6e4; outline-offset: 4px; border-radius: 8px; }

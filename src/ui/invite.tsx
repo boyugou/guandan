@@ -20,6 +20,9 @@ type Way = 'wifi' | 'web' | 'tailscale';
 /** Tailscale gives out the addresses 100.64.0.0/10; whoever has one of its own in front of the Wi-Fi one is rare. */
 export const wayOf = (link: string): Way => (link.startsWith('https:') || link.includes('#r=') ? 'web' : /^http:\/\/100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(link) ? 'tailscale' : 'wifi');
 
+/** The one link to send where there is no room to choose: over the web, which works from everywhere, if there is one. */
+export const sendable = (links: string[]) => links.find((l) => wayOf(l) === 'web') ?? (links[0] && `${links[0]}#join`);
+
 export function Invitation() {
   const { door } = session.value!;
   const chosen = useSignal<Way | null>(null);
