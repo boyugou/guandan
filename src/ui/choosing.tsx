@@ -17,10 +17,10 @@ function about(m: Kept) {
   };
 }
 
-/** Beside 继续牌局: which match that is. */
-export function Last({ m }: { m: Kept }) {
+/** Beside 继续牌局: which match that is. `alone`: nothing beside it says what it is about. */
+export function Last({ m, alone }: { m: Kept; alone?: boolean }) {
   const { who, how } = useMemo(() => about(m), [m, lang.value]);
-  return <small class="which"><span>{who}</span>{how && <i>{how}</i>}</small>;
+  return <small class="which"><span>{alone ? t('上次：{match}', { match: who }) : who}</span>{how && <i>{how}</i>}</small>;
 }
 
 export function Choosing() {

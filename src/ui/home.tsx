@@ -86,7 +86,7 @@ export function Home() {
         <h1 class="sr">{t('掼蛋')}</h1>
         <Newer />
         <div class="corner">
-          {all.length === 1 && <p><Last m={all[0]} /></p>}
+          {all.length === 1 && <p><Last m={all[0]} alone /></p>}
           {canSeal() && <button type="button" onClick={() => (play('tap'), (pasting.value = true))}>{t('粘贴邀请链接')}</button>}
         </div>
         <div class="unseen">

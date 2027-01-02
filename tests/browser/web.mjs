@@ -1481,6 +1481,7 @@ const T = {
     };
     await leave();
     await sees(r.host, '和小丁丁的牌局');
+    await pause(SHOTS ? 900 : 0);
     await shot(r.host, 'slots-one');
     await press(r.host, '人机对战');
     await press(r.host, '开始', '.begin');
@@ -1490,6 +1491,7 @@ const T = {
     await leave();
     await press(r.host, '继续牌局');
     await sees(r.host, '继续哪一场？');
+    await pause(SHOTS ? 900 : 0);
     await shot(r.host, 'slots-two');
     const rows = await r.host.page.evaluate(() => [...document.querySelectorAll('.sheet .rows button')].map((x) => x.textContent));
     say(rows.length === 2 && rows[0].startsWith('人机对战') && rows[1].startsWith('和小丁丁的牌局'), `both are there, the last one first: ${rows.join(' | ')}`);
@@ -1539,7 +1541,8 @@ const T = {
     await until(() => has(r.host, '人机对战'), 'the host is on the first page');
     say((await kept(r))?.game, 'going back once more leaves, and the match is kept');
     await pause(1500);
-    await r.host.page.evaluate(() => history.back());
+    // the page is gone before it can answer
+    await r.host.page.evaluate(() => history.back()).catch(() => {});
     await until(() => r.host.page.url() === 'about:blank', 'the host goes back to where they came from', 8000);
     say(true, 'from the first page one step leads out of the game');
     await sees(b, '房主已离开');
@@ -1567,6 +1570,7 @@ const T = {
     const [copy] = await Promise.all([first.context.waitForEvent('page'), first.page.evaluate(() => void window.open(location.href))]);
     const two = await second(copy);
     await asked(two, 'a copied tab');
+    await pause(SHOTS ? 900 : 0);
     await shot(two, 'tabs-asked');
     await press(two, '取消', '.sheet.instead button').catch(() => {});
     say(!(await deals(two)) && (await deals(first)), 'whoever says no stays where they are');
