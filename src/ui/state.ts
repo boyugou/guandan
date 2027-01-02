@@ -5,6 +5,7 @@ import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
 import { before } from '../fresh';
+import { keep, withFriends, type Kept as Match } from './kept';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -191,11 +192,30 @@ export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
 export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | null>(null);
-export const saved = signal<Saved | null>(get<Saved>('table'));
+/** The match that was played last, and the one of the other kind, with friends or alone: see kept.ts. */
+export const saved = signal<Match | null>(get<Match>('table'));
+export const other = signal<Match | null>(get<Match>('other'));
 effect(() => put('table', saved.value));
+effect(() => put('other', other.value));
+/** All that one can go on with, the last one first. */
+export const matches = () => [saved.value, other.value].filter((m) => m !== null);
+/** The table whose match is the last one. */
+let holder: Table | null = null;
+/** Tables at which a friend has sat in this match. */
+const shared = new WeakSet<Table>();
+/** Writes down the match of a table; null when it is over. */
+export function store(table: Table, s: Saved | null) {
+  if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
+  const friends = shared.has(table);
+  const same = holder === table;
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: get('room') }) }, same);
+  holder = s ? table : same ? null : holder;
+}
 // another tab has played on, or ended the match: going on from the old one would take that back
 window.addEventListener('storage', (e) => {
-  if ((e.key === 'guandan.table' || e.key === null) && !session.peek()?.table?.game) saved.value = get<Saved>('table');
+  if (session.peek()?.table?.game) return;
+  if (e.key === 'guandan.table' || e.key === null) saved.value = get<Match>('table');
+  if (e.key === 'guandan.other' || e.key === null) other.value = get<Match>('other');
 });
 
 /** The last try to open a room came to nothing. */
@@ -317,7 +337,7 @@ export async function dealHere() {
   busy.value = false;
   const was = doing() ?? 'own';
   if (!(await claim(0, true))) return;
-  saved.value = get<Saved>('table');
+  [saved.value, other.value] = [get<Match>('table'), get<Match>('other')];
   takeUp(was);
 }
 const now = (s: Session): Doing => (s.door ? (s.table!.game ? 'deals' : 'seats') : s.table!.game ? 'alone' : 'own');
@@ -337,7 +357,7 @@ taken.stop = () => {
   sheet.value = null;
   queue.value = [];
   instead.value = null;
-  saved.value = get<Saved>('table');
+  [saved.value, other.value] = [get<Match>('table'), get<Match>('other')];
   session.value = null;
   busy.value = true;
 };
@@ -368,13 +388,13 @@ function sitDown(table: Table, door: Door | null = null) {
     if (!table.game) return;
     hooks.write?.(table, s);
     // one that is over is nothing to come back to
-    saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
+    store(table, table.game.look(0).phase !== Phase.MatchOver ? s : null);
   };
   session.value = { link: near(table, me()), table, door };
 }
 
 /** Another match would take the place of the one that was put away: what to do if that is wanted. */
-export const instead = signal<(() => void) | null>(null);
+export const instead = signal<{ go: () => void; lost: Match } | null>(null);
 /** The match at whose table one still sits, but does not want to play on. */
 let given: Table | null = null;
 /** Ends the match and goes back to the seats. */
@@ -382,17 +402,24 @@ export function giveUp(table: Table) {
   given = table;
   table.end();
 }
-/** Whether there is a match put away in which something has happened. */
-function unfinished(): boolean {
-  const table = saved.value && Table.restore(saved.value, engine, robots, pace);
-  const look = table && table.game?.look(0);
+/** How a match stands that was put away. */
+export function lookInto(m: Match) {
+  const table = Table.restore(m, engine, robots, pace);
+  const look = table?.game?.look(0) ?? null;
   table?.close();
-  return !!look && (look.round > 1 || look.log.length > 0);
+  return look;
 }
 /** Begins a match, but asks first if another one would be lost by it. */
 export function beginning(go: () => void) {
-  if (session.value?.table && session.value.table === given || !unfinished()) return go();
-  instead.value = go;
+  if (session.value?.table && session.value.table === given) return go();
+  const friends = left().length > 0;
+  // only one in which something has happened
+  const lost = matches().find((m) => {
+    const look = withFriends(m) === friends ? lookInto(m) : null;
+    return !!look && (look.round > 1 || look.log.length > 0);
+  });
+  if (!lost) return go();
+  instead.value = { go, lost };
 }
 
 /** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
@@ -406,17 +433,24 @@ function seat(begin = false, room = false) {
   sitDown(table);
   if (begin) table.begin();
 }
-export const goOn = () => deal(sitAgain);
-function sitAgain() {
+/** There are two matches to go on with: asks which. */
+export const choosing = signal(false);
+export const goOn = (m = matches()[0] ?? null) => deal(() => sitAgain(m));
+function sitAgain(m = saved.value) {
   callRobots();
+  if (m && m === other.value) [saved.value, other.value] = [m, saved.value];
   // the room that is kept may be one from before, and nobody asked for it in a match against robots
-  const friends = saved.value?.chairs.some((c) => c.person && !c.person.host);
-  const table = saved.value && Table.restore(saved.value, engine, robots, pace);
+  const friends = m && withFriends(m);
+  const table = m && Table.restore(m, engine, robots, pace);
   if (!table) {
     saved.value = null;
     return seat();
   }
   // whoever held the table then holds it now, and friends come back by the link that they have
+  holder = table;
+  if (friends) shared.add(table);
+  // another room may have been open since
+  if (friends && m.room !== undefined) put('room', m.room);
   sitDown(table);
   if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
@@ -461,6 +495,7 @@ export function closeRoom() {
   queue.value = [];
   // nobody comes back by the old link
   put('room', null);
+  if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
   session.value = { ...s, door: null };
   s.table!.size(4);
@@ -504,7 +539,7 @@ export function leave() {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
     const later = !!game && game.look(0).phase !== Phase.MatchOver;
-    if (game) saved.value = later ? s.table.saved() : null;
+    if (game) store(s.table, later ? s.table.saved() : null);
     s.table.close(later);
     s.door?.close();
   } else s.link.ask({ do: 'bye' });

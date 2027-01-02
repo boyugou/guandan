@@ -19,13 +19,15 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { busy, dealHere, dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { busy, choosing, dealHere, dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
+import { Choosing } from './choosing';
+import { withFriends } from './kept';
 import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
@@ -71,15 +73,15 @@ function Instead() {
   const close = () => (instead.value = null);
   // friends who have come to the seats are not left behind for a match of before
   const back = !session.value?.door;
+  const { go, lost } = instead.value!;
   const another = () => {
-    const go = instead.value!;
     close();
     go();
   };
   return (
     <Sheet title={t('上次的牌局还没打完')} onClose={close} class="instead">
-      <p>{t('开始新牌局后，上次的牌局会被删除。')}</p>
-      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('继续牌局')}</Button>}
+      <p>{withFriends(lost) ? t('开始新牌局后，上次和好友的牌局会被删除。') : t('开始新牌局后，上次的人机对战会被删除。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn(lost))}>{t('继续牌局')}</Button>}
       <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开始新牌局')}</Button>
     </Sheet>
   );
@@ -278,6 +280,7 @@ export function App() {
       {sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
       {instead.value && <Instead />}
       {busy.value && !s && <Busy />}
+      {choosing.value && !s && <Choosing />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
       {/* over whatever is open: it has to be read and pressed */}

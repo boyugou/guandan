@@ -10,7 +10,8 @@ import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { busy, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
+import { Last } from './choosing';
+import { busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, prefer, prefs, rename, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -42,7 +43,8 @@ function Newer() {
 }
 
 export function Home() {
-  const s = saved.value;
+  const all = matches();
+  const s = all.length > 0;
   const stage = live.value;
   const there = stage !== null;
   // the network comes while one still looks around, and not before there is something to look at: it is as large as all of that
@@ -60,11 +62,12 @@ export function Home() {
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
     if (cell === CELL.practice) return void (opened.value = true);
+    if (cell === CELL.goOn && all.length > 1) return void (choosing.value = true);
     going.current = true;
     // the card does not fly where another page has the table
     if (!(await claim())) return void ((going.current = false), (busy.value = true));
     if (stage) stage.throwMenu(cell);
-    const go = { [CELL.start]: () => sitAlone(false), [CELL.goOn]: goOn, [CELL.room]: openRoom }[cell];
+    const go = { [CELL.start]: () => sitAlone(false), [CELL.goOn]: () => goOn(), [CELL.room]: openRoom }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);
   };
   const act = useRef(pick);
@@ -80,6 +83,7 @@ export function Home() {
       <main class="live front">
         <h1 class="sr">{t('掼蛋')}</h1>
         <Newer />
+        {all.length === 1 && <p class="last"><Last m={all[0]} /></p>}
         <div class="unseen">
           {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('继续牌局')}</button>}
           <button type="button" onClick={() => pick(CELL.start)}>{t('人机对战')}</button>
@@ -96,7 +100,7 @@ export function Home() {
       <Poster />
       <div class="ways">
         <NameField />
-        {s && <Button kind="main" onClick={goOn}>{t('继续牌局')}</Button>}
+        {s && <Button kind="main" onClick={() => (all.length > 1 ? (choosing.value = true) : goOn())}>{t('继续牌局')}{all.length === 1 && <Last m={all[0]} />}</Button>}
         <Button kind={s ? 'plain' : 'main'} onClick={() => sitAlone(false)}>{t('人机对战')}</Button>
         {canHost() && <Button onClick={openRoom}>{t('好友对战')}</Button>}
         <Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button>

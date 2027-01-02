@@ -1360,6 +1360,53 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** A match with friends and one alone are kept side by side, and friends find theirs by the link that they have. */
+  async slots() {
+    const r = await room();
+    const b = await r.join('小丁丁');
+    await r.begin();
+    await play(r.people, async () => (await scene(b)).look.log.length > 4);
+    const seat = (await scene(b)).me;
+    const { hand, turn } = (await scene(b)).look ? { hand: (await scene(b)).look.hand, turn: (await scene(b)).turn } : {};
+    const leave = async () => {
+      await press(r.host, '菜单');
+      await press(r.host, '保存并离开');
+      if (await r.host.page.waitForSelector('.sheet.instead', { timeout: 1500 }).catch(() => null)) await press(r.host, '暂停并离开');
+      await until(() => r.host.page.evaluate(() => !!document.querySelector('.home, .front')), 'the first page');
+    };
+    await leave();
+    await sees(r.host, '和小丁丁的牌局');
+    await shot(r.host, 'slots-one');
+    await press(r.host, '人机对战');
+    await press(r.host, '开始', '.begin');
+    await until(() => r.host.page.evaluate(() => !!document.querySelector('.hand .card')), 'a match alone begins');
+    say(!(await r.host.page.evaluate(() => !!document.querySelector('.instead'))), 'a match alone takes the place of none with friends: nobody is asked');
+    await play([r.host], async () => r.host.page.evaluate(() => document.querySelectorAll('.hand .card').length < 24));
+    await leave();
+    await press(r.host, '继续牌局');
+    await sees(r.host, '继续哪一场？');
+    await shot(r.host, 'slots-two');
+    const rows = await r.host.page.evaluate(() => [...document.querySelectorAll('.sheet .rows button')].map((x) => x.textContent));
+    say(rows.length === 2 && rows[0].startsWith('人机对战') && rows[1].startsWith('和小丁丁的牌局'), `both are there, the last one first: ${rows.join(' | ')}`);
+    await press(r.host, '和小丁丁的牌局');
+    await until(() => r.host.page.evaluate(() => !!document.querySelector('.hand .card')), 'the match with friends goes on');
+    await press(b, '等待房主').catch(() => {});
+    await until(async () => (await scene(b))?.me === seat && (await scene(b)).turn >= turn, 'the guest is back');
+    await agrees(r, b);
+    say((await scene(b)).look.hand.every((c) => hand.includes(c)), 'the guest finds seat and hand by the same link');
+    // another match alone asks about the one alone, and only about that
+    await leave();
+    await press(r.host, '人机对战');
+    await press(r.host, '开始', '.begin');
+    await sees(r.host, '上次的人机对战会被删除');
+    await press(r.host, '开始新牌局');
+    await until(() => r.host.page.evaluate(() => !!document.querySelector('.hand .card')), 'another one begins');
+    await leave();
+    await press(r.host, '继续牌局');
+    await sees(r.host, '和小丁丁的牌局');
+    say(true, 'and the match with friends is still there');
+    await r.close();
+  },
   /** The gesture from the edge of a phone: it closes what is open, asks, and leaves, one thing each time. Nobody is kept. */
   async back() {
     const r = await room();
