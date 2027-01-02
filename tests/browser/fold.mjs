@@ -1,6 +1,6 @@
 // A phone that folds: it is opened and closed in the middle of a round, at both tables. Nothing is lost, the picture fits
 // the page again, and the cards are where a finger looks for them: node tests/browser/fold.mjs [address]
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 import { fingers } from './fingers.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -12,6 +12,7 @@ for (const flat of [true, false]) {
   const page = await open(b, url, { pace: 1, viewport: { width: 678, height: 380 }, hasTouch: true, prefs: { flat, name: '我', sound: 0, air: false, counter: true } });
   const { hand, tap } = await fingers(page);
   await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
+  await start(page);
   await page.waitForFunction(() => document.querySelectorAll('.hand .card').length === 27);
   const held = () => page.evaluate(() => [...document.querySelectorAll('.hand [data-id]')].map((e) => e.dataset.id).sort().join());
   const mine = () => page.evaluate(() => !document.querySelector('.giving') && [...document.querySelectorAll('button')].some((x) => x.textContent === '提示'));
