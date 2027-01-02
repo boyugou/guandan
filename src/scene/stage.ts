@@ -16,6 +16,7 @@ import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
+import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
 import { HOP, Path } from './path';
@@ -38,6 +39,8 @@ const SHOTS: Record<View, Shot> = {
 };
 /** Right, opposite, left: as the turn goes round. */
 const SEATS: Record<number, [number, number]> = { 1: [25, -8], 2: [0, -22], 3: [-25, -8] };
+/** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
+const ROOM: [number, number][] = [[0, 14], [17, 11], [17, -12], [0, -15], [-17, -12], [-17, 11]];
 const SPOTS: Record<number, [number, number, number]> = { 0: [0, 2.4, 0], 1: [13.6, -6.4, -0.08], 2: [0, -11.9, 0.02], 3: [-13.6, -6.4, 0.08] };
 const SIZE = 1.62;
 /** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
@@ -135,6 +138,11 @@ export class Stage {
   /** Who talks, as seen from one's own seat: 0 oneself, then to the right. */
   speaking: ReadonlySet<number> = new Set();
   private eggs: Egg[] = [];
+  private workshop!: Workshop;
+  /** How many sit there, and which chairs are still empty. */
+  private many = 4;
+  private empty: boolean[] = [];
+  private mats = new Mats();
   private size = { w: 1, h: 1 };
   private margins = { left: 0, right: 0, bottom: 0 };
   private view: View = 'home';
@@ -185,7 +193,7 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
-    this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
+    this.scene.add(this.mats.group, this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
     const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
     let now = words.peek();
@@ -223,11 +231,8 @@ export class Stage {
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
     s.minds = new Minds(s.eggs);
-    for (const _ of [0, 1, 2, 3]) {
-      const egg: Egg = new Egg(workshop, () => (workshop.rest(s.eggs.map((e) => e.look)), s.stir(2)));
-      s.eggs.push(egg);
-      s.scene.add(egg.root);
-    }
+    s.workshop = workshop;
+    s.populate(4);
     s.eggs.forEach((e, i) => looks[i] && e.wear(looks[i]));
     host.prepend(s.canvas);
     s.listen();
@@ -245,6 +250,15 @@ export class Stage {
       await s.renderer.compileAsync(o, s.camera, s.scene);
     };
     s.next();
+  }
+  /** There are always four; two more come when they are needed. */
+  private populate(n: number) {
+    while (this.eggs.length < n) {
+      const egg: Egg = new Egg(this.workshop, () => (this.workshop.rest(this.eggs.map((e) => e.look)), this.stir(2)));
+      egg.root.visible = false;
+      this.eggs.push(egg);
+      this.scene.add(egg.root);
+    }
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
@@ -827,6 +841,8 @@ export class Stage {
     } else if (this.view === 'home') company(look).forEach((l, i) => this.eggs[i].wear(l));
   }
   private seat() {
+    const six = this.view === 'room' && this.many > 4;
+    this.mats.lay(six ? ROOM : []);
     if (this.view === 'self') {
       const own = this.eggs[0];
       own.sit(0, 14, SIZE, 0.16);
@@ -837,13 +853,14 @@ export class Stage {
       return;
     }
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
+    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : [[0, 60], SEATS[1], SEATS[2], SEATS[3]];
     this.eggs.forEach((e, i) => {
+      if (!at[i]) return void (e.root.visible = false);
       e.sit(...at[i], home ? 1.5 : SIZE);
-      e.root.visible = home ? i < 4 : this.view === 'room' ? true : i > 0;
+      e.root.visible = home ? i < 4 : this.view === 'room' ? !this.empty[i] : i > 0;
       if (home) e.mood = 'calm';
     });
-    if (this.view === 'room') this.eggs[0].sit(0, 14, SIZE);
+    if (this.view === 'room' && !six) this.eggs[0].sit(0, 14, SIZE);
     for (const c of this.titles) c.fade = 0.3;
     this.titles = [];
     if (home) {
@@ -1045,10 +1062,21 @@ export class Stage {
   }
 
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
-  setPeople(seats: { look: string; here: boolean }[], me: number) {
+  setPeople(seats: { look: string; here: boolean; empty?: boolean }[], me: number) {
     this.stir();
+    const n = seats.length;
+    this.populate(n);
+    const empty = seats.map((_, at) => !!seats[(at + me) % n].empty);
+    const came = empty.map((x, at) => !x && !!this.empty[at]);
+    if (n !== this.many || empty.join() !== this.empty.join()) {
+      this.many = n;
+      this.empty = empty;
+      this.seat();
+      if (!this.still) came.forEach((x, at) => x && this.eggs[at].drop(14));
+    }
     seats.forEach((s, i) => {
-      const e = this.eggs[(i - me + 4) % 4];
+      if (s.empty) return;
+      const e = this.eggs[(i - me + n) % n];
       e.wear(s.look);
       e.end(null);
       e.mood = s.here ? 'calm' : 'away';
@@ -1454,7 +1482,7 @@ export class Stage {
     this.aim(x, y);
     const hits = this.eggs.map((e, i) => {
       const at = e.root.position.clone().add(new THREE.Vector3(0, (TALL / 2) * SIZE, 0));
-      return e.root.visible && this.ray.ray.distanceToPoint(at) < 3.1 * SIZE ? i : -1;
+      return (e.root.visible || (this.view === 'room' && this.empty[i])) && this.ray.ray.distanceToPoint(at) < 3.1 * SIZE ? i : -1;
     });
     return hits.find((i) => i >= 0) ?? null;
   }
