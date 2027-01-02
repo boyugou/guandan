@@ -1,8 +1,8 @@
 /* The seats where six play, and the choice between four and six. */
-.many { display: flex; gap: calc(3px * var(--u)); padding: calc(3px * var(--u)); border-radius: calc(12px * var(--u)); background: #1a0c0580; color: #fff1d8; }
-.many button { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: .45em; min-height: max(36px, calc(34px * var(--u))); padding: 0 calc(8px * var(--u)); border-radius: calc(9px * var(--u)); line-height: max(36px, calc(34px * var(--u))); white-space: nowrap; transition: background .15s, color .15s; }
-.many b { font: 400 1.35em/1 var(--display); } .many small { opacity: .8; } .many .on { background: #fff1d8; color: #24140c; } .many button:disabled { opacity: .4; }
-.plain .many { background: #3d0c06; } .plain .many .on { background: var(--yolk); color: #47140a; }
+.how-many { display: flex; gap: calc(3px * var(--u)); padding: calc(3px * var(--u)); border-radius: calc(12px * var(--u)); background: #1a0c0580; color: #fff1d8; }
+.how-many button { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: .45em; min-height: max(36px, calc(34px * var(--u))); padding: 0 calc(8px * var(--u)); border-radius: calc(9px * var(--u)); line-height: max(36px, calc(34px * var(--u))); white-space: nowrap; transition: background .15s, color .15s; }
+.how-many b { font: 400 1.35em/1 var(--display); } .how-many small { opacity: .8; } .how-many .on { background: #fff1d8; color: #24140c; } .how-many button:disabled { opacity: .4; }
+.plain .how-many { background: #3d0c06; } .plain .how-many .on { background: var(--yolk); color: #47140a; }
 
 /* Three and three, as at a long table: the turn goes round, and so the sides alternate. */
 .six .places { grid-template: 1fr 1fr / repeat(3, minmax(0, 1fr)); }
