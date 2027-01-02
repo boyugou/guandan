@@ -22,7 +22,7 @@ import type { Settings as TableSettings } from '../table/protocol';
 import { wanted } from '../table/settings';
 import { mayCount, mayRecall } from './words';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, queue, roomFailed, session, setup, sheet } from './state';
 import { SkillSheet } from './room';
 import './settings.css';
 
@@ -174,6 +174,7 @@ export function Settings() {
         <>
         <Group class="menu">
           {canMove(scene!) && <Go onClick={() => (sheet.value = 'seats')}>{t('换座位')}</Go>}
+          {s!.table && playing.phase === Phase.MatchOver && queue.value.length > 0 && s!.table.losers > 0 && <Go onClick={() => (s!.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
           {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
           {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
           {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}

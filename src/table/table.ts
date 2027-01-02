@@ -7,7 +7,7 @@ import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
-import { onward, recalled, settle, wanted, mayUndo } from './settings';
+import { onward, recalled, settle, wanted, mayUndo, open } from './settings';
 import { begun, count, isTally, moved, tell, type Story, type Tally } from './story';
 
 export interface Thinker {
@@ -117,6 +117,8 @@ export class Table {
   private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number } | null = null;
   /** That person asks to have it back. */
   private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** Whoever waits is looking on. */
+  private shown = false;
   /** Who has taken something back in this round. */
   private undone = new Set<Seat>();
   /** The round that goes on, to look back at. */
@@ -250,6 +252,7 @@ export class Table {
       if (seat === undefined) {
         this.waits(port, cleanName(name) || GUEST, sit);
         port({ at: 'no', why: 'full' });
+        if (this.game) this.shows([port]), (this.shown = true);
         return null;
       }
       p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [], named: [] };
@@ -541,6 +544,33 @@ export class Table {
     this.tell();
     this.stir(seat);
     this.next();
+  }
+  /** A match is over and others wait: as many of those who lost get up for them, and wait in their turn. Nobody asks the host to. */
+  rotate() {
+    const { winner } = this.game?.look(0) ?? { winner: -1 };
+    if (!this.over() || winner < 0 || !this.queue.size) return;
+    const first = [...this.queue];
+    const losers = this.seats.flatMap((s) => { const { person: p } = this.chairs[s]; return (s & 1) !== winner && p?.port && !p.host ? [{ s, p, port: p.port }] : []; }).slice(0, first.length);
+    for (const { s, p } of losers) {
+      this.leave(p);
+      // not back at once to the seat that they have just given up
+      this.sat.delete(p.key);
+      this.chairs[s].offer = true;
+    }
+    for (const [, { sit }] of first.slice(0, losers.length)) sit?.();
+    for (const { p, port } of losers) {
+      p.port = null;
+      port({ at: 'no', why: 'full' });
+      this.waits(port, p.name);
+    }
+    this.room();
+    this.tell();
+    this.go();
+  }
+  /** How many would get up. */
+  get losers() {
+    const { winner } = this.game?.look(0) ?? { winner: -1 };
+    return !this.over() || winner < 0 ? 0 : Math.min(this.queue.size, this.seats.filter((s) => (s & 1) !== winner && this.chairs[s].person?.port && !this.chairs[s].person!.host).length);
   }
   /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
@@ -890,6 +920,17 @@ export class Table {
         },
       }));
     }
+    if (this.queue.size && (this.game || this.shown)) this.shows(), (this.shown = !!this.game);
+  }
+  /** Whoever waits for a seat looks on meanwhile, and sees no hand. */
+  private shows(ports: Iterable<Port> = this.queue.keys()) {
+    const { game } = this;
+    const look = game && open(game.look(0), game.look(1));
+    const scene: Scene | null = look && {
+      seats: this.sitters(), settings: this.settings, me: null, host: false, look: recalled(look, this.settings), left: this.clockLeft(this.settings.clock && this.clockAt ? Math.max(0, this.clockAt - Date.now()) : null), turn: this.turn, ready: [...this.ready], watch: true,
+      ...(this.story && { rounds: this.story.rounds }),
+    };
+    for (const port of ports) alone(() => port({ at: 'watch', scene }));
   }
   private clockLeft(left: number | null): number | null {
     if (left !== null || !this.settings.clock || !this.game || this.over()) return left;

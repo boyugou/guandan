@@ -18,7 +18,7 @@ export const tookPart = (scene: Scene) => playing === roundOf(scene);
 effect(() => {
   const scene = session.value?.link.scene.value;
   // what is only tried or looked back at does not count
-  if (!scene?.look || session.value?.practice) return;
+  if (!scene?.look || scene.watch || session.value?.practice) return;
   if (!scene.look.result) {
     const now = roundOf(scene);
     if (now !== playing) put('playing', (playing = now));

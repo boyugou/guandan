@@ -135,7 +135,8 @@ export function resultOf(scene: Scene, look: Look) {
   const us = team(look.me);
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
-  const ready = scene.ready.includes(look.me);
+  // whoever only looks on has nothing to be ready for
+  const ready = !!scene.watch || scene.ready.includes(look.me);
   // six wait for everybody, also for whoever is not there
   const all = scene.seats.length > 4;
   const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
@@ -164,7 +165,7 @@ export function resultOf(scene: Scene, look: Look) {
   // somebody may have gone for tea without closing the page
   const { table } = session.value!;
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
-  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order };
+  if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('这一场已结束') : t('这一副已结束'), gain: scene.watch ? '' : t('你将从下一副加入'), change, levels: !r.over, over: r.over, order: r.order };
   return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 

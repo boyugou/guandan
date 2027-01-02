@@ -1380,6 +1380,34 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** Five friends at a table for four: the fifth looks on, and sits down when somebody leaves. */
+  async watch() {
+    for (const flat of [true, false]) {
+      const r = await room({ flat, view: { width: 568, height: 320 } });
+      for (const name of ['小丁丁', '老魏', '大伟']) await r.join(name, { flat: true });
+      const five = await person('戊戊', r.link, r.brokers, { flat, view: { width: 568, height: 320 } });
+      await press(five, '进房间');
+      await sees(five, '座位已满');
+      await r.begin();
+      await until(() => five.page.evaluate(() => document.body.innerText.includes('正在观看')), 'the fifth looks on');
+      await play(r.people, async () => (await scene(r.people[1])).look.log.length > 6);
+      await pause(flat ? 600 : 3500);
+      await shot(five, `watch-${flat ? 'plain' : 'real'}`);
+      const at = await five.page.evaluate(() => ({ hand: document.querySelectorAll('.hand .card').length, blocked: !!document.querySelector('.shade') }));
+      say(!at.hand && !at.blocked, `${flat ? 'plain' : 'real'}: who waits sees the table, and no hand ${JSON.stringify(at)}`);
+      const gone = r.people.splice(3, 1)[0];
+      await press(gone, '菜单');
+      await press(gone, '离开');
+      await until(async () => (await scene(five))?.me === 3 || (await scene(five))?.me >= 0, 'the fifth has the seat');
+      r.people.push(five);
+      await agrees(r, five);
+      await until(() => five.page.evaluate(() => document.querySelectorAll('.hand .card').length > 0 && !document.body.innerText.includes('正在观看')), 'and the hand');
+      say(true, 'and sits down when somebody leaves');
+      await play(r.people);
+      await gone.context.close();
+      await r.close();
+    }
+  },
   /** A misclick: the opponent is asked, and the cards come back. */
   async undo() {
     for (const flat of [true, false]) {

@@ -113,7 +113,9 @@ export function parseTell(text: string): Tell | null {
     return null;
   }
   if (!some(t)) return null;
+  if (t.at === 'watch' && t.scene === null) return { at: 'watch', scene: null };
   switch (t.at) {
+    case 'watch':
     case 'scene': {
       const s = t.scene;
       // a table of an older version does not know these yet, and is played with all the same

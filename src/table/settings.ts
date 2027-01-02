@@ -55,6 +55,12 @@ export function recalled(look: Look, { recall: may, counter }: Lookup): Look {
   };
 }
 
+/** What everybody sees, made out of what seat 0 is shown. `other` is what somebody else is shown, for whom seat 0 is one of the others. */
+export function open(look: Look, other: Look): Look {
+  const { can, give, out, hand, ...rest } = look;
+  return { ...rest, hand: [], left: look.left.map((n, i) => (i === look.me ? other.left[i] : n)) };
+}
+
 /** How many plays there have been, with those that are not told any more. */
 export const played = (look: Look) => (look.gone ?? 0) + look.log.length;
 

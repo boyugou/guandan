@@ -115,6 +115,8 @@ export type Ask =
 /** From the table to a seat. */
 export type Tell =
   | { at: 'scene'; scene: Scene }
+  /** For whoever waits for a seat: what everybody at the table sees, and no hand. null when no match goes on. An older page passes it over. */
+  | { at: 'watch'; scene: Scene | null }
   | { at: 'hint'; moves: Move[]; turn: number }
   | { at: 'say'; seat: Seat; what: number }
   /** Typed by a person: plain text, never anything else. */

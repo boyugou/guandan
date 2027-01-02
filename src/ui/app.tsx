@@ -58,6 +58,10 @@ function Line() {
     const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
+  if (state === 'full' && s.link.scene.value?.watch) {
+    const { seats, look } = s.link.scene.value;
+    return <div class="slow looks-on" role="status"><span>{t('正在观看，画面以{name}的座位为准。有人离开后，你会自动入座。', { name: seats[look!.me].name })}</span><button type="button" onClick={leave}>{t('离开')}</button></div>;
+  }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
