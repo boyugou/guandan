@@ -1,5 +1,7 @@
 # GitHub downloads
 
+The stable links in both READMEs and `site/links.json` follow GitHub's latest release. A prerelease has its own tag link. When promoting a preview, check all four stable links anonymously and update the player counts and version notes in the READMEs and in the site's download section. Remove the preview link and its translations if the preview has ended.
+
 Use one tested commit for all four files. The version in `package.json` determines the tag, for example `v1.0.0`. Run `npm ci` with Node 22 before building. These downloads are independent of App Store Connect.
 
 | Published name | Build and check |

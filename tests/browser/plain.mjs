@@ -3,6 +3,9 @@
 import { E, engine, save, sit } from './fingers.mjs';
 import { act, browser, done, errors, open } from './player.mjs';
 
+// what still flies in is not measured
+const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 8000 }).catch(() => {});
+
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
 for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], [1440, 900], [390, 844]]) {
@@ -16,10 +19,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 20000 });
   say(!fetched.some((f) => /^(stage|eggs|faces|yard)[-.]/.test(f)), `fetches ${fetched.filter((f) => /^(stage|eggs|faces|yard)[-.]/.test(f))}`);
   /** Pairs of things that lie over each other, and things that reach out of the screen. */
-  // what still flies in is not measured
-  const settle = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 8000 }).catch(() => {});
   const clear = async (where, ...names) => {
-    await settle();
+    await settle(page);
     const wrong = await page.evaluate((names) => {
       const all = names.flatMap((q) => [...document.querySelectorAll(q)].map((el) => ({ q, el, r: el.getBoundingClientRect() }))).filter((x) => x.r.width && getComputedStyle(x.el).opacity > 0.1);
       const out = [];
@@ -187,7 +188,7 @@ console.log(`${wide.map((w) => `${w.n} cards from side ${w.side}`).join(', ')}, 
         for (const e of document.querySelectorAll('.verdict .order li > span:last-child')) e.textContent = '隔壁的王大爷来了';
       }, [title, gain, over]);
       await page.waitForTimeout(150);
-      await settle();
+      await settle(page);
       const wrong = await page.evaluate(() => {
         const out = [];
         const box = (e) => { const r = document.createRange(); r.selectNodeContents(e); return e.matches('button, .egg') ? e.getBoundingClientRect() : r.getBoundingClientRect(); };

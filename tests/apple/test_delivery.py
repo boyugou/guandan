@@ -174,11 +174,15 @@ class TestFlight(unittest.TestCase):
 
     def test_localized_room_checks_match_the_platform(self):
         for platform in ('IOS', 'MAC_OS', 'VISION_OS'):
-            for locale, controls, classic in [('zh-Hans', ('下一副', '打字', '麦克风', '录音权限'), '经典牌桌'),
-                                              ('en-US', ('Next round', 'typed chat', 'microphone', 'recording permission'), 'Classic table')]:
+            for locale, controls, classic in [
+                ('zh-Hans', ('手牌两端', '下一副', '六人桌', '请离座', '只看上一轮', '打字', '麦克风', '录音权限'), '经典牌桌'),
+                ('en-US', ('both ends', 'Next round', '6 players', 'Ask to leave', 'Last trick', 'typed chat',
+                           'microphone', 'recording permission'), 'Classic table'),
+            ]:
                 with self.subTest(platform=platform, locale=locale):
                     text = beta.instructions(platform, locale)
                     self.assertEqual(classic in text, platform == 'VISION_OS')
+                    self.assertEqual('iPhone' in text, platform == 'IOS')
                     for expected in controls:
                         self.assertIn(expected, text)
 

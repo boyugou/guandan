@@ -56,16 +56,18 @@
 
 [网页版](https://boyugou.github.io/guandan/play/?lang=zh)把牌桌和机器人加载完，就能断网玩。iPhone 和 iPad 也可以[添加到主屏幕](https://boyugou.github.io/guandan/#take)。第一次从主屏幕打开时要联网。
 
-[v1.0.0](https://github.com/boyugou/guandan/releases/tag/v1.0.0) 的四个下载包都只支持四人桌。约六个人时，请大家都用网页版。要把当前网页存到电脑上，可以下载[网站同步版 HTML](https://boyugou.github.io/guandan/guandan.html)。
+**约六个人，或在手机上打牌**，推荐[直接开桌](https://boyugou.github.io/guandan/play/?lang=zh)。要存到电脑上，选[网站同步版 HTML](https://boyugou.github.io/guandan/guandan.html)。两者都有最新的手牌和座位修复。
 
-| 版本 | 打开方式 |
+[v1.1.0 预发布版](https://github.com/boyugou/guandan/releases/tag/v1.1.0)也有下面四种下载，支持六人桌，改进了手机上两端手牌的显示。用这个版本在小屏幕上请人离座，建议先把画面切到「简洁」。
+
+| [v1.0.0 稳定版](https://github.com/boyugou/guandan/releases/tag/v1.0.0) · 四人桌 | 打开方式 |
 | --- | --- |
 | [单文件 HTML](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | 下载到电脑，双击就能离线打。 |
 | [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Apple 已公证。支持 macOS 13.3 及以上的 Apple 芯片和 Intel 机型。把游戏拖到「应用程序」。 |
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-单文件里有院子、灯下、团圆和湖边四个场景。网页版和三个应用版还可以坐在火车上打，或在雪夜围炉打。
+单文件里有院子、灯下、团圆和湖边四个场景。应用版还能坐在火车上打，或在雪夜围炉打。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。
 
 <p align="center">
   <img src="src/assets/places/thumb-yard.webp" width="32%" alt="院子">
