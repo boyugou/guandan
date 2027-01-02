@@ -1,18 +1,13 @@
-// A small MQTT 3.1.1 client over WebSocket, as much of it as a room needs: subscribe, publish without receipts, a last
-// will. `Hub` holds lines to several brokers at once, so that it does not matter when one of them is gone.
+// The room service speaks a subset of MQTT 3.1.1 over WebSocket.
+// The two channels are independent but use one provider. A failure never selects another service.
 // https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 
 import { every, once, stop } from '../beat';
-import { Relay, RELAYS } from './nostr';
+import { roomOrigin } from './service';
 import { Cutter, packet, type Bytes } from './packet';
 export { Cutter, packet, type Bytes } from './packet';
 
-/**
- * Public brokers that answered when they were tried (docs/online.md), of three operators. They are meant for trying
- * things out and promise nothing: that is why there are several, why all that they see is noise to them, and why the
- * game leaves them as soon as two devices have found each other.
- */
-export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = [0, 1].map((i) => roomOrigin + '/room/' + i);
 
 /** Seconds after which the broker takes a silent client for dead; we say something twice as often. */
 const ALIVE = 20;
@@ -22,8 +17,6 @@ const PATIENCE = [7000, 15_000];
 const WOKEN = 2500, DOUBT = 5000;
 /** ms without any broker until the page asks whether there is a network at all, and until it asks again. */
 const WITHOUT = 9000, ASK = 30_000;
-/** ms without any broker until the second way is taken, and with one until it is left again. */
-const SECOND = 8000, AGAIN = 30_000;
 const utf8 = new TextEncoder();
 const text = (s: string): number[] => {
   const b = utf8.encode(s);
@@ -70,7 +63,9 @@ export class Broker implements Way {
     stop(this.late);
     let s: WebSocket;
     try {
-      s = this.socket = new WebSocket(this.url, 'mqtt');
+      // The routing tag is separate from the invitation secret and never goes in the URL.
+      const room = this.will?.topic.split('/')[0];
+      s = this.socket = new WebSocket(this.url, 'guandan.v1.' + room);
     } catch {
       return this.again();
     }
@@ -198,24 +193,14 @@ export class Hub {
   onchange: (which: Way) => void = () => {};
   private readonly topics: Set<string>;
   private brokers: Broker[] = [];
-  /** The second way, while there is no broker. */
-  private relays: Relay[] = [];
-  private get ways(): Way[] {
-    return [...this.brokers, ...this.relays];
-  }
-  /** False while nobody is looked for: then the second way is not taken. */
-  wanted: () => boolean = () => true;
   private readonly wake = () => {
     if (document.visibilityState !== 'visible') return;
     // it may be another network now, and another answer
     this.asked = 0;
-    for (const b of this.ways) b.check();
+    for (const b of this.brokers) b.check();
   };
   private doubted = 0;
-  /**
-   * Web pages come through and no broker does. Theirs are ports that the networks of some firms, schools and hotels do
-   * not let out (8084, 8081); none of the operators takes us on 443 (docs/online.md).
-   */
+  /** The page is reachable but neither WebSocket is. */
   barred = false;
   onbarred: (barred: boolean) => void = () => {};
   /** Since when there is no broker, or there is one. */
@@ -234,9 +219,8 @@ export class Hub {
     document.addEventListener('visibilitychange', this.wake);
   }
   get up() {
-    return this.ways.filter((b) => b.up).length;
+    return this.brokers.filter((b) => b.up).length;
   }
-  /** By a broker, and not only by the second way. */
   get served() {
     return this.brokers.some((b) => b.up);
   }
@@ -247,8 +231,6 @@ export class Hub {
     const now = Date.now();
     const has = this.served;
     if (has !== this.had) [this.had, this.since] = [has, now];
-    if (!has && !this.relays.length && now - this.since > SECOND && navigator.onLine !== false && this.wanted()) this.relays = RELAYS.map((url) => new Relay(url, () => this.topics, this));
-    else if (this.relays.length && (has ? now - this.since > AGAIN : !this.wanted())) for (const r of this.relays.splice(0)) r.close();
     if (has) return this.bar(false);
     if (now - this.since < WITHOUT || now - this.asked < ASK) return;
     this.asked = now;
@@ -259,7 +241,7 @@ export class Hub {
   doubt() {
     if (Date.now() - this.doubted < 2 * DOUBT) return;
     this.doubted = Date.now();
-    for (const b of this.ways) b.check(false);
+    for (const b of this.brokers) b.check(false);
   }
   change(which: Way) {
     this.onchange(which);
@@ -269,16 +251,16 @@ export class Hub {
   }
   subscribe(topic: string) {
     this.topics.add(topic);
-    for (const b of this.ways) b.subscribe([topic]);
+    for (const b of this.brokers) b.subscribe([topic]);
   }
   unsubscribe(topic: string) {
     this.topics.delete(topic);
-    for (const b of this.ways) b.unsubscribe(topic);
+    for (const b of this.brokers) b.unsubscribe(topic);
   }
   /** Over one broker if it is there, or else over all. */
   publish(topic: string, body: Uint8Array, over: Way | null = null) {
     if (over?.up) over.publish(topic, body);
-    else for (const b of this.ways) b.publish(topic, body);
+    else for (const b of this.brokers) b.publish(topic, body);
   }
   drain() {
     removeEventListener('online', this.wake);
@@ -286,10 +268,10 @@ export class Hub {
     document.removeEventListener('visibilitychange', this.wake);
     stop(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
-    for (const b of this.ways) b.drain();
+    for (const b of this.brokers) b.drain();
   }
   close() {
     this.drain();
-    for (const b of this.ways) b.close();
+    for (const b of this.brokers) b.close();
   }
 }

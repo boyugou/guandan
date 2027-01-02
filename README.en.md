@@ -50,7 +50,7 @@ In the [web game](https://boyugou.github.io/guandan/play/?lang=en), tap **FRIEND
 
 ### Staying connected
 
-Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
+Keep the host’s tab open and share the link only with the people at your table. Online rooms now use a dedicated encrypted relay. Older versions still use public test services. Update everyone’s game and create a new invitation. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 

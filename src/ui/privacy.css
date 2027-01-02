@@ -3,7 +3,8 @@
 .settings .privacy { scroll-margin-top: max(54px, calc(54px * var(--u))); }
 .privacy p, .online-notice .body > p { margin: 0 0 .55em; line-height: 1.45; }
 .privacy h3 { margin: .85em 0 .25em; font-weight: 600; }
-.privacy a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+.contact-developer { display: block; padding: .8em 0; }
+.privacy a, .contact-developer { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
 .erase-game { margin-bottom: 1em; }
 .erase-game button + button { margin-inline-start: .5em; }
 .privacy code { font-size: .9em; user-select: text; -webkit-user-select: text; }

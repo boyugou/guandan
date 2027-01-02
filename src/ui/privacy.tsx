@@ -72,13 +72,13 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
 export function OnlineNotice({ decide }: { decide: (way: Online | false) => void }) {
   return (
     <Sheet class="online-notice" title={t('网上联机')} onClose={() => decide(false)}>
-      <p>{t('消息加密后，由 EMQ 和 Mosquitto 的服务器中转，Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接时，同桌也可能看到。')}{t('如果连不上这些服务器，改用 nos.lol 和 nostr.mom 中转。')}</p>
+      <p>{t('专用中转由 Cloudflare 托管，传输加密消息，能看到 IP 和连接时间。双方同意才尝试直连，尝试时对方就可能看到你的 IP。')}</p>
       <p>{t('请只把链接发给信任的人。同桌能看到你的昵称和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。本机会记住你的选择，可以在“个人设置”中更改。')}</p>
       <Privacy />
       <div class="decide">
         <Button onClick={() => decide(false)}>{t('暂不连接')}</Button>
         <Button class="relay-online" onClick={() => decide('relay')}><span>{t('只用中转')}</span><small>{t('不能语音，可能慢一些')}</small></Button>
-        <Button class="accept-online" kind="main" onClick={() => decide('direct')}>{t('同意并连接')}</Button>
+        <Button class="accept-online" kind="main" onClick={() => decide('direct')}>{t('允许直连')}</Button>
       </div>
     </Sheet>
   );

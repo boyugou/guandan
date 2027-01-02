@@ -11,6 +11,11 @@ export const REPORT_TO = __REPORT_TO__;
 /** The apps for Android and Windows open nothing outside themselves. */
 const opens = () => !('guandanApp' in window) || /Mac|iPhone|iPad/.test(navigator.userAgent);
 
+/** A plain external link, with no referrer or access to the opener. */
+export function Contact() {
+  return REPORT_TO && opens() ? <a class="contact-developer" href={REPORT_TO + (lang.value === 'en' ? 'en/' : '')} target="_blank" rel="noopener noreferrer">{t('联系开发者')} ↗</a> : null;
+}
+
 export function Report({ onClose }: { onClose: () => void }) {
   const copied = useSignal(false);
   const page = `${REPORT_TO}${lang.value === 'en' ? 'en/' : ''}#conduct`;

@@ -1,6 +1,6 @@
 # Rooms on the web
 
-Any page of the game on https can open a room: no app, no server of ours, friends on any network. One link or QR code, and whoever opens it is in. This page is for people who change it.
+The host’s device runs the game. A link or QR code lets guests join from a browser. An online table uses a dedicated relay on Cloudflare. Keep the link private.
 
 ## How it works
 
@@ -9,23 +9,22 @@ Any page of the game on https can open a room: no app, no server of ours, friend
 | `src/net/web.ts` | `WebRoom`, the side that deals, does what `Lan` in `src/table/protocol.ts` asks for. `WebLine` is the side of a guest, used by `far` in `link.ts` like a WebSocket |
 | `src/net/pair.ts` | one guest and the table: everything arrives once and in order, whichever way it takes |
 | `src/net/direct.ts` | the direct way, WebRTC |
-| `src/net/mqtt.ts` | the lines to the brokers, MQTT 3.1.1 over WebSocket |
-| `src/net/nostr.ts`, `src/net/schnorr.ts` | the second way, when no broker answers |
+| `src/net/mqtt.ts` | two channels to the room service using a subset of MQTT 3.1.1 over WebSocket |
 | `src/net/seal.ts` | keys and sealing |
 | `src/ui/invite.tsx` | the link and the QR code |
 | `src/net/voice.ts`, `src/ui/voice.tsx` | talking |
 | `src/ui/together.tsx` | people in the same room |
 
 1. The page that deals makes a pair of keys (ECDH, P-256). The link ends in `#r=` and 16 bytes, a hash of the public key: the **mark**. What stands behind `#` a browser sends to nobody.
-2. Both sides connect to all brokers at once and meet on a topic made from the mark (HKDF). The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
-3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. All of it goes over one broker, the one that answered last, and over all of them when something is not confirmed in time: what an answer usually takes, and a little more.
+2. After consent, both sides open `/room/0` and `/room/1` on the same relay over WSS. A routing tag derived from the mark travels in the WebSocket subprotocol. The service selects a Durable Object per tag and channel. The guest knocks, the table answers with its public key, and the guest checks it against the mark. These two messages are sealed with a key that also comes from the mark.
+3. From then on each guest has keys of their own with the table, one for each direction (AES-GCM). The guest is in and can play. The last channel to answer handles traffic. A late acknowledgment triggers a retry on both. They share one operator and can fail together.
 4. If both players allow it, the two look for a direct connection, with their descriptions sent over the sealed line. Once it is open, the game moves there and the brokers carry nothing but a sign of life. If it breaks, the brokers take over without a gap, and the guest tries again later.
 
 ### Who can see network addresses
 
 Before a device goes online for the first time it asks once: connect (directly where that works), use the encrypted relay alone, or stay offline. The answer is kept in `guandan.online`, for this device and for the services named in the question (`SERVICES` in `src/ui/state.ts`: count it up when they change, and everybody is asked anew). It is changed under 个人设置 → 网上联机, from the next room on. [ICE may expose addresses](https://www.w3.org/TR/webrtc/#dom-rtcicecandidate-address) to the other party before a direct connection works. Relay only keeps both endpoints from gathering candidates or opening a voice path for that pair. The relay still handles connection metadata. A second guest can use a different setting.
 
-A tab can resume its room when it is loaded anew, as long as the answer is there. Both ends must explicitly enable the direct path in the handshake. An older game lacks the choice and can initiate its own handshake, so update all devices. A new device never sends its own candidates to an older version. Run `node tests/browser/web.mjs dist privacy relayChoice` to check both roles and reloads.
+A tab can resume its room when it is loaded anew, as long as the answer is there. Both ends must explicitly enable the direct path in the handshake. The old public channels and dedicated channels cannot meet. Update both ends, close the old room and share a fresh invitation. Run `node tests/browser/web.mjs dist privacy relayChoice` to check both roles and reloads.
 
 ### Bad networks
 
@@ -39,7 +38,7 @@ What was lost must not hold up the rest for long:
 - When something stays without an answer, the lines to the brokers are tried too: after a change of network they may be dead without having said so.
 - Opening an invitation may fetch the game from its web host. The policy comes with the game and can be read before any relay or STUN connection. Only an accepted online session may reconnect on reload. An old tab or a saved match without the answer cannot authorize a connection.
 
-Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
+Historical measurements before the migration to two dedicated channels, using `node tests/browser/web.mjs dist weather`, Chromium, one guest on a bad network, the host on a good one, one match each. Times in ms; the delay is there and back; “middle / nine of ten / worst” from the table to the guest. With a delay of 800 nothing can arrive before 400.
 
 | The guest's network | Before | Now |
 |---|---|---|
@@ -76,7 +75,7 @@ What the guest reads meanwhile: after 3 s without an answer a small “网络较
 - **Whoever the host removes** (移出房间, at the seats or under 换人) stays out of this room: the table keeps their key (`Saved.out`) and refuses it, whatever name they give, after a reload of either side and in the next match. They do not get into the queue either. “已移出 N 人” stands where the host removed them and lets them in again; they have to open the link themselves. A friend who takes the seat comes by the same link. This is the key of one browser: with another device, in a private window or after clearing the browser's data the same person is somebody new. What ends that is a new room with a new link. In a local room the address stays the same, so there only the Wi-Fi itself is a limit.
 - **Whoever is blocked** (屏蔽: in the chat's list, and under 屏蔽玩家 in the menu and the settings of the room, one list) is neither read nor heard by that listener and cannot ring; whoever shares their microphone is not heard either. The loudspeaker beside a player mutes the voice alone. Both hold on another seat, by another name, after a reload of either page and in a new tab. The device keeps the badges for 12 hours after the game was last opened (`src/mutes.ts`). With a new key the person is somebody new here as well.
 - **What the host can prevent before it is said**: with typing switched off in the room's settings the table passes on no typed words, whatever a page sends. Phrases and faces stay. A voice is heard only by choice of who speaks; the host cannot switch off voices for all, only mute for themselves or remove the speaker.
-- **举报玩家** opens the page of [the support service](../services/README.md) in the browser. The build takes its address from `GUANDAN_SUPPORT` (`scripts/report.mjs`; on GitHub a variable of the repository). Without it nothing is shown, in the game or on the site. Nothing is handed over but the kind of report. The apps for Android and Windows open nothing outside, so there the address can be copied. The apps need the variable when they are built.
+- **举报玩家** opens the [private form](../services/README.md) in the browser. Only the category travels in the fragment. Android and Windows show an address to copy. Official builds use `src/net/service.ts`. For development, `GUANDAN_SUPPORT` overrides the form address. An explicitly empty override hides the report action in the game.
 - Everything that arrives goes through `src/table/parse.ts`, from the table as well as from a guest.
 
 ### Blocking and moderation
@@ -85,7 +84,7 @@ Player badges let the device follow a speaker through a rename, seat change or r
 
 - The host can turn off typed chat in the rules. Each client checks common abusive language and links locally. The host also filters names before queueing or assigning a seat and filters text before forwarding. A receiving client checks older hosts' messages and names again. These checks cannot catch all abuse or moderate live audio.
 - On Apple Vision Pro, choose **Classic table** first to reach these controls.
-- See the [support service](../services/README.md) for the operator procedure. A private report requires a deployed inbox. Never share an invite or identify a player in a public issue.
+- See the [support service](../services/README.md) for the operator procedure. Never share an invite or identify a player in a public issue.
 
 ## Talking
 
@@ -110,27 +109,17 @@ Two devices side by side would play everything twice, and each microphone would 
 - A silent device still plays what only its owner needs: touches, sorting, the last seconds, “your turn” (`OWN` in `src/audio/index.ts`).
 - In rooms on the web everybody is apart at first. Who comes by an address of the local Wi-Fi is put into the host's room once, and told so on the screen. Tailscale does not count as near.
 
-## Brokers and STUN servers
+## Relay and STUN
 
-See the [network and retention review](../services/README.md) for the host and guest paths, the legacy endpoints and the separate Workers for private rooms and support. The presence of server code alone does not change the endpoints in a client.
+[The service inventory](../services/README.md) explains processing and retention, including the public brokers in older builds. The current client connects only to `guandan-rooms.boyugou.workers.dev` on port 443. It uses [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) on UDP 3478 for a mutually agreed direct connection. If STUN is unavailable, the relay still carries game traffic. If both relay channels are unreachable, a new online room cannot open. Local and solo play are independent.
 
-Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subscribed:
+When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
 
-| Broker | Ready after | There and back, median | What its operator says |
-|---|---|---|---|
-| `broker.emqx.io:8084` | 1.1 s | 0.16 s | “Prototype, learn, and test”; “Do not send sensitive data” |
-| `broker-cn.emqx.io:8084` | 1.1 s | 0.16 s | the same operator |
-| `broker.hivemq.com:8884`, until the version with the second way | 1.3 s | 0.16 s | “quick, temporary MQTT testing”, “not intended for private or production data” |
-| `test.mosquitto.org:8081` | 13 s | 0.16 s to 0.26 s | “free to use it for any application, but please do not abuse or rely upon it for anything of importance” |
-| `mqtt.eclipseprojects.io:443`, `public.mqtthq.com:8084` | never | | not used |
+It cannot be told apart from all brokers being down, so the text says “好像”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “还没连上网”.
 
-None of them promises anything, and all but Mosquitto say that they are for learning and testing. HiveMQ rules out what we do, so it is not used any more (see [below](#who-gets-to-see-what-and-on-what-terms)). Versions before and after that meet over the other three. **It is a guest's place, not ours**: any of them may close, or ask us to stay away. That is why there are two operators and a [second way](#when-no-broker-answers), why the game leaves them as soon as there is a direct connection, and why `BROKERS` in `mqtt.ts` is one line to change. A broker of our own, if the game is ever played by many, would be one more address there.
+### Historical comparison of services
 
-The client now uses only [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) on port 3478. The service sees the public address and timing. Its provider does not promise a specific retention period for STUN logs in that FAQ. The old Xiaomi endpoint no longer has a fallback role.
-
-### Who gets to see what, and on what terms
-
-Read on 2 January 2027. “Logs: not said” means that we looked and found nothing, not that there are none.
+Read on 2 January 2027. The public MQTT and Nostr rows describe older clients. Current versions have no public fallback. GitHub Pages still hosts the web game and Cloudflare STUN remains optional. “Logs: not said” means that we looked and found nothing, not that there are none.
 
 | Service | When a device connects | What it gets | Its terms | Logs |
 |---|---|---|---|---|
@@ -141,37 +130,7 @@ Read on 2 January 2027. “Logs: not said” means that we looked and found noth
 | `nos.lol`, `nostr.mom` (one operator) | only after 8 s without any broker | IP address, times, sizes, the topic, sealed messages, a key made for the visit | [terms](https://nos.lol/terms.txt): as it is, for “users and bots” | “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”; messages about 5 minutes in memory; how long addresses are kept is not said |
 | GitHub Pages | when the page is loaded, when it looks for a new version, and with one `HEAD` when no broker answers | IP address, the page asked for, without what stands behind `#` | [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | for security, as GitHub says |
 
-- **A game alone, and a room on the local network, connect to none of these** (the web page itself comes from GitHub Pages). In the code only `newWeb` in `src/ui/state.ts` opens a room on the web: by 好友对战 on the web, by 通过互联网邀请好友 in an app, when the host's page is loaded anew in an open room, and by 继续牌局 if friends were in that match, because they come back by the same link.
-- **HiveMQ's words do not allow what we do**, however little it is: the published game is use in production. That is why it was taken out. **EMQX's words leave no more than a doubt in our favour**: a game among friends is not learning or testing, and nothing there forbids it either. We use it until there is something of our own ([services/rooms](../services/README.md)), and take it out if they ask.
-- **What the store answers say**: “Data Not Collected” (`apple/store/zh.md`) and an empty list in `PrivacyInfo.xcprivacy`. The developer does get nothing. But Apple counts what partners keep for longer than a request needs, and for none of these services do we know how long an address is kept. So the answer cannot be shown to be right as long as rooms on the web use them.
-
-### A network that lets only web pages through
-
-The networks of some firms, schools and hotels let out port 443 and not 8084 or 8081. None of our operators takes MQTT over WebSocket on 443:
-
-- None of them lists it: [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) has 8084, [Mosquitto](https://test.mosquitto.org/) 8081 and 8091.
-- One connection each, on 1 January 2027: the addresses take TLS on 443, but an ordinary web server is there. EMQX answered the upgrade to WebSocket with 301, and Mosquitto with its front page.
-
-So the page says what helps. When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
-
-It cannot be told apart from all brokers being down, so the text says “可能”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “网络未连接”.
-
-### When no broker answers
-
-After 8 seconds without any broker a page takes a second way: two public relays of Nostr on port 443, `nos.lol` and `nostr.mom` (`src/net/nostr.ts`). As soon as a broker has been there for 30 seconds they are left again. While there is a broker, nobody connects to them, and a guest with a direct connection does not either.
-
-- **Who is helped**: a room in which host and guests have no broker, because both operators are down, or because everybody sits in the same firm, school or hotel that lets only port 443 through.
-- **Not helped**: two people of whom only one is behind such a network. The other one has a broker and does not listen on the relays. The guest reads what helps, and so does the host, whose room is open but not for everybody. To help there without a press, every host would have to be connected to the relays all the time.
-- **Why these**: of the relays tried they are the ones with [terms](https://nos.lol/terms.txt) (read again on 2 January 2027), and those say “Nostr is open to users and bots”. They promise nothing. Both belong to one operator and run on one machine, so they are one way and not two. `relay.damus.io` passed nothing back in the test. `offchain.pub` and `relay.primal.net` did, but we found no terms of theirs.
-- **Their limits** for each address: 100 messages in 10 s, 400 in 5 min, 1,100 in an hour. We keep to 30 and 180. That is enough to meet, after which the game goes directly. If no direct connection comes about either, a match over them is slow and may stall.
-- **What we leave there**: events of kind 24933. Kinds from 20000 to 29999 are passed on and not stored; [their page](https://nos.lol/) says that they “live in RAM for about 5 minutes”. In an event are a key made for the visit, the time, the topic and the sealed message.
-- **What they see**: addresses and times, as the brokers do, and the same noise. Their page: “we see IP addresses for rate limits, spam checks and firewall bans, and keep an internal ban ledger”, and “There is a possibility that your IP address may leak to AI companies.” How long addresses are kept is not said. That is one more reason not to use them without need.
-- Each message is signed (`schnorr.ts`, checked against the values in BIP 340) with that key, which proves nothing about anybody and is thrown away.
-- A device whose clock is more than a minute slow is refused by them.
-
-Tried on 1 January 2027 over the real relays, with all brokers switched off in the page: a guest was in 10.1 s after pressing the button, connected directly, and had the right hand.
-
-Exchanging two codes by hand, as the sister project does it, was left out: it takes a step back from each guest to the host.
+Review the [Apple privacy disclosures](../apple/store/privacy.md) against the actual release. The site itself may load from GitHub Pages. Solo and local play open no online room connection.
 
 ### In one network
 
@@ -181,4 +140,4 @@ Two devices on the same Wi-Fi find the direct way inside it by themselves: each 
 
 ## Trying it
 
-`node tests/browser/web.mjs dist` runs rooms in real browsers, with brokers in the test itself and without the internet. `… live` uses the public ones, `… solid` takes pictures into `$SHOTS`.
+`node tests/browser/web.mjs dist privacy relayChoice safety report second` uses simulated network conditions. Start the local [room Worker](../services/README.md) and run `ROOM_PORT=19787 node tests/browser/web.mjs dist live dedicated` to exercise the service over loopback. Repeat with `BROWSER=webkit`. Live tests require an explicit target. For an authorized production smoke test, unset `ROOM_PORT` and opt in with `ROOM_DEPLOYED=1`. Only use synthetic identities and disposable invitations. Check connectivity from different networks separately.
