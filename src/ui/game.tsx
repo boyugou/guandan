@@ -361,7 +361,7 @@ export function Table({ scene }: { scene: Scene }) {
           {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
           {practice ? <PracticeTools scene={scene} practice={practice} /> : (
             <>
-              {scene.me !== null && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              {scene.me !== null && <IconButton name="robot" label={t('托管')} class={`icon-button auto-button ${auto ? 'on' : ''}`} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
               <IconButton name="gear" label={t('菜单')} onClick={() => settings()} />
             </>
           )}

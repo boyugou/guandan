@@ -67,7 +67,7 @@ export const en: Words = {
   '出牌以后': 'After a play', '重新排列': 'Sort again', '保持位置': 'Keep places', '新的一副': 'New round', '不改变': 'As before',
   '按住一张牌，可以拖到其他位置或拖进一组。': 'Hold a card, then drag it elsewhere or into a group.',
   '成组': 'Group', '拆开': 'Ungroup',
-  '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '菜单': 'Menu',
+  '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '由机器人替你出牌，随时可以取消': 'A robot plays your cards until you cancel', '菜单': 'Menu',
   '第 {n} 轮': 'Trick {n}', '上一轮': 'Previous', '下一轮': 'Next',
 
   // ---- what is said, short enough for two columns ----

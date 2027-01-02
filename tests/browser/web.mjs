@@ -2417,6 +2417,16 @@ const T = {
     say(hands.every((h) => h.length === 27) && Object.values(Object.groupBy(hands.flat(), String)).every((x) => x.length === 3), 'three decks are dealt, 27 cards to each');
     for (const p of r.people) await shot(p, `six-table-${p.name}`);
     await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
+    // three sit at the top, and the buttons leave them room also where one can talk
+    for (const p of r.people) {
+      const over = await until(() => p.page.evaluate(() => {
+        const a = document.querySelector('.tools:has(.mic)')?.getBoundingClientRect();
+        const all = [...document.querySelectorAll('.six.at2 .portrait, .six.at2 .about')].map((e) => [e.className, e.getBoundingClientRect()]);
+        return a && [all.length, ...all.filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2).map(([c]) => c)];
+      }), 'the microphone');
+      await shot(p, `six-buttons-${p.name}`);
+      say(over.length === 1 && (process.env.REAL === '1' || over[0] === 6), `the buttons of ${p.name} lie over nobody: ${over}`);
+    }
     let n = 0;
     await play(r.people, () => ++n > 40);
     const b = r.people[3], seat = (await scene(b)).me;

@@ -171,6 +171,14 @@ const alone = await play(solo, { minutes: 8, until: async (did) => {
   return did.next >= 2 && (await solo.locator('.hand .card').count()) > 0;
 } });
 must('rounds are played against robots, with hints', alone.hint > 5 && alone.next >= 2);
+// a robot plays for oneself, from the menu, until one takes the cards back
+await press('菜单');
+await solo.waitForSelector('.sheet');
+await press('托管', '.sheet button');
+await solo.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => /取消托管/.test(x.textContent + x.ariaLabel)));
+await solo.waitForTimeout(400);
+await press('取消托管');
+await solo.waitForFunction(() => ![...document.querySelectorAll('button')].some((x) => /取消托管/.test(x.textContent + x.ariaLabel)));
 // the match is kept, and goes on from the first page
 await solo.reload();
 await ready(solo);

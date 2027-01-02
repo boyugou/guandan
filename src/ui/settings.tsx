@@ -157,9 +157,11 @@ function Match({ close }: { close: () => void }) {
   const s = session.value!;
   const scene = s.link.scene.value!;
   const look = scene.look!;
+  const me = scene.me === null ? null : scene.seats[scene.me];
   return (
     <>
       <Group class="menu">
+        {scene.seats.length > 4 && me?.kind === 'person' && !me.auto && look.phase < Phase.RoundOver && <Go onClick={() => (s.link.ask({ do: 'auto', on: true }), close())} note={t('由机器人替你出牌，随时可以取消')}>{t('托管')}</Go>}
         {canMove(scene) && <Go onClick={() => (sheet.value = 'seats')}>{t('换座位')}</Go>}
         {s.table && look.phase === Phase.MatchOver && queue.value.length > 0 && s.table.losers > 0 && <Go onClick={() => (s.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
