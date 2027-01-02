@@ -126,7 +126,7 @@ const ends = async (p) => {
 /** The host sends a guest away at the seats: an older page has a button under each of them. */
 const sends = async (p, name) => {
   const old = await p.page.evaluate((name) => {
-    const seat = [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes(name) && !/你/.test(x.querySelector('.sitter').textContent));
+    const seat = [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes(name) && !/你(?!的)/.test(x.querySelector('.sitter').textContent));
     (seat.querySelector('.dismiss') ?? seat.querySelector('.sitter')).click();
     return !!seat.querySelector('.dismiss');
   }, name);
@@ -134,6 +134,8 @@ const sends = async (p, name) => {
   await press(p, '移出房间', '.dismiss');
   await press(p, '移出房间', '.sheet.instead button');
 };
+/** What buttons were called in versions that may still sit at a table with the new one. */
+const OLDER = { 好友对战: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
 const press = async (p, text, q = 'button') => {
   let before = '';
   // a panel that slides in is not where it will be
@@ -142,7 +144,8 @@ const press = async (p, text, q = 'button') => {
     before = `${at}`;
     return same ? at : null;
   };
-  const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
+  const at = await until(async () => still(await p.page.evaluate(([q, text, older]) => {
+    if (older && ![...document.querySelectorAll(q)].some((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text))) text = older;
     // the whole text first: one label may be part of another
     const whole = (b) => b.textContent === text || b.ariaLabel === text;
     for (const b of [...document.querySelectorAll(q)].sort((a, b) => whole(b) - whole(a))) {
@@ -157,7 +160,7 @@ const press = async (p, text, q = 'button') => {
       if (r.width && hit && (b.contains(hit) || hit.contains(b))) return b.contains(hit) ? [x, y] : null;
     }
     return null;
-  }, [q, text])), `${p.name} presses ${text}`);
+  }, [q, text, OLDER[text]])), `${p.name} presses ${text}`);
   if (at !== 'done') await p.page.touchscreen.tap(...at);
 };
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
@@ -796,7 +799,7 @@ const T = {
     const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
     const file = (n, what) => `lookup-${n}-${view.width}-${what}`;
     const has = (p, label) => p.page.evaluate((label) => !!document.querySelector(`.tools [aria-label="${label}"]`), label);
-    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌')].map(Number).join('');
+    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌') || await has(p, '看出过的牌')].map(Number).join('');
     const pick = (p, row, text) => p.page.evaluate(([row, text]) => {
       const b = [...document.querySelectorAll(`.choice[aria-label="${row}"] button`)].find((x) => x.textContent.trim() === text);
       b.scrollIntoView({ block: 'center' });
