@@ -1,5 +1,10 @@
 // Sentences that people type. They are shown as plain text and nothing else, and kept nowhere.
 
+import filters from './filters.txt?raw';
+
+// These patterns are data for the filter. They are never displayed or included in the UI font.
+const abusive = new RegExp(filters.trim().split(/\s+/).join('|'));
+
 /** Characters in one message. */
 export const LONGEST = 60;
 /** So many messages in so many ms, and a pause after each. */
@@ -11,7 +16,7 @@ export function objectionable(text: string) {
   const norm = text.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}]/gu, '');
   const compact = norm.replace(/[^\p{L}\p{N}]/gu, '');
   return /(?:https?|wss?):\s*\/|www\.|#r=|(?:微信|加群|扫码).{0,4}(?:返现|下注|赢钱|代充)/i.test(norm)
-    || /[操艹草肏][你尼他\u59b3][妈\u5abd]|[傻煞][逼比屄b]|[你\u59b3]全家死|死全家|狗[杂\u96dc]种|去死吧|弄死你|[杀\u6bba]你全家|[妈\u5abd]的[逼屄]|[约\u7d04]炮|裸聊|[发\u767c]裸照|[嫖赌]群/.test(compact)
+    || abusive.test(compact)
     || /fuck(?:you|off|ing|er)|motherfuck|asshole|kill(?:yourself|urself)|iwillkillyou|gokillyourself|sendnudes|suckmydick|n[i1]gg(?:er|a)|faggot/.test(compact)
     || /(?:^|[^a-z])(?:fuck|bitch|cunt|kys|dickhead|shithead|whore)(?![a-z])/.test(norm);
 }
