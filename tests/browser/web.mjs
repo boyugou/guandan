@@ -55,9 +55,9 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, consent = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
-  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
+  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct, consent }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
@@ -324,6 +324,72 @@ function player(r, n) {
   };
 }
 const T = {
+  async privacy() {
+    const brokers = [await new Broker().start()];
+    const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
+    const native = await person('本地', AT, brokers, { consent: false, init: () => {
+      window.guandanLan = { open: async () => ({ links: ['http://192.168.1.20:8000/'] }), send() {}, close() {}, drop() {} };
+    } });
+    try {
+      await press(native, '开房间');
+      await native.page.waitForSelector('.invitation .address');
+      await native.page.locator('.invitation .ways-in button').nth(1).click();
+      await native.page.locator('.open-web').click();
+      await press(native, '暂不联网');
+      say(await quiet(native), 'the local room stays local when its optional web link is declined');
+      await native.page.locator('.open-web').click();
+      await press(native, '同意并连接');
+      await native.page.waitForSelector('.invitation .code:not(.off)');
+      say(brokers[0].clients.size === 1, 'an accepted web link works alongside the local room');
+      await press(native, '关掉房间');
+      await until(() => !brokers[0].clients.size, 'closing a combined room disconnects the host');
+    } finally { await native.context.close(); }
+    const host = await person('阿庄', AT, brokers, { consent: false, view: { width: 568, height: 320 } });
+    try {
+      await press(host, '设置');
+      await host.page.locator('.settings .privacy summary').click();
+      await host.page.waitForSelector('.settings .privacy p');
+      await until(() => host.page.locator('.settings .privacy p').first().evaluate((p) => {
+        const b = p.closest('.body').getBoundingClientRect();
+        const r = p.getBoundingClientRect();
+        return r.top >= Math.max(b.top, p.closest('.body').querySelector('.parts').getBoundingClientRect().bottom) && r.bottom <= b.bottom;
+      }), 'the first paragraph comes into view');
+      await shot(host, 'privacy');
+      await host.page.keyboard.press('Escape');
+      await press(host, '开房间');
+      await host.page.waitForSelector('.accept-online');
+      await pause(500);
+      await shot(host, 'notice');
+      await press(host, '暂不联网');
+      say(await quiet(host), 'policy and a declined invitation leave the host offline');
+      await press(host, '开房间');
+      await press(host, '同意并连接');
+      await host.page.waitForSelector('.invitation .code:not(.off)');
+      say(brokers[0].clients.size === 1, 'the host connects after agreeing');
+      await press(host, '关掉房间');
+      await until(() => !brokers[0].clients.size, 'close disconnects the host');
+      await host.page.reload();
+      await ready(host.page);
+      say(await quiet(host) && !await host.page.locator('.invitation').count(), 'a closed room stays closed across reloads');
+      const guest = await person('小丁', AT + '#r=AAAAAAAAAAAAAAAAAAAAAA', brokers, { consent: false, lang: 'en', view: { width: 568, height: 320 },
+        init: () => sessionStorage.setItem('guandan.tab', location.hash.slice(3)) });
+      try {
+        await pause(500);
+        say(await quiet(guest), 'an old tab and link preview cannot authorize connections');
+        await guest.page.locator('.guest .button.main').click();
+        await guest.page.waitForSelector('.accept-online');
+        await pause(500);
+        await shot(guest, 'notice-en');
+        await guest.page.locator('.online-notice .privacy summary').click();
+        await guest.page.keyboard.press('Escape');
+        await guest.page.locator('.guest .button.quiet').click();
+        say(await quiet(guest) && !new URL(guest.page.url()).hash, 'a guest can read, decline and play alone without contacting a relay or peer');
+      } finally { await guest.context.close(); }
+    } finally {
+      await host.context.close();
+      await brokers[0].close();
+    }
+  },
   async direct() {
     const r = await room();
     say(/#r=[\w-]{22}$/.test(r.link), 'one short link');

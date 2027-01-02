@@ -2,6 +2,11 @@
 import type { Words } from './index';
 
 export const en: Words = {
+  '隐私政策': 'Privacy Policy',
+  '网上联机': 'Online play',
+  'EMQ、HiveMQ、Mosquitto 中转加密消息，Cloudflare 帮助直连。这些服务能看到 IP 地址和连接时间。直连双方也能看到彼此的 IP。': 'EMQ, HiveMQ and Mosquitto relay encrypted messages. Cloudflare helps you connect directly. These services see your IP address and connection times. Direct peers can see each other’s IPs.',
+  '只把链接发给信任的人。同桌能看到名字和聊天，房主会在本机保存座位。离开或关房后停止连接。': 'Share the link only with people you trust. Players see names and chat. The host saves seats locally. Leave or close the room to disconnect.',
+  '暂不联网': 'Stay offline', '同意并连接': 'Agree and connect',
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',
   '{suit}{rank}': '{rank} of {suit}',

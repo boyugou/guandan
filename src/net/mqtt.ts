@@ -182,10 +182,15 @@ export class Broker {
     // not all at the same moment: the first one that gets through is enough
     if (!this.over) this.timer = setTimeout(() => this.dial(), now ? 0 : (0.5 + Math.random() / 2) * Math.min(this.hub.up ? 30_000 : 4000, 1000 * 2 ** this.tries++));
   }
-  /** Takes its leave, so that the last will is not read out. */
-  close() {
+  /** Let a working connection carry the goodbye, but cancel pending connections and retries now. */
+  drain() {
     this.over = true;
     clearInterval(this.pulse);
+    if (!this.up) this.again();
+  }
+  /** Takes its leave, so that the last will is not read out. */
+  close() {
+    this.drain();
     if (this.up) this.put(packet(0xe0, []));
     this.again();
   }
@@ -280,12 +285,16 @@ export class Hub {
     if (over?.up) over.publish(topic, body);
     else for (const b of this.brokers) b.publish(topic, body);
   }
-  close() {
+  drain() {
     removeEventListener('online', this.wake);
     this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.watch);
     this.onhear = this.onchange = this.onbarred = () => {};
+    for (const b of this.brokers) b.drain();
+  }
+  close() {
+    this.drain();
     for (const b of this.brokers) b.close();
   }
 }

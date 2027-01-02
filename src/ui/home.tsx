@@ -9,7 +9,7 @@ import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { beginning, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
+import { beginning, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -113,7 +113,6 @@ export function Home() {
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
   const room = webRoom();
-  useEffect(warm, [room]);
   const go = () => {
     prefer({ name: cleanName(prefs.value.name) });
     join();

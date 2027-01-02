@@ -233,7 +233,7 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
   [terms](https://www.hivemq.com/legal/terms-of-service/) allow collection of technical data including IP
   addresses. [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
 - [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The
-  documentation checked did not establish endpoint-specific IP log retention for either STUN
+  documentation checked did not establish endpoint-specific IP log retention for the STUN
   service, or for the four MQTT addresses in [the network inventory](online.md).
 - Before review, obtain applicable production-use and logging terms or use services with documented
   terms. Recheck every address in the actual candidate. Verify remote invitations, fallback relay,
