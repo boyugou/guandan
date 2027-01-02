@@ -9,7 +9,7 @@ import type { Scene, Sitter } from '../table/protocol';
 import { wanted } from '../table/settings';
 import { changed } from './rules';
 import { mayCount, mayHint, mayRecall } from './words';
-import { left, queue, session, unheard } from './state';
+import { left, queue, session, unheard, unkept } from './state';
 
 export const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -55,6 +55,8 @@ effect(() => {
     say(t('房主修改了设置，下一副生效：{what}', { what: [may.counter !== counter && mayCount(may.counter), may.recall !== recall && mayRecall(may.recall), may.hint !== hint && mayHint(may.hint), ...others].filter(Boolean).join(t('，')) }), 9000);
   }, 1200);
 });
+// otherwise one finds out when the match is gone
+effect(() => void (unkept.value && session.peek()?.table && say(t('牌局没有保存成功，本机空间可能已满。关闭页面后，这场牌局无法继续。'), 12_000)));
 let waited: string[] = [];
 effect(() => {
   const now = queue.value;

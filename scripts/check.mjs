@@ -24,8 +24,10 @@ const run = (name, command, args, env = {}) => new Promise((done) => {
     done(!code);
   });
 });
-const built = run('build', 'npx', ['vite', 'build', '--logLevel', 'error', '--outDir', dist, '--emptyOutDir']);
-const plain = [run('types', 'npx', ['tsc', '--noEmit']), run('unit tests', 'npx', ['vitest', 'run'])];
+// by their files: Windows cannot start npx like this
+const VITE = 'node_modules/vite/bin/vite.js';
+const built = run('build', 'node', [VITE, 'build', '--logLevel', 'error', '--outDir', dist, '--emptyOutDir']);
+const plain = [run('types', 'node', ['node_modules/typescript/bin/tsc', '--noEmit']), run('unit tests', 'node', ['node_modules/vitest/vitest.mjs', 'run'])];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const server = createServer(async (q, a) => {
   const path = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname));
@@ -82,6 +84,8 @@ if (await built) {
       room(),
     ]),
   ];
+  // a name that fits nothing would pass for a test that went well
+  for (const o of only ?? []) if (!jobs.some((j) => j.label.startsWith(o))) bad.push(o), console.log(`FAIL no browser test is called ${o}`);
   if (only) jobs.splice(0, jobs.length, ...jobs.filter((j) => only.some((o) => j.label.startsWith(o))));
   // more at a time only make each other late
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };

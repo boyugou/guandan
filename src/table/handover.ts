@@ -11,7 +11,7 @@
 
 import type { Kept } from '../net/seal';
 import { cleanLook } from '../looks';
-import { areRules, isStory, list, some, whole } from './parse';
+import { areRules, isStory, list, MATCH, some, whole } from './parse';
 import { GUEST, type Level, ME, type Settings } from './protocol';
 import { settle } from './settings';
 import { isTally } from './story';
@@ -74,6 +74,7 @@ export function parseGiven(g: unknown): Given | null {
         return { robot: c.robot as Level, ...(typeof c.face === 'number' && c.face >= 0 && { face: c.face }), stand: !!c.stand, ...(p && { person: { ...dressed(p), host: false, place: p.place as number, loud: p.loud as boolean } }) };
       }),
       game: s.game as string | null,
+      ...(typeof s.match === 'string' && MATCH.test(s.match) && { match: s.match }),
       story: isStory(s.story) ? s.story : null,
       sat: (s.sat as Record<string, unknown>[]).map((x) => ({ key: x.key as string, seat: x.seat as 0, place: x.place as number, round: x.round as number, ...(typeof x.name === 'string' && { name: cleanName(x.name) }) })),
       round: null,

@@ -82,12 +82,15 @@ export const get = <T,>(key: string): T | null => {
     return null;
   }
 };
-export const put = (key: string, value: unknown) => {
+/** False if it could not be kept. */
+export const put = (key: string, value: unknown): boolean => {
   try {
     if (value === null) localStorage.removeItem(`guandan.${key}`);
     else localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
+    return true;
   } catch {
     // no room, or not allowed: the game goes on without being kept
+    return false;
   }
 };
 
@@ -102,7 +105,7 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   const { face, look, name } = prefs.peek();
   prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
-effect(() => put('prefs', prefs.value));
+effect(() => void put('prefs', prefs.value));
 /** The language that was chosen, and the one on the jokers. */
 const spoken = (p: Prefs): [Lang, Lang] => {
   const l = p.lang in LANGS ? p.lang : 'en';
@@ -136,7 +139,7 @@ const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 const OF = 7;
 const setups = get<Setup & { of?: number }>('setup');
 export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: chosen(setups.settings) } : SETUP);
-effect(() => put('setup', { ...setup.value, of: OF }));
+effect(() => void put('setup', { ...setup.value, of: OF }));
 
 export const pace = { ...PACE };
 effect(() => {
@@ -237,8 +240,10 @@ effect(() => void (side.value = playing.value ? 'match' : 'own'));
 /** The match that was played last, and the one of the other kind, with friends or alone: see kept.ts. */
 export const saved = signal<Match | null>(get<Match>('table'));
 export const other = signal<Match | null>(get<Match>('other'));
-effect(() => put('table', saved.value));
-effect(() => put('other', other.value));
+/** The match that is being played could not be written down. */
+export const unkept = signal(false);
+effect(() => void (unkept.value = !put('table', saved.value)));
+effect(() => void put('other', other.value));
 /** All that one can go on with, the last one first. */
 export const matches = () => [saved.value, other.value].filter((m) => m !== null);
 /** The table whose match is the last one. */
@@ -250,7 +255,12 @@ export function store(table: Table, s: Saved | null) {
   if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
   const friends = shared.has(table);
   const same = holder === table;
-  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { lent: borrowed.peek()?.room.x, room: borrowed.peek() ? null : session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
+  const was = same ? saved.peek() : null;
+  const door = session.peek()?.door, open = !!(door || opening.peek());
+  // a room in the app is on the local network, and only sometimes on the web as well
+  const web = window.guandanLan ? !!door?.web.peek() : open;
+  const room = borrowed.peek() ? null : web ? get('room') : (was?.room ?? null);
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { lent: borrowed.peek()?.room.x, room }), ...(friends && window.guandanLan && { lan: open || !!was?.lan }) }, same);
   holder = s ? table : same ? null : holder;
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -587,6 +597,8 @@ function sitAgain(m = saved.value) {
   if (!window.guandanLan && friends && m.room) giveBack(), put('room', m.room);
   // a room that the host has closed stays closed until they open it
   if (!window.guandanLan && friends && (m.room !== null ? get('room') : borrowedFor(m))) void roomOpens(true);
+  // in the app too: those on the same Wi-Fi try the address again and again, and those on the web their link
+  if (window.guandanLan && friends && m.lan) void roomOpens(true).then(() => m.room && online.peek() ? openWeb() : undefined);
 }
 
 /** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
@@ -677,6 +689,7 @@ export function closeRoom() {
   // the link stays for the next time; going on with the match alone does not open the room
   if (borrowed.peek()) giveBack();
   else [saved.value, other.value] = moved([saved.peek(), other.peek()], get('room'), null);
+  if (holder === s.table && saved.peek()?.lan) saved.value = { ...saved.peek()!, lan: false };
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);
   session.value = { ...s, door: null };
