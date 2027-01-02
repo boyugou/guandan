@@ -2,6 +2,7 @@
 // It begins over the brokers, so that the guest is in at once, and moves to a direct connection when there is one. If
 // that breaks, or never comes about, the brokers carry the game.
 
+import { every, once, stop } from '../beat';
 import { parseSignal, type Signal } from '../table/parse';
 import { canMeet, Direct } from './direct';
 import type { Bytes } from './mqtt';
@@ -46,6 +47,7 @@ export class Pair {
   private coming: Direct | null = null;
   private straight = 0;
   over = false;
+  private leaving = false;
   /** The other side has proved that it holds its keys. */
   met = false;
   private said = 0;
@@ -64,10 +66,10 @@ export class Pair {
   private calls = 0;
   /** Tries in a row that came to nothing. */
   private misses = 0;
-  private receipt: ReturnType<typeof setTimeout> | undefined;
+  private receipt: number | undefined;
   private hurry = false;
-  private later: ReturnType<typeof setTimeout> | undefined;
-  private readonly pulse = setInterval(() => this.tick(), 200);
+  private later: number | undefined;
+  private readonly pulse = every(() => this.tick(), 200);
 
   constructor(
     private readonly id: string,
@@ -77,6 +79,7 @@ export class Pair {
     private readonly guest: boolean,
     /** The other side can read messages that were made smaller. */
     private readonly small = false,
+    private readonly allowDirect = false,
   ) {}
 
   send(kind: Kind, what: unknown) {
@@ -102,7 +105,7 @@ export class Pair {
       this.relay(frame, true);
     }
     // The direct way does lose things: twice, a moment apart, is better than waiting to find out.
-    if (direct) setTimeout(() => this.waiting.has(item.n) && this.direct?.send(frame), TWICE);
+    if (direct) once(() => this.waiting.has(item.n) && this.direct?.send(frame), TWICE);
   }
 
   async hear(frame: Bytes) {
@@ -113,7 +116,7 @@ export class Pair {
     this.limit = Infinity;
     if (typeof m.a === 'number') this.confirmed(m.a, Array.isArray(m.e) ? m.e.slice(0, MOST) : []);
     if (typeof m.n !== 'number' || !Number.isInteger(m.n)) return;
-    this.receipt ??= setTimeout(() => this.confirm(), RECEIPT);
+    this.receipt ??= once(() => this.confirm(), RECEIPT);
     // it was not heard that this has come: say so again
     if (m.n <= this.got) return void (this.told = -1);
     if (m.n > this.got + MOST) return;
@@ -125,13 +128,13 @@ export class Pair {
     // something is missing before this one: the other side need not wait to find out
     if (this.early.size && !this.over && !this.hurry) {
       this.hurry = true;
-      clearTimeout(this.receipt);
-      this.receipt = setTimeout(() => this.confirm(), HOLE);
+      stop(this.receipt);
+      this.receipt = once(() => this.confirm(), HOLE);
     }
   }
   /** Says what has come: all up to one number, and what came early. */
   private async confirm() {
-    clearTimeout(this.receipt);
+    stop(this.receipt);
     this.receipt = undefined;
     this.hurry = false;
     if (this.over || (this.told === this.got && !this.early.size)) return;
@@ -224,16 +227,17 @@ export class Pair {
 
   /** The guest looks for a direct connection, and looks again later if it comes to nothing. */
   meet() {
-    if (!this.guest || !canMeet() || this.over) return;
-    clearTimeout(this.later);
+    if (!this.allowDirect || !this.guest || !canMeet() || this.over || this.leaving) return;
+    stop(this.later);
     this.coming?.close();
     const d = this.follow(new Direct(++this.calls, (s) => this.knows(d) && this.send('s', s), true));
-    this.later = setTimeout(() => d.open || d.close(), MEET);
+    this.later = once(() => d.open || d.close(), MEET);
   }
   private knows(d: Direct) {
     return d === this.direct || d === this.coming;
   }
   private signal(s: Signal) {
+    if (!this.allowDirect || this.leaving || this.over) return;
     const known = [this.coming, this.direct].find((d) => d?.no === s.no);
     if (known || this.guest) return known?.hear(s);
     if (!canMeet() || s.no <= Math.max(this.coming?.no ?? 0, this.direct?.no ?? 0)) return;
@@ -261,9 +265,9 @@ export class Pair {
       else this.coming = null;
       // gone with the page over there, or only the network between
       if (was && !this.over) this.check();
-      if (this.guest && !this.over && !this.coming) {
-        clearTimeout(this.later);
-        this.later = setTimeout(() => this.meet(), was ? 500 : Math.min(120_000, 4000 * 2 ** Math.min(5, ++this.misses)));
+      if (this.guest && !this.over && !this.leaving && !this.coming) {
+        stop(this.later);
+        this.later = once(() => this.meet(), was ? 500 : Math.min(120_000, 4000 * 2 ** Math.min(5, ++this.misses)));
       }
       if (was) this.ondirect();
     };
@@ -274,17 +278,20 @@ export class Pair {
 
   /** Says good-bye, and sees to it that what was said last still arrives. */
   leave() {
-    if (this.over) return;
+    if (this.over || this.leaving) return;
+    this.leaving = true;
+    stop(this.later);
+    this.coming?.close();
     this.onover = this.ontext = this.onvoice = this.ondirect = this.ondoubt = this.onslow = () => {};
     this.send('b', 0);
-    setTimeout(() => this.end(), 3000);
+    once(() => this.end(), 3000);
   }
   end() {
     if (this.over) return;
     this.over = true;
-    clearInterval(this.pulse);
-    clearTimeout(this.receipt);
-    clearTimeout(this.later);
+    stop(this.pulse);
+    stop(this.receipt);
+    stop(this.later);
     const both = [this.direct, this.coming];
     this.direct = this.coming = null;
     for (const d of both) d?.close();

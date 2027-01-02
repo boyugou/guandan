@@ -138,6 +138,7 @@ const readableMenu = (page) => stage(page, (s) => {
   await mine(page);
   const n = await held(page);
   await press(page, '菜单');
+  await press(page, '个人设置');
   await press(page, '简洁');
   await page.waitForSelector('main.table');
   await page.waitForTimeout(300);
@@ -211,15 +212,15 @@ for (const flat of [false, true]) {
 
   // half the frames, as a phone that saves power draws them: all pixels stay
   const sharp = (gone, n) => stage(page, (s, [gone, n]) => {
-    for (let i = 0; i < n; i++) (s.clock += gone), s.pace(gone);
-    return s.sharp;
+    for (let i = 0; i < n; i++) (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60);
+    return s.pace.sharp;
   }, [gone, n]);
   must((await sharp(0.0333, 400)) === 1, 'the picture stays sharp at 30 frames a second');
   const slow = await stage(page, (s) => {
-    s.retry.down = 0;
+    s.pace.retry.down = 0;
     // a slow chip: fewer pixels make it faster
-    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.sharp ** 2; (s.clock += gone), s.pace(gone); }
-    return s.sharp;
+    for (let i = 0; i < 400; i++) { const gone = 0.045 * s.pace.sharp ** 2; (s.clock += gone), s.pace.step(gone, s.clock, 1 / 60); }
+    return s.pace.sharp;
   });
   must(slow < 1, `fewer pixels where that helps: ${slow.toFixed(2)}`);
   for (let i = 0; i < 3; i++) await sharp(0.0167, 2500);
@@ -342,7 +343,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
 }
 /** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
 const single = url.startsWith('file:');
-const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market'])];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market', 'desk'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -423,6 +424,7 @@ if (!single) {
   if (!single) {
     await page.route(/lake/, (r) => (/thumb/.test(r.request().url()) ? r.continue() : r.abort()));
     await press(page, '菜单');
+    await press(page, '个人设置');
     await press(page, '湖边');
     await page.waitForFunction(() => document.querySelector('.where .on').textContent.includes('院子'), null, { timeout: 8000 });
     must((await stage(page, (s) => s.world.place)) === 'yard', 'a place that does not come is not chosen');
@@ -551,7 +553,10 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
   const wide = () => stage(page, (s) => s.canvas.width);
   const choose = async (word) => (await press(page, word), await page.waitForTimeout(400), wide());
   await press(page, '菜单');
-  const [auto, save, full] = [await wide(), await choose('省电'), await choose('高清')];
+  await press(page, '个人设置');
+  // 自动 where every picture comes in time: beside other work it may have given way already, and then it draws less than any fixed share
+  const auto = await stage(page, (s) => (s.pace.reset(), s.fit(), s.canvas.width));
+  const [save, full] = [await choose('省电'), await choose('高清')];
   must(save < auto && auto <= full, `what it may cost: ${save}, ${auto} or ${full} pixels wide`);
   await choose('自动');
   await shoot(page, 'picture');
@@ -673,7 +678,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.speaking = new Set([2]);
     out.half = { 'an egg that speaks': run(2) };
     s.speaking = new Set();
-    for (const place of ['train', 'stove', 'market']) {
+    for (const place of ['train', 'stove', 'market', 'desk']) {
       await s.enter(place).catch(() => {});
       if (s.place === place) rest(), (out.half[place] = run(2));
     }

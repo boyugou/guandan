@@ -3,7 +3,7 @@
 .own-words .write { flex: 1; min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(13px * var(--u)); text-align: left; color: var(--soft); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; background: #8881; }
 .own-words .lately { min-height: max(36px, calc(36px * var(--u))); padding: 0 calc(10px * var(--u)); white-space: nowrap; font-weight: 600; }
 .lately-list { display: grid; gap: calc(6px * var(--u)); }
-.silence { display: flex; gap: calc(6px * var(--u)); } .silence button { flex: 1; min-width: 0; min-height: max(34px, calc(32px * var(--u))); padding: 0 calc(6px * var(--u)); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; color: var(--soft); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .silence b { color: var(--ink); margin-right: .5em; } .silence .off { background: var(--red); color: #fff6e4; } .silence .off b { color: inherit; }
+.silence { display: flex; flex-wrap: wrap; gap: calc(6px * var(--u)); } .silence button { flex: 1 1 calc(70px * var(--u)); min-width: 0; min-height: max(34px, calc(32px * var(--u))); padding: 0 calc(6px * var(--u)); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule) inset; color: var(--soft); font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .silence b { color: var(--ink); margin-right: .5em; } .silence .off { background: var(--red); color: #fff6e4; } .silence .off b { color: inherit; }
 .lately-list ol { height: calc(150px * var(--u)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; line-height: 1.5; } .turned .lately-list ol { touch-action: pan-x; }
 .lately-list li { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: calc(8px * var(--u)); padding: calc(3px * var(--u)) calc(4px * var(--u)); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .lately-list li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lately-list .mine { color: #ffd76e; } #stage:not(.deep) .lately-list .mine { color: var(--red); } .lately-list .none { display: block; color: var(--soft); text-align: center; padding-top: 2em; }
 
@@ -18,18 +18,16 @@
 .writer ol { width: min(528px, 100%); padding: 5px 14px; border-radius: 12px; background: #1a0c05b3; font-size: 14px; line-height: 1.5; } .writer li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .writer li b { color: #ffe3b0; margin-right: .6em; }
 
 /* In the bubble a sentence has more than one line, and stays as long as it takes to read. */
-.says.typed, .bubble.typed { white-space: normal; overflow-wrap: anywhere; width: max-content; max-width: min(15em, 34vw); text-align: left; line-height: 1.35; animation: typed-in .35s var(--spring), typed-out .4s var(--stay) forwards; } .turned .says.typed, .turned .bubble.typed { max-width: 13em; }
+.bubble.typed { white-space: normal; overflow-wrap: anywhere; width: max-content; max-width: min(15em, 34vw); text-align: left; line-height: 1.35; animation: typed-in .35s var(--spring), typed-out .4s var(--stay) forwards; } .turned .bubble.typed { max-width: 13em; }
 @keyframes typed-in { from { opacity: 0; scale: .5; } } @keyframes typed-out { to { opacity: 0; } }
-.says.typed.from2 { translate: calc(-100% - 46px * var(--u)) 0; } .says.typed.from2::after { bottom: auto; top: 14px; left: auto; right: -5px; }
-.says.typed.from0 { max-width: min(26em, 60vw); }
 .at0 .bubble.typed { max-width: min(26em, 60vw); margin-left: calc(84px * var(--u)); }
-@media (prefers-reduced-motion: reduce) { .says.typed, .bubble.typed, .writer { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bubble.typed, .writer { animation: none; } }
 /* Under the buttons, one of which closes it again. */
 .live .talk { top: calc(50px * var(--u) + var(--top)); bottom: auto; transform-origin: 80% 0; } .live .with-people .phrases button { min-height: calc(27px * var(--u)); }
 .writer input:focus-visible { outline: none; }
 
 /* Wide and low, above the buttons: on a phone one plays while it is open. */
-#stage .talk.low { width: calc(620px * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
+:root:not(:lang(zh)) .talk.low { --wide: 656px; } #stage .talk.low { width: calc(var(--wide, 620px) * var(--u)); padding: calc(5px * var(--u)) calc(8px * var(--u)); } .talk.low.with-people { display: grid; grid-template-columns: auto 1fr; } .low .phrases, .low .lately-list { grid-column: 1 / -1; }
 .talk.low .phrases { grid-template-columns: repeat(4, auto); } .talk.low .phrases button { min-height: calc(30px * var(--u)); } .low .faces { margin-bottom: calc(3px * var(--u)); padding-bottom: calc(3px * var(--u)); } .low .own-words { padding: 0 calc(12px * var(--u)) 0 0; min-width: calc(250px * var(--u)); } .low .lately-list ol { height: calc(66px * var(--u)); }
 /* On a tablet no larger than it must be: it ends above the cards of whoever sits at the right. */
 #stage .talk:not(.low) { --u: var(--talk); font-size: calc(13px * var(--u)); } #stage .live .talk:not(.low) { top: calc(54px * var(--u) + var(--top)); }
@@ -40,18 +38,23 @@
 .table-head :is(.scores, .levels, .tools) { position: relative; inset: auto; flex: none; pointer-events: auto; }
 .table-head .scores { margin: calc(2px * var(--u)) 0 0 calc(2px * var(--u)); }
 .table-head .tools { margin-left: auto; }
+.table-head .told { flex: 1; min-width: 0; display: flex; align-items: flex-start; } .table-head .told[style] .remarks { margin-top: calc(-5px * var(--u)); padding-right: 0; }
 /* Keep both level numbers and use the space of the extra progress bars for a room notice. */
 .table-head.tight:has(.comings) .way { display: none; }
 .remarks:empty { display: none; }
 .remarks { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: flex-start; gap: calc(6px * var(--u)); padding-inline: calc(8px * var(--u)); z-index: 9; }
+/* After a round there are names where it stood: on the table, before those who sit there. */
+.remarks.below { position: absolute; translate: 0 -50%; }
 .remarks .comings { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; position: static; translate: none; max-width: 100%; min-width: 0; padding: .3em .5em; line-height: 1.22; text-align: center; border-radius: .85em; overflow-wrap: anywhere; }
 .remarks .comings:has(+ .remark) { flex: none; max-width: 50%; }
 .remarks .comings + .remark { gap: .3em; padding-inline: .4em; }
 .remark { display: flex; align-items: center; gap: .55em; width: max-content; max-width: min(100%, 44em); min-width: 0; padding: .28em .68em; border-radius: .85em; background: #fffaf0; color: #281f16; text-align: left; font-size: max(12px, calc(14px * var(--u))); line-height: 1.22; box-shadow: 0 2px 8px #2716033d; }
 button.remark { pointer-events: auto; min-height: calc(40px * var(--u)); }
 button.remark::after { content: ''; flex: none; width: .38em; height: .38em; border: solid #895e4a; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
-.remark b { flex: none; max-width: clamp(2em, 27%, 6em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #942c1c; }
+/* The name is there to be read: what is short leaves it all the room it needs, and a sentence at least three characters and the dots. */
+.remark b { flex: none; max-width: clamp(4.2em, 30%, 7em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #942c1c; }
 .remarks .remark .says { all: unset; min-width: 0; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.remark.brief b { max-width: 7em; }
 .remark .says::after { display: none; }
 .remarks .remark .says.face { font-size: 1.65em; }
 .live:has(.remarks:not(:empty)) .speaks.above { top: calc(var(--top) + max(45px, 55px * var(--u))); }

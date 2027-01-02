@@ -8,9 +8,10 @@ import type { Level, Scene, Settings, Sitter } from '../table/protocol';
 import { ME } from '../table/protocol';
 import { recalled, settle, SETTINGS } from '../table/settings';
 import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
-import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, saved, session } from '../ui/state';
+import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, session, store } from '../ui/state';
 import { t } from '../lang';
 import { needed, wayFrom } from './endgame';
+import { opened } from './opened';
 import PROBLEMS from './problems.json';
 import { KEEP, outcome, replay, roundOf, type Outcome, type Round } from './record';
 import { Review } from './review';
@@ -23,8 +24,6 @@ export interface Playing { kind: 'again'; n: number; back: Back; round: Round; f
 export interface Solving { kind: 'problem'; n: number; back: Back; of: number; at: number; table: Table; goal: number }
 export type Practice = Looking | Playing | Solving;
 
-/** The list of what there is to practise. */
-export const opened = signal(false);
 /** In the look-back: the hands of all four at that moment. */
 export const hands = signal(false);
 let count = 0;
@@ -59,7 +58,7 @@ function putAway(): Back {
   if (s.practice) return close(), 'home';
   const save = s.table!.saved();
   const over = s.table!.game?.look(0).phase === Phase.MatchOver;
-  saved.value = over ? null : save;
+  store(s.table!, over ? null : save);
   s.table!.close();
   s.link.close();
   return over ? 'home' : 'match';
@@ -130,7 +129,7 @@ const person = () => ({ ...me(), host: true });
 /** A table of one's own for a while, which writes nothing down. */
 function sit(chairs: { robot: Level; face: number }[], seat: Seat, settings: Settings, game: Uint8Array, thinker: Thinker, round: Saved['round'] = null): Table {
   const at = chairs.map((c, i) => ({ ...c, ...(i === seat && { person: person() }) }));
-  return Table.restore({ v: 1, settings, chairs: at, game: text(game), round }, engine, thinker, pace)!;
+  return Table.restore({ v: 1, settings: { ...settings, /* one is alone here */ hint: true }, chairs: at, game: text(game), round }, engine, thinker, pace)!;
 }
 
 /** The same cards again from the play `from` on, at any seat. */

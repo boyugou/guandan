@@ -8,6 +8,8 @@ export interface Round {
   levels: [number, number];
   /** The side that won it: people may have changed places since. Older matches do not tell. */
   team?: 0 | 1;
+  /** The levels before it: only for the first round of a match that did not begin at the 2. */
+  from?: [number, number];
 }
 export interface Story {
   rounds: Round[];
@@ -16,13 +18,29 @@ export interface Story {
 }
 export const begun = (): Story => ({ rounds: [], bomb: null });
 
+/** Who won how many matches of one evening. */
+export interface Tally { matches: number; at: number; people: { key: string; name: string; won: number }[] }
+/** ms without a match after which another evening has begun. */
+const NIGHT = 6 * 3600e3;
+export function count(tally: Tally | null, people: { key: string; name: string; won: boolean }[], now: number): Tally {
+  const old = tally && now - tally.at < NIGHT ? tally : { matches: 0, people: [] };
+  const all = new Map(old.people.map((p) => [p.key, p]));
+  for (const { key, name, won } of people) all.set(key, { key, name, won: (all.get(key)?.won ?? 0) + +won });
+  // a room with that many is a test, or somebody who plays tricks
+  return { matches: old.matches + 1, at: now, people: [...all.values()].slice(-24) };
+}
+export const isTally = (x: unknown): x is Tally => {
+  const t = x as Tally | null;
+  return !!t && Number.isSafeInteger(t.matches) && typeof t.at === 'number' && Array.isArray(t.people) && t.people.every((p) => typeof p?.key === 'string' && typeof p.name === 'string' && Number.isSafeInteger(p.won));
+};
+
 const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
 
 /** After `move` of `seat` the game looks like this. The engine says which bomb is the bigger one. */
 export function tell(story: Story, engine: Engine, look: Look, seat: Seat, move: Move): Story {
   let { rounds, bomb } = story;
   if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move, look.left.length as People).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
-  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after, team: look.result.team }];
+  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after, team: look.result.team, ...(!rounds.length && look.result.before.some((l) => l > 0) && { from: look.result.before }) }];
   return { rounds, bomb };
 }
 

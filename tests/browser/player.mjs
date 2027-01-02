@@ -12,12 +12,13 @@ let place;
 export const browser = async (name = process.env.BROWSER ?? 'chromium', ...more) => (await (place ??= slot('browser', 18)), playwright[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...more] } : {}));
 
 export const errors = [];
-/** A page that keeps its errors. `pace` is how much of the usual pauses the robots take, `kept` what the device remembers. */
-export async function open(where, url, { pace = 0.02, prefs = {}, kept = {}, ...options } = {}) {
+/** A page that keeps its errors. `pace` is how much of the usual pauses the robots take, `kept` what the device remembers, `init` runs before the page. */
+export async function open(where, url, { pace = 0.02, prefs = {}, kept = {}, init, ...options } = {}) {
   const context = await where.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, ...options });
   await context.addInitScript((kept) => {
     for (const [key, value] of Object.entries(kept)) if (!localStorage.getItem(`guandan.${key}`)) localStorage.setItem(`guandan.${key}`, JSON.stringify(value));
   }, { ...kept, prefs: { tempo: pace, ...(process.env.PLAIN && { flat: true }), ...prefs } });
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -27,8 +28,14 @@ export async function open(where, url, { pace = 0.02, prefs = {}, kept = {}, ...
   return page;
 }
 
-/** Nobody can touch anything before the loading screen has gone. */
-export const ready = (page) => page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
+/**
+ * Nobody can touch anything before the loading screen has gone. The panels come just after it (src/ui/later-on.tsx), and a
+ * test is faster than any finger, so it waits for them as well; not for ever, for some tests keep them away.
+ */
+export async function ready(page) {
+  await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
+  await page.waitForFunction(() => !document.querySelector('script[type=module][src*="assets/"]') || ['more-', 'session-'].every((f) => performance.getEntriesByType('resource').some((r) => r.name.includes(`/assets/${f}`) && r.name.endsWith('.js') && r.responseEnd)), null, { timeout: 3000 }).then(() => page.waitForTimeout(100), () => {});
+}
 
 /** Presses with a real mouse what is seen at a point of the stage, which lies on its side on a phone held upright. */
 const at = (page, x, y) => page.evaluate(([x, y]) => (document.querySelector('.turned') ? [innerWidth - y, x] : [x, y]), [x, y]).then(([x, y]) => page.mouse.click(x, y));
@@ -90,8 +97,8 @@ export async function act(page, { next: goOn = true } = {}) {
   else if (p) await page.mouse.click(...p);
   else if (q) await at(page, ...q);
   if (what !== 'hint') return what;
-  // the advice comes from another thread
-  const got = await page.waitForFunction(() => (document.querySelector('.hand .card.chosen') ? 'cards' : document.querySelector('.note, .speaks p') ? 'pass' : ''), null, { timeout: 2500, polling: 10 }).then((x) => x.jsonValue(), () => null);
+  // the advice comes from another thread; what can be said of taking a card back stands at the same place and is none
+  const got = await page.waitForFunction(() => (document.querySelector('.hand .card.chosen') ? 'cards' : document.querySelector('.note, .speaks p:not(.waits)') ? 'pass' : ''), null, { timeout: 2500, polling: 10 }).then((x) => x.jsonValue(), () => null);
   // where it is to pass, one passes if one may; else the next hint says what could be played
   if (got === 'pass' && (await pass(page))) return 'pass';
   return what;
@@ -129,6 +136,23 @@ export async function play(page, { until = () => false, minutes = 10 } = {}) {
   }
   throw new Error(`not over after ${minutes} minutes: ${JSON.stringify(did)}`);
 }
+/**
+ * Waits as long as the picture needs for `ms` of what goes on in it. Below twenty pictures a second the real table runs
+ * slower than the clock on the wall, and a busy machine may draw no picture at all for a while: then nothing has moved yet.
+ */
+export const drawn = (page, ms) => page.evaluate((ms) => new Promise((ok) => {
+  const clock = () => document.querySelector('canvas.world')?.stage.clock;
+  const from = clock(), t = performance.now();
+  let n = 0;
+  const look = () => {
+    const now = clock();
+    const through = from === undefined || now === undefined || now < from ? performance.now() - t : (now - from) * 1000;
+    // it may have been lost, or hidden behind another view
+    if ((++n > 3 && through >= ms) || performance.now() - t > ms * 20 + 5000) ok();
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}), ms);
 /** From the seats to the cards. */
 export async function start(page) {
   await page.waitForSelector('.room .begin');

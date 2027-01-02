@@ -11,8 +11,8 @@ final class Store {
   private let file: URL
   private let writer = DispatchQueue(label: "store")
 
-  init() {
-    let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
+  init(folder: URL? = nil) {
+    let folder = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     file = folder.appendingPathComponent("kept.json")
     all = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }
@@ -34,6 +34,12 @@ final class Store {
         try? FileManager.default.removeItem(at: file)
       }
     }
+  }
+
+  /// Commit an empty snapshot after any pending writes. A missing file would import WebKit's old copy.
+  func erase() throws {
+    try writer.sync { try Data("{}".utf8).write(to: file, options: .atomic) }
+    all = [:]
   }
 
   /// What the page speaks: `lang` in its settings, src/ui/state.ts.

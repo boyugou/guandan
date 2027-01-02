@@ -1,6 +1,6 @@
 // What a seat and the table say to each other. The same words whether the table is in this page or on another device.
 
-import type { Look, Move, Rules, Seat } from '../engine/engine';
+import type { Look, Move, Rules, Seat, Start } from '../engine/engine';
 import { t, zh } from '../lang';
 import type { Round, Story } from './story';
 
@@ -11,18 +11,21 @@ export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
-  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean; /** their page is not to be seen: another tab, another app. Not there at all from a table of an older version */ away?: boolean }
+  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** they gave none, and are called what `named` says */ nameless?: true; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean; /** their page is not to be seen: another tab, another app. Not there at all from a table of an older version */ away?: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number }
   /** A chair at a table of six on which nobody sits. `auto`: the match goes on without anybody there, as the host wants it. */
   | { kind: 'empty'; name: ''; face: 0; auto?: boolean };
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
+export interface Evening { matches: number; people: { /** as in `seats` */ id: string; name: string; won: number }[] }
 export type Recall = 'all' | 'last' | 'none';
-/** What one may look up while a round is played. Once it is over, all of it lies open. */
+/** What one may be helped with while a round is played. Once it is over, all of it lies open. */
 export interface Lookup {
   recall: Recall;
   /** How many of each rank are still out. */
   counter: boolean;
+  /** What to play is suggested to whoever asks for it. */
+  hint: boolean;
 }
 
 export interface Settings extends Lookup {
@@ -31,8 +34,14 @@ export interface Settings extends Lookup {
   clock: 0 | 15 | 30 | 60;
   /** People may type messages. */
   chat: boolean;
+  /** A misclick may be taken back if all opponents agree. Missing where nobody chose: see `mayUndo`. */
+  undo?: boolean;
   /** Chosen while a round is played, and so that it is fair to all: from the next one on. */
-  next?: Lookup;
+  next?: Lookup & { rules?: Rules };
+  /** The host has said that the match ends after round `rules.rounds`. This is the length that was chosen before, for when it is taken back. */
+  early?: number;
+  /** Where the next match begins, if not at the 2. It holds for one match, and is gone once that has begun. */
+  start?: Start;
 }
 
 /** Everything a page shows, for one seat. */
@@ -57,6 +66,12 @@ export interface Scene {
   waited?: { ms: number; knocks: number[] };
   /** Only once the match is over, and where the table has seen all of it. */
   story?: Story;
+  /** Who has won how many of the matches that were played one after another in this room. Once a match is over, from the second on. */
+  evening?: Evening;
+  /** One's own last play can still be taken back, for so many ms. */
+  undo?: number;
+  /** Somebody asks to take back what they played. Those in `waits` have not said whether they agree; no answer is a no. */
+  plea?: { seat: Seat; waits: Seat[] };
   /** Only to be looked at: nobody is to move. */
   watch?: true;
 }
@@ -64,13 +79,15 @@ export interface Scene {
 /** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */
 export const named = (scene: Scene): Scene => ({
   ...scene,
+  ...(scene.evening && { evening: { ...scene.evening, people: scene.evening.people.map((p) => ([ME, HOST, GUEST].includes(p.name) ? { ...p, get name() { return t(p.name); } } : p)) } }),
   seats: scene.seats.map((s) => {
     const { name } = s;
     // as a getter, so that it follows when another language is chosen
     // two of the same name and look are told apart by a number
     const [, word, number] = /^(.*?)( \d)?$/s.exec(name)!;
     if (s.kind === 'empty') return s;
-    return s.kind === 'robot' || [ME, HOST, GUEST].includes(word) ? { ...s, get name() { return t(word) + (number ?? ''); } } : s;
+    const nameless = [ME, HOST, GUEST].includes(word);
+    return s.kind === 'robot' || nameless ? { ...s, ...(s.kind === 'person' && { nameless: true }), get name() { return t(word) + (number ?? ''); } } as typeof s : s;
   }),
 });
 
@@ -81,6 +98,9 @@ export type Ask =
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }
   | { do: 'ready' }
+  /** Asks to take back one's last play, or answers somebody who asks. */
+  | { do: 'undo' }
+  | { do: 'agree'; yes: boolean }
   | { do: 'auto'; on: boolean }
   | { do: 'say'; what: number }
   | { do: 'write'; text: string }
@@ -101,6 +121,8 @@ export type Ask =
 /** From the table to a seat. */
 export type Tell =
   | { at: 'scene'; scene: Scene }
+  /** For whoever waits for a seat: what everybody at the table sees, and no hand. null when no match goes on. An older page passes it over. */
+  | { at: 'watch'; scene: Scene | null }
   | { at: 'hint'; moves: Move[]; turn: number }
   | { at: 'say'; seat: Seat; what: number }
   /** Typed by a person: plain text, never anything else. */
@@ -109,7 +131,7 @@ export type Tell =
   | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`: their seat is for somebody else now */ next?: boolean };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

@@ -8,9 +8,8 @@ import { play } from '../audio';
 import { Phase, type Ahead, type Look } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
-import { RANKS, team } from './words';
+import { RANKS, team, isMe } from './words';
 import { engine } from './state';
-import './way.css';
 
 const open = signal(false);
 const close = () => void (open.value = false);
@@ -112,7 +111,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
         <ol class="rounds" ref={strip}>
           {rounds.map((r, i) => {
             const s = won(i);
-            const before = i ? rounds[i - 1].levels : [0, 0];
+            const before = i ? rounds[i - 1].levels : (r.from ?? [0, 0]);
             const up = r.levels[s] - before[s];
             // whose ace it was, and it was not passed
             const ace = i > 0 && rounds[i - 1].levels[won(i - 1)] === ACE ? won(i - 1) : null;
@@ -120,7 +119,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
               <li class={s === us ? 'ours' : 'theirs'}>
                 <small>{i + 1}</small>
                 <b>{up > 0 ? `+${up}` : up < 0 ? RANKS[r.levels[s]] : ace === null ? '·' : ''}{ace !== null && <em title={t('打 A 没过的次数')} class={ace === us ? 'ours' : 'theirs'}>×</em>}</b>
-                <span>{r.order[0] === look.me ? t('你') : scene.seats[r.order[0]].name}</span>
+                <span>{isMe(scene, r.order[0]) ? t('你') : scene.seats[r.order[0]].name}</span>
               </li>
             );
           })}

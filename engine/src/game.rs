@@ -28,6 +28,7 @@ pub struct Rules {
     /// A is passed only by taking the first and the second place. Only for four people.
     pub a_double: bool,
     /// The match ends after so many rounds and the higher level wins. 0 = it goes on until somebody passes A.
+    /// 4 or 8 at the start; the host may end a match after any round.
     pub rounds: u8,
     /// The cards are hardly mixed, so that there are more bombs.
     pub bunched: bool,
@@ -52,7 +53,7 @@ impl Rules {
         }
         all[..b.len()].copy_from_slice(b);
         let b = all;
-        if b[0] > 2 || b[1] > 1 || ![6, 10, 27].contains(&b[2]) || ![3, 4].contains(&b[3]) || b[4] > 1 || b[5] > 1 || b[6] > 1 || ![0, 4, 8].contains(&b[7]) || b[8] > 1 || ![4, 6].contains(&b[9]) {
+        if b[0] > 2 || b[1] > 1 || ![6, 10, 27].contains(&b[2]) || ![3, 4].contains(&b[3]) || b[4] > 1 || b[5] > 1 || b[6] > 1 || b[8] > 1 || ![4, 6].contains(&b[9]) {
             return None;
         }
         Some(Rules {
@@ -223,6 +224,33 @@ impl<const N: usize> Table<N> {
         };
         g.start_round();
         g
+    }
+
+    /// A match that goes on from elsewhere: both levels, and the team whose level is played. Otherwise a first round as any.
+    pub fn starting_at(seed: u64, rules: Rules, levels: [u8; 2], banker: u8) -> Self {
+        let mut g = Self::new(seed, rules);
+        g.set_levels(levels, banker as i8);
+        g.round_no = 0;
+        g.start_round();
+        g
+    }
+
+    /// Other rules from the next round on. While a round is played only its being the last one may change, and when an extra
+    /// round is due not even that. False if it may not be: then nothing has happened.
+    pub fn change(&mut self, rules: Rules) -> bool {
+        let (old, new) = (self.rules.rounds as u32, rules.rounds as u32);
+        let (between, over) = (self.phase == Phase::RoundOver, self.phase == Phase::MatchOver);
+        let extra_due = between && old > 0 && self.round_no >= old;
+        let length = new == old || over || (!extra_due && (new == 0 || new >= self.round_no + between as u32));
+        let rest = between || over || Rules { rounds: self.rules.rounds, ..rules.clone() } == self.rules;
+        if rules.people != self.rules.people || !length || !rest {
+            return false;
+        }
+        self.rules = rules;
+        if self.rules.a_fail_limit == 0 {
+            self.a_fail = [0; 2];
+        }
+        true
     }
 
     /// Start a fresh match keeping the rng stream.
@@ -763,6 +791,39 @@ mod tests {
         assert_eq!(played([4, 7], 4), (-1, false));
         assert_eq!(played([0, 7], 5), (0, false));
         assert_eq!(played([ACE, 7], 2), (0, true));
+    }
+
+    #[test]
+    fn the_host_changes_the_rules_between_two_rounds_and_the_end_at_any_time() {
+        let mut g = setup_endgame(0, [5, 7], 5);
+        g.round_no = 6;
+        g.a_fail = [2, 1];
+        let with = |rounds| Rules { rounds, ..Rules::default() };
+        // in a round nothing but its being the last one
+        assert!(!g.change(Rules { tribute: false, ..Rules::default() }));
+        assert!(!g.change(with(5)) && !g.change(Rules { people: 6, ..Rules::default() }));
+        assert!(g.change(with(6)) && g.change(with(0)) && g.change(with(6)));
+        let mut h = g.clone();
+        double_win(&mut g);
+        assert_eq!((g.phase, g.winner, g.round_no), (Phase::MatchOver, 0, 6));
+        // equal: one more round, and whoever wins that takes the match; nothing can be said about the length any more
+        h.team_level = [4, 7];
+        double_win(&mut h);
+        assert_eq!((h.phase, h.winner, h.team_level), (Phase::RoundOver, -1, [7, 7]));
+        assert!(!h.change(with(0)) && !h.change(with(8)));
+        assert!(h.change(Rules { tribute: false, a_fail_limit: 0, ..with(6) }));
+        assert_eq!(h.a_fail, [0, 0]);
+        h.next_round();
+        assert_eq!((h.phase, h.current, h.tribute.len()), (Phase::Play, 0, 0));
+    }
+
+    #[test]
+    fn a_match_begins_at_given_levels_like_any_other() {
+        for seed in 0..20 {
+            let g = Game::starting_at(seed, Rules::default(), [8, ACE], 1);
+            assert_eq!((g.round_no, g.team_level, g.a_fail, g.banker, g.level), (1, [8, ACE], [0, 0], 1, ACE));
+            assert_eq!((g.phase, g.tribute.len(), g.hands.iter().map(hand_count).sum::<u32>()), (Phase::Play, 0, 108));
+        }
     }
 
     #[test]

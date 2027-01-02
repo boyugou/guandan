@@ -17,18 +17,22 @@
 .card.wild .pip { width: calc(var(--cw) * .5); right: calc(var(--cw) * .12); } .card.wild .pip svg { height: auto; }
 .card .seal { position: absolute; left: calc(var(--cw) * .1); bottom: calc(var(--cw) * .12); width: calc(var(--cw) * .27); height: calc(var(--cw) * .27); display: grid; place-items: center; border-radius: calc(var(--cw) * .05); background: #ffc53a; color: #a5240f; font: 400 calc(var(--cw) * .2)/1 var(--display); overflow: hidden; }
 .card.wild.chosen { background: linear-gradient(140deg, #ee5a3c, #d8402a); }
-/* laid over each other the suit is under the rank, or it would be hidden */
-.fan { display: flex; --step: calc(var(--cw) * var(--over, .5)); } .fan .index { left: min(calc(var(--cw) * .09), calc(var(--step) * .2));  flex-direction: column; align-items: center; height: auto; gap: calc(var(--cw) * .03); } .fan .index b { line-height: .9; } .fan .ten .index { left: calc(var(--cw) * .05); font-size: min(calc(var(--cw) * .47), calc((var(--step) - var(--cw) * .05) * 1.17)); letter-spacing: -.05em; } .fan .joker .king { width: 1em; white-space: normal; line-height: 1.02; overflow-wrap: anywhere; } .fan .index svg { width: calc(var(--cw) * .27); height: calc(var(--cw) * .27); } .fan .card + .card { margin-left: calc(var(--cw) * (var(--over, .5) - 1)); }
+/* laid over each other the suit is under the rank, or it would be hidden, and as wide as the strip that is seen: played cards are small */
+.fan { display: flex; --step: calc(var(--cw) * var(--over, .5)); --strip: min(var(--step), calc(var(--cw) * .5)); } .fan .index { flex-direction: column; align-items: center; height: auto; gap: calc(var(--cw) * .03); } .fan .index b { line-height: .9; } .fan .ten .index b { transform: scaleX(.86); } .fan .index { font-size: calc(var(--cw) * .44); } .fan .ten .index { font-size: min(calc(var(--cw) * .44), var(--step)); } .fan .joker .king { width: 1em; white-space: normal; line-height: 1.02; overflow-wrap: anywhere; } .fan .index { left: calc(var(--cw) * .03); width: calc(var(--strip) - var(--cw) * .06); } .fan .index svg { width: calc(var(--strip) - var(--cw) * .1); height: auto; } .fan .card + .card { margin-left: calc(var(--cw) * (var(--over, .5) - 1)); }
+
+/* the corner takes more of the card, the drawing less */
+.fan .pip { width: calc(var(--cw) * .44); right: calc(var(--cw) * .05); bottom: calc(var(--cw) * .07); } .fan .figure { width: calc(var(--cw) * .5); height: calc(var(--cw) * .82); } .fan .joker .figure { width: calc(var(--cw) * .56); height: calc(var(--cw) * .92); right: calc(var(--cw) * .04); }
 
 /* In a row only a narrow strip of each card shows. Keep the suit under its rank and above the next row.
    In a stack the strip is across the top instead. Even the ten and the joker must fit before the next stack. */
-.hand.lined .index { top: calc(var(--cw) * .035); left: calc(var(--cw) * .035); width: calc(var(--cw) * .36); height: auto; flex-direction: column; gap: calc(var(--cw) * .012); line-height: .91; font-size: calc(var(--cw) * .45); }
+.hand.lined .index { top: calc(var(--cw) * .035); left: calc(var(--cw) * .035); width: calc(var(--cw) * .36); height: auto; flex-direction: column; gap: calc(var(--cw) * .006); line-height: .91; font-size: calc(var(--cw) * .42); }
+.hand.lined .index svg { width: calc(var(--cw) * .32); height: auto; }
 .hand.lined .king { writing-mode: vertical-rl; white-space: nowrap; font-size: calc(var(--cw) * .29); }
-.hand.lined .card.raised { translate: 0 max(calc(var(--cw) * -.12), calc(var(--rise) * -1)); }
+.hand.lined .card.raised { translate: 0 max(calc(var(--cw) * -.1), calc(var(--rise) * -1)); }
 .hand.stacks .index { top: calc(var(--cw) * .017); left: calc(var(--cw) * .045); height: calc(var(--cw) * .35); gap: calc(var(--cw) * .022); font-size: min(calc(var(--cw) * .45), calc(var(--step) * .66)); }
-.hand.stacks .index svg { width: min(calc(var(--cw) * .25), calc(var(--step) * .30)); height: auto; }
+.hand.stacks .index svg { width: min(calc(var(--cw) * .32), calc(var(--step) * .37)); height: auto; }
 .hand.stacks .chosen:not(.raised) { translate: 0 calc(var(--cw) * -.05); }
-.hand.stacks .ten .index { font-size: min(calc(var(--cw) * .45), calc(var(--step) * .52)); }
+.hand.stacks .ten .index { font-size: min(calc(var(--cw) * .45), calc(var(--step) * .5)); }
 .hand.stacks .king { font-size: min(calc(var(--cw) * .33), calc(var(--step) * .44)); }
 
 /* ---- the table ---- */
@@ -91,7 +95,7 @@
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
 .laid { position: absolute; translate: -50% -50%; transition: transform .42s var(--land), opacity .3s, translate .3s var(--land); }
 .deep1, .deep2, .deep3 { transform: scale(var(--k)) rotate(var(--tilt)); opacity: .85; } .deep2 { opacity: .6; } .deep3 { opacity: 0; }
-/* who has played what lies on the other side */ .whose { position: absolute; z-index: 20; left: 50%; bottom: 6%; translate: -50%; scale: calc(1 / var(--k)); max-width: 7em; overflow: hidden; text-overflow: ellipsis; padding: 0 calc(6px * var(--u)); border-radius: 20px; background: #1d1a17; color: var(--ivory); line-height: 1.35; white-space: nowrap; animation: fade .2s .2s backwards; } .ours .whose { background: #c8321f; }
+/* who has played what lies on the other side */ .whose { position: absolute; z-index: 20; left: 50%; top: calc(100% - 4px * var(--u) / var(--k)); transform-origin: 50% 0; translate: -50%; scale: calc(1 / var(--k)); max-width: 7em; overflow: hidden; text-overflow: ellipsis; padding: 0 calc(6px * var(--u)); border-radius: 20px; background: #1d1a17; color: var(--ivory); line-height: 1.35; white-space: nowrap; animation: fade .2s .2s backwards; } .ours .whose { background: #c8321f; }
 .laid .kind { z-index: 20; } .swept .laid { transform: translate(var(--wx), var(--wy)) scale(.24) rotate(var(--tilt)); opacity: 0; transition: transform .45s .5s cubic-bezier(.6, 0, .9, .5), opacity .2s .78s; } .pile.over .laid { opacity: 0; transition-delay: .6s; }
 .throw:not(.mine) { animation: thrown .32s backwards; } .throw .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 2px 3px #2a070359, 0 5px 14px #2a070359; }
 @keyframes thrown { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(calc(var(--sx) * 24deg - 8deg)) scale(.5); animation-timing-function: cubic-bezier(.3, .4, .4, 1); } 20% { opacity: 1; } 66% { transform: translateY(-7%) scale(1.17) rotate(2deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } to { transform: none; } }
@@ -157,7 +161,7 @@
 /* its cards lie where the counter is, which has nothing to count until somebody plays */
 .plain:has(.tribute:not(.anti, .taken)) .counter { visibility: hidden; }
 .tribute figure { position: absolute; translate: -50% -50%; margin: 0; display: grid; justify-items: center; gap: calc(5px * var(--u)); }
-.tribute figure { grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); } .tribute figure > div { position: relative; transition: none; animation: paid .62s var(--after) both; } .tribute .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 5px 14px #2a070359; }
+.tribute figure { grid-template-columns: minmax(0, 1fr); gap: calc(9px * var(--u)); } .tribute figure > div { position: relative; transition: none; animation: paid .62s var(--after) both; } .tribute .card { box-shadow: 0 0 0 .5px #3b0f0838, 0 5px 14px #2a070359; } /* the word lies over the drawing */ .tribute .index { left: calc(var(--cw) * .07); font-size: calc(var(--cw) * .46); height: calc(var(--cw) * .48); } .tribute .index svg { width: calc(var(--cw) * .36); height: auto; } .tribute .pip { bottom: calc(var(--cw) * .2); width: calc(var(--cw) * .5); }
 @keyframes paid { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-16deg) scale(.4); animation-timing-function: cubic-bezier(.3, .2, .3, 1); } 18% { opacity: 1; } 64% { transform: translateY(-9%) scale(1.14); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } to { transform: none; } }
 .tribute figure > div > b { position: absolute; left: 50%; bottom: calc(-9px * var(--u)); translate: -50%; padding: 0 calc(9px * var(--u)); border-radius: 20px; background: #c8321f; color: var(--ivory); box-shadow: 0 0 0 1.5px var(--ivory); font: 400 1.05em/1.5 var(--display); white-space: nowrap; } .tribute figure > div > .back { background: #1d1a17; }
 .tribute figcaption { width: 100%; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: .3em; white-space: nowrap; line-height: 1.3; animation: fade .25s calc(var(--after) + .45s) both; } .tribute figcaption span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tribute figcaption i { flex: none; font-style: normal; opacity: .6; }
@@ -223,6 +227,7 @@
 .plain .offer, .plain .gist, .plain .invitation { background: none; box-shadow: none; color: inherit; } .plain .offer, .plain .gist { padding-left: 0; padding-right: 0; line-height: 1.5; } .plain .gist { border: solid #f8f3e62e; border-width: 1.5px 0; border-radius: 0; } .plain .link { color: var(--yolk); } .plain .link small { color: var(--quiet); } .plain .room .ways-in button { color: var(--quiet); } .plain .room .ways-in .on { color: #47140a; background: var(--yolk); }
 .plain .room .begin { min-height: calc(58px * var(--u)); font-size: 2.1em; } .plain .room .button.main.send, .plain .room .invitation .button.main { color: #47140a; background: var(--yolk); }
 
+.sober :is(.smash u, .smash s, .spill, .rain) { display: none; }
 @media (prefers-reduced-motion: reduce) { .smash u, .smash s, .spill, .night, .rain { display: none; } .smash b, .smash em, .bubble, .relay { animation: none; } .shout, .begins { display: none; } .flush b { color: #c8321f; -webkit-text-stroke: calc(9px * var(--u)) var(--ivory); } }
 
 /* The panel to talk stands above its button: one plays while it is open, and sees what was played where there is room beside it. */

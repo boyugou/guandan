@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
 import { Phase } from '../engine/engine';
@@ -7,26 +7,30 @@ import { company, lookOf } from '../looks';
 import type { Stage } from '../scene/stage';
 import { Table } from './game';
 import { Landing } from './home';
-import { early, live, LiveTable, places } from './live';
+import { again, early, live, LiveTable, places } from './live';
+import { calm, Counter } from './picture';
+import { pictureOf } from '../picture';
 import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
-import { opened } from '../practice/session';
-import { PracticeLayer, PracticeSheet } from './practice';
+import { opened } from '../practice/opened';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
-import { Settings } from './settings';
-import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
+import { busy, choosing, dealHere, decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
-import { Comings } from './comings';
-import { Wardrobe } from './wardrobe';
+import { Comings, fromSeat } from './comings';
+import { Spoken } from './spoken';
+import { Paste, pasting } from './paste';
+import { Choosing } from './choosing';
+import { withFriends } from './kept';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次加入需要的时间较长。')],
@@ -34,8 +38,7 @@ const LOST = each(() => ({
   full: [t('座位已满'), t('请在此等待。有人离开后，你会自动入座。')],
   version: [t('版本不一致'), t('请你和房主都刷新页面，再重新加入。牌局会保留。')],
   elsewhere: [t('已在其他页面打开'), t('请在那个页面继续打牌。')],
-  host: [t('房主把你移出了房间'), t('想再次加入，请打开同一个链接。')],
-  next: [t('房主把你移出了房间'), t('你的座位会留给下一位好友。想再次加入，请过几分钟打开同一个链接。')],
+  host: [t('房主把你移出了房间'), t('暂时不能再次加入。如果房主允许，可以重新打开邀请链接加入。')],
   later: [t('房主已离开'), t('牌局已保存，房主回来后可以继续。')],
   closed: [t('房间已关闭'), t('想继续打，请好友重新开房间。')],
 }));
@@ -53,6 +56,10 @@ function Line() {
     const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
+  if (state === 'full' && s.link.scene.value?.watch) {
+    const { seats, look } = s.link.scene.value;
+    return <div class="slow looks-on" role="status"><span>{t('正在观看，画面以{name}的座位为准。有人离开后，你会自动入座。', { name: seats[look!.me].name })}</span><button type="button" onClick={leave}>{t('离开')}</button></div>;
+  }
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
@@ -61,7 +68,7 @@ function Line() {
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={leave}>{out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'host' ? () => (leave(), decline()) : leave}>{state === 'host' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
@@ -71,16 +78,42 @@ function Instead() {
   const close = () => (instead.value = null);
   // friends who have come to the seats are not left behind for a match of before
   const back = !session.value?.door;
+  const { go, lost } = instead.value!;
   const another = () => {
-    const go = instead.value!;
     close();
     go();
   };
   return (
     <Sheet title={t('上次的牌局还没打完')} onClose={close} class="instead">
-      <p>{t('开始新牌局后，上次的牌局会被删除。')}</p>
-      {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('继续牌局')}</Button>}
+      <p>{withFriends(lost) ? t('开始新牌局后，上次和好友的牌局会被删除。') : t('开始新牌局后，上次的人机对战会被删除。')}</p>
+      {back && <Button kind="main" onClick={() => (leave(), close(), goOn(lost))}>{t('继续牌局')}</Button>}
       <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开始新牌局')}</Button>
+    </Sheet>
+  );
+}
+
+/** One match is dealt by one page only. The other one may be a tab that was forgotten, or a copy of this one. */
+function Busy() {
+  const close = () => (busy.value = false);
+  return (
+    <Sheet title={t('牌局正在另一个页面进行')} onClose={close} class="instead">
+      <p>{t('一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。')}</p>
+      <Button kind="main" onClick={() => void dealHere()}>{t('改在这里继续')}</Button>
+      <Button onClick={close}>{t('取消')}</Button>
+    </Sheet>
+  );
+}
+
+/** A guest who goes back in the browser may not have meant to leave. */
+function Going() {
+  const scene = session.value!.link.scene.value;
+  const close = () => (sheet.value = null);
+  const on = !!scene?.look && scene.look.phase !== Phase.MatchOver;
+  return (
+    <Sheet title={t('离开房间？')} onClose={close} class="instead">
+      <p>{on && scene!.seats.length <= 4 && t('离开后，你的牌由机器人代打。')}{t('打开同一个链接可以重新加入。')}</p>
+      <Button kind="main" onClick={close}>{t('不离开')}</Button>
+      <Button onClick={leave}>{t('离开')}</Button>
     </Sheet>
   );
 }
@@ -109,8 +142,8 @@ export function App() {
   const u = unit({ w, h, turned });
   const s = session.value;
   const scene = s?.link.scene.value;
-  const { sound, voice, music } = prefs.value;
-  useEffect(() => setVolume(sound, sound && voice && 1, music), [sound, voice, music]);
+  const { sound, voice, phrases, music } = prefs.value;
+  useEffect(() => setVolume(sound, sound && (voice || phrases) ? 1 : 0, music), [sound, voice, phrases, music]);
   useEffect(() => ambience(prefs.value.air ? prefs.value.place : ''), [prefs.value.place, prefs.value.air]);
   useEffect(() => {
     const f = () => wake();
@@ -122,7 +155,9 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { drive, place, big, lefty, flat } = prefs.value;
+  const { place, big, lefty, flat } = prefs.value;
+  const picture = pictureOf(prefs.value);
+  const { smooth } = picture;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -168,13 +203,13 @@ export function App() {
       document.addEventListener('visibilitychange', again);
       setTimeout(again, 300);
     };
-    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
+    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())), pictureOf(prefs.peek()))).then(
       (made) => {
         clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = anew;
-        made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        made.still = calm.peek();
         if (live.peek() === null) return void (live.value = made);
         waiting = made;
         made.hold(true);
@@ -206,10 +241,16 @@ export function App() {
       waiting?.close();
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
-  }, [flat, lost]);
+  }, [flat, lost, smooth, again.value]);
   const on = live.value;
+  /** The veil has gone: whoever waits for another picture after that is told. */
+  const seen = useRef(false);
+  if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  const told = useMemo(() => scene && fromSeat(scene), [scene]);
+  // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
+  const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
   useEffect(() => {
     const px = (side: string) => parseFloat(getComputedStyle(host.current!).getPropertyValue(`padding-${side}`)) || 0;
@@ -237,25 +278,31 @@ export function App() {
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && on.setLefty(lefty)), [on, lefty]);
-  useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
+  useEffect(() => void (on && on.setPicture(picture)), [on, JSON.stringify(picture)]);
+  useEffect(() => void (on && (on.still = calm.value)), [on, calm.value]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind !== 'person' || x.here, empty: x.kind === 'empty' })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''} ${picture.effects ? '' : 'sober'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
-      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('正在恢复画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={told!} /> : on === false ? <Table key={sits} scene={told!} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
-      {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
+      {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
       {instead.value && <Instead />}
+      {busy.value && !s && <Busy />}
+      {choosing.value && !s && <Choosing />}
+      {pasting.value && !s && <Paste />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
+      {s && scene?.look && <Spoken key={s.practice?.n} scene={scene} />}
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
       {s && <Line />}
+      {prefs.value.fps && <Counter />}
     </div>
   );
 }

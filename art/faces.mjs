@@ -1,6 +1,6 @@
 // The faces of the deck: two inks on ivory, and the yolk, a third ink that only
 // the wild cards get. Writes src/assets/world/faces.webp, 10 × 8 cells of 384 × 556.
-//   node art/faces.mjs --lang en      only the cells with words, into words-en.webp; the order is WORDED in src/scene/faces.ts
+//   node art/faces.mjs --lang world   only the cells with words, for every language but Chinese, into words-world.webp; the menu without its words, which the game writes itself; the order is WORDED in src/scene/faces.ts
 //   node art/faces.mjs [--only 1,2,3] [--svg dir] [--png dir] [--fast]
 // art/faces/glyphs.json holds outlines taken from Oswald and Smiley Sans (both OFL).
 import { execFile, execFileSync } from 'node:child_process'

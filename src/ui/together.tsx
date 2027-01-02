@@ -9,7 +9,6 @@ import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { Avatar, Button, Icon, Sheet } from './kit';
 import { session, sheet } from './state';
-import './together.css';
 
 const scene = computed(() => session.value?.link.scene.value ?? null);
 type Person = Extract<Scene['seats'][number], { kind: 'person' }>;

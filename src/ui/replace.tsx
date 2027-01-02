@@ -8,7 +8,6 @@ import { sendable } from './invite';
 import { Avatar, Button, Group, Sheet, tagOf } from './kit';
 import { queue, session, sheet } from './state';
 import { play } from '../audio';
-import './replace.css';
 
 const may = (s: Sitter) => s.kind === 'empty' || (s.kind === 'person' && !s.host);
 export const canReplace = (scene: Scene) => scene.seats.some(may);
@@ -52,7 +51,7 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
     const { seat } = asked.value;
     return (
       <Sheet title={t('把{name}移出房间？', { name: still.name })} onClose={onClose} class="replace">
-        <p>{t('他的手牌由下一位好友接着打。')}{first && t('{name}正在排队，会立刻入座。', { name: first })}</p>
+        <p>{t('他的手牌由下一位好友接着打。')}{t('对方不能再加入这个房间，除非你允许。')}{first && t('{name}正在排队，会立刻入座。', { name: first })}</p>
         <Button kind="main" onClick={() => free(seat, still.name)}>{t('移出房间')}</Button>
         <Button onClick={() => (asked.value = null)}>{t('取消')}</Button>
       </Sheet>
@@ -69,6 +68,7 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
       </Group>
       <p class="hint">{queue.value.length ? t('{names}正在排队', { names: queue.value.join(t('、')) }) : t('先把链接发给要接替的好友。好友加入后会显示在这里。')}</p>
       {send('plain')}
+      {!!table!.removed().length && <Button onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table!.removed().length })}</Button>}
     </Sheet>
   );
 }

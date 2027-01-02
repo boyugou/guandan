@@ -7,7 +7,7 @@ import { lineOf, type Line } from './calls';
 import { Desk } from './desk';
 import { COURTYARD, make, RECORDED, SOUNDS, type Sound } from './sounds';
 import { unwrap, type Cut, type Sprite } from './sprite';
-import { Tune } from './tune';
+import type { Tune } from './tune';
 import { Voices, type Say } from './voice';
 
 export type { Line, Sound };
@@ -29,7 +29,8 @@ let ctx: AudioContext | null = null;
 let desk: Desk | null = null;
 /** When a resume was asked for that has not come about. */
 let asked = 0;
-const tune = new Tune(() => desk);
+/** The music is off until somebody wants it, and comes then. */
+let tune: Tune | null = null;
 const voices = new Voices(() => desk);
 
 const shelf = new Map<Sound, AudioBuffer[]>();
@@ -194,7 +195,9 @@ export const setVolume = quietly((effects: number, voice: number, music: number)
 /** With everything switched off the sound hardware may rest. */
 function settle() {
   mix();
-  tune.play(!apart && volume.music > 0);
+  const on = !apart && volume.music > 0;
+  if (tune) tune.play(on);
+  else if (on) import('./tune').then(({ Tune }) => void (tune ||= new Tune(() => desk), settle()), () => {});
   // what is switched on by a touch is heard at once, also as the first sound of all
   if (!ctx && !quiet() && navigator.userActivation?.isActive) return wake();
   if (!ctx) return;

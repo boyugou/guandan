@@ -30,17 +30,22 @@ async function look(width, height) {
     // what is under the finger has to be the button, not the table behind the panel
     await page.waitForTimeout(400);
     wrong.push(...await page.evaluate((q) => [...document.querySelectorAll(`${q} button`)].flatMap((b) => {
-      const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = b.closest(q).getBoundingClientRect();
-      if (b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
+      const r = b.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2], box = (b.closest('.body') ?? b.closest(q)).getBoundingClientRect();
+      // what lies in a row that is closed is not shown, but has a place all the same
+      if (!b.checkVisibility() || b.disabled || x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
       const on = document.elementFromPoint(x, y);
-      // what is scrolled away lies under the head of the panel
-      return b.contains(on) || on?.closest('button, .sheet > header') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
+      // what is scrolled away lies under the head of the panel, or beyond the edge of what scrolls
+      return b.contains(on) || on?.closest('button, .sheet > header, .parts') ? [] : [`${b.textContent || b.ariaLabel} cannot be touched, ${on?.tagName} is there`];
     }), q));
     for (const w of wrong) faults.push(`${size} ${name}: ${w}`);
     await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/panel-${name}-${size}${locale === 'zh-CN' ? '' : `-${locale}`}.png` }).catch(() => {});
   };
   await press('设置');
   await check('settings', '.sheet');
+  // everything about the picture, unfolded
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('[data-part=view] .more').scrollIntoView(); });
+  await check('picture', '.sheet');
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 0); });
   const row = await page.evaluate(() => {
     const all = [...document.querySelectorAll('.where button')].map((x) => x.getBoundingClientRect());
     const where = document.querySelector('.where'), last = where.lastElementChild;
@@ -62,16 +67,21 @@ async function look(width, height) {
     const wrong = [];
     for (const b of document.querySelectorAll('.parts button')) {
       b.click();
-      for (let y = -1, n = 0; n < 40; n++) {
+      // it glides there, and on a busy machine it sets out late
+      const r = (e) => e.getBoundingClientRect();
+      const there = () => {
+        const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
+        const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
+        return at && !(at.top < line.bottom - 8 && at.left < line.right && line.width > line.height) && !(at.bottom > body.bottom + 2 && line.width > line.height) && b.classList.contains('on');
+      };
+      let calm = 0;
+      for (let y = -1, n = 0; n < 60 && calm < 5; n++) {
         await new Promise((r) => setTimeout(r, 50));
         const now = document.querySelector('.settings .body').scrollTop;
-        if (now === y && n > 4) break;
+        calm = now === y && there() ? calm + 1 : 0;
         y = now;
       }
-      const r = (e) => e.getBoundingClientRect();
-      const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
-      const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
-      if (!at || at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height || !b.classList.contains('on')) wrong.push(b.textContent);
+      if (calm < 5) wrong.push(b.textContent);
     }
     return wrong;
   });
@@ -122,8 +132,12 @@ async function look(width, height) {
     return [...out];
   });
   for (const w of under) faults.push(`${size} ${w}`);
-  // three moves may all have been passes on a round that has just begun
-  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  // three moves may all have been passes on a round that has just begun, and then it may be one's own turn: so one plays on
+  const nothing = () => page.evaluate((l) => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  for (const end = Date.now() + 30e3; await nothing(); await page.waitForTimeout(40)) {
+    if (Date.now() > end) throw new Error(`${size}: nothing can be looked back at`);
+    await act(page);
+  }
   await press('回看出牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');

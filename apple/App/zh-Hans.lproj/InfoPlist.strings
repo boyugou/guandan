@@ -1,4 +1,4 @@
 CFBundleName = "掼蛋";
 CFBundleDisplayName = "掼蛋";
 NSHumanReadableCopyright = "开源软件，Apache 许可证 2.0";
-NSLocalNetworkUsageDescription = "开房间后，连接同一个 Wi-Fi 的好友可以加入。牌局数据只在你们的设备之间传输。";
+NSLocalNetworkUsageDescription = "开房间后，连接同一个 Wi-Fi 的好友可以加入。本地连接不加密，请使用可信的网络。网上邀请需要另外开启。";

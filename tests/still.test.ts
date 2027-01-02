@@ -7,7 +7,7 @@ import { far, near, type Link } from '../src/net/link';
 import type { WebWay } from '../src/net/web';
 import { parseAsk } from '../src/table/parse';
 import type { Ask, Level, Scene } from '../src/table/protocol';
-import { SETTINGS } from '../src/table/settings';
+import { SETTINGS, wanted } from '../src/table/settings';
 import { Table, type Saved, type Thinker } from '../src/table/table';
 import { engine, Guest, quick } from './kit';
 
@@ -194,6 +194,8 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
         this.stuck = 0;
       }
       if (auto) return void (chance(0.05) && this.say({ do: 'auto', on: false }));
+      // the question stands where the buttons are
+      if (scene.plea?.waits.includes(look.me)) return void (chance(0.4) && this.say({ do: 'agree', yes: chance(0.85) }));
       if (look.current !== look.me || this.sent === scene.turn) return;
       this.sent = scene.turn;
       this.say({ do: 'play', move: this.move(look), turn: scene.turn });
@@ -217,7 +219,7 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   const watch = (t: Table) => {
     t.onsave = (s) => (kept = structuredClone(s));
   };
-  const settings = { ...SETTINGS, clock: one([0, 0, 15, 60] as const), rules: { ...RULES, people, rounds: 4 as const, bunched: chance(0.3), tribute: chance(0.9), giveLevel: chance(0.3) } };
+  const settings = { ...SETTINGS, clock: one([0, 0, 15, 60] as const), rules: { ...RULES, people, rounds: 4 as const, bunched: chance(0.3), tribute: chance(0.9), giveLevel: chance(0.3) }, ...(chance(0.5) && { start: { levels: [0, 1].map(() => Math.floor(random() * 13)) as [number, number], banker: one([0, 1] as const) } }) };
   table = new Table(engine, thinker, settings, [1, 2, 3, 4], undefined, random);
   watch(table);
   dealing = true;
@@ -309,8 +311,17 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
     'not looking': (g) => g?.say({ do: 'away', on: chance(0.5) }),
     'another clock': () => table.set({ ...table.settings, clock: one([0, 15, 60] as const) }),
     'other lookups': () => table.set({ ...table.settings, recall: one(['all', 'last', 'none'] as const), counter: chance(0.5) }),
+    'other rules': () => {
+      const was = wanted(table.settings);
+      const rules = { ...was.rules, rounds: one([0, 4, 8]), ace: one([0, 1, 2] as const), tribute: chance(0.5), giveLevel: chance(0.5), double: one([3, 4] as const), aceDouble: chance(0.5), bunched: chance(0.5) };
+      table.set({ ...table.settings, next: { ...was, rules } });
+    },
+    'the end is announced': () => table.finish(true),
+    'the end is taken back': () => table.finish(false),
     'changes places': (g) => (g ?? host).say({ do: 'sit', seat: Math.floor(random() * people) as Seat }),
     'the host changes places': () => table.swap(Math.floor(random() * people) as Seat, Math.floor(random() * people) as Seat),
+    'taken back': () => { for (const g of [host, ...guests]) if (g.scene?.undo) g.say({ do: 'undo' }); },
+    'lots are drawn': () => table.mix((n) => Math.floor(random() * n)),
     'let it go on': () => table.stand(Math.floor(random() * people) as Seat, chance(0.5)),
     'the host loads anew': () => away(some(300, 6000), false),
     'the host goes and comes back': () => away(some(5000, AWAY), true),
@@ -325,11 +336,12 @@ async function match(seed: number, people: People): Promise<{ plays: number; rou
   const wild = one([0.02, 0.08, 0.3]);
   /** It comes in gusts: in the quiet after one nothing else sets going again what has come to a stand. */
   let gust = 0;
-  const inside = () => table as unknown as { turn: number; due: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null; stand: boolean }[] };
+  const inside = () => table as unknown as { turn: number; due: unknown; plea: unknown; busy: number; epoch: number; ready: Set<number>; chairs: { person: { name: string; host: boolean; port: unknown; auto: boolean } | null; stand: boolean }[] };
   /** What the table waits for right now. null: for nothing that could ever come. */
   const waits = (): 'time' | 'the host' | string | null => {
     const t = inside(), look = table.game!.look(0);
-    if (t.due || t.busy === t.epoch) return 'time';
+    // no answer to somebody who wants a play back is an answer after a while
+    if (t.due || t.plea || t.busy === t.epoch) return 'time';
     const here = t.chairs.flatMap(({ person: p }, i) => (p?.port ? [{ ...p, i }] : []));
     if (look.phase >= Phase.RoundOver) return here.find((p) => !t.ready.has(p.i))?.name ?? (here.some((p) => p.host) && t.chairs.some(({ person: p, stand }, i) => !t.ready.has(i) && !p?.auto && !stand) ? 'the host' : null);
     const { person: p, stand } = t.chairs[look.current];
@@ -360,6 +372,8 @@ ${log.slice(-25).join('\n')}`;
       rounds = look.round;
       if (look.phase === Phase.MatchOver) break;
     }
+    // the host who is away is not waiting, and the turns of a table that is taken up again are counted anew
+    if (!dealing) since = { who: '', at: 0 };
     if (Date.now() - moved > STILL) throw new Error(say(`nothing has been played for ${STILL / 1000} s`));
     if (dealing && table.game) {
       const who = waits();
