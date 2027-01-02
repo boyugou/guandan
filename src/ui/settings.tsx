@@ -11,6 +11,7 @@ import { Languages } from './languages';
 import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
+import { Ending } from './ending';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
@@ -182,7 +183,7 @@ function Match({ close }: { close: () => void }) {
         <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
       </Group>
       <Group class="menu">
-        {s.table && <Go onClick={() => (giveUp(s.table!), close())}>{look.phase === Phase.MatchOver ? t('更换座位和规则') : t('结束牌局，返回座位页面')}</Go>}
+        {s.table && <Go onClick={() => (look.phase === Phase.MatchOver ? (giveUp(s.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{look.phase === Phase.MatchOver ? (s.door ? t('返回好友对战') : t('返回人机对战')) : s.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
         <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
       </Group>
       {roomFailed.value && !s.door && <p class="lost-net">{failed()}</p>}
@@ -224,6 +225,7 @@ export function Settings() {
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={() => settings()} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   const tab = (of: Side, name: string, about?: string) => (

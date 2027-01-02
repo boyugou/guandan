@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { act, browser, done, errors, ready } from './player.mjs';
+import { act, browser, done, errors, ready, start } from './player.mjs';
 
 const root = process.argv[2] ?? 'dist';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
@@ -127,6 +127,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await home(page);
   await ready(page);
   await page.getByText('人机对战').click();
+  await start(page);
   await page.waitForSelector('.hand .card');
   for (let n = 0; n < 2; ) if (/play|pass/.test((await act(page, { next: false })) ?? '')) n++; else await pause(50);
   // the last one is drawn, and then it is one's turn again
@@ -152,6 +153,7 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js'));
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
   await page.getByText('人机对战').press('Enter');
+  await start(page);
   await page.waitForSelector('.hand .card', { state: 'attached' });
   site.stop = () => 'broken';
   await page.getByLabel('菜单').click();

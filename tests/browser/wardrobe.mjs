@@ -90,7 +90,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
   await page.keyboard.press('Escape');
   must((await page.locator('.wardrobe').count()) === 0 && (await page.locator('.sheet.settings').count()) === 1, `${size}: back to the settings`);
   await page.keyboard.press('Escape');
-  await press(page, '牌局设置');
+  await press(page, '人机对战');
   await page.waitForSelector('.room');
   await page.waitForTimeout(900);
   // in the real place one touches the egg itself
