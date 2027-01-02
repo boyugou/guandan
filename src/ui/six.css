@@ -49,12 +49,16 @@
   position: absolute; pointer-events: auto; bottom: 0; right: 0; margin: 0;
   display: grid; gap: .1em; width: min(35%, 138px * var(--u)); min-height: 42px; padding: .35em .6em; line-height: 1.2;
 }
+/* among four one's own label is as wide as what it says; the free place is above it, below the seat to the right */
+.room:not(.six) .places > .dismiss { bottom: calc(44px * var(--u)); width: min(32%, 116px * var(--u)); min-height: 38px; padding-block: .25em; }
+/* and the word of who waits ends before one's own label, which is wide now */
+#stage:has(.room:not(.six) .moving) .comings { max-width: 19%; }
 .room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
 .room.real.six:has(.moving) .over-disc span { display: none; }
 .room.real.six .sitter { padding-inline: .5em; white-space: nowrap; }
 .room.real.six .sitter b { max-width: 5.1em; }
-.room.real.six .target .sitter small, .room.real.six .moving .sitter b { display: none; }
+.room.real.six .target .sitter small, .room.real .moving .sitter b { display: none; }
 .room.real.six .moving .sitter { transform: none; }
 .room.real.six .moving small { overflow: hidden; text-overflow: ellipsis; }
 /* A voice control beside a name leaves the row below available for its own players. */
