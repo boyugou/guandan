@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
 import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, certain, follow, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
+import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -371,4 +371,16 @@ test('the largest bombs stand side by side in stacks that are no higher than oth
   // the three big jokers stand apart from the small ones
   const laid = layColumns([whole([...jokers].sort((a, b) => cardOf(b) - cardOf(a)))], { room: 400, most: 60, strip: 20, gap: 1 });
   for (const p of laid.parts) expect(new Set(p.cards.map((c) => cardOf(c.id))).size).toBe(1);
+});
+
+test('a hint takes nothing apart where something whole will do, and a bomb comes last', () => {
+  // level 2: a 5, three 6, a 9, four K
+  const hand = [12, 16, 18, 19, 28, 44, 45, 46, 47];
+  const single = engine.read([8], 0, null)[0];
+  const all = hints(hand, 0, single, engine);
+  expect(all.slice(0, 2).map((m) => m.cards)).toEqual([[12], [28]]);
+  expect(all[2].cards.map((c) => c >> 2)).toEqual([4]);
+  expect(all.at(-1)!.kind).toBe(Kind.Bomb);
+  expect(all).toHaveLength(engine.answers(hand, 0, single).length);
+  expect(hints(hand, 0, null, engine).at(-1)!.kind).toBe(Kind.Bomb);
 });
