@@ -95,12 +95,15 @@ function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const r = resultOf(scene, look);
   const { lines, bomb } = useMoments(scene, live.value as Stage, places.value);
   const { w } = size.value;
+  const ends = <div class="ends"><LookBack /><MoveSeats scene={scene} /><ShareResult scene={scene} /></div>;
   return (
     <>
       <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 830 ? 'tight' : ''}`} aria-live="polite">
-        <div><h2>{r.title}</h2><div class="under"><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p><div class="ends"><LookBack /><MoveSeats scene={scene} /><ShareResult scene={scene} /></div></div></div>
+        <div><h2>{r.title}</h2><div class="under"><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p>{!r.over && ends}</div></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
+      {/* in the corner where the levels were: below, the biggest bomb needs the room */}
+      {r.over && <div class="finale-ends">{ends}</div>}
       {bomb}
       {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('正在发牌')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等待，直接开始')}</Button>}</div>
         : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你准备', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length > 1 ? t('{n} 人在等你准备', { n: r.eager.length }) : r.eager.length ? t('{names}在等你准备', { names: r.eager[0] }) : ''} onClick={ask} /></div>}

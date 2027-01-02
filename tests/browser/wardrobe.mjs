@@ -134,7 +134,7 @@ for (const [width, height, flat] of [[844, 390, false], [568, 320, false], [1180
       const parts = look.match(/[a-z]\d+/g).length - 1;
       const { parts: got } = egg.workshop.made.get(look) ?? { parts: [] };
       if (got.length !== parts || egg.shell.material.name !== shell) out.push(look);
-      for (const how of ['gold', 'cracked', null]) egg.end(how);
+      for (const how of [true, false]) egg.end(how);
     }
     return out;
   }, [COMPOSE, SETS]);

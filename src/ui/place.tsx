@@ -29,11 +29,11 @@ const layer = (name: string) => layers[`../assets/looks/${name}.webp`] ?? '';
 /** What lies on what, in a picture: the base holds the shell, glasses sit over brows, and behind the ear is over the hat. */
 const OVER = ['b', 'f', 'g', 'n', 'h', 'e'] as const;
 /** The pictures of an egg, one over the other. Each of the eight is a single one. */
-export function portrait(who: Dressed, mood?: 'gold' | 'cracked'): string[] {
+export function portrait(who: Dressed, cracked = false): string[] {
   const shown = { face: who.face, look: lookOf(who) };
   const o = outfit(shown), set = setOf(shown);
-  if (set >= 0 && !mood) return [egg(set)];
-  return [layer(mood === 'gold' ? 'gold' : `s${o.s}`), ...(mood === 'cracked' ? [layer('cracked')] : []), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
+  if (set >= 0 && !cracked) return [egg(set)];
+  return [layer(`s${o.s}`), ...(cracked ? [layer('cracked')] : []), ...OVER.filter((k) => o[k]).map((k) => layer(k + o[k]))];
 }
 import back from '../assets/back.webp?url';
 export const BACK = `url(${back})`;

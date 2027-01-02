@@ -11,7 +11,7 @@ const LONG = ['欧阳小铁匠八个', '上官大掌柜八个', '诸葛老先生
 const SHORT = ['阿庄', '小丁', '大伟'];
 /** Who has said that they are ready; seat 0 is this page. */
 const STATES = { 'nobody waits': [], 'one waits': [1], 'two wait': [1, 2], 'three wait': [1, 2, 3], 'three are waited for': [0] };
-const SIZES = [[568, 320], [667, 375], [844, 390], [1180, 820], [820, 1180], [320, 568], [678, 466], [951, 669], [669, 951]];
+const SIZES = [[568, 320], [667, 375], [844, 390], [1180, 820], [820, 1180], [320, 568], [678, 466], [951, 669], [669, 951], [699, 395]];
 
 const b = await browser();
 let bad = 0;
@@ -79,7 +79,7 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
           return [((v.x + 1) / 2) * s.size.w, ((1 - v.y) / 2) * s.size.h];
         }));
         const { play } = s.discs, { x, y, r } = play.seen;
-        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ...boxes('.finale .changes > *').map((r) => ['level', r]), ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
+        const things = [['title', words('.finale h2')[0]], ...words('.finale .gain span').map((w) => ['line', w]), ['caption', boxes('.biggest')[0]], ...boxes('.live .who').map((r) => ['name', r]), ...boxes('.live .tools').map((r) => ['tools', r]), ...boxes('.finale-ends button').map((r) => ['button', r]), ...boxes('.finale .changes > *').map((r) => ['level', r]), ['note', boxes('.over-disc span')[0]], ['waiting', boxes('.finale-wait')[0]],
           ['cards', cards.length ? box(cards) : null], ['disc', play.shown ? [x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9] : null]].filter(([, r]) => r);
         const over = [];
         // the title and its lines are one text, whose letters have empty space around them
@@ -106,7 +106,7 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
   await page.setViewportSize({ width: 568, height: 320 });
   tell([], LONG);
   await page.waitForTimeout(600);
-  await page.evaluate(() => [...document.querySelectorAll('.finale button')].find((x) => x.textContent === '结果图片').click());
+  await page.evaluate(() => [...document.querySelectorAll('.finale-ends button')].find((x) => x.textContent === '结果图片').click());
   const made = await page.waitForFunction(() => { const i = document.querySelector('.picture img'); return i?.complete && i.naturalWidth && [i.naturalWidth, i.naturalHeight].join(); }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => 'none');
   if (made !== '1080,1350') bad++;
   console.log(`${made === '1080,1350' ? '  ok ' : '  BAD'} the picture of the result: ${made}`);

@@ -177,5 +177,5 @@ test('every part is there, with its cloth and its picture', () => {
   }
   for (let s = 0; s <= LAST.s; s++) there(`parts/shell${s}.webp`), there(`looks/s${s}.webp`);
   for (let i = 0; i < 8; i++) there(`eggs/${i}.webp`);
-  for (const f of ['looks/gold.webp', 'looks/cracked.webp', 'parts/shell.glb']) there(f);
+  for (const f of ['looks/cracked.webp', 'parts/shell.glb']) there(f);
 });

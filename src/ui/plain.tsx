@@ -191,7 +191,7 @@ export function Player({ scene, look, seat, open, plan: bare }: { scene: Scene; 
   const few = at !== 0 && playing && (left === 1 || left === 2);
   return (
     <div class={`player at${at} ${n > 4 ? `six s${spot}` : ''} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''} ${alone ? 'absent' : ''}`} style={{ left: `${spots[spot][0]}px`, top: `${spots[spot][1]}px`, '--egg': `${at === 1 ? small : at === 2 ? upper : egg}px`, '--room': `${room}px`, '--row': `${row}px` }}>
-      <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
+      <div class="portrait" ref={body}><Avatar who={who} cracked={look.winner !== null && look.phase === Phase.MatchOver && look.winner !== team(seat)} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{placeOf(place, look.left.length)}</span>}
       {at !== 0 && playing && place < 0 && !open && (
         <span class={`left ${left !== null ? 'told' : ''} ${few ? 'few' : ''}`} aria-label={left === null ? t('剩余张数暂不显示') : t('剩 {n} 张', { n: left })}>
@@ -365,7 +365,7 @@ export function Podium({ look, seats }: { look: Look; seats: Scene['seats'] }) {
     <ol class="order">
       {order.map((s, i) => (
         <li class={`o${i} ${team(s) === team(look.me) ? 'ours' : ''} ${team(s) === (over ? look.winner : first) ? 'glad' : 'sad'}`}>
-          <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
+          <Avatar who={seats[s]} cracked={over && team(s) !== look.winner} />
           <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空座位') : seats[s].name}</span>
         </li>
       ))}
