@@ -25,7 +25,7 @@ const wrong = () => {
     const [x, y] = [r.width * 0.2, r.height * 0.06];
     return new DOMRect(r.x + x, r.y + y, r.width - 2 * x, r.height - 2 * y);
   };
-  const six = document.querySelector('.room.six') ? ', .room.six .sitter, .room.six .dismiss, .comings' : ', .plain .sitter .egg, .plain .skill, .plain .dismiss';
+  const six = document.querySelector('.room.six') ? ', .over-disc span, .room.six .sitter, .room.six .dismiss, .comings' : ', .plain .sitter .egg, .plain .skill, .plain .dismiss';
   const all = [...document.querySelectorAll(`.invitation > svg, .invitation p, .invitation button, .gist, .room .begin, .room aside .pair button, .over-disc button, .room > header button${six}`)].filter((e) => box(e).width);
   const name = (e) => e.ariaLabel || e.textContent.slice(0, 12) || e.className;
   for (const e of all) {
