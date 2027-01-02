@@ -28,7 +28,7 @@
 .room.six .seat { --mat: #2f6f66; } .room.six .ours { --mat: var(--yolk); } .room.real.six .ours { --mat: #b3260f; }
 .plain .room.six .theirs .sitter > span:last-child b { color: #a8d8cd; } .room.six .sitter b { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
 .plain .room.six .chair { position: relative; display: block; } .plain .room.six .chair::after { content: ''; position: absolute; left: 24%; right: 24%; top: 16%; bottom: 14%; border: 1.5px dashed currentColor; border-radius: 50% 50% 48% 48% / 58% 58% 42% 42%; opacity: .6; }
-.room.six .empty .sitter b { opacity: .85; font-weight: 400; } .plain .room.six .seat.at2 .dismiss { position: static; margin: 0; } .plain .room.six .dismiss { margin: 0; min-height: 26px; }
+.room.six .empty .sitter b { opacity: .85; font-weight: 400; }
 .room.real.six .theirs .sitter { background: #245a52e6; } .room.real.six .empty .sitter { background: #1a0c0580; box-shadow: 0 0 0 1.5px var(--mat); }
 .room.real.six .moving .sitter { background: #fff6e4; }
 .over-disc.off { cursor: default; }
@@ -44,13 +44,13 @@
 .missing { gap: calc(2px * var(--u)); } .missing b { font: 400 1.7em/1.2 var(--display); color: #ffd76e; } .plain .missing b { color: var(--yolk); }
 .plain .room .begin:disabled { opacity: 1; background: #4b110a; color: #f8f3e6b3; box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
 .plain .room.six .moving .sitter > span:last-child b { color: inherit; }
-/* The six sit in a ring. Put the selected guest's action in the gap beside the host,
+/* Once a guest is selected, what else can be done with them stands in the gap beside the host,
    clear of the other names and the deal button. Keep the disc's accessible label. */
-.room.real.six .dismiss {
+.room .places > .dismiss {
   position: absolute; pointer-events: auto; bottom: 0; right: 0; margin: 0;
   display: grid; gap: .1em; width: min(35%, 138px * var(--u)); min-height: 42px; padding: .35em .6em; line-height: 1.2;
 }
-.room.real.six .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
 .room.real.six .over-disc.off span { max-width: 175%; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; line-height: 1.2; }
 .room.real.six:has(.moving) .over-disc span { display: none; }

@@ -20,7 +20,7 @@ OPTIONAL VOICE. In a web room, browser participants can choose to share live aud
 
 OFFLINE PLAY. The rules and robot players are bundled with the app. Solo play works offline.
 
-中文：单人点“开局”（和机器人打）。联机点“开房间”，在连着同一个 Wi-Fi 的电脑或手机上，用浏览器打开显示的链接即可入座，不需要第二台苹果设备。
+中文：单人点“人机对战”（和机器人打）。联机点“好友对战”，在连着同一个 Wi-Fi 的电脑或手机上，用浏览器打开显示的链接即可入座，不需要第二台苹果设备。
 ```
 
 按钮的名字要和最后的界面一致，交之前对一遍。

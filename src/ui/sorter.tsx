@@ -15,10 +15,10 @@ import './sorter.css';
 const NAMES = each(() => ({ rank: t('按点数'), type: t('按牌型'), suit: t('按花色') }));
 const ways = (): [Way, string][] => [['rank', NAMES.rank], ['type', NAMES.type], ['suit', NAMES.suit]];
 /** What each way does, in one short line. */
-const ABOUT = each(() => ({ rank: t('一样的叠成一列'), type: t('能一起出的放在一起'), suit: t('同花色的放在一起') }));
+const ABOUT = each(() => ({ rank: t('相同点数叠成一列'), type: t('按能出的牌型分组'), suit: t('相同花色放在一起') }));
 /** Those that explain themselves; the others are for whoever looks for more. */
 const MAIN = [Taste.Even, Taste.Bombs, Taste.Flushes];
-const TASTES = each(() => [t('推荐'), t('手数少'), t('单张少'), t('炸弹不拆'), t('同花顺')]);
+const TASTES = each(() => [t('推荐'), t('手数最少'), t('单张最少'), t('炸弹不拆'), t('同花顺')]);
 
 /** What the cards were just arranged by. */
 export const tellWay = () => t('{way}：{about}', { way: NAMES[prefs.peek().arrange], about: ABOUT[prefs.peek().arrange] });
@@ -46,7 +46,7 @@ function Tastes({ level, all }: { level: number; all: boolean }) {
         const { n, one } = gist(cols);
         return (
           <button type="button" role="radio" aria-checked={taste === i} class={taste === i ? 'on' : ''} onClick={() => habit({ taste: i as Taste })}>
-            <b>{name}</b>{taste !== i && shape(cols) === now ? <small>{t('一样')}</small>
+            <b>{name}</b>{taste !== i && shape(cols) === now ? <small>{t('结果相同')}</small>
               : <><small>{t('{n} 手', { n })}</small><small>{t('{n} 单', { n: one })} {t('{n} 炸', { n: bombs(cols) })}</small></>}
           </button>
         );
@@ -69,11 +69,11 @@ function Common({ all }: { all: boolean }) {
   const high = <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => set({ rising })} />;
   return !all ? high : (
     <>
-      <Choice label={t('摆法')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
+      <Choice label={t('显示方式')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
       <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />
       {high}
-      <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('配牌单放')]] as [Habits['levels'], string][]} onChange={(levels) => set({ levels })} />
-      <Choice label={t('炸弹和成组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => set({ front })} />
+      <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('逢人配单放')]] as [Habits['levels'], string][]} onChange={(levels) => set({ levels })} />
+      <Choice label={t('炸弹和分组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => set({ front })} />
     </>
   );
 }
@@ -85,20 +85,20 @@ export function HandChoices() {
   return (
     <>
       <Choice label={t('排序')} value={p.arrange} options={ways()} onChange={(arrange) => habit({ arrange })} note={ABOUT[p.arrange]} />
-      {p.arrange === 'type' && <Choice label={t('组牌')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => more.value || MAIN.includes(i))} onChange={(taste) => habit({ taste })} />}
+      {p.arrange === 'type' && <Choice label={t('组牌方式')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => more.value || MAIN.includes(i))} onChange={(taste) => habit({ taste })} />}
       <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => habit({ rising })} />
-      <Choice label={t('新的一副')} value={p.begin ?? ''} options={[['', t('照旧')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />
+      <Choice label={t('新的一副')} value={p.begin ?? ''} options={[['', t('不改变')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />
       {more.value && (
         <>
-          <Choice label={t('出牌以后')} value={p.stay} options={[[false, t('重新理')], [true, t('不动')]]} onChange={(stay) => prefer({ stay })} />
-          <Choice label={t('摆法')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
+          <Choice label={t('出牌以后')} value={p.stay} options={[[false, t('重新排列')], [true, t('保持位置')]]} onChange={(stay) => prefer({ stay })} />
+          <Choice label={t('显示方式')} value={p.shape} options={shapes()} onChange={(shape) => (play('sort'), prefer({ shape }))} />
           <Choice label={t('间距')} value={p.gap} options={gaps()} onChange={(gap) => prefer({ gap })} />
-          <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('配牌单放')]] as [Habits['levels'], string][]} onChange={(levels) => habit({ levels })}
-            note={{ strength: t('排在王的后面'), place: t('打几就排在几的位置'), apart: t('红桃级牌放在一头，别的按大小') }[p.levels]} />
-          <Choice label={t('炸弹和成组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => habit({ front })} />
+          <Choice label={t('级牌')} value={p.levels} options={[['strength', t('按大小')], ['place', t('按点数')], ['apart', t('逢人配单放')]] as [Habits['levels'], string][]} onChange={(levels) => habit({ levels })}
+            note={{ strength: t('排在王的后面'), place: t('放在原来点数的位置'), apart: t('逢人配放在一端，其他级牌按大小') }[p.levels]} />
+          <Choice label={t('炸弹和分组')} value={p.front} options={[['left', t('在左')], ['right', t('在右')]] as [Habits['front'], string][]} onChange={(front) => habit({ front })} />
         </>
       )}
-      <Button kind="quiet" class="more" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>{more.value ? t('收起') : t('更多理法')}</Button>
+      <Button kind="quiet" class="more" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>{more.value ? t('收起') : t('更多选项')}</Button>
     </>
   );
 }
@@ -112,8 +112,8 @@ export function Sorter({ free: [right, low], buttons, level }: { free: [number, 
   const room = right - insets.value / 2 - 12 * unit() - 8;
   // two habits to a row, or one where that is too narrow and there is the height for it
   const score = 62 * unit();
-  const wide = room >= 396 || (room >= 366 && low < 300 + score);
-  const beside = room >= 276 && low >= (wide ? 200 : 300) + score;
+  const wide = room >= 396 || (room >= 330 && low < 300 + score);
+  const beside = room >= 276 && low >= (wide ? 150 : 220) + score;
   const top = Math.round(beside ? low : buttons);
   const p = prefs.value;
   const body = useRef<HTMLDivElement>(null);
@@ -138,14 +138,14 @@ export function Sorter({ free: [right, low], buttons, level }: { free: [number, 
           {ways().map(([way, name]) => <button type="button" role="radio" aria-checked={p.arrange === way} class={p.arrange === way ? 'on' : ''} onClick={() => habit({ arrange: way })}>{name}</button>)}
         </div>
         <small class="does">{ABOUT[p.arrange]}</small>
-        <IconButton name="undo" label={t('退一步')} disabled={!canUndo.value} onClick={undo} />
+        <IconButton name="undo" label={t('撤销')} disabled={!canUndo.value} onClick={undo} />
         <IconButton name="close" label={t('关闭')} onClick={() => (sorting.value = false)} />
       </header>
       <div ref={body} class={`body ${more.value ? 'more' : ''}`} onScroll={look}>
         <p class="does" aria-hidden="true">{ABOUT[p.arrange]}</p>
         {p.arrange === 'type' && columns.value.length > 0 && <Tastes level={level} all={all.value} />}
-        <div class="habits"><Common all={all.value} /><Button kind="quiet" class="more-ways" aria-expanded={all.value} onClick={() => (all.value = !all.value)}>{all.value ? t('收起') : t('更多理法')}</Button></div>
-        <p class="fine">{t('按住一张牌，可以拖到别处，或者拖进一组。')}</p>
+        <div class="habits"><Common all={all.value} /><Button kind="quiet" class="more-ways" aria-expanded={all.value} onClick={() => (all.value = !all.value)}>{all.value ? t('收起') : t('更多选项')}</Button></div>
+        <p class="fine">{t('按住一张牌，可以拖到其他位置或拖进一组。')}</p>
       </div>
     </section>
   );
@@ -154,7 +154,7 @@ export function Sorter({ free: [right, low], buttons, level }: { free: [number, 
 /** In the plain picture: the next way, and the panel. */
 export const SortButton = ({ sort }: { sort: () => void }) => (
   <span class="sort-button">
-    <Button kind="quiet" onClick={sort} aria-label={t('换一种理牌')}><Icon name="sort" />{NAMES[prefs.value.arrange]}</Button>
-    <IconButton name="tune" label={t('挑理法')} on={sorting.value} onClick={openSorter} />
+    <Button kind="quiet" onClick={sort} aria-label={t('切换理牌方式')}><Icon name="sort" />{NAMES[prefs.value.arrange]}</Button>
+    <IconButton name="tune" label={t('排列方式')} on={sorting.value} onClick={openSorter} />
   </span>
 );

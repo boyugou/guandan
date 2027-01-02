@@ -17,7 +17,7 @@ export const KINDS = () => [t('茶叶蛋'), t('咸鸭蛋'), t('鹌鹑蛋'), t('�
 const WORDS: Record<Slot, string[]> = each(() => ({
   s: [...KINDS(), t('卤蛋'), t('冰裂纹'), t('景泰蓝'), t('紫砂'), t('脸谱'), t('翡翠')],
   h: [t('不戴'), t('瓜皮帽'), t('斗笠'), t('小苗'), t('发髻'), t('报纸帽'), t('绒线帽'), t('泥壳'), t('瓷盖'), t('虎头帽'), t('厨师帽'), t('荷叶'), t('西瓜皮'), t('棉帽'), t('小蒸笼'), t('花环'), t('小鸡')],
-  b: [t('不垫'), t('乌木座'), t('草绳圈'), t('鸟窝'), t('漆座'), t('瓷杯'), t('木座'), t('泥座'), t('红木座'), t('蒸笼'), t('月饼'), t('元宝'), t('莲花'), t('竹筒'), t('锦垫'), t('米饭'), t('铜钱')],
+  b: [t('无底座'), t('乌木座'), t('草绳圈'), t('鸟窝'), t('漆座'), t('瓷杯'), t('木座'), t('泥座'), t('红木座'), t('蒸笼'), t('月饼'), t('元宝'), t('莲花'), t('竹筒'), t('锦垫'), t('米饭'), t('铜钱')],
   g: [t('不戴'), t('金丝镜'), t('玳瑁镜')],
   f: ['', t('白眉'), t('草眉'), t('剑眉'), t('白胡子'), t('腮红')],
   n: ['', t('黄围巾'), t('长命锁'), t('铃铛'), t('珠串'), t('领结'), t('红围巾')],
@@ -25,7 +25,7 @@ const WORDS: Record<Slot, string[]> = each(() => ({
 }));
 const TABS = ['sets', 's', 'h', 'b', 'small', 'voice'] as const;
 type Tab = (typeof TABS)[number];
-const TITLES: Record<Tab, string> = each(() => ({ sets: t('整套'), s: t('蛋壳'), h: t('头上'), b: t('座子'), small: t('小物'), voice: t('嗓音') }));
+const TITLES: Record<Tab, string> = each(() => ({ sets: t('整套'), s: t('蛋壳'), h: t('头饰'), b: t('底座'), small: t('饰品'), voice: t('嗓音') }));
 const SMALL: Slot[] = ['g', 'f', 'n', 'e'];
 /** What is heard of a voice before it is chosen: how somebody greets the table. */
 const SAMPLE = 'say0';
@@ -48,7 +48,7 @@ const mine = (): Dressed => (COMPOSE ? { face: prefs.value.face, look: prefs.val
 
 /** One's own egg as a button. */
 export const OwnEgg = () => (
-  <button type="button" class="own-egg" aria-label={t('换个样子')} onClick={() => (play('tap'), dress())}>
+  <button type="button" class="own-egg" aria-label={t('更换形象')} onClick={() => (play('tap'), dress())}>
     <Avatar who={own(mine(), prefs.value.name)} />
     <i aria-hidden="true">{t('换')}</i>
   </button>
@@ -117,10 +117,10 @@ export function Wardrobe() {
   return (
     <main class={`wardrobe ${stage === false ? 'plain' : ''}`}>
       {stage === false && <div class="mirror" key={look}><Avatar who={own(me, prefs.value.name)} /></div>}
-      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('起个名字')}</b><Icon name="pen" /></button>}
-      <section class="sheet" role="dialog" aria-label={t('换个样子')} ref={box}>
+      {session.value && <button type="button" class="self-tag" onClick={() => (naming.value = true)}><b>{prefs.value.name || t('输入名字')}</b><Icon name="pen" /></button>}
+      <section class="sheet" role="dialog" aria-label={t('更换形象')} ref={box}>
         <header>
-          {!COMPOSE ? <h2>{t('换个样子')}</h2> : <div class="tabs" role="tablist" aria-label={t('换个样子')} onKeyDown={steer}>
+          {!COMPOSE ? <h2>{t('更换形象')}</h2> : <div class="tabs" role="tablist" aria-label={t('更换形象')} onKeyDown={steer}>
             {TABS.map((id) => <button type="button" role="tab" key={id} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => tab !== id && (play('tap'), setTab(id))}>{TITLES[id]}</button>)}
           </div>}
           <IconButton name="close" label={t('关闭')} onClick={done} />
@@ -146,15 +146,15 @@ export function Wardrobe() {
               {NAMES.map((name, face) => (
                 <button type="button" role="radio" key={face} data-part={`voice${face}`} aria-checked={me.face === face} tabIndex={me.face === face ? 0 : -1} class={me.face === face ? 'on' : ''}
                   onClick={() => (wear(tidy({ face, look })), say(face, SAMPLE, { urgent: true }))}>
-                  <Icon name="sound" /><b>{t(name)}</b>{VOICE[o.s] === face && <small>{t('原配')}</small>}
+                  <Icon name="sound" /><b>{t(name)}</b>{VOICE[o.s] === face && <small>{t('默认')}</small>}
                 </button>
               ))}
             </div>
           )}
         </div>
         <footer>
-          {COMPOSE && <Button onClick={() => put(surprise())}>{t('随手搭一个')}</Button>}
-          <Button kind="main" onClick={done}>{t('就它了')}</Button>
+          {COMPOSE && <Button onClick={() => put(surprise())}>{t('随机搭配')}</Button>}
+          <Button kind="main" onClick={done}>{t('完成')}</Button>
         </footer>
       </section>
     </main>

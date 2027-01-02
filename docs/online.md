@@ -50,7 +50,7 @@ Measured with `node tests/browser/web.mjs dist weather`, Chromium, one guest on 
 
 A whole joining contains 0.7 s in which the test finds and presses the button. Each number comes from one run with some 33 moves, and losses are dice: a worst case may be worse another time. Loss on the lines to the brokers is imitated as what TCP makes of it, waits that double.
 
-What the guest reads meanwhile: after 3 s without an answer a small “网有点慢，正在等” over the table, which stays in sight. After about 20 s “线断了”, with “还没连上网” or “房主还没应声”, whichever it is. The host reads “这台没连上网，朋友的牌先由机器人照看” when the page that deals has lost everybody.
+What the guest reads meanwhile: after 3 s without an answer a small “网络较慢，请稍等” over the table, which stays in sight. After about 20 s “连接已断开”, with “网络未连接” or “房主暂时没有响应”, whichever it is. The host reads “本机网络已断开，好友的牌暂由机器人代打” when the page that deals has lost everybody.
 
 ### What comes back after what
 
@@ -116,7 +116,7 @@ The networks of some firms, schools and hotels let out port 443 and not 8084, 88
 
 So the page says what helps. When no broker has answered for 9 seconds, it asks its own address once (`HEAD`, past everything that is kept). If that answers, the web can be reached and the brokers cannot, and guest and host read that mobile data or a hotspot helps. They need not press anything afterwards. It is asked again after 30 seconds at the earliest, or when the browser tells of another network. Nobody whose brokers answer in time notices any of this.
 
-It cannot be told apart from all brokers being down, so the text says “好像”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “还没连上网”.
+It cannot be told apart from all brokers being down, so the text says “好像”. Inside the apps the page is not on the web and learns nothing from asking; there it stays at “网络未连接”.
 
 There is no way in without any broker. Exchanging two codes by hand, as the sister project does it, was left out: it takes a step back from each guest to the host, and would only help when three operators are down at once.
 

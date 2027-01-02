@@ -34,7 +34,7 @@ try {
   assert(await page.locator('.settings .body').evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
   await page.keyboard.press('Escape');
   await page.waitForSelector('.settings', { state: 'detached' });
-  await press('挑对手');
+  await press('人机对战');
   await page.waitForSelector('.begin', { state: 'attached' });
   // Deal and Next round share a moving disc. Make its movement deterministic by resizing
   // during a press. Moving the pointer off must still cancel, even if the disc itself moves.
@@ -74,7 +74,7 @@ try {
   assert(await page.evaluate(() => !!localStorage.getItem('guandan.table')));
   await page.reload();
   await ready(page);
-  await press('接着上回打');
+  await press('继续牌局');
   assert.deepEqual(await hand(), dealt);
   console.log('Restored all', dealt.length, 'cards of the next hand');
   assert.deepEqual(outside, []);

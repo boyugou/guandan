@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import playwright from 'playwright-core';
 import { runnerImport } from 'vite';
-import { browser, done, open, ready, say } from './player.mjs';
+import { browser, done, open, ready, say, start } from './player.mjs';
 
 
 const b = process.env.CHROMIUM ? await playwright.chromium.launch({ executablePath: process.env.CHROMIUM }) : await browser();
@@ -15,7 +15,8 @@ try {
   await page.evaluate((label) => {
     window.guandanTable = json => { window.seat = json ? JSON.parse(json) : null; };
     [...document.querySelectorAll('button')].find(b => b.textContent.includes(label)).click();
-  }, say('和机器人打'));
+  }, say('人机对战'));
+  await start(page);
   await page.waitForFunction(() => window.seat?.hand.length === 27);
   // An opponent may lead a trick that cannot be beaten. Keep passing until a playable turn.
   await page.waitForFunction(() => {
@@ -81,7 +82,7 @@ async function savedTurns(b) {
     await p.evaluate((label) => {
       window.guandanTable = json => { window.seat = json ? JSON.parse(json) : null; };
       [...document.querySelectorAll('button')].find(b => b.textContent.includes(label)).click();
-    }, say('接着上回打'));
+    }, say('继续牌局'));
     await p.waitForFunction(() => window.seat?.hand.length);
     const read = () => p.evaluate(() => window.seat);
     const initial = await read();

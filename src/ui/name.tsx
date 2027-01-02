@@ -20,7 +20,7 @@ export function Namer() {
   return (
     <div {...place}>
       <form class="namer" onSubmit={(e) => (e.preventDefault(), close())}>
-        <input ref={field} value={prefs.value.name} maxLength={16} aria-label={t('你的名字')} placeholder={t('怎么称呼你')} enterkeyhint="done" autocomplete="off" spellcheck={false}
+        <input ref={field} value={prefs.value.name} maxLength={16} aria-label={t('你的名字')} placeholder={t('输入你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
           onInput={(e) => prefer({ name: e.currentTarget.value })}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -29,8 +29,8 @@ export function Namer() {
             else if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
           }}
           onBlur={close} />
-        <button type="submit" class="send" onPointerDown={(e) => e.preventDefault()}>{cleanName(prefs.value.name) ? t('就叫这个') : t('好了')}</button>
-        <IconButton name="close" label={t('不改了')} onPointerDown={(e) => e.preventDefault()} onClick={() => (prefer({ name: before.current }), close())} />
+        <button type="submit" class="send" onPointerDown={(e) => e.preventDefault()}>{cleanName(prefs.value.name) ? t('保存') : t('完成')}</button>
+        <IconButton name="close" label={t('取消')} onPointerDown={(e) => e.preventDefault()} onClick={() => (prefer({ name: before.current }), close())} />
       </form>
     </div>
   );

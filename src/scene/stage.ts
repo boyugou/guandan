@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, breaksIn, cardOf, layColumns, layRows, move, parted, places, rowUnits, shown, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -11,7 +11,7 @@ import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
 import { beside, Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
-import { Disc, type DiscId } from './discs';
+import { Disc, discWords, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
@@ -246,7 +246,7 @@ export class Stage {
   }
   /** `looks` are those that will be seen first. Fails with `Lost` when the chip was taken away meanwhile. */
   static async open(host: HTMLElement, place: string, looks: string[]): Promise<Stage> {
-    await document.fonts.load('80px "GD Display"', '出过帮理组聊');
+    await document.fonts.load('80px "GD Display"', discWords());
     const s = new Stage();
     try {
       await s.fill(host, place, looks);
@@ -826,7 +826,7 @@ export class Stage {
           const k = less * (1 - (order * 0.062 - (back ? 0.4 : 0)) / far);
           const cx = mid + x + Math.sin(-a) * up;
           const cy = -high + seen + (back ? RISE : 0) - H / 2 - curve * x * x + up * Math.cos(a);
-          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2)]);
+          if (this.marks && card.cell >= CELL.wild) this.marks.wild.push([id, ...page(cx - W / 2, cy + H / 2), Math.round(Math.min(W, shown(laid, id)) * 10) / 10]);
           const p = this.held(cx * k, cy * k, -far * k, turn(Z, a).multiply(turn(Y, 0.05)).multiply(turn(X, stacked ? 0.03 : -0.04)), k, this.camera);
           if (resized && !card.flight) card.put(p);
           else card.to(p);
@@ -1954,8 +1954,8 @@ export interface Places {
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;
-  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card, and how many px a cm of a card has. */
-  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number][]; cm: number } | null;
+  /** Where a name can stand on the cards of the nearest row: from where to where each column reaches, the room below the suits, the upper left corner of each wild card and how many cm of it are seen, and how many px a cm of a card has. */
+  hand: { cols: ([number, number] | null)[]; top: number; bottom: number; wild: [number, number, number, number][]; cm: number } | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */
