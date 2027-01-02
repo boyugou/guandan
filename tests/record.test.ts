@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { Phase } from '../src/engine/engine';
-import { blank, reads, written, type Book } from '../src/record';
+import { blank, reads, roundOf, written, type Book } from '../src/record';
 import type { Scene } from '../src/table/protocol';
 import { SETTINGS } from '../src/table/settings';
 import { Table } from '../src/table/table';
@@ -14,12 +14,14 @@ test('the record of a whole match, as each of two people and two robots sees it'
   const guests = [new Guest(table, '甲', true), new Guest(table, '乙', false)];
   const books: Book[] = [blank(), blank()];
   const seen: Scene[] = [];
+  const playing = ['', ''];
   guests.forEach((g, i) => {
     let done = -1;
     g.on = () => {
       const { look, me, turn, ready } = g.scene;
       // every scene comes, also those after the end of a round
-      books[i] = written(books[i], g.scene, 1000);
+      if (look && !look.result) playing[i] = roundOf(g.scene);
+      books[i] = written(books[i], g.scene, 1000, playing[i]);
       if (!look || me === null) return;
       if (look.result && !i) seen.push(g.scene);
       if (look.phase === Phase.RoundOver && !ready.includes(me)) return g.say({ do: 'ready' });
@@ -45,11 +47,68 @@ test('the record of a whole match, as each of two people and two robots sees it'
   expect(b.people[0].name).toBe('甲');
   expect([b.rounds, b.double, b.doubled, b.matches]).toEqual([a.rounds, a.double, a.doubled, a.matches]);
   // the page is loaded anew while the result is shown
-  expect(written(a, JSON.parse(JSON.stringify(seen.at(-1))), 2000)).toBe(a);
+  expect(written(a, JSON.parse(JSON.stringify(seen.at(-1))), 2000, playing[0])).toBe(a);
   // a robot has played it to its end
   const auto = structuredClone(JSON.parse(JSON.stringify(seen[0]))) as Scene;
   (auto.seats[0] as { auto: boolean }).auto = true;
-  expect(written(blank(), auto, 1).rounds).toEqual([0, 0]);
+  expect(written(blank(), auto, 1, roundOf(auto)).rounds).toEqual([0, 0]);
   expect(reads(JSON.parse(JSON.stringify(a)))).toEqual(a);
   for (const bad of [null, {}, { ...a, rounds: 'x' }, { ...a, people: [{}] }]) expect(reads(bad as Book)).toEqual(blank());
 }, 90_000);
+
+test('a round counts once for who has played in it, also after a lost line or a new page, and not for who gets a seat at its end', async () => {
+  table = new Table(engine, quick, SETTINGS, [1, 1, 1, 1], FAST);
+  /** What a device keeps, also when its page is loaded anew: the record, and the round it saw being played. */
+  interface Device { book: Book; playing: string }
+  const device = (): Device => ({ book: blank(), playing: '' });
+  const sees = (d: Device, s: Scene) => {
+    if (s.look && !s.look.result) d.playing = roundOf(s);
+    d.book = written(d.book, s, 1, d.playing);
+  };
+  let at8 = () => {};
+  const sits = (name: string, d: Device, host = false) => {
+    const g = new Guest(table, name, host);
+    let done = -1;
+    g.on = () => {
+      const { look, me, turn } = g.scene;
+      sees(d, g.scene);
+      if (!look || look.phase > Phase.Play) return;
+      if (look.log.length >= 8) at8();
+      if (look.current !== me || done === turn) return;
+      done = turn;
+      g.say({ do: 'play', turn, move: table.game!.legal()[0] });
+    };
+    return g;
+  };
+  const [a, b, c, e] = [device(), device(), device(), device()];
+  const host = sits('甲', a, true);
+  let [second, third] = [sits('乙', b), sits('丙', c)];
+  // the page of 乙 is loaded anew in the middle of the round, the line of 丙 breaks there
+  let anew = b;
+  let cut = 0;
+  at8 = () => {
+    at8 = () => {};
+    cut = table.game!.look(0).phase;
+    second.say(null);
+    third.say(null);
+    anew = JSON.parse(JSON.stringify(b));
+    second = sits('乙', anew);
+  };
+  table.begin();
+  await until(() => !!host.scene.look!.result && !!second.scene.look?.result);
+  expect(cut).toBe(Phase.Play);
+  expect(c.book).toEqual(blank());
+  // 丙 is back only now, and 戊 gets a seat
+  third = sits('丙', c);
+  const fifth = sits('戊', e);
+  await until(() => !!third.scene?.look?.result && !!fifth.scene?.look?.result);
+  // the result is sent again and again
+  for (const g of [host, second, third, fifth]) g.on(g);
+  const rounds = () => [a, anew, c, e].map((d) => d.book.rounds[0]);
+  expect(rounds()).toEqual([1, 1, 1, 0]);
+  expect(e.book).toEqual(blank());
+  // the next one is played by all four
+  table.goOn();
+  await until(() => [host, second, third, fifth].every((g) => g.scene.look!.round === 2 && g.scene.look!.result));
+  expect(rounds()).toEqual([2, 2, 2, 1]);
+}, 60_000);

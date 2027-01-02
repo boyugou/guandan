@@ -288,11 +288,11 @@ function End({ scene, won, title, children, actions, word, main, onMain }: { sce
     );
   }
   return (
-    <div class={`result verdict practice-end ${won ? 'won' : 'lost'}`}>
+    <div class={`result verdict practice-end ${won ? 'won' : 'lost'} ${stage.value.h > stage.value.w ? 'tall' : ''}`} style={{ '--wait': '0.6s' }}>
       <i class="flood" aria-hidden="true" />
       <div class="sheet" role="dialog" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2></header>
-        <Podium scene={scene} look={scene.look!} />
+        <Podium seats={scene.seats} look={scene.look!} />
         <div class="compared">{children}</div>
         <footer>{actions}<Button kind="main" onClick={onMain}>{main}</Button></footer>
       </div>

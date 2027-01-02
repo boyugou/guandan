@@ -50,6 +50,25 @@ test('after a break a guest may say again what was lost', async () => {
   link.close();
 });
 
+test('whoever finds no seat waits on the same line and asks again', async () => {
+  const link = far('ws://x/ws', { key: 'k'.repeat(16), name: '乙', face: 1 });
+  const [line] = Line.all;
+  line.open();
+  line.onmessage({ data: '{"at":"no","why":"full"}' });
+  expect(link.state.value).toBe('full');
+  await vi.advanceTimersByTimeAsync(8100);
+  expect(line.said).toHaveLength(2);
+  expect(JSON.parse(line.said[1])).toMatchObject({ do: 'hello', name: '乙' });
+  expect(Line.all).toHaveLength(1);
+  // the table has gone: it is not known any more whether it is full
+  line.close();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(link.state.value).toBe('joining');
+  link.close();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(Line.all).toHaveLength(1);
+});
+
 test('a line that has gone silent is given up, one that says it is there is not', async () => {
   const link = far('ws://x/ws', { key: 'k'.repeat(16), name: '乙', face: 1 });
   Line.all[0].open();

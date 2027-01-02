@@ -79,6 +79,7 @@ test('a built egg sits at the table; no robot looks like a person; the look is t
     // voices 5 and 1, and the shells with hats 2 and 6
     for (const f of robots) expect([5, 1, 2, 6]).not.toContain(f);
     expect(new Set(robots).size).toBe(2);
+    table.begin();
     const back = Table.restore(JSON.parse(JSON.stringify(saved ?? table.saved())), engine, quick, FAST)!;
     expect(back.sitters().flatMap((s) => (s.kind === 'person' ? [s.look] : [])).sort()).toEqual(['s2h3b9', 's6h7b2g1']);
     table.close();

@@ -1,0 +1,45 @@
+// What is told of a match when it is over: how each round went and the biggest bomb. Only what everybody saw.
+
+import { Kind, Phase, type Engine, type Look, type Move, type Seat } from '../engine/engine';
+
+export interface Story {
+  /** One for each round: who went out in which order, and the levels when it was over. */
+  rounds: { order: Seat[]; levels: [number, number] }[];
+  /** `round` counts from 1, `level` was played in it. */
+  bomb: { seat: Seat; move: Move; round: number; level: number } | null;
+}
+export const begun = (): Story => ({ rounds: [], bomb: null });
+
+const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
+
+/** After `move` of `seat` the game looks like this. The engine says which bomb is the bigger one. */
+export function tell(story: Story, engine: Engine, look: Look, seat: Seat, move: Move): Story {
+  let { rounds, bomb } = story;
+  if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
+  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after }];
+  return { rounds, bomb };
+}
+
+/** Two people have changed places: what they did goes with them. */
+export function moved(story: Story, a: Seat, b: Seat): Story {
+  const to = (s: Seat) => (s === a ? b : s === b ? a : s);
+  return { rounds: story.rounds.map((r) => ({ ...r, order: r.order.map(to) })), bomb: story.bomb && { ...story.bomb, seat: to(story.bomb.seat) } };
+}
+
+/** The moments worth telling. What did not happen, or was nothing special, is null. */
+export function best(story: Story, winner: 0 | 1) {
+  const lead = story.rounds.map((r) => r.levels[winner] - r.levels[1 - winner]);
+  const last = lead.map((d) => d < 0).lastIndexOf(true);
+  const over = lead.findIndex((d, i) => i > last && d > 0);
+  const firsts = [0, 1, 2, 3].map((s) => story.rounds.filter((r) => r.order[0] === s).length);
+  const most = Math.max(...firsts);
+  const who = ([0, 1, 2, 3] as Seat[]).filter((s) => firsts[s] === most);
+  return {
+    bomb: story.bomb,
+    /** From behind to the front for good: in which round, and how many levels they had been behind. */
+    turn: last >= 0 && over > 0 ? { round: over + 1, behind: -Math.min(...lead) } : null,
+    /** Never behind, in a match long enough for that to mean something. */
+    ahead: last < 0 && lead.length > 2,
+    firsts: most > 1 && who.length < 3 ? { who, times: most } : null,
+  };
+}

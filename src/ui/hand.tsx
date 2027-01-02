@@ -3,9 +3,9 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, Taste, type Card } from '../engine/engine';
+import { Kind, Taste, type Card, type Move } from '../engine/engine';
 import { t } from '../lang';
-import { aim, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, settle, tallest, WAYS, without, type Column, type Habits, type Id } from './arrange';
+import { aim, arrange, cardOf, certain, follow, join, type Laid, layColumns, layRows, meant, move, settle, tallest, WAYS, without, type Column, type Habits, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
@@ -42,7 +42,7 @@ export const canGroup = computed(() => chosen.value.size > 1);
  * Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. One that is only
  * practised with has a name with ~ before it: it is not written down, and that of the match is found again afterwards.
  */
-export const take = (hand: Card[], level: number, which: string) => batch(() => {
+export const take = (hand: Card[], level: number, which: string, untouched: boolean) => batch(() => {
   // another hand, also where a new match begins with the same round; not when only the picture of the table is another one
   const known = ids.peek().map(cardOf);
   const others = hand.filter((c) => !known.includes(c)).length;
@@ -71,7 +71,7 @@ export const take = (hand: Card[], level: number, which: string) => batch(() => 
   ids.value = now.ids;
   own.value = now.own;
   fixed.value = now.fixed;
-  arranging.value = hand.length > 26;
+  arranging.value = untouched;
   chosen.value = new Set([...chosen.peek()].filter((id) => now.ids.includes(id)));
 });
 function forget() {
@@ -208,6 +208,18 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
   return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * (rows === 2 ? 2.02 : 1.4) + 10 };
 }
 
+/** What lies there to be beaten, while it is one's turn. */
+let facing: { last: Move; answers: Move[] | null } | null = null;
+export const face = (last: Move | null) => void (facing = last && { last, answers: null });
+/** What a tap has brought along, so that the same tap again takes it all back. */
+let brought: { by: Id; ids: Id[]; now: ReadonlySet<Id> } | null = null;
+function bring(by: Id, next: Set<Id>) {
+  if (!facing) return;
+  facing.answers ??= engine.answers(ids.peek().map(cardOf), levelNow.peek(), facing.last);
+  const more = certain([...next], ids.peek(), levelNow.peek(), facing.answers, new Set(columns.peek().filter((c) => c.whole && !c.ids.includes(by)).flatMap((c) => c.ids)));
+  for (const id of more) next.add(id);
+  brought = more.length ? { by, ids: more, now: next } : null;
+}
 const lastTap = { id: -1, at: 0 };
 /** A card was touched: it is chosen or not any more, and a combination as a whole. `one` allows only a single card. */
 export function touch(id: Id, one: boolean) {
@@ -231,17 +243,22 @@ export function touch(id: Id, one: boolean) {
     next.add(id);
   } else if (twice && !column.whole && column.ids.length > 1) column.ids.forEach((i) => next.add(i));
   else if (column.whole && !column.ids.some((i) => sel.has(i))) column.ids.forEach((i) => next.add(i));
-  else if (next.has(id)) next.delete(id);
-  else next.add(id);
+  else if (next.has(id)) {
+    next.delete(id);
+    if (brought?.by === id && brought.now === sel) brought.ids.forEach((i) => next.delete(i));
+  } else next.add(id);
+  if (!one && !twice && next.has(id)) bring(id, next);
   chosen.value = next;
   play(next.has(id) ? 'pick' : 'drop');
 }
+/** Of the cards that a finger goes over: which ones it will have chosen. They are shown before it is lifted. */
+export const means = (over: Id[]) => (chosen.peek().size ? over : meant(over, plays));
 /** A finger went over several. */
 export function sweepOver(over: Id[], on: boolean) {
   const next = new Set(chosen.peek());
   // the clock may have played some of them meanwhile
   const here = over.filter((id) => ids.peek().includes(id));
-  for (const id of on && !next.size ? meant(here, plays) : here) if (on) next.add(id); else next.delete(id);
+  for (const id of on ? means(here) : here) if (on) next.add(id); else next.delete(id);
   chosen.value = next;
   play(on ? 'pick' : 'drop');
 }
@@ -250,9 +267,17 @@ export function sweepOver(over: Id[], on: boolean) {
 export function byRank(key: string, one: boolean): boolean {
   const rank = RANKS.indexOf(key === '0' || key === '1' ? '10' : key.toUpperCase());
   if (rank < 0) return false;
-  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank);
+  // the wild card is the last that one means by its rank
+  const wild = (id: Id) => +(cardOf(id) === levelNow.peek() * 4 + 1);
+  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank).sort((a, b) => wild(a) - wild(b));
   const next = all.find((id) => !chosen.peek().has(id));
-  if (next !== undefined) one ? touch(next, one) : sweepOver([next], true);
+  if (next !== undefined && one) touch(next, one);
+  else if (next !== undefined) {
+    const now = new Set(chosen.peek()).add(next);
+    bring(next, now);
+    chosen.value = now;
+    play('pick');
+  }
   else if (all.length) sweepOver(all, false);
   return true;
 }
@@ -317,7 +342,7 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
       if (id !== null && !s.ids.has(id)) {
         clearTimeout(s.rest);
         s.ids.add(id);
-        swept.value = new Set(s.ids);
+        swept.value = new Set(s.on ? means([...s.ids]) : s.ids);
       }
     };
     const up = (e: PointerEvent) => {

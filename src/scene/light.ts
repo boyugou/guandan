@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 
-const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+/** No leaves at all. */
+export const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 white.needsUpdate = true;
 
 export const leaves = {

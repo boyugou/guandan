@@ -8,7 +8,7 @@ export type DiscId = 'play' | 'pass' | 'hint' | 'sort' | 'group' | 'ways' | 'tal
 
 /** What is carved on them. They are known by the Chinese character, whatever the language. */
 const CARVED: Record<string, string> = each(() => ({
-  出: t('出|木饼'), 过: t('过|木饼'), 帮: t('帮|木饼'), 理: t('理|木饼'), 组: t('组|木饼'), 拆: t('拆|木饼'), 聊: t('聊|木饼'), 挑: t('挑|木饼'), 开: t('开|木饼'), 续: t('续|木饼'), 再: t('再|木饼'),
+  出: t('出|木饼'), 过: t('过|木饼'), 帮: t('帮|木饼'), 理: t('理|木饼'), 组: t('组|木饼'), 拆: t('拆|木饼'), 聊: t('聊|木饼'), 摆: t('摆|木饼'), 开: t('开|木饼'), 续: t('续|木饼'), 再: t('再|木饼'),
 }));
 
 const TURNED = [[0, 0.5], [0.8, 0.5], [0.845, 0.475], [0.9, 0.44], [0.96, 0.34], [1, 0.12], [1, -0.12], [0.96, -0.34], [0.86, -0.46], [0, -0.5]];

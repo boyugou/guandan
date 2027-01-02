@@ -5,6 +5,7 @@ import { arrive } from '../arrive';
 import type { Lang } from '../lang';
 import { CELL, COLS, ROWS } from './card';
 import { four } from '../suits';
+import { pack } from './pack';
 
 const files = import.meta.glob<string>('../assets/world/*.webp', { eager: true, query: '?url', import: 'default' });
 export const picture = (name: string) => files[`../assets/world/${name}.webp`];
@@ -124,7 +125,7 @@ function fourColours(image: HTMLCanvasElement | HTMLImageElement): HTMLCanvasEle
   return c;
 }
 
-export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THREE.Texture> {
+export async function faces(renderer: THREE.WebGLRenderer, size: number, lang: Lang, jokers: Lang): Promise<THREE.Texture> {
   arrive('stage');
   const url = picture('faces');
   let image: HTMLCanvasElement | HTMLImageElement;
@@ -146,5 +147,5 @@ export async function faces(size: number, lang: Lang, jokers: Lang): Promise<THR
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   t.needsUpdate = true;
-  return t;
+  return pack(renderer, t);
 }

@@ -2,11 +2,18 @@
 // enough. The apps and the single file have everything with them, and guests on the local network come over plain http.
 import { signal, type Signal } from '@preact/signals';
 import { lang } from './lang';
+import { live } from './ui/live';
 
 /** Changes to the new version, which loads the page again. null while there is none. */
 export const update: Signal<(() => void) | null> = signal(null);
 
+/** Once there is something to see: before that, it would only take the line away from it. */
+const seen = () => new Promise<void>((done) => {
+  const stop = live.subscribe((on) => on !== null && (done(), queueMicrotask(() => stop())));
+});
+
 async function keep() {
+  await seen();
   const here = navigator.serviceWorker;
   const reg = await here.register('./sw.js');
   const offer = (w: ServiceWorker) => () => {
