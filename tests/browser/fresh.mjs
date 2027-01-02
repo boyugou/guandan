@@ -143,6 +143,24 @@ for (const [what, file] of [['the program', program], ['the style', readdirSync(
   must(await page.evaluate((f) => !!document.querySelector(`script[src*="${f}"]`), program), 'on the new version');
   await page.context().close();
 }
+{
+  // The connection ends before the background downloads start. The menu has never opened.
+  const page = await person({ flat: false });
+  await page.goto(url);
+  await ready(page);
+  // On localhost the worker can run, but the game only starts it over HTTPS.
+  await page.evaluate(() => navigator.serviceWorker.register('./sw.js'));
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  await page.getByText('和机器人打').press('Enter');
+  await page.waitForSelector('.hand .card', { state: 'attached' });
+  site.stop = () => 'broken';
+  await page.getByLabel('菜单').click();
+  await page.waitForSelector('.where img');
+  const previews = await page.locator('.where img').evaluateAll((all) => Promise.all(all.map((image) => image.decode())).then(() => true, () => false));
+  must(previews, 'all places have a picture on the first offline visit to the menu');
+  site.stop = () => '';
+  await page.context().close();
+}
 await b.close();
 server.close();
 done('files that do not come');

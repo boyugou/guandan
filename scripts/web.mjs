@@ -11,7 +11,8 @@ const at = (path) => new URL('../' + path, import.meta.url);
 
 /** What the first match does without. It is fetched when somebody wants it, or when everything else is there. */
 const worn = needed();
-const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(places|world|air)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
+// The menu shows the little pictures in places/ even before another place has been fetched.
+const later = (x) => x.type === 'asset' && x.originalFileNames.some((f) => /voices\/|looks\/|(world|air)\/(?!yard|faces|leaves)/.test(f) || (/parts\//.test(f) && !worn.has(/([\w-]+)\.\w+$/.exec(f)[1])));
 
 /** Five megabytes each: a place is fetched when it is chosen. */
 const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(?!words)/.test(f));
