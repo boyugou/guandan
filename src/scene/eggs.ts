@@ -173,6 +173,16 @@ export class Egg {
   }
   private was = { yaw: 0, up: 0, rise: 0 };
 
+  /**
+   * Leans forwards and aside. For one who looks to the side, aside is forwards on the table: whoever has cards right before
+   * the face falls asleep no further over than its hat has room.
+   */
+  private tilt(lean: number, yaw: number, roll: number) {
+    const on = Math.sin(yaw), near = this.most < 0.35 && roll * on > 0;
+    const room = near ? Math.max(0.1, (this.most + 0.1 - lean * Math.cos(yaw)) / Math.abs(on)) : Infinity;
+    this.body.rotation.set(Math.min(this.most, lean), yaw, THREE.MathUtils.clamp(roll, -room, room), 'YXZ');
+  }
+
   step(dt: number, t: number) {
     const s = this.seed + t;
     if (this.felt && (this.felt.left -= dt) <= 0) this.felt = null;
@@ -225,7 +235,7 @@ export class Egg {
     this.body.position.y = this.up;
     // what it stands in stays where it is when it hops, but goes along to another seat
     for (const o of this.stand) o.position.y = o.userData.low + (this.way ? this.up : Math.max(0, Math.min(this.up, o.position.y - o.userData.low)));
-    this.body.rotation.set(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat, 'YXZ');
+    this.tilt(this.lean, this.yaw, this.roll + shiver + Math.sin(t * 41) * 0.07 * this.jolt + Math.sin(s * 6.1) * 0.05 * this.chat);
     this.body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
     if (this.loose.length) this.swing(dt);
     this.blink -= dt;
