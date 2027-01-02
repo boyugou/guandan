@@ -77,6 +77,7 @@ export const en: Words = {
   '等 {names}': 'Waiting for {names}', '正在发牌': 'Dealing…', '看结果': 'Show the result', '看剩下的牌': 'See the cards left', '再来一场': 'Play again', '下一副': 'Next round',
 
   // ---- at home ----
+  '牌局正在另一个页面进行': 'This match is being played on another page', '一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。': 'A match can only be played on one page at a time. If you go on here, the other page stops.', '改在这里继续': 'Continue here',
   '上次的牌局还没打完': 'Your last match isn’t finished', '开始新牌局后，上次的牌局会被删除。': 'Starting a new match deletes the last one.', '开始新牌局': 'Start a new match',
   '继续牌局': 'Continue', '人机对战': 'Play the robots', '好友对战': 'Play with friends',
   '机器人下载失败，暂时使用简单的机器人': 'The robots could not be downloaded. Simple robots play for now', '正在下载机器人 {n}%': 'Downloading robots, {n}%',

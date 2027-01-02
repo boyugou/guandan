@@ -19,7 +19,7 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Settings } from './settings';
-import { dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { busy, dealHere, dressing, goOn, instead, leave, left, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -81,6 +81,18 @@ function Instead() {
       <p>{t('开始新牌局后，上次的牌局会被删除。')}</p>
       {back && <Button kind="main" onClick={() => (leave(), close(), goOn())}>{t('继续牌局')}</Button>}
       <Button kind={back ? 'plain' : 'main'} onClick={another}>{t('开始新牌局')}</Button>
+    </Sheet>
+  );
+}
+
+/** One match is dealt by one page only. The other one may be a tab that was forgotten, or a copy of this one. */
+function Busy() {
+  const close = () => (busy.value = false);
+  return (
+    <Sheet title={t('牌局正在另一个页面进行')} onClose={close} class="instead">
+      <p>{t('一场牌局同时只能在一个页面打。在这里继续后，另一个页面会停止。')}</p>
+      <Button kind="main" onClick={() => void dealHere()}>{t('改在这里继续')}</Button>
+      <Button onClick={close}>{t('取消')}</Button>
     </Sheet>
   );
 }
@@ -251,6 +263,7 @@ export function App() {
       {opened.value && !s && <PracticeSheet />}
       {sheet.value === 'leave' ? s && <Leaving /> : sheet.value && <Settings />}
       {instead.value && <Instead />}
+      {busy.value && !s && <Busy />}
       {/* During a hand the notice shares the header with chat. */}
       {s && (!scene?.look || scene.look.phase >= Phase.RoundOver || on === null) && <Comings />}
       {/* over whatever is open: it has to be read and pressed */}

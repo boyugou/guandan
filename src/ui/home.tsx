@@ -3,13 +3,14 @@ import { play } from '../audio';
 import { t } from '../lang';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
+import { claim } from '../deals';
 import { opened } from '../practice/session';
 import { askAgain, update } from '../pwa';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
+import { busy, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
@@ -53,13 +54,15 @@ export function Home() {
   const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.practice, CELL.settings];
   const key = cells.join();
   const going = useRef(false);
-  const pick = (cell: number) => {
+  const pick = async (cell: number) => {
     // a second press while the card still flies would sit down at a second table beside the first
     if (going.current) return;
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
     if (cell === CELL.practice) return void (opened.value = true);
     going.current = true;
+    // the card does not fly where another page has the table
+    if (!(await claim())) return void ((going.current = false), (busy.value = true));
     if (stage) stage.throwMenu(cell);
     const go = { [CELL.start]: () => sitAlone(false), [CELL.goOn]: goOn, [CELL.room]: openRoom }[cell];
     setTimeout(() => go?.(), stage ? 420 : 0);

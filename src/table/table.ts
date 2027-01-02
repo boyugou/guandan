@@ -593,6 +593,12 @@ export class Table {
     for (const c of this.chairs) c.stand = false;
     this.changed();
   }
+  /** Another page deals from here on. Nobody is told anything: they find it by themselves. */
+  halt() {
+    this.queue.clear();
+    this.people.clear();
+    this.close();
+  }
   /** `later`: the match is kept, and goes on when the host comes back. */
   close(later = false) {
     for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });

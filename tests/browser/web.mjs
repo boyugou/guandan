@@ -1360,6 +1360,75 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** One match, two tabs of the host: one of them deals, and friends go on at that one. Also where the other slept meanwhile. */
+  async tabs() {
+    const r = await room({ rounds: 4 });
+    const b = await r.join('小丁丁');
+    await r.begin();
+    await until(async () => (await kept(r))?.game, 'a match is kept');
+    const first = r.host;
+    const second = async (page) => {
+      page.on('pageerror', (e) => errors.push(`the other tab: ${e.stack ?? e.message}`));
+      await ready(page);
+      return { ...first, name: '阿庄, the other tab', page };
+    };
+    const deals = (p) => p.page.evaluate(() => !!document.querySelector('.hand .card'));
+    const ask = '牌局正在另一个页面进行';
+    const asked = async (p, how) => say(await sees(p, ask, 8000).then(() => true, () => false) && !(await deals(p)) && (await deals(first)), `${how}: the other tab asks, and does not deal`);
+    // a tab that was copied takes along what the page remembers
+    const [copy] = await Promise.all([first.context.waitForEvent('page'), first.page.evaluate(() => void window.open(location.href))]);
+    const two = await second(copy);
+    await asked(two, 'a copied tab');
+    await shot(two, 'tabs-asked');
+    await press(two, '取消', '.sheet.instead button').catch(() => {});
+    say(!(await deals(two)) && (await deals(first)), 'whoever says no stays where they are');
+    await copy.close();
+    const typed = await first.context.newPage();
+    await typed.goto(AT);
+    const three = await second(typed);
+    await press(three, '继续牌局');
+    await asked(three, 'the address typed again');
+    const seat = (await scene(b)).me;
+    await press(three, '改在这里继续');
+    await until(() => deals(three), 'the other tab has the match');
+    await until(async () => !(await deals(first)), 'the first one has stopped');
+    await sees(first, ask);
+    say(true, 'the match goes over to the other tab, and the first one says where it is');
+    r.host = three;
+    r.people[0] = three;
+    await agrees(r, b);
+    say((await scene(b)).me === seat, 'the guest keeps seat and hand');
+    await play(r.people, async () => (await scene(b)).look.log.length > 12);
+    await agrees(r, b);
+    say(true, 'and plays on with the host');
+    // a tab that sleeps hears nothing: it learns of it when it wakes up, and must not write over the match
+    if (where.browserType().name() === 'chromium') {
+      const line = await three.context.newCDPSession(three.page);
+      await line.send('Page.setWebLifecycleState', { state: 'frozen' });
+      await press(first, '改在这里继续');
+      await until(() => deals(first), 'the first tab has it back while the other one sleeps');
+      r.host = first;
+      r.people[0] = first;
+      await agrees(r, b);
+      const turns = async () => (await scene(b)).turn;
+      const was = await turns();
+      await play(r.people, async () => (await turns()) > was + 6);
+      await agrees(r, b);
+      const now = await turns();
+      await line.send('Page.setWebLifecycleState', { state: 'active' });
+      await until(async () => !(await deals(three)), 'who wakes up has stopped');
+      await pause(2000);
+      await agrees(r, b);
+      say((await turns()) >= now && (await deals(first)), 'a tab that wakes up later changes nothing');
+    }
+    // the tab that deals is loaded anew: it goes on by itself, without a question
+    await r.host.page.reload();
+    await ready(r.host.page);
+    await until(() => deals(r.host), 'it goes on after it was loaded anew');
+    await agrees(r, b);
+    say(!(await r.host.page.evaluate((t) => document.body.innerText.includes(t), ask)), 'and nobody is asked then');
+    await r.close();
+  },
   /** A room was open once; a match against robots after that is nobody else's business. */
   async once() {
     const r = await room();
