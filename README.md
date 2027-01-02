@@ -42,47 +42,47 @@
 
 **和好友打**，点「好友对战」，把链接发给好友，或让好友扫码。房主依次点两个座位，可以互换。点「开始」发牌，空座位由机器人补上。
 
-**修改规则**，开始前打开「房间设置」。双下升几级、打 A 三次没过怎么办、是否进贡都可以改。想打短一些，可以选 4 副或 8 副。
+**修改规则**，开始前打开「房间设置」。双下升几级、打 A 三次没过怎么办、是否进贡都可以改。想打短一些，可以选 4 副或 8 副。打到一半也能改，从下一副起生效。上次没打完，可以「从指定级数打起」。
+
+**练牌**，在首页点「练牌」，可以做残局题。一个人和机器人打完一副后，点「复盘这一副」，可以回到任何一手重新打。
 
 ### 六人桌
 
-在[网页版](https://boyugou.github.io/guandan/play/?lang=zh)点「好友对战」，在左上角选「六人」，再把链接发给好友。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 六位玩家到齐才能开始。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
+点「好友对战」，在左上角选「六人」，再把链接发给好友。三副牌，每人还是 27 张。**隔一个座位是队友，正对面是对手。** 六位玩家到齐才能开始。[六人桌怎么升级、进贡](docs/rules.md#13-六个人打)
 
 ### 联机时
 
-请房主保持网页打开，只把邀请链接发给同桌的人。网上邀请用的是公共测试服务，有时会连不上。打四人桌时，大家连着同一个可信的 Wi-Fi，用 Mac 版开房，断了外网也能扫码打。[联机原理](docs/online.md) · [隐私说明](PRIVACY.md)
+请房主保持网页打开，只把邀请链接发给同桌的人。座位坐满以后，再来的好友可以观看，有空座位时自动入座。点错了牌，对手都同意就能收回。网上邀请用的是公共测试服务，有时会连不上。打四人桌时，大家连着同一个可信的 Wi-Fi，用 Mac 版开房，断了外网也能扫码打。[联机原理](docs/online.md) · [隐私说明](PRIVACY.md)
 
 ## 下载
 
 [网页版](https://boyugou.github.io/guandan/play/?lang=zh)下载完牌桌和机器人后，没有网络也能玩。iPhone 和 iPad 也可以[添加到主屏幕](https://boyugou.github.io/guandan/#take)。第一次从主屏幕打开时要联网。
 
-**约六个人，或在手机上打牌**，推荐使用[网页版](https://boyugou.github.io/guandan/play/?lang=zh)。要存到电脑上，选[网站同步版 HTML](https://boyugou.github.io/guandan/guandan.html)。两者都有最新的手牌和座位修复。
-
-[v1.1.0 预发布版](https://github.com/boyugou/guandan/releases/tag/v1.1.0)也有下面四种下载，支持六人桌，改进了手机上两端手牌的显示。用这个版本在小屏幕上移出玩家，建议先把画面切到「简洁」。
-
-| [v1.0.0 稳定版](https://github.com/boyugou/guandan/releases/tag/v1.0.0) · 四人桌 | 打开方式 |
+| [最新版](https://github.com/boyugou/guandan/releases/latest) · 四人桌和六人桌 | 打开方式 |
 | --- | --- |
 | [单文件 HTML](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | 下载到电脑，双击就能离线打。 |
 | [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Apple 已公证。支持 macOS 13.3 及以上的 Apple 芯片和 Intel 机型。把游戏拖到「应用程序」。 |
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-单文件里有院子、灯下、团圆和湖边四个场景。应用版还有车上和围炉两个场景。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。网页版另有[书桌](src/assets/places/thumb-desk.webp)，窗外下着雨。
+网页版和应用有八个场景：院子、灯下、团圆、湖边、车上、围炉、夜市和书桌。单文件只有前四个。在「设置」里更换。
 
 <p align="center">
-  <img src="src/assets/places/thumb-yard.webp" width="32%" alt="院子">
-  <img src="src/assets/places/thumb-lamp.webp" width="32%" alt="灯下">
-  <img src="src/assets/places/thumb-feast.webp" width="32%" alt="团圆"><br>
-  <img src="src/assets/places/thumb-lake.webp" width="32%" alt="湖边">
-  <img src="src/assets/places/thumb-train.webp" width="32%" alt="车上">
-  <img src="src/assets/places/thumb-stove.webp" width="32%" alt="围炉">
+  <img src="src/assets/places/thumb-yard.webp" width="24%" alt="院子">
+  <img src="src/assets/places/thumb-lamp.webp" width="24%" alt="灯下">
+  <img src="src/assets/places/thumb-feast.webp" width="24%" alt="团圆">
+  <img src="src/assets/places/thumb-lake.webp" width="24%" alt="湖边"><br>
+  <img src="src/assets/places/thumb-train.webp" width="24%" alt="车上">
+  <img src="src/assets/places/thumb-stove.webp" width="24%" alt="围炉">
+  <img src="src/assets/places/thumb-market.webp" width="24%" alt="夜市">
+  <img src="src/assets/places/thumb-desk.webp" width="24%" alt="书桌">
 </p>
 
 [发布说明和 SHA-256 校验值](https://github.com/boyugou/guandan/releases/latest) · [跟随网页版更新的单文件和校验值](https://boyugou.github.io/guandan/#take)
 
 ## 实现
 
-- **理牌**　网页版里点「理牌」旁边的「排列」，可以选择按点数、牌型或花色排列。「按牌型」里的「炸弹不拆」会保留炸弹。按住一张牌可以拖到其他位置。[理牌代码](src/ui/arrange.ts)
+- **理牌**　点「理牌」旁边的「排列」，可以选择按点数、牌型或花色排列。「按牌型」里的「炸弹不拆」会保留炸弹。按住一张牌可以拖到其他位置。[理牌代码](src/ui/arrange.ts)
 - **机器人**　入门和新手按写好的规则出牌。普通及以上使用 [guandan-rl](https://github.com/wlx7/guandan-rl) 自我对弈训练的神经网络。大师还会试打几种可能的牌局。它们在本机算牌，看不到别人的手牌。[七档差在哪](docs/ai.md)
 - **牌桌**　院子里的光影用 Blender 烘焙。牌、蛋和桌上的木饼由 Three.js 实时绘制。在设置里把「牌桌样式」改为「简洁」，可以换成平面牌桌。[画面和声音](docs/look.md) · [Vision Pro 空间牌桌预览](docs/apple.md#vision-pro-preview)
 

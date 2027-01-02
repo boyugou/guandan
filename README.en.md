@@ -38,51 +38,51 @@ At level 2, both twos of hearts are wild. Yours counts as a sixth four. Four or 
 
 ### Four-player table
 
-**Against bots:** tap **VS ROBOTS**. Under **Match setup**, tap the level below a bot's name to change it. There are seven levels, from Beginner to Master, and each bot can have its own.
+**Against bots:** tap **VS ROBOTS**. Before the deal, tap the level below a bot's name to change it. There are seven levels, from Beginner to Master, and each bot can have its own.
 
 **With friends:** tap **FRIENDS** and share the link or QR code privately. The host can tap two seats to swap them. Seat your partner across from you, then tap **DEAL**. Bots take the empty seats.
 
-**Have house rules?** Tap the rules beside the table before the deal. Choose how far to climb when you and your partner finish first and second, what happens if you miss the ace, and whether to play with tribute. For a shorter match, choose four or eight rounds.
+**Have house rules?** Tap the rules beside the table before the deal. Choose how far to climb when you and your partner finish first and second, what happens if you miss the ace, and whether to play with tribute. For a shorter match, choose four or eight rounds. You can also change the rules during a match, from the next round on, or begin at the levels where an earlier match stopped.
+
+**Practice:** tap **PRACTICE** on the first page to solve endgames. After a round alone against bots, choose **Review this round** to go back to any play and try another one.
 
 ### Six-player table
 
-In the [web game](https://boyugou.github.io/guandan/play/?lang=en), tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** The cards are dealt once all six people are here. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
+Tap **FRIENDS**, choose **6 players** at the top left, then share the link. Three decks still give everyone 27 cards. **Your team takes every other seat. The player opposite you is an opponent.** The cards are dealt once all six people are here. [Scoring and tribute for six](docs/rules.en.md#13-six-people)
 
 ### Staying connected
 
-Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
+Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a four-player game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 
 The [web game](https://boyugou.github.io/guandan/play/?lang=en) works offline once the table and bots finish loading. On iPhone and iPad, you can [add it to the Home Screen](https://boyugou.github.io/guandan/en/#take). Open it there once while online.
 
-**Playing with six people or on a phone?** [Open the web game](https://boyugou.github.io/guandan/play/?lang=en) or [save it as one HTML file](https://boyugou.github.io/guandan/guandan.html). Both include the latest fixes for the ends of your hand and the seat controls.
-
-The [v1.1.0 prerelease](https://github.com/boyugou/guandan/releases/tag/v1.1.0) also comes in all four formats below. It adds six-player tables and keeps the outer cards in view on phones. In this version, switch Picture to **Simple** before using **Ask to leave** on a small screen.
-
-| [v1.0.0 stable](https://github.com/boyugou/guandan/releases/tag/v1.0.0) · Four players | Get started |
+| [Latest release](https://github.com/boyugou/guandan/releases/latest) · Four or six players | Get started |
 | --- | --- |
 | [Single HTML file](https://github.com/boyugou/guandan/releases/latest/download/guandan.html) | Save the file to your computer and double-click it to play offline. |
 | [Mac DMG](https://github.com/boyugou/guandan/releases/latest/download/guandan.dmg) | Notarized by Apple for Intel and Apple silicon Macs with macOS 13.3 or later. Drag Guandan to Applications. |
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | Signed for Android 8.0 or later. Keep Android System WebView up to date. |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | On Windows 10 or 11, extract the entire ZIP and run `Guandan.exe`. The app is unsigned and needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. |
 
-The single file includes Courtyard, Lamplight, Reunion, and Lakeside. The apps also let you play on a train or by the fire on a snowy evening. The web game and v1.1.0 apps add the [Night market](src/assets/places/thumb-market.webp). The web game also has the [Desk](src/assets/places/thumb-desk.webp), with rain at the window.
+The web game and the apps have eight places to play: Courtyard, Lamplight, Reunion, Lakeside, Train, Snowy evening, Night market and Desk. The single file has the first four. Change the place in the settings.
 
 <p align="center">
-  <img src="src/assets/places/thumb-yard.webp" width="32%" alt="Courtyard">
-  <img src="src/assets/places/thumb-lamp.webp" width="32%" alt="Lamplight">
-  <img src="src/assets/places/thumb-feast.webp" width="32%" alt="Reunion"><br>
-  <img src="src/assets/places/thumb-lake.webp" width="32%" alt="Lakeside">
-  <img src="src/assets/places/thumb-train.webp" width="32%" alt="Train">
-  <img src="src/assets/places/thumb-stove.webp" width="32%" alt="Snowy evening">
+  <img src="src/assets/places/thumb-yard.webp" width="24%" alt="Courtyard">
+  <img src="src/assets/places/thumb-lamp.webp" width="24%" alt="Lamplight">
+  <img src="src/assets/places/thumb-feast.webp" width="24%" alt="Reunion">
+  <img src="src/assets/places/thumb-lake.webp" width="24%" alt="Lakeside"><br>
+  <img src="src/assets/places/thumb-train.webp" width="24%" alt="Train">
+  <img src="src/assets/places/thumb-stove.webp" width="24%" alt="Snowy evening">
+  <img src="src/assets/places/thumb-market.webp" width="24%" alt="Night market">
+  <img src="src/assets/places/thumb-desk.webp" width="24%" alt="Desk">
 </p>
 
 [Release notes and SHA-256 checksums](https://github.com/boyugou/guandan/releases/latest) · [Single file built from the latest web game and its checksum](https://boyugou.github.io/guandan/en/#take)
 
 ## How the game works
 
-- **Your hand.** On the 3D web table, hold **SORT** to arrange cards by rank, combination, or suit. Try **By combination** and **Keep bombs**, or hold a card to drag it into a group. [Hand layout](src/ui/arrange.ts)
+- **Your hand.** On the 3D table, tap **WAYS** beside **SORT** to arrange cards by rank, combination, or suit. Try **By combination** and **Keep bombs**, or hold a card to drag it into a group. [Hand layout](src/ui/arrange.ts)
 - **The bots.** Beginner and Novice follow hand-written rules. Regular and above use a neural network trained through self-play by [guandan-rl](https://github.com/wlx7/guandan-rl). Master also plays out possible deals. The bots run on your device and never see another player's hand. [How the levels compare](docs/ai.md) (Chinese)
 - **The table.** Blender bakes the light in the courtyard. Three.js draws the eggs, cards, and wooden buttons as you play. For a flat table, set **Table style** to **Simple**. [Art and sound](docs/look.md) (Chinese) · [Vision Pro spatial table preview](docs/apple.md#vision-pro-preview)
 
