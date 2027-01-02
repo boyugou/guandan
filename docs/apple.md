@@ -226,10 +226,19 @@ an empty snapshot after queued writes. A fresh launch must have a new player ID 
 The operation applies to this copy of the game. It cannot erase another device, a backup or a case in a support inbox.
 
 Test the native store without any player files using
-`xcrun swiftc apple/App/Store.swift tests/apple/LocalStore.swift -o /tmp/guandan-store-test && /tmp/guandan-store-test`.
+`dir=$(mktemp -d) && xcrun swiftc apple/App/Store.swift tests/apple/LocalStore.swift -o "$dir/check" && "$dir/check"`.
 After a web build run `node tests/browser/web.mjs dist erase privacy safety` and repeat with `BROWSER=webkit`.
 The reset checks use isolated browser profiles. They cover cancellation, a failed native write,
 retry, credential rotation and preserving unrelated sites' keys.
+
+On 2 January 2027, instrumented copies in disposable iOS 26.5 and visionOS 27 simulators used
+the real WKWebView bridge and Apple store. Synthetic player data was removed from the file on disk
+and stayed gone on reload. The LAN listener opened without initiating a public connection.
+Declining the online notice started no WebSocket, peer or microphone. After acceptance the harness
+intercepted the four legacy broker dials, and on closure all stopped. No live broker or real player
+was used. On visionOS a simulated guest was blocked and refused re-entry in the classic menu,
+with the same spatial game resuming afterward. Hardware gestures and a production service need
+separate testing.
 
 On 2027-01-01 the owner chose to keep remote play and hold the first submission until the services
 and privacy disclosures are verified. Do not treat a successful beta upload as approval to submit.
