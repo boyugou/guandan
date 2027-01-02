@@ -93,6 +93,15 @@ export const cleanName = (name: string) => {
   return [...name.replace(/[\p{C}\p{Z}<>]+/gu, ' ').trim()].filter((c) => (room -= c < '\u0300' ? 1 : 2) >= 0).join('').trim();
 };
 
+/** Whoever fails at what they are told does not keep the others from being told, nor the match from going on. */
+const alone = (f: () => void) => {
+  try {
+    f();
+  } catch (e) {
+    console.error(e);
+  }
+};
+
 export class Table {
   settings: Settings;
   game: Game | null = null;
@@ -182,8 +191,8 @@ export class Table {
 
   /** Who sits where is kept at once: the page of the host may be gone before the next card is played. */
   private room() {
-    this.onsave(this.saved());
-    this.onroom();
+    alone(() => this.onsave(this.saved()));
+    alone(() => this.onroom());
   }
 
   /** Somebody at the door. What they say goes into the function that comes back; `null` means their line is dead. */
@@ -238,7 +247,8 @@ export class Table {
       if (this.game?.look(0).current === seat) this.clockAt = null;
     }
     // the same person on another tab or device: the old one is shown out
-    if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
+    const was = p.port;
+    if (was && was !== port) alone(() => was({ at: 'no', why: 'closed', by: 'elsewhere' }));
     // whoever has just come back is given their time; who was never seen to go is not, for the others count on
     if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
       this.since = Date.now();
@@ -672,7 +682,8 @@ export class Table {
     }
     if (this.settings.clock) {
       // the time goes on while others come and go
-      this.clockAt ??= Date.now() + this.settings.clock * 1000 + wait;
+      // never more than a whole turn: the clock of the device may have been set back
+      this.clockAt = Math.min(this.clockAt ?? Infinity, Date.now() + this.settings.clock * 1000 + wait);
       after(Math.max(0, this.clockAt - Date.now()), () => {
         if (Date.now() - this.due!.at > 2000) {
           this.go();
@@ -701,7 +712,7 @@ export class Table {
     // when no person has cards any more, robots bring it to an end quickly
     const { finished } = game.look(0);
     const brisk = this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
-    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - (Date.now() - began);
+    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
@@ -742,7 +753,8 @@ export class Table {
       // The local host can answer immediately. A nested tell has already sent everyone the newer seats.
       if (broadcast !== this.broadcast) return;
       const me = this.seatOf(p);
-      p.port?.({
+      const { port } = p;
+      alone(() => port?.({
         at: 'scene',
         scene: {
           seats,
@@ -757,7 +769,7 @@ export class Table {
           ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
-      });
+      }));
     }
   }
   private clockLeft(left: number | null): number | null {
