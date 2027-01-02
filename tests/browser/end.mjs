@@ -51,6 +51,11 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
   }
   await page.waitForTimeout(1500);
   for (const [width, height] of lefty ? [SIZES[0], SIZES[2]] : SIZES) {
+    // once the machine is busy just then, and the next picture comes long after the page has its new size
+    if (width === 1180) await page.evaluate(() => {
+      const raf = window.requestAnimationFrame, until = performance.now() + 2500;
+      window.requestAnimationFrame = (f) => raf.call(window, performance.now() < until ? () => setTimeout(() => raf.call(window, f), until - performance.now()) : f);
+    });
     await page.setViewportSize({ width, height });
     for (const [state, ready] of Object.entries(STATES)) for (const names of !ready.length ? [SHORT] : ready[0] ? [LONG] : [SHORT, LONG]) {
       tell(ready, names);
