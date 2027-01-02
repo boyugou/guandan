@@ -2751,7 +2751,7 @@ const T = {
       await r.begin();
       const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
       await press(late, '进房间');
-      await sees(late, '座位已满');
+      await sees(late, '正在观看');
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
@@ -2789,7 +2789,7 @@ const T = {
       await b.page.goto(r.link);
       await ready(b.page);
       await press(b, '进房间');
-      await sees(b, '座位已满');
+      await sees(b, '正在观看');
       r.people.splice(2, 1, late);
       let k = 0;
       await play(r.people, () => ++k > 15);
@@ -2811,7 +2811,7 @@ const T = {
       await c.page.goto(r.link);
       await ready(c.page);
       await press(c, '进房间');
-      await sees(c, '座位已满');
+      await sees(c, '正在观看');
       await pause(n === 6 ? 2500 : 400);
       const s = await scene(w);
       say(n === 6 ? s.seats[then].kind === 'empty' && s.look.current === then : s.seats[then].kind === 'robot', `${n}: ${n === 6 ? 'the table waits for the next one' : 'a robot plays until somebody comes'}, and who was asked to leave does not get the seat`);
