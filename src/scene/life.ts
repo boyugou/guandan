@@ -728,7 +728,7 @@ function desk(model: THREE.Object3D, scale: number): Life {
     p += normalize(cameraPosition - p) * 7.;
     size = (.075 + .085 * k.y) * on * smoothstep(0., .12, fall) * smoothstep(1., .9, fall);
     tint = vec3(.86, .92, 1.) * (.45 + .35 * sin(a)) * 1.3;`, 0.6);
-  // and throws spots of light all over the desk
+  // and throws spots of light all over the desk, weak before the hand; no more than three a second pass over one point
   const spots = new THREE.Mesh(new THREE.PlaneGeometry(150, 76), new THREE.ShaderMaterial({
     uniforms: { time, struck },
     vertexShader: PLACE,
@@ -736,12 +736,12 @@ function desk(model: THREE.Object3D, scale: number): Life {
       void main() {
         vec2 d = at.xz - vec2(-14.5, -30.);
         float away = length(d), turn = 2.6 * (1. - exp(-since() * .6));
-        vec2 q = vec2(atan(d.y, d.x) / 6.2832 * 26. + turn * 5., log(away) * 4.6), id = floor(q);
+        vec2 q = vec2(atan(d.y, d.x) / 6.2832 * 26. + turn * 1.7, log(away) * 4.6), id = floor(q);
         id.x = mod(id.x, 26.);
         float a = hash(id + 3.), b = hash(id.yx + 9.);
         vec2 f = (fract(q) - .5 - (vec2(a, b) - .5) * .5) * vec2(1., 1.15);
         float spot = smoothstep(.27, .10, length(f)) * step(.45, fract(a * 7.7 + b));
-        float on = jolt(.62) * smoothstep(.1, .5, since()) * smoothstep(5., 9., away) * smoothstep(80., 30., away);
+        float on = jolt(.62) * smoothstep(.1, .5, since()) * smoothstep(5., 9., away) * smoothstep(80., 30., away) * (1. - .85 * smoothstep(-16., 8., at.z));
         gl_FragColor = vec4(mix(vec3(1., .80, .50), vec3(.62, .82, 1.), step(.5, b)) * spot * on * (.35 + .25 * a), 1.);${END}}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));

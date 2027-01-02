@@ -1336,7 +1336,7 @@ def feast(samples):
 
 # ---------------------------------------------------------------- a window over the town, on an evening with rain
 
-def town():
+def lights_of_town():
     """What is outside: blocks of flats with people at home, the street far below. Everything is far out of focus."""
     rng = random.Random(12)
     cloud = lambda n: n.math("MULTIPLY", n.math("SUBTRACT", n.noise(n.vmath("MULTIPLY", n.coord(), (1, 1, 2.6)), .016, 5, .6), .5), 70)
@@ -1451,7 +1451,7 @@ def desk(samples):
     """The pane is left out of the picture of the room: what is outside is put in behind it, far more out of focus. The
     mask says in red where there is glass for the rain to run down, in green what hangs and sways."""
     import bake
-    town()
+    lights_of_town()
     kit.world_color((.05, .08, .18), .6)
     outside = bake.lens_blur(shot(samples, 0), 21)
     for o in list(bpy.data.objects):

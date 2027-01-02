@@ -26,6 +26,8 @@ interface Notes {
   /** How sharply the sun falls through them onto the table. */
   pools?: number;
   env?: number;
+  /** Where loose things lie, in cm, if not strewn by chance. */
+  loose?: [number, number][];
   /** How strong the patch of light before the one whose turn it is. */
   turn?: number;
   /** How strong the light from behind the one who plays is. */
@@ -285,7 +287,7 @@ export class World {
       });
       const seed = model.scene.getObjectByName('seed') as THREE.Mesh | undefined;
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
-      if (seed) this.strew(seed);
+      if (seed) this.strew(seed, n.loose);
       this.group.add(model.scene);
       if (this.cleared) this.clear(true);
     } else this.group.add(planks());
@@ -341,17 +343,19 @@ export class World {
   }
 
   /** A few seeds that lie loose, so that something jumps when the table shakes. */
-  private strew(seed: THREE.Mesh) {
-    const all = (this.strewn = new THREE.InstancedMesh(seed.geometry, seed.material, 16));
+  private strew(seed: THREE.Mesh, loose?: [number, number][]) {
+    const many = loose?.length ?? 16;
+    const all = (this.strewn = new THREE.InstancedMesh(seed.geometry, seed.material, many));
     all.castShadow = true;
     all.frustumCulled = false;
     this.group.add(all);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < many; i++) {
       const now = new THREE.Object3D();
       const a = Math.random() * 7;
       const r = 20.5 + Math.random() * 5;
       const at = new THREE.Vector3(Math.cos(a) * r, 0.15, -4 + Math.sin(a) * r * 0.62);
-      if (at.z > 8) at.z = -14 - Math.random() * 6;
+      if (loose) [at.x, at.z] = loose[i];
+      else if (at.z > 8) at.z = -14 - Math.random() * 6;
       now.scale.copy(seed.scale);
       now.position.copy(at);
       now.rotation.y = Math.random() * 7;

@@ -36,10 +36,13 @@ def mat():
             """1 on lines `step` apart."""
             t = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", n.math("ADD", n.math("DIVIDE", v, step), 50.5)), .5))
             return n.smooth(t, width / step, width / step * .55)
-        fine = n.math("MAXIMUM", line(x, .01, .00022), line(y, .01, .00022))
-        bold = n.math("MAXIMUM", line(x, .05, .00048), line(y, .05, .00048))
-        ink = n.math("MAXIMUM", n.math("MULTIPLY", fine, .10), n.math("MULTIPLY", bold, .24))
+        fine = n.math("MAXIMUM", line(x, .01, .00016), line(y, .01, .00016))
+        bold = n.math("MAXIMUM", line(x, .05, .00034), line(y, .05, .00034))
+        ink = n.math("MAXIMUM", n.math("MULTIPLY", fine, .09), n.math("MULTIPLY", bold, .21))
         ink = n.math("MULTIPLY", ink, n.smooth(worn, 0, 1, .55, 1.0))
+        # softest where cards are played: nothing there may be a stronger line than their edges
+        mid = n.vmath("LENGTH", n.vmath("MULTIPLY", n.vmath("ADD", p, (0, -.05, 0)), (1, 1.25, 0)))
+        ink = n.math("MULTIPLY", ink, n.smooth(mid, .10, .34, .45, 1.0))
         # two slanting lines, and the border
         slant = n.smooth(n.math("ABSOLUTE", n.math("SUBTRACT", y, n.math("MULTIPLY", n.math("ADD", x, .505), .577))), .0005, .0003)
         ink = n.math("MAXIMUM", ink, n.math("MULTIPLY", slant, .2))
