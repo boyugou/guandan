@@ -325,7 +325,7 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
     }
     let i = match m {
         Match::Four(g) => choose(d.net.as_ref(), g, LEVELS[level.clamp(1, LEVELS.len()) - 1], Effort { budget }, seed as u64),
-        Match::Six(g) => crate::six::choose(d.net.as_ref(), g, crate::six::skill(level), budget, seed as u64),
+        Match::Six(g) => crate::six::choose(d.net.as_ref(), g, crate::six::skill(level), seed as u64),
     };
     let b = mv(&all[i]).into_bytes();
     d.say(b)

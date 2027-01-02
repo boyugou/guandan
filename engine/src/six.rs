@@ -1,12 +1,12 @@
-//! Players for six people, without a network: the one of four people knows only four seats and two decks.
+//! Players for six people.
 //!
-//! A hand is worth what it takes to be rid of it (`plan`). A move is good if it makes that less, wins the trick when
-//! the lead is worth something, and serves the team: who of the partners and opponents is about to go out counts as
-//! much as one's own cards. The best level also deals the unseen cards many times and plays each deal to the end by
-//! simple rules (`Playout`). Like the others, all see what a person in their seat sees and nothing else.
+//! By rules a hand is worth what it takes to be rid of it (`plan`). A move is good if it makes that less, wins the trick
+//! when the lead is worth something, and serves the team: who of the partners and opponents is about to go out counts as
+//! much as one's own cards. The best level asks the network of four people, which is shown six as if they were four
+//! (`squeeze`), and lets the rules count beside it. Like the others, all see what a person in their seat sees and
+//! nothing else.
 
 use crate::cards::*;
-use crate::clock::now_ms;
 use crate::fastnet::FastNet;
 use crate::game::*;
 use crate::moves::*;
@@ -24,23 +24,6 @@ impl Group {
     const NONE: Group = Group { kind: Kind::Pass, key: 0, n: 0 };
     fn is_bomb(self) -> bool {
         matches!(self.kind, Kind::Bomb | Kind::StraightFlush | Kind::JokerBomb)
-    }
-    fn power(self) -> i32 {
-        let class = match self.kind {
-            Kind::Bomb if self.n <= 5 => self.n as i32 - 4,
-            Kind::Bomb => self.n as i32 - 3,
-            Kind::StraightFlush => 2,
-            _ => 20,
-        };
-        class * 32 + self.key as i32
-    }
-    fn beats(self, on: Group) -> bool {
-        match (self.is_bomb(), on.is_bomb()) {
-            (true, true) => self.power() > on.power(),
-            (true, false) => true,
-            (false, true) => false,
-            _ => self.kind == on.kind && self.key > on.key,
-        }
     }
     fn of(m: &Move) -> Group {
         Group { kind: m.kind, key: m.key, n: m.cards.len() as u8 }
@@ -574,228 +557,19 @@ fn squeeze(g: &GameOfSix) -> Game {
     f
 }
 
-// ---- to the end of a round ----
-
-/// A deal played on by simple rules, with every hand as it was put together in the beginning.
-#[derive(Clone)]
-struct Playout<const N: usize> {
-    hands: [[Group; 28]; N],
-    len: [u8; N],
-    left: [u8; N],
-    order: [u8; N],
-    out: usize,
-    turn: usize,
-    top: Option<(Group, usize)>,
-    passes: usize,
-}
-
-impl<const N: usize> Playout<N> {
-    fn new(g: &Table<N>) -> Self {
-        let mut p = Playout { hands: [[Group::NONE; 28]; N], len: [0; N], left: [0; N], order: [0; N], out: g.finished.len(), turn: g.current as usize, top: g.last_move.as_ref().map(|m| (Group::of(m), g.last_player as usize)), passes: g.passes as usize };
-        p.order[..g.finished.len()].copy_from_slice(&g.finished);
-        p
-    }
-    fn hold(&mut self, p: usize, plan: &Plan) {
-        self.len[p] = plan.groups.len() as u8;
-        self.hands[p][..plan.groups.len()].copy_from_slice(&plan.groups);
-        self.left[p] = plan.groups.iter().map(|g| g.n).sum();
-    }
-    fn over(&self) -> bool {
-        self.out >= N - 1 || (self.out >= N / 2 && self.order[..N / 2].iter().all(|p| p % 2 == self.order[0] % 2))
-    }
-    /// The seat has put down `what`, whose cards are out of its hand already.
-    fn put(&mut self, what: Group) {
-        let p = self.turn;
-        self.top = Some((what, p));
-        self.passes = 0;
-        if self.left[p] == 0 {
-            self.order[self.out] = p as u8;
-            self.out += 1;
-        }
-        self.next();
-    }
-    fn pass(&mut self) {
-        self.passes += 1;
-        self.next();
-    }
-    fn next(&mut self) {
-        if self.over() {
-            return;
-        }
-        let after = |s: &Self, p: usize| (1..=N).map(|k| (p + k) % N).find(|&q| s.left[q] > 0).unwrap();
-        let Some((_, owner)) = self.top else { return };
-        let others = (0..N).filter(|&q| q != owner && self.left[q] > 0).count();
-        if self.passes >= others {
-            self.top = None;
-            self.passes = 0;
-            self.turn = if self.left[owner] > 0 { owner } else { (1..N / 2).map(|k| (owner + 2 * k) % N).find(|&q| self.left[q] > 0).unwrap_or_else(|| after(self, owner)) };
-        } else {
-            self.turn = after(self, self.turn);
-        }
-    }
-    fn take(&mut self, p: usize, i: usize) -> Group {
-        let g = self.hands[p][i];
-        self.len[p] -= 1;
-        self.hands[p][i] = self.hands[p][self.len[p] as usize];
-        self.left[p] -= g.n;
-        g
-    }
-    fn add(&mut self, p: usize, kind: Kind, key: u8, n: u8) {
-        self.hands[p][self.len[p] as usize] = Group { kind, key, n };
-        self.len[p] += 1;
-    }
-    fn step(&mut self, rng: &mut Rng) {
-        let p = self.turn;
-        let len = self.len[p] as usize;
-        let hand = self.hands[p];
-        let hand = &hand[..len];
-        let bombs = hand.iter().filter(|g| g.is_bomb()).count();
-        let plain = len - bombs;
-        let foe = (0..N).filter(|&q| q % 2 != p % 2 && self.left[q] > 0).map(|q| self.left[q]).min().unwrap_or(27);
-        let chance = rng.next_u64();
-        let Some((on, owner)) = self.top else {
-            // the lead
-            if plain == 0 {
-                let i = (0..len).min_by_key(|&i| hand[i].power()).unwrap();
-                let g = self.take(p, i);
-                return self.put(g);
-            }
-            let mate = (0..N).any(|q| q != p && q % 2 == p % 2 && self.left[q] == 1);
-            let worth = |g: &Group| {
-                let mut v = g.key as i32 * 4 - g.n as i32 * 3 + (chance >> (g.key & 15) & 15) as i32;
-                if matches!(g.kind, Kind::Straight | Kind::Tube | Kind::Plate) {
-                    v += 8;
-                }
-                if g.n == foe && foe <= 5 {
-                    v += 90 - 7 * g.key as i32;
-                }
-                if mate && g.n == 1 && foe > 1 {
-                    v -= 40;
-                }
-                // with two left, the one that holds goes first
-                if plain == 2 && bombs == 0 && g.key >= 13 {
-                    v -= 80;
-                }
-                v
-            };
-            let i = (0..len).filter(|&i| !hand[i].is_bomb()).min_by_key(|&i| worth(&hand[i])).unwrap();
-            let g = self.take(p, i);
-            return self.put(g);
-        };
-        if len == 1 && hand[0].beats(on) {
-            let g = self.take(p, 0);
-            return self.put(g);
-        }
-        let ours = owner % 2 == p % 2;
-        let fit = (0..len).filter(|&i| !hand[i].is_bomb() && hand[i].beats(on)).min_by_key(|&i| hand[i].key);
-        if ours {
-            // only something low, and not where a partner is about to go out
-            if let Some(i) = fit.filter(|&i| on.key < 8 && hand[i].key < 12 && self.left[owner] > 4) {
-                let g = self.take(p, i);
-                return self.put(g);
-            }
-            return self.pass();
-        }
-        let near = self.left[owner] <= 8 || foe <= 3;
-        if let Some(i) = fit {
-            if hand[i].key < 13 || near || plain <= 4 || chance & 3 > 0 {
-                let g = self.take(p, i);
-                return self.put(g);
-            }
-        }
-        // something is taken apart
-        if near || plain <= 4 || chance & 7 == 1 {
-            let high = |g: &Group| g.key > on.key && (near || g.key >= 11);
-            let apart = match on.kind {
-                Kind::Single => (0..len).filter(|&i| matches!(hand[i].kind, Kind::Pair | Kind::Triple) && high(&hand[i])).min_by_key(|&i| (hand[i].n, hand[i].key)),
-                Kind::Pair => (0..len).filter(|&i| hand[i].kind == Kind::Triple && high(&hand[i])).min_by_key(|&i| hand[i].key),
-                Kind::Triple => (0..len).filter(|&i| hand[i].kind == Kind::FullHouse && high(&hand[i])).min_by_key(|&i| hand[i].key),
-                Kind::FullHouse => (0..len).filter(|&i| hand[i].kind == Kind::Triple && hand[i].key > on.key && hand.iter().any(|g| g.kind == Kind::Pair)).min_by_key(|&i| hand[i].key),
-                _ => None,
-            };
-            if let Some(i) = apart {
-                let g = self.take(p, i);
-                match on.kind {
-                    Kind::Single if g.n == 2 => self.add(p, Kind::Single, g.key, 1),
-                    Kind::Single => self.add(p, Kind::Pair, g.key, 2),
-                    Kind::Pair => self.add(p, Kind::Single, g.key, 1),
-                    Kind::Triple => self.add(p, Kind::Pair, 3, 2),
-                    _ => {
-                        let j = (0..self.len[p] as usize).filter(|&j| self.hands[p][j].kind == Kind::Pair).min_by_key(|&j| self.hands[p][j].key).unwrap();
-                        self.take(p, j);
-                    }
-                }
-                self.left[p] = self.hands[p][..self.len[p] as usize].iter().map(|g| g.n).sum();
-                return self.put(Group { kind: on.kind, key: g.key, n: on.n });
-            }
-        }
-        if bombs > 0 {
-            let i = (0..len).filter(|&i| hand[i].is_bomb() && hand[i].beats(on)).min_by_key(|&i| hand[i].power());
-            if let Some(i) = i.filter(|_| self.left[owner] <= 10 || foe <= 4 || plain <= bombs + 1 || chance & 15 < if on.n >= 5 || on.key >= 13 { 5 } else { 1 }) {
-                let g = self.take(p, i);
-                return self.put(g);
-            }
-        }
-        self.pass();
-    }
-    /// What it comes to for the even seats, in levels, with a little for the points.
-    fn finish(mut self, rng: &mut Rng) -> f64 {
-        for _ in 0..3000 {
-            if self.over() {
-                break;
-            }
-            self.step(rng);
-        }
-        let mut n = self.out;
-        for p in 0..N as u8 {
-            if !self.order[..self.out].contains(&p) && n < N {
-                self.order[n] = p;
-                n += 1;
-            }
-        }
-        worth(&self.order)
-    }
-}
-
-/// What an order of finishing is worth for the even seats.
-fn worth<const N: usize>(order: &[u8; N]) -> f64 {
-    let first = order[0] % 2;
-    let sign = if first == 0 { 1.0 } else { -1.0 };
-    if N == 4 {
-        let at = order.iter().skip(1).position(|p| p % 2 == first).unwrap();
-        return sign * [3.0, 2.0, 1.0][at];
-    }
-    const POINTS: [f64; 6] = [5.0, 4.0, 3.0, 3.0, 1.0, 0.0];
-    let ahead: f64 = order.iter().zip(POINTS).map(|(p, n)| if p % 2 == first { n } else { -n }).sum();
-    sign * (if ahead >= 7.0 { 3.0 } else if ahead >= 4.0 { 2.0 } else if ahead >= 1.0 { 1.0 } else { 0.0 } + 0.06 * ahead + 0.1)
-}
-
-/// How much is thought over.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Deep {
-    /// So many moves are compared at most, and only such as look nearly as good by the rules.
-    pub moves: usize,
-    pub within: f64,
-    /// So many deals at most, and each played so often.
-    pub deals: usize,
-    pub times: usize,
-    /// How much what the rules say counts beside it, in levels for a turn.
-    pub prior: f64,
-}
+// ---- the levels ----
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Skill {
     pub style: Style,
     /// Asks the network of four, if it is there, and how much the rules count beside it.
     pub net: Option<f64>,
-    /// Plays on in its head where it asks no network.
-    pub deep: Option<Deep>,
 }
 
 pub static SKILLS: [Skill; 3] = [
-    Skill { style: Style { vague: 110.0, miss: 0.7, watch: 0.2, ..CAREFUL }, net: None, deep: None },
-    Skill { style: CAREFUL, net: None, deep: None },
-    Skill { style: CAREFUL, net: Some(0.4), deep: Some(Deep { moves: 12, within: 160.0, deals: 300, times: 4, prior: 0.25 }) },
+    Skill { style: Style { vague: 110.0, miss: 0.7, watch: 0.2, ..CAREFUL }, net: None },
+    Skill { style: CAREFUL, net: None },
+    Skill { style: CAREFUL, net: Some(0.4) },
 ];
 
 /// Of the seven levels of four people six have three: 1 and 2, 3 to 5, 6 and 7 are each the same.
@@ -807,9 +581,8 @@ pub fn skill(level: usize) -> &'static Skill {
     }]
 }
 
-/// The index of the chosen one of `g.legal_moves()`. `budget` in ms, only for a level that deals.
-pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f64, seed: u64) -> usize {
-    let deadline = now_ms() + budget;
+/// The index of the chosen one of `g.legal_moves()`.
+pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, seed: u64) -> usize {
     let mut rng = Rng::new(seed);
     let g = &deal_anew(real, real.current, &mut rng);
     let moves = g.legal_moves();
@@ -822,12 +595,7 @@ pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f6
     if g.phase == Phase::Return {
         return give_back(g, &moves, &skill.style);
     }
-    let w = weighed(g, &moves, skill.style, &mut rng);
-    let top = best(&w);
-    match &skill.deep {
-        Some(deep) if w[top] < 1e5 => think(g, &moves, &w, deep, &Costs::new(&skill.style.numbers), deadline, &mut rng),
-        _ => top,
-    }
+    best(&weighed(g, &moves, skill.style, &mut rng))
 }
 
 /// What the network says of each move, a hundred to a turn as the rules count, and what they say beside it.
@@ -857,53 +625,6 @@ pub fn advise(net: Option<&FastNet>, real: &GameOfSix, seed: u64) -> Vec<Move> {
     let mut order: Vec<usize> = (0..moves.len()).collect();
     order.sort_by(|&a, &b| w[b].total_cmp(&w[a]));
     order.into_iter().map(|i| moves[i].clone()).collect()
-}
-
-fn think<const N: usize>(g: &Table<N>, moves: &[Move], w: &[f64], deep: &Deep, costs: &Costs, deadline: f64, rng: &mut Rng) -> usize {
-    let me = g.current as usize;
-    let mut cands: Vec<usize> = (0..moves.len()).collect();
-    cands.sort_by(|&a, &b| w[b].total_cmp(&w[a]));
-    let top = cands[0];
-    cands.retain(|&i| w[i] > w[top] - deep.within || moves[i].is_pass());
-    cands.truncate(deep.moves);
-    if cands.len() < 2 {
-        return top;
-    }
-    // one's own hand after each
-    let plans: Vec<Plan> = cands
-        .iter()
-        .map(|&i| {
-            let mut hand = g.hands[me];
-            moves[i].cards.iter().for_each(|&c| hand[c as usize] -= 1);
-            plan(&hand, g.level, Table::<N>::DECKS, costs)
-        })
-        .collect();
-    let sign = if me % 2 == 0 { 1.0 } else { -1.0 };
-    let start = Playout::new(g);
-    let mut sums = vec![0.0; cands.len()];
-    let mut n = 0.0;
-    for _ in 0..deep.deals {
-        let world = deal_anew(g, me as u8, rng);
-        let mut base = start.clone();
-        for p in (0..N).filter(|&p| p != me) {
-            base.hold(p, &plan(&world.hands[p], g.level, Table::<N>::DECKS, costs));
-        }
-        for _ in 0..deep.times {
-            let luck = rng.next_u64();
-            for (k, &i) in cands.iter().enumerate() {
-                let mut o = base.clone();
-                o.hold(me, &plans[k]);
-                if moves[i].is_pass() { o.pass() } else { o.put(Group::of(&moves[i])) }
-                sums[k] += sign * o.finish(&mut Rng::new(luck));
-            }
-            n += 1.0;
-        }
-        if now_ms() > deadline {
-            break;
-        }
-    }
-    let score = |k: usize| sums[k] / n + deep.prior * w[cands[k]].max(-500.0) / 100.0;
-    cands[(0..cands.len()).max_by(|&a, &b| score(a).total_cmp(&score(b))).unwrap()]
 }
 
 #[cfg(test)]
@@ -969,18 +690,13 @@ mod tests {
                 asked += 1;
                 for (i, skill) in SKILLS.iter().enumerate() {
                     for net in [None, Some(&net)] {
-                        // how many deals are tried must not hang on the clock here
-                        let skill = Skill { deep: skill.deep.map(|d| Deep { deals: 2, ..d }), ..*skill };
-                        if skill.deep.is_some() && asked % 7 > 0 {
-                            continue;
-                        }
-                        let a = choose(net, &g, &skill, 1e9, asked);
-                        assert_eq!(a, choose(net, &other, &skill, 1e9, asked), "level {i}");
+                        let a = choose(net, &g, skill, asked);
+                        assert_eq!(a, choose(net, &other, skill, asked), "level {i}");
                         assert!(a < g.legal_moves().len());
                     }
                 }
                 assert_eq!(advise(Some(&net), &g, asked), advise(Some(&net), &other, asked));
-                let m = g.legal_moves()[choose(None, &g, &SKILLS[1], 0.0, asked)].clone();
+                let m = g.legal_moves()[choose(None, &g, &SKILLS[1], asked)].clone();
                 g.apply(&m).unwrap();
             }
         }
@@ -997,7 +713,7 @@ mod tests {
                 break;
             }
             let moves = g.legal_moves();
-            let i = choose(None, &g, &SKILLS[1], 0.0, n);
+            let i = choose(None, &g, &SKILLS[1], n);
             let many = hand_count(&g.hands[g.current as usize]) as usize;
             if moves.iter().any(|m| m.cards.len() == many) {
                 assert_eq!(moves[i].cards.len(), many);

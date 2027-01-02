@@ -2,9 +2,9 @@
 //!
 //!   cargo run --release --bin arena6 -- <a> <b> [deals] [seed]
 //!
-//! A player is 1 to 3 for a level, with `@ms` for its time, `simple` for the simplest move, `random`, `plain` for the
-//! hand-written one of four people, or `numbers:<file>` and `numbers:20=30,25=10` for other numbers, or
-//! `deep:moves,within,deals,times,prior[@ms]` to try other numbers, or `mix:0.4` for the network with the rules beside it.
+//! A player is 1 to 3 for a level, `simple` for the simplest move, `random`, `plain` for the
+//! hand-written one of four people, or `numbers:<file>` and `numbers:20=30,25=10` for other numbers,
+//! or `mix:0.4` for the network with the rules beside it.
 //! `net` is the network of four people with six squeezed into its four seats, which NET=<file> gives.
 //! THREADS says how many deals are played at a time.
 //! `matches <how many> [seed]`: whole matches by all rules, a robot of any level in each seat, to see that none goes wrong.
@@ -15,7 +15,7 @@ use guandan_engine::cards::Rng;
 use guandan_engine::clock::now_ms;
 use guandan_engine::fastnet::FastNet;
 use guandan_engine::game::{GameOfSix, Phase, Rules};
-use guandan_engine::six::{choose, Deep, Skill, Style, Numbers, CAREFUL, NAMES, NUMBERS, SKILLS};
+use guandan_engine::six::{choose, Skill, Style, Numbers, CAREFUL, NAMES, NUMBERS, SKILLS};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -25,7 +25,7 @@ enum Player {
     Random,
     Plain,
     Net,
-    By(Skill, f64),
+    By(Skill),
 }
 
 fn numbers_of(s: &str) -> Numbers {
@@ -41,8 +41,6 @@ fn numbers_of(s: &str) -> Numbers {
 }
 
 fn player(s: &str) -> Player {
-    let (s, budget) = s.split_once('@').map_or((s, f64::INFINITY), |(s, b)| (s, b.parse().expect("milliseconds")));
-    let numbers = |s: &str| s.split(',').map(|x| x.parse().expect("numbers")).collect::<Vec<f64>>();
     match s {
         "simple" => Player::Simple,
         "random" => Player::Random,
@@ -51,16 +49,13 @@ fn player(s: &str) -> Player {
         _ => {
             // all numbers from a file, or some of the usual ones changed: numbers:20=30,25=10
             if let Some(v) = s.strip_prefix("numbers:") {
-                return Player::By(Skill { style: Style { numbers: numbers_of(v), ..CAREFUL }, net: None, deep: None }, budget);
+                return Player::By(Skill { style: Style { numbers: numbers_of(v), ..CAREFUL }, net: None });
             }
             // the network with the rules beside it: mix:0.3
             if let Some(v) = s.strip_prefix("mix:") {
-                return Player::By(Skill { style: CAREFUL, net: Some(v.parse().unwrap()), deep: None }, budget);
+                return Player::By(Skill { style: CAREFUL, net: Some(v.parse().unwrap()) });
             }
-            if let Some(v) = s.strip_prefix("deep:").map(numbers) {
-                return Player::By(Skill { style: CAREFUL, net: None, deep: Some(Deep { moves: v[0] as usize, within: v[1], deals: v[2] as usize, times: v[3] as usize, prior: v[4] }) }, budget);
-            }
-            Player::By(SKILLS[s.parse::<usize>().expect("a player") - 1], budget)
+            Player::By(SKILLS[s.parse::<usize>().expect("a player") - 1])
         }
     }
 }
@@ -86,8 +81,8 @@ fn round(seed: u64, who: [Player; 2], net: Option<&FastNet>, times: &mut [Vec<f6
             Player::Simple => 0,
             Player::Random => dice.below(moves.len() as u64) as usize,
             Player::Plain => guandan_engine::bot::rule_choose(&g, &moves),
-            Player::Net => choose(net, &g, &Skill { style: CAREFUL, net: Some(0.0), deep: None }, 0.0, 0),
-            Player::By(skill, budget) => choose(net, &g, &skill, budget, dice.next_u64()),
+            Player::Net => choose(net, &g, &Skill { style: CAREFUL, net: Some(0.0) }, 0),
+            Player::By(skill) => choose(net, &g, &skill, dice.next_u64()),
         };
         if moves.len() > 1 {
             times[side].push(now_ms() - t);
@@ -123,7 +118,7 @@ fn matches(many: u64, seed: u64, threads: usize) {
                         continue;
                     }
                     let all = g.legal_moves();
-                    let m = &all[choose(net.as_ref(), &g, who[g.current as usize], 1.0, dice.next_u64())];
+                    let m = &all[choose(net.as_ref(), &g, who[g.current as usize], dice.next_u64())];
                     passes = if m.is_pass() { passes + 1 } else { 0 };
                     assert!(passes < 6, "nobody plays: {n}");
                     g.apply(m).unwrap();
@@ -144,7 +139,7 @@ fn tune(file: &str, minutes: f64, threads: usize) {
     let mut now = if std::path::Path::new(file).exists() { numbers_of(file) } else { NUMBERS };
     let start = std::time::Instant::now();
     let mut dice = Rng::new(start.elapsed().as_nanos() as u64 ^ std::process::id() as u64);
-    let style = |numbers| Player::By(Skill { style: Style { numbers, ..CAREFUL }, net: None, deep: None }, 0.0);
+    let style = |numbers| Player::By(Skill { style: Style { numbers, ..CAREFUL }, net: None });
     let (mut seed, mut tried, mut kept, mut step) = (1_000_000u64 + dice.below(1 << 40), 0, 0, 0.35);
     while start.elapsed().as_secs_f64() < minutes * 60.0 {
         let mut new = now;
