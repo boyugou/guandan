@@ -45,6 +45,8 @@ const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -
 /** On the front page, one's own first. */
 const HOME: [number, number][] = [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]];
 const SIZE = 1.62;
+/** What the widest stand of an egg and a seed beside it take from the middle of the egg, in cm. */
+const STANDS = 7.4;
 /** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
 /** On a phone suits in so long a row would be too narrow to tell a heart from a diamond. */
@@ -1000,7 +1002,7 @@ export class Stage {
     const s = this.sits;
     // wherever somebody sits, holds cards or plays them, before, during and after a round
     this.world.keep([
-      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 6.6]),
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, STANDS]),
       ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
       [...s.pile, 5.2],
       ...WAY,
@@ -1281,7 +1283,7 @@ export class Stage {
     const many = this.sits.n > 4;
     [...cards].reverse().forEach((c, k) => {
       const d = new THREE.Vector3((cards.length - 1 - k - (cards.length - 1) / 2) * 0.16, 0, noise(s + k) * 0.15).applyQuaternion(all);
-      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 10 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
+      c.fly(pose(this.sits.pile[0] + noise(s) * 0.8 + d.x, 0, this.sits.pile[1] + noise(s + 2) * 0.5 + d.z, all.clone().multiply(FLAT).multiply(turn(Y, Math.PI + 0.01)), 0.76), { seconds: many ? 0.62 : 0.5, arc: (many ? 11.5 : 2) + k * 0.35, sweep: { aside: 4, over: many }, flex: 0 });
       c.dimTo = c.curl = 0;
       this.pile.push(c);
     });
