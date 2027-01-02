@@ -2,7 +2,8 @@
 
 /** 0 to 51: rank × 4 + suit, ranks from the 2 to the ace, suits ♠ ♥ ♣ ♦. 52 is the small joker, 53 the big one. */
 export type Card = number;
-export type Seat = 0 | 1 | 2 | 3;
+/** In the order of play, 0 to 3 or, with six at the table, to 5. Partners sit on every second one. */
+export type Seat = 0 | 1 | 2 | 3 | 4 | 5;
 
 export enum Kind { Pass, Single, Pair, Triple, FullHouse, Straight, Tube, Plate, Bomb, StraightFlush, JokerBomb, Tribute }
 export interface Move { kind: Kind; key: number; cards: Card[] }
@@ -50,7 +51,7 @@ export interface Result {
 export interface Look {
   me: Seat;
   rules: number[];
-  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of seats 0 and 2, and 1 and 3. */
+  /** Ranks, 0 for the 2 to 12 for the ace, of the teams of the even seats and of the odd ones. */
   levels: [number, number];
   fails: [number, number];
   /** The team whose level is played, -1 in the first round. */

@@ -89,7 +89,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   useEffect(() => {
     if (!on || !told?.bomb) return;
     const { move, level, seat } = told.bomb;
-    stage.boast(move, level, around(seat, look.me));
+    stage.boast(move, level, around(seat, look.me, scene.seats.length));
     return () => stage.boast(null);
   }, [on]);
   const name = (s: number) => (s === look.me ? t('你') : scene.seats[s].name);
