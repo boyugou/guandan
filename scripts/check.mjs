@@ -42,6 +42,7 @@ if (await built) {
   const jobs = [
     page('again'),
     page('front'),
+    page('words'),
     page('after'),
     page('slip'),
     page('end'),
