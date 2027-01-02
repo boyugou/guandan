@@ -10,7 +10,6 @@ import { canUndo, columns, engine, habit, otherwise, sorting, undo } from './han
 import { Button, Choice, Icon, IconButton } from './kit';
 import { prefer, prefs } from './state';
 import { insets, unit } from './stage';
-import './sorter.css';
 
 const NAMES = each(() => ({ rank: t('按点数'), type: t('按牌型'), suit: t('按花色') }));
 const ways = (): [Way, string][] => [['rank', NAMES.rank], ['type', NAMES.type], ['suit', NAMES.suit]];

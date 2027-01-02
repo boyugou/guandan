@@ -34,7 +34,9 @@ import { LEVELS, team } from './words';
 import { HandChoices } from './sorter';
 import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, queue, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
-import './settings.css';
+
+/** One of them is always marked: of a number that is none of them, such as an older version kept, the nearest. Only 0 is off. */
+const nearest = (x: number, all: number[]) => x && all.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
 const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面'), net: t('联机') }));
@@ -95,8 +97,8 @@ function Own({ playing }: { playing: boolean }) {
       <Parts />
       <div class="own">
         <Group part="sound" title={t('声音')}>
-          <Choice label={t('音效音量')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} note={p.sound ? t('包括语音和环境音') : t('语音和环境音也已关闭')} />
-          <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
+          <Choice label={t('音效音量')} value={nearest(p.sound, [0.4, 0.8])} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} note={p.sound ? t('包括语音和环境音') : t('语音和环境音也已关闭')} />
+          <Choice label={t('背景音乐')} value={nearest(p.music, [0.5, 0.8])} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
           <Choice label={t('出牌语音')} disabled={!p.sound} value={p.voice} options={[[0, t('关')], [1, t('只报剩余张数')], [2, t('报每手牌')]]} onChange={(voice) => prefer({ voice })} />
           <Switch label={t('快捷短句配音')} disabled={!p.sound} value={p.phrases} onChange={(phrases) => prefer({ phrases })} />
           <Switch label={t('环境音')} disabled={!p.sound} value={p.air} onChange={(air) => prefer({ air })} />
@@ -200,7 +202,7 @@ function Common() {
       <>
         {levels.length > 0 && <Go onClick={() => (sheet.value = 'skill')} value={levels.every((l) => l === levels[0]) ? LEVELS[levels[0]] : t('各不相同')}>{t('水平')}</Go>}
         {/* they think on the device that deals */}
-        <Choice label={t('出牌速度')} value={prefs.value.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
+        <Choice label={t('出牌速度')} value={nearest(prefs.value.tempo, [0.45, 1, 1.7])} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
       </>
     )} />
   );

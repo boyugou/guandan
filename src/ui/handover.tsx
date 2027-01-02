@@ -9,7 +9,6 @@ import { withFriends } from './kept';
 import { Avatar, Button, Group, Sheet, tagOf } from './kit';
 import { accept, drop, fail, give, giving, offer, refuse } from './lending';
 import { borrowed, elsewhere, goThere, lookInto, matches, openAnother, session } from './state';
-import './replace.css';
 
 // ---- what is seen ----
 

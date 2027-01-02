@@ -1,9 +1,7 @@
 import stillUrl from './assets/still.mp4?url';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
-import './fonts.css';
-import './fonts-more.css';
-import './ui/style.css';
+import './ui/styles';
 import './pwa';
 import { learnt, t } from './lang';
 import { Missed } from './load';

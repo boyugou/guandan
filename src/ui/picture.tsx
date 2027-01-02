@@ -10,7 +10,6 @@ import { again, early, live } from './live';
 import { missed, onWay, PLACES_, style, thumb } from './place';
 import { Reset } from './reset';
 import { prefer, prefs } from './state';
-import './picture.css';
 
 const less = matchMedia('(prefers-reduced-motion: reduce)');
 /** The system asks for less motion. */

@@ -8,7 +8,6 @@ import type { Lookup, Settings } from '../table/protocol';
 import { atEnd, mayUndo, planned, type Plan, same, SETS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
 import { mayCount, mayHint, mayRecall, RANKS } from './words';
-import './rules.css';
 
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));

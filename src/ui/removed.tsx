@@ -5,7 +5,6 @@ import { GUEST } from '../table/protocol';
 import { play } from '../audio';
 import { Avatar, Button, Group, Sheet } from './kit';
 import { session } from './state';
-import './replace.css';
 
 export function Removed({ onClose }: { onClose: () => void }) {
   const table = session.value?.table;
