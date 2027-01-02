@@ -9,6 +9,10 @@
   .room:lang(en) .how-many button.many-of { padding-inline: .38em; }
   .room:lang(en) .how-many b { font-size: 1.12em; }
   .room.real:lang(en):has(.how-many) .close-room { width: 4.6em; padding: .25em; margin-left: .4em; line-height: 1.14; min-height: 34px; }
+  /* three of them beside the invitation: each in two lines */
+  .room.real > header:has(.close-room ~ .close-room ~ .close-room) .close-room { padding: .2em .35em; margin-left: .35em; line-height: 1.14; min-height: 34px; border-radius: 12px; white-space: normal; text-wrap: balance; }
+  .room.real > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.9em; }
+  .room.real:lang(en) > header:has(.close-room ~ .close-room ~ .close-room) .close-room { width: 4em; padding-inline: .1em; margin-left: .25em; font-size: .94em; }
 }
 .plain .room:not(.six):has(.how-many) .places {
   padding-top: max(38px, 42px * var(--u)); grid-template-rows: repeat(3, auto); align-content: space-evenly;
