@@ -48,6 +48,7 @@ if (await built) {
     page('way'),
     page('lost'),
     page('early'),
+    page('settings'),
     page('panels'),
     page('plays'),
     page('lie'),
