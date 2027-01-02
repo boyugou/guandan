@@ -16,9 +16,9 @@ pub enum Kind {
     Straight = 5,      // 顺子 (5)
     Tube = 6,          // 三连对 (木板)
     Plate = 7,         // 二连三 (钢板)
-    Bomb = 8,          // 4..10 同点炸弹
+    Bomb = 8,          // 4..10 同点炸弹, with three decks up to 15
     StraightFlush = 9, // 同花顺
-    JokerBomb = 10,    // 四大天王
+    JokerBomb = 10,    // 四大天王, 六大天王
     Tribute = 11,      // 还贡 (phase action)
 }
 
@@ -92,7 +92,7 @@ impl Move {
         matches!(self.kind, Kind::Bomb | Kind::StraightFlush | Kind::JokerBomb)
     }
 
-    /// Bomb class: 4张=0, 5张=1, 同花顺=2, 6张=3, ..., 10张=7, 天王炸=8.
+    /// Bomb class: 4张=0, 5张=1, 同花顺=2, 6张=3, ..., 10张=7, ..., 15张=12, 天王炸=13.
     pub fn bomb_class(&self) -> u8 {
         match self.kind {
             Kind::Bomb => {
@@ -104,7 +104,7 @@ impl Move {
                 }
             }
             Kind::StraightFlush => 2,
-            Kind::JokerBomb => 8,
+            Kind::JokerBomb => 13,
             _ => 0,
         }
     }
@@ -317,12 +317,16 @@ pub fn gen_triples(info: &Info, out: &mut Vec<Move>) {
 }
 
 pub fn gen_bombs(info: &Info, out: &mut Vec<Move>) {
+    gen_bombs_for(info, 2, out);
+}
+
+fn gen_bombs_for(info: &Info, decks: u8, out: &mut Vec<Move>) {
     for r in 0..13u8 {
         let c = info.cnt[r as usize];
         if c == 0 {
             continue;
         }
-        let total = (c + info.w).min(10);
+        let total = c + info.w;
         for size in 4..=total {
             let nat = c.min(size);
             let need = size - nat;
@@ -333,8 +337,8 @@ pub fn gen_bombs(info: &Info, out: &mut Vec<Move>) {
         }
     }
     gen_straight_flushes(info, out);
-    if info.sj == 2 && info.bj == 2 {
-        out.push(Move::new(Kind::JokerBomb, 0, vec![SJ, SJ, BJ, BJ]));
+    if info.sj == decks && info.bj == decks {
+        out.push(Move::new(Kind::JokerBomb, 0, [SJ, BJ].into_iter().flat_map(|j| vec![j; decks as usize]).collect()));
     }
 }
 
@@ -368,7 +372,8 @@ pub fn gen_full_houses(info: &Info, out: &mut Vec<Move>) {
     let mut triples: Vec<(u8, u8, u8)> = Vec::new();
     for r in 0..13u8 {
         let c = info.cnt[r as usize];
-        if c == 0 {
+        // three wild cards are three level cards
+        if c == 0 && r != info.level {
             continue;
         }
         let nat = c.min(3);
@@ -488,6 +493,11 @@ pub fn gen_plates(info: &Info, out: &mut Vec<Move>) {
 /// All legal moves for `hand`. `prev` is the move to beat (None when leading).
 /// When following, `Pass` is included as the first move.
 pub fn legal_moves(hand: &Hand, level: u8, prev: Option<&Move>) -> Vec<Move> {
+    legal_moves_for(hand, level, prev, 2)
+}
+
+/// `decks`: 2 for four people, 3 for six.
+pub fn legal_moves_for(hand: &Hand, level: u8, prev: Option<&Move>, decks: u8) -> Vec<Move> {
     let info = Info::new(hand, level);
     let mut out = Vec::with_capacity(256);
     match prev {
@@ -499,7 +509,7 @@ pub fn legal_moves(hand: &Hand, level: u8, prev: Option<&Move>) -> Vec<Move> {
             gen_straights(&info, &mut out);
             gen_tubes(&info, &mut out);
             gen_plates(&info, &mut out);
-            gen_bombs(&info, &mut out);
+            gen_bombs_for(&info, decks, &mut out);
         }
         Some(pm) => {
             out.push(Move::pass());
@@ -516,7 +526,7 @@ pub fn legal_moves(hand: &Hand, level: u8, prev: Option<&Move>) -> Vec<Move> {
                     _ => {}
                 }
             }
-            gen_bombs(&info, &mut tmp);
+            gen_bombs_for(&info, decks, &mut tmp);
             for m in tmp {
                 if m.beats(pm) {
                     out.push(m);
@@ -536,13 +546,19 @@ pub fn legal_moves(hand: &Hand, level: u8, prev: Option<&Move>) -> Vec<Move> {
 
 /// All interpretations of an exact multiset of cards (used to validate human input).
 pub fn classify(cards: &[u8], level: u8) -> Vec<Move> {
+    classify_for(cards, level, 2)
+}
+
+/// `decks`: 2 for four people, 3 for six.
+pub fn classify_for(cards: &[u8], level: u8, decks: u8) -> Vec<Move> {
     let n = cards.len();
     let mut res: Vec<Move> = Vec::new();
-    if n == 0 || n > 10 {
+    // all of a rank and the wild cards
+    if n == 0 || n > 5 * decks as usize {
         return res;
     }
     let hand = hand_from_cards(cards);
-    if hand.iter().any(|&c| c > 2) {
+    if hand.iter().any(|&c| c > decks) {
         return res;
     }
     let info = Info::new(&hand, level);
@@ -550,7 +566,7 @@ pub fn classify(cards: &[u8], level: u8) -> Vec<Move> {
     let ranks: Vec<u8> = (0..13u8).filter(|&r| info.cnt[r as usize] > 0).collect();
     let mk = |kind: Kind, key: u8| Move::new(kind, key, cards.to_vec());
 
-    if n == 4 && info.sj == 2 && info.bj == 2 {
+    if n == 2 * decks as usize && info.sj == decks && info.bj == decks {
         res.push(mk(Kind::JokerBomb, 0));
     }
     if jokers == 0 && ranks.len() <= 1 {
@@ -560,7 +576,7 @@ pub fn classify(cards: &[u8], level: u8) -> Vec<Move> {
             1 => res.push(mk(Kind::Single, key)),
             2 => res.push(mk(Kind::Pair, key)),
             3 => res.push(mk(Kind::Triple, key)),
-            4..=10 => res.push(mk(Kind::Bomb, key)),
+            4.. => res.push(mk(Kind::Bomb, key)),
             _ => {}
         }
     }
@@ -591,7 +607,7 @@ pub fn classify(cards: &[u8], level: u8) -> Vec<Move> {
                     if pr >= 13 && cp != 2 {
                         continue;
                     }
-                    if ct > 3 || cp > 2 || ct == 0 {
+                    if ct > 3 || cp > 2 || ct == 0 && t != level {
                         continue;
                     }
                     if (3 - ct) + (2 - cp) == info.w {
@@ -754,6 +770,66 @@ mod tests {
         let s = Move::new(Kind::Single, 13, vec![1]);
         assert!(b4.beats(&s));
         let _ = level;
+    }
+
+    #[test]
+    fn three_decks() {
+        let w = wild_type(3);
+        let of = |cards: &[u8]| classify_for(cards, 3, 3).iter().map(|m| (m.kind, m.key)).collect::<Vec<_>>();
+        // the joker bomb takes all six
+        assert_eq!(of(&[SJ, SJ, SJ, BJ, BJ, BJ]), [(Kind::JokerBomb, 0)]);
+        for cards in [&[SJ, SJ, BJ, BJ][..], &[SJ, SJ, SJ, BJ, BJ], &[BJ, BJ, BJ], &[SJ, SJ, SJ], &[SJ, BJ]] {
+            assert!(of(cards).is_empty(), "{cards:?}");
+        }
+        assert_eq!(classify(&[SJ, SJ, BJ, BJ], 3).len(), 1);
+        // three wild cards are three level cards
+        assert_eq!(of(&[w, w, w]), [(Kind::Triple, 13)]);
+        assert_eq!(of(&[c(7, 0), c(7, 0), w, w, w]), [(Kind::FullHouse, 7), (Kind::FullHouse, 13), (Kind::Bomb, 7)]);
+        assert_eq!(of(&[BJ, BJ, w, w, w]), [(Kind::FullHouse, 13)]);
+        let made = |cards: &[u8]| legal_moves_for(&hand_from_cards(cards), 3, None, 3);
+        assert!(made(&[BJ, BJ, w, w, w]).iter().any(|m| (m.kind, m.key) == (Kind::FullHouse, 13)));
+        // twelve nines and three wild cards
+        let mut all: Vec<u8> = (0..12).map(|i| c(7, i % 4)).collect();
+        all.extend([w, w, w]);
+        assert_eq!(of(&all), [(Kind::Bomb, 7)]);
+        let most = Move::new(Kind::Bomb, 7, all.clone());
+        assert!(made(&all).contains(&most));
+        let bomb = |n: usize, key: u8| Move::new(Kind::Bomb, key, vec![0; n]);
+        for n in 4..15 {
+            assert!(bomb(n + 1, 0).beats(&bomb(n, 13)) && !bomb(n, 13).beats(&bomb(n + 1, 0)));
+        }
+        let flush = Move::new(Kind::StraightFlush, 9, vec![0; 5]);
+        assert!(flush.beats(&bomb(5, 13)) && bomb(6, 0).beats(&flush));
+        let jokers = Move::new(Kind::JokerBomb, 0, vec![SJ; 6]);
+        assert!(jokers.beats(&most) && !most.beats(&jokers));
+    }
+
+    /// Whatever a few cards of three decks can be played as, the generator finds in a hand of just these.
+    #[test]
+    fn classifier_matches_generator_with_three_decks() {
+        let mut rng = Rng::new(8);
+        let mut seen = [0; NUM_KINDS];
+        for trial in 0..60_000 {
+            let level = (trial % 13) as u8;
+            // few ranks, so that there is something to find
+            let low = rng.below(10) as u8;
+            let mut deck: Vec<u8> = (low * 4..low * 4 + 16).flat_map(|t| [t, t, t]).chain([wild_type(level); 3]).chain([SJ, SJ, SJ, BJ, BJ, BJ]).collect();
+            rng.shuffle(&mut deck);
+            let n = [1, 2, 3, 4, 5, 5, 5, 6, 6, 7][rng.below(10) as usize];
+            let hand = hand_from_cards(&deck[..n]);
+            if hand.iter().any(|&n| n > 3) {
+                continue;
+            }
+            let all: Vec<Move> = legal_moves_for(&hand, level, None, 3);
+            for m in &all {
+                assert!(classify_for(&m.cards, level, 3).iter().any(|x| x == m), "{m:?} at {level}");
+            }
+            for m in classify_for(&hand_to_vec(&hand), level, 3) {
+                seen[m.kind as usize] += 1;
+                assert!(all.iter().any(|x| (x.kind, x.key) == (m.kind, m.key) && (!m.is_bomb() || x.cards.len() == m.cards.len())), "{m:?} at {level}");
+            }
+        }
+        assert!(seen[1..10].iter().all(|&n| n > 20), "{seen:?}");
     }
 
     #[test]
