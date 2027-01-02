@@ -131,8 +131,10 @@ export function Room({ scene }: { scene: Scene }) {
         ) : <p class="offer">{people < 4 ? t('等{name}开局。空位子机器人来坐。', { name: boss }) : t('人齐了，等{name}开局。', { name: boss })}</p>}
         <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" onClick={begin}>{people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打')}</Button>}
-        {!real && company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
-        {door && !real && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
+        {!real && (company.value || door) && <div class="pair">
+          {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
+          {door && <Button kind="quiet" onClick={closeRoom}>{t('关掉房间')}</Button>}
+        </div>}
       </aside>
       {/* not inside: its place is counted from the edge of the page */}
       {table && real && (
