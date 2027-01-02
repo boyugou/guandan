@@ -574,6 +574,9 @@ def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
     d = kit.direction(sunlight["azimuth"], sunlight["elevation"])
     sunlight = dict(sunlight)
     lamp, leaves = sunlight.pop("lamp", None), sunlight.pop("leaves", None)
+    # what was set by eye in the running game stays as it is
+    notes = os.path.join(DEST, name + ".json")
+    kept = {k: v for k, v in (json.load(open(notes)) if os.path.exists(notes) else {}).items() if k in ("pools", "turn", "fill", "sides")}
     json.dump({
         "sun": {"direction": [round(d.x, 4), round(d.z, 4), round(-d.y, 4)], "color": list(sunlight["color"]),
                 "intensity": sunlight["strength"], "light": sunlight},
@@ -581,6 +584,7 @@ def run(name, groups, sunlight, view, texels, samples, sky=None, reuse=()):
         "camera": view, "sky": {"z": -sky["distance"], "x": [x0, x1], "y": [y0, y1]},
         **({"leaves": leaves} if leaves is not None else {}),
         **({"lamp": lamp} if lamp else {}),
-    }, open(os.path.join(DEST, name + ".json"), "w"), indent=1)
+        **kept,
+    }, open(notes, "w"), indent=1)
     tris = sum(len(p.vertices) - 2 for o in final for p in o.data.polygons)
     print("DONE %s %d KB, %d triangles, %d meshes" % (path, os.path.getsize(path) // 1024, tris, len(final)))
