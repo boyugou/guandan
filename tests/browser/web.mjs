@@ -1177,8 +1177,9 @@ const T = {
     }, hidden);
     /** Whether everybody else is told that this one is away. */
     const told = (p, away, what) => until(async () => {
-      const at = (await scene(p))?.me;
-      for (const q of r.people) if (q !== p && (!(await scene(q)) || (await scene(q)).seats[at]?.away !== away)) return false;
+      // what the host sees does not go over any line
+      const at = p === r.host ? (await scene(b)).seats.findIndex((x) => x.host) : (await scene(p))?.me;
+      for (const q of r.people) if (q !== p && q !== r.host && (!(await scene(q)) || (await scene(q)).seats[at]?.away !== away)) return false;
       return true;
     }, `${what}: ${p.name} is ${away ? 'away' : 'back'} for the others`, 30_000);
     const looksAway = async (p, what, meanwhile) => {
