@@ -35,4 +35,5 @@ blender -b -P art/behind.py -- stove                     # also market, yard, fl
 blender -b -P art/shadows.py -- leaves --samples 1024
 blender -b -P art/places.py -- yard wide                  # also full
 art/export.sh                                             # pictures to WebP
+uv run --no-project --with pillow --with numpy art/phone.py   # the smaller files for phones, whenever yard.glb or faces.webp has changed
 ```

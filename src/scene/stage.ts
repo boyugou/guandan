@@ -19,6 +19,7 @@ import { leaves } from './light';
 import { Minds } from './minds';
 import { press } from './pack';
 import { HOP, Path } from './path';
+import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
@@ -96,9 +97,6 @@ const LOOKING = 1 / 30;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
 
-/** A phone: its picture is some 2100 pixels wide, and its memory is short. */
-const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
-
 /** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
 const PRIZE = { high: 0.21, lean: 0.85 };
 /** The system has taken the graphics chip away. */
@@ -174,7 +172,8 @@ export class Stage {
     this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
     press(this.renderer);
     this.canvas.className = 'world';
-    this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
+    // a phone: its picture is some 2100 pixels wide, and its memory is short
+    this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
@@ -249,7 +248,7 @@ export class Stage {
     for (const e of this.eggs) e.end(null);
   }
   /** How wide the picture with the faces may be. */
-  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
+  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, PHONE ? 2880 : 3840);
   close() {
     cancelAnimationFrame(this.asked);
     clearTimeout(this.sleep);
