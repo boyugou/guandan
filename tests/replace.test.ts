@@ -73,13 +73,12 @@ test('among four, who comes next gets the seat that was freed and not that of an
   table.close();
 });
 
-test('among six an empty chair is offered too, and whoever comes at their turn has the whole clock', async () => {
+test('among six whoever takes over from a robot at its turn has the whole clock', async () => {
   const { table, all } = full(6, { ...at(6), clock: 15 });
   const turn = all.find((g) => g.scene.me === g.scene.look!.current)!;
   const who = turn === all[0] ? (turn.say({ do: 'play', turn: turn.scene.turn, move: table.game!.legal()[0] }), all.find((g) => g.scene.me === g.scene.look!.current)!) : turn;
   const seat = who.scene.me as Seat;
   who.say({ do: 'bye' });
-  const then = all[0].scene.turn;
   const now = vi.spyOn(Date, 'now');
   const t = Date.now();
   try {
@@ -91,8 +90,6 @@ test('among six an empty chair is offered too, and whoever comes at their turn h
   } finally {
     now.mockRestore();
   }
-  await new Promise((r) => setTimeout(r, 30));
-  expect(all[0].scene.turn).toBe(then);
   table.close();
 });
 

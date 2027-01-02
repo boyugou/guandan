@@ -802,7 +802,7 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   expect(early.no).toEqual(['full']);
   early.say(null);
   table.anew();
-  expect(table.sitters().filter((s) => s.kind === (people === 4 ? 'robot' : 'empty')).length).toBe(2);
+  expect(table.sitters().filter((s) => s.kind === 'robot').length).toBe(2);
   expect(cleo.no).toEqual([]);
   // also when the page that deals was loaded anew in between
   const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;

@@ -50,7 +50,7 @@ function Line() {
   if (state === 'open') {
     // the table stays in sight: most of the time it goes on a moment later
     const alone = s.door?.web.value?.alone.value && s.link.scene.value?.seats.some((x) => x.kind === 'person' && !x.host);
-    const words = alone ? (s.link.scene.value!.seats.length > 4 ? t('本机网络已断开，牌局已暂停') : t('本机网络已断开，好友的牌暂由机器人代打')) : s.link.slow?.value ? t('网络较慢，请稍等') : '';
+    const words = alone ? t('本机网络已断开，好友的牌暂由机器人代打') : s.link.slow?.value ? t('网络较慢，请稍等') : '';
     return words ? <div class="slow" role="status"><i class="wait" />{words}</div> : null;
   }
   const [title, plain] = LOST[state];

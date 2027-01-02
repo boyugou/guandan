@@ -177,14 +177,14 @@ pub extern "C" fn gd_save(id: usize) -> usize {
     let b = d.game(id).map_or(vec![], |m| both!(m, g => g.save()));
     d.say(b)
 }
-/// The same, with the hands of the others dealt anew: for the players, who must not know them. Nothing for six, who
-/// have no such players.
+/// The same, with the hands of the others dealt anew: for the players, who must not know them.
 #[no_mangle]
 pub extern "C" fn gd_save_blind(id: usize, seed: u32) -> usize {
     let mut d = desk();
     let b = match d.game(id) {
         Some(Match::Four(g)) => blind(g, &mut Rng::new(seed as u64)).save(),
-        _ => vec![],
+        Some(Match::Six(g)) => crate::six::deal_anew(g, g.current, &mut Rng::new(seed as u64)).save(),
+        None => vec![],
     };
     d.say(b)
 }
@@ -336,7 +336,7 @@ pub extern "C" fn gd_hint(id: usize, seed: u32) -> usize {
     let d = &mut *d;
     let b = match d.games.get(id) {
         Some(Some(Match::Four(g))) => moves(&advise(d.net.as_ref(), g, seed as u64)).into_bytes(),
-        Some(Some(Match::Six(_))) => b"[]".to_vec(),
+        Some(Some(Match::Six(g))) => moves(&crate::six::advise(d.net.as_ref(), g, seed as u64)).into_bytes(),
         _ => return 0,
     };
     d.say(b)

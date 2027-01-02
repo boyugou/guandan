@@ -13,7 +13,7 @@ export const en = {
 
   // ---- the front page ----
   '掼蛋 · 和好友在网页上打牌': 'Guandan · Play the Chinese card game online',
-  '四人两副牌，六人三副牌。发链接邀请好友打掼蛋，四人桌的空座位由机器人补上。也可以下载后离线练牌。免费，没有广告，不用注册。': 'Invite friends to play Guandan with four or six players. Bots fill empty seats at the four-player table. Practice offline for free. No ads or account needed.',
+  '四人两副牌，六人三副牌。发链接邀请好友打掼蛋，空座位由机器人补上。也可以下载后离线练牌。免费，没有广告，不用注册。': 'Invite friends to play Guandan with four or six players. Bots fill empty seats. Practice offline for free. No ads or account needed.',
   '老秦、豆豆和九爷围着两张大牌，一张写着掼，一张写着蛋。': 'Old Qin, Doudou, and Grandpa Jiu gather around two oversized cards that spell GUAN DAN.',
   '牌桌上立着两张大牌：掼、蛋': 'Two big cards stand on the table: GUAN and DAN',
   '掼蛋：': 'Guandan: ', '四人两副牌，<br>六人三副牌': 'Four or six players,<br>from 2 to ace',
@@ -29,7 +29,7 @@ export const en = {
   '和好友<br>联机对战': 'Play online<br>with friends',
   '房主打开网页版，点「好友对战」，在左上角选「四人」或「六人」。': 'The host opens the web game, taps FRIENDS and choose 4 players or 6 players at the top left.',
   '把链接发给好友，或让好友扫码。好友用浏览器就能加入。房主需要保持网页打开。': 'Share the link privately or let friends scan the QR code. Everyone joins in a browser. Keep the host’s tab open.',
-  '四人桌的空座位由机器人补上。六人桌用三副牌，要六位玩家到齐才能开始，队友隔一个座位坐。': 'Bots can fill empty seats at a table of four. For six, deal three decks once everyone joins. Teammates take alternating seats.',
+  '空座位由机器人补上。六人桌用三副牌，队友隔一个座位坐。': 'Bots fill empty seats. A table of six uses three decks, and teammates take alternating seats.',
   '牌局由房主的设备运行。设备之间无法直接连接时，由公共服务器转发加密的牌局消息。': 'The host’s device runs the game. If players can’t connect directly, public servers relay encrypted moves.',
   '一副打完：梅姨头游，老秦二游，我们从 2 升到 5': 'A round is over: Auntie Mei is first, Old Qin second, and we go up from 2 to 5',
   '规则可以调整': 'Set your own rules',

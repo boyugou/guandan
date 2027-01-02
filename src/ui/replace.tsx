@@ -10,7 +10,7 @@ import { queue, session, sheet } from './state';
 import { play } from '../audio';
 import './replace.css';
 
-const may = (s: Sitter) => s.kind === 'empty' || (s.kind === 'person' && !s.host);
+const may = (s: Sitter): s is Sitter & { kind: 'person' } => s.kind === 'person' && !s.host;
 export const canReplace = (scene: Scene) => scene.seats.some(may);
 
 export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void }) {
@@ -40,8 +40,8 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
     const came = now.kind === 'person';
     return (
       <Sheet title={came ? t('{name}已入座', { name: now.name }) : t('座位已空出')} onClose={onClose} class="replace">
-        <p role="status">{came ? (name ? t('{name}接替{old}，继续打这手牌。', { name: now.name, old: name }) : t('{name}继续打这手牌。', { name: now.name }))
-          : <>{t('下一位打开链接的好友会坐在这里，继续打这手牌。')}{now.kind === 'robot' ? t('在此之前由机器人代打。') : t('在此之前牌局暂停。')}</>}</p>
+        <p role="status">{came ? t('{name}接替{old}，继续打这手牌。', { name: now.name, old: name })
+          : <>{t('下一位打开链接的好友会坐在这里，继续打这手牌。')}{t('在此之前由机器人代打。')}</>}</p>
         {!came && send('main')}
         <Button kind={came ? 'main' : 'plain'} onClick={onClose}>{t('回到牌桌')}</Button>
       </Sheet>
@@ -62,8 +62,8 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
     <Sheet title={t('选择要换下的人')} onClose={onClose} class="replace">
       <Group>
         {scene.seats.map((s, i) => may(s) && (
-          <button type="button" class="go whom" key={i} onClick={() => (play('tap'), s.kind === 'person' ? (asked.value = { seat: i as Seat, id: s.id, name: s.name }) : free(i as Seat, ''))}>
-            {s.kind === 'person' && <Avatar who={s} />}<span class="label">{s.kind === 'person' ? s.name : t('空座位')}</span><small>{s.kind === 'person' ? tagOf(s) ?? t('在线') : t('等待加入')}</small>
+          <button type="button" class="go whom" key={i} onClick={() => (play('tap'), (asked.value = { seat: i as Seat, id: s.id, name: s.name }))}>
+            <Avatar who={s} /><span class="label">{s.name}</span><small>{tagOf(s) ?? t('在线')}</small>
           </button>
         ))}
       </Group>

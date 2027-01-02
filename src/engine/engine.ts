@@ -223,11 +223,11 @@ export class Game {
   }
   next() { this.x.gd_next(this.id); }
   save(): Uint8Array { return this.e._bytes(this.x.gd_save(this.id)); }
-  /** What the one to move knows, and nothing more: the hands of the others are dealt anew. Empty with six people. */
+  /** What the one to move knows, and nothing more: the hands of the others are dealt anew. */
   blind(seed: number): Uint8Array { return this.e._bytes(this.x.gd_save_blind(this.id, seed)); }
-  /** With six people it is always the simplest move. */
+  /** With six people 1 and 2, 3 to 5, 6 and 7 are the same. */
   think(level: number, budget: number, seed: number): Move { return this.e._json(this.x.gd_think(this.id, level, budget, seed)); }
-  /** Good moves for the one to move, the best first. None with six people. */
+  /** Good moves for the one to move, the best first. */
   hint(seed: number): Move[] { return this.e._json(this.x.gd_hint(this.id, seed)); }
   /** What the one to move could have done better than `m`, as far as they could know. `budget` in ms, 0: only at a glance. */
   judge(m: Move, enough: number, budget: number, seed: number): Judgement {

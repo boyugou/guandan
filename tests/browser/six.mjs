@@ -1,5 +1,5 @@
 // A whole match of six at the plain table, or with REAL=1 at the real one, played with the mouse: the table is dealt
-// here, five play from here, and the page is the sixth. Then whoever goes is waited for: node tests/browser/six.mjs [address]
+// here, five play from here, and the page is the sixth. Then one against five robots, from the first page on: node tests/browser/six.mjs [address]
 import { createServer } from 'vite';
 import { browser, done, errors, open, play } from './player.mjs';
 
@@ -43,10 +43,10 @@ await page.routeWebSocket(/\/ws$/, (ws) => {
   ws.onClose(() => say(null));
 });
 await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('进房间')).click());
-for (let i = 0; i < 400 && table.sitters().some((s) => s.kind === 'empty'); i++) await page.waitForTimeout(50);
+for (let i = 0; i < 400 && table.sitters().some((s) => s.kind !== 'person'); i++) await page.waitForTimeout(50);
 must('everybody sits', table.sitters().every((s) => s.kind === 'person'));
 if (shots) await page.screenshot({ path: `${shots}/six-room.png` });
-must('the match begins', table.begin());
+table.begin();
 await page.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
 must('six at the table', flat ? (await page.locator('.plain .player').count()) === 6 : !(await page.locator('.plain').count()) && (await page.locator('.who').count()) === 6);
 
@@ -108,7 +108,7 @@ console.log(JSON.stringify(did), [...seen].join(', '), `${table.game.look(0).rou
 if (flat) must('six places', (await page.locator('.verdict.final .order li').count()) === 6);
 must('something was played', did.play > 10 && did.next > 0 && seen.has('trick'));
 
-// another match, and whoever goes in it is waited for
+// another match, and a robot plays for whoever goes in it
 busy = false;
 others.forEach((g) => g.say({ do: 'ready' }));
 await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('再来')).click());
@@ -130,23 +130,53 @@ const before = turn();
 const gone = others.find((g) => g.scene.me === before);
 must('it is the turn of one of the others', gone && gone !== others[0]);
 gone.say(null);
-await page.waitForSelector('.waits');
-const text = await page.locator('.waits').textContent();
-must(`it is said who is waited for: ${text}`, text.includes(gone.name) && text.includes('等'));
-await page.waitForTimeout(600);
-if (shots) await page.screenshot({ path: `${shots}/six-gone.png` });
-if (!flat) {
-  const covered = await under('.waits', 'mine');
-  must(`the note lies over ${covered}`, !covered.length);
-}
-must('the match stands still', turn() === before);
-table.stand(before, true);
-await page.waitForFunction(() => !document.querySelector('.waits'), null, { timeout: 8000 });
 for (let i = 0; i < 60 && turn() === before; i++) await page.waitForTimeout(50);
-must('it goes on without them', turn() !== before);
+must('a robot plays for who is gone', turn() !== before);
+if (shots) await page.waitForTimeout(600), await page.screenshot({ path: `${shots}/six-gone.png` });
 must(`errors: ${errors.join('\n')}`, !errors.length);
 table.close();
 done('a match of six');
+
+// one person and five robots
+const solo = await open(b, url, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { flat, name: '我', sound: 0 } });
+const press = (text, where = 'button') => solo.evaluate(([text, where]) => [...document.querySelectorAll(where)].find((x) => x.textContent.trim().startsWith(text) || x.ariaLabel?.startsWith(text)).click(), [text, where]);
+const shoot = async (name) => shots && (await solo.waitForTimeout(1200), solo.screenshot({ path: `${shots}/six-alone-${name}.png` }));
+await press('人机对战');
+await solo.waitForSelector('.room .begin');
+await press('六人');
+await solo.waitForFunction(() => document.querySelectorAll('.room .seat .skill').length === 5);
+await solo.waitForTimeout(2500);
+await shoot('room');
+// the names, the levels and the buttons do not lie over one another
+const clash = await solo.evaluate(() => {
+  const all = [...document.querySelectorAll('.room .seat .sitter > span, .room .seat .skill')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  const over = all.flatMap(([a, p], i) => all.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2).map(([b]) => `${a} / ${b}`));
+  return [...over, ...all.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(([a]) => `${a} is cut off`)];
+});
+must(`at the seats: ${clash.join('; ')}`, !clash.length);
+await press('', '.seat .skill');
+await solo.waitForSelector('.skills');
+must('three levels', (await solo.locator('.skills button').allTextContents()).map((x) => x.slice(0, 2)).join() === '简单,普通,困难');
+await press('困难', '.skills button');
+await shoot('levels');
+await press('所有机器人都设为困难', '.alike');
+await press('关闭');
+must('all robots have it', (await solo.locator('.seat .skill').allTextContents()).every((x) => x.startsWith('困难')));
+await press('开始', '.begin');
+let shown = 0;
+const alone = await play(solo, { minutes: 8, until: async (did) => {
+  if (!shown++) await shoot('table');
+  return did.next >= 2 && (await solo.locator('.hand .card').count()) > 0;
+} });
+must('rounds are played against robots, with hints', alone.hint > 5 && alone.next >= 2);
+// loaded anew the match goes on
+await solo.reload();
+await solo.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
+await play(solo, { minutes: 8, until: (did) => (did.play ?? 0) + (did.pass ?? 0) > 2 });
+await shoot('again');
+console.log(JSON.stringify(alone));
+must(`errors: ${errors.join('\n')}`, !errors.length);
+done('one against five robots');
 await b.close();
 await vite.close();
 process.exit(0);

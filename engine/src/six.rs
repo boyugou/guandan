@@ -251,9 +251,9 @@ pub fn plan(hand: &Hand, level: u8, decks: u8, costs: &Costs) -> Plan {
             let r = seq_rank(p + i) as usize;
             suits[r][s] = suits[r][s].saturating_sub(1);
         }
-        taken += after - rest(&d, level, decks, costs, None);
-        now = after - taken;
         c = d;
+        now = rest(&c, level, decks, costs, None);
+        taken += after - now;
         groups.push(Group { kind: Kind::StraightFlush, key: p, n: 5 });
     }
     loop {
@@ -788,13 +788,15 @@ pub struct Skill {
     pub style: Style,
     /// Asks the network of four first, if it is there.
     pub net: bool,
+    /// How much the rules count beside it.
+    pub mix: f64,
     pub deep: Option<Deep>,
 }
 
 pub static SKILLS: [Skill; 3] = [
-    Skill { style: Style { vague: 70.0, miss: 0.5, watch: 0.3, ..CAREFUL }, net: false, deep: None },
-    Skill { style: CAREFUL, net: false, deep: None },
-    Skill { style: CAREFUL, net: false, deep: Some(Deep { moves: 12, within: 160.0, deals: 300, times: 4, prior: 0.25 }) },
+    Skill { style: Style { vague: 70.0, miss: 0.5, watch: 0.3, ..CAREFUL }, net: false, mix: 0.0, deep: None },
+    Skill { style: CAREFUL, net: false, mix: 0.0, deep: None },
+    Skill { style: CAREFUL, net: false, mix: 0.0, deep: Some(Deep { moves: 12, within: 160.0, deals: 300, times: 4, prior: 0.25 }) },
 ];
 
 /// Of the seven levels of four people six have three: 1 and 2, 3 to 5, 6 and 7 are each the same.
@@ -819,7 +821,11 @@ pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f6
     if let Some(net) = net {
         let (_, q, _) = net.evaluate_moves(&squeeze(g), moves.clone(), false);
         // it counts in three levels, and here a turn is a hundred
-        let w: Vec<f64> = q.iter().map(|&q| q as f64 * 300.0).collect();
+        let mut w: Vec<f64> = q.iter().map(|&q| q as f64 * 300.0).collect();
+        if skill.mix > 0.0 && g.phase == Phase::Play {
+            let own = weighed(g, &moves, skill.style, &mut rng);
+            w.iter_mut().zip(own).for_each(|(w, v)| *w += skill.mix * v.clamp(-500.0, 500.0));
+        }
         return match &skill.deep {
             Some(deep) if g.phase == Phase::Play && moves.iter().all(|m| m.cards.len() < hand_count(&g.hands[g.current as usize]) as usize) => think(g, &moves, &w, deep, &Costs::new(&skill.style.numbers), deadline, &mut rng),
             _ => best(&w),
@@ -834,6 +840,24 @@ pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f6
         Some(deep) if w[top] < 1e5 => think(g, &moves, &w, deep, &Costs::new(&skill.style.numbers), deadline, &mut rng),
         _ => top,
     }
+}
+
+/// Good moves for somebody who asks, the best first.
+pub fn advise(net: Option<&FastNet>, real: &GameOfSix, seed: u64) -> Vec<Move> {
+    let mut rng = Rng::new(seed);
+    let g = &deal_anew(real, real.current, &mut rng);
+    let moves = g.legal_moves();
+    let w: Vec<f64> = match net {
+        Some(net) => net.evaluate_moves(&squeeze(g), moves.clone(), false).1.iter().map(|&q| q as f64).collect(),
+        None if g.phase == Phase::Return => {
+            let first = give_back(g, &moves, &CAREFUL);
+            (0..moves.len()).map(|i| (i == first) as u8 as f64).collect()
+        }
+        None => weighed(g, &moves, CAREFUL, &mut rng),
+    };
+    let mut order: Vec<usize> = (0..moves.len()).collect();
+    order.sort_by(|&a, &b| w[b].total_cmp(&w[a]));
+    order.into_iter().map(|i| moves[i].clone()).collect()
 }
 
 fn think<const N: usize>(g: &Table<N>, moves: &[Move], w: &[f64], deep: &Deep, costs: &Costs, deadline: f64, rng: &mut Rng) -> usize {
@@ -881,4 +905,107 @@ fn think<const N: usize>(g: &Table<N>, moves: &[Move], w: &[f64], deep: &Deep, c
     }
     let score = |k: usize| sums[k] / n + deep.prior * w[cands[k]].max(-500.0) / 100.0;
     cands[(0..cands.len()).max_by(|&a, &b| score(a).total_cmp(&score(b))).unwrap()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Rules;
+
+    fn net() -> FastNet {
+        crate::net::load(std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/nets/brain.bin")).unwrap()).unwrap()
+    }
+    fn of_six(seed: u64) -> GameOfSix {
+        GameOfSix::new(seed, Rules { people: 6, rounds: 4, ..Rules::default() })
+    }
+
+    /// A plan has every card of the hand once, and its cost is that of its combinations.
+    #[test]
+    fn plans_keep_all_cards() {
+        let mut costs = Costs::new(&NUMBERS);
+        let mut rng = Rng::new(5);
+        for n in 0..3000u32 {
+            let mut deck: Vec<u8> = (0..162).map(|i| i % 54).collect();
+            rng.shuffle(&mut deck);
+            let mut hand = [0; 54];
+            let many = 1 + n as usize % 28;
+            deck[..many].iter().for_each(|&c| hand[c as usize] += 1);
+            let level = (n % 13) as u8;
+            let p = plan(&hand, level, 3, &costs);
+            assert_eq!(p.groups.iter().map(|g| g.n as usize).sum::<usize>(), many, "{hand:?}");
+            let sum: i32 = p.groups.iter().map(|&g| costs.of(g)).sum();
+            // a second wild card in a straight flush is paid for as well
+            assert!(p.cost == sum || (p.cost - sum) % 40 == 0 && hand[wild_type(level) as usize] > 1, "{} {sum}", p.cost);
+            assert!(p.groups.iter().filter(|g| g.kind == Kind::JokerBomb).all(|g| g.n == 6));
+        }
+        // where bombs are worth nothing nothing is a reason to fail either
+        costs.bombs = [500; 16];
+        assert_eq!(plan(&[1; 54], 3, 3, &costs).groups.iter().map(|g| g.n as u32).sum::<u32>(), 54);
+    }
+
+    /// Dealt anew, everybody has as many cards as before, one's own hand is the same, and no card is there too often.
+    /// And nobody looks into the hands of others: whatever is in them, the move is the same.
+    #[test]
+    fn players_are_blind() {
+        let net = net();
+        let mut rng = Rng::new(3);
+        let (mut asked, mut really_other) = (0u64, 0);
+        for seed in 0..3 {
+            let mut g = of_six(seed);
+            // from the second round on there is tribute
+            while g.round_no <= 3 && g.phase != Phase::MatchOver {
+                if g.phase == Phase::RoundOver {
+                    g.next_round();
+                    continue;
+                }
+                let other = deal_anew(&g, g.current, &mut rng);
+                really_other += (other.hands != g.hands) as u32;
+                assert_eq!(other.hands[g.current as usize], g.hands[g.current as usize]);
+                for t in 0..54 {
+                    assert_eq!(other.hands.iter().chain(&g.played).map(|h| h[t]).sum::<u8>(), 3);
+                }
+                for p in 0..6 {
+                    assert_eq!(hand_count(&other.hands[p]), hand_count(&g.hands[p]));
+                }
+                asked += 1;
+                for (i, skill) in SKILLS.iter().enumerate() {
+                    for net in [None, Some(&net)] {
+                        // how many deals are tried must not hang on the clock here
+                        let skill = Skill { deep: skill.deep.map(|d| Deep { deals: 2, ..d }), ..*skill };
+                        if skill.deep.is_some() && asked % 7 > 0 {
+                            continue;
+                        }
+                        let a = choose(net, &g, &skill, 1e9, asked);
+                        assert_eq!(a, choose(net, &other, &skill, 1e9, asked), "level {i}");
+                        assert!(a < g.legal_moves().len());
+                    }
+                }
+                assert_eq!(advise(Some(&net), &g, asked), advise(Some(&net), &other, asked));
+                let m = g.legal_moves()[choose(None, &g, &SKILLS[1], 0.0, asked)].clone();
+                g.apply(&m).unwrap();
+            }
+        }
+        assert!(asked > 300 && really_other > 200, "{asked} {really_other}");
+    }
+
+    /// Who finishes the round with the next move does so.
+    #[test]
+    fn nobody_keeps_the_last_cards() {
+        let mut g = of_six(9);
+        let mut last = 0;
+        for n in 0.. {
+            if matches!(g.phase, Phase::RoundOver | Phase::MatchOver) || n > 3000 {
+                break;
+            }
+            let moves = g.legal_moves();
+            let i = choose(None, &g, &SKILLS[1], 0.0, n);
+            let many = hand_count(&g.hands[g.current as usize]) as usize;
+            if moves.iter().any(|m| m.cards.len() == many) {
+                assert_eq!(moves[i].cards.len(), many);
+                last += 1;
+            }
+            g.apply(&moves[i].clone()).unwrap();
+        }
+        assert!(last > 2);
+    }
 }

@@ -50,11 +50,16 @@ fn player(s: &str) -> Player {
         _ => {
             // all numbers from a file, or some of the usual ones changed: numbers:20=30,25=10
             if let Some(v) = s.strip_prefix("numbers:") {
-                return Player::By(Skill { style: Style { numbers: numbers_of(v), ..CAREFUL }, net: false, deep: None }, budget);
+                return Player::By(Skill { style: Style { numbers: numbers_of(v), ..CAREFUL }, net: false, mix: 0.0, deep: None }, budget);
+            }
+            // the network with the rules beside it: mix:0.3[:numbers]
+            if let Some(v) = s.strip_prefix("mix:") {
+                let (mix, x) = v.split_once(':').unwrap_or((v, ""));
+                return Player::By(Skill { style: Style { numbers: numbers_of(x), ..CAREFUL }, net: true, mix: mix.parse().unwrap(), deep: None }, budget);
             }
             let guided = s.strip_prefix("netdeep:");
             if let Some(v) = guided.or(s.strip_prefix("deep:")).map(numbers) {
-                return Player::By(Skill { style: CAREFUL, net: guided.is_some(), deep: Some(Deep { moves: v[0] as usize, within: v[1], deals: v[2] as usize, times: v[3] as usize, prior: v[4] }) }, budget);
+                return Player::By(Skill { style: CAREFUL, net: guided.is_some(), mix: 0.0, deep: Some(Deep { moves: v[0] as usize, within: v[1], deals: v[2] as usize, times: v[3] as usize, prior: v[4] }) }, budget);
             }
             Player::By(SKILLS[s.parse::<usize>().expect("a player") - 1], budget)
         }
@@ -82,7 +87,7 @@ fn round(seed: u64, who: [Player; 2], net: Option<&FastNet>, times: &mut [Vec<f6
             Player::Simple => 0,
             Player::Random => dice.below(moves.len() as u64) as usize,
             Player::Plain => guandan_engine::bot::rule_choose(&g, &moves),
-            Player::Net => choose(net, &g, &Skill { style: CAREFUL, net: true, deep: None }, 0.0, 0),
+            Player::Net => choose(net, &g, &Skill { style: CAREFUL, net: true, mix: 0.0, deep: None }, 0.0, 0),
             Player::By(skill, budget) => choose(net, &g, &skill, budget, dice.next_u64()),
         };
         if moves.len() > 1 {
@@ -101,7 +106,7 @@ fn tune(file: &str, minutes: f64, threads: usize) {
     let mut now = if std::path::Path::new(file).exists() { numbers_of(file) } else { NUMBERS };
     let start = std::time::Instant::now();
     let mut dice = Rng::new(start.elapsed().as_nanos() as u64 ^ std::process::id() as u64);
-    let style = |numbers| Player::By(Skill { style: Style { numbers, ..CAREFUL }, net: false, deep: None }, 0.0);
+    let style = |numbers| Player::By(Skill { style: Style { numbers, ..CAREFUL }, net: false, mix: 0.0, deep: None }, 0.0);
     let (mut seed, mut tried, mut kept, mut step) = (1_000_000u64 + dice.below(1 << 40), 0, 0, 0.35);
     while start.elapsed().as_secs_f64() < minutes * 60.0 {
         let mut new = now;

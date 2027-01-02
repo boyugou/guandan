@@ -63,7 +63,7 @@ export interface Prefs extends Habits {
   /** What the real picture may cost. */
   drive: Drive;
 }
-export interface Setup { settings: Settings; levels: [Level, Level, Level, Level] }
+export interface Setup { settings: Settings; /** of the robots, by seats: four, or six once six have played */ levels: Level[] }
 
 export const get = <T,>(key: string): T | null => {
   try {
@@ -300,9 +300,7 @@ function sitDown(table: Table, door: Door | null = null) {
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
-    // how many play is kept as it was in the last room: without one there are always four
-    const people = session.peek()?.door ? s.settings.rules.people : setup.peek().settings.rules.people;
-    setup.value = { settings: { ...onward(s.settings), rules: { ...s.settings.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
+    setup.value = { settings: onward(s.settings), levels: [...s.chairs.map((c) => c.robot), ...setup.peek().levels.slice(s.chairs.length)] };
   };
   table.onsave = (s) => {
     if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
@@ -339,13 +337,9 @@ export function beginning(go: () => void) {
   instead.value = go;
 }
 
-/** Whether robots can play among six. Until then a table of six is one of people only, and alone there is nothing to choose. */
-export const SIX_ALONE: boolean = false;
-/** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
-export function sitAlone(begin: boolean, room = false) {
+export function sitAlone(begin: boolean) {
   callRobots();
-  const { settings } = setup.value;
-  const table = new Table(engine, robots, room || SIX_ALONE ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
+  const table = new Table(engine, robots, setup.value.settings, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
@@ -374,7 +368,7 @@ export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
-    sitAlone(false, true);
+    sitAlone(false);
     s = session.value!;
   }
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
@@ -386,11 +380,8 @@ async function roomOpens(again: boolean) {
   if (!door) return;
   if (lan instanceof WebRoom) door.web.value = lan;
   if (session.value?.table !== s.table) return door.close();
-  const { people } = setup.value.settings.rules;
   session.value = { ...s, door };
-  if (again) return;
-  s.table.size(people);
-  if (lan instanceof WebRoom) s.table.anew();
+  if (!again && lan instanceof WebRoom) s.table.anew();
 }
 export function closeRoom() {
   const s = session.value;
@@ -402,7 +393,6 @@ export function closeRoom() {
   put('room', null);
   tab.set(null);
   session.value = { ...s, door: null };
-  s.table!.size(4);
 }
 
 export function join() {

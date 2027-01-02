@@ -31,7 +31,6 @@
 .room.six .empty .sitter b { opacity: .85; font-weight: 400; }
 .room.real.six .theirs .sitter { background: #245a52e6; } .room.real.six .empty .sitter { background: #1a0c0580; box-shadow: 0 0 0 1.5px var(--mat); }
 .room.real.six .moving .sitter { background: #fff6e4; }
-.over-disc.off { cursor: default; }
 .sitter:disabled { cursor: default; }
 /* who has come is said in the middle of the table, where nobody sits */
 #stage.plain:has(.room.six) .comings {
@@ -52,7 +51,6 @@
 }
 .room .places > .dismiss b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room.real.six .over-disc span { top: auto; bottom: 0; right: calc(100% - 6px * var(--u)); translate: none; }
-.room.real.six .over-disc.off span { max-width: 175%; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; line-height: 1.2; }
 .room.real.six:has(.moving) .over-disc span { display: none; }
 .room.real.six .sitter { padding-inline: .5em; white-space: nowrap; }
 .room.real.six .sitter b { max-width: 5.1em; }

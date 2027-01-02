@@ -4,7 +4,6 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type People, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
-import { hints as cheapest } from './arrange';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
@@ -136,10 +135,7 @@ export function resultOf(scene: Scene, look: Look) {
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
-  // six wait for everybody, also for whoever is not there
-  const all = scene.seats.length > 4;
-  const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
-    .map((s) => (s.kind === 'empty' ? t('空座位') : s.kind === 'person' && !s.here ? `${s.name} (${t('掉线了')})` : s.name));
+  const waiting = scene.seats.filter((s, i) => s.kind === 'person' && !s.auto && s.here && !scene.ready.includes(i as Seat)).map((s) => s.name);
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const mine = tookPart(scene);
@@ -250,8 +246,6 @@ export function useTurn(scene: Scene) {
   const hint = () => {
     if (!acting) return;
     if (hints.current?.turn === scene.turn) return showHint();
-    // who would think of something better plays with four only
-    if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
     if (waiting.current) return;
     waiting.current = true;
     link.ask({ do: 'hint' });

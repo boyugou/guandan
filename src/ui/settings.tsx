@@ -146,10 +146,8 @@ export function Settings() {
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   // the one who deals chooses for the table; at home, for the next one
-  // at home that is a table of four: how many play is chosen in the room
-  const next = setup.value.settings;
-  const settings = scene?.settings ?? { ...next, rules: { ...next.rules, people: 4 } };
-  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: { ...x, rules: { ...x.rules, people: next.rules.people } } }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
+  const settings = scene?.settings ?? setup.value.settings;
+  const change = !s ? (x: TableSettings) => (setup.value = { ...setup.value, settings: x }) : s.table ? (x: TableSettings) => s.table!.set(x) : undefined;
   const side = (of: 'settings' | 'rules', name: string, about: string) => {
     const on = common === (of === 'rules');
     return <button type="button" role="tab" aria-selected={on} class={on ? 'on' : ''} onClick={() => (play('tap'), (sheet.value = of))}><b>{name}</b><small>{about}</small></button>;
@@ -181,7 +179,7 @@ export function Settings() {
           {playing && <p class="hint">{s!.table ? t('现在可以修改时限和打字聊天；记牌器和回看的修改下一副生效；其他规则下一场才能修改。') : t('牌局已开始，规则不能修改。')}</p>}
           <RulesForm key={`${!!s}`} settings={settings} fixed={!!playing} onChange={change}>
             {/* they think on the device that deals */}
-            {change && settings.rules.people === 4 && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
+            {change && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
           </RulesForm>
         </>
       ) : <Own playing={!!playing} />}

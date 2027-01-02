@@ -40,7 +40,7 @@ effect(() => {
 export const places = signal<Places | null>(null);
 
 /** The big wooden disc where it is for going on: the picture of it is on the stage, this is what is pressed. */
-export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label, off = false }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; /** not yet: it says why */ off?: boolean; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
+export function DiscButton({ word = '开', label, onClick, class: c = '', note, beside = label }: { /** what is written beside it, where the disc itself says the rest */ beside?: string; word?: string; label: string; onClick: () => void; class?: string; /** a smaller line under the label */ note?: string }) {
   const stage = live.value as Stage;
   const disc = stage.discs.play;
   // Between the last play and the result, the disc moves. A stationary pointer must
@@ -59,9 +59,9 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
       disc.say('出');
     };
   }, [disc, word]);
-  useEffect(() => void (disc.ready = !off), [disc, word, off]);
+  useEffect(() => void (disc.ready = true), [disc, word]);
   const go = useRef(onClick);
-  go.current = () => off || onClick();
+  go.current = onClick;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
@@ -74,16 +74,16 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note, 
   if (!at) return null;
   const [x, y, r] = at;
   return (
-    <button type="button" aria-label={label} aria-disabled={off} class={`over-disc ${c} ${off ? 'off' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-      onPointerEnter={() => (disc.over = !off)}
+    <button type="button" aria-label={label} class={`over-disc ${c}`} style={{ left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
+      onPointerEnter={() => (disc.over = true)}
       onPointerLeave={() => { disc.over = false; release(); }}
       onPointerDown={(e) => {
-        if (off || e.button !== 0 || !e.isPrimary) return;
+        if (e.button !== 0 || !e.isPrimary) return;
         pressed.value = at;
         disc.held = true;
       }}
       onPointerUp={release} onPointerCancel={release}
-      onClick={() => off || (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
+      onClick={() => (play('tap'), onClick())}>{beside && <span data-note={note || undefined}>{beside}</span>}</button>
   );
 }
 
