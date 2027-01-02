@@ -71,7 +71,7 @@ export class Broker {
       // TCP, TLS and the upgrade: three times there and back
       verifyClient: async ({ req }, ok) => {
         const w = this.weather(req);
-        for (let i = 0; w && i < 6; i++) await w.carry();
+        for (let i = 0; w && i < 6 && !req.socket.destroyed; i++) await w.carry();
         ok(true);
       },
     });

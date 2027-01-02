@@ -368,7 +368,7 @@ const T = {
   async barred() {
     for (const how of ['refuses', 'swallows']) {
       const r = await room();
-      const bar = (p, on) => r.brokers.forEach((x) => (how === 'refuses' ? x.cut(p, on) : (x.weathers[p] = Object.assign(new Weather(), { out: on }))));
+      const bar = (p, on) => r.brokers.forEach((x) => (how === 'refuses' ? x.cut(p, on) : ((x.weathers[p] ??= new Weather()).out = on)));
       bar('小丁', true);
       const b = await person('小丁', r.link, r.brokers);
       let asked = 0;
