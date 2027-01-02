@@ -1700,6 +1700,7 @@ const T = {
       await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
       await p.page.evaluate(() => (window.old = true));
       await press(p, '菜单');
+      await press(p, '个人设置', '.sides-of button');
       await p.page.locator('[aria-label="牌桌样式"]').scrollIntoViewIfNeeded();
       await press(p, '实景', '[aria-label="牌桌样式"] button');
       await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')).catch(() => false), `${p.name} is back on the new version`);
@@ -2331,7 +2332,8 @@ const T = {
         say(!(await host.page.evaluate(() => /复盘|练牌/.test(document.body.textContent))), 'six: nothing of practice is at the table');
         await press(host, '关闭');
         await until(() => host.page.evaluate(() => !document.querySelector('.shade')), 'the menu is closed');
-        say(await host.page.evaluate(() => document.querySelector('.waits').textContent.includes('邀请好友')), `${of}: without a room it is said how friends get in`);
+        // what one has just played can be taken back for a while, and that is offered first
+        say(await until(() => host.page.evaluate(() => [...document.querySelectorAll('.waits')].some((x) => x.textContent.includes('邀请好友'))), 'how friends get in', 15_000).catch(() => false), `${of}: without a room it is said how friends get in`);
         await press(host, '邀请好友', '.waits button');
       } else {
         await press(host, '菜单');
@@ -2825,7 +2827,7 @@ const T = {
       await pause(1500);
       const anew = async (p, text) => {
         await p.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
-        await p.page.waitForSelector('.sheet.settings .name-field input');
+        await p.page.waitForSelector('.sheet.settings .menu');
         await pause(500);
         await shot(p, file(`menu-${text}`));
         for (const label of ['屏蔽玩家', '离开']) {
@@ -2836,6 +2838,7 @@ const T = {
           }, label);
           say(inView, `${n}: ${label} is in sight in the menu of ${p.name}`);
         }
+        await press(p, '个人设置', '.sides-of button');
         await p.page.locator('.sheet.settings .name-field input').fill(text);
         await shot(p, file(`menu-written-${text}`));
         // the panel is closed without leaving the field first
@@ -2880,6 +2883,7 @@ const T = {
       await play(r.people, () => ++n > 15);
       await agrees(r, c);
       await mine.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());
+      await press(mine, '个人设置', '.sides-of button');
       await mine.page.locator('.sheet.settings .name-field input').fill('又一个');
       await mine.page.keyboard.press('Escape');
       for (const p of r.people.filter((p) => p !== mine)) await sees(p, '又一个');
@@ -2899,7 +2903,7 @@ const T = {
       await r.begin();
       const late = await person('新来的', r.link, r.brokers, { face: 6, view, flat: process.env.REAL !== '1' });
       await press(late, '进房间');
-      await sees(late, '座位已满');
+      await sees(late, '正在观看');
       const turnOf = async (p) => { const s = await scene(w), me = (await scene(p)).me; return s.look.phase < 2 && s.look.current === me; };
       const ask = async (name) => {
         await r.host.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.ariaLabel === '菜单').click());

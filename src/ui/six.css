@@ -1,4 +1,6 @@
 /* The seats where six play, and the choice between four and six. */
+/* three of them beside the choice: they would reach under the link, so each has two lines */
+.room.real:lang(zh) > header:has(.how-many):has(.close-room ~ .close-room ~ .close-room) .close-room { width: 3.7em; padding: .25em; margin-left: .4em; line-height: 1.14; min-height: 34px; }
 .room .how-many { display: flex; flex: none; gap: calc(3px * var(--u)); padding: calc(3px * var(--u)); border-radius: calc(12px * var(--u)); background: #1a0c05a6; color: #fff1d8; }
 .room .how-many button.many-of { display: grid; place-content: center; justify-items: center; gap: 2px; min-height: max(34px, calc(34px * var(--u))); padding: 0 calc(7px * var(--u)); border-radius: calc(9px * var(--u)); white-space: nowrap; text-shadow: none; transition: background .15s, color .15s; }
 .room .how-many b { font: 400 1.3em/1 var(--display); } .room .how-many small { font-size: .78em; line-height: 1; opacity: .85; } .room .how-many button.on.on { background: #fff1d8; color: #24140c; } .room .how-many button:disabled { opacity: .4; }
