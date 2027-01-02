@@ -398,6 +398,7 @@ export function Table({ scene }: { scene: Scene }) {
             : giving ? <><p class="note">{look.give!.length ? t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name }) : ''}</p><Button kind="main" disabled={!readings.length} onClick={playChosen}>{t('还贡')}</Button></>
             : acting ? (
               <>
+                {taking?.may && <Button kind="quiet" class="take-back" aria-label={t('收回这手牌')} onClick={taking.may}>{t('收回')}</Button>}
                 {look.last && <Button onClick={pass}>{look.can === false ? t('要不起') : t('不出')}</Button>}
                 {look.can !== false && scene.settings.hint && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}

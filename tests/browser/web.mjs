@@ -1820,7 +1820,7 @@ const T = {
       say(!on.length, `${p.name}: what is said of taking back lies on nothing ${on}`);
     };
     for (const flat of [true, false]) {
-      const r = await room({ flat, skip: true, view: { width: 568, height: 320 } });
+      const r = await room({ flat, skip: true, tempo: 0.45, view: { width: 568, height: 320 } });
       await r.join('小丁丁');
       await press(r.host, '小丁丁', '.seat .sitter').catch(() => {});
       const b = r.people[1];
@@ -1832,12 +1832,12 @@ const T = {
       let before = 0;
       // the host may have nothing to play and pass by themselves: then it is too late, and the next turn will do
       for (let n = 0; ; n++) {
-        if (n > 7) throw new Error('never: a play that can be taken back');
+        if (n > 30) throw new Error('never: a play that can be taken back');
         await play(r.people, mine);
         before = (await scene(b)).look.hand.length;
         for (let i = 0; i < 40 && (await mine()); i++) await act(b.page, { next: false }), await pause(60);
         if ((await scene(b)).look.hand.length === before) continue;
-        await pause(1200);
+        await pause(400);
         if (await b.page.evaluate(() => !!document.querySelector('.undo.may'))) break;
       }
       await clear(b);
@@ -1857,6 +1857,40 @@ const T = {
       await agrees(r, b);
       await play(r.people);
       await r.close();
+    }
+  },
+  /** Alone against robots: they have played, and one still takes back what one played before. */
+  async solo() {
+    for (const flat of [true, false]) {
+      const p = await person('阿庄', AT, [], { flat, view: { width: 568, height: 320 } });
+      await press(p, '人机对战');
+      await press(p, '开始', '.begin');
+      // who deals is sent no scenes: the match as it is kept says the same
+      const now = async () => { const s = await kept({ host: p }); return s?.game ? looks(s)[0] : null; };
+      const mine = async () => { const l = await now(); return l?.phase === 1 && l.current === 0; };
+      let was, at;
+      for (let n = 0; ; n++) {
+        if (n > 30) throw new Error('never: cards of one\'s own');
+        await until(mine, 'my turn');
+        was = (await now());
+        for (let i = 0; i < 40 && (await now()).log.length === was.log.length; i++) await act(p.page, { next: false }), await pause(60);
+        await until(mine, 'my turn again').catch(async (e) => {
+          await shot(p, 'solo-stuck');
+          const l = await now();
+          throw new Error(`${e.message}: ${JSON.stringify({ n, phase: l?.phase, current: l?.current, log: l?.log.length, was: was.log.length, hand: l?.hand.length, left: l?.counts })}`);
+        });
+        at = (await now());
+        if (at.hand.length < was.hand.length) break;
+      }
+      // a bomb has its moment first
+      await pause(2800);
+      await shot(p, `solo-${flat ? 'plain' : 'real'}`);
+      await press(p, '收回这手牌', flat ? '.take-back' : '.undo button');
+      await until(async () => { const l = (await now()); return l.hand.length === was.hand.length && l.log.length === was.log.length; }, 'the cards are back, and the plays of the robots gone');
+      await pause(900);
+      await shot(p, `solo-back-${flat ? 'plain' : 'real'}`);
+      say(await p.page.evaluate(() => !document.querySelector('.take-back, .undo.may')), `${flat ? 'plain' : 'real'}: back, and not a second time in this round`);
+      await p.context.close();
     }
   },
   /** Between two rounds the host changes the teams, and the match goes on with them. */
@@ -2051,6 +2085,84 @@ const T = {
     await r.close();
   },
   /** A match with friends and one alone are kept side by side, and friends find theirs by the link that they have. */
+  /** The room keeps its link when it is closed, and whoever was removed stays out; another link ends the old one. */
+  async lasting() {
+    const view = { width: 568, height: 320 }, flat = !process.env.REAL;
+    const r = await room({ view, flat });
+    const { host, brokers } = r;
+    const seats = async (p) => (await scene(p))?.seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
+    const again = async (p, link, leaves) => { await press(p, leaves, '.line button'); await pause(500); await p.page.goto('about:blank'); await p.page.goto(link); await ready(p.page); await press(p, '进房间'); };
+    const copied = async () => {
+      await host.page.waitForSelector('.invitation .code:not(.off)');
+      await host.page.evaluate(() => { window.copied = ''; navigator.clipboard.writeText = async (t) => void (window.copied = t); });
+      await press(host, '复制', '.copy');
+      return until(() => host.page.evaluate(() => window.copied), 'the link');
+    };
+    try {
+      const a = await r.join('小丁', { at: await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required') }), b = await r.join('小满');
+      await sends(host, '小满');
+      await sees(b, '暂时不能再次加入', 15_000);
+      const hostId = async () => (await scene(a)).seats.find((s) => s.host).id;
+      const id = await hostId();
+      // closed: everybody is told, and nobody gets in
+      await press(host, '关闭房间', '.close-room, .room button');
+      await sees(a, '房间已关闭', 15_000);
+      await again(a, r.link, '知道了');
+      await sees(a, '房主暂时没有响应', 40_000);
+      say(!(await scene(a)), 'a closed room lets nobody in');
+      // the next time, in a page that knows nothing of before
+      await host.page.goto('about:blank');
+      await host.page.goto(AT);
+      await ready(host.page);
+      await press(host, '好友对战');
+      say((await copied()) === r.link, 'the room has the same link the next time');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'who waits behind the link is in');
+      say((await hostId()) === id, 'who waited behind the link is in by themselves, and whoever muted the host goes on not hearing them');
+      await again(b, r.link, '返回首页');
+      await sees(b, '暂时不能再次加入', 20_000);
+      say(true, 'who was removed stays out of the room opened anew');
+      await pause(500);
+      await shot(host, 'lasting');
+      // another link, while a microphone is open
+      const live = () => a.page.evaluate(() => window.calls.flatMap((x) => x.getSenders()).filter((s) => s.track?.readyState === 'live').length);
+      await press(a, '打开麦克风');
+      await until(async () => (await live()) > 0, 'the microphone is open');
+      await press(host, '换新链接', '.renew');
+      await pause(500);
+      await shot(host, 'lasting-asks');
+      await press(host, '换新链接', '.sheet button');
+      const old = new URL(r.link).hash;
+      await until(() => a.page.evaluate((old) => location.hash.length > 3 && location.hash !== old, old), 'the guest has the new link');
+      const link = await copied();
+      say(link !== r.link && new URL(link).hash === new URL(a.page.url()).hash, 'the guest who is there goes along to the new link');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'the guest sits there again');
+      await until(async () => (await live()) === 0, 'the microphone is closed');
+      say(await a.page.evaluate(() => !document.querySelector('.mic.on')), 'an open microphone is closed by it');
+      await until(async () => (await hostId()) !== id, 'behind another link the host is somebody new');
+      // the steps of before in the history had the old link
+      await a.page.evaluate(() => history.back());
+      await pause(900);
+      await shot(a, 'lasting-back');
+      say(new URL(a.page.url()).hash === new URL(link).hash, `going back does not bring the old link: ${await a.page.evaluate(() => document.querySelector('.sheet h2')?.innerText ?? 'no question')}`);
+      if (await a.page.evaluate(() => !!document.querySelector('.sheet'))) await press(a, '不离开');
+      else await press(a, '进房间');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'the guest is still there');
+      await a.page.reload();
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'and after loading the page anew');
+      const c = await person('小周', r.link, brokers, { view, flat });
+      r.people.push(c);
+      await press(c, '进房间');
+      await sees(c, '请向房主要新链接', 40_000);
+      await shot(c, 'lasting-old');
+      say(!(await scene(c)), 'the old link leads nowhere');
+      await again(c, link, '离开');
+      await until(async () => (await seats(c))?.split(',').sort().join() === ['阿庄', '小丁', '小周'].sort().join(), 'by the new link one gets in');
+      say(!(await host.page.evaluate(() => document.body.innerText.includes('已移出'))), 'the list of removed people is empty');
+      await r.begin().catch(() => {});
+      await until(async () => (await scene(a)).look, 'the match begins');
+      say(true, 'they play behind the new link');
+    } finally { await r.close(); }
+  },
   async slots() {
     const r = await room();
     const b = await r.join('小丁丁');
@@ -3030,6 +3142,13 @@ const T = {
         await until(async () => (await Promise.all(r.people.filter((p) => p !== to).map(boss))).every((x) => x === to.name), `${when}: everybody sees the new host`, 40_000).catch(async (e) => { for (const p of r.people) await shot(p, file(`lost-${p.name}`)); throw e; });
         say(true, `${n}: ${when}, ${to.name} is the host for everybody`);
       };
+      // the friend has a link of their own from another evening
+      const own = await b.page.evaluate(async () => {
+        const k = await crypto.subtle.exportKey('jwk', (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])).privateKey);
+        localStorage.setItem('guandan.room', JSON.stringify(k));
+        return k.d;
+      });
+      const keys = () => b.page.evaluate(() => ['room', 'mine'].map((k) => JSON.parse(localStorage.getItem(`guandan.${k}`) ?? 'null')?.d ?? null));
       // ---- at the seats ----
       const sits = await chairs(c);
       await press(host, '设置');
@@ -3060,6 +3179,7 @@ const T = {
       say(given.length >= 3 && !given.some((t) => t.includes(secret)), `${n}: the key of the first device is not in what was sent (${Math.max(...given.map((t) => t.length))} letters)`);
       say(await host.page.evaluate(() => !localStorage.getItem('guandan.room') && !JSON.parse(localStorage.getItem('guandan.table') ?? 'null')?.room), `${n}: the first device keeps no key of the room`);
       await until(() => host.page.evaluate(() => !localStorage.getItem('guandan.handed')), 'nothing is kept to take it back');
+      say((await keys())[1] === own && (await keys())[0] !== own, `${n}: the friend's own link is kept apart`);
       await pause(700), await shot(host, file('guest'));
       await ready();
       await dealt(2);
@@ -3077,6 +3197,7 @@ const T = {
       // ---- back again ----
       await b.page.evaluate(() => (window.given = []));
       await moves(b, host, 'and back');
+      say((await keys())[0] === own && !(await keys())[1], `${n}: and the friend has the own link again`);
       await ready();
       await until(async () => (await scene(c)).look.round === 3, 'the third round');
       await play(r.people);

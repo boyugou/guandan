@@ -23,7 +23,7 @@ export function Removed({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </Group> : null}
-      <p class="fine">{t('允许后，对方打开原来的链接就能加入。')}{!!gone.length && !!session.value?.door?.web.value && t('如果对方换了设备或清除了浏览器数据，仍然可以用这个链接加入。想彻底阻止，请关闭房间再重新开，然后只把新链接发给其他人。')}</p>
+      <p class="fine">{t('允许后，对方打开原来的链接就能加入。')}{!!gone.length && !!session.value?.door?.web.value && t('如果对方换了设备或清除了浏览器数据，仍然可以用这个链接加入。想彻底阻止，请换新链接，然后只把新链接发给其他人。')}</p>
     </Sheet>
   );
 }

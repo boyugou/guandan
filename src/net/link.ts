@@ -1,7 +1,9 @@
 // A seat's line to the table: in this page, or on another device.
 
 import { signal, type Signal } from '@preact/signals';
+import { isMark } from './seal';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
+import type { Seat } from '../engine/engine';
 import { parseAsk, parseTell, SEATS } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
@@ -21,6 +23,8 @@ export interface Link {
   /** The room is to go to this device: src/table/handover.ts. */
   onhandover?: (t: Extract<Tell, { at: 'handover' }>) => void;
   onno: (why: 'turn' | 'move' | 'slow') => void;
+  /** The room has another link now, with this mark. */
+  onmoved?: (mark: string) => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
   /** What was said last has no answer yet. */
@@ -57,6 +61,7 @@ function hearer(link: Link) {
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
+    else if (t.why === 'closed' && t.by === 'link' && typeof t.to === 'string' && isMark(t.to) && link.onmoved) link.onmoved(t.to);
     else {
       link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
@@ -172,7 +177,7 @@ export class Door {
   readonly links = signal<string[]>([]);
   /** The room on the web, if there is one. */
   readonly web = signal<WebRoom | null>(null);
-  private readonly lans: { lan: Lan; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null }> }[] = [];
+  private readonly lans: { lan: Lan; links: string[]; guests: Map<number, { say: (ask: Ask | null) => void; seat: number | null; /** the table is full for them, and they wait */ waits: boolean }> }[] = [];
   private readonly opening = new Set<Lan>();
   /** A guest sits, moves or goes. */
   onseats: () => void = () => {};
@@ -216,10 +221,11 @@ export class Door {
     if (event === 'open') {
       const table = this.table();
       if (!table) return lan.drop(id);
-      const guest = { say: (_: Ask | null) => {}, seat: null as number | null, host: -1 };
+      const guest = { say: (_: Ask | null) => {}, seat: null as number | null, waits: false, host: -1 };
       guests.set(id, guest);
       guest.say = table.enter((t) => {
         lan.send(id, JSON.stringify(t));
+        if (t.at === 'scene' ? !t.scene.watch : t.at === 'no' && t.why !== 'turn' && t.why !== 'move' && t.why !== 'slow') guest.waits = t.at === 'no' && t.why === 'full';
         const seat = t.at === 'scene' ? t.scene.me : t.at === 'no' && (t.why === 'closed' || t.why === 'full' || t.why === 'version') ? null : guest.seat;
         const host = t.at === 'scene' ? t.scene.seats.findIndex((s) => s.kind === 'person' && s.host) : guest.host;
         if (seat === guest.seat && host === guest.host) return;
@@ -233,6 +239,28 @@ export class Door {
       const ask = parseAsk(text ?? '');
       if (ask) guests.get(id)?.say(ask);
     }
+  }
+  linkOf(lan: Lan) {
+    return this.lans.find((l) => l.lan === lan)?.links[0] ?? '';
+  }
+  /**
+   * This way in is over. Whoever sits or waits for a seat is told where it goes on, and nobody else: a page that was
+   * changed may hold its line after it was sent away, and the new link is not for it.
+   */
+  leadTo(old: Lan, link: string) {
+    const i = this.lans.findIndex((l) => l.lan === old);
+    if (i < 0) return;
+    const [{ guests }] = this.lans.splice(i, 1);
+    for (const [id, g] of guests) {
+      if (g.seat !== null || g.waits) old.send(id, JSON.stringify({ at: 'no', why: 'closed', by: 'link', to: link.split('#r=')[1] } satisfies Tell));
+      else old.drop(id);
+      if (g.seat !== null && !g.waits) this.table()?.moves(g.seat as Seat);
+      g.say(null);
+    }
+    guests.clear();
+    old.close();
+    this.links.value = this.lans.flatMap((l) => l.links);
+    this.onseats();
   }
   /** Who of the web guests sits where. */
   seats(): Map<number, number> {

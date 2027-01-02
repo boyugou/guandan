@@ -73,6 +73,8 @@ const BADGE = /^(h-[0-9a-z]{1,7}-[0-9a-z]{1,7}-)?[0-9a-z]{1,7}$/;
 const HOLD = 20_000;
 /** ms for which a play can be taken back, and for which the others are asked. */
 const UNDO = 10_000;
+/** Alone it ends with one's own next turn and not with the time. */
+const ALONE = 24 * 3600_000;
 
 /** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
 export interface Played { start: string; moves: number[][] }
@@ -86,10 +88,12 @@ export interface Pace {
   gone: number;
   /** Until the next round begins by itself where there is a clock. */
   round: number;
+  /** Where several people play: at least so long a robot waits after cards that a person can still take back. */
+  hold: number;
 }
 /** Knocking for whoever is to play, in ms: not before they have had so long, not sooner after another knock, and how often in one turn. All at the table share these. */
 export const NUDGE = { after: 15_000, pause: 20_000, most: 2 };
-export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000 };
+export const PACE: Pace = { robot: 850, trick: 900, gone: 7000, round: 25_000, hold: 2000 };
 
 /** Guests are put opposite the host first: two people are partners unless they want it otherwise. */
 const ORDER: Seat[] = [0, 2, 1, 3, 4, 5];
@@ -122,7 +126,11 @@ export class Table {
   private story: Story | null = null;
   private evening: Tally | null = null;
   /** How it was before the last play of a person, and from when that is. */
-  private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number } | null = null;
+  private before: { seat: Seat; at: number; save: Uint8Array; story: Story | null; moves: number; pass: boolean; /** a robot has played since */ seen: boolean } | null = null;
+  /** Nobody but one person sits here. */
+  private get alone() {
+    return this.chairs.filter((c) => c.person).length === 1;
+  }
   /** That person asks to have it back. */
   private plea: { seat: Seat; at: number; waits: Set<Seat>; timer: ReturnType<typeof setTimeout> } | null = null;
   /** Whoever waits is looking on. */
@@ -169,9 +177,10 @@ export class Table {
   }
 
   /** The same invitation survives a reload. A new room gets a fresh alias even on the same device. */
-  invite(resume: boolean) {
-    if (resume && this.hostBadge) return;
-    this.hostBadge = 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+  invite(resume: boolean, was?: string): string {
+    if (resume && this.hostBadge) return this.hostBadge;
+    this.hostBadge = was && BADGE.test(was) ? was : 'h-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('-');
+    return this.hostBadge;
   }
 
   constructor(
@@ -559,6 +568,7 @@ export class Table {
   onout: () => void = () => {};
   /** The room is opened again: who was sent away from it before, the last one first. */
   shutOut(list: Gone[]) {
+    this.out.clear();
     for (const x of [...list].reverse()) this.out.set(x.key, { ...x, name: cleanName(x.name) || GUEST });
   }
   /** They may come back by the same link. Nobody fetches them. */
@@ -627,9 +637,19 @@ export class Table {
     const { winner } = this.game?.look(0) ?? { winner: -1 };
     return !this.over() || winner < 0 ? 0 : Math.min(this.queue.size, this.seats.filter((s) => (s & 1) !== winner && this.chairs[s].person?.port && !this.chairs[s].person!.host).length);
   }
+  /** Before a match: whoever sits here comes back in a moment by another link, which gives them another key. Their seat is kept for their name. */
+  moves(seat: Seat) {
+    const p = this.chairs[seat]?.person;
+    if (this.game || !p?.port || p.host) return;
+    p.port = null;
+    this.leave(p);
+    // whoever has no name takes the seat that is free
+    if (p.name !== GUEST) Object.assign(this.sat.get(p.key)!, { name: p.name, held: Date.now() + HOLD });
+    this.room();
+    this.tell();
+  }
   /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
-    this.out.clear();
     for (const seat of this.seats) {
       const { person } = this.chairs[seat];
       if (!person || person.port) continue;
@@ -684,7 +704,6 @@ export class Table {
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
     this.evening = null;
-    this.out.clear();
     for (const p of [...this.people.values()]) if (!p.host) this.free(p);
     this.refuse();
     this.room();
@@ -808,7 +827,8 @@ export class Table {
   private undoes(seat: Seat): number {
     const { before } = this;
     if (before?.seat !== seat || this.plea || this.undone.has(seat) || this.over() || !mayUndo(this.settings)) return 0;
-    return Math.max(0, before.at + UNDO - Date.now());
+    if (this.alone) return ALONE;
+    return before.seen ? 0 : Math.max(0, before.at + UNDO - Date.now());
   }
   private begs(seat: Seat) {
     if (!this.undoes(seat)) return;
@@ -844,8 +864,8 @@ export class Table {
     if (!this.game?.play(seat, move)) return false;
     if (!robot) {
       if (this.plea) clearTimeout(this.plea.timer), (this.plea = null);
-      this.before = save ? { seat, at: Date.now(), save, story, moves } : null;
-    }
+      this.before = save ? { seat, at: Date.now(), save, story, moves, pass: move.kind === Kind.Pass, seen: false } : null;
+    } else if (this.before) this.before.seen = true;
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
     const { phase, winner } = this.game.look(seat);
     if (phase === Phase.MatchOver) this.evening = count(this.evening, this.chairs.flatMap(({ person: p }, i) => (p ? [{ key: p.key, name: p.name, won: (i & 1) === winner }] : [])), Date.now());
@@ -959,7 +979,9 @@ export class Table {
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
     const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
-    if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+    const { before } = this;
+    const hold = before && !before.pass && !this.alone && this.undoes(before.seat) ? before.at + this.pace.hold - Date.now() : 0;
+    if (Math.max(pause, hold) > 0) await new Promise((r) => setTimeout(r, Math.max(pause, hold)));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
     if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);

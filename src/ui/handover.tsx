@@ -247,7 +247,7 @@ export function Give({ scene, onClose }: { scene: Scene; onClose: () => void }) 
           </button>
         ))}
       </Group> : <p class="hint">{t('没有其他玩家入座')}</p>}
-      <p class="fine">{t('移交后，牌局在对方的设备上运行，对方也会收到已移出的人的名单。你下次开房间会使用新链接。')}</p>
+      <p class="fine">{t('移交后，牌局在对方的设备上运行，对方也会收到已移出的人的名单。你下次开房间会使用另一个链接。')}</p>
     </Sheet>
   );
 }

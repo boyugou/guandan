@@ -1,6 +1,6 @@
 // A match with friends and one alone do not take each other's place.
 import { expect, test } from 'vitest';
-import { keep, shutIn, withFriends, type Kept } from '../src/ui/kept';
+import { keep, moved, withFriends, type Kept } from '../src/ui/kept';
 
 const match = (at: number, friends: boolean) => ({ v: 1, at, friends, chairs: [] }) as unknown as Kept;
 const F = match(1, true), A = match(2, false);
@@ -25,9 +25,10 @@ test('what an older version kept is known by who sits there', () => {
   const old = (host: boolean) => ({ v: 1, chairs: [{ person: { host: true } }, { person: { host } }] }) as unknown as Kept;
   expect([withFriends(old(false)), withFriends(old(true))]).toEqual([true, false]);
 });
-test('a room that was closed is forgotten by its match, and by no other', () => {
+test('a match knows that its room was closed, or has another link, and no other match does', () => {
   const at = (d: string) => ({ ...F, room: { kty: 'EC', d } });
-  expect(shutIn([at('a'), A], { d: 'a', kty: 'EC' })).toEqual([{ ...F, room: null }, A]);
-  expect(shutIn([A, at('b')], { d: 'a' })).toEqual([A, at('b')]);
-  expect(shutIn([at('a'), null], null)).toEqual([at('a'), null]);
+  expect(moved([at('a'), A], { d: 'a', kty: 'EC' }, null)).toEqual([{ ...F, room: null }, A]);
+  expect(moved([A, at('a')], { d: 'a' }, { kty: 'EC', d: 'b' })).toEqual([A, at('b')]);
+  expect(moved([A, at('b')], { d: 'a' }, null)).toEqual([A, at('b')]);
+  expect(moved([at('a'), null], null, null)).toEqual([at('a'), null]);
 });

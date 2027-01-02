@@ -133,7 +133,7 @@ export type Tell =
   /** Only to a page that has said that it can take the room over: handover.ts. */
   | { at: 'handover'; step: 'offer' | 'off' | 'go' }
   | { at: 'handover'; step: 'state'; given: Given }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later' | 'link'; /** with `link`: the room has another link, with this mark. An older page reads it as closed */ to?: string; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;
