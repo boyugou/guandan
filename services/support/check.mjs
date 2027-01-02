@@ -1,6 +1,9 @@
 // Only ever sends synthetic examples to a loopback Workers runtime.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { browser } from '../../tests/browser/player.mjs';
 
 const where = await browser();
@@ -63,9 +66,17 @@ try {
     assert(status.expiration - Date.now() / 1000 > 13 * 24 * 3600 && status.expiration - Date.now() / 1000 <= 14 * 24 * 3600);
     await el('answer').waitFor();
     if (process.env.SUPPORT_LOCAL) {
-      const operator = (args, input = '') => execFileSync(process.execPath, ['review.mjs', '--local', ...args], {
-        cwd: import.meta.dirname, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'],
-      });
+      const operator = (args, input = '') => {
+        const logs = mkdtempSync(join(tmpdir(), 'guandan-check-'));
+        try {
+          const output = execFileSync(process.execPath, ['review.mjs', '--local', ...args], {
+            cwd: import.meta.dirname, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'],
+            env: { ...process.env, WRANGLER_LOG_PATH: logs, WRANGLER_WRITE_LOGS: 'true' },
+          });
+          assert.equal(readdirSync(logs).length, 0, 'operator commands must disable Wrangler disk logs');
+          return output;
+        } finally { rmSync(logs, { recursive: true, force: true }); }
+      };
       assert(operator(['list']).includes(text));
       const answer = en ? 'Thank you for the report.' : '收到，谢谢反馈。';
       operator(['reply'], receipt + '\n' + answer);
