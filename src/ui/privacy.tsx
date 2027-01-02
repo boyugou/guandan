@@ -4,6 +4,7 @@ import en from '../../PRIVACY.en.md?raw';
 import { useSignal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { lang, t } from '../lang';
+import type { OnlineChoice } from './state';
 import { Button, Sheet } from './kit';
 import './privacy.css';
 
@@ -45,11 +46,11 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       <summary>{t('隐私政策')}</summary>
       {controls && <div class="erase-game" ref={panel}>
         {step.value === 'confirm' ? <>
-          <p role="alert">{t('请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
+          <p role="alert">{t('先关闭其他掼蛋页面。昵称、设置、房间标识、存档和战绩都会清除，不能找回。')}</p>
           <Button kind="quiet" onClick={() => (step.value = 'ready')}>{t('算了')}</Button>
           <Button kind="main" onClick={reset}>{t('清除并重启')}</Button>
         </> : <>
-          {step.value === 'failed' && <p role="alert">{t('清除未完成，请重试')}</p>}
+          {step.value === 'failed' && <p role="alert">{t('没有清除成功，请重试')}</p>}
           <Button class="prepare" disabled={step.value === 'busy'} onClick={() => (step.value = 'confirm')}>{t('清除本机数据')}</Button>
         </>}
       </div>}
@@ -58,15 +59,16 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
   );
 }
 
-export function OnlineNotice({ decide }: { decide: (yes: boolean) => void }) {
+export function OnlineNotice({ decide }: { decide: (mode: OnlineChoice) => void }) {
   return (
     <Sheet class="online-notice" title={t('网上联机')} onClose={() => decide(false)}>
-      <p>{t('EMQ、HiveMQ、Mosquitto 中转加密消息，Cloudflare 帮助直连。这些服务能看到 IP 地址和连接时间。直连双方也能看到彼此的 IP。')}</p>
-      <p>{t('只把链接发给信任的人。同桌能看到名字和聊天，房主会在本机保存座位。离开或关房后停止连接。')}</p>
+      <p>{t('EMQ、HiveMQ、Mosquitto 中转加密消息。Cloudflare 帮助直连。这些服务可见 IP 和连接时间。尝试直连就可能让对方看到你的 IP。只用中转可对同桌隐藏 IP，但不能用语音。')}</p>
+      <p>{t('链接只给认识的人。同桌可见昵称和聊天，房主保存座位。离开就断开。')}</p>
       <Privacy />
       <div class="decide">
         <Button onClick={() => decide(false)}>{t('暂不联网')}</Button>
-        <Button class="accept-online" kind="main" onClick={() => decide(true)}>{t('同意并连接')}</Button>
+        <Button class="relay-online" onClick={() => decide('relay')}>{t('只用中转')}</Button>
+        <Button class="accept-online" onClick={() => decide('direct')}>{t('允许直连')}</Button>
       </div>
     </Sheet>
   );

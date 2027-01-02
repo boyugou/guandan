@@ -63,6 +63,7 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
     // what each scene says that this page is told
     window.scenes = [];
+    window.hellos = 0;
     // everything that becomes sound: voices of people, and what the game plays, by the length of the cut or the buffer
     window.voices = [];
     const { Audio, AudioBufferSourceNode: Source, OfflineAudioContext: Offline } = window;
@@ -85,6 +86,7 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
     const note = (what, turn) => window.post.some((p) => p[0] === what && p[1] === turn) || window.post.push([what, turn, Date.now()]);
     const { stringify } = JSON;
     JSON.stringify = (x, ...a) => {
+      if (x?.do === 'hello') window.hellos++;
       if (x?.at === 'scene') note('told', x.scene.turn);
       if (x?.do === 'play') note('asks', x.turn);
       return stringify(x, ...a);
@@ -210,8 +212,8 @@ async function agrees(r, p) {
   }, `${p.name} has the hand that is theirs`);
 }
 /** What a guest types is read at the table of the host. */
-async function writes(r, p) {
-  const words = `听得见吗，<i>${p.name}</i>`;
+async function writes(r, p, message) {
+  const words = message ?? `听得见吗，<i>${p.name}</i>`;
   await p.page.evaluate(() => document.querySelector('.talk-button').click());
   await press(p, '写一句');
   await p.page.locator('.writer input').fill(words);
@@ -438,6 +440,39 @@ const T = {
       await writes(r, guest);
     } finally { await r.close(); }
   },
+  async relayChoice() {
+    // Neither party should even construct an RTCPeerConnection or gather candidate IPs on a relay-only path.
+    const relayOnly = (p) => p.page.evaluate(() => !window.calls.length);
+    for (const hostChooses of [true, false]) {
+      const r = await room({ consent: hostChooses ? 'relay' : true });
+      try {
+        const b = await r.join('小丁', { consent: hostChooses ? true : 'relay' });
+        await r.begin();
+        await agrees(r, b);
+        await writes(r, b);
+        say(await relayOnly(b) && await relayOnly(r.host), 'either player can prevent gathering candidate IPs');
+        say(!await b.page.locator('.mic:not(.quiet) button').count(), 'no guest microphone on a relay-only path');
+        const choice = hostChooses ? r.host : b;
+        const before = hostChooses ? await b.page.evaluate(() => window.hellos) : 0;
+        await choice.page.reload();
+        await choice.page.waitForSelector('.hand');
+        // A cached hand is visible before the new guest handshake. Wait for the live route.
+        await until(() => b.page.evaluate((n) => window.hellos > n && !document.querySelector('.line'), before), 'a new handshake');
+        await agrees(r, b);
+        await writes(r, b, '回来啦');
+        say(await relayOnly(b) && await relayOnly(r.host), 'reload keeps the relay-only choice');
+      } finally { await r.close(); }
+    }
+    const r = await room();
+    try {
+      const b = await r.join('小丁', { consent: 'relay' });
+      const c = await r.join('老魏');
+      await until(() => open(c), 'the consenting guest connects directly');
+      await r.begin();
+      await writes(r, b);
+      say(await relayOnly(b) && await open(c), 'a second direct guest never upgrades the private seat');
+    } finally { await r.close(); }
+  },
   async privacy() {
     const brokers = [await new Broker().start()];
     const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
@@ -452,7 +487,7 @@ const T = {
       await press(native, '暂不联网');
       say(await quiet(native), 'the local room stays local when its optional web link is declined');
       await native.page.locator('.open-web').click();
-      await press(native, '同意并连接');
+      await press(native, '允许直连');
       await native.page.waitForSelector('.invitation .code:not(.off)');
       say(brokers[0].clients.size === 1, 'an accepted web link works alongside the local room');
       await press(native, '关掉房间');
@@ -477,7 +512,7 @@ const T = {
       await press(host, '暂不联网');
       say(await quiet(host), 'policy and a declined invitation leave the host offline');
       await press(host, '开房间');
-      await press(host, '同意并连接');
+      await press(host, '允许直连');
       await host.page.waitForSelector('.invitation .code:not(.off)');
       say(brokers[0].clients.size === 1, 'the host connects after agreeing');
       await press(host, '关掉房间');
@@ -486,7 +521,7 @@ const T = {
       await ready(host.page);
       say(await quiet(host) && !await host.page.locator('.invitation').count(), 'a closed room stays closed across reloads');
       const guest = await person('小丁', AT + '#r=AAAAAAAAAAAAAAAAAAAAAA', brokers, { consent: false, lang: 'en', view: { width: 568, height: 320 },
-        init: () => sessionStorage.setItem('guandan.tab', location.hash.slice(3)) });
+        init: () => sessionStorage.setItem('guandan.tab', 'online-v1/' + location.hash.slice(3)) });
       try {
         await pause(500);
         say(await quiet(guest), 'an old tab and link preview cannot authorize connections');

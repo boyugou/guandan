@@ -15,7 +15,7 @@ export const voice = signal<Voice | null>(null);
 effect(() => {
   const s = session.value;
   const web = s?.door?.web.value;
-  if (!s || !canTalk() || !(s.way || web)) return;
+  if (!s || !canTalk() || !(s.way ? s.way.voiceAllowed.value : web?.allowDirect)) return;
   // not by their names: those change with the language, and when somebody of the same name comes
   const name = (seat: number) => {
     const who = s.link.scene.value?.seats[seat];

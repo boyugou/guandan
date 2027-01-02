@@ -78,6 +78,7 @@ export class Pair {
     private readonly guest: boolean,
     /** The other side can read messages that were made smaller. */
     private readonly small = false,
+    private readonly allowDirect = false,
   ) {}
 
   send(kind: Kind, what: unknown) {
@@ -216,7 +217,7 @@ export class Pair {
 
   /** The guest looks for a direct connection, and looks again later if it comes to nothing. */
   meet() {
-    if (!this.guest || !canMeet() || this.over || this.leaving) return;
+    if (!this.allowDirect || !this.guest || !canMeet() || this.over || this.leaving) return;
     clearTimeout(this.later);
     this.coming?.close();
     const d = this.follow(new Direct(++this.calls, (s) => this.knows(d) && this.send('s', s), true));
@@ -226,7 +227,7 @@ export class Pair {
     return d === this.direct || d === this.coming;
   }
   private signal(s: Signal) {
-    if (this.leaving || this.over) return;
+    if (!this.allowDirect || this.leaving || this.over) return;
     const known = [this.coming, this.direct].find((d) => d?.no === s.no);
     if (known || this.guest) return known?.hear(s);
     if (!canMeet() || s.no <= Math.max(this.coming?.no ?? 0, this.direct?.no ?? 0)) return;
