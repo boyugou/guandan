@@ -1,13 +1,17 @@
 // Cards are played by the button alone. A finger that slips upwards while it chooses a card, a little or as far as the
 // middle of the table, chooses it and sends nothing off. Whoever has switched it on plays with a quick long stroke. node tests/browser/slip.mjs [address of a build]
-import { browser, done, errors, open } from './player.mjs';
+import { E, engine, save, sit } from './fingers.mjs';
+import { browser, done, errors } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
+// Lead the first trick. With a random deal a player who can only pass never gets a Play button.
+const deal = engine.open(E.RULES, [42, 77]);
+const first = { game: save(deal), me: deal.look(0).current };
+deal.close();
 const b = await browser();
 for (const [flat, swipe] of [[false, false], [true, false], [false, true]]) for (const [width, height] of [[844, 390], [1440, 900]]) {
   const name = `${flat ? 'plain' : 'real'} ${width}x${height}${swipe ? ', switched on' : ''}`;
-  const page = await open(b, url, { pace: 0.2, viewport: { width, height }, prefs: { flat, sound: 0, ...(swipe && { swipe }) } });
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+  const page = await sit(b, url, { ...first, size: [width, height], prefs: { flat, ...(swipe && { swipe }) } });
   const mine = () => page.evaluate(() => [...document.querySelectorAll('button')].some((x) => x.textContent === '出牌'));
   const count = () => page.evaluate(() => document.querySelector('canvas.world')?.stage?.hand.size ?? document.querySelectorAll('.hand .card').length);
   for (let i = 0; i < 600 && !((await count()) === 27 && (await mine())); i++) await page.waitForTimeout(100);
@@ -37,7 +41,7 @@ for (const [flat, swipe] of [[false, false], [true, false], [false, true]]) for 
     await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent === '提示')?.click());
     await page.waitForTimeout(1500);
     const from = await page.evaluate(() => { const { stage } = document.querySelector('canvas.world'); const id = [...stage.chosen][0]; return id === undefined ? null : stage.cardOn(id); });
-    if (!from) { console.log(`${name}: nothing to play in this hand`); await page.context().close(); continue; }
+    if (!from) { errors.push(`${name}: no hint on the first lead`); await page.context().close(); continue; }
     await page.mouse.move(...from);
     await page.mouse.down();
     await page.mouse.move(from[0], from[1] - height * 0.2);
