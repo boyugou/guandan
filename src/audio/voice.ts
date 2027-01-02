@@ -10,7 +10,7 @@ const INDEX = index as unknown as Record<Line, Cut>[];
 const RATE = 32000;
 /** Whoever had to wait longer would be talking about another trick. */
 const STALE = 4000;
-/** One takes 15 MB once it is unpacked. */
+/** One takes 15 MB once it is unpacked. Whoever sits at the table is kept, also when that is more. */
 const KEPT = 4;
 /** Seconds between two who speak one after the other. */
 const BREATH = 0.05;
@@ -29,6 +29,7 @@ const variants = (face: number, line: Line) => {
 export class Voices {
   private readonly files = new Map<number, Promise<Sprite | null>>();
   private readonly last = new Map<string, string>();
+  private kept = KEPT;
   private waiting: Word[] = [];
   private busy: { stop(): void } | null = null;
 
@@ -40,7 +41,17 @@ export class Voices {
 
   /** Has the voices of these faces at hand before they are needed. */
   prepare(faces: readonly number[]) {
+    const many = Math.max(KEPT, new Set(faces).size);
+    // not fewer before all of them are found, or one would push out the next
+    this.kept = Math.max(this.kept, many);
     for (const f of faces) void this.file(f);
+    this.kept = many;
+    this.tidy();
+  }
+
+  /** The one not heard for longest is the first to go. */
+  private tidy() {
+    for (const old of [...this.files.keys()].slice(0, -this.kept)) this.files.delete(old);
   }
 
   say(face: number, line: Line, o: Say = {}) {
@@ -58,7 +69,7 @@ export class Voices {
 
   private file(face: number): Promise<Sprite | null> {
     let f = this.files.get(face);
-    // The one not heard for longest is the first to go.
+    // now it is the last one heard
     this.files.delete(face);
     f ??= this.fetch(face).catch(() => {
       // perhaps only the connection: the next time may do
@@ -66,7 +77,7 @@ export class Voices {
       return null;
     });
     this.files.set(face, f);
-    for (const old of [...this.files.keys()].slice(0, -KEPT)) this.files.delete(old);
+    this.tidy();
     return f;
   }
 
