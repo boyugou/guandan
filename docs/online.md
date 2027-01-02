@@ -93,6 +93,8 @@ Two devices side by side would play everything twice, and each microphone would 
 
 ## Brokers and STUN servers
 
+See the [network and retention review](../services/README.md) for the host and guest paths, the legacy endpoints and the separate Workers for private rooms and support. The presence of server code alone does not change the endpoints in a client.
+
 Tried on 1 January 2027 from one Mac at home. “Ready” is connected and subscribed:
 
 | Broker | Ready after | There and back, median | What its operator says |
