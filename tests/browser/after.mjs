@@ -78,7 +78,7 @@ for (const flat of [true, false]) {
   const single = (card) => ({ kind: 1, key: card / 4, cards: [card] });
   const trick = (card) => [1, 2, 3, 0].map((p, i) => ({ p, m: i ? { kind: 0, key: 0, cards: [] } : single(card) }));
   tell({ current: 1, out: undefined, log: [...trick(12), ...trick(24)], leads: [0, 4], gone: 4, goneTricks: 1 }, 'last');
-  await click('看出过的牌');
+  await click('回看出牌');
   const title = page.locator('.past h2');
   const buttons = page.locator('.past footer button');
   const back = buttons.first(), next = buttons.last();

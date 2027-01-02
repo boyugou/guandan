@@ -70,7 +70,7 @@ for (const l of others) {
 
 test('words follow the language', () => {
   const list = each(() => [t('头游')]);
-  expect(t('开|木饼')).toBe('开');
+  expect(t('开始|木饼')).toBe('开始');
   expect(t('还剩 {n} 张', { n: 3 })).toBe('还剩 3 张');
   expect(list.map((x) => x)).toEqual(['头游']);
   lang.value = 'en';

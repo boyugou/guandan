@@ -1,6 +1,6 @@
 // The system takes the graphics chip away, as iPhones do with a page in the background: the picture comes back, and
 // nobody loses a card or a choice over it. node tests/browser/lost.mjs [address]
-import { browser, done, errors, open, play } from './player.mjs';
+import { browser, done, errors, open, play, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -8,7 +8,7 @@ const must = (ok, what) => {
   if (!ok) throw new Error(what);
   console.log(`  ok  ${what}`);
 };
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).click(), text);
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.getAttribute('aria-label')?.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
 const lose = (page) => page.evaluate(() => {
   const s = document.querySelector('canvas.world').stage;
   window.lost = s;
@@ -36,7 +36,8 @@ const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand 
 
 {
   const page = await open(b, url, { prefs: { tempo: 1 } });
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
+  await start(page);
   await page.waitForFunction(() => [...document.querySelectorAll('.playing button')].some((x) => ['出牌', '要不起'].includes(x.textContent)), null, { timeout: 60000 });
   await page.evaluate(() => document.querySelector('.hand .card:not(.barred)').click());
   const was = await hand(page);
@@ -115,7 +116,8 @@ const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand 
   const page = await context.newPage();
   await page.goto(url);
   await back(page);
-  await press(page, '和机器人打');
+  await press(page, '人机对战');
+  await start(page);
   await page.waitForFunction(() => document.querySelector('canvas.world')?.stage?.hand.size === 27);
   const usable = await page.evaluate(() => {
     const map = document.querySelector('canvas.world').stage.deck.mesh.material.map;

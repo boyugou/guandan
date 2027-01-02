@@ -81,7 +81,7 @@ export async function sit(b, url, { game, me, size: [width, height], pace = 300,
   const table = { v: 1, settings: { rules: E.RULES, clock: 0 }, chairs: [4, 0, 5, 6].map((face, i) => ({ robot: 3, face, ...(i === me && { person: { key, name: 'Jun', face, host: true } }) })), game };
   // it is there before the page is: loading anew would break off what WebKit still fetches
   const page = await open(b, url, { pace, viewport: { width, height }, hasTouch: true, prefs: { sound: 0, air: false, ...prefs }, kept: { key, table } });
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('接着上回打')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('继续牌局')).click());
   await page.waitForSelector('.hand .card', { state: 'attached' });
   return page;
 }

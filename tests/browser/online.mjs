@@ -33,13 +33,13 @@ const b = await playwright[name].launch({
   proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
   ...(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}),
 });
-const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.unseen button, .home button')].find((x) => x.textContent.includes(text)).click(), text);
+const press = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.unseen button, .home button')].filter((x) => x.textContent.includes(text)).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), text);
 const round = (did) => (did.next ?? 0) >= 1;
 
 const begin = Date.now();
 const page = await open(b, new URL('play/', site).href);
 console.log(`table after ${((Date.now() - begin) / 1000).toFixed(1)} s`);
-await press(page, '挑对手');
+await press(page, '人机对战');
 await page.waitForSelector('.begin');
 await page.evaluate(() => document.querySelector('.begin').click());
 console.log('online ', JSON.stringify(await play(page, { until: round })));
@@ -67,7 +67,7 @@ errors.length = 0;
 await page.reload();
 await page.waitForSelector('.home, .front');
 await ready(page);
-await press(page, '接着');
+await press(page, '继续牌局');
 console.log('offline', JSON.stringify(await play(page, { until: round })), `${asked - until} connections`);
 done('the published website, with a network and without');
 await b.close();

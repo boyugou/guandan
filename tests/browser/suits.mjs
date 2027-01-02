@@ -2,7 +2,7 @@
 // card is chosen. On the real table this is worked out from where the cards are; on the plain one the page is asked what
 // lies on top. node tests/browser/suits.mjs [address]     TABLE=1 prints how large the suits are, ONLY=real or plain, ALL=1: more deals
 import { E, arranging, engine, save, sit } from './fingers.mjs';
-import { browser, done, errors, open } from './player.mjs';
+import { browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const SIZES = [[568, 320], [844, 390], [390, 844], [678, 466], [951, 669], [1440, 900], [820, 1180]];
@@ -29,7 +29,8 @@ const look = (where, r) => {
 
 // ---- the real table ----
 const page = await open(b, url, { pace: 50, prefs: { sound: 0, music: 0, voice: 0, flat: false } });
-await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
+await start(page);
 await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.hand.size === 27);
 await page.evaluate(() => {
   const s = document.querySelector('canvas.world').stage;

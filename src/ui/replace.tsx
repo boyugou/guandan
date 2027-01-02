@@ -31,17 +31,17 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
     setTimeout(() => (copied.value = false), 1500);
   }, () => {});
 
-  const send = (kind: 'main' | 'plain') => link ? <Button kind={kind} onClick={copy}>{copied.value ? t('复制好了') : t('复制链接')}</Button>
-    : <Button kind={kind} onClick={() => (sheet.value = 'invite')}>{t('请朋友进来')}</Button>;
+  const send = (kind: 'main' | 'plain') => link ? <Button kind={kind} onClick={copy}>{copied.value ? t('已复制') : t('复制链接')}</Button>
+    : <Button kind={kind} onClick={() => (sheet.value = 'invite')}>{t('邀请好友')}</Button>;
 
   if (gone.value) {
     const { seat, name } = gone.value;
     const now = scene.seats[seat];
     const came = now.kind === 'person';
     return (
-      <Sheet title={came ? t('{name}坐下了', { name: now.name }) : t('位子空出来了')} onClose={onClose} class="replace">
-        <p role="status">{came ? (name ? t('{name}接着{old}的牌打。', { name: now.name, old: name }) : t('{name}接着这手牌打。', { name: now.name }))
-          : <>{t('下一个点开链接的朋友坐这里，接着打这手牌。')}{now.kind === 'robot' ? t('这会儿先由机器人打。') : t('牌停着等他来。')}</>}</p>
+      <Sheet title={came ? t('{name}已入座', { name: now.name }) : t('座位已空出')} onClose={onClose} class="replace">
+        <p role="status">{came ? (name ? t('{name}接替{old}，继续打这手牌。', { name: now.name, old: name }) : t('{name}继续打这手牌。', { name: now.name }))
+          : <>{t('下一位打开链接的好友会坐在这里，继续打这手牌。')}{now.kind === 'robot' ? t('在此之前由机器人代打。') : t('在此之前牌局暂停。')}</>}</p>
         {!came && send('main')}
         <Button kind={came ? 'main' : 'plain'} onClick={onClose}>{t('回到牌桌')}</Button>
       </Sheet>
@@ -51,23 +51,23 @@ export function Replace({ scene, onClose }: { scene: Scene; onClose: () => void 
   if (asked.value && still?.kind === 'person' && still.id === asked.value.id) {
     const { seat } = asked.value;
     return (
-      <Sheet title={t('请{name}离座？', { name: still.name })} onClose={onClose} class="replace">
-        <p>{t('他的牌留给下一位。')}{first && t('{name}在等，马上坐下。', { name: first })}</p>
-        <Button kind="main" onClick={() => free(seat, still.name)}>{t('请他离座')}</Button>
-        <Button onClick={() => (asked.value = null)}>{t('先不换')}</Button>
+      <Sheet title={t('把{name}移出房间？', { name: still.name })} onClose={onClose} class="replace">
+        <p>{t('他的手牌由下一位好友接着打。')}{first && t('{name}正在排队，会立刻入座。', { name: first })}</p>
+        <Button kind="main" onClick={() => free(seat, still.name)}>{t('移出房间')}</Button>
+        <Button onClick={() => (asked.value = null)}>{t('取消')}</Button>
       </Sheet>
     );
   }
   return (
-    <Sheet title={t('换谁？')} onClose={onClose} class="replace">
+    <Sheet title={t('选择要换下的人')} onClose={onClose} class="replace">
       <Group>
         {scene.seats.map((s, i) => may(s) && (
           <button type="button" class="go whom" key={i} onClick={() => (play('tap'), s.kind === 'person' ? (asked.value = { seat: i as Seat, id: s.id, name: s.name }) : free(i as Seat, ''))}>
-            {s.kind === 'person' && <Avatar who={s} />}<span class="label">{s.kind === 'person' ? s.name : t('空位子')}</span><small>{s.kind === 'person' ? tagOf(s) ?? t('在') : t('等人来')}</small>
+            {s.kind === 'person' && <Avatar who={s} />}<span class="label">{s.kind === 'person' ? s.name : t('空座位')}</span><small>{s.kind === 'person' ? tagOf(s) ?? t('在线') : t('等待加入')}</small>
           </button>
         ))}
       </Group>
-      <p class="hint">{queue.value.length ? t('{names}在等位子', { names: queue.value.join(t('、')) }) : t('先把链接发给来顶的朋友，他到了会在这儿排队。')}</p>
+      <p class="hint">{queue.value.length ? t('{names}正在排队', { names: queue.value.join(t('、')) }) : t('先把链接发给要接替的好友。好友加入后会显示在这里。')}</p>
       {send('plain')}
     </Sheet>
   );
