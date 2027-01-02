@@ -36,6 +36,8 @@
 | 所有中转都不在 | `node tests/browser/web.mjs 构建的目录 second` | 8 秒后改走两个 Nostr 中转，进得来，能直接相连，打完一副；中转回来就不再用它们。2027 年 1 月 1 日用真的 nos.lol 和 nostr.mom 也进去过一次，10 秒 |
 | 同一个网络，打到一半没有互联网 | `node tests/browser/web.mjs 构建的目录 indoors`、`tests/route.test.ts` | 选中的是 host/host，不经过别的服务器；中转全断、网页离线以后，打完一副再打下一副，没有出现网络提示，语音也在；网回来后新的好友能进。直连不通时由中转传，菜单里写“经中转连接”。几个页面都在同一台 Mac 上，真的路由器断开外网没有试过 |
 | 移出房间、屏蔽和静音以后再回来 | `node tests/browser/web.mjs 构建的目录 removed replace`、`tests/replace.test.ts`、`tests/mutes.test.ts` | 四人和六人：被移出的人刷新、开新标签页、换名字、等房主刷新以后再来，都进不来；别的好友用同一个链接能进；房主允许后，用原来的链接回到原来的座位。被屏蔽和静音的人掉线重连、换座位，或自己重新打开页面，仍然看不到文字、听不到声音。对方换设备或清除浏览器数据后是新的玩家，挡不住，要重新开房间。手机应用里没有试过 |
+| 联网前的一次询问 | `node tests/browser/web.mjs 构建的目录 privacy relayChoice` | 没有回答以前不连接任何服务；回答记在本机，再开房间不再问；在个人设置里能改，也能改回先询问。有一方选只用中转，这两台设备就不尝试直连，也没有语音，重新打开页面也一样。Chromium 和 WebKit |
+| 去掉 HiveMQ 前后的版本在同一个房间 | `OLD=旧版目录/,旧版目录/ node tests/browser/web.mjs 构建的目录 shared versions` | 两个旧版分别做房主和客人，只剩一个两边都用的中转时照样进得来，打完一副；新版不连接 HiveMQ。Chromium，中转是模拟的 |
 | 举报玩家 | 用 `GUANDAN_SUPPORT=https://support.example.org/` 编一份，再 `node tests/browser/web.mjs 那个目录 report` | 568 × 320 和 390 × 844，中文和英文：房间设置和聊天记录里都能打开，网址看得到。没有给网址时，游戏和网站上都没有这一项。举报页面还没有上线，也没有在各个应用里试过 |
 | 有人走开 | `node tests/browser/web.mjs 构建的目录 away`、`tests/away.test.ts` | 三个人在 568 × 320，实景和简洁：标题、“走开了”、叫一声、第二次叫、没有第三次、回来看错过的牌。页面藏起来是脚本假装的，振动只数了调用；真手机在后台时会不会响、会不会振，没有试过；iPhone 停掉页面之前来不来得及把“走开了”发出去，也不知道，来不及的话，别人要等大约 15 秒断线才看得到 |
 | 只放行网页的网络 | `node tests/browser/web.mjs 构建的目录 barred` | 中转的端口连不上、网页连得上时，约 10 秒后告诉客人或房主换手机流量或热点；换好不用再点，1 到 5 秒自己进来。网是模拟的，真的公司网络没试过。三家中转都不在 443 端口上，见 [online.md](online.md) |

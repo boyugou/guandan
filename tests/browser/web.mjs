@@ -2491,7 +2491,7 @@ const T = {
       await until(async () => (await scene(late))?.look, 'the one at the door sits down');
       await sees(r.host, '新来的已入座', 4000);
       await shot(r.host, file('came'));
-      await sees(b, '请先联系房主');
+      await sees(b, '暂时不能再次加入');
       await shot(b, file('asked-to-leave'));
       const l = await scene(late);
       say(l.me === seat && same(l.look.hand, hand), `${n}: who waits at the door has the seat and the cards at once, in the middle of a turn`);
