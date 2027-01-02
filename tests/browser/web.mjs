@@ -1363,6 +1363,35 @@ const T = {
     say(was.includes('小丁丁') && now === was, `the result still names who has left: ${was} / ${now}`);
     await r.close();
   },
+  /** Between two rounds the host changes the teams, and the match goes on with them. */
+  async teams() {
+    for (const flat of [true, false]) {
+      const r = await room({ flat, rounds: 4, view: { width: 568, height: 320 } });
+      const b = await r.join('小丁丁');
+      await r.begin();
+      const was = (await scene(b)).me;
+      await play(r.people);
+      await pause(flat ? 600 : 4000);
+      await shot(r.host, `teams-result-${flat ? 'plain' : 'real'}`);
+      say(!(await b.page.evaluate(() => document.body.innerText.includes('换座位'))), 'only the host changes the teams');
+      await press(r.host, '换座位');
+      await sees(r.host, '依次点两个人');
+      await pause(SHOTS ? 800 : 0);
+      await shot(r.host, `teams-${flat ? 'plain' : 'real'}`);
+      const other = (await scene(b)).seats[was ^ 1].name;
+      await press(r.host, '小丁丁', '.teams-of button');
+      await press(r.host, other, '.teams-of button');
+      await until(async () => (await scene(b)).me === (was ^ 1), 'the guest sits on the other side');
+      await press(r.host, '完成');
+      await press(r.host, '下一副');
+      await press(b, '下一副');
+      await until(async () => (await scene(b)).look.round === 2 && !(await over(b)), 'the next round');
+      await agrees(r, b);
+      say((await scene(b)).me === (was ^ 1), `${flat ? 'plain' : 'real'}: the next round is played in the new teams`);
+      await play(r.people);
+      await r.close();
+    }
+  },
   /** On the first page of the game an invitation is pasted, also where the browser does not say what was copied. */
   async paste() {
     for (const flat of [true, false]) {

@@ -79,6 +79,7 @@ export const en: Words = {
   // ---- at home ----
   '{name}：{what}': '{name}: {what}',
   '随机分队': 'Random teams', '已随机分队': 'Teams drawn',
+  '依次点两个人，互换座位。': 'Tap two people to swap their seats.', '级数不变：换到哪一方，就接着打哪一方的级数。': 'Levels stay: whoever changes sides plays on at the level of the new side.',
   '上次：{match}': 'Last: {match}', '粘贴邀请链接': 'Paste invitation link', '邀请链接': 'Invitation link', '打开链接': 'Open link', '这不是有效的邀请链接。请复制好友发来的完整链接。': 'This is not a valid invitation link. Copy the whole link from your friend.', '请点右上角“…”，选择在浏览器中打开，再开房间。': 'Tap “…” at the top right, open this page in your browser, then open a room.',
   '这是你开的房间': 'This is your own room', '回到房间': 'Back to the room',
   '离开房间？': 'Leave the room?', '离开后，你的牌由机器人代打。': 'A robot plays your cards after you leave. ', '打开同一个链接可以重新加入。': 'You can join again by the same link.',
@@ -93,7 +94,7 @@ export const en: Words = {
 
   // ---- the room ----
   '等待开始': 'Waiting to start', '座位': 'Seats', '关闭房间': 'Close room',
-  '换座位': 'change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '换到这里': 'Move here', '移出房间': 'Remove',
+  '换座位': 'Change seats', '坐这里': 'Sit here', '选择要换到的座位': 'Choose a seat to move to', '换到这里': 'Move here', '移出房间': 'Remove',
   '{name}的水平': '{name}’s skill', '水平': 'Skill', '所有机器人都设为{level}': 'Set every robot to {level}', '{name}的水平：{level}，点击更改': '{name}’s skill: {level}. Tap to change',
   '好友用浏览器就能加入，不用安装应用。': 'Friends join in their browser. Nothing to install.',
   '点自己的头像可以更换形象，依次点两个座位可以互换。要邀请好友，请用网页版或 Mac、iPhone 应用开房间。': 'Tap your own egg to change its look, or two seats to swap them. To play with friends, open a room in the web version or in the app for Mac or iPhone.',

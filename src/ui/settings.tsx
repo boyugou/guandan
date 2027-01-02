@@ -10,6 +10,7 @@ import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
 import { Ending } from './ending';
 import { canReplace, Replace } from './replace';
+import { canMove, Seats } from './seats';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
@@ -142,6 +143,12 @@ export function Settings() {
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'seats') {
+    if (playing && canMove(scene!)) return <Seats scene={scene!} onClose={close} />;
+    // the next round has begun
+    queueMicrotask(close);
+    return null;
+  }
   if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
@@ -164,6 +171,7 @@ export function Settings() {
       {playing && !common && (
         <>
         <Group class="menu">
+          {canMove(scene!) && <Go onClick={() => (sheet.value = 'seats')}>{t('换座位')}</Go>}
           {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
           {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
           {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
