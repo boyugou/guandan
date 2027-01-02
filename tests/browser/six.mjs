@@ -50,6 +50,22 @@ must('the match begins', table.begin());
 await page.waitForSelector(flat ? '.player.six' : '.who.six', { state: 'attached', timeout: 60000 });
 must('six at the table', flat ? (await page.locator('.plain .player').count()) === 6 : !(await page.locator('.plain').count()) && (await page.locator('.who').count()) === 6);
 
+/** What of `names` lies under `over`, by more than a hair; `over` may be an element or what one has played oneself at the real table. */
+const under = (over, names) => page.evaluate(([over, names]) => {
+  const stage = document.querySelector('#stage').getBoundingClientRect();
+  const el = document.querySelector(over)?.getBoundingClientRect();
+  const mine = names === 'mine' ? JSON.parse(document.querySelector('canvas.world').stage.told).mine : null;
+  // on a phone held upright the table lies on its side
+  const own = mine && (document.querySelector('.turned') ? { left: stage.right - mine[3], top: stage.top + mine[0], right: stage.right - mine[1], bottom: stage.top + mine[2] } : { left: stage.left + mine[0], top: stage.top + mine[1], right: stage.left + mine[2], bottom: stage.top + mine[3] });
+  const all = names === 'mine' ? (own ? [['one’s own play', own]] : [['nothing of one’s own is there', el]])
+    : [...document.querySelectorAll(names)].map((e) => [e.textContent || e.className, e.getBoundingClientRect()]);
+  return el ? all.filter(([, r]) => Math.min(r.right, el.right) - Math.max(r.left, el.left) > 2 && Math.min(r.bottom, el.bottom) - Math.max(r.top, el.top) > 2).map(([what]) => what) : ['it is not there'];
+}, [over, names]);
+if (flat) {
+  const hidden = await under('.counter', '.player .about, .player.at1 .portrait');
+  must(`the counter lies over ${hidden}`, !hidden.length);
+}
+
 const seen = new Set();
 /** What is on the page now, for the first time. */
 const look = async () => {
@@ -94,12 +110,15 @@ await page.waitForTimeout(800);
 const turn = () => table.game.look(0).current;
 // until it is the turn of somebody else than the page and the host
 const host = others[0].scene.me, me = [0, 1, 2, 3, 4, 5].find((seat) => !others.some((g) => g.scene.me === seat));
-for (let i = 0; i < 6 && (turn() === host || turn() === me); i++) {
-  const move = { do: 'play', turn: others[0].scene.turn, move: table.game.legal()[0] };
-  if (turn() === host) others[0].say(move);
-  else line(move);
+const laid = () => table.game.look(0).log.some((x) => x.p === me && x.m.kind !== Kind.Pass);
+for (let i = 0; i < 40 && (turn() === host || turn() === me || !laid()); i++) {
+  const legal = table.game.legal(), at = turn();
+  const move = { do: 'play', turn: others[0].scene.turn, move: at === me ? legal.find((m) => m.kind !== Kind.Pass) ?? legal[0] : legal.find((m) => m.kind === Kind.Pass) ?? legal[0] };
+  if (at === me) line(move);
+  else others.find((g) => g.scene.me === at).say(move);
   await page.waitForTimeout(400);
 }
+must('the page has played something that lies there', laid());
 const before = turn();
 const gone = others.find((g) => g.scene.me === before);
 must('it is the turn of one of the others', gone && gone !== others[0]);
@@ -109,6 +128,10 @@ const text = await page.locator('.waits').textContent();
 must(`it is said who is waited for: ${text}`, text.includes(gone.name) && text.includes('等'));
 await page.waitForTimeout(600);
 if (shots) await page.screenshot({ path: `${shots}/six-gone.png` });
+if (!flat) {
+  const covered = await under('.waits', 'mine');
+  must(`the note lies over ${covered}`, !covered.length);
+}
 must('the match stands still', turn() === before);
 table.stand(before, true);
 await page.waitForFunction(() => !document.querySelector('.waits'), null, { timeout: 8000 });

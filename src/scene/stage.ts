@@ -1026,17 +1026,18 @@ export class Stage {
   }
   /** More cards than fit in a row that one can count lie in two, the further one seen above the nearer. */
   private stacked(at: number, n: number, i: number, seed: number, size: number): Pose {
-    const { spots, shown, broad } = this.sits;
+    const { shown, broad } = this.sits;
+    const [x, out, a] = this.spot(at);
     const far = Math.ceil(n / 2);
     const back = i < far;
     const [k, of] = back ? [i, far] : [i - far, n - far];
     size *= this.playedSize * (this.over_ ? 0.84 : 0.9);
     const step = Math.min(1.5, (this.over_ ? broad * 1.35 : broad) / Math.max(1, far - 1)) * size;
-    const q = turn(Y, spots[at][2] + noise(seed) * 0.04 + noise(seed + i) * 0.01);
+    const q = turn(Y, a + noise(seed) * 0.04 + noise(seed + i) * 0.01);
     const [by, away] = this.aside(at, ((far - 1) * step + W * size) / 2, size);
     const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (back ? -1.5 : 1.1) * size).applyQuaternion(q);
-    const z = (this.over_ ? shown[at][1] : at ? spots[at][1] : this.mine - 1) + away;
-    return pose(spots[at][0] - Math.sign(spots[at][0]) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    const z = (this.over_ ? shown[at][1] : at ? out : this.mine - 1) + away;
+    return pose(x - Math.sign(x) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1690,7 +1691,11 @@ export class Stage {
     // left of what the partner plays, and beyond what the one at the left plays
     const [mate, left] = [lie[n - 2], this.spot(n - 1)];
     const free = [see(new THREE.Vector3(mate[0] - 7.4, 0, mate[1]))[0], see(new THREE.Vector3(left[0], 0, left[1] - 5.6 - 1.6 * this.upright))[1]];
-    const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    // what lies there of one's own, from the upper left to the lower right: words keep clear of it
+    const own = (this.spots.get(0)?.cards ?? []).map((c) => c.goal);
+    const ends = own.length > 0 && !this.over_ ? own.flatMap(({ at: p, size }) => [-1, 1].map((k) => see(new THREE.Vector3(p.x + (k * W * size) / 2, 0, p.z + (k * H * size) / 2)))) : null;
+    const mine = ends && [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))];
+    const at = { eggs, spots, mine, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1715,6 +1720,8 @@ export interface Places {
   free: [number, number];
   eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
+  /** What one has played oneself, while it lies there: left, top, right and bottom. */
+  mine: [number, number, number, number] | null;
   /** The upper edge of the hand. */
   top: number;
   /** Where a selection can reach, so the sorting panel need not move during a tap. */
