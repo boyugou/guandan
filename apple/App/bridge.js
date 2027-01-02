@@ -38,6 +38,7 @@
   // Called by the app. A page that fails over one message still gets the next.
   Object.defineProperty(window, 'guandanApp', {
     value: {
+      erase: () => tell('erase'),
       guest: (guest, event, text) => lan.onguest(guest, event, event === 'text' ? text : undefined),
       links: (links) => lan.onlinks?.(links),
       /** Keeps the screen on, and the app at work, while a game runs. */

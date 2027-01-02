@@ -1,6 +1,7 @@
 // The policy is part of the game. Reading it does not fetch a page, even on a guest's device.
 import zh from '../../PRIVACY.md?raw';
 import en from '../../PRIVACY.en.md?raw';
+import { useSignal } from '@preact/signals';
 import { lang, t } from '../lang';
 import { Button, Sheet } from './kit';
 import './privacy.css';
@@ -12,14 +13,39 @@ const paragraph = (line: string) => line.replace(/^- /, '').split(/(\*\*.+?\*\*|
   return link ? <a href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a> : s;
 });
 
-export function Privacy() {
+export function Privacy({ controls = false }: { controls?: boolean }) {
+  const step = useSignal<'ready' | 'confirm' | 'busy' | 'failed'>('ready');
+  const reset = async () => {
+    if (!controls || step.peek() !== 'confirm') return;
+    step.value = 'busy';
+    try {
+      // GitHub Pages shares its origin with unrelated apps. Never call Storage.clear().
+      for (const storage of [localStorage, sessionStorage]) {
+        for (const key of Object.keys(storage)) if (key.startsWith('guandan.')) storage.removeItem(key);
+      }
+      // Wait for the Apple app's second copy before reloading the page that reads it back.
+      await window.guandanApp?.erase?.();
+      location.reload();
+    } catch { step.value = 'failed'; }
+  };
   const policy = lang.value === 'en' ? en : zh;
   return (
     <details class="privacy" onToggle={(e) => {
       const box = e.currentTarget;
       if (box.open) box.scrollIntoView({ block: 'start' });
+      else if (step.peek() === 'confirm') step.value = 'ready';
     }}>
       <summary>{t('隐私政策')}</summary>
+      {controls && <div class="erase-game">
+        {step.value === 'confirm' ? <>
+          <p role="alert">{t('请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
+          <Button kind="quiet" onClick={() => (step.value = 'ready')}>{t('算了')}</Button>
+          <Button kind="danger" onClick={reset}>{t('清除并重启')}</Button>
+        </> : <>
+          {step.value === 'failed' && <p role="alert">{t('清除未完成，请重试')}</p>}
+          <Button class="prepare" disabled={step.value === 'busy'} onClick={() => (step.value = 'confirm')}>{t('清除本机数据')}</Button>
+        </>}
+      </div>}
       {policy.trim().split('\n').slice(1).filter(Boolean).map((s) => s.startsWith('## ') ? <h3>{s.slice(3)}</h3> : <p>{paragraph(s)}</p>)}
     </details>
   );
