@@ -1,6 +1,7 @@
 // A seat's line to the table: in this page, or on another device.
 
 import { signal, type Signal } from '@preact/signals';
+import { isMark } from './seal';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import { parseAsk, parseTell, SEATS } from '../table/parse';
 import type { Table } from '../table/table';
@@ -19,6 +20,8 @@ export interface Link {
   onwrite: (seat: number, text: string) => void;
   onnudge: (seat: number) => void;
   onno: (why: 'turn' | 'move' | 'slow') => void;
+  /** The room has another link now, with this mark. */
+  onmoved?: (mark: string) => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
   /** What was said last has no answer yet. */
@@ -52,6 +55,7 @@ function hearer(link: Link) {
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
+    else if (t.why === 'closed' && t.by === 'link' && typeof t.to === 'string' && isMark(t.to) && link.onmoved) link.onmoved(t.to);
     else {
       link.state.value = (t.why === 'closed' && (t.by === 'elsewhere' || t.by === 'host' || t.by === 'later') && t.by) || t.why;
       link.close();
@@ -228,6 +232,23 @@ export class Door {
       const ask = parseAsk(text ?? '');
       if (ask) guests.get(id)?.say(ask);
     }
+  }
+  linkOf(lan: Lan) {
+    return this.lans.find((l) => l.lan === lan)?.links[0] ?? '';
+  }
+  /** This way in is over: whoever came by it is told where it goes on. */
+  leadTo(old: Lan, link: string) {
+    const i = this.lans.findIndex((l) => l.lan === old);
+    if (i < 0) return;
+    const [{ guests }] = this.lans.splice(i, 1);
+    for (const [id, g] of guests) {
+      old.send(id, JSON.stringify({ at: 'no', why: 'closed', by: 'link', to: link.split('#r=')[1] } satisfies Tell));
+      g.say(null);
+    }
+    guests.clear();
+    old.close();
+    this.links.value = this.lans.flatMap((l) => l.links);
+    this.onseats();
   }
   /** Who of the web guests sits where. */
   seats(): Map<number, number> {

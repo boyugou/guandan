@@ -17,7 +17,7 @@ const open = (more = {}) => {
   const now = () => at(all[0].scene.look!.current);
   return { all, at, now };
 };
-const plays = (g: Guest) => g.say({ do: 'play', turn: g.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass)! });
+const plays = (g: Guest) => g.say({ do: 'play', turn: g.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass) ?? table.game!.legal()[0] });
 
 test('all opponents agree: the cards are back in the hand, and it is the same turn again', () => {
   const { at, now, all } = open();

@@ -2080,6 +2080,76 @@ const T = {
     await r.close();
   },
   /** A match with friends and one alone are kept side by side, and friends find theirs by the link that they have. */
+  /** The room keeps its link when it is closed, and whoever was removed stays out; another link ends the old one. */
+  async lasting() {
+    const view = { width: 568, height: 320 }, flat = !process.env.REAL;
+    const r = await room({ view, flat });
+    const { host, brokers } = r;
+    const seats = async (p) => (await scene(p))?.seats.filter((s) => s.kind === 'person').map((s) => s.name).join();
+    const again = async (p, link, leaves) => { await press(p, leaves, '.line button'); await p.page.goto('about:blank'); await p.page.goto(link); await ready(p.page); await press(p, '进房间'); };
+    const copied = async () => {
+      await host.page.waitForSelector('.invitation .code:not(.off)');
+      await host.page.evaluate(() => { window.copied = ''; navigator.clipboard.writeText = async (t) => void (window.copied = t); });
+      await press(host, '复制', '.copy');
+      return until(() => host.page.evaluate(() => window.copied), 'the link');
+    };
+    try {
+      const a = await r.join('小丁'), b = await r.join('小满');
+      await sends(host, '小满');
+      await sees(b, '暂时不能再次加入', 15_000);
+      // closed: everybody is told, and nobody gets in
+      await press(host, '关闭房间', '.close-room, .room button');
+      await sees(a, '房间已关闭', 15_000);
+      await again(a, r.link, '知道了');
+      await sees(a, '房主暂时没有响应', 40_000);
+      say(!(await scene(a)), 'a closed room lets nobody in');
+      // the next time, in a page that knows nothing of before
+      await host.page.goto('about:blank');
+      await host.page.goto(AT);
+      await ready(host.page);
+      await press(host, '好友对战');
+      say((await copied()) === r.link, 'the room has the same link the next time');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'who waits behind the link is in');
+      say(true, 'who waited behind the link is in by themselves');
+      await again(b, r.link, '返回首页');
+      await sees(b, '暂时不能再次加入', 20_000);
+      say(true, 'who was removed stays out of the room opened anew');
+      await pause(500);
+      await shot(host, 'lasting');
+      // another link
+      await press(host, '换新链接', '.renew');
+      await pause(500);
+      await shot(host, 'lasting-asks');
+      await press(host, '换新链接', '.sheet button');
+      const old = new URL(r.link).hash;
+      await until(() => a.page.evaluate((old) => location.hash.length > 3 && location.hash !== old, old), 'the guest has the new link');
+      const link = await copied();
+      say(link !== r.link && new URL(link).hash === new URL(a.page.url()).hash, 'the guest who is there goes along to the new link');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'the guest sits there again');
+      // the steps of before in the history had the old link
+      await a.page.evaluate(() => history.back());
+      await pause(900);
+      await shot(a, 'lasting-back');
+      say(new URL(a.page.url()).hash === new URL(link).hash, `going back does not bring the old link: ${await a.page.evaluate(() => document.querySelector('.sheet h2')?.innerText ?? 'no question')}`);
+      if (await a.page.evaluate(() => !!document.querySelector('.sheet'))) await press(a, '不离开');
+      else await press(a, '进房间');
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'the guest is still there');
+      await a.page.reload();
+      await until(async () => (await seats(a)) === '阿庄,小丁', 'and after loading the page anew');
+      const c = await person('小周', r.link, brokers, { view, flat });
+      r.people.push(c);
+      await press(c, '进房间');
+      await sees(c, '请向房主要新链接', 40_000);
+      await shot(c, 'lasting-old');
+      say(!(await scene(c)), 'the old link leads nowhere');
+      await again(c, link, '离开');
+      await until(async () => (await seats(c)) === '阿庄,小丁,小周', 'by the new link one gets in');
+      say(!(await host.page.evaluate(() => document.body.innerText.includes('已移出'))), 'the list of removed people is empty');
+      await r.begin().catch(() => {});
+      await until(async () => (await scene(a)).look, 'the match begins');
+      say(true, 'they play behind the new link');
+    } finally { await r.close(); }
+  },
   async slots() {
     const r = await room();
     const b = await r.join('小丁丁');

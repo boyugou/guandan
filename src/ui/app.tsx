@@ -66,7 +66,7 @@ function Line() {
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
-  const text = away ? t('房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。') : why === 'net' ? t('网络未连接，正在重试。') : why === 'nobody' ? t('房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。') : plain;
+  const text = away ? t('房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。') : why === 'net' ? t('网络未连接，正在重试。') : why === 'nobody' ? t('房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。如果房主换了新链接，请向房主要新链接。') : plain;
   // at a full table the line stays, and the seat comes by itself
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
