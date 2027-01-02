@@ -1,4 +1,6 @@
 // The website in English. The Chinese of front.mjs and build.mjs is the key, as in src/lang/en.ts; {MB} is a size.
+import { reportTo } from '../scripts/report.mjs';
+
 export const en = {
   /** Stands for the first two paragraphs of docs/rules.en.md, which are for those who work on the engine. */
   rules: 'This is exactly how the game judges the cards. **[Option]** marks what differs from table to table: you can choose it before the match, and the star is the standard. **[Our choice]** marks what the sources leave open.',
@@ -7,6 +9,8 @@ export const en = {
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="../notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="../notices/">here</a>.',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="./notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="./notices/">here</a>.',
   '源代码': 'Source code', '问题反馈': 'Report a problem',
+  // only where the build was told where to
+  ...(reportTo() && { '举报玩家': 'Report a player' }),
   '规则 · 掼蛋': 'Rules · Guandan', '隐私 · 掼蛋': 'Privacy · Guandan', '第三方作品 · 掼蛋': 'Work of others · Guandan',
   '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。': 'How to play Guandan: combinations, ranking, wild cards, tribute, levels and getting past the ace.',
   '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。': 'How Guandan saves games and which services handle online invitations.', '掼蛋：第三方作品': 'Guandan: work of others',

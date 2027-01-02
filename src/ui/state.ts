@@ -189,7 +189,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'removed' | 'lines' | 'end' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'removed' | 'lines' | 'report' | 'end' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back

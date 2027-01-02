@@ -11,6 +11,7 @@ import { NameField } from './home';
 import { Ending } from './ending';
 import { connected, Lines } from './lines';
 import { Removed } from './removed';
+import { Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
@@ -144,6 +145,7 @@ export function Settings() {
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'report' && REPORT_TO) return <Report onClose={close} />;
   if (sheet.value === 'lines' && s) return <Lines onClose={close} />;
   if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;
   if (sheet.value === 'end' && s?.table && playing) return <Ending onEnd={() => (giveUp(s.table!), close())} onClose={close} />;
@@ -176,10 +178,10 @@ export function Settings() {
           {s!.table && <Go onClick={() => (playing.phase === Phase.MatchOver ? (giveUp(s!.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{playing.phase === Phase.MatchOver ? (s!.door ? t('返回好友对战') : t('返回人机对战')) : s!.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
         </Group>
-        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go>{connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>}<Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
+        <Group class="menu"><Go onClick={() => (sheet.value = 'rules')} note={[mayCount(wanted(settings).counter), mayRecall(wanted(settings).recall)].join(' · ')}>{t('房间设置')}</Go>{connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>}{connected() && REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}<Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
         </>
       )}
-      {!playing && !common && connected() && <Group class="menu"><Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go></Group>}
+      {!playing && !common && connected() && <Group class="menu"><Go onClick={() => (sheet.value = 'lines')}>{t('连接方式')}</Go>{REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}</Group>}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (
         <>

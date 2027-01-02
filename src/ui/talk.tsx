@@ -10,7 +10,8 @@ import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
 import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
-import { session } from './state';
+import { REPORT_TO } from './report';
+import { session, sheet } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
 import './talk.css';
@@ -81,6 +82,7 @@ function Lately({ scene }: { scene: Scene }) {
           const off = silenced.value.has(p.id);
           return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
         })}
+        {REPORT_TO && <button type="button" onClick={() => (play('tap'), (sheet.value = 'report'))}>{t('举报玩家')}</button>}
       </div>
       <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('暂无消息')}</li>}</ol>
     </div>

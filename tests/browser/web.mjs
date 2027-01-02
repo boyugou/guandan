@@ -2363,6 +2363,36 @@ const T = {
     }
     await loud.close();
   },
+  /** Needs a build with GUANDAN_REPORT_TO=report@example.org: where one reports a player, and that the game adds nothing. */
+  async report() {
+    for (const lang of ['zh', 'en']) for (const [width, height] of [[568, 320], [390, 844]]) {
+      const r = await room({ view: { width, height } });
+      const b = await r.join('小丁');
+      await b.page.evaluate((lang) => localStorage.setItem('guandan.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('guandan.prefs')), lang })), lang);
+      await b.page.reload();
+      await until(() => scene(b), 'back');
+      const name = lang === 'zh' ? '举报玩家' : 'Report a player';
+      const seen = async (what) => {
+        await until(() => b.page.evaluate((name) => document.querySelector('.sheet h2')?.textContent === name, name), what);
+        await pause(500);
+        await shot(b, `report-${what}-${lang}-${width}`);
+        const out = await b.page.evaluate(() => { const s = document.querySelector('.sheet').getBoundingClientRect(); return s.left < 0 || s.right > innerWidth || s.top < 0 || s.bottom > innerHeight; });
+        say(!out && (await b.page.evaluate(() => document.querySelector('.sheet').textContent.includes('report@example.org'))), `${lang} ${width}: from ${what}`);
+        await b.page.keyboard.press('Escape');
+      };
+      await b.page.evaluate(() => [...document.querySelectorAll('button')].find((x) => ['设置', 'Settings'].includes(x.ariaLabel)).click());
+      await press(b, name, '.go');
+      await seen('room');
+      await r.begin();
+      await b.page.evaluate(() => document.querySelector('.talk-button').click());
+      await press(b, lang === 'zh' ? '聊天记录' : 'Chat history', '.lately');
+      await pause(400);
+      await shot(b, `report-list-${lang}-${width}`);
+      await press(b, name, '.silence button');
+      await seen('messages');
+      await r.close();
+    }
+  },
   /** Six with microphones: everybody hears the five others, each on a line of their own. */
   async voices() {
     const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
@@ -2996,7 +3026,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole', 'report'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();
