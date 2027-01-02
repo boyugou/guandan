@@ -170,6 +170,18 @@ def area(loc, target, size, power, color=(1, 1, 1), size_y=None, spread=180):
     return link(ob)
 
 
+def no_blot(twins, table):
+    """Two lamps in the same place: one for everything but the table, and one for the table alone, in which it is not mirrored."""
+    for lamp, name, linked in zip(twins, ("but the table", "the table"), ("EXCLUDE", "INCLUDE")):
+        only = bpy.data.collections.new(name)
+        for o in table:
+            only.objects.link(o)
+        lamp.light_linking.receiver_collection = only
+        for item in only.collection_objects:
+            item.light_linking.link_state = linked
+    twins[1].visible_glossy = False
+
+
 def world_color(color, strength=1.0):
     w = bpy.context.scene.world
     w.use_nodes = True

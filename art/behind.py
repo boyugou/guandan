@@ -1105,13 +1105,13 @@ def town():
         return dict(color=(.006, .010, .016), rough=.05, spec=.7, normal=n.bump(h, .016, .55))
     sheet("Water", material("Water", water), 1, 1, lambda u, v: ((u - .5) * 300, 1.5 + 75 * v, 0))
 
-    Y = 19.0
-    box(-60, 60, Y - 1.5, Y + 40, -.5, .75, stone)
-    for x in (-15.5, -2.2, 9.5, 20.5):          # steps down to the water
+    Y = 26.0
+    box(-80, 80, Y - 1.5, Y + 40, -.5, .75, stone)
+    for x in (-15.5, -4.2, 7.5, 20.5):          # steps down to the water
         for k in range(5):
             box(x - .9, x + .9, Y - 1.5 - .28 * (k + 1), Y - 1.5 - .28 * k, -.5, .62 - .14 * k, stone)
-    x = -38.0
-    while x < 36:
+    x = -50.0
+    while x < 48:
         w, two = rng.uniform(4.2, 6.6), rng.random() < .62
         h = rng.uniform(5.0, 5.7) if two else rng.uniform(3.0, 3.4)
         y = Y + rng.uniform(0, .7)
@@ -1143,27 +1143,25 @@ def town():
             sheet("Tiles", tiles, 24, 4, lambda u, v: (x + w * u, y - .95 + .95 * v, 3.02 + .42 * v), thickness=.08)
         if lit:
             for q in ((x + .55, x + w - .55) if w > 5 else (mid,)):
-                red_lantern(q, y - 1.05, 2.45, .24, 4.2)
+                red_lantern(q, y - 1.05, 2.45, .24, 2.1)
                 kit.area((q, y - 1.35, 2.3), (q, y - 3, .2), .3, 9, (1.0, .20, .06))
         x += w + (rng.uniform(.0, .25) if rng.random() < .8 else 1.5)
-    for x in np.linspace(-40, 40, 24):           # roofs behind, and a few lights far up
+    for x in np.linspace(-54, 54, 30):           # roofs behind, and a few lights far up
         h = rng.uniform(6, 9)
         sheet("Tiles", tiles, 10, 4, lambda u, v: (x + 4 * (u - .5) * 1.1, Y + 12 + 4 * v, h + 1.8 * v), thickness=.12)
         box(x - 2, x + 2, Y + 13, Y + 16, 0, h + .4, lime)
         if rng.random() < .5:
             box(x - .4, x + .4, Y + 12.9, Y + 13, h - 1.6, h - .5, rng.choice(awake))
     # a bridge at the left, another boatman's light under it, trees between the houses
-    bridge(-13.5, 13.0, 11.5, 2.5, stone, dark)
-    kit.area((-13.5, 11.2, 3.2), (-13.5, 13, .8), 1.6, 75, (1.0, .62, .32))
-    for a in (-17.6, -9.4):
-        red_lantern(a, 12.7, 2.35, .20, 4.2)
-        tube("Post", [(a, 12.85, .6), (a, 12.85, 2.75), (a, 12.6, 2.72)], .035, wood, 2, 6)
+    bridge(-15.5, 18.0, 13.5, 2.9, stone, dark)
+    kit.area((-15.5, 15.4, 3.4), (-15.5, 18, .8), 2.0, 150, (1.0, .62, .32))
+    for a in (-20.4, -10.6):
+        red_lantern(a, 17.7, 2.45, .24, 2.1)
+        tube("Post", [(a, 17.85, .6), (a, 17.85, 2.90), (a, 17.6, 2.87)], .035, wood, 2, 6)
     leaf = leaves_of("Night", (.050, .085, .030))
-    willow(rng, 5.8, 17.0, 6.0, leaf, dark, .85, 1.2)
-    willow(rng, 17.5, 17.1, 6.4, leaf, dark, .9, 1.2)
-    willow(rng, -22.5, 17.2, 6.6, leaf, dark, .9, 1.2)
-    kit.area((5.0, 15.0, .9), (5.8, 17, 4), .8, 42, (1.0, .60, .28))
-    kit.area((16.5, 15.0, .9), (17.5, 17, 4), .8, 42, (1.0, .60, .28))
+    for x in (2.6, 18.5, 31, -28):
+        willow(rng, x, 25.0, 6.4, leaf, dark, .8, 1.5)
+        kit.area((x - .9, 22.8, .9), (x, 25, 4), .8, 60, (1.0, .60, .28))
 
 
 def lamp(samples):
@@ -1173,9 +1171,9 @@ def lamp(samples):
     for o in bpy.data.objects:          # the water is to show windows, not our lamps
         if o.type == "LIGHT":
             o.visible_glossy = False
-    kit.world_color((.10, .16, .34), .42)
+    kit.world_color((.10, .16, .34), .62)
     kit.sun(azimuth=-20, elevation=35, strength=.16, color=(.55, .70, 1.0), angle=3)
-    eye = 2.4
+    eye = 2.2
     full = shot(samples, 0, eye)
     full = bake.lens_blur(full, 5)
     kit.world_color((0, 0, 0), 0)
@@ -1186,7 +1184,7 @@ def lamp(samples):
     grey = lambda a: np.clip(a[..., :1], 0, 1).repeat(3, -1)
     mask = np.concatenate([bake.lens_blur(grey(moves), 8)[..., :1], bake.lens_blur(grey(wet), 4)[..., :1]], -1)
     np.save(os.path.join(OUT, "lamp-mask.npy"), mask[::4, ::4].astype(np.float16))
-    return full + .16 * soften(np.minimum(full, 4), 40)       # a little mist over the water
+    return 1.25 * full + .20 * soften(np.minimum(full, 4), 40)       # a little mist over the water
 
 
 
@@ -1213,7 +1211,7 @@ def child(x, y, h, coat, arm):
 def eve():
     from outside import crown
     rng = random.Random(23)
-    sky = lambda n: n.ramp(n.smooth(n.split(n.coord())[2], 0, 110), [(0, (.120, .070, .120)), (.25, (.050, .045, .115)), (1, (.008, .012, .045))])
+    sky = lambda n: n.ramp(n.smooth(n.split(n.coord())[2], 0, 110), [(0, (.088, .062, .100)), (.25, (.040, .045, .105)), (1, (.008, .012, .045))])
     mesh("Sky", [(-400, 130, -5), (400, 130, -5), (400, 130, 160), (-400, 130, 160)], [(0, 1, 2, 3)], glow("Sky", sky, 1.0), smooth=False)
     red = material("Lacquer", lambda n: dict(color=n.mix(n.noise(n.coord(), 1.5, 4), (.24, .020, .012), (.36, .040, .020)), rough=.32, spec=.5))
     wood = material("Beam", lambda n: dict(color=n.mix(n.noise(n.vmath("MULTIPLY", n.coord(), (8, 1, 1)), 2, 4), (.085, .026, .013), (.15, .052, .026)), rough=.45))
@@ -1228,11 +1226,11 @@ def eve():
     Y = 9.0
     for s in (-1, 1):
         a, b = sorted((s * 6.1, s * 24))
-        box(a, b, Y, Y + .3, 0, 5.2, warm)
+        box(a, b, Y, Y + .3, 0, 5.6, warm)
         box(a, b, Y - .06, Y, 0, 1.0, wood)
         box(a, b, Y - .10, Y, .98, 1.08, wood)
         for x in (6.1, 11.4, 16.7):
-            lathe("Column", [(0, 0), (.24, 0), (.20, .1), (.20, 5.2), (0, 5.2)], red, sharp=True, turns=24).location = (s * x, Y - .12, 0)
+            lathe("Column", [(0, 0), (.24, 0), (.20, .1), (.20, 5.6), (0, 5.6)], red, sharp=True, turns=24).location = (s * x, Y - .12, 0)
         x = s * 6.1
         box(x - .17, x + .17, Y - .40, Y - .35, 1.05, 3.45, paper)
         written("一夜连双岁" if s < 0 else "五更分二年", .40, (x, Y - .42, 2.25), gold, True)
@@ -1255,10 +1253,11 @@ def eve():
             tube("Twig", [q, q.lerp(e, .5) + Vector((rng.gauss(0, .05), 0, 0)), e], .012, wood, 3, 5)
             crown("Bud", rng, material("Plum", color=(.85, .06, .10), rough=.7), [(tuple(q.lerp(e, t)), (.05, .05, .05)) for t in (.5, .7, .85, 1)], 9, .030)
         kit.area((x, Y - 1.6, 4.6), (x, Y, 1.9), 1.0, 78, (1.0, .66, .34))
-    box(-24, 24, Y - .1, Y + .3, 4.15, 4.55, red)
-    box(-24, 24, Y - .05, Y + .25, 4.55, 9, warm)
-    box(-1.65, 1.65, Y - .16, Y - .11, 4.18, 4.52, paper)
-    written("阖家团圆", .36, (0, Y - .18, 4.35), gold)
+    box(-24, 24, Y - .1, Y + .3, 5.50, 5.95, red)
+    box(-24, 24, Y - .05, Y + .25, 5.95, 10, warm)
+    box(-1.65, 1.65, Y - .16, Y - .11, 5.53, 5.92, paper)
+    written("阖家团圆", .38, (0, Y - .18, 5.72), gold)
+    kit.area((0, Y - 2.5, 4.2), (0, Y, 6.2), 5, 130, (1.0, .66, .34), 1.0)
     for s in (-1, 1):                 # the leaves of the door, folded back
         for k in range(3):
             g = kit.empty((s * (5.75 - k * .10), Y + .25 + k * .05, 0), (0, 0, s * math.radians(-58 + k * 7)))
@@ -1271,8 +1270,8 @@ def eve():
                     o.scale.x = -1
     # the veranda with its lanterns, and the yard with its people
     for x in (-5.0, -3.0, -1.0, 1.0, 3.0, 5.0):
-        red_lantern(x, Y + 1.5, 3.42, .36, 3.6)
-        tube("Cord", [(x, Y + 1.5, 3.7), (x, Y + 1.5, 4.6)], .02, gold, 1, 5)
+        red_lantern(x, Y + 1.5, 4.10 + .12 * abs(x), .36, 2.0)
+        tube("Cord", [(x, Y + 1.5, 4.4 + .12 * abs(x)), (x, Y + 1.5, 6.4)], .018, wood, 1, 5)
         kit.area((x, Y + 1.4, 3.0), (x, Y + 2.4, 0), .5, 20, (1.0, .24, .07))
     kit.area((0, Y + 1.2, 4.0), (0, Y + 7, 0), 7, 330, (1.0, .60, .28), 1.0)
     child(-3.55, 14.2, 1.16, (.62, .035, .030), 1)
@@ -1303,14 +1302,14 @@ def eve():
         crown("Crown", rng, flower, [(tuple(p), (.10, .10, .09)) for p in tips], 6, .050)
         kit.area((x - .5, y - 2.0, .4), (x, y, h * .7), .8, 95, (1.0, .66, .38))
     lit = glow("Awake", lambda n: n.mix(n.smooth(n.noise(n.coord(), .7, 2), .3, .7), (1.0, .50, .16), (1.0, .66, .30)), 1.7)
-    for c, y, w in ((-15, 23, 15), (0, 26, 17), (16, 23, 15)):
+    for c, y, w in ((-17, 27, 15), (0, 38, 24), (18, 27, 15)):
         box(c - w * .45, c + w * .45, y, y + 6, 0, 3.3, material("Brick", color=(.11, .10, .10), rough=.9))
         roof(c, y + 2.5, w, 8, 3.1, 2.3, tiles, None)
         for k in range(4):
             a = c - w * .40 + k * w * .205
             lattice(a, a + w * .17, 1.0, 2.6, y - .05, wood, lit, 3)
         for k in (-1, 0, 1):
-            red_lantern(c + k * w * .30, y - 1.3, 2.75, .28, 3.6)
+            red_lantern(c + k * w * .30, y - 1.3, 2.75, .28, 2.0)
 
 
 def feast(samples):

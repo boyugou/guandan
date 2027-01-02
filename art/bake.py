@@ -447,62 +447,10 @@ def environment(path, center=(0, 0, 0.06)):
     scene.camera = keep
 
 
-def backdrop(name, view, distance, span, blur, gain=0.8, lift=0.0, bright=1.0, tint=(1, 1, 1), saturation=1.0, top=None, floor=1.0, haze=(0, 0, 0), scenery=None):
-    """The garden beyond the table as a picture on a big plane, out of focus."""
-    from mathutils import Matrix
-    scene = bpy.context.scene
-    hidden = [o for o in bpy.data.objects if o.type == "MESH" and not o.hide_render]
-    for o in hidden:
-        o.hide_render = True
-    painted = scenery() if scenery else []
-    x0, x1, y0, y1 = span          # game coordinates on the plane z = -distance
-    px, py, pz = view["position"]
-    data = bpy.data.cameras.new("Back")
-    cam = link(bpy.data.objects.new("Back", data))
-    cam.location = (px / 100, -pz / 100, py / 100)
-    cam.rotation_euler = (math.radians(90), 0, 0)
-    depth = distance + pz
-    w, h = x1 - x0, y1 - y0
-    data.sensor_width = 36
-    data.sensor_fit = "HORIZONTAL"
-    data.lens = 36 * depth / w
-    data.shift_x = ((x0 + x1) / 2 - px) / w
-    data.shift_y = ((y0 + y1) / 2 - py + lift) / w    # lift: the horizon is pulled down by so many cm
-    data.clip_end = 1000
-    keep = scene.camera
-    scene.camera = cam
-    r = scene.render
-    r.resolution_x, r.resolution_y, r.resolution_percentage = 2048, int(round(2048 * h / w)), 100
-    scene.cycles.samples = 64
-    path = os.path.join(OUT, name + "-sky.exr")
-    f = r.image_settings
-    f.file_format = "OPEN_EXR"
-    f.color_mode = "RGB"
-    r.filepath = path
-    bpy.ops.render.render(write_still=True)
-    f.file_format = "PNG"
-    scene.camera = keep
-    for o in hidden:
-        o.hide_render = False
-    for o in painted:
-        bpy.data.objects.remove(o)
-    image = bpy.data.images.load(path)
-    a = pixels(image)[..., :3].copy()
-    # lights count for more than they do in an 8-bit memory of a garden: that makes the discs
-    lum = a.mean(-1, keepdims=True)
-    a = a * np.float32(tint) * bright
-    a = a + np.float32(haze)
-    grey = a.mean(-1, keepdims=True)
-    a = np.maximum(grey + (a - grey) * saturation, 0)
-    if top:      # white walls in the sun stay below the brightest discs
-        a *= (top / np.maximum(a.max(-1, keepdims=True), top)) ** 0.8
-    return lens_blur(a * (1 + gain * np.clip(lum / 0.6, 0, 3) ** 2), blur)
-
-
 def behind(name, view, sky):
     """`picture` in `sky` makes it in a way of its own, `layers` go into the file as well."""
     sky = {k: v for k, v in sky.items() if k != "layers"}
-    return sky["picture"](sky) if "picture" in sky else backdrop(name, view, **sky)
+    return sky["picture"](sky)
 
 
 def lens_blur(a, radius):
@@ -526,7 +474,7 @@ def lens_blur(a, radius):
 QUALITY = {"feast": 72, "yard": 75}
 # lossy colours fall into blocks where a background is nearly black
 DARK = {"lamp", "feast"}
-SKY = dict(distance=150, span=(-300, 300, -190, 150), blur=16)
+SKY = dict(distance=150, span=(-300, 300, -190, 150))
 
 
 def sky_plane(sky):

@@ -13,7 +13,7 @@ and baked light made with it.
 | Lantern 01 | storm lantern under the lamp | https://polyhaven.com/a/Lantern_01 |
 | Chinese Garden | sky light of the yard and the lake | https://polyhaven.com/a/chinese_garden |
 | Shady Patch | sky light of the yard from above (2D) | https://polyhaven.com/a/shady_patch |
-| Hansaplatz | lights behind the lamp, and a little light in the market | https://polyhaven.com/a/hansaplatz |
+| Hansaplatz | a little light of the night under the lamp and in the market | https://polyhaven.com/a/hansaplatz |
 | Lythwood Room | room light of the feast and of the train | https://polyhaven.com/a/lythwood_room |
 | Natural Walnut Veneer | table on the train | https://polyhaven.com/a/natural_walnut_veneer |
 | Weathered Brown Planks | table by the stove | https://polyhaven.com/a/weathered_brown_planks |
@@ -31,7 +31,7 @@ python3 art/fetch.py
 blender -b -P art/world.py -- yard bake --samples 128     # also lamp, feast, lake, and those below
 art/pack.sh src/assets/world yard                       # packs the shapes, once after each bake
 blender -b -P art/outside.py                            # the land behind the train, before its bake
-blender -b -P art/behind.py -- stove                     # also market, yard and flock, lake and fleet: what is seen behind the table, before the place is baked
+blender -b -P art/behind.py -- stove                     # also market, yard and flock, lake and fleet, lamp, feast: what is seen behind the table, before the place is baked
 blender -b -P art/shadows.py -- leaves --samples 1024
 blender -b -P art/places.py -- yard wide                  # also full
 art/export.sh                                             # pictures to WebP

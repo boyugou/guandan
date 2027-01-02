@@ -292,14 +292,7 @@ def place():
     groups["spare"] = spare(ball("seed", material("Bean", color=(.18, .34, .05), rough=.35), lambda v: Vector((v.x * .0062, v.y * .0048, v.z * .0044)), 20, 12), T.nut_half(P(0, 0), 0))
     groups["spare"][1].name = "leaf"
     # Glass and shells sparkle in the bulb. In the steel it would be a white blot where one's own cards lie.
-    for bulb, name, linked in zip(bulbs, ("but the table", "the table"), ("EXCLUDE", "INCLUDE")):
-        only = bpy.data.collections.new(name)
-        for o in groups["table"]:
-            only.objects.link(o)
-        bulb.light_linking.receiver_collection = only
-        for item in only.collection_objects:
-            item.light_linking.link_state = linked
-    bulbs[1].visible_glossy = False
+    kit.no_blot(bulbs, groups["table"])
     d = Vector(at).normalized()
     dist = Vector(at).length / 100
     light = dict(azimuth=math.degrees(math.atan2(-d.x, -d.z)), elevation=math.degrees(math.asin(d.y)), strength=power / math.pi / dist ** 2, color=color, angle=5.0, leaves=0,

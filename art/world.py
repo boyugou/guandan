@@ -171,6 +171,12 @@ def spare(seed, leaf):
     return [seed, leaf]
 
 
+def seen_behind(place, *more):
+    """What behind.py has left: the picture, its mask with two channels, and what moves before it."""
+    back, mask, *more = (np.load(os.path.join(kit.OUT, "%s-%s.npy" % (place, k))).astype(np.float32) for k in ("back", "mask", *more))
+    return back, np.concatenate([mask, np.zeros_like(mask[..., :1]), np.ones_like(mask[..., :1])], -1), *more
+
+
 def free(x, z):
     """True where the game needs no room."""
     if math.hypot(x, z + 2) < 20 or z > 8 and abs(x) < 27:
@@ -181,8 +187,7 @@ def free(x, z):
 def yard():
     """A farmhouse in autumn, late in the day. What lies behind the table is made by behind.py: `yard` and `flock`."""
     import behind
-    back, mask, flock = (np.load(os.path.join(kit.OUT, "yard-%s.npy" % k)).astype(np.float32) for k in ("back", "mask", "flock"))
-    mask = np.concatenate([mask, np.zeros_like(mask[..., :1]), np.ones_like(mask[..., :1])], -1)
+    back, mask, flock = seen_behind("yard", "flock")
     light = dict(azimuth=84, elevation=37, strength=9.0, color=(1.0, 0.80, 0.55), angle=0.6,
                  sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask, "flock": flock}))
     world_hdri("chinese_garden", "4k", 1.05, turn=62, clamp=6.0, saturation=0.55, tint=(0.96, 1.0, 1.10))
@@ -236,13 +241,16 @@ def dark_wood():
 
 
 def lamp():
-    """Night outside. A lamp hangs on the left, out of the picture; a storm lantern stands behind."""
+    """Night in a town on a canal. A lamp hangs on the left, out of the picture; a storm lantern stands behind."""
+    import behind
+    back, mask = seen_behind("lamp")
     world_hdri("hansaplatz", "4k", 0.10, turn=90, clamp=12.0, saturation=0.5, tint=(0.55, 0.80, 1.35))
     at = (-32, 60, -4)
     power = 6.6
     color = (1.0, 0.70, 0.43)
-    area(P(at[0], at[2], at[1]), P(2, -6), 0.075, power, color, spread=150)
+    bulbs = [area(P(at[0], at[2], at[1]), P(2, -6), 0.075, power, color, spread=150) for _ in range(2)]
     groups = {"table": table(dark_wood())}
+    kit.no_blot(bulbs, groups["table"])
 
     def group(name, make):
         before = set(bpy.data.objects)
@@ -279,8 +287,8 @@ def lamp():
     dist = Vector(at).length / 100
     light = dict(azimuth=math.degrees(math.atan2(-d.x, -d.z)), elevation=math.degrees(math.asin(d.y)),
                  strength=power / math.pi / dist ** 2, color=color, angle=8.5, leaves=0,
-                 lamp=dict(position=at, candela=power / math.pi * 1e4), sky=dict(lift=70, blur=17, gain=1.2, bright=5.0, tint=(2.0, 0.96, 0.36), saturation=1.35, top=1.7,
-                          haze=(0.005, 0.010, 0.019)))
+                 lamp=dict(position=at, candela=power / math.pi * 1e4),
+                 sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask}))
     return groups, light
 
 
@@ -310,84 +318,13 @@ def red_cloth():
     return places.photo("rough_linen", "4k", 0.155, (0, 0), 0, tone, bump=0.0012, rough=(0.55, 1.0), normal=1.5, extra=extra)
 
 
-def lattice_and_lanterns():
-    """What one guesses at behind the New Year's table: a window at the blue hour, red lanterns, small lights.
-    Painted with lamps on the plane of the sky; x and y are the game's."""
-    def glow(name, color, strength):
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        t = m.node_tree
-        t.nodes.clear()
-        n = kit.Nodes(t)
-        e, out = n.add("ShaderNodeEmission"), n.add("ShaderNodeOutputMaterial")
-        n.put(e.inputs[0], color(n) if callable(color) else color)
-        e.inputs[1].default_value = strength
-        t.links.new(e.outputs[0], out.inputs[0])
-        return m
-    out = []
-
-    def rect(x0, y0, x1, y1, z, m):
-        o = kit.mesh("Scenery", [(x / 100, 1.5 - z / 100, y / 100) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
-                     [(0, 1, 2, 3)], m, smooth=False)
-        out.append(o)
-        return o
-
-    def wall(n):
-        p = n.coord()
-        x, y, z = n.split(p)
-        c = n.mix(n.smooth(z, -1.2, 0.9), (0.024, 0.008, 0.007), (0.110, 0.030, 0.019))
-        return n.mix(n.smooth(n.noise(p, 2.2, 3), 0.35, 0.7, 0, 0.5), c, (0.15, 0.042, 0.022))
-    rect(-400, -260, 400, 260, -6, glow("Wall", wall, 1.0))
-    bar = glow("Bars", (0.085, 0.020, 0.012), 1.0)
-
-    def pane(n):
-        x, y, z = n.split(n.coord())
-        return n.mix(n.smooth(z, -0.3, 0.9), (0.74, 0.60, 0.46), (0.22, 0.40, 0.74))
-    sky = glow("Pane", pane, 0.9)
-    for left in (18, 232, -300):
-        w, low, high = 112, -24, 130
-        rect(left, low, left + w, high, -4, sky)
-        rect(left - 5, low - 6, left + w + 5, low, -2, bar)
-        step = 14
-        for i in range(0, w + 1, step):
-            rect(left + i - (2.6 if i in (0, w) or i == w // 2 else 1.1), low, left + i + (2.6 if i in (0, w) or i == w // 2 else 1.1), high, -2, bar)
-        for j in range(0, high - low, step * 2):
-            rect(left, low + j - 1.1, left + w, low + j + 1.1, -2, bar)
-
-    def paper(n):
-        p = n.coord()
-        x, y, z = n.split(p)
-        edge = n.add("ShaderNodeLayerWeight")
-        edge.inputs[0].default_value = 0.55
-        ribs = n.wave(n.join(n.math("ARCTAN2", x, y), 0, 0), 1.3, direction="X")
-        c = n.mix(edge.outputs["Facing"], (1.0, 0.115, 0.022), (0.36, 0.010, 0.006))
-        return n.mix(n.math("MULTIPLY", ribs, 0.25), c, (0.55, 0.03, 0.012))
-    red, gold = glow("Lantern", paper, 1.5), glow("Gold", (0.85, 0.42, 0.10), 0.9)
-    for x, y, r in ((-76, 44, 15), (57, 27, 12), (98, 35, 14), (-165, 24, 15), (190, 22, 15)):
-        o = kit.ball("Lantern", red, lambda v, r=r: Vector((v.x * r, v.y * r, v.z * r * 0.80)) / 100, 40, 24)
-        o.location = (x / 100, 1.35, y / 100)
-        out.append(o)
-        for dy, hw in ((0.80, 0.42), (-0.80, 0.42)):
-            rect(x - r * hw, y + r * dy - 1.2, x + r * hw, y + r * dy + 1.2, 30, gold)
-        rect(x - 0.7, y - r * 2.2, x + 0.7, y - r * 0.85, 30, glow("Tassel", (0.42, 0.022, 0.012), 1.0))
-        rect(x - 0.4, y + r * 0.8, x + 0.4, 200, 1, bar)
-    rng = random.Random(12)
-    bulbs = [glow("Bulb", c, 1.0) for c in ((60, 27, 7), (48, 15, 3), (62, 34, 12), (40, 6, 2))]
-    for sweep in range(7):
-        x0, y0 = -300 + sweep * 88, -33 + rng.uniform(-3, 4)
-        for i in range(8):
-            t = i / 8
-            o = kit.ball("Bulb", rng.choice(bulbs), lambda v: v * 0.0062, 10, 8)
-            o.location = ((x0 + 88 * t + rng.uniform(-3, 3)) / 100, 1.3, (y0 - 13 * 4 * t * (1 - t) + rng.uniform(-2.5, 2.5)) / 100)
-            out.append(o)
-    return out
-
-
 def feast():
-    """New Year: red linen, window light from the left, lanterns far behind."""
+    """New Year's Eve: red linen, a lamp on the left, the doors open to the yard."""
+    import behind
+    back, mask = seen_behind("feast")
     world_hdri("lythwood_room", "2k", 0.55, turn=100, clamp=4.0, saturation=0.7)
     light = dict(azimuth=80, elevation=43, strength=5.0, color=(1.0, 0.84, 0.66), angle=6.0, leaves=0,
-                 sky=dict(blur=15, gain=0.0, scenery=lattice_and_lanterns))
+                 sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask}))
     sun(**{k: light[k] for k in ("azimuth", "elevation", "strength", "color", "angle")})
     groups = {"table": table(red_cloth(), cloth=True)}
 
@@ -458,8 +395,7 @@ def slab():
 def lake():
     """Early on a summer morning. The water is made by behind.py: `lake` and `fleet`."""
     import behind
-    back, mask, fleet = (np.load(os.path.join(kit.OUT, "lake-%s.npy" % k)).astype(np.float32) for k in ("back", "mask", "fleet"))
-    mask = np.concatenate([mask, np.zeros_like(mask[..., :1]), np.ones_like(mask[..., :1])], -1)
+    back, mask, fleet = seen_behind("lake", "fleet")
     light = dict(azimuth=82, elevation=40, strength=8.8, color=(1.0, 0.87, 0.73), angle=0.7, leaves=0.45,
                  sky=dict(distance=150, span=behind.placed(), picture=lambda sky: back, keep=True, layers={"mask": mask, "fleet": fleet}))
     world_hdri("chinese_garden", "4k", 1.45, turn=325, clamp=6.0, saturation=0.32, tint=(1.05, 1.0, 1.10))
