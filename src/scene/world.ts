@@ -27,8 +27,9 @@ interface Notes {
 }
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
-/** By how many cm, for each of the things that an egg would touch there. */
-const BEHIND: Record<string, number> = { basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
+/** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
+const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
+const BEHIND: Record<string, number> = { mug: 1.5, basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -324,32 +325,70 @@ export class World {
     this.group.add(all);
     for (let i = 0; i < 16; i++) {
       const now = new THREE.Object3D();
-      const a = Math.random() * 7;
-      const r = 20.5 + Math.random() * 5;
-      const at = new THREE.Vector3(Math.cos(a) * r, 0.15, -4 + Math.sin(a) * r * 0.62);
-      if (at.z > 8) at.z = -14 - Math.random() * 6;
       now.scale.copy(seed.scale);
-      now.position.copy(at);
       now.rotation.y = Math.random() * 7;
-      this.seeds.push({ now, at, speed: new THREE.Vector3(), spin: 0 });
-      now.updateMatrix();
-      all.setMatrixAt(i, now.matrix);
+      this.seeds.push({ now, at: new THREE.Vector3(0, -9, 0), speed: new THREE.Vector3(), spin: 0 });
     }
+    this.keep(this.taken);
   }
-  /** With six at the table three sit along the far side: what stands there goes back a little. */
-  clear(on: boolean) {
-    this.cleared = on;
-    for (const [name, by] of Object.entries(BEHIND)) {
+  /** Where nothing may lie loose: round each of these places, [x, z, how far]. Seeds that lie there go elsewhere. */
+  keep(taken: World['taken']) {
+    this.taken = taken;
+    this.stands.clear();
+    const v = new THREE.Vector3();
+    this.group.updateMatrixWorld();
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m === this.strewn || !m.visible || /^(table|wet|layer|sky)/.test(m.name || m.parent!.name)) return;
+      const at = m.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        if (v.y > 0.08 && v.y < 4 && Math.abs(v.x) < 33 && v.z > -26 && v.z < 14) this.stands.add(Math.round(v.x) * 100 + Math.round(v.z));
+      }
+    });
+    for (const [i, s] of this.seeds.entries()) {
+      if (this.free(s.at.x, s.at.z)) continue;
+      for (let n = 0; n < 400; n++) {
+        const [x, z] = [(Math.random() * 2 - 1) * 31, -24 + Math.random() * 36];
+        if (this.free(x, z)) { s.at.set(x, 0.15, z); break; }
+      }
+      s.speed.set(0, 0, 0);
+      s.now.position.copy(s.at);
+      s.now.rotation.x = 0;
+      s.now.updateMatrix();
+      this.strewn!.setMatrixAt(i, s.now.matrix);
+    }
+    if (this.strewn) this.strewn.instanceMatrix.needsUpdate = true;
+  }
+  private taken: readonly (readonly [x: number, z: number, far: number])[] = [];
+  /** The square centimetres on which something stands. */
+  private stands = new Set<number>();
+  /** The middle belongs to the cards that are played. */
+  private free(x: number, z: number) {
+    return !(Math.abs(x) < 22.5 && z > -16 && z < 9) && this.taken.every(([u, v, far]) => Math.hypot(x - u, z - v) > far) && ![-1, 0, 1].some((a) => [-1, 0, 1].some((b) => this.stands.has((Math.round(x) + a) * 100 + Math.round(z) + b)));
+  }
+  /** So many sit at the table, 0 for nobody: what stands where they and the cards are goes back a little. With six three sit along the far side. */
+  clear(people: number) {
+    if (this.group.children.every((o) => o.userData.cleared === people)) return;
+    for (const o of this.group.children) o.userData.cleared = people;
+    for (const name of Object.keys(BEHIND)) {
       const o = this.group.getObjectByName(name);
       if (!o) continue;
-      o.userData.home ??= o.position.z;
-      o.position.z = o.userData.home - (on ? by : 0);
+      const home: THREE.Vector3 = (o.userData.home ??= o.position.clone());
+      const [back, right] = people > 4 ? [BEHIND[name], 0] : (people && FOUR[name]) || [0, 0];
+      o.position.set(home.x + right, home.y, home.z - back);
     }
+    this.keep(this.taken);
   }
-  private cleared = false;
   jolt(strength: number) {
     for (const s of this.seeds) {
-      s.speed.set((Math.random() - 0.5) * 9, (11 + Math.random() * 17) * strength, (Math.random() - 0.5) * 9);
+      const up = (11 + Math.random() * 17) * strength;
+      // not onto what stands or lies there: where it comes down is known before it goes up
+      let [x, z] = [s.at.x + (Math.random() - 0.5) * 3, s.at.z + (Math.random() - 0.5) * 3];
+      if (!this.free(x, z)) [x, z] = [s.at.x, s.at.z];
+      // all its bounces together take so many seconds, and it is slower after each
+      const far = ((2 * up) / 130) * (1 + 0.4 * 0.32 + (0.4 * 0.32) ** 2);
+      s.speed.set((x - s.now.position.x) / far, up, (z - s.now.position.z) / far);
       s.spin = (Math.random() - 0.5) * 24;
     }
   }
