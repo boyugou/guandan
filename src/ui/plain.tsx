@@ -226,7 +226,7 @@ export function Player({ scene, look, seat, open, plan: { at: spots, egg, small,
   // at a table of six: nobody is there, and the host lets the match go on without them
   const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
   const tag = alone && who.auto ? t('替他出') : who.kind === 'person' ? tagOf(who) : null;
-  const said = bubbles.value[seat];
+  const said = playing && look.last ? null : bubbles.value[seat];
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
   const rest = open ? [...open].sort((a, b) => strength(b, look.level) - strength(a, look.level)) : look.rest && !playing ? [...look.rest[seat]].reverse() : [];

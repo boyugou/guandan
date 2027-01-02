@@ -34,3 +34,18 @@
 /* On a tablet no larger than it must be: it ends above the cards of whoever sits at the right. */
 #stage .talk:not(.low) { --u: var(--talk); font-size: calc(13px * var(--u)); } #stage .live .talk:not(.low) { top: calc(54px * var(--u) + var(--top)); }
 .live .talk.low { top: calc(42px * var(--u) + var(--top)); }
+
+/* Give the score and buttons their usual space. Only the gap between them can be used for chat. */
+.live > .table-head, .table > .table-head { position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; padding: calc(var(--top) + 8px * var(--u)) calc(var(--right) + 10px * var(--u)) 0 calc(var(--left) + 12px * var(--u)); pointer-events: none; }
+.table-head :is(.scores, .levels, .tools) { position: relative; inset: auto; flex: none; pointer-events: auto; }
+.table-head .scores { margin: calc(2px * var(--u)) 0 0 calc(2px * var(--u)); }
+.table-head .tools { margin-left: auto; }
+.remarks { flex: 1; min-width: 0; display: flex; justify-content: center; padding-inline: calc(8px * var(--u)); z-index: 9; }
+.remark { display: flex; align-items: center; gap: .55em; width: max-content; max-width: min(100%, 44em); min-width: 0; padding: .28em .68em; border-radius: .85em; background: #fffaf0; color: #281f16; text-align: left; font-size: max(12px, calc(14px * var(--u))); line-height: 1.22; box-shadow: 0 2px 8px #2716033d; }
+button.remark { pointer-events: auto; min-height: calc(40px * var(--u)); }
+button.remark::after { content: ''; flex: none; width: .38em; height: .38em; border: solid #895e4a; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
+.remark b { flex: none; max-width: clamp(2em, 27%, 6em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #942c1c; }
+.remarks .remark .says { all: unset; min-width: 0; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.remark .says::after { display: none; }
+.remarks .remark .says.face { font-size: 1.65em; }
+.live:has(.remarks) .speaks.above { top: calc(var(--top) + 55px * var(--u)); }
