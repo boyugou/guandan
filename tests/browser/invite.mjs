@@ -77,7 +77,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
   for (const [i, name] of ['小丁丁丁丁丁丁丁', '老魏', '大伟', '老五老五老五老五'].entries()) {
     const line = new WebSocket(`ws://127.0.0.1:${relay.port}/ws`);
     await new Promise((ok, no) => line.once('open', ok).once('error', no));
-    line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i }));
+    line.send(JSON.stringify({ do: 'hello', v: 1, key: `${i}`.repeat(20), name, face: i, seats: 6 }));
     await new Promise((ok) => line.once('message', ok));
     lines.push(line);
   }

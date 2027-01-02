@@ -74,7 +74,7 @@
 .absent .egg { opacity: .3; }
 /* below the names of those at the top */ .plain .table:has(.six) .counter { top: calc(68px * var(--u) + var(--top)); }
 .six.at1 .rest, .six.at3 .rest { top: 36%; }
-/* five or six cards in a row: whom one goes to stands below whom it is from */ .tribute.many figcaption { flex-wrap: wrap; line-height: 1.15; } .tribute.many figcaption span:first-child { width: 100%; text-align: center; }
+/* five or six cards in a row: whom one goes to stands below whom it is from */ .tribute.crowded figcaption { flex-wrap: wrap; line-height: 1.15; } .tribute.crowded figcaption span:first-child { width: 100%; text-align: center; }
 
 /* ---- what is played ---- */
 .pile { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }

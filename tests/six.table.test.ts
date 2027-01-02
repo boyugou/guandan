@@ -58,7 +58,7 @@ test('four chairs become six and six become four, and who is seated stays as lon
   table.size(6);
   const out = [anna, ...rest].find((g) => g.no.includes('full'))!;
   const said = out.heard.length;
-  out.say({ do: 'hello', v: 1, key: out.key, name: out.name, face: 1 });
+  out.say({ do: 'hello', v: 1, key: out.key, name: out.name, face: 1, seats: 6 });
   expect(out.heard[said].at).toBe('scene');
   table.close();
 });
@@ -122,7 +122,7 @@ test('whoever loses the line is waited for, until the host lets the match go on 
   table.begin();
   if (turn(all) === all[0]) simple(table, all);
   const gone = turn(all), seat = gone.scene.me as Seat, { turn: then } = gone.scene;
-  const hand = gone.scene.look!.hand;
+  const { hand, last } = gone.scene.look!, led = !last;
   leaves(gone);
   await wait(60);
   const host = all[0];
@@ -133,7 +133,8 @@ test('whoever loses the line is waited for, until the host lets the match go on 
   table.stand(seat, true);
   expect(host.scene.seats[seat]).toMatchObject({ here: false, auto: true });
   await until(() => host.scene.turn > then);
-  expect(host.scene.look!.log.at(-1)).toMatchObject({ p: seat, m: { kind: Kind.Single } });
+  // the lowest single by whoever leads, and a pass by anybody else
+  expect(host.scene.look!.log.at(-1)).toMatchObject({ p: seat, m: { kind: led ? Kind.Single : Kind.Pass } });
   // back again: the seat, the hand but for what was played, and one's own moves
   const back = new Guest(table, gone.name);
   expect(back.scene.me).toBe(seat);
@@ -221,3 +222,17 @@ test('a scene says the same number of people everywhere', () => {
   table.close();
 });
 
+
+test('a page that knows only four seats is told so at a table of six, and takes no chair there', () => {
+  const table = new Table(engine, quick, SETTINGS, undefined, FAST);
+  new Guest(table, 'host', true);
+  const old = new Guest(table, 'old', false, undefined, 4);
+  expect(old.scene.me).toBe(2);
+  table.size(6);
+  expect(old.no).toEqual(['version']);
+  expect(table.sitters()[2].kind).toBe('empty');
+  const other = new Guest(table, 'other', false, undefined, 4);
+  expect(other.no).toEqual(['version']);
+  expect(table.sitters().filter((s) => s.kind === 'person').length).toBe(1);
+  table.close();
+});

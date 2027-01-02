@@ -112,7 +112,7 @@ export function Room({ scene }: { scene: Scene }) {
             <div class={`seat at${at} ${ours ? 'ours' : 'theirs'} ${empty ? 'empty' : ''} ${speaks(seat) ? 'chats' : ''} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `max(${spots.eggs[around(seat, me, n)].foot[0]}px, calc(var(--left) + var(--reach, 62px) * var(--u)))`, top: `${spots.eggs[around(seat, me, n)].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空位子') : s.name}${t('，')}${team(seat) === team(me) ? t('我们一队') : t('对家一队')}${t('，')}${seat === scene.me && moving.value === null ? t('换个样子') : table ? t('换座位') : t('坐这里')}`}>
                 {empty ? <span class="egg chair" aria-hidden="true" /> : <Avatar who={s} />}
-                <span><b>{empty ? t('等人来') : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? ' ' : team(seat) === team(me) ? t('你的队友') : t('对手'))}</small></span>
+                <span><b>{empty ? t('等人来') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? t('你的队友') : t('对手'))}</small></span>
               </button>
               {s.kind === 'person' && seat !== scene.me && <Ear seat={seat} name={s.name} />}
               {s.kind === 'robot' && table && (
@@ -127,7 +127,7 @@ export function Room({ scene }: { scene: Scene }) {
         })}
       </section>
       <aside>
-        {table && door ? <div class="many" role="radiogroup" aria-label={t('几个人打')}>
+        {table && door ? <div class="how-many" role="radiogroup" aria-label={t('几个人打')}>
           {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={n === k ? 'on' : ''} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
         </div> : null}
         {door ? <Invitation /> : table && canHost() ? (
@@ -142,7 +142,8 @@ export function Room({ scene }: { scene: Scene }) {
           </div>
         ) : table ? (
           <p class="offer">{t('点自己的蛋换样子，点两个座位可以对调。在 Mac 或 iPhone 上装了掼蛋，就能开房间请朋友一起打。')}</p>
-        ) : <p class="offer">{n === 6 && !can ? <><b>{waits}</b>{t('。')}{t('人齐了，{name}就开局。', { name: boss })}</> : people < n ? t('等{name}开局。空位子机器人来坐。', { name: boss }) : t('人齐了，等{name}开局。', { name: boss })}</p>}
+        ) : n === 6 && !can ? <div class="offer missing"><b role="status">{waits}</b><p>{t('人齐了，{name}就开局。', { name: boss })}</p></div>
+          : <p class="offer">{people < n ? t('等{name}开局。空位子机器人来坐。', { name: boss }) : t('人齐了，等{name}开局。', { name: boss })}</p>}
         <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" disabled={!can} onClick={begin}>{waits || (people > 1 ? t('{n} 个人，开打', { n: people }) : t('开打'))}</Button>}
         {!real && (company.value || door) && <div class="pair">

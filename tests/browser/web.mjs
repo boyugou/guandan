@@ -155,6 +155,8 @@ const kept = (r) => r.host.page.evaluate(() => JSON.parse(localStorage.getItem('
 const shot = async (p, name) => SHOTS && p.page.screenshot({ path: join(SHOTS, `${name}.png`) });
 const open = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectionState === 'connected'));
 
+/** Who opens a room finds it for six, as on a device that had one the last time. */
+const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
 async function room(o = {}) {
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
   const host = await person('阿庄', o.page ?? AT, brokers, o);
@@ -1214,7 +1216,7 @@ const T = {
   },
   /** Six people, three decks: a round and the next one with tribute, a page loaded anew, somebody who stays away, and a seventh at the door. */
   async six() {
-    const r = await room({ rounds: 0, init: () => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })) });
+    const r = await room({ init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
     const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
     for (const n of names.slice(0, 4)) await r.join(n);
     // the page that deals is told nothing over a line
@@ -1518,6 +1520,40 @@ const T = {
     say(!bad.size, `${sum([...rounds.values()].map((x) => x.states))} moments at the host, ${agreed} looks at pages: cards, counts, order and partners are right`);
     await secrets(r);
     await r.close();
+  },
+  /** Six with microphones: everybody hears the five others, each on a line of their own. */
+  async voices() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud, init: SIX });
+    for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
+    await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
+    await r.begin();
+    for (const p of r.people) await press(p, '开话筒');
+    for (const p of r.people) await until(() => p.page.evaluate(() => document.querySelectorAll('.ear').length === 5), `${p.name} sees five open microphones`);
+    for (const p of r.people) {
+      const heard = () => p.page.evaluate(() => {
+        window.ears ??= new Set();
+        for (const e of document.querySelectorAll('.ear.loud')) window.ears.add(e.ariaLabel);
+        return window.ears.size;
+      });
+      await until(async () => (await heard()) === 5, `${p.name} hears all five`);
+    }
+    say(true, 'all six speak, and everybody hears the five others');
+    await shot(r.host, 'six-voices');
+    await r.close();
+    await loud.close();
+  },
+  /** A page of an older version opens the link of a room of six: it reads that the versions do not match, and is not stuck. */
+  async older() {
+    for (const [i, dir] of OLD.entries()) {
+      const r = await room({ init: SIX });
+      const b = await person('小丁', `${AT}old/${i}/${r.link.slice(r.link.indexOf('#'))}`, r.brokers, { face: 1 });
+      await press(b, '进房间');
+      await sees(b, '版本对不上', 30_000);
+      say(true, `${dir.split('/').at(-2)}: a page of before is told, at a table of six, that the versions do not match`);
+      await b.context.close();
+      await r.close();
+    }
   },
   /** The host comes back on a version whose table the page of a guest cannot read: it is said, and a page that is old gets the new version by itself. */
   async strange() {
@@ -2070,7 +2106,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'weather', 'whole'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather', 'whole'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

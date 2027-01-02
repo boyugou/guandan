@@ -334,7 +334,7 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   // with the cards that are dealt there is no eye for this yet
   const early = performance.now() - now.since < 100;
   return (
-    <div class={`tribute ${begun ? 'taken' : ''} ${low && order.length > 4 ? 'many' : ''}`}>
+    <div class={`tribute ${begun ? 'taken' : ''} ${low && order.length > 4 ? 'crowded' : ''}`}>
       {[...gifts, ...back].map((g, n) => {
         const [from, to] = [around(g.from, look.me, people), around(g.to, look.me, people)];
         const [x, y] = spot(to);
@@ -421,7 +421,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
               <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-              <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].name}</span>
+              <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空位') : seats[s].name}</span>
             </li>
           ))}
         </ol>}
