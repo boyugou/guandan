@@ -42,7 +42,7 @@ function check(apk) {
   const permissions = [...info.matchAll(/^uses-permission[^:]*: name='([^']+)'/gm)].map((m) => m[1]);
   if (!app.startsWith("package: name='" + id + "' ") || !app.includes(" versionName='" + version + "'")
       || !app.includes(" versionCode='" + code + "'") || info.includes('application-debuggable')
-      || permissions.join() !== 'android.permission.INTERNET') throw Error('Unexpected APK metadata or permissions.');
+      || permissions.sort().join() !== 'android.permission.INTERNET,android.permission.VIBRATE') throw Error('Unexpected APK metadata or permissions.');
   console.log(id, version, code, 'signer SHA-256', hashes[0]);
 }
 if (verifyOnly) {
@@ -59,7 +59,7 @@ rmSync(work(), { recursive: true, force: true });
 for (const d of ['assets/web', 'classes', 'dex', 'java', 'res/mipmap-xxxhdpi']) mkdirSync(work(d), { recursive: true });
 for (const name of readdirSync(dist)) {
   if (name === 'assets' || /\.(png|svg|webmanifest)$/.test(name)) {
-    cpSync(join(dist, name), work('assets/web', name), { recursive: true, filter: (f) => !f.endsWith('.map') });
+    cpSync(join(dist, name), work('assets/web', name), { recursive: true, filter: (f) => !f.endsWith('.map') && !/-phone-[\w-]{8}\.\w+$/.test(f) });
   }
 }
 for (const name of ['LICENSE', 'NOTICE', 'licenses', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.en.md', 'PRIVACY.md', 'PRIVACY.en.md']) {

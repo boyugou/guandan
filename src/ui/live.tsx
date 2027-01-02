@@ -18,9 +18,11 @@ import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
 import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { LookBack, PracticeTools } from './practice';
+import { PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { prefer, prefs, session, sheet } from './state';
 import { nameOfCard } from './card';
+import { putAway, Way, WayButton } from './way';
 import { useMoments } from './moments';
 import { openSorter, Sorter } from './sorter';
 import { Talk } from './talk';
@@ -179,7 +181,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         return ids;
       },
       drop,
-      miss: () => (sorting.peek() ? void (sorting.value = false) : clear()),
+      miss: () => putAway() || (sorting.peek() ? void (sorting.value = false) : clear()),
       egg: () => play('hop'),
       hopped: (last) => play(last ? 'levelup' : 'hop'),
       cue: (what, pan) => play(what, { pan }),
@@ -231,8 +233,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
     return back ? t('{name}还 {card}', put) : t('{name}进贡 {card}', put);
   };
-  // the upper edge of the highest discs
+  // A stack between the discs can reach above both of them when selected.
+  const handAt = at ? at.raisedTop - 4 : 0;
   const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
+  const clearTo = Math.min(handAt, discsAt);
   const begin = look.leads.at(-1) ?? 0;
   const passed = (seat: Seat) => look.phase === Phase.Play && look.current !== seat && [...look.log.slice(begin)].reverse().find((x) => x.p === seat)?.m.kind === Kind.Pass;
   const us = team(look.me);
@@ -242,11 +246,12 @@ export function LiveTable({ scene }: { scene: Scene }) {
     </span>
   );
   return (
-    <main class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
-      {practice?.kind !== 'problem' && <div class="scores" aria-label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></div>}
+    <main style={{ '--talk': Math.min(unit(), Math.max(1, w / 1090)) }} class={`live ${over ? 'over' : ''} ${giving && !auto ? 'giving' : ''}`}>
+      {practice?.kind !== 'problem' && <WayButton class="scores" off={over || !!practice} label={t('打 {level}，我们 {us}，他们 {them}', { level: RANKS[look.level], us: RANKS[look.levels[us]], them: RANKS[look.levels[1 - us]] })}>{score(us, t('我们'))}{score((1 - us) as 0 | 1, t('他们'))}<Nth scene={scene} look={look} /></WayButton>}
+      {!practice && <Way scene={scene} look={look} />}
       <nav class="tools">
         <MicButton />
-        {(over || practice || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         {practice ? <PracticeTools scene={scene} practice={practice} /> : (
           <>
@@ -299,6 +304,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : reads ? <p key={`${reads.kind}-${reads.key}-${reads.cards.length}`} class={`reads ${isBomb(reads) ? 'strong' : ''}`}>{fullName(reads, look.level)}</p>
             : turn.note.value ? <p>{turn.note.value}</p>
             : auto && !over ? <Button kind="main" onClick={() => link.ask({ do: 'auto', on: false })}>{t('自己来')}</Button>
+            : !over && waits.value ? <Waiting />
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
             : acting && look.can === false && !chosen.value.size ? <p>{t('没有牌压得过')}</p>
             : !over && look.finished.includes(look.me) ? <p>{t('你出完了，看他们打')}</p>
@@ -317,10 +323,10 @@ export function LiveTable({ scene }: { scene: Scene }) {
           {can.play && <button type="button" class={turn.readings.length ? '' : 'weak'} disabled={!chosen.value.size} onClick={turn.playChosen}>{giving ? t('还贡') : t('出牌')}</button>}
         </div>
       </div>
-      {sorting.value && at && !over && !scene.watch && <Sorter buttons={discsAt} hand={at.top - 4} free={[at.free[0], Math.min(at.free[1], discsAt)]} level={look.level} />}
+      {sorting.value && at && !over && !scene.watch && <Sorter buttons={clearTo} hand={handAt} free={[at.free[0], Math.min(at.free[1], clearTo)]} level={look.level} />}
       {over && look.result && !practice && <Finale scene={scene} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={!!at && discsAt < 290 * unit()} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
     </main>
   );
 }

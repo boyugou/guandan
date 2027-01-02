@@ -8,7 +8,7 @@ import { arrived } from '../table/thinker';
 import { Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { beginning, callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, webRoom } from './state';
+import { beginning, callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 export function NameField({ onEnter }: { onEnter?: () => void }) {
@@ -94,6 +94,8 @@ export function Home() {
 
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
+  const room = webRoom();
+  useEffect(warm, [room]);
   const go = () => {
     prefer({ name: cleanName(prefs.value.name) });
     join();
@@ -101,7 +103,7 @@ export function Guest() {
   return (
     <main class="home guest">
       {live.value === false ? <Poster /> : <h1 class="sr">{t('掼蛋')}</h1>}
-      <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{webRoom() && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
+      <div class="ways"><p class="slip">{t('朋友开好了房间，就等你')}</p><NameField onEnter={go} /><Button kind="main" onClick={go}>{t('进房间')}</Button>{room && <Button kind="quiet" onClick={decline}>{t('先自己玩')}</Button>}</div>
     </main>
   );
 }

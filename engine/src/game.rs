@@ -540,6 +540,21 @@ impl Game {
         self.current = self.next_active(p);
     }
 
+    /// What the end of this round would bring: for each team, if one of it goes out first and the partner second, third
+    /// or last. Nothing but the levels, the failures, the banker and the number of the round counts for it.
+    pub fn ahead(&self) -> [[Game; 3]; 2] {
+        [0u8, 1].map(|t| {
+            [1usize, 2, 3].map(|place| {
+                let mut order = vec![t, t ^ 1, (t ^ 1) + 2];
+                order.insert(place, t + 2);
+                let mut g = self.clone();
+                g.finished = order;
+                g.finish_round();
+                g
+            })
+        })
+    }
+
     fn finish_round(&mut self) {
         let mut order = [0u8; 4];
         let mut k = 0;

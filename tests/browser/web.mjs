@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { COMPOSE, lookOf } from '../../src/looks.ts';
 import { act, browser, done, errors, ready } from './player.mjs';
-import { Broker, detour } from './broker.mjs';
+import { Broker, detour, Weather } from './broker.mjs';
 
 const [root = 'dist', ...only] = process.argv.slice(2);
 const SHOTS = process.env.SHOTS;
@@ -51,7 +51,7 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0 } = {}) {
+async function person(name, url, brokers, { at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
   await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
   await context.addInitScript((prefs) => {
@@ -72,18 +72,42 @@ async function person(name, url, brokers, { at = where, live = false, direct = t
     const parse = JSON.parse;
     JSON.parse = (t, r) => {
       const o = parse(t, r);
-      if (o?.at === 'scene') window.scenes.push(o.scene);
+      if (o?.at === 'scene') window.scenes.push(o.scene), note('came', o.scene.turn);
+      if (o?.do === 'play') note('asked', o.turn);
       return o;
     };
-  }, { name, face, flat, tempo: 0.05, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+    // when a move set out, and when it was there: all pages have the same clock
+    window.post = [];
+    const note = (what, turn) => window.post.some((p) => p[0] === what && p[1] === turn) || window.post.push([what, turn, Date.now()]);
+    const { stringify } = JSON;
+    JSON.stringify = (x, ...a) => {
+      if (x?.at === 'scene') note('told', x.scene.turn);
+      if (x?.do === 'play') note('asks', x.turn);
+      return stringify(x, ...a);
+    };
+  }, { name, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
+    if (init) await context.addInitScript(init);
   if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
   const page = await context.newPage();
+  const p = { name, page, context };
+  if (weather) await under(p, brokers, weather);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_|network connection|RTCDataChannel/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   await page.goto(url);
   await ready(page);
-  return { name, page, context };
+  return p;
+}
+/** Puts somebody under a weather, and in Chromium keeps the direct way under the same one. */
+async function under(p, brokers, weather) {
+  p.weather = weather;
+  for (const b of brokers) b.weathers[p.name] = weather;
+  if (where.browserType().name() !== 'chromium') return;
+  const line = await p.context.newCDPSession(p.page);
+  await line.send('Network.enable');
+  // it is felt only by connections that were made while there was some
+  p.feel = (loss = weather.out ? 100 : weather.loss) => line.send('Network.emulateNetworkConditions', { offline: false, latency: Math.max(1, weather.delay / 2), downloadThroughput: -1, uploadThroughput: -1, packetLoss: loss });
+  await p.feel();
 }
 /** A microphone that beeps, and nobody who asks whether it may. */
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
@@ -554,6 +578,94 @@ const T = {
     for (const p of [b, c]) await p.context.close();
     await loud.close();
   },
+  /** What happens to a microphone and to voices on real devices, played by the page: a call, headphones, a lock screen. */
+  async mishaps() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud });
+    const [b, c] = [await r.join('小丁', { at: loud }), await r.join('老魏', { at: loud })];
+    await until(async () => (await open(b)) && (await open(c)), 'direct connections');
+    await b.page.evaluate(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      window.mic = { how: 'real', all: [] };
+      navigator.mediaDevices.getUserMedia = async (o) => {
+        if (window.mic.how === 'refused') throw new DOMException('', 'NotAllowedError');
+        const s = window.mic.how === 'still' ? new AudioContext().createMediaStreamDestination().stream : await real(o);
+        window.mic.all.push(s.getAudioTracks()[0]);
+        return s;
+      };
+      window.turns = (what, value, event) => {
+        const t = window.mic.all.at(-1);
+        Object.defineProperty(t, what, { value, configurable: true });
+        t.dispatchEvent(new Event(event));
+      };
+    });
+    const ear = (p, who = '小丁') => p.page.evaluate((who) => document.querySelector(`.ear[aria-label*="${who}"]`)?.className ?? null, who);
+    const heard = (p) => until(async () => /loud/.test((await ear(p)) ?? ''), `${p.name} hears 小丁`);
+    const mic = (p) => p.page.evaluate(() => document.querySelector('.mic').className);
+    await r.begin();
+    await b.page.evaluate(() => (window.mic.how = 'refused'));
+    await press(b, '开话筒');
+    await sees(b, '没有用话筒的权限');
+    await pause(300);
+    await readable(b, '没有用话筒的权限');
+    say(/off/.test(await mic(b)), 'not allowed: it says so, and the microphone stays off');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await Promise.all([r.host, c].map(heard));
+    await b.page.evaluate(() => window.turns('muted', true, 'mute'));
+    await sees(b, '话筒被电话或别的程序占着');
+    say(/lost/.test(await mic(b)), 'a call has the microphone: it says so and looks like it');
+    await b.page.evaluate(() => window.turns('muted', false, 'unmute'));
+    await until(async () => /on/.test(await mic(b)) && !/lost/.test(await mic(b)), 'after the call');
+    say(true, 'after the call it goes on by itself');
+    await b.page.evaluate(() => window.turns('readyState', 'ended', 'ended'));
+    await until(() => b.page.evaluate(() => window.mic.all.length === 2), 'the next microphone');
+    await pause(700);
+    await Promise.all([r.host, c].map(heard));
+    say(/on/.test(await mic(b)), 'headphones pulled out: the microphone that is there now takes over, and is heard');
+    await b.page.evaluate(() => { window.mic.how = 'refused'; window.turns('readyState', 'ended', 'ended'); });
+    await sees(b, '话筒断开了');
+    await until(async () => (await ear(c)) === null, 'their microphone is off');
+    say(/off/.test(await mic(b)), 'and if there is none, it is off, and it says so');
+    await b.page.evaluate(() => (window.mic.how = 'still'));
+    await press(b, '开话筒');
+    await sees(b, '没有声音进来', 12_000);
+    say(true, 'a microphone that is switched off somewhere: it says that nothing comes in');
+    await press(b, '关话筒');
+    await b.page.evaluate(() => (window.mic.how = 'real'));
+    await press(b, '开话筒');
+    await heard(c);
+    // the system stops what a page plays while it is not seen
+    const plays = (p) => p.page.evaluate(() => window.voices.filter((a) => a.srcObject && !a.paused).length);
+    await c.page.evaluate(() => { for (const a of window.voices) a.pause(); document.dispatchEvent(new Event('visibilitychange')); });
+    await until(async () => (await plays(c)) === 1, 'voices again');
+    say(true, 'after the page was in the background voices go on by themselves');
+    // Loaded anew and not touched yet: an iPhone lets nothing be heard. Chromium still counts the touches of before, so the page does it here.
+    await c.page.addInitScript(() => {
+      const { play } = HTMLMediaElement.prototype;
+      let touched = false;
+      addEventListener('pointerup', () => (touched = true), true);
+      HTMLMediaElement.prototype.play = function () { return touched ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError')); };
+    });
+    await c.page.reload();
+    await sees(c, '点一下屏幕就能听到');
+    await pause(3000);
+    await readable(c, '点一下屏幕就能听到');
+    await shot(c, 'mishap-touch');
+    say((await plays(c)) === 0, 'a page that was not touched yet says what to do');
+    await c.page.touchscreen.tap(300, 120);
+    await until(async () => (await plays(c)) === 1, 'after the touch');
+    await until(() => c.page.evaluate(() => !document.body.innerText.includes('点一下屏幕就能听到')), 'the notice is gone');
+    await heard(c);
+    say(true, 'one touch anywhere, and friends are heard');
+    for (const x of r.brokers) x.die();
+    await c.page.evaluate(() => window.calls.forEach((x) => (x.close(), x.onconnectionstatechange?.())));
+    await c.page.evaluate(() => window.calls.length = 0);
+    await sees(c, '暂时听不到说话', 20_000);
+    say(true, 'whoever only listens is told too when the connection breaks');
+    await r.close();
+    await loud.close();
+  },
   /** No voice where there can be none, and then it is said why. */
   async mute() {
     const loud = await browser('chromium', ...BEEP);
@@ -644,6 +756,173 @@ const T = {
     await play(r.people);
     await secrets(r);
     await c.context.close();
+    await r.close();
+  },
+  /** Somebody looks away: what they are told, what the others see, and that knocking is no nuisance. */
+  async away() {
+    const r = await room({ flat: process.env.REAL !== '1', view: { width: 568, height: 320 } });
+    const all = [r.host, await r.join('小丁丁'), await r.join('老魏')];
+    await r.begin();
+    for (const p of all) await p.page.evaluate(() => { window.felt = 0; navigator.vibrate = () => ++window.felt; });
+    const hide = (p, on) => p.page.evaluate((on) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, on);
+    const text = (p) => p.page.evaluate(() => document.body.innerText);
+    const title = (p) => p.page.title();
+    const guest = all[1];
+    const look = async () => (await scene(guest)).look;
+    const seats = { [(await scene(guest)).me]: guest, [(await scene(all[2])).me]: all[2], 0: r.host };
+    /** Whose turn it is, once it is that of a person; those before them play. */
+    const waited = async (not) => {
+      for (const end = Date.now() + 60_000; Date.now() < end; await pause(80)) {
+        const { current, phase, log } = await look();
+        const p = phase < 2 && log.length > 2 && seats[current];
+        if (p && p !== not) return p;
+        for (const q of all) await act(q.page, { next: false });
+      }
+      throw new Error('nobody is waited for');
+    };
+    const x = await waited();
+    const others = all.filter((p) => p !== x);
+    await hide(x, true);
+    say((await title(x)).startsWith('该你了'), 'the tab says that it is their turn');
+    say(!(await text(others[0])).includes('走开了'), 'nobody is reported for a glance');
+    for (const p of others) await sees(p, '走开了');
+    await until(() => others[0].page.evaluate(() => !!document.querySelector('.waits button')), 'one may knock', 25_000);
+    await pause(500);
+    await shot(others[0], 'away-knock');
+    await x.page.mouse.move(5, 300); // the second call is due 20 s from here
+    const due = Date.now() + 20_000;
+    await press(others[0], '叫一声');
+    await until(() => x.page.evaluate(() => window.felt > 0), 'the knock is felt');
+    await sees(others[1], '该你了');
+    await pause(700);
+    say(!(await others[0].page.evaluate(() => !!document.querySelector('.waits button'))) && !(await others[1].page.evaluate(() => !!document.querySelector('.waits button'))), 'and nobody knocks again right away');
+    await shot(others[1], 'away-knocked');
+    // a phone that was stopped over the moment of the second call: on waking its clocks come before the news that it is seen
+    await pause(due - 3000 - Date.now());
+    await x.page.evaluate(() => {
+      window.felt = 0;
+      setTimeout(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, 3200);
+      for (const end = Date.now() + 7500; Date.now() < end;);
+    });
+    await until(async () => !(await title(x)).includes('该你了'), 'the title is as before');
+    await until(async () => !(await text(others[0])).includes('走开了'), 'back again');
+    // in front of the page, but elsewhere with one's thoughts
+    await pause(15_000);
+    say(!(await x.page.evaluate(() => window.felt)), 'who comes back has the whole time anew');
+    await until(() => x.page.evaluate(() => window.felt === 1 && !!document.querySelector('.called')), 'called a second time', 10_000);
+    await pause(500);
+    await shot(x, 'away-called');
+    await pause(22_000);
+    say((await x.page.evaluate(() => window.felt)) === 1, 'and not a third time');
+    await x.page.mouse.move(9, 310);
+    await until(() => x.page.evaluate(() => !document.querySelector('.called')), 'quiet once one is there');
+    // somebody who is not waited for goes away, and the others play on
+    const y = await waited(x).then(() => others[0]);
+    const before = (await look()).log.length;
+    await hide(y, true);
+    for (const end = Date.now() + 40_000; Date.now() < end && (await look()).log.length < before + 5 && (await look()).phase < 2; await pause(80)) for (const q of all) await act(q.page, { next: false });
+    await pause(4200);
+    // what the page plays by itself, as where nothing can be played, does not mean that somebody is there
+    const other = [guest, all[2]].find((p) => p !== y);
+    const sits = (await scene(other)).seats[y === r.host ? 0 : (await scene(y)).me];
+    say(sits.away === true && (await text(other)).includes('走开了'), 'who is away stays so, whatever their page plays by itself');
+    await hide(y, false);
+    await until(async () => /你走开的时候打了 \d+ 手/.test(await text(y)), 'told what was missed', 10_000);
+    await pause(500);
+    await shot(y, 'away-missed');
+    await press(y, '看一看');
+    await until(() => y.page.evaluate(() => !!document.querySelector('.sheet.past li')), 'and shown');
+    await pause(500);
+    await shot(y, 'away-past');
+    say(true, 'who comes back is told what was played, and may look at it');
+    await r.close();
+  },
+  /** The evening of whoever deals, on a phone: somebody at the door, one who goes home, a low battery, a locked screen, and leaving. */
+  async host() {
+    const power = () => {
+      window.power = Object.assign(new EventTarget(), { level: 0.6, charging: false });
+      Object.defineProperty(Navigator.prototype, 'getBattery', { configurable: true, value: async () => window.power });
+    };
+    const r = await room({ flat: process.env.REAL !== '1', view: { width: 568, height: 320 }, init: power });
+    const h = r.host;
+    const [b, c, d] = [await r.join('小丁'), await r.join('老魏'), await r.join('大伟')];
+    const e = await person('老五', r.link, r.brokers);
+    await press(e, '进房间');
+    await sees(h, '老五在等位子', 20_000);
+    await pause(700);
+    await shot(h, 'host-door');
+    const covered = await h.page.evaluate(() => [...document.querySelectorAll('.dismiss')].filter((x) => { const k = x.getBoundingClientRect(); return ![[0.1, 0.5], [0.5, 0.5], [0.9, 0.5]].every(([i, j]) => x.contains(document.elementFromPoint(k.left + k.width * i, k.top + k.height * j))); }).length);
+    const over = await h.page.evaluate(() => { const n = document.querySelector('.comings')?.getBoundingClientRect(); return !n ? 'nothing is said' : [...document.querySelectorAll('.dismiss, .sitter b, .skill')].filter((x) => { const k = x.getBoundingClientRect(); return k.left < n.right && k.right > n.left && k.top < n.bottom && k.bottom > n.top; }).map((x) => x.textContent).join(); });
+    say(!covered && !over, `who waits at the door is told beside the seats, on no button: ${over}`);
+    await press(e, '不等了');
+    await until(async () => !(await h.page.evaluate(() => document.querySelector('.queue'))), 'nobody waits any more');
+    await e.context.close();
+    await r.begin();
+    await pause(3500);
+    await press(d, '菜单');
+    await press(d, '离开');
+    await sees(h, '大伟走了');
+    say(/大伟走了，.+（常客）来替/.test(await h.page.evaluate(() => document.querySelector('.comings').textContent)), 'and how well the robot plays that takes over');
+    await pause(500);
+    await shot(h, 'host-left-one');
+    const seat = (await scene(h))?.seats ?? (await scene(b)).seats;
+    const at = seat.findIndex((x) => x.kind === 'robot');
+    await press(h, '菜单');
+    await pause(500);
+    await shot(h, 'host-menu');
+    await press(h, '机器人打得多好');
+    await press(h, '老手');
+    await until(async () => (await scene(b)).seats[at].level === 5, 'another level in the middle of a round');
+    await pause(500);
+    await shot(h, 'host-skill');
+    await press(h, '关闭');
+    await h.page.evaluate(() => { window.power.level = 0.12; window.power.dispatchEvent(new Event('levelchange')); });
+    await sees(h, '只剩 12% 的电');
+    await pause(500);
+    await shot(h, 'host-power');
+    // a locked phone: nothing runs there
+    const hand = (await scene(b)).look.hand;
+    const asleep = h.page.evaluate(() => { for (const end = Date.now() + 34_000; Date.now() < end;); });
+    await sees(b, '房主不在线', 33_000);
+    say(!(await b.page.evaluate(() => document.body.innerText.includes('机器人照看'))), 'nobody is told that a robot plays while nobody deals');
+    await shot(b, 'host-asleep');
+    await asleep;
+    await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the host is back', 20_000);
+    await agrees(r, b);
+    say(same((await scene(b)).look.hand, hand) || (await scene(b)).look.log.length > 0, 'and the cards are the same');
+    // going home
+    await press(h, '菜单');
+    await press(h, '离开，下回接着打');
+    await sees(h, '你一走，这桌就停了');
+    await pause(500);
+    await shot(h, 'host-leaving');
+    say(await b.page.evaluate(() => !document.querySelector('.line')), 'one tap ends nothing');
+    await press(h, '不走，让机器人替我打');
+    await until(async () => (await scene(b)).seats.find((x) => x.host).auto, 'a robot plays for the host');
+    await press(h, '菜单');
+    await press(h, '离开，下回接着打');
+    const was = await scene(b);
+    await press(h, '先停下，离开');
+    await sees(b, '房主先走了');
+    await pause(500);
+    await shot(b, 'host-gone');
+    await press(b, '在这儿等他');
+    await press(c, '在这儿等他');
+    await sees(b, '房主还没应声', 20_000);
+    await press(h, '接着上回打');
+    for (const p of [b, c]) await until(() => p.page.evaluate(() => !document.querySelector('.line') && !!document.querySelector('.table, .live:not(.front)')), `${p.name} is back at the table`, 30_000);
+    const is = await scene(b);
+    say(is.me === was.me && is.look.round === was.look.round, 'who waited is back on their seat when the host comes back, under the same link');
+    await agrees(r, b);
+    await d.context.close();
     await r.close();
   },
   /** Four have played a match and one goes home: the fifth, who waits, gets that seat and plays the next one. */
@@ -844,10 +1123,53 @@ const T = {
       await r?.close();
     }
   },
+  /** The host comes back on a version whose table the page of a guest cannot read: it is said, and a page that is old gets the new version by itself. */
+  async strange() {
+    const r = await room();
+    const b = await r.join('小丁');
+    await r.begin();
+    let n = 0;
+    await play(r.people, () => ++n > 8);
+    const seat = (await scene(b)).me;
+    await r.host.context.addInitScript(() => {
+      const { stringify } = JSON;
+      window.strange = !sessionStorage.getItem('plain');
+      JSON.stringify = (x, ...a) => stringify(x?.at === 'scene' && window.strange ? { ...x, scene: { ...x.scene, settings: { ...x.scene.settings, recall: 'some' } } } : x, ...a);
+    });
+    await r.host.page.reload();
+    await sees(b, '版本对不上', 30_000);
+    await pause(3000);
+    await shot(b, 'strange');
+    await shot(r.host, 'strange-host');
+    say(await b.page.evaluate(() => document.body.innerText.includes('版本对不上')), 'the guest reads that the versions do not match');
+    await press(b, '知道了');
+    await b.page.goto('about:blank');
+    await b.page.goto(r.link);
+    await ready(b.page);
+    await press(b, '进房间');
+    await sees(b, '版本对不上', 30_000);
+    say(true, 'and again on the way in');
+    await press(b, '知道了');
+    // now it is the page of the guest that is old
+    await b.page.route(/sw\.js/, async (q) => {
+      await r.host.page.evaluate(() => (sessionStorage.setItem('plain', '1'), (window.strange = false)));
+      await q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' });
+    });
+    await b.page.goto('about:blank');
+    await b.page.goto(r.link);
+    await ready(b.page);
+    await press(b, '进房间');
+    await until(async () => (await scene(b).catch(() => null))?.look && !(await b.page.evaluate(() => !!document.querySelector('.line'))), 'in on the new version', 40_000);
+    await agrees(r, b);
+    say((await scene(b)).me === seat, 'an old page gets the new version by itself, and the guest has their seat');
+    await play(r.people);
+    await r.close();
+  },
   /**
    * An evening of friends, MINUTES long (12): four pages play match after match, while phones are locked, lines change,
    * pages are loaded anew, opened twice, sent away. At every moment: the seat and hand that are theirs, no round lost,
-   * nobody stuck. Only when asked for.
+   * nobody stuck. One of them has a bad line (BAD: ms there and back, and how many of 100 packets get lost), in Chromium
+   * also directly, and now and then somebody looks at another page. Only when asked for.
    */
   async evening() {
     // matches of four rounds, so that several come to their end
@@ -856,7 +1178,9 @@ const T = {
     const minute = () => ((Date.now() - began) / 60e3).toFixed(1);
     const log = (what) => console.log(`  ${minute()} ${what}`);
     const names = ['小丁', '老魏', '大伟'];
-    for (const n of names) await r.join(n, n === '大伟' ? { direct: false } : {});
+    const line = process.env.BAD?.split(',').map(Number);
+    const far = where.browserType().name() === 'chromium' ? '小丁' : '大伟';
+    for (const n of names) await r.join(n, { ...(n === '大伟' && { direct: false }), ...(line && n === far && { weather: new Weather(...line) }) });
     await r.begin();
     let [match, last, moved, rounds, stop] = [0, null, Date.now(), 0, false];
     /** Seats whose hands each of them has seen, by match and round. */
@@ -884,12 +1208,14 @@ const T = {
           [last, moved] = [now, Date.now()];
         }).catch(quiet);
         for (const p of r.people) if (!asleep.has(p)) await p.page.evaluate(() => {
+          // between two pages there is none
+          if (!window.scenes) return [];
           const all = window.scenes.filter((s) => s.look && s.me !== null).map((s) => [s.look.round, s.me, s.look.me, s.look.phase, s.look.hand.length, s.look.result?.over ? `${s.look.winner} ${s.look.round} ${s.look.result.after}` : '']);
           window.scenes.splice(0, window.scenes.length - 1);
           return all;
         }).then((all) => {
           for (const [round, me, of, phase, cards, end] of all) {
-            if (end && ends[p.name]?.at(-1)?.[0] !== match) (ends[p.name] ??= []).push([match, end]);
+            if (end && ends[p.name]?.at(-1)?.[1] !== end) (ends[p.name] ??= []).push([match, end]);
             if (me !== of) wrong(`${p.name} sits at ${me} and sees the hand of ${of}`);
             if (phase > 1 || !cards) continue;
             const key = `${p.name} ${match}.${round}`;
@@ -927,6 +1253,34 @@ const T = {
       for (const b of r.brokers) b.cut(p.name, false);
       await p.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))).catch(quiet);
       asleep.delete(p);
+    };
+    /** Another tab: the page goes on, but nobody sees it. */
+    const turns = (p, hidden) => p.page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    /** Whether everybody else is told that this one is away. */
+    const told = (p, away, what) => until(async () => {
+      // what the host sees does not go over any line
+      const at = p === r.host ? (await scene(b)).seats.findIndex((x) => x.host) : (await scene(p))?.me;
+      for (const q of r.people) if (q !== p && q !== r.host && (!(await scene(q)) || (await scene(q)).seats[at]?.away !== away)) return false;
+      return true;
+    }, `${what}: ${p.name} is ${away ? 'away' : 'back'} for the others`, 30_000);
+    const looksAway = async (p, what, meanwhile) => {
+      asleep.add(p);
+      // a card that is being played says that somebody is there
+      await pause(800);
+      try {
+        await turns(p, true);
+        await told(p, true, what);
+        await meanwhile();
+        await told(p, true, `${what}, still`);
+      } finally {
+        await turns(p, false);
+        asleep.delete(p);
+      }
+      await told(p, false, what);
     };
     const back = async (p, what, ms = 40_000) => {
       const at = Date.now();
@@ -979,6 +1333,35 @@ const T = {
         await rejoin(c);
         return back(c, w);
       },
+      'looks away for a while': async (w) => { for (const p of [b, r.host, d]) await looksAway(p, w, () => pause(7000)); return all(w); },
+      'looks away, and the line breaks': async (w) => {
+        await looksAway(b, w, async () => {
+          for (const x of r.brokers) x.cut(b.name, true);
+          await b.page.evaluate(() => window.calls.forEach((x) => x.close()));
+          await pause(6000);
+          for (const x of r.brokers) x.cut(b.name, false);
+          await until(() => b.page.evaluate(() => !document.querySelector('.line')), 'the line is back', 40_000);
+        });
+        return all(w);
+      },
+      'looks away, and the host loads anew': async (w) => {
+        await looksAway(d, w, async () => {
+          asleep.add(r.host); await r.host.page.reload(); await ready(r.host.page); asleep.delete(r.host);
+          await until(() => d.page.evaluate(() => !document.querySelector('.line')), 'the line is back', 40_000);
+        });
+        return all(w);
+      },
+      'looks away, and is knocked for': async (w) => {
+        await looksAway(c, w, async () => {
+          const knock = () => r.host.page.evaluate(() => { const b = [...document.querySelectorAll('.waits button')][0]; b?.click(); return !!b; });
+          const t = Date.now();
+          // it may be the end of the round before it is their turn
+          if (!(await until(knock, 'knocks', 50_000).catch(() => false))) return log(`${w}: it was not their turn`);
+          await until(() => r.host.page.evaluate(() => !document.querySelector('.waits button')), 'the knock counts', 5000);
+          log(`${w}: after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+        });
+        return all(w);
+      },
       'a fifth person': async (w) => {
         const e = await person('老五', r.link, r.brokers);
         await press(e, '进房间');
@@ -1011,6 +1394,8 @@ const T = {
     const end = began + Number(process.env.MINUTES ?? 12) * 60e3;
     for (let k = 0; Date.now() < end; k++) for (const [what, run] of Object.entries(things)) {
       if (Date.now() > end || (process.env.THING && !what.includes(process.env.THING))) continue;
+      // it ends the match: not each time, or none would be played to its end
+      if (what.startsWith('one is sent away') && k % 2 === 0 && !process.env.THING) continue;
       try { await run(what); } catch (e) { wrong(`${what}: ${e.message.split('\n')[0]}`); for (const p of r.people) await p.page.screenshot({ path: join(SHOTS ?? '/tmp', `evening-${k}-${p.name}.png`) }).catch(() => {}); asleep.clear(); }
       await pause(4000);
     }
@@ -1019,8 +1404,9 @@ const T = {
     stop = true;
     await Promise.all([watch, ...hands]);
     for (const [who, all] of Object.entries(ends)) log(`${who} saw these matches end (match, winner, rounds, levels): ${all.map((x) => x.join(' ')).join(' | ')}`);
+    // one who was asleep has missed some
     const whole = Math.max(0, ...Object.values(ends).map((x) => x.length));
-    say(rounds > 3 && whole > 0, `${rounds} rounds in ${minute()} minutes, ${whole} matches to their end`);
+    say(rounds > 3 && whole > 0, `${rounds} rounds in ${minute()} minutes, at least ${whole} matches to their end`);
     await secrets(r);
     await r.close();
   },
@@ -1150,6 +1536,113 @@ const T = {
       await r.close();
     }
   },
+  /** Bad networks, measured: how long until somebody is in, and until a move has arrived. */
+  async weather() {
+    const some = process.env.CASES?.split(',');
+    const sum = (x) => {
+      const a = [...x].sort((p, q) => p - q);
+      return a.length ? `${a[a.length >> 1]} / ${a[Math.floor(a.length * 0.9)]} / ${a.at(-1)}` : '-';
+    };
+    /** From one page to the other: middle, nine of ten, worst. */
+    const post = async (r, b) => {
+      const [h, g] = [await r.host.page.evaluate(() => window.post), await b.page.evaluate(() => window.post)];
+      const way = (from, a, to, z) => from.filter((p) => p[0] === a).flatMap(([, turn, t]) => to.filter((q) => q[0] === z && q[1] === turn).map((q) => q[2] - t));
+      return { down: way(h, 'told', g, 'came'), up: way(g, 'asks', h, 'asked') };
+    };
+    const reads = (p) => p.page.evaluate(() => document.querySelector('.line, .slow')?.innerText.replaceAll('\n', ' ') ?? '');
+    const moves = (r, n) => play(r.people, async () => (await scene(r.people[1])).look.log.length >= n);
+    const go = async (name, { guest = [0, 0], host, direct = true, before = () => {}, then } = {}) => {
+      if (some && !some.includes(name.split(' ')[0])) return;
+      const r = await room({ tempo: 0.6, direct, ...(host && { weather: new Weather(...host) }) });
+      await before(r);
+      const began = Date.now();
+      const b = await r.join('小丁', { weather: new Weather(...guest) });
+      const met = direct ? await until(() => open(b), 'directly', 40_000).then(() => Date.now() - began, () => null) : null;
+      await r.begin();
+      await until(async () => (await scene(b))?.look, 'the table');
+      await moves(r, 30);
+      await pause(3000);
+      const { down, up } = await post(r, b);
+      say(true, `${name}: in ${b.took} ms, direct ${met ?? '-'} ms, to the guest ${sum(down)} (${down.length}), to the table ${sum(up)} (${up.length})`);
+      await then?.(r, b);
+      await r.close();
+    };
+    /** After something has happened: until the guest gets a scene again, until it is direct again, what they read. */
+    const back = async (r, b, what, direct = true) => {
+      const t = Date.now();
+      await b.page.evaluate(() => (window.heard = window.scenes.length));
+      const calls = await b.page.evaluate(() => window.calls.length);
+      let [came, met, read] = [null, null, []];
+      const playing = play(r.people, () => came !== null && (met !== null || !direct) || Date.now() - t > 90_000).catch(() => {});
+      while (Date.now() - t < 90_000 && (came === null || (direct && met === null))) {
+        came ??= (await b.page.evaluate(() => window.scenes.length > window.heard)) ? Date.now() - t : null;
+        met ??= (await b.page.evaluate((n) => window.calls.slice(n).some((c) => c.connectionState === 'connected'), calls)) ? Date.now() - t : null;
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+        await pause(50);
+      }
+      await playing;
+      say(came !== null, `${what}: news after ${came} ms, direct after ${met} ms; the guest reads ${JSON.stringify(read)}`);
+    };
+    await go('calm');
+    await go('a 300 ms, 5 %', { guest: [300, 5] });
+    await go('b 800 ms, 5 %', { guest: [800, 5] });
+    await go('c 800 ms, 20 %', { guest: [800, 20] });
+    await go('d 800 ms, 20 %, relayed', { guest: [800, 20], direct: false });
+    for (const direct of [true, false]) await go(`e no network for 30 s${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      b.weather.out = true;
+      await b.feel();
+      const playing = play([r.host], () => !b.weather.out).catch(() => {});
+      const read = [];
+      for (const t = Date.now(); Date.now() - t < 30_000; await pause(100)) {
+        const line = await reads(b);
+        if (line !== (read.at(-1)?.[1] ?? '')) read.push([Date.now() - t, line]);
+      }
+      say(true, `  meanwhile the guest reads ${JSON.stringify(read)}`);
+      b.weather.out = false;
+      await b.feel();
+      await playing;
+      await back(r, b, '  the network is back', false);
+    } });
+    for (const direct of [true, false]) await go(`f another network${direct ? '' : ', relayed'}`, { guest: [60, 0], direct, async then(r, b) {
+      for (const x of r.brokers) for (const c of x.clients) if (c.weather === b.weather) c.lost = true;
+      if (direct) {
+        // the old way is dead until somebody looks for a new one
+        await b.page.exposeFunction('calling', () => b.feel());
+        await b.feel(100);
+      }
+      await back(r, b, '  nobody said that the old one is gone', direct);
+    } });
+    await go('g three brokers refuse', { before: (r) => r.brokers.slice(0, 3).forEach((x) => x.die()) });
+    await go('h three brokers say nothing', { before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'mute')) });
+    await go('i three brokers pass nothing on', { direct: false, before: (r) => r.brokers.slice(0, 3).forEach((x) => (x.silent = 'deaf')) });
+    await go('j the broker in use falls silent', { direct: false, async then(r, b) {
+      const n = r.brokers.map((x) => x.log.length);
+      r.brokers[n.indexOf(Math.max(...n))].silent = 'mute';
+      const was = (await post(r, b)).down.length;
+      await play(r.people, async () => (await scene(b)).look.log.length >= 60);
+      await pause(3000);
+      const { down } = await post(r, b);
+      say(true, `  to the guest after that ${sum(down.slice(was))} (${down.length - was})`);
+    } });
+    // each time the table says that it is there again, and the guests see whether their line still holds
+    await go('k a line of the host comes and goes', { guest: [800, 20], direct: false, async then(r, b) {
+      await b.page.evaluate(() => setInterval(() => {
+        const lost = !!document.querySelector('.line');
+        if (lost && !window.was) window.breaks = (window.breaks ?? 0) + 1;
+        window.was = lost;
+      }, 50));
+      // nobody plays meanwhile: then only the answer to that question can come
+      for (let i = 0; i < 12; i++) {
+        r.brokers[i % 2].cut(r.host.name, true);
+        await pause(300);
+        r.brokers[i % 2].cut(r.host.name, false);
+        await pause(5700);
+      }
+      const n = await b.page.evaluate(() => window.breaks ?? 0);
+      say(n < 2, `  the line of the guest was given up ${n} times in 12`);
+    } });
+  },
   /** The real place, for looking at it. */
   async solid() {
     const loud = await browser('chromium', ...BEEP);
@@ -1181,7 +1674,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'weather'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

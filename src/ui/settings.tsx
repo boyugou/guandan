@@ -16,7 +16,8 @@ import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, leave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { canHost, failed, giveUp, mayLeave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { SkillSheet } from './room';
 
 /** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
 function Places() {
@@ -90,6 +91,7 @@ function Own({ seated, playing }: { seated: boolean; playing: boolean }) {
         <section data-part="play">
           <h3>{t('打牌')}</h3>
           <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
+          <Choice label={t('轮到我没动')} value={p.recall} options={[[false, t('只响一声')], [true, t('再叫一次')]]} onChange={(recall) => prefer({ recall })} />
           <Choice label={t('拆炸弹')} value={p.careful} options={[[false, t('直接出')], [true, t('先问一声')]]} onChange={(careful) => prefer({ careful })} />
           <Choice label={t('出牌键')} value={p.lefty} options={[[true, t('在左')], [false, t('在右')]]} onChange={(lefty) => prefer({ lefty })} />
         </section>
@@ -138,6 +140,7 @@ export function Settings() {
   }, [common]);
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
+  if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   // the one who deals chooses for the table; at home, for the next one
   const settings = scene?.settings ?? setup.value.settings;
@@ -163,8 +166,9 @@ export function Settings() {
           {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
           {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Button onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
-          {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{t('不打了，回去换座位')}</Button>}
-          <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
+          {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Button onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Button>}
+          {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Button>}
+          <Button onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
           <Button onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button>
         </div>
       )}

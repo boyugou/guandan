@@ -174,6 +174,31 @@ pub extern "C" fn gd_next(id: usize) {
         g.next_round();
     }
 }
+/// What the end of a round would bring, for anybody who sees the score; the rules are in the buffer.
+#[no_mangle]
+pub extern "C" fn gd_ahead(level_0: u8, level_1: u8, fails_0: u8, fails_1: u8, banker: i32, round: u32) -> usize {
+    let mut d = desk();
+    let rules = Rules::from_bytes(&d.buffer);
+    let fine = level_0 < 13 && level_1 < 13 && fails_0 < 100 && fails_1 < 100 && (-1..2).contains(&banker);
+    let b = match rules {
+        Some(rules) if fine => {
+            let mut g = Game::new(0, rules);
+            g.team_level = [level_0, level_1];
+            g.a_fail = [fails_0, fails_1];
+            g.banker = banker as i8;
+            g.level = if banker < 0 { 0 } else { g.team_level[banker as usize] };
+            g.round_no = round;
+            let one = |g: &Game| {
+                let r = g.last_result.as_ref().unwrap();
+                format!(r#"{{"levels":[{},{}],"fails":[{},{}],"winner":{},"passed":{},"reset":{}}}"#, r.levels_after[0], r.levels_after[1], g.a_fail[0], g.a_fail[1], g.winner, r.passed, r.a_reset)
+            };
+            let all: Vec<String> = g.ahead().iter().map(|t| format!("[{}]", t.iter().map(one).collect::<Vec<_>>().join(","))).collect();
+            format!("[{}]", all.join(","))
+        }
+        _ => "[]".into(),
+    };
+    d.say(b.into_bytes())
+}
 #[no_mangle]
 pub extern "C" fn gd_legal(id: usize) -> usize {
     let mut d = desk();

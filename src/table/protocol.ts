@@ -2,7 +2,7 @@
 
 import type { Look, Move, Rules, Seat } from '../engine/engine';
 import { t, zh } from '../lang';
-import type { Story } from './story';
+import type { Round, Story } from './story';
 
 /** What those are called who gave no name: for themselves, whoever opened the room, and a guest. Sent like this, shown by `named`. */
 export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
@@ -11,7 +11,7 @@ export const ME = zh('我'), HOST = zh('房主'), GUEST = zh('牌友');
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
-  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean }
+  | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean; /** their page is not to be seen: another tab, another app. Not there at all from a table of an older version */ away?: boolean }
   | { kind: 'robot'; level: Level; name: string; face: number };
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
@@ -41,6 +41,8 @@ export interface Scene {
   turn: number;
   /** Who is ready for the next round. */
   ready: Seat[];
+  /** The rounds of this match that are over, where the table has seen all of them. */
+  rounds?: Round[];
   /** Only once the match is over, and where the table has seen all of it. */
   story?: Story;
   /** Only to be looked at: nobody is to move. */
@@ -73,6 +75,10 @@ export type Ask =
   | { do: 'place'; with: Seat | null }
   /** From now on the sound of that room comes from this device. */
   | { do: 'loud' }
+  /** The page of this person is hidden, or to be seen again. */
+  | { do: 'away'; on: boolean }
+  /** Knocks for whoever is to play and does not. */
+  | { do: 'nudge' }
   | { do: 'bye' };
 
 /** From the table to a seat. */
@@ -82,9 +88,11 @@ export type Tell =
   | { at: 'say'; seat: Seat; what: number }
   /** Typed by a person: plain text, never anything else. */
   | { at: 'write'; seat: Seat; text: string }
+  /** The person there has knocked for whoever is to play. */
+  | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, where the room is still there: another page of the same person has the seat, or the host has asked them to leave it */ by?: 'elsewhere' | 'host' };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later' };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

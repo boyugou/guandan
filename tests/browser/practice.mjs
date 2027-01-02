@@ -51,25 +51,25 @@ const before = await kept();
 check(JSON.parse(before).own.length === 1, 'two cards are put together');
 await press('菜单');
 await press('停一下，回看这一副');
-await page.waitForSelector('.look-back');
+await page.waitForSelector('.review-bar');
 check(!(await has('[aria-label="亮出各家的牌"]')), 'in the middle of a round no hand is shown');
 await shot('in-between');
 await press('从这里打');
 await turn();
 await act(page);
 await press('回去接着看');
-await page.waitForSelector('.look-back');
+await page.waitForSelector('.review-bar');
 await press('回到牌局');
 await turn();
 check((await kept()) === before, 'the arranged hand is written down as it was');
 check((await order()) === own, 'the hand lies as it was arranged');
-await until('.look-back-now');
+await until('.review-now');
 const record = () => page.evaluate(() => localStorage.getItem('guandan.record'));
 const counted = await record();
 check(JSON.parse(counted).rounds[0] === 1, 'the round of the match counts');
 await shot('over', 2500);
 await press('回看这一副');
-await page.waitForSelector('.look-back');
+await page.waitForSelector('.review-bar');
 await shot('asking');
 await page.waitForFunction(() => !document.querySelector('.dots .open'), null, { timeout: 90000 });
 const dots = await page.$$eval('.dots button', (x) => x.length);
@@ -103,7 +103,7 @@ check((await cards()) === held, 'a play is taken back');
 await until(OVER);
 await shot('again-over', 2500);
 await press('回去接着看');
-await page.waitForSelector('.look-back');
+await page.waitForSelector('.review-bar');
 
 // with the cards of the partner, from the deal
 await press('从这里打');
@@ -116,7 +116,7 @@ await shot('partner-over', 2500);
 await press('回去接着看');
 await press('回到牌局');
 await page.waitForTimeout(600);
-check(await has('.look-back-now'), 'the match is as it was left');
+check(await has('.review-now'), 'the match is as it was left');
 check((await record()) === counted, 'what was tried does not count in the record');
 
 // the endgames: a wrong first play, back to it, and the right ones

@@ -84,7 +84,7 @@ export function back() {
 // ---- looking back ----
 
 /** A line to nowhere: what is shown comes from what was written down. */
-const silent = (scene: Scene): Link => ({ scene: signal<Scene | null>(scene), state: signal('open'), ask() {}, onhint() {}, onsay() {}, onwrite() {}, onno() {}, meet() {}, close() {} });
+const silent = (scene: Scene): Link => ({ scene: signal<Scene | null>(scene), state: signal('open'), ask() {}, onhint() {}, onsay() {}, onnudge() {}, onwrite() {}, onno() {}, meet() {}, close() {} });
 
 export function sitters(round: Round): Scene['seats'] {
   return round.chairs.map((c, i): Sitter => (i === round.seat

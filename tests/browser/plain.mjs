@@ -80,9 +80,21 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   say(!missed, `${missed} of ${ids.length} cards were not hit`);
   // one plays while the panel to talk is open, and a tap beside it takes no card out of the hand
   await page.mouse.click(...await on(ids[0]));
-  // what goes with the card may have come along
+  // what goes with the first card may have come along
+  let taken = await chosen();
+  say(taken.includes(ids[0]), 'a tap does not choose the card');
+  // the highest column as a whole, which rises the furthest: all of its rank, as five and more stand in two stacks
+  const column = await page.$$eval('.hand .card', (all) => { const of = all.map((x) => ({ id: +x.dataset.id, x: new DOMMatrix(getComputedStyle(x).transform) })); const top = of.reduce((a, c) => (c.x.f < a.x.f ? c : a)); return of.filter((c) => c.id >> 3 === top.id >> 3).map((c) => c.id); });
+  // a tap may bring others along, or take back what it brought: as often as it takes
+  for (let i = 0; i < 12; i++) {
+    const open = column.filter((id) => !taken.includes(id));
+    if (!open.length) break;
+    await page.mouse.click(...await on(open[0]));
+    await page.waitForTimeout(500);
+    taken = await chosen();
+  }
+  say(await page.locator('.hand .card.raised').count() >= column.length, 'the highest column is not chosen');
   const held = (await chosen()).join();
-  say(held.split(',').includes(`${ids[0]}`), 'a tap does not choose the card');
   await page.locator('.talk-button').click();
   await page.waitForTimeout(500);
   await clear('while one talks', '.talk', '.acts button', '.hand .card.chosen');
@@ -111,7 +123,8 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   let flew = 0;
   for (let i = 0; i < 400 && !flew; i++) {
     const what = await act(page);
-    if (what === 'play') flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
+    // where the cards can be read in several ways nothing flies before one of them is chosen
+    if (what === 'play' && !(await page.waitForTimeout(60), await page.locator('.readings').count())) flew = await page.waitForFunction(() => window.flew, null, { timeout: 1500 }).then(() => 1, () => -1);
     await page.waitForTimeout(30);
   }
   say(flew === 1, 'the cards do not fly from the hand');
@@ -119,7 +132,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
   console.log(`${width}x${height}: ${ids.length} cards, ${fps.toFixed(0)} frames a second`);
   await page.context().close();
 }
-// The widest plays from every side, beside the counter: the engine plays on until one lies there.
+// A wide play from every side, with a pass label at each of the next two seats.
 const wide = [];
 for (let seed = 1; seed < 400 && !wide.length; seed++) {
   const game = engine.open(E.RULES, [seed, 77]);
@@ -127,7 +140,10 @@ for (let seed = 1; seed < 400 && !wide.length; seed++) {
     const long = game.legal().find((m) => m.cards.length > 5);
     const { current } = game.look(0);
     if (!game.play(current, long ?? game.think(1, 0, seed + n))) break;
-    if (long) for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: save(game), n: long.cards.length });
+    if (long) {
+      for (let i = 0; i < 2; i++) if (!game.play(game.look(0).current, E.PASS)) errors.push('expected a pass after the wide play');
+      for (const side of [1, 2, 3]) wide.push({ side, me: (current - side + 4) % 4, game: save(game), n: long.cards.length });
+    }
   }
   game.close();
 }
@@ -136,11 +152,16 @@ for (const { side, me, game, n } of wide) for (const [width, height] of [[568, 3
   const page = await sit(b, url, { game, me, size: [width, height], prefs: { flat: true, counter: true } });
   await page.waitForSelector('.deep0 .fan');
   await page.waitForTimeout(1500);
-  const by = await page.evaluate(() => {
-    const [p, q] = ['.counter', '.deep0 .fan'].map((s) => document.querySelector(s).getBoundingClientRect());
-    return [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+  const checks = await page.evaluate(() => {
+    const q = document.querySelector('.deep0 .fan').getBoundingClientRect();
+    return [...document.querySelectorAll('.counter, .player .pass')].map((label) => {
+      const p = label.getBoundingClientRect();
+      const by = [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)].map(Math.round);
+      return { name: label.className, by };
+    });
   });
-  if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and the counter by ${by.join(' x ')}`);
+  if (!checks.some((x) => x.name.includes('pass')) || !checks.some((x) => x.name.includes('counter'))) errors.push('missing pass or counter');
+  for (const { name, by } of checks) if (by[0] > 3 && by[1] > 3) errors.push(`${width}x${height}: ${n} cards from side ${side} and ${name} by ${by.join(' x ')}`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}-${side}.png` });
   await page.context().close();
 }

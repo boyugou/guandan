@@ -45,6 +45,8 @@ export interface Prefs extends Habits {
   counter: boolean;
   /** Passes by itself where nothing can be played. */
   skip: boolean;
+  /** Calls a second time when it is one's turn and nothing happens. */
+  recall: boolean;
   big: boolean;
   /** What one plays with lies under the left thumb. */
   lefty: boolean;
@@ -78,7 +80,7 @@ export const put = (key: string, value: unknown) => {
 };
 
 export const prefs = signal<Prefs>({
-  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
+  ...{ name: '', face: Math.floor(Math.random() * 8), sound: 0.8, music: 0, air: true, voice: 2, arrange: 'rank', taste: Taste.Even, rising: false, levels: 'strength', front: 'left', shape: 'auto', gap: 1, stay: false, begin: null, careful: false, four: false, counter: false, skip: false, recall: true, big: false, lefty: false, place: 'yard', tempo: 1, lang: wanted([new URLSearchParams(location.search).get('lang') ?? '', ...(navigator.languages ?? [navigator.language])]), flat: false, drive: 'auto' },
   ...get<Partial<Prefs>>('prefs'),
 } as Prefs);
 // once it could only be on or off
@@ -94,7 +96,6 @@ effect(() => {
   four.value = prefs.value.four;
   document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
-  document.title = t('掼蛋');
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('掼蛋'));
   // what is installed has the name and the words of the language it was installed in
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', lang.value === 'zh' ? './manifest.webmanifest' : `./manifest.${lang.value}.webmanifest`);
@@ -150,7 +151,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -184,7 +185,23 @@ const hash = signal(location.hash);
 addEventListener('hashchange', () => (hash.value = location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
+/** The way to that room. It is looked for as soon as the invitation is read: on a slow network that is half of the time it takes to get in. */
+let ahead: WebWay | null = null;
+export function warm() {
+  const mark = webRoom();
+  if (ahead?.mark === mark) return;
+  cool();
+  if (!mark) return;
+  const way = (ahead = new WebWay(mark));
+  // nobody has come in: no need to keep the lines
+  setTimeout(() => ahead === way && cool(), 180_000);
+}
+function cool() {
+  ahead?.close();
+  ahead = null;
+}
 export const decline = () => {
+  cool();
   history.replaceState(null, '', location.pathname + location.search);
   hash.value = '';
 };
@@ -237,7 +254,11 @@ function resume() {
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
 export const invited = () => !!webRoom() || !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
 
+/** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
+export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
+  queue.value = [];
+  table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
@@ -322,6 +343,7 @@ export function closeRoom() {
   if (!s?.door) return;
   for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
   s.door.close();
+  queue.value = [];
   // nobody comes back by the old link
   put('room', null);
   tab.set(null);
@@ -333,8 +355,10 @@ export function join() {
   if (mark) {
     const who = { ...me(), name: prefs.value.name || GUEST };
     tab.set(mark);
-    const named = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
-    const way = new WebWay(mark, named);
+    warm();
+    const way = ahead!;
+    ahead = null;
+    way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }
@@ -343,6 +367,18 @@ export function join() {
   session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
 }
 
+/** Friends who would be left without a table. */
+export const left = () => {
+  const s = session.value;
+  return s?.table ? (s.link.scene.value?.seats ?? []).flatMap((x) => (x.kind === 'person' && !x.host && x.here ? [x.name] : [])) : [];
+};
+/** One tap does not end the evening of others. */
+export const mayLeave = () => (left().length ? void (sheet.value = 'leave') : leave());
+/** The host has gone and will be back: waits under the same link. */
+export function waitForHost() {
+  leave();
+  join();
+}
 export function leave() {
   const s = session.value;
   if (!s) return;
@@ -350,14 +386,16 @@ export function leave() {
   else if (s.table) {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
-    if (game) saved.value = game.look(0).phase === Phase.MatchOver ? null : s.table.saved();
-    s.table.close();
+    const later = !!game && game.look(0).phase !== Phase.MatchOver;
+    if (game) saved.value = later ? s.table.saved() : null;
+    s.table.close(later);
     s.door?.close();
   } else s.link.ask({ do: 'bye' });
   s.link.close();
   tab.set(null);
   // what was open may be about the people who were here
   sheet.value = null;
+  queue.value = [];
   instead.value = null;
   session.value = null;
 }

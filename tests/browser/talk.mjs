@@ -28,7 +28,7 @@ const SHOTS = process.env.SHOTS;
 for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 390, false], [390, 844, false], [1180, 820, true], [1440, 900, false]].filter(([w]) => !process.env.WIDTH || w === +process.env.WIDTH)) {
   const size = `${width}x${height}${flat ? ' plain' : ''}`;
   console.log(size);
-  const relay = await start({ port: 0, root });
+  const relay = await start({ port: 0, root, links: ['http://192.168.1.20:8899/', 'http://100.101.102.103:8899/'] });
   const at = `http://127.0.0.1:${relay.port}/`;
   const person = async (name, scripts, path) => {
     const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'zh-CN' });

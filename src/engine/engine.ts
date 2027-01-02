@@ -95,6 +95,8 @@ export interface Judgement {
   /** Over likely deals: weights, their squares, weighted differences in levels, their squares. Several can be added up. */
   sums: [number, number, number, number];
 }
+/** What a round would bring if it ended in a certain way. */
+export interface Ahead { levels: [number, number]; fails: [number, number]; winner: -1 | 0 | 1; passed: boolean; /** sent back from the ace */ reset: boolean }
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -107,6 +109,7 @@ interface Exports {
   gd_save_blind(id: number, seed: number): number;
   gd_look(id: number, seat: number): number;
   gd_next(id: number): void;
+  gd_ahead(level0: number, level1: number, fails0: number, fails1: number, banker: number, round: number): number;
   gd_legal(id: number): number;
   gd_play(id: number, seat: number, kind: number, key: number): number;
   gd_read(level: number, kind: number, key: number, count: number): number;
@@ -154,6 +157,12 @@ export class Engine {
   sort(hand: Card[], level: number, taste: Taste = Taste.Even): Move[] {
     this.put(hand);
     return this.json(this.x.gd_sort(level, taste));
+  }
+
+  /** For each team, if one of it goes out first and the partner second, third or last. Empty for a look that makes no sense. */
+  ahead(look: Pick<Look, 'rules' | 'levels' | 'fails' | 'banker' | 'round'>): Ahead[][] {
+    this.put(look.rules);
+    return this.json(this.x.gd_ahead(...look.levels, ...look.fails, look.banker, look.round));
   }
 
   open(rules: Rules, seed: [number, number]): Game {

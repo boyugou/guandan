@@ -75,7 +75,7 @@ export function PracticeSheet() {
 }
 
 /** Beside the result of a round that one played alone. */
-export const LookBack = () => (alone.value && rounds.value.some((r) => r.start === session.value?.table?.round?.start) ? <Button kind="quiet" class="look-back-now" onClick={reviewNow}>{t('回看这一副')}</Button> : null);
+export const LookBack = () => (alone.value && rounds.value.some((r) => r.start === session.value?.table?.round?.start) ? <Button kind="quiet" class="review-now" onClick={reviewNow}>{t('回看这一副')}</Button> : null);
 
 // ---- on the table ----
 
@@ -219,7 +219,7 @@ function Look({ p }: { p: Looking }) {
 
   return (
     <div class="practice-layer">
-      <section class={`look-back ${here ? '' : 'at-end'}`} style={{ bottom: `${here ? edge + 6 : 0}px` }} aria-label={t('回看')}>
+      <section class={`review-bar ${here ? '' : 'at-end'}`} style={{ bottom: `${here ? edge + 6 : 0}px` }} aria-label={t('回看')}>
         <div class="line-of">
           <IconButton name="back" label={t('上一手')} disabled={i <= 0} onClick={() => step(-1)} />
           <div class="dots" role="group" aria-label={t('你的每一手')}>

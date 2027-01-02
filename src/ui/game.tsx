@@ -15,8 +15,10 @@ import { RoomSheet } from './invite';
 import { PracticeTools, Trying } from './practice';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
+import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
 import { engine, prefer, prefs, session, sheet } from './state';
+import { putAway, Way } from './way';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
@@ -101,7 +103,8 @@ export function Blast() {
 
 export function Past({ scene, look, onClose }: { scene: Scene; look: Look; onClose: () => void }) {
   const done = look.leads.length - (look.last ? 1 : 0);
-  const at = useSignal(Math.max(0, done - 1));
+  const at = useSignal(lookBack.peek() ?? Math.max(0, done - 1));
+  useEffect(() => void (lookBack.value = null), []);
   const n = Math.min(at.value, look.leads.length - 1);
   const trick = look.log.slice(look.leads[n], look.leads[n + 1]);
   return (
@@ -255,6 +258,7 @@ export function useTurn(scene: Scene) {
       if (why === 'move') say(t('这样不能出'));
     };
     link.onsay = (seat, what) => heard(link.scene.peek(), seat, what);
+    link.onnudge = knocked;
     link.onwrite = (seat, text) => heard(link.scene.peek(), seat, text);
   }, [scene]);
 
@@ -318,17 +322,31 @@ export function Table({ scene }: { scene: Scene }) {
   const of = `${look.round} ${look.me} ${width} ${stage.value.h} ${prefs.value.big} ${prefs.value.shape} ${prefs.value.arrange}`;
   steady.current = { of, high: Math.max(high, steady.current.of === of ? steady.current.high : 0) };
   const counting = prefs.value.counter && !!look.out && !over;
+  const { lefty } = prefs.value;
+  const u = unit(), edge = insets.value / 2 + 12 * u;
   // the look-back stands where the buttons are else, and is higher
-  const at = plan(steady.current.high + (scene.watch ? 42 * unit() : 0), counting);
+  const top = steady.current.high + (scene.watch ? 42 * u : 0);
+  const bare = plan(top, counting);
+  const low = bare.acts < 290 * u;
+  // no larger than it must be, so that what was played is seen beside it
+  const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
+  // the arranging panel is that narrow where it stands beside the plays (`Sorter`)
+  const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
+  const arranging = sorting.value && !over;
+  const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
+  const at = panel ? plan(top, counting, panel) : bare;
+  // upright the cards of the tribute reach higher than a play
+  const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--acts': `${stage.value.h - at.acts}px` }}
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => scene.watch || e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter') || (sorting.peek() ? (sorting.value = false) : clear())}>
+      onPointerDown={(e) => scene.watch || e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
       {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
+      {!practice && <Way scene={scene} look={look} />}
       {counting && <Counter look={look} />}
       <nav class="tools">
         <MicButton />
-        {(over || practice || scene.settings.recall !== 'none') && <IconButton name="past" label={t('看出过的牌')} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />}
+        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         {practice ? <PracticeTools scene={scene} practice={practice} /> : (
           <>
@@ -363,7 +381,8 @@ export function Table({ scene }: { scene: Scene }) {
                 {look.can !== false && <Button onClick={hint}>{t('提示')}</Button>}
                 {look.can !== false && <Button kind="main" disabled={!cards.length} class={readings.length ? '' : 'weak'} onClick={playChosen}>{t('出牌')}</Button>}
               </>
-            ) : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
+            ) : !over && waits.value ? <Waiting />
+            : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
           </div>
           <div class="talking">
             {practice ? <Trying practice={practice} over={over} /> : <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />}
@@ -373,10 +392,10 @@ export function Table({ scene }: { scene: Scene }) {
         {look.finished.includes(look.me) && !over && <span class="done">{PLACES[look.finished.indexOf(look.me)]}</span>}
       </div>
 
-      {sorting.value && !over && !scene.watch && <Sorter buttons={at.acts - 2} hand={at.edge - 6} free={[at.pile[0] - at.cw * 1.9, at.acts - 2]} level={look.level} />}
+      {sorting.value && !over && !scene.watch && <Sorter buttons={panels} hand={at.edge - 6} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
       {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} low={at.acts < 290 * at.u} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );

@@ -4,8 +4,9 @@ import { useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { t } from '../lang';
 import { qr } from '../net/qr';
-import { Button, Sheet } from './kit';
-import { canOpenWeb, openWeb, session } from './state';
+import { play } from '../audio';
+import { Button, IconButton, Sheet } from './kit';
+import { canOpenWeb, openWeb, queue, session } from './state';
 
 export function Code({ text, off }: { text: string; off?: boolean }) {
   const { n, path } = useMemo(() => {
@@ -32,15 +33,17 @@ export function Invitation() {
     return () => clearTimeout(timer);
   }, [up]);
   if (!door) return null;
-  const names: Record<Way, string> = { wifi: t('同一个 Wi-Fi'), web: t('网上'), tailscale: 'Tailscale' };
+  const names: Record<Way, string> = { wifi: 'Wi-Fi', web: t('网上'), tailscale: 'Tailscale' };
   const all = door.links.value;
   const ways = (['wifi', 'web', 'tailscale'] as Way[]).filter((w) => all.some((l) => wayOf(l) === w));
-  const offer = canOpenWeb() && !door.web.value && <Button kind="quiet" onClick={() => (openWeb(), (chosen.value = 'web'))}>{t('朋友在别处？开个网上的链接')}</Button>;
+  const offer = canOpenWeb() && !door.web.value && <Button class="open-web" onClick={() => (openWeb(), (chosen.value = 'web'))}>{t('朋友在别处？开个网上的链接')}</Button>;
   if (!ways.length) return <div class="invitation none"><p class="lost-net">{t('没有连上网络。先连 Wi-Fi，或者打开个人热点。')}</p>{offer}</div>;
+  // one more way, for friends elsewhere: it is opened only when asked for
+  if (!ways.includes('web') && (offer || door.web.value)) ways.splice(1, 0, 'web');
   const way = chosen.value && ways.includes(chosen.value) ? chosen.value : ways[0];
   const links = all.filter((l) => wayOf(l) === way);
   const web = way === 'web';
-  const link = web ? links[0] : `${links[at.value % links.length]}#join`;
+  const link = web ? links[0] ?? '' : `${links[at.value % links.length]}#join`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -50,18 +53,20 @@ export function Invitation() {
   };
   const app = window.guandanApp?.share;
   const share = app ? () => app(link) : navigator.share ? () => void navigator.share({ title: t('掼蛋'), text: t('来打掼蛋，三缺一。'), url: link }).catch(() => {}) : null;
+  // whoever waits is more important than how one gets in
+  const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}在等位子', { names: queue.value.join(t('、')) })}{t('。')}{session.value!.link.scene.value?.look ? t('有人离开，就轮到他坐。') : t('请谁离座，就轮到他坐。')}</p>;
   return (
-    <div class="invitation">
-      <Code text={link} off={web && !up} />
+    <div class={`invitation ${web ? 'far' : ''}`}>
+      {link && <Code text={link} off={web && !up} />}
       <div>
         {ways.length > 1 && (
           <div class="ways-in" role="tablist">
             {ways.map((w) => <button type="button" role="tab" aria-selected={w === way} class={w === way ? 'on' : ''} onClick={() => (chosen.value = w)}>{names[w]}</button>)}
           </div>
         )}
-        {web ? (
+        {web && !link ? offer || <p role="status">{t('正在开门，稍等一下。')}</p> : web ? (
           <>
-            <p role="status">{up ? t('发链接或者扫码，朋友点开就进来。这一页要开着。') : late.value ? t('连不上网，还在试。朋友现在进不来。') : t('正在开门，稍等一下。')}</p>
+            {full || <p role="status">{up ? t('发链接或者扫码，朋友点开就进来。这一页要开着。') : late.value ? t('连不上网，还在试。朋友现在进不来。') : t('正在开门，稍等一下。')}</p>}
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('发给朋友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('复制好了') : t('复制链接')}</Button>
@@ -69,12 +74,13 @@ export function Invitation() {
           </>
         ) : (
           <>
-            <p>{way === 'wifi' ? t('连同一个 Wi-Fi，用相机扫一扫，在浏览器里就能进来。') : t('朋友的设备要在同一个 Tailscale 网络里。')}</p>
-            <button type="button" class="link" onClick={copy}><b>{link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}</b><small>{copied.value ? t('复制好了') : t('点一下复制')}</small></button>
-            {links.length > 1 && <Button kind="quiet" onClick={() => at.value++}>{t('扫了进不来？换个地址')}</Button>}
+            {full || <p>{way === 'wifi' ? t('连同一个 Wi-Fi，用相机扫一扫就能进来。') : t('朋友的设备要在同一个 Tailscale 网络里。')}</p>}
+            <div class="address">
+              <button type="button" class="link" onClick={copy}><b>{copied.value ? t('复制好了') : link.replace('#join', '').replace(/^http:\/\/|\/$/g, '')}</b><small>{t('复制')}</small></button>
+              {links.length > 1 && <IconButton name="swap" label={t('进不来？换个地址')} onClick={() => (play('tap'), at.value++)} />}
+            </div>
           </>
         )}
-        {offer}
       </div>
     </div>
   );

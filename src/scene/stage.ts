@@ -2,7 +2,7 @@
 
 import { renewed } from '../fresh';
 import * as THREE from 'three';
-import { aim, layColumns, layRows, move, places, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
+import { aim, layColumns, layRows, move, places, rowUnits, tallest, without, type Column, type Gap, type Laid, type Shape } from '../ui/arrange';
 import { Kind, Phase, type Card as Type, type Look, type Move } from '../engine/engine';
 import { computed } from '@preact/signals';
 import { jokers, lang } from '../lang';
@@ -19,6 +19,7 @@ import { leaves } from './light';
 import { Minds } from './minds';
 import { press } from './pack';
 import { HOP, Path } from './path';
+import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
@@ -45,6 +46,9 @@ const STRIP = 1.72;
 /** How much of each row is visible, down past the suit. */
 const FRONT = 3.6;
 const RISE = 3.7;
+/** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
+const INDEX = W / 5;
+const TAP = 20;
 const DISC_DEPTH = 25;
 /** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
 const EDGE = 6;
@@ -101,9 +105,6 @@ const CALM = 1 / 20;
 const LOOKING = 1 / 30;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
-
-/** A phone: its picture is some 2100 pixels wide, and its memory is short. */
-const SMALL = () => Math.min(innerWidth, innerHeight) < 500;
 
 /** How high the biggest bomb may be in the picture, and how much it leans towards whoever looks. */
 const PRIZE = { high: 0.21, lean: 0.85 };
@@ -180,7 +181,8 @@ export class Stage {
     this.canvas.addEventListener('webglcontextlost', () => this.onlost(), { signal: this.gone.signal });
     press(this.renderer);
     this.canvas.className = 'world';
-    this.world = new World(this.renderer, this.scene, 2048, SMALL() ? 2048 : 4096);
+    // a phone: its picture is some 2100 pixels wide, and its memory is short
+    this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
     this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
@@ -255,7 +257,7 @@ export class Stage {
     for (const e of this.eggs) e.end(null);
   }
   /** How wide the picture with the faces may be. */
-  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, SMALL() ? 2880 : 3840);
+  private sheet = () => Math.min(this.renderer.capabilities.maxTextureSize, PHONE ? 2880 : 3840);
   close() {
     cancelAnimationFrame(this.asked);
     clearTimeout(this.sleep);
@@ -590,6 +592,9 @@ export class Stage {
   private get handInset() {
     return Math.max(this.margins.bottom + EDGE, this.turned ? 26 : 0);
   }
+  private rowGap(whole: boolean) {
+    return (whole ? 0.75 : 0.28) * [0.25, 1, 1.7][this.gap];
+  }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
     if (this.lookedAt) return 40;
@@ -606,19 +611,28 @@ export class Stage {
     const broad = ((this.big ? 0.135 : 0.16) * W) / step;
     // On a short phone the two rows and the insets still need to leave room for the trick.
     const tall = this.view === 'table' && this.shape !== 'fan' ? (FRONT + RISE) / (high * (this.big ? 0.9 : 0.8) - this.handInset / px) : 0;
-    return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
+    const far = near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
+    // One row must show the whole index, even for pairs with no gap between them.
+    // In Auto keep large cards large, and only move a normal hand back if it stays easy to tap.
+    const cols = this.columns;
+    const single = this.shape === 'fan' || cols.length === 1;
+    if (!cols.length || (!single && (this.shape !== 'auto' || this.big))) return far;
+    const gaps = this.rowGap(cols.some((c) => c.whole)) * (cols.length - 1);
+    const span = 2.25 + W + gaps + INDEX * (rowUnits(cols) - 1);
+    const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
+    return single || INDEX * px >= TAP * fit ? Math.max(far, near * fit) : far;
   }
   /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
   private rows: 1 | 2 = 1;
   /** Where the cards lie, in cm before the camera, from the middle of the hand. */
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
-    const wide = this.gap === 2 ? 1.7 : this.gap ? 1 : 0.25;
     if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
     if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0 });
+    const gap = this.rowGap(whole);
     return layRows(cols, {
-      room, most: whole ? 1.5 : 2.3, least: 20 / px, rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
-      gap: () => (whole ? 0.75 : 0.28) * wide,
+      room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
+      gap: () => gap,
     });
   }
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
@@ -670,7 +684,8 @@ export class Stage {
     const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = two ? 0.6 : 1.55;
+    const lift = stacked ? 0.85 : two ? 0.6 : 1.55;
+    const fullLift = stacked ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
     for (const part of laid.parts) {
@@ -682,7 +697,7 @@ export class Stage {
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
-        const chosen = stacked ? (raised ? 0.85 : 0.4) : lift + (raised && c.whole ? 0.1 : 0);
+        const chosen = stacked ? (raised ? lift : 0.4) : raised && c.whole ? fullLift : lift;
         const hover = stacked ? 0.18 : 0.5;
         const up = y + (on ? chosen : this.over === id || this.meant.has(id) ? hover : 0);
         if (card && i >= 0) {
@@ -709,6 +724,7 @@ export class Stage {
     }
     const seenTop = -high + seen + (two ? RISE : 0) + (stacked ? (Math.max(3, laid.tall) - 1) * STRIP : 0);
     this.top = seenTop;
+    this.raisedTop = seenTop + fullLift;
     // the discs lie above what stands at the ends, not above the tallest
     const end = (side: number, margin: number) => {
       // A second tap on a lifted rank must lower it, even just below Pass.
@@ -740,6 +756,8 @@ export class Stage {
   }
   /** The upper edge of the hand, in the space of the camera. */
   private top = 0;
+  /** Leave this much room above the hand even before a whole stack is chosen. */
+  private raisedTop = 0;
   /** The same at its left and at its right end. */
   private ends = [0, 0];
   /** How near one's own played cards come: just before the hand would cover them. */
@@ -937,6 +955,21 @@ export class Stage {
     // On phones all four plays must share the strip between the controls.
     return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1;
   }
+  /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
+  private fist(cards: Card[], seconds: number, strong: boolean) {
+    const at = cards.map((c) => this.base.worldToLocal(c.now.at.clone()));
+    const mean = (of: (v: THREE.Vector3) => number) => at.reduce((sum, v) => sum + of(v), 0) / at.length;
+    const size = cards[0].now.size;
+    const [x, y, z] = [mean((v) => v.x), mean((v) => v.y), Math.max(...at.map((v) => v.z))];
+    const step = Math.min(strong ? 0.6 : 0.95, 4.2 / cards.length);
+    cards.forEach((c, i) => {
+      const n = i - (cards.length - 1) / 2;
+      const p = pose(x * 0.94 + n * step * size, y + (strong ? -0.5 : 0.3) * size, z + (1.2 + i * 0.07) * size, turn(Z, -n * 0.045).multiply(turn(X, strong ? -0.3 : -0.2)), size);
+      p.at.applyMatrix4(this.base.matrixWorld);
+      p.turn.premultiply(this.base.quaternion);
+      c.flight!.by = { at: p, seconds, t: 0 };
+    });
+  }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
@@ -1097,12 +1130,13 @@ export class Stage {
       const beaten = look.log.slice(begin - gone, i - gone).filter((x) => x.m.kind !== Kind.Pass).at(-1);
       const hit = strong && beaten && (beaten.p & 1) !== (p & 1) ? rel(beaten.p) : null;
       if (strong && !fresh && !this.still) this.hush = { now: this.hush.now, to: m.kind === Kind.JokerBomb ? 1 : 0.7, until: this.clock + way.last };
+      const own: Card[] = [];
       const cards = order.map((t, n) => {
         const cell = t === look.level * 4 + 1 ? CELL.wild + look.level : t;
         let c: Card | undefined;
         if (!at) {
           const o = this.orphans.findIndex((x) => x.cell === cell);
-          if (o >= 0) c = this.orphans.splice(o, 1)[0];
+          if (o >= 0) own.push((c = this.orphans.splice(o, 1)[0]));
         }
         c ??= this.deck.add(cell, at ? this.fan(at, 9, 2 + (n % 5)) : this.held(0, -12, -26, turn(Z, 0)));
         c.warm = t < 52 && t >> 2 === look.level && (t & 3) !== 1 ? 1 : 0;
@@ -1111,6 +1145,7 @@ export class Stage {
         c.fly(this.laid(at, order.length, n, i * 13), { seconds: way.seconds, wait: way.waits[n], arc: way.arc, spin: at ? (at === 2 ? 1 : at === 1 ? 2.2 : -2.2) : 0.25, hard: true, landed: last ? () => this.land(m, at, hit) : strong && m.kind !== Kind.Bomb ? () => this.beat(m, at, n) : undefined });
         return c;
       });
+      if (way.gather && own.length === cards.length && !fresh && !this.still) this.fist(cards, way.gather, strong);
       this.spots.set(at, { i, cards });
       if (!fresh) {
         this.minds.watch(cards[cards.length >> 1], way.last);
@@ -1547,9 +1582,10 @@ export class Stage {
     const spots = [0, 1, 2, 3].map((i) => see(new THREE.Vector3(SPOTS[i][0], 0, i ? SPOTS[i][1] : 0)));
     const { px } = this.frame_(this.reach);
     const top = Math.round(this.size.h / 2 - this.top * px);
+    const raisedTop = Math.round(this.size.h / 2 - this.raisedTop * px);
     // left of what the partner plays, and beyond what the one at the left plays
     const free = [see(new THREE.Vector3(SPOTS[2][0] - 7.4, 0, SPOTS[2][1]))[0], see(new THREE.Vector3(SPOTS[3][0], 0, SPOTS[3][1] - 5.6))[1]];
-    const at = { eggs, spots, free, top, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
+    const at = { eggs, spots, free, top, raisedTop, prize: this.above, discs: Object.fromEntries(Object.entries(this.discs).map(([k, d]) => [k, [Math.round(d.seen.x), Math.round(d.seen.y), Math.round(d.seen.r)]])) };
     const s = JSON.stringify(at);
     if (s !== this.told) {
       this.told = s;
@@ -1576,6 +1612,8 @@ export interface Places {
   spots: [number, number][];
   /** The upper edge of the hand. */
   top: number;
+  /** Where a selection can reach, so the sorting panel need not move during a tap. */
+  raisedTop: number;
   /** The middle of the upper edge of the biggest bomb, at the end of a match. */
   prize: [number, number] | null;
   discs: Record<DiscId, [number, number, number]>;
