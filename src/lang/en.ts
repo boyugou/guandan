@@ -145,6 +145,7 @@ export const en: Words = {
   '坐满了': 'The table is full', '有人走了，你就能坐下。在这儿等着就行。': 'Wait here: you get a seat as soon as somebody leaves.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
   '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
+  '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
   '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----

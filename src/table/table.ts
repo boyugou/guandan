@@ -399,8 +399,9 @@ export class Table {
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);
     this.changed();
   }
-  close() {
-    for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed' });
+  /** `later`: the match is kept, and goes on when the host comes back. */
+  close(later = false) {
+    for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
     this.shut = true;
     this.epoch++;
     if (this.due) clearTimeout(this.due.timer);

@@ -12,7 +12,7 @@ import { Avatar, Button, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
-import { beginning, canHost, closeRoom, dressing, failed, leave, openRoom, roomFailed, session, sheet } from './state';
+import { beginning, canHost, closeRoom, dressing, failed, mayLeave, openRoom, roomFailed, session, sheet } from './state';
 import { ABOUT, around, LEVELS, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
@@ -69,7 +69,7 @@ export function Room({ scene }: { scene: Scene }) {
   return (
     <main class={`room ${real ? 'real' : ''}`}>
       <header class="slip-head slip" style={{ padding: 0 }}>
-        <IconButton name="back" label={t('离开')} onClick={leave} />
+        <IconButton name="back" label={t('离开')} onClick={mayLeave} />
         <h1>{table ? (door ? t('房间开着') : t('摆桌子')) : t('等开局')}</h1>
         <IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} />
         <MicButton />

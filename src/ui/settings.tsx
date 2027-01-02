@@ -15,7 +15,7 @@ import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
 import { HandChoices } from './sorter';
-import { canHost, failed, giveUp, leave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
+import { canHost, failed, giveUp, mayLeave, openRoom, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 
 /** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
 function Places() {
@@ -163,7 +163,7 @@ export function Settings() {
           {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
           {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
           {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{t('不打了，回去换座位')}</Button>}
-          <Button onClick={() => (leave(), close())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
+          <Button onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
           <Button onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button>
         </div>
       )}

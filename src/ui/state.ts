@@ -148,7 +148,7 @@ export interface Session { link: Link; table: Table | null; door: Door | null; /
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -340,14 +340,27 @@ export function join() {
   session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
 }
 
+/** Friends who would be left without a table. */
+export const left = () => {
+  const s = session.value;
+  return s?.table ? (s.link.scene.value?.seats ?? []).flatMap((x) => (x.kind === 'person' && !x.host && x.here ? [x.name] : [])) : [];
+};
+/** One tap does not end the evening of others. */
+export const mayLeave = () => (left().length ? void (sheet.value = 'leave') : leave());
+/** The host has gone and will be back: waits under the same link. */
+export function waitForHost() {
+  leave();
+  join();
+}
 export function leave() {
   const s = session.value;
   if (!s) return;
   if (s.table) {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
-    if (game) saved.value = game.look(0).phase === Phase.MatchOver ? null : s.table.saved();
-    s.table.close();
+    const later = !!game && game.look(0).phase !== Phase.MatchOver;
+    if (game) saved.value = later ? s.table.saved() : null;
+    s.table.close(later);
     s.door?.close();
   } else s.link.ask({ do: 'bye' });
   s.link.close();
