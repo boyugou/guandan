@@ -58,6 +58,51 @@ function compare(where, one, two) {
   seen += both;
 }
 
+/**
+ * A match of several people just before its end, which only a whole match can give: played once, alone, and then another
+ * person is written into one of the chairs. They are not there, and a robot plays for them.
+ */
+async function evening() {
+  const page = await open(b, at('now'), { prefs: { flat: true, face: 1, name: '阿庄' }, kept: { setup: { of: 7, levels: [1, 1, 1, 1], settings: { rules: { rounds: 4 } } } } });
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'guandan.table' && v !== 'null') window.last = v; return set.call(this, k, v); };
+  });
+  await page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text)).click(), say('人机对战'));
+  await page.waitForSelector('.begin');
+  await page.evaluate(() => document.querySelector('.begin').click());
+  for (const end = Date.now() + 240_000; (await act(page)) !== 'match over'; await page.waitForTimeout(15)) if (Date.now() > end) throw new Error('a match that does not end');
+  const saved = JSON.parse(await page.evaluate(() => window.last));
+  await page.context().close();
+  const free = saved.chairs.findIndex((c) => !c.person);
+  Object.assign(saved.chairs[free], { stand: true, person: { key: 'g'.repeat(20), name: '小丁', face: 3, host: false, place: 2 } });
+  return saved;
+}
+const played = evening();
+
+/** What stands below the result of a match with others, and the panels that it opens. */
+async function end(kind, width, height, flat, got) {
+  const page = await open(b, at(kind), { viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', prefs: { flat, face: 1, name: '阿庄' }, kept: { table: await played } });
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text)).click(), say(text));
+  await press('继续牌局');
+  for (const end = Date.now() + 60_000; !(await page.evaluate((text) => [...document.querySelectorAll('.review-now')].some((x) => x.textContent.includes(text)), say('换座位'))); await page.waitForTimeout(30)) {
+    await act(page, { next: false });
+    if (Date.now() > end) throw new Error('no result with other people');
+  }
+  await page.waitForTimeout(3000);
+  got.ends = await look(page, '.review-now');
+  for (const [name, text] of [['seats-after', '换座位'], ['picture', '结果图片']]) {
+    await page.evaluate((text) => [...document.querySelectorAll('.review-now')].find((x) => x.textContent.includes(text)).click(), say(text));
+    await page.waitForSelector(name === 'picture' ? '.sheet.picture img' : '.change-seats');
+    await page.waitForTimeout(650);
+    got[name] = await look(page, '.sheet');
+    if (process.env.SHOTS && kind === 'now') await page.screenshot({ path: `${process.env.SHOTS}/style-${name}-${width}${flat ? '-flat' : ''}.png` });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+  await page.context().close();
+}
+
 async function way(kind, width, height, flat) {
   const page = await open(b, at(kind), { viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', prefs: { flat, face: 1, name: '阿庄' } });
   const got = {}, alters = {};
@@ -98,6 +143,15 @@ async function way(kind, width, height, flat) {
   await rest();
   await page.keyboard.press('Escape');
   await rest();
+  // who has never been asked is asked before anything connects
+  await press('好友对战');
+  await page.waitForSelector('.online-notice');
+  await take('notice');
+  await press('暂不连接');
+  await rest();
+  await page.goto(`${at(kind)}?list`);
+  await page.waitForSelector('.home, .front');
+  await page.waitForTimeout(1500);
   await press('练牌');
   await page.waitForSelector('.tiers button');
   await take('practice');
@@ -129,6 +183,7 @@ async function way(kind, width, height, flat) {
   await page.waitForSelector('.review-bar');
   await take('review', '.practice-layer');
   await page.context().close();
+  await end(kind, width, height, flat, got);
   return { got, alters };
 }
 for (const [width, height] of SIZES) for (const flat of [false, true]) {
