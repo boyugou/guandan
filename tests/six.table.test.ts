@@ -236,3 +236,14 @@ test('a page that knows only four seats is told so at a table of six, and takes 
   expect(table.sitters().filter((s) => s.kind === 'person').length).toBe(1);
   table.close();
 });
+
+test('another clock in the middle of a match does not take back that it goes on without somebody', () => {
+  const { table, all } = full();
+  expect(table.begin()).toBe(true);
+  const seat = all[1].scene.me!;
+  leaves(all[1]);
+  table.stand(seat, true);
+  table.set({ ...table.settings, clock: 30 });
+  expect(table.sitters()[seat]).toMatchObject({ here: false, auto: true });
+  table.close();
+});
