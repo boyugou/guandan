@@ -56,9 +56,9 @@ pub const NAMES: [&str; 32] = [
     "lead", "lead late", "stop", "stop small", "give away", "trust", "trust sure", "trust near", "trust lead", "bomb", "bomb led", "held",
 ];
 pub const NUMBERS: Numbers = [
-    52.0, 5.0, 18.0, 62.0, 4.0, 30.0, 62.0, 2.0, 74.0, 2.0, 80.0, 76.0, 72.0,
-    -95.0, -45.0, -75.0, -100.0, -12.0, -170.0, 45.0,
-    20.0, 1.5, 90.0, 27.0, 90.0, 35.0, 91.0, 84.0, 1.0, 0.0, 60.0, 1.0,
+    58.1, 7.0, 13.6, 62.0, 3.8, 40.2, 58.3, 2.2, 41.1, 5.0, 88.3, 76.0, 99.9,
+    -74.4, -23.9, -75.0, -100.0, -12.0, -226.2, 54.7,
+    20.0, 1.5, 127.3, 27.0, 90.0, 35.0, 91.0, 77.0, 0.6, 5.4, 52.6, 0.8,
 ];
 
 /// How many turns each combination costs, a hundred to a turn or less. Bombs give turns back.
@@ -786,17 +786,16 @@ pub struct Deep {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Skill {
     pub style: Style,
-    /// Asks the network of four first, if it is there.
-    pub net: bool,
-    /// How much the rules count beside it.
-    pub mix: f64,
+    /// Asks the network of four, if it is there, and how much the rules count beside it.
+    pub net: Option<f64>,
+    /// Plays on in its head where it asks no network.
     pub deep: Option<Deep>,
 }
 
 pub static SKILLS: [Skill; 3] = [
-    Skill { style: Style { vague: 70.0, miss: 0.5, watch: 0.3, ..CAREFUL }, net: false, mix: 0.0, deep: None },
-    Skill { style: CAREFUL, net: false, mix: 0.0, deep: None },
-    Skill { style: CAREFUL, net: false, mix: 0.0, deep: Some(Deep { moves: 12, within: 160.0, deals: 300, times: 4, prior: 0.25 }) },
+    Skill { style: Style { vague: 110.0, miss: 0.7, watch: 0.2, ..CAREFUL }, net: None, deep: None },
+    Skill { style: CAREFUL, net: None, deep: None },
+    Skill { style: CAREFUL, net: Some(0.4), deep: Some(Deep { moves: 12, within: 160.0, deals: 300, times: 4, prior: 0.25 }) },
 ];
 
 /// Of the seven levels of four people six have three: 1 and 2, 3 to 5, 6 and 7 are each the same.
@@ -817,19 +816,8 @@ pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f6
     if moves.len() < 2 {
         return 0;
     }
-    let net = net.filter(|_| skill.net);
-    if let Some(net) = net {
-        let (_, q, _) = net.evaluate_moves(&squeeze(g), moves.clone(), false);
-        // it counts in three levels, and here a turn is a hundred
-        let mut w: Vec<f64> = q.iter().map(|&q| q as f64 * 300.0).collect();
-        if skill.mix > 0.0 && g.phase == Phase::Play {
-            let own = weighed(g, &moves, skill.style, &mut rng);
-            w.iter_mut().zip(own).for_each(|(w, v)| *w += skill.mix * v.clamp(-500.0, 500.0));
-        }
-        return match &skill.deep {
-            Some(deep) if g.phase == Phase::Play && moves.iter().all(|m| m.cards.len() < hand_count(&g.hands[g.current as usize]) as usize) => think(g, &moves, &w, deep, &Costs::new(&skill.style.numbers), deadline, &mut rng),
-            _ => best(&w),
-        };
+    if let (Some(net), Some(mix)) = (net, skill.net) {
+        return best(&asked(net, g, &moves, mix, &mut rng));
     }
     if g.phase == Phase::Return {
         return give_back(g, &moves, &skill.style);
@@ -842,13 +830,24 @@ pub fn choose(net: Option<&FastNet>, real: &GameOfSix, skill: &Skill, budget: f6
     }
 }
 
+/// What the network says of each move, a hundred to a turn as the rules count, and what they say beside it.
+fn asked(net: &FastNet, g: &GameOfSix, moves: &[Move], mix: f64, rng: &mut Rng) -> Vec<f64> {
+    // it counts in levels, up to three
+    let mut w: Vec<f64> = net.evaluate_moves(&squeeze(g), moves.to_vec(), false).1.iter().map(|&q| q as f64 * 300.0).collect();
+    if mix > 0.0 && g.phase == Phase::Play {
+        let own = weighed(g, moves, CAREFUL, rng);
+        w.iter_mut().zip(own).for_each(|(w, v)| *w += mix * v.clamp(-500.0, 500.0));
+    }
+    w
+}
+
 /// Good moves for somebody who asks, the best first.
 pub fn advise(net: Option<&FastNet>, real: &GameOfSix, seed: u64) -> Vec<Move> {
     let mut rng = Rng::new(seed);
     let g = &deal_anew(real, real.current, &mut rng);
     let moves = g.legal_moves();
     let w: Vec<f64> = match net {
-        Some(net) => net.evaluate_moves(&squeeze(g), moves.clone(), false).1.iter().map(|&q| q as f64).collect(),
+        Some(net) => asked(net, g, &moves, SKILLS[2].net.unwrap(), &mut rng),
         None if g.phase == Phase::Return => {
             let first = give_back(g, &moves, &CAREFUL);
             (0..moves.len()).map(|i| (i == first) as u8 as f64).collect()
