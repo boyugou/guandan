@@ -54,7 +54,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   const guest = await person('小丁丁', [keyboard], `${at}#join`);
   await press(guest, '进房间');
   await guest.waitForSelector('.gist');
-  must((await guest.locator('.gist').textContent()).includes('只能看上一轮'), 'the guest reads that only the last trick can be looked up');
+  must((await guest.locator('.gist').textContent()).includes('只能回看上一轮'), 'the guest reads that only the last trick can be looked up');
   must((await guest.locator('.gist b').textContent()).includes('不洗牌') && (await host.locator('.gist b').count()) === 0, 'the guest reads first what is not as usual');
   await guest.waitForTimeout(600);
   await shoot(guest, 'room');
@@ -145,9 +145,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
 
   // the host ends it for all
   await press(host, '菜单');
-  await press(host, '全桌一样');
+  await press(host, '房间设置');
   await host.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent === '打字聊天').click());
-  must(await host.evaluate(() => document.querySelector('[aria-label="出过的牌"] button').disabled), 'what may be looked up is fixed for the match');
+  must(await host.evaluate(() => document.querySelector('[aria-label="洗牌"] button').disabled && !document.querySelector('[aria-label="回看出牌"] button').disabled), 'the rules are fixed for the match, and what may be looked up is not');
   await host.keyboard.press('Escape');
   await guest.locator('.talk-button').click();
   await guest.waitForSelector('.own-words p');
@@ -163,7 +163,7 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.waitForSelector('.talk', { state: 'detached' });
   for (let i = 0; i < 900; i++) {
     const n = await guest.evaluate(() => {
-      document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();
+      document.querySelector('[aria-label="回看出牌"]:not(:disabled)')?.click();
       return new Promise((ok) => setTimeout(() => {
         const title = document.querySelector('.past h2')?.textContent;
         // a trick that has only just begun shows one play

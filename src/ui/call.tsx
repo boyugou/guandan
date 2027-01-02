@@ -221,7 +221,7 @@ export function PastButton({ may, disabled, onClick }: { may: boolean; disabled:
   if (!may && !text) return null;
   return (
     <span class="look-back">
-      {may && <IconButton name="past" label={t('看出过的牌')} disabled={disabled} onClick={open} />}
+      {may && <IconButton name="past" label={t('回看出牌')} disabled={disabled} onClick={open} />}
       {text && (may && m.trick !== null ? <button type="button" class="news" onClick={() => (play('tap'), open())}>{text}<b>{t('查看')}</b></button> : <span class="news" role="status">{text}</span>)}
     </span>
   );

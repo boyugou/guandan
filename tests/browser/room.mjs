@@ -198,8 +198,8 @@ async function secrets(r) {
     const rank = (c) => (c < 52 ? c >> 2 : c - 39);
     const held = Array(15).fill(0);
     for (const s of others) for (const c of all[s].hand) held[rank(c)]++;
-    const { recall } = t.scene.settings;
-    if (look.phase < 2 && (recall === 'all' ? look.out?.join() !== held.join() : 'out' in look)) wrong.add('counts of something else');
+    const { recall, counter } = t.scene.settings;
+    if (look.phase < 2 && (counter ? look.out?.join() !== held.join() : 'out' in look)) wrong.add('counts of something else');
     if (look.phase < 2 && recall !== 'all' && look.leads.length > (recall === 'last' ? 2 : 1)) wrong.add('tricks that may not be looked up');
   }
   // what came over each line is what was meant for that guest, and nothing besides

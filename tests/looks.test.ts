@@ -8,7 +8,7 @@ import { parseAsk, parseTell } from '../src/table/parse';
 import { Table } from '../src/table/table';
 import { engine, FAST, Guest, quick, until } from './kit';
 
-const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', chat: true };
+const SETTINGS: Settings = { rules: RULES, clock: 0, recall: 'all', counter: true, chat: true };
 const KEY = 'k'.repeat(16);
 const hello = (more: object) => parseAsk(JSON.stringify({ do: 'hello', v: 1, key: KEY, name: '甲', face: 1, ...more }));
 const assets = new URL('../src/assets/', import.meta.url);

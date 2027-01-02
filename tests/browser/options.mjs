@@ -30,7 +30,7 @@ for (const flat of [false, true]) {
   const shoot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/options-${name}${flat ? '-flat' : ''}.png` });
   // a set of rules is taken with one touch, and single ones are changed after it
   await press('设置');
-  await press('全桌一样');
+  await press('房间设置');
   await press('短场');
   await press('不洗牌，炸弹多');
   await page.evaluate(() => [...document.querySelectorAll('[role=switch]')].find((x) => x.textContent === '进贡').click());

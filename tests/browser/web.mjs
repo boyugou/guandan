@@ -91,7 +91,7 @@ async function person(name, url, brokers, { called = name, at = where, live = fa
     };
   }, { name: called, face, flat, tempo, sound, voice, counter: true, ...(look && { look }), ...(lang && { lang }) });
     if (init) await context.addInitScript(init);
-  if (recall) await context.addInitScript((recall) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { recall } })), recall);
+  if (recall) await context.addInitScript((may) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: may })), typeof recall === 'string' ? { recall } : recall);
   if (rounds) await context.addInitScript((rules) => location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules } })), { rounds });
   const page = await context.newPage();
   const p = { name, page, context };
@@ -771,6 +771,89 @@ const T = {
       await r.close();
     }
   },
+  /** The counter and looking back, each on its own: chosen in the room, read by everybody, and changed from one round to the next. */
+  async lookup() {
+    const view = { width: +(process.env.WIDTH ?? 844), height: +(process.env.HEIGHT ?? 390) };
+    const file = (n, what) => `lookup-${n}-${view.width}-${what}`;
+    const has = (p, label) => p.page.evaluate((label) => !!document.querySelector(`.tools [aria-label="${label}"]`), label);
+    const tools = async (p) => [await has(p, '记牌器'), await has(p, '回看出牌')].map(Number).join('');
+    const pick = (p, row, text) => p.page.evaluate(([row, text]) => {
+      const b = [...document.querySelectorAll(`.choice[aria-label="${row}"] button`)].find((x) => x.textContent.trim() === text);
+      b.scrollIntoView({ block: 'center' });
+      b.click();
+    }, [row, text]);
+    const shut = (p) => p.page.locator('.sheet.settings > header button').last().click();
+    for (const n of (process.env.PEOPLE ?? '4,6').split(',').map(Number)) {
+      const r = await room({ view, flat: !process.env.REAL, ...(n === 6 && { init: SIX }) });
+      const b = await r.join('小丁');
+      // an older page sits at the same table, where there is one
+      const old = n === 4 && OLD.length ? await r.join('老魏', { page: `${AT}old/0/` }) : await r.join('老魏');
+      for (const name of ['阿梅', '大刘', '小周'].slice(0, n - 3)) await r.join(name);
+      await pause(600);
+      await shot(r.host, file(n, 'room-host'));
+      await press(r.host, '房间设置', '.gist');
+      await pause(500);
+      await shot(r.host, file(n, 'settings'));
+      await pick(r.host, '回看出牌', '只看上一轮');
+      await pause(200);
+      await shot(r.host, file(n, 'chosen'));
+      await shut(r.host);
+      await until(() => b.page.evaluate(() => document.querySelector('.gist').textContent.includes('只能回看上一轮')), 'the guest reads it');
+      say(!(await b.page.evaluate(() => document.querySelector('.gist').textContent.includes('没有记牌器'))), `${n}: chosen in the room, and every guest reads it`);
+      await shot(b, file(n, 'room-guest'));
+      await r.begin();
+      await until(async () => (await scene(b)).look, 'dealt');
+      const told = async (p) => { const { look, settings } = await scene(p); return JSON.stringify([look.round, settings.recall, 'out' in look, look.leads.length]); };
+      const wrong = [];
+      let round = 1;
+      let want = { recall: 'last', counter: true };
+      const watch = async () => {
+        for (const p of [b, old]) {
+          const { look } = await scene(p);
+          if (look && !look.result && look.round === round && (('out' in look) !== want.counter || look.leads.length > { all: 1e3, last: 2, none: 1 }[want.recall])) wrong.push(await told(p));
+        }
+        return wrong.length > 0;
+      };
+      let seen = 0;
+      await play(r.people, async () => (await watch()) || ++seen > 40);
+      say(!wrong.length && (await tools(b)) === '11' && (await tools(old)) === '11', `${n}: the counter is there though only the last trick may be looked at ${wrong}`);
+      await shot(b, file(n, 'counter'));
+      // during the round the host wants it the other way round
+      await press(r.host, '菜单');
+      await press(r.host, '房间设置', '.sides-of button');
+      await pick(r.host, '记牌器', '不允许');
+      await pick(r.host, '回看出牌', '所有轮');
+      await pause(300);
+      await shot(r.host, file(n, 'match'));
+      await shut(r.host);
+      await sees(b, '下一副生效：没有记牌器，能回看每一轮');
+      await pause(500);
+      say(await b.page.evaluate(() => {
+        const e = document.querySelector('.comings'), r = e.getBoundingClientRect();
+        e.style.pointerEvents = 'auto';
+        const all = e.scrollWidth <= e.clientWidth + 1 && [0.03, 0.5, 0.97].every((x) => document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2) === e);
+        e.style.pointerEvents = '';
+        return all && getComputedStyle(e).opacity === '1';
+      }), `${n}: nothing lies over what they are told`);
+      await shot(b, file(n, 'told'));
+      say((await tools(b)) === '11' && !(await watch()), `${n}: everybody is told, and this round goes on as it began`);
+      await press(b, '菜单');
+      await press(b, '房间设置', '.sides-of button');
+      await pause(300);
+      say(await b.page.evaluate(() => [...document.querySelectorAll('.choice')].filter((x) => ['记牌器', '回看出牌'].includes(x.ariaLabel)).every((x) => x.textContent.includes('下一副生效') && [...x.querySelectorAll('button')].every((y) => y.disabled))), `${n}: a guest reads in the menu what holds, and changes nothing`);
+      await shot(b, file(n, 'match-guest'));
+      await shut(b);
+      await play(r.people, watch);
+      for (const p of r.people) await press(p, '下一副', '.result button');
+      await until(async () => (await scene(b)).look?.round === 2, 'the second round');
+      [round, want, seen] = [2, { recall: 'all', counter: false }, 0];
+      await play(r.people, async () => (await watch()) || (await scene(b)).look.leads.length > 2);
+      say(!wrong.length && (await tools(b)) === '01' && (await tools(old)) === '01' && (await scene(b)).look.leads.length > 2, `${n}: in the next round there is no counter, and every trick may be looked at ${wrong}`);
+      await shot(b, file(n, 'no-counter'));
+      await secrets(r);
+      await r.close();
+    }
+  },
   /** What happens to a microphone and to voices on real devices, played by the page: a call, headphones, a lock screen. */
   async mishaps() {
     const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
@@ -1220,7 +1303,7 @@ const T = {
   /** A whole match of four rounds with a guest, then another: one touch and not waiting, with seats and rules as they were. */
   async rematch() {
     const r = await room();
-    for (const text of ['设置', '全桌一样', '短场']) await press(r.host, text);
+    for (const text of ['设置', '房间设置', '短场']) await press(r.host, text);
     await press(r.host, '关闭');
     const b = await r.join('小丁丁');
     await press(b, '', '.seat.at1 .sitter');
@@ -2452,7 +2535,7 @@ const T = {
       await hears(b, '好 h p');
       say(true, `${what}: in a look of their own, and both type`);
       await play(r.people, async () => (await scene(b)).look.gone > 8);
-      say(!(await blind(b)) && !(await b.page.evaluate(() => document.querySelector('.counter, [aria-label="看出过的牌"], [aria-label="记牌器"]'))), 'nothing can be looked up');
+      say(!(await blind(b)) && !(await b.page.evaluate(() => document.querySelector('.counter, [aria-label="回看出牌"], [aria-label="记牌器"]'))), 'nothing can be looked up');
       await b.page.reload();
       await until(async () => (await scene(b))?.look, 'back');
       await agrees(r, b);

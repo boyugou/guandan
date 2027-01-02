@@ -7,7 +7,7 @@ import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
-import { recalled, settle } from './settings';
+import { onward, recalled, settle, wanted } from './settings';
 import { begun, moved, tell, type Story } from './story';
 
 export interface Thinker {
@@ -524,8 +524,14 @@ export class Table {
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
-    // rules are fixed while a match goes on, and what may be looked up is one of them
-    this.settings = this.game ? { ...settings, rules: this.settings.rules, recall: this.settings.recall } : settings;
+    // rules are fixed while a match goes on. What may be looked up is not, but a round is played to its end as it began
+    const { recall, counter, rules } = this.settings, want = wanted(settings);
+    if (!this.game) this.settings = onward(settings);
+    else if (this.over()) this.settings = { ...onward(settings), rules };
+    else {
+      const { next: _, ...now } = settings;
+      this.settings = { ...now, rules, recall, counter, ...((want.recall !== recall || want.counter !== counter) && { next: want }) };
+    }
     this.fit();
     this.room();
     this.go();
@@ -549,6 +555,7 @@ export class Table {
     if (this.six && !this.chairs.every((c) => c.person?.port)) return false;
     this.game?.close();
     const seed = crypto.getRandomValues(new Uint32Array(2));
+    this.settings = onward(this.settings);
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
     this.story = begun();
     // what was seen in the match before is over
@@ -566,8 +573,12 @@ export class Table {
   /** The host does not wait any longer for those who have not said that they are ready. */
   goOn() {
     if (!this.over()) return;
-    this.game!.next();
+    this.another();
     this.changed();
+  }
+  private another() {
+    this.settings = onward(this.settings);
+    this.game!.next();
   }
   /** Everybody gets up: before a match nobody is waited for, but each finds the old seat. */
   rise() {
@@ -575,6 +586,7 @@ export class Table {
   }
   /** Back into the room. */
   end() {
+    this.settings = onward(this.settings);
     this.game?.close();
     this.game = null;
     for (const p of [...this.people.values()]) if (!p.port) this.leave(p);
@@ -656,7 +668,7 @@ export class Table {
       const next = () => {
         // after the last round of a match comes the first of another
         if (look.phase === Phase.MatchOver) this.story = begun();
-        game.next();
+        this.another();
         this.record();
         this.changed();
       };
@@ -762,7 +774,7 @@ export class Table {
           settings: this.settings,
           me,
           host: p.host,
-          look: this.game && me !== null ? recalled(this.game.look(me), this.settings.recall) : null,
+          look: this.game && me !== null ? recalled(this.game.look(me), this.settings) : null,
           left: this.clockLeft(left),
           turn: this.turn,
           ready: [...this.ready],

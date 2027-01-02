@@ -166,7 +166,7 @@ export function Room({ scene }: { scene: Scene }) {
           <p class="offer">{t('点自己的头像可以更换形象，依次点两个座位可以互换。要邀请好友，请用网页版或 Mac、iPhone 应用开房间。')}</p>
         ) : n === 6 && !can ? <div class="offer missing"><b role="status">{waits}</b><p>{t('人到齐后，由{name}开始。', { name: boss })}</p></div>
           : <p class="offer">{people < n ? t('等待{name}开始。空座位由机器人补上。', { name: boss }) : t('人已到齐，等待{name}开始。', { name: boss })}</p>}
-        <button type="button" class="gist" onClick={() => (sheet.value = 'rules')}><Icon name="book" /><span>{!table && unusual(scene.settings) ? <><b>{t('这桌不一样：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
+        <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => (sheet.value = 'rules')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
         {table && !real && <Button kind="main" class="begin" disabled={!can} onClick={begin}>{waits || (people > 1 ? t('开始（{n} 人）', { n: people }) : t('开始'))}</Button>}
         {!real && (company.value || door) && <div class="pair">
           {company.value && <Button kind="quiet" class="same-room" onClick={() => (sheet.value = 'together')}>{t('避免回声')}</Button>}
