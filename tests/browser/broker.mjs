@@ -37,7 +37,7 @@ export class Weather {
   /** Until `size` bytes have arrived over there. */
   async carry(size = 1) {
     for (let n = Math.ceil(size / 1300); n; n--) {
-      for (let wait = this.delay + 200; this.out || Math.random() * 100 < this.loss; wait *= 2) await pause(wait);
+      for (let wait = this.delay + 200; this.out || Math.random() * 100 < this.loss; wait = Math.min(8000, wait * 2)) await pause(wait);
     }
     await pause(this.delay / 2);
   }
@@ -141,7 +141,8 @@ export class Broker {
   }
   async close() {
     this.die();
-    await new Promise((ok) => this.server.close(ok));
+    // whoever still waits at the door is not waited for
+    this.server.close();
   }
 }
 

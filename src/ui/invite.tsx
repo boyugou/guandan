@@ -61,7 +61,7 @@ export function Invitation() {
         )}
         {web ? (
           <>
-            <p role="status">{up ? t('发链接或者扫码，朋友点开就进来。这一页要开着。') : late.value ? t('连不上网，还在试。朋友现在进不来。') : t('正在开门，稍等一下。')}</p>
+            <p role="status">{up ? t('发链接或者扫码，朋友点开就进来。这一页要开着。') : door.web.value?.barred.value ? t('这里的网好像不让网页开房间。换成手机流量或者热点，房间会自己开好。') : late.value ? t('连不上网，还在试。朋友现在进不来。') : t('正在开门，稍等一下。')}</p>
             <div class="send">
               {share && <Button kind="main" onClick={share}>{t('发给朋友')}</Button>}
               <Button kind={share ? 'plain' : 'main'} class="copy" onClick={copy}>{copied.value ? t('复制好了') : t('复制链接')}</Button>

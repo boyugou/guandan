@@ -49,6 +49,8 @@ export class WebRoom implements Lan {
   readonly up = signal(false);
   /** The page that deals has no line to anybody: no broker, and nobody directly. */
   readonly alone = signal(false);
+  /** The network here lets web pages through, and not the way to the brokers. */
+  readonly barred = signal(false);
   private hub: Hub | null = null;
   private closed = false;
   private room!: Room;
@@ -79,6 +81,7 @@ export class WebRoom implements Lan {
     this.onkept((this.kept = kept));
     const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body }));
     hub.onhear = (_, body, from) => void this.hear(body, from);
+    hub.onbarred = (barred) => (this.barred.value = barred);
     hub.onchange = () => {
       this.up.value = hub.up > 0;
       // whoever was here before looks whether their line still holds
@@ -198,7 +201,7 @@ export class WebRoom implements Lan {
 // ---- a guest ----
 
 /** What keeps a guest from getting in, as far as it is known. */
-export type Trouble = null | 'net' | 'nobody';
+export type Trouble = null | 'net' | 'nobody' | 'barred';
 
 /** Like a WebSocket, as much of one as `far` in link.ts uses. */
 export class WebLine {
@@ -261,7 +264,8 @@ export class WebLine {
       const waits = Date.now() - began;
       // is it the host who does not answer, or are one's own lines dead?
       if (waits > 3000) hub.doubt();
-      if (!hub.up ? waits > 6000 : waits > 8000) way.trouble.value = hub.up ? 'nobody' : 'net';
+      if (hub.barred) way.trouble.value = 'barred';
+      else if (!hub.up ? waits > 6000 : waits > 8000) way.trouble.value = hub.up ? 'nobody' : 'net';
     };
     way.onup = (which) => !this.pair && which.publish(`${room.topic}/h`, word);
     call();

@@ -17,6 +17,8 @@ const ALIVE = 20;
 const PATIENCE = [7000, 15_000];
 /** ms in which a broker has to answer when a line may be dead: after a sleep, and when something is not confirmed. */
 const WOKEN = 2500, DOUBT = 5000;
+/** ms without any broker until the page asks whether there is a network at all, and until it asks again. */
+const WITHOUT = 9000, ASK = 30_000;
 const LARGEST = 2 ** 17;
 
 const utf8 = new TextEncoder();
@@ -189,6 +191,20 @@ export class Broker {
   }
 }
 
+/**
+ * Whether the web can be reached: the page's own address, past everything that is kept. Any answer will do. An app holds
+ * its page itself and learns nothing from that.
+ */
+async function reachable(): Promise<boolean> {
+  if ('guandanApp' in window || !/^https?:$/.test(location.protocol)) return false;
+  try {
+    await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class Hub {
   /** Something has come, on a topic that was subscribed to. */
   onhear: (topic: string, body: Bytes, from: Broker) => void = () => {};
@@ -196,8 +212,22 @@ export class Hub {
   onchange: (which: Broker) => void = () => {};
   private readonly topics: Set<string>;
   private brokers: Broker[] = [];
-  private readonly wake = () => document.visibilityState === 'visible' && this.brokers.forEach((b) => b.check());
+  private readonly wake = () => {
+    if (document.visibilityState !== 'visible') return;
+    // it may be another network now, and another answer
+    this.asked = 0;
+    for (const b of this.brokers) b.check();
+  };
   private doubted = 0;
+  /**
+   * Web pages come through and no broker does. Theirs are ports that the networks of some firms, schools and hotels do
+   * not let out (8084, 8884, 8081); none of the operators takes us on 443 (docs/online.md).
+   */
+  barred = false;
+  onbarred: (barred: boolean) => void = () => {};
+  private since = Date.now();
+  private asked = 0;
+  private readonly watch = setInterval(() => void this.look(), 1000);
   /** From Wi-Fi to mobile, where a browser tells. */
   private readonly net = (navigator as { connection?: EventTarget }).connection;
 
@@ -210,6 +240,20 @@ export class Hub {
   }
   get up() {
     return this.brokers.filter((b) => b.up).length;
+  }
+  private bar(barred: boolean) {
+    if (barred !== this.barred) this.onbarred((this.barred = barred));
+  }
+  private async look() {
+    const now = Date.now();
+    if (this.up) {
+      this.since = now;
+      return this.bar(false);
+    }
+    if (now - this.since < WITHOUT || now - this.asked < ASK) return;
+    this.asked = now;
+    const web = await reachable();
+    this.bar(web && !this.up);
   }
   /** Something got no answer. It may be the other side, or one's own lines, which may be dead without having said so. */
   doubt() {
@@ -240,7 +284,8 @@ export class Hub {
     removeEventListener('online', this.wake);
     this.net?.removeEventListener?.('change', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
-    this.onhear = this.onchange = () => {};
+    clearInterval(this.watch);
+    this.onhear = this.onchange = this.onbarred = () => {};
     for (const b of this.brokers) b.close();
   }
 }
