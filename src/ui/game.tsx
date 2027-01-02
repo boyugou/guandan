@@ -13,7 +13,7 @@ import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
-import { PracticeTools, Trying } from './practice';
+import { PracticeTools, Trying } from './later-on';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';

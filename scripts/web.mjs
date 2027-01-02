@@ -25,7 +25,9 @@ const asked = (x) => later(x) && x.originalFileNames.some((f) => /(world|air)\/(
 export const veil = () => ({
   name: 'veil',
   apply: 'build',
-  transformIndexHtml: { order: 'pre', handler: (html) => html.replace(/src="\/(src\/assets\/eggs\/\w+\.webp)"/g, (_, f) => `src="data:image/webp;base64,${readFileSync(at(f), 'base64')}"`) },
+  transformIndexHtml: { order: 'pre', handler: (html) => html
+    // lines that only explain something to whoever reads the source
+    .replace(/^\s*(\/\/.*|\/\*\*.*\*\/|<!--.*-->)\n/gm, '').replace(/src="\/(src\/assets\/eggs\/\w+\.webp)"/g, (_, f) => `src="data:image/webp;base64,${readFileSync(at(f), 'base64')}"`) },
 });
 
 /** @returns {import('vite').Plugin} */
@@ -48,7 +50,7 @@ export const web = () => ({
       // not where the plain table is played: the class is set by the script before this one
       const ahead = scene.length ? `<script>if (!document.documentElement.classList.contains('flat')) for (const id of ${JSON.stringify(scene)}) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.crossOrigin = ''; l.href = './' + id; document.head.append(l); }</script>\n    ` : '';
       const early = late.map((tag) => `<link ${tag.includes('<script') ? 'rel="modulepreload"' : 'rel="preload" as="style"'} crossorigin href="${/(?:src|href)="([^"]+)"/.exec(tag)[1]}">\n    `).join('');
-      return html.replace('<style>', () => early + ahead + hint(/\.woff2$/, 'font') + '<style>');
+      return html.replace('<style>', () => early + ahead + hint(/\/(display-(?!more-)|index-)[\w-]+\.woff2$/, 'font') + '<style>');
     },
   },
   async generateBundle(_, bundle) {

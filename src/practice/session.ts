@@ -11,6 +11,7 @@ import { NAMES, Table, text, type Saved, type Thinker } from '../table/table';
 import { engine, get as kept, goOn, hooks, me, pace, prefs, put as keep, robots, session, store } from '../ui/state';
 import { t } from '../lang';
 import { needed, wayFrom } from './endgame';
+import { opened } from './opened';
 import PROBLEMS from './problems.json';
 import { KEEP, outcome, replay, roundOf, type Outcome, type Round } from './record';
 import { Review } from './review';
@@ -23,8 +24,6 @@ export interface Playing { kind: 'again'; n: number; back: Back; round: Round; f
 export interface Solving { kind: 'problem'; n: number; back: Back; of: number; at: number; table: Table; goal: number }
 export type Practice = Looking | Playing | Solving;
 
-/** The list of what there is to practise. */
-export const opened = signal(false);
 /** In the look-back: the hands of all four at that moment. */
 export const hands = signal(false);
 let count = 0;

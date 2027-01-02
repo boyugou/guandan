@@ -6,7 +6,7 @@ import { objectionable } from '../table/say';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { claim } from '../deals';
-import { opened } from '../practice/session';
+import { opened } from '../practice/opened';
 import { askAgain, update } from '../pwa';
 import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
@@ -15,7 +15,7 @@ import { Poster } from './plain';
 import { Last } from './choosing';
 import { pasting } from './paste';
 import { backToRoom, busy, callRobots, choosing, canHost, decline, goOn, invited, join, matches, me, openRoom, ownRoom, prefer, prefs, rename, sheet, sitAlone, webRoom } from './state';
-import { OwnEgg } from './wardrobe';
+import { OwnEgg } from './own';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
 export function NameField({ onEnter, still }: { onEnter?: () => void; still?: boolean }) {

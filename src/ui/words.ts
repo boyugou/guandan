@@ -69,3 +69,5 @@ export function breaks(cards: readonly Card[], hand: readonly Card[], level: num
 /** What the host allows, in a few words: on the card of the rules, and when it is changed. */
 export const mayCount = (on: boolean) => (on ? t('有记牌器') : t('没有记牌器'));
 export const mayRecall = (r: Recall) => ({ all: t('能回看每一轮'), last: t('只能回看上一轮'), none: t('不能回看出牌') })[r];
+/** By which cards lie in order: the level above the aces, the jokers above that. */
+export const strength = (c: Card, level: number) => (c >= 52 ? c * 4 : c >> 2 === level ? 200 - (c & 3) : (c >> 2) * 4 + 3 - (c & 3));

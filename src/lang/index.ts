@@ -3,17 +3,24 @@
 // one more line below; docs/languages.md says what else belongs to it.
 
 import { signal } from '@preact/signals';
-import { en } from './en';
 
 /** Where the number `{n}` changes the words, each form has its own: `{ one: '{n} card left', other: '{n} cards left' }`. */
 export type Word = string | (Partial<Record<Intl.LDMLPluralRule, string>> & { other: string });
 export type Words = Record<string, Word>;
 export type Lang = 'zh' | 'en';
 /** What each language calls itself. */
-export const LANGS: Record<Lang, { name: string; html: string; words: Words }> = {
+export const LANGS: Record<Lang, { name: string; html: string; words: Words; /** brings the words, which are a file of their own: nobody waits for those of others */ get?: () => Promise<Words> }> = {
   zh: { name: '中文', html: 'zh-Hans', words: {} },
-  en: { name: 'English', html: 'en', words: en },
+  en: { name: 'English', html: 'en', words: {}, get: () => import('./en').then((m) => m.en) },
 };
+export const learnt = (l: Lang) => !LANGS[l].get;
+/** Before a language is shown, its words have to be here. */
+export async function learn(l: Lang) {
+  const one = LANGS[l];
+  if (!one.get) return;
+  one.words = await one.get();
+  delete one.get;
+}
 /** Everything that shows words follows it. */
 export const lang = signal<Lang>('zh');
 /** Which language is printed on the jokers: many who read Chinese know them as JOKER. */

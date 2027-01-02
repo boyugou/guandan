@@ -12,14 +12,12 @@ import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
-import { opened } from '../practice/session';
-import { PracticeLayer, PracticeSheet } from './practice';
+import { opened } from '../practice/opened';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
-import { Settings } from './settings';
-import { OnlineNotice } from './privacy';
+import { OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
 import { busy, choosing, dealHere, decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
@@ -31,7 +29,6 @@ import { Spoken } from './spoken';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
-import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次加入需要的时间较长。')],

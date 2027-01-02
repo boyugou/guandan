@@ -2,11 +2,11 @@
 
 import { effect, signal } from '@preact/signals';
 import { Engine, Phase, Taste } from '../engine/engine';
-import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
+import { jokers, lang, LANGS, learn, learnt, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
-import { before } from '../fresh';
+import { before, renewed } from '../fresh';
 import { keep, shutIn, withFriends, type Kept as Match } from './kept';
-import { rules } from '../load';
+import { Missed, rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
 import { excluded } from '../mutes';
 import { Door, far, near, type Link, type Me } from '../net/link';
@@ -95,9 +95,19 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
 effect(() => put('prefs', prefs.value));
+/** The language that was chosen, and the one on the jokers. */
+const chosen = (p: Prefs): [Lang, Lang] => {
+  const l = p.lang in LANGS ? p.lang : 'en';
+  return [l, p.jokers ?? l];
+};
+const learned = signal(0);
+const words = () => Promise.all(chosen(prefs.peek()).map(learn)).then(() => void learned.value++);
 effect(() => {
-  lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
-  jokers.value = prefs.value.jokers ?? lang.value;
+  void learned.value;
+  const both = chosen(prefs.value);
+  // until the words are here, the language stays as it was
+  if (!both.every(learnt)) return void words().catch(() => void renewed());
+  [lang.value, jokers.value] = both;
   four.value = prefs.value.four;
   document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
@@ -176,7 +186,11 @@ export function rename(text: string) {
 export let engine: Engine;
 export let robots: Robots;
 export async function start() {
-  engine = await Engine.start(await rules());
+  const [wasm] = await Promise.all([rules(), words().catch(async (e) => {
+    if (await renewed()) return new Promise<void>(() => {});
+    throw new Missed(`words: ${e?.message ?? e}`);
+  })]);
+  engine = await Engine.start(wasm);
   robots = new Robots(engine);
   resume();
 }

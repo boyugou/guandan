@@ -2,16 +2,18 @@ import stillUrl from './assets/still.mp4?url';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 import './fonts.css';
+import './fonts-more.css';
 import './ui/style.css';
 import './pwa';
-import { t } from './lang';
+import { learnt, t } from './lang';
 import { Missed } from './load';
 import { App } from './ui/app';
 import { watchBack } from './ui/back';
 import { left } from './arrive';
 import { early, live } from './ui/live';
+import { fetchSoon } from './ui/later-on';
 import { watchStage } from './ui/stage';
-import { session, start } from './ui/state';
+import { prefs, session, start } from './ui/state';
 
 const veil = document.getElementById('veil');
 // without its style it does not begin: index.html says so, and offers to try again
@@ -27,8 +29,10 @@ async function begin() {
       await new Promise<void>((again) => {
         const box = document.createElement('div');
         const button = document.createElement('button');
-        box.append(Object.assign(document.createElement('p'), { textContent: t('下载没有完成。请检查网络，然后重试。') }), button);
-        button.textContent = t('重试');
+        // what did not come may be the words themselves
+        const here = learnt(prefs.peek().lang);
+        box.append(Object.assign(document.createElement('p'), { textContent: here ? t('下载没有完成。请检查网络，然后重试。') : 'The download did not finish. Check your connection and try again.' }), button);
+        button.textContent = here ? t('重试') : 'Try again';
         const go = () => (removeEventListener('online', go), box.remove(), again());
         button.onclick = go;
         addEventListener('online', go);
@@ -56,6 +60,7 @@ try {
   const stop = effect(() => {
     if (live.value === null) return;
     clearInterval(slow);
+    fetchSoon();
     veil?.classList.add('gone');
     setTimeout(() => (veil?.remove(), stop()), 700);
   });
