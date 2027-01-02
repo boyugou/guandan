@@ -38,8 +38,8 @@ interface Notes {
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
 /** By how many cm back and to the right, for each of the things that an egg or the heap would touch there. */
-const FOUR: Record<string, [number, number]> = { basin: [7, 4.5] };
-const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 3, glass: 3, cup: 2.5, eggs: 5.8, pot: 2.5, box: 5, noodles: 4, kaki: 5.6, milk: 4.2 };
+const FOUR: Record<string, [number, number]> = { basin: [8, 4.5], pot: [3, 0], mug: [1.5, 0], noodles: [3, 0], beer: [1, 0] };
+const BEHIND: Record<string, number> = { mug: 3, basin: 10.5, beer: 3.2, bowl: 6, glass: 3, cup: 3, eggs: 5.8, pot: 5.5, box: 5, noodles: 5, kaki: 5.6, milk: 4.2, globe: 3 };
 
 /** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
 const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];

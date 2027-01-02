@@ -34,7 +34,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
   function treeOf(g) {
     let t = trees.get(g);
     if (t) return t;
-    const at = g.getAttribute('position'), ix = g.index, n = (ix ? ix.count : at.count), v = new V(), T = new Float32Array(n * 3);
+    const at = g.getAttribute('position'), ix = g.index, n = (ix ? g.userData.far ?? ix.count : at.count) /* the coarser lists behind it are the same thing once more */, v = new V(), T = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) v.fromBufferAttribute(at, ix ? ix.getX(i) : i).toArray(T, i * 3);
     trees.set(g, (t = plant(T)));
     return t;
@@ -146,7 +146,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     kept.set(key, o);
     return o;
   }
-  let many = 0;
+  let many = 0, few = false;
   function solid(mesh, m, of, part, key = mesh) {
     return stamp(key, m.elements, () => { const tree = treeOf(mesh.geometry), to = m.clone(); return { tree, to, back: to.clone().invert(), box: around(to, tree.nodes[0].box), of, part }; });
   }
@@ -176,13 +176,14 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
       else if (o === s.mats.group) [of, part] = ['mat', 'mat'];
       else if (o === s.world.group) [of, part] = ['place', 'place'];
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, shape); out.push(solid(o, shape.premultiply(o.matrixWorld), `seed`, 'seed', s.world.seeds[i].now)); } }
-      else if (o.isMesh && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
+      else if (o.isMesh && o.material.colorWrite !== false && !o.material.isShaderMaterial && !/^(layer|sky)/.test(o.name)) {
         const p = part === 'egg' ? o.userData.part ?? 'shell' : part === 'place' ? o.name || o.parent.name : part;
         out.push(solid(o, o.matrixWorld, part === 'place' ? p : of, p));
       }
       for (const c of o.children) walk(c, of, part);
     };
     walk(s.scene, '', 'rest');
+    if (few) return out.filter((o) => o.of !== 'seed');
     const whose = new Map();
     for (const c of s.orphans) whose.set(c, 'gone');
     for (const c of s.hand.values()) whose.set(c, 'hand');
@@ -321,6 +322,22 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
   }
   window.solid = {
     stage: s, cuts, all,
+    /** From here on everything that is left to chance, and every clock, goes the same way for the same number. */
+    seed(from) {
+      let n = from;
+      Math.random = () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+      for (let i = 0; i < 9; i++) Math.random();
+      const on = 100 - s.clock;
+      for (const p of s.plans) p.at += on;
+      for (const k of ['clock', 'awake', 'news']) s[k] += on;
+      s.cast = -1, s.sway.set(0, 0, 0), s.swayTo.set(0, 0, 0);
+      for (const e of s.eggs) Object.assign(e, { seed: Math.random() * 100, blink: 2, yaw: e.home, felt: null, doze: false }), ['glance', 'lean', 'roll', 'up', 'speed', 'squash', 'jolt', 'sleep', 'pitch', 'tight', 'chat'].forEach((k) => (e[k] = 0));
+      Object.assign(s.minds, { clock: 0, since: 0, fidget: 11, dozing: null, thrown: null }), s.minds.glance.forEach((g, i) => ((g.at = null), (g.until = 3 + i * 1.3)));
+      for (const x of s.world.seeds) x.at.y = -9, x.now.rotation.y = Math.random() * 7;
+      s.world.keep(s.world.taken);
+    },
+    /** Only what stands: eggs, and the things of the place. Without cards it is some ten times as fast. */
+    few(on) { few = on; },
     step() { s.stir(1), s.frame((ms += 1000 / 60)); },
     look() {
       pictures++;

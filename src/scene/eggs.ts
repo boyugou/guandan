@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { shaded } from './light';
+import { bow } from './seating';
 import type { Workshop } from './workshop';
 
 export type Mood = 'calm' | 'think' | 'glad' | 'sad' | 'away';
@@ -50,7 +51,7 @@ export class Egg {
   private seed = Math.random() * 100;
   private home = 0;
   private gold: THREE.MeshStandardMaterial | null = null;
-  private way: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+  private way: { from: THREE.Vector3; to: THREE.Vector3; aside: readonly [number, number]; t: number } | null = null;
   private felt: { what: Feeling; left: number; of: number } | null = null;
   /** Its eyes fall shut, its head sinks, and up it comes again. */
   doze = false;
@@ -100,9 +101,9 @@ export class Egg {
     this.up = high;
     this.speed = 0;
   }
-  /** Hops over the table to another seat. */
-  go(x: number, z: number, home: number) {
-    this.way = { from: this.root.position.clone(), to: new THREE.Vector3(x, 0, z), t: 0 };
+  /** Hops over the table to another seat, in a bow where somebody else would be in the way. */
+  go(x: number, z: number, home: number, aside: readonly [number, number] = [0, 0]) {
+    this.way = { from: this.root.position.clone(), to: new THREE.Vector3(x, 0, z), aside, t: 0 };
     this.home = home;
   }
   hop(strength = 1) {
@@ -165,6 +166,7 @@ export class Egg {
       const w = this.way;
       w.t = Math.min(1, w.t + dt / 0.85);
       this.root.position.lerpVectors(w.from, w.to, w.t);
+      this.root.position.x += w.aside[0] * bow(w.t), this.root.position.z += w.aside[1] * bow(w.t);
       if (w.t < 0.8) this.hop(0.85);
       if (w.t >= 1) this.way = null;
     }
