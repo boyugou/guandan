@@ -42,10 +42,10 @@ const KEY = 'pictures-of-the-game';
 const bomb = (m) => [E.Kind.Bomb, E.Kind.StraightFlush, E.Kind.JokerBomb].includes(m.kind);
 
 /** Lets the hand-written player play deal after deal and keeps the position that is worth most. */
-function find(worth, deals = 1500) {
+function find(worth, { deals = 1500, rules = E.RULES, start } = {}) {
   let best = null;
   for (let seed = 1; seed <= deals; seed++) {
-    const game = engine.open(E.RULES, [seed, 77]);
+    const game = engine.open(rules, [seed, 77], start);
     for (let n = 0; n < 200 && game.look(0).phase === E.Phase.Play; n++) {
       const look = game.look(0);
       if (look.current === 0) {
@@ -84,15 +84,27 @@ const POSITION_TURN = () => find((look, game) => {
   if (game.legal().filter((m) => m.cards.length && !bomb(m)).length < 2) return null;
   return { value: trick(look).length * 4 + look.last.cards.length * 2 + wilds * 3 + (look.hand.includes(53) ? 2 : 0) + pictures * 0.3 };
 });
+/** Six people, the sun about to rise: a turn of one's own, with plays of several others on the table. */
+const SIX = { ...E.RULES, people: 6 };
+const POSITION_SIX = () => find((look, game) => {
+  if (!look.last || bomb(look.last) || look.finished.length || look.hand.length < 15 || look.hand.length > 21) return null;
+  if (game.legal().filter((m) => m.cards.length && !bomb(m)).length < 2) return null;
+  const wilds = look.hand.filter((c) => c === look.level * 4 + 1).length;
+  return { value: trick(look).length * 4 + look.last.cards.length * 2 + wilds * 3 + (look.hand.includes(53) ? 2 : 0) };
+}, { deals: 400, rules: SIX, start: { levels: [12, 11], banker: 0 } });
 const positions = {};
-const position = (name) => (positions[name] ??= { bomb: POSITION_BOMB, end: POSITION_END, turn: POSITION_TURN }[name]());
+const position = (name) => (positions[name] ??= { bomb: POSITION_BOMB, end: POSITION_END, turn: POSITION_TURN, six: POSITION_SIX }[name]());
 
 /** As the game itself keeps a match: src/table/table.ts. */
-const saved = (game) => ({
+/** Three in what came for the New Year and three as they always are, so that both are seen. */
+const FRIENDS = { 1: say('三姐'), 3: say('大刘'), 5: say('豆豆') };
+const AT_SIX = [[0], [1, 's15h18b18'], [6], [5, 's14h17b17n7'], [7], [2, 's17h20b20']];
+const saved = (game, six) => ({
   v: 1,
-  settings: { rules: E.RULES, clock: 0, recall: 'all', chat: true },
-  chairs: [0, 6, 7, 2].map((face, i) => ({ robot: 3, face, ...(!i && { person: { key: KEY, name: PEOPLE[0], face, host: true } }) })),
+  settings: { rules: six ? SIX : E.RULES, clock: 0, recall: 'all', chat: true },
+  chairs: (six ? AT_SIX : [[0], [6], [7], [2]]).map(([face, look], i) => ({ robot: 3, face, ...(look && { person: { key: `${KEY}-${i}`, name: FRIENDS[i], face, look, host: false } }), ...(!i && { person: { key: KEY, name: PEOPLE[0], face, host: true } }) })),
   game,
+  ...(six && { friends: true, lan: true }),
 });
 
 // ---- the page ----
@@ -109,7 +121,7 @@ const address = () => `http://localhost:${server.address().port}/`;
 const sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** A page with the game in it, whose time stands still from when the table is there. */
-async function open(browser, { width, height, scale = 2, game = null, place = 'yard', lan = false, prefs = {} }) {
+async function open(browser, { width, height, scale = 2, game = null, place = 'yard', lan = false, six = false, prefs = {} }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: 'dark', locale: LANG || 'zh-CN' });
   await context.addInitScript(({ stored, lan }) => {
     for (const [k, v] of Object.entries(stored)) localStorage.setItem(`guandan.${k}`, JSON.stringify(v));
@@ -124,7 +136,7 @@ async function open(browser, { width, height, scale = 2, game = null, place = 'y
     // A room on the web needs the internet. In the picture it has a link that leads nowhere, and no second way in.
     if (lan === 'web') Object.defineProperty(crypto, 'subtle', { value: undefined });
     if (lan) window.guandanLan = { open: async () => ({ links: [lan === 'web' ? 'https://boyugou.github.io/guandan/play/#r=this-room-is-a-picture' : 'http://192.168.1.23:8899/'] }), close() {}, send() {}, drop() {}, onguest() {} };
-  }, { stored: { key: KEY, prefs: { name: PEOPLE[0], face: 0, place, sound: 0, voice: 0, music: false, ...prefs }, ...(game && { table: saved(game) }) }, lan });
+  }, { stored: { key: KEY, prefs: { name: PEOPLE[0], face: 0, place, sound: 0, voice: 0, music: false, ...prefs }, ...(game && { table: saved(game, six) }) }, lan });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error('in the page:', e.message));
   await page.goto(address());
@@ -201,6 +213,18 @@ const scenes = {
     await g.press('继续牌局');
     await g.run(3400);
   },
+  async six(g) {
+    await g.press('继续牌局');
+    await g.run(1000);
+    await sleep(200);
+    // the three friends are there again, in what they wear
+    await g.page.evaluate((all) => all.forEach(([face, look, name], i) => {
+      if (!name) return;
+      window.guandanLan.onguest(i, 'open');
+      window.guandanLan.onguest(i, 'text', JSON.stringify({ do: 'hello', v: 1, seats: 6, key: `pictures-of-the-game-${i}`, name, face, look }));
+    }), AT_SIX.map((who, i) => [...who, FRIENDS[i]]));
+    await g.run(5200);
+  },
   async bomb(g, before) {
     await g.press('继续牌局');
     await g.run(3000);
@@ -231,13 +255,13 @@ const scenes = {
     await g.run(2200);
   },
 };
-const needs = { turn: 'turn', bomb: 'bomb', end: 'end' };
+const needs = { turn: 'turn', six: 'six', bomb: 'bomb', end: 'end' };
 
-// Every picture shows another place, so that all four are seen.
-const WHERE = { bomb: 'yard', home: 'yard', turn: 'lamp', room: 'feast', end: 'lake' };
+// Every picture shows another place.
+const WHERE = { bomb: 'yard', home: 'yard', turn: 'lamp', room: 'feast', end: 'lake', six: 'summit' };
 
 async function still(browser, name, path, size, { app = false } = {}) {
-  const g = await open(browser, { ...size, place: WHERE[name], lan: app || (name === 'room' && 'web'), game: needs[name] ? position(needs[name]).game : null });
+  const g = await open(browser, { ...size, place: WHERE[name], six: name === 'six', lan: app || name === 'six' || (name === 'room' && 'web'), game: needs[name] ? position(needs[name]).game : null });
   await scenes[name](g);
   // nobody blinks in a picture
   for (let t = 0; t < 1000 && (await g.page.evaluate(() => document.querySelector('canvas.world').stage.eggs.some((e) => e.blink < 0.1))); t += 33) await g.run(33);
@@ -272,6 +296,13 @@ async function film(browser, name, size, { game, play, fade = 0, rate = 30, crf 
   console.log(`${relative(root, SITE)}/${name}.mp4, .webm and .webp, ${length.toFixed(1)} s`);
 }
 
+/** Only the table: a title and a portrait have no buttons. */
+const bare = (g) => g.page.evaluate(() => {
+  document.querySelector('canvas.world').stage.setMenu([]);
+  document.querySelector('#app').style.visibility = 'hidden';
+  document.querySelector('canvas.world').style.visibility = 'visible';
+});
+
 // The link preview is a group portrait. The normal camera leaves room for the menu on the right.
 async function cover(browser) {
   const g = await open(browser, { width: 1280, height: 640, scale: 1 });
@@ -287,6 +318,7 @@ async function cover(browser) {
     jiu.sit(20.35, -4.4, 1.58, -0.44);
     for (const egg of stage.eggs) egg.eyesOn.set(0, 12, 46);
   });
+  await bare(g);
   await g.run(2850);
   const path = join(SITE, 'share.jpg');
   await g.page.screenshot({ path, type: 'jpeg', quality: 91 });
@@ -326,8 +358,7 @@ async function readme(browser) {
 const titles = (size) => ({
   play: async (g, camera) => {
     await g.run(2200);
-    // the menu is not part of the title
-    await g.page.evaluate(() => document.querySelector('canvas.world').stage.setMenu([]));
+    await bare(g);
     await g.run(4000);
     camera.begin();
     await camera.run(9000);
@@ -336,7 +367,7 @@ const titles = (size) => ({
   crf: size.height > size.width ? 27 : 26,
 });
 
-await slot('browser', 7);
+await slot('browser', 18);
 
 const browser = await playwright.chromium.launch({
   ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
@@ -369,7 +400,10 @@ try {
         }
         await camera.run(450);
         await g.put();
-        await camera.run(4200);
+        await camera.run(3600);
+        const turn = () => g.page.evaluate((hint) => [...document.querySelectorAll('.unseen button, .unseen .playing button')].some((b) => b.textContent === hint), say('提示'));
+        for (let t = 0; t < 9000 && !(await turn()); t += 100) await camera.run(100);
+        await camera.run(600);
         // and the next trick, as the game advises
         await g.press('提示');
         await g.page.waitForSelector('.unseen .card.chosen', { state: 'attached' });
@@ -379,7 +413,7 @@ try {
       },
     });
   }
-  const PICTURES = { turn: { width: 1280, height: 592, scale: 2 }, end: { width: 1280, height: 592, scale: 2 }, room: { width: 844, height: 390, scale: 3 }, phone: { width: 844, height: 390, scale: 3 }, pad: { width: 1180, height: 820, scale: 2 }, mac: { width: 1440, height: 900, scale: 2 } };
+  const PICTURES = { turn: { width: 1280, height: 592, scale: 2 }, end: { width: 1280, height: 592, scale: 2 }, six: { width: 1280, height: 592, scale: 2 }, room: { width: 844, height: 390, scale: 3 }, phone: { width: 844, height: 390, scale: 3 }, pad: { width: 1180, height: 820, scale: 2 }, mac: { width: 1440, height: 900, scale: 2 } };
   const OF = { phone: 'turn', pad: 'bomb', mac: 'home' };
   for (const [name, size] of Object.entries(PICTURES)) {
     if (!wanted('site', name)) continue;
