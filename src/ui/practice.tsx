@@ -239,7 +239,7 @@ function Look({ p }: { p: Looking }) {
           {!live.value && <Button kind="main" class="from-here" disabled={!there} onClick={onwards}>{onward}</Button>}
         </div>
       </section>
-      {there && live.value && <DiscButton word="续" label={onward} class={here ? 'from-here' : ''} onClick={onwards} />}
+      {there && live.value && <DiscButton word="开" label={onward} class={here ? 'from-here' : ''} onClick={onwards} />}
       {hands.value && <Hands scene={link.scene.value!} onClose={() => (hands.value = false)} />}
       {open.value === 'again' && <From p={p} at={at.value} onClose={() => (open.value = null)} />}
     </div>

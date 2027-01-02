@@ -147,7 +147,7 @@ export function resultOf(scene: Scene, look: Look) {
   const double = r.order.length < 5 && team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
-  const title = r.over ? (r.passed ? (won ? t('过 A，我们赢了') : t('过 A，他们赢了')) : won ? t('已打满副数，我们赢了') : t('已打满副数，他们赢了')) : won ? t('这一副我们赢') : t('这一副他们赢');
+  const title = r.over ? (r.passed ? (won ? t('过 A，我们赢了') : t('过 A，他们赢了')) : won ? t('打完了，我们赢了') : t('打完了，他们赢了')) : won ? t('这一副我们赢') : t('这一副他们赢');
   const change = (side: 0 | 1) => (
     <div class={`change ${side === us ? 'ours' : 'theirs'} ${r.before[side] !== r.after[side] ? 'moved' : ''}`} style={{ '--hops': Math.max(1, r.after[side] - r.before[side]) }}>
       <span>{side === us ? t('我们') : t('他们')}</span>
@@ -157,7 +157,7 @@ export function resultOf(scene: Scene, look: Look) {
   );
   const up = r.after[r.team] - r.before[r.team];
   const gain = [
-    r.over ? (r.passed ? '' : look.round > last ? t('加赛由头游决定胜负，') : t('级数高的队获胜，')) + t('共 {n} 副', { n: look.round }) : (double ? t('双下，') : '') + (up <= 0 ? t('级数不变') : t('升 {n} 级', { n: up })),
+    r.over ? (r.passed ? '' : look.round > last ? t('加赛决出胜负，') : t('级数高的队获胜，')) + t('共 {n} 副', { n: look.round }) : (double ? t('双下，') : '') + (up <= 0 ? t('级数不变') : t('升 {n} 级', { n: up })),
     back !== undefined && t(back === us ? '我们三次没过 A，退回 {rank}' : '他们三次没过 A，退回 {rank}', { rank: RANKS[r.after[back]] }),
     !r.over && last > 0 && look.round >= last && t('级数一样，加赛一副'),
   ].filter(Boolean).join(t('。'));

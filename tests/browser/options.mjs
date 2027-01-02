@@ -64,7 +64,7 @@ for (const flat of [false, true]) {
   }
   await page.waitForTimeout(1500);
   const text = await page.evaluate(() => document.querySelector('.result').textContent);
-  must(/已打满副数|过 A|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
+  must(/打完了|过 A/.test(text), `the match has come to its end: ${text.slice(0, 50)}`);
   const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('guandan.record')));
   const r = await book();
   must(r.matches[0] === 1 && r.rounds[0] >= 1 && r.places.reduce((a, b) => a + b) === r.rounds[0] && !r.people.length, `it is in one's own record: ${JSON.stringify(r)}`);
