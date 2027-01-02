@@ -6,7 +6,6 @@ import { lang, LANGS, t } from '../lang';
 import { Button, Sheet } from './kit';
 import { forget, record } from './record';
 import { settings } from './state';
-import './book.css';
 
 const share = ([n, won]: Tally) => (n ? `${Math.round((won / n) * 100)}%` : '');
 const Of = ({ tally, label }: { tally: Tally; label: string }) => (

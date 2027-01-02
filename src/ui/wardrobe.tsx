@@ -10,7 +10,6 @@ import { Avatar, Button, Icon, IconButton, Portrait } from './kit';
 import { live } from './live';
 import { done, mine, own } from './own';
 import { naming, prefs, session, wear } from './state';
-import './wardrobe.css';
 
 /** What the eight are, by their faces. */
 export const KINDS = () => [t('茶叶蛋'), t('咸鸭蛋'), t('鹌鹑蛋'), t('红蛋'), t('白煮蛋'), t('土鸡蛋'), t('松花蛋'), t('青花蛋')];

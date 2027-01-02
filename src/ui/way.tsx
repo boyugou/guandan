@@ -10,7 +10,6 @@ import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { RANKS, team, isMe } from './words';
 import { engine } from './state';
-import './way.css';
 
 const open = signal(false);
 const close = () => void (open.value = false);

@@ -7,7 +7,6 @@ import type { Route } from '../net/direct';
 import type { Sitter } from '../table/protocol';
 import { Avatar, Group, Sheet } from './kit';
 import { session } from './state';
-import './replace.css';
 
 /** ms between two looks. */
 const LOOK = 2000;
