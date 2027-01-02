@@ -50,7 +50,7 @@ function draw(): HTMLCanvasElement {
   });
   word(52, '小王', false);
   word(53, '大王', true);
-  for (const [i, t] of [[55, '掼'], [56, '蛋'], [57, '开局'], [58, '接着打'], [59, '开房间'], [60, '座位规矩'], [61, '设置'], [62, '进房间'], [CELL.practice, '练牌']] as const) word(i, t, i % 2 === 1);
+  for (const [i, t] of [[55, '掼'], [56, '蛋'], [57, '人机对战'], [58, '继续牌局'], [59, '好友对战'], [60, '座位规矩'], [61, '设置'], [62, '进房间'], [CELL.practice, '练牌']] as const) word(i, t, i % 2 === 1);
   at(CELL.back, () => {
     g.fillStyle = '#c8321f';
     g.fillRect(14, 14, w - 28, h - 28);
