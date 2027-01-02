@@ -7,7 +7,9 @@ import { company, lookOf } from '../looks';
 import type { Stage } from '../scene/stage';
 import { Table } from './game';
 import { Landing } from './home';
-import { early, live, LiveTable, places } from './live';
+import { again, early, live, LiveTable, places } from './live';
+import { calm, Counter } from './picture';
+import { pictureOf } from '../picture';
 import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
@@ -122,7 +124,9 @@ export function App() {
     return () => (removeEventListener('pointerdown', f), removeEventListener('keydown', f), removeEventListener('click', click));
   }, []);
   const host = useRef<HTMLDivElement>(null);
-  const { drive, place, big, lefty, flat } = prefs.value;
+  const { place, big, lefty, flat } = prefs.value;
+  const picture = pictureOf(prefs.value);
+  const { smooth } = picture;
   const look = lookOf(prefs.value);
   // how often the system took the graphics chip away, and when it did last
   const [lost, setLost] = useState(0);
@@ -168,13 +172,13 @@ export function App() {
       document.addEventListener('visibilitychange', again);
       setTimeout(again, 300);
     };
-    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())))).then(
+    import('../scene/stage').then(({ Stage }) => Stage.open(host.current!, prefs.peek().place, company(lookOf(prefs.peek())), pictureOf(prefs.peek()))).then(
       (made) => {
         clearInterval(watch);
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = anew;
-        made.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        made.still = calm.peek();
         if (live.peek() === null) return void (live.value = made);
         waiting = made;
         made.hold(true);
@@ -206,8 +210,11 @@ export function App() {
       waiting?.close();
       if (live.peek()) (live.peek() as { close(): void }).close();
     };
-  }, [flat, lost]);
+  }, [flat, lost, smooth, again.value]);
   const on = live.value;
+  /** The veil has gone: whoever waits for another picture after that is told. */
+  const seen = useRef(false);
+  if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
@@ -237,13 +244,14 @@ export function App() {
   }, [on, place]);
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && on.setLefty(lefty)), [on, lefty]);
-  useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
+  useEffect(() => void (on && on.setPicture(picture)), [on, JSON.stringify(picture)]);
+  useEffect(() => void (on && (on.still = calm.value)), [on, calm.value]);
   useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind !== 'person' || x.here, empty: x.kind === 'empty' })), scene.me ?? 0)), [on, scene, dress]);
   return (
-    <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
+    <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''} ${picture.effects ? '' : 'sober'}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />
       {on === false && <Field />}
-      {on === null && lost > 0 && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{t('正在恢复画面')}</p></div>}
+      {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
       {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={s.practice?.n} scene={scene} /> : on === false ? <Table key={s.practice?.n} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
@@ -256,6 +264,7 @@ export function App() {
       {/* over whatever is open: it has to be read and pressed */}
       {s && <Called />}
       {s && <Line />}
+      {prefs.value.fps && <Counter />}
     </div>
   );
 }

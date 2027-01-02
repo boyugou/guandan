@@ -41,6 +41,10 @@ async function look(width, height) {
   };
   await press('设置');
   await check('settings', '.sheet');
+  // everything about the picture, unfolded
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 420); });
+  await check('picture', '.sheet');
+  await page.evaluate(() => { document.querySelector('[data-part=view] .more').click(); document.querySelector('.settings .body').scrollTo(0, 0); });
   const row = await page.evaluate(() => {
     const all = [...document.querySelectorAll('.where button')].map((x) => x.getBoundingClientRect());
     const where = document.querySelector('.where'), last = where.lastElementChild;

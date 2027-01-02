@@ -210,7 +210,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   for (const other of [!flat, flat]) {
     await page.evaluate(() => document.querySelector('.tools > button:last-child').click());
     await page.waitForSelector('.sheet [role="radio"]');
-    await page.evaluate((text) => [...document.querySelectorAll('.sheet button, .sheet label')].filter((x) => x.textContent === text).at(-1).click(), other ? '简洁' : '省电');
+    await page.evaluate((text) => [...document.querySelectorAll('.styles button')].find((x) => x.textContent.startsWith(text)).click(), other ? '简洁' : '实景');
     await page.waitForTimeout(500);
     await page.evaluate(() => document.querySelector('.sheet [aria-label="关闭"]').click());
     await page.waitForFunction((other) => !!document.querySelector('main.table') === other, other, { timeout: 40000 });

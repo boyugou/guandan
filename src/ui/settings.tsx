@@ -6,7 +6,7 @@ import { update } from '../pwa';
 import { each, LANGS, t, zh, type Lang } from '../lang';
 import { Button, Choice, Go, Group, Sheet, Switch } from './kit';
 import { play } from '../audio';
-import { onWay, missed, PLACES_, thumb } from './place';
+import { PictureChoices } from './picture';
 import { NameField } from './home';
 import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
@@ -23,31 +23,8 @@ import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, s
 import { SkillSheet } from './room';
 import './settings.css';
 
-/** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
-function Places() {
-  const row = useRef<HTMLDivElement>(null);
-  const { place } = prefs.value;
-  useLayoutEffect(() => {
-    const on = row.current!.querySelector<HTMLElement>('.on');
-    if (on) row.current!.scrollLeft = on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2;
-  }, []);
-  return (
-    <>
-      <div class="choice where" role="radiogroup" aria-label={t('场景')} ref={row}>
-        {PLACES_.map(([id, name]) => (
-          <button type="button" role="radio" aria-checked={place === id} class={place === id ? 'on' : ''} onClick={() => (play('tap'), prefer({ place: id }))}>
-            <img src={thumb(id)} alt="" draggable={false} /><span>{name}</span>
-            {onWay.value?.id === id && <i style={{ '--p': onWay.value.share }} role="progressbar" aria-label={t('正在加载场景')} />}
-          </button>
-        ))}
-      </div>
-      {missed.value && <p class="not-there" role="status">{t('场景“{name}”还没有下载。请连接网络后再选。', { name: PLACES_.find(([id]) => id === missed.value)![1] })}</p>}
-    </>
-  );
-}
-
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
-const PARTS = each(() => ({ place: t('场景'), play: t('出牌'), face: t('牌面'), hand: t('理牌'), sound: t('声音'), view: t('画面') }));
+const PARTS = each(() => ({ view: t('画面'), play: t('出牌'), face: t('牌面'), hand: t('理牌'), sound: t('声音'), lang: t('语言') }));
 type Part = keyof typeof PARTS;
 function Parts() {
   const bar = useRef<HTMLElement>(null);
@@ -56,7 +33,7 @@ function Parts() {
   const going = useRef(0);
   const body = () => bar.current!.closest<HTMLElement>('.body')!;
   const of = (id: string) => body().querySelector<HTMLElement>(`[data-part="${id}"]`);
-  const all = (Object.keys(PARTS) as Part[]).filter((id) => id !== 'place' || !prefs.value.flat);
+  const all = Object.keys(PARTS) as Part[];
   useEffect(() => {
     const box = body();
     // the one that was asked for, as long as it can be seen; otherwise the first under the line
@@ -69,7 +46,7 @@ function Parts() {
     look();
     box.addEventListener('scroll', look, { passive: true });
     return () => box.removeEventListener('scroll', look);
-  }, [prefs.value.flat]);
+  }, []);
   const go = (id: Part) => {
     play('tap');
     at.value = id;
@@ -90,7 +67,7 @@ function Own({ playing }: { playing: boolean }) {
     <>
       <Group class="own-line"><NameField still={playing} />{!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}</Group>
       <Parts />
-      {!p.flat && <section class="group" data-part="place"><h3>{t('场景')}</h3><Places /></section>}
+      <PictureChoices />
       <div class="own">
         <Group part="play" title={t('出牌')}>
           <Choice label={t('没有牌能压时')} value={p.skip} options={[[false, t('手动点“不出”')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
@@ -113,9 +90,7 @@ function Own({ playing }: { playing: boolean }) {
           <Switch label={t('环境音')} value={p.air} onChange={(air) => prefer({ air })} />
           <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
         </Group>
-        <Group part="view" title={t('画面和语言')}>
-          <Choice label={t('画面')} value={p.flat ? 'flat' : p.drive} options={[['auto', t('自动')], ['save', t('省电')], ['full', t('高清')], ['flat', t('简洁')]]} onChange={(x) => prefer(x === 'flat' ? { flat: true } : { flat: false, drive: x })}
-            note={p.flat ? t('平面牌桌，适合较旧的手机') : { auto: '', save: t('降低画质，减少耗电'), full: t('画质最高，耗电较多') }[p.drive]} />
+        <Group part="lang" title={t('语言')}>
           {/* in every language's own words, for whoever cannot read the one that is on */}
           <Choice label={p.lang === 'en' ? 'Language' : `${t('语言')} Language`} value={p.lang} options={Object.entries(LANGS).map(([id, l]) => [id as Lang, l.name])} onChange={(lang) => prefer({ lang })} />
         </Group>

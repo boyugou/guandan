@@ -1268,8 +1268,8 @@ const T = {
       await p.page.route(/sw\.js/, (q) => ((gone = false), q.fulfill({ contentType: 'text/javascript', body: 'const FILES=[];' })));
       await p.page.evaluate(() => (window.old = true));
       await press(p, '菜单');
-      await p.page.locator('[aria-label="画面"]').scrollIntoViewIfNeeded();
-      await press(p, '自动', '[aria-label="画面"] button');
+      await p.page.locator('[aria-label="牌桌样式"]').scrollIntoViewIfNeeded();
+      await press(p, '实景', '[aria-label="牌桌样式"] button');
       await until(() => p.page.evaluate(() => !window.old && !!document.querySelector('canvas.world') && !!document.querySelector('.live .hand .card')).catch(() => false), `${p.name} is back on the new version`);
       await agrees(r, b);
       say(before && (await scene(b)).me === seat && (await hand()) === held, `${p === b ? 'the guest' : 'the host'} finds the same seat and hand on the new version`);
