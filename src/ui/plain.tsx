@@ -17,7 +17,7 @@ import { asPlayed } from './comings';
 import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
 import { prefs } from './state';
-import { insets, stage, unit } from './stage';
+import { insets, plainRoom, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
 import { around, isBomb, nameOf, placeOf, RANKS, team } from './words';
@@ -54,8 +54,8 @@ export interface Plan { u: number; /** seats, seen from one's own */ at: [number
 export function plan(hand: number, counter: boolean, panel?: { width: number; right: boolean } | null, n = 4): Plan {
   const { w, h } = stage.value;
   const six = n > 4;
-  const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
-  const acts = h - hand - Math.max(38, 38 * u) - 14 * u - more * 0.05;
+  const { u, more, controls, name, label } = plainRoom();
+  const side = insets.value / 2, acts = h - hand - controls;
   // held upright there is more height than width: the three others sit in an arc above, and what is played has the whole width below them
   const tall = acts > w * 0.82;
   // with six three of them sit at the top: wide as it is between the score and the buttons, held upright in an arc
@@ -64,11 +64,12 @@ export function plan(hand: number, counter: boolean, panel?: { width: number; ri
   const upper = six ? Math.min(egg * 0.84, tall ? egg : band / 3 - 32 * u) : egg * 0.84;
   const top = 3 * u + (six ? upper / 2 : egg * 0.42) + (tall ? acts * 0.045 : 0);
   // the name of the partner stands under the egg, lower than the buttons and the score on both sides
-  const free = top + upper / 2 + 18 * u;
+  const free = top + upper / 2 + name;
   const sides = top + egg * (six ? 1.95 : 1.02);
   const under = tall ? sides + egg * 0.42 + 24 * u : free;
-  const cw = Math.max(40, Math.min((acts - under - 10 * u) / 1.5, 62 * u + more * 0.2, w / (tall ? 5.2 : 7.5)));
-  const middle = under + (acts - under) / 2 - 3 * u;
+  const gap = acts - under - label;
+  const cw = Math.max(28, Math.min(gap / 1.4, 62 * u + more * 0.2, w / (tall ? 5.2 : 7.5)));
+  const middle = under + gap / 2;
   const y = tall ? sides : Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
   const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - under) / 2 - cw * 0.45));

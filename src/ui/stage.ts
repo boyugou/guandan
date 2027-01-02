@@ -7,6 +7,19 @@ export const stage = signal({ w: 0, h: 0, turned: false });
 /** One unit of the layout in px, `--u` in the styles: 1 on a phone of 844 × 390. */
 export const unit = ({ w, h } = stage.value) => Math.max(0.82, Math.min(1.8, w / 844, h / 390));
 
+/** In the plain view the top names, the play and its label need space even over a large hand.
+ * Keep the same allowance while sorting or dragging so the buttons stay in place. */
+export function plainRoom() {
+  const { h } = stage.value;
+  const u = unit(), more = Math.max(0, h - 390 * u);
+  const controls = Math.max(38, 38 * u) + 14 * u + more * 0.05;
+  const name = 23 * u, label = 13 * u;
+  const above = (3 + 58 * 0.84) * u + name;
+  // A 32 px card still has a 15 px rank.
+  const hand = Math.max(h * 0.35, h - controls - above - label - 1.4 * 32);
+  return { u, more, controls, name, label, hand };
+}
+
 /** What the notch and the like take from the left and the right, together, in px. */
 export const insets = signal(0);
 
