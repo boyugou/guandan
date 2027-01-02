@@ -417,16 +417,23 @@ const T = {
     await until(async () => (await scene(r.host)) === undefined || (await r.host.page.evaluate(() => !document.body.innerText.includes('小丁'))), 'gone', 15_000);
     say(true, 'who closes the page is gone within seconds');
     const c = await r.join('老魏');
+    const more = [await r.join('大伟'), await r.join('小美')];
+    const e = await person('老五', r.link, r.brokers);
+    await press(e, '进房间');
+    await sees(e, '坐满了', 20_000);
     await press(c, '坐在一起');
     await c.page.waitForSelector('.together');
     await press(r.host, '关掉房间');
     await sees(c, '房间关了', 10_000);
     say(true, 'when the room closes the guests are told');
+    await sees(e, '房间关了', 10_000);
+    say(true, 'and whoever waited for a seat');
     await press(c, '知道了');
     await until(() => c.page.evaluate(() => !!document.querySelector('.home, .front') && !document.querySelector('.shade')), 'the front page after that');
     say(true, 'and get back to the front page, whatever was open');
+    for (const p of [b, e, ...more]) await p.context.close();
     r.people.splice(1, 1);
-    await b.context.close();
+    r.people.splice(2);
     return r;
   },
   /** Over the public brokers and the STUN servers themselves: it needs the internet, and bothers them, so only when asked for. */
