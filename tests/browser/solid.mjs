@@ -128,6 +128,7 @@ async function wardrobe(t, n, name, feelings = true) {
   await t.found(name);
 }
 
+const LONG = '这一手你别急着出，我手里还有两个炸弹，等他们把大王打掉以后再出顺子';
 /** In the page: which flat thing lies over what should be seen, and how much of that it covers. */
 function flat() {
   const { stage } = document.querySelector('canvas.world');
@@ -139,18 +140,26 @@ function flat() {
   // faces: the part between and round the eyes
   stage.eggs.forEach((e, i) => {
     if (!e.root.visible || !i) return;
+    if (e.up > 0.5) return; // it hops, for half a second
     const eyes = e.eyes.map(({ mesh }) => mesh.getWorldPosition(stage.camera.position.clone()));
     if (eyes.length < 2) return;
     const [a, b] = eyes.slice(0, 2).map(px), d = Math.max(4, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.35);
     things.push([`face${i}`, box(Math.min(a[0], b[0]) - d, Math.min(a[1], b[1]) - d, Math.max(a[0], b[0]) + d, Math.max(a[1], b[1]) + d)]);
   });
   // the corner with the rank of every card that lies in a play
-  for (const [at, { cards }] of stage.spots) cards.forEach((c, i) => {
+  for (const [at, { cards }] of document.querySelector('.live.over') ? [] : stage.spots) cards.forEach((c, i) => {
     const v = (x, y) => px(c.now.at.clone().set(x, y, 0.05).multiplyScalar(c.now.size).applyQuaternion(c.now.turn).add(c.now.at));
     const p = [v(-2.75, 4.05), v(-1.75, 4.05), v(-2.75, 1.9), v(-1.75, 1.9)];
     things.push([`play${at}`, box(Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])))]);
   });
-  for (const [id, [x, y, r]] of Object.entries(stage.told?.discs ?? {})) things.push([`disc ${id}`, box(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7)]);
+  // cards that show their backs: what others hold, and the heap
+  const backs = (name, cards) => {
+    const p = cards.filter((c) => c.fade > 0.5).flatMap((c) => [[-2.9, 4.2], [2.9, 4.2], [-2.9, -4.2], [2.9, -4.2]].map(([x, y]) => px(c.now.at.clone().set(x, y, 0).multiplyScalar(c.now.size).applyQuaternion(c.now.turn).add(c.now.at))));
+    if (p.length) things.push([name, box(Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])))]);
+  };
+  for (const [at, cards] of stage.fans) backs(`fan${at}`, cards);
+  backs('heap', stage.pile);
+  for (const [id, [x, y, r]] of Object.entries(stage.told?.discs ?? {})) if (stage.discs[id].mesh.visible) things.push([`disc ${id}`, box(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7)]);
   // whatever is written, or has a ground of its own
   const labels = [];
   for (const e of document.querySelectorAll('body *')) {
@@ -162,7 +171,8 @@ function flat() {
     if (o < 0.3) continue;
     const range = document.createRange();
     range.selectNodeContents(e);
-    const r = range.getBoundingClientRect();
+    let r = range.getBoundingClientRect();
+    if (getComputedStyle(e).overflow === 'hidden') { /* lines that are cut off are not seen */ const o = e.getBoundingClientRect(), [x, y] = [Math.max(r.left, o.left), Math.max(r.top, o.top)]; r = new DOMRect(x, y, Math.min(r.right, o.right) - x, Math.min(r.bottom, o.bottom) - y); }
     if (r.width < 3 || r.height < 3) continue;
     const b = turned ? box(r.top, innerWidth - r.right, r.bottom, innerWidth - r.left) : box(r.left, r.top, r.right, r.bottom);
     // the letters, not the height of the line; what has a ground of its own is as large as that
@@ -175,7 +185,7 @@ function flat() {
   const part = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)) / ((b.r - b.l) * (b.b - b.t));
   const found = [];
   for (const [i, a] of labels.entries()) {
-    for (const [name, b] of things) { if (name.startsWith('play') && a.e.closest('.climax, .gone-out')) continue; /* a word that is stamped over the play it names, for a second */ const p = part(a.b, b); if (p > 0.08) found.push({ a: a.name, b: name, part: p }); }
+    for (const [name, b] of things) { if (name.startsWith('play') && a.e.closest('.climax, .gone-out')) continue; /* a word that is stamped over the play it names, for a second */ const back = /^(fan|heap)/.test(name); if (back && a.e.closest('.tag')) continue; /* names stand on them on purpose */ const p = part(a.b, b); if (p > (back ? 0.2 : 0.08)) found.push({ a: a.name, b: name, part: p }); }
     for (const c of labels.slice(i + 1)) if (!a.e.contains(c.e) && !c.e.contains(a.e)) { const p = Math.max(part(a.b, c.b), part(c.b, a.b)); if (p > 0.08) found.push({ a: a.name, b: c.name, part: p }); }
   }
   return { found, all: [...labels.map((l) => l.name), ...things.map((x) => x[0]).filter((x, i, l) => l.indexOf(x) === i)] };
@@ -211,10 +221,10 @@ const jobs = {
   },
   /** What is written over the picture: it covers no face, no rank of a played card, no disc, and nothing else that is written. */
   async flat() {
-    for (const [people, size, prefs] of [[4, [844, 390]], [6, [844, 390]], [4, [568, 320]], [6, [568, 320], { lefty: true }], [4, [390, 844]], [6, [390, 844]], [4, [951, 669]], [6, [1440, 900]]]) {
+    for (const [people, size, prefs] of [[4, [844, 390]], [6, [844, 390]], [4, [568, 320]], [4, [568, 320], { lefty: true }], [6, [568, 320], { lefty: true }], [4, [390, 844]], [6, [390, 844]], [4, [951, 669]], [6, [1440, 900]]]) {
       const t = await guest({ people, size, prefs });
-      const all = match({ people, from: 51 });
-      const name = `flat ${people} ${size.join('x')}`;
+      const all = match({ people, from: 51 }), last = match({ people, from: 33, skip: 3, rules: { rounds: 4 } });
+      const name = `flat ${people} ${size.join('x')}${prefs?.lefty ? ' lefty' : ''}`;
       await t.page.evaluate(() => { const { stage } = solid, tell = stage.onplace; stage.onplace = (at) => { stage.told = at; tell(at); }; });
       const end = all.findIndex((l) => l.phase === E.Phase.RoundOver);
       const found = new Map();
@@ -222,15 +232,25 @@ const jobs = {
         await t.page.waitForTimeout(350);
         const r = await t.page.evaluate(flat);
         for (const f of r.found) { const k = `${f.a} over ${f.b}`; const w = found.get(k); if (!w || f.part > w.part) found.set(k, { ...f, when, n: (w?.n ?? 0) + 1 }); else w.n++; }
-        if (shots && (r.found.length || when === 0)) await t.page.evaluate(() => solid.draw()), await t.page.screenshot({ path: `${shots}/${name.replace(/ /g, '_')}-${when}.jpg`, type: 'jpeg', quality: 80 });
+        if (shots && (r.found.length || when === 0 || /^over|faces|match/.test(when))) await t.page.evaluate(() => solid.draw()), await t.page.screenshot({ path: `${shots}/${name.replace(/ /g, '_')}-${when}.jpg`, type: 'jpeg', quality: 80 });
         if (when === 0) console.log(`${name}: ${r.all.join(' | ')}`);
       };
       await t.show(all[0], 2.5);
       await look(0);
-      for (const [i, l] of all.slice(1, end).entries()) { await t.show(l, 0.7, 50); if (i % 12 === 7) for (let s = 1; s < people; s++) t.tell(null, {}, { at: 'say', seat: s, what: (i + s) % 6 }); if (i % 4 === 3 || i > end - 8) await look(i + 1); }
+      for (const [i, l] of all.slice(1, end).entries()) { await t.show(l, 0.7, 50); if (i % 12 === 7) for (let s = 1; s < people; s++) t.tell(null, {}, { at: 'say', seat: s, what: (i + s) % 6 }); if (i % 12 === 11) t.tell(null, {}, { at: 'say', seat: 1 + (i / 12 | 0) % (people - 1), what: 8 + (i / 12 | 0) % 12 }); if (i % 12 === 3) t.tell(null, {}, { at: 'write', seat: 1 + (i / 12 | 0) % (people - 1), text: LONG }); if (i % 4 === 3 || i > end - 8) await look(i + 1); }
       await t.show(all[end], 5, 50);
       await look('over');
-      for (const [k, f] of [...found].sort((a, b) => b[1].part - a[1].part)) { /* a title stands there for two seconds, and somebody may say something just then: told, but not a fault */ const brief = /gone-out/.test(k), line = `${name}: ${k}, ${Math.round(f.part * 100)}%, ${f.n} times, worst at ${f.when}`; if (!brief) errors.push(line); console.log(`  ${brief ? 'for a moment' : 'BAD'} ${line}`); }
+      for (let s = 1; s < people; s++) {
+        t.tell(null, {}, { at: 'write', seat: s, text: LONG });
+        await look(`over${s}`);
+        t.tell(null, {}, { at: 'say', seat: s, what: s });
+      }
+      await look('faces');
+      for (const l of last.slice(-4)) await t.show(l, l.phase === E.Phase.MatchOver ? 9 : 1);
+      await look('match');
+      t.tell(null, {}, { at: 'write', seat: 1, text: LONG });
+      await look('match-said');
+      for (const [k, f] of [...found].sort((a, b) => b[1].part - a[1].part)) { /* a title or the name of a big play stands there for two seconds at most, and somebody may say something just then: told, but not a fault */ const brief = /gone-out|climax/.test(k), line = `${name}: ${k}, ${Math.round(f.part * 100)}%, ${f.n} times, worst at ${f.when}`; if (!brief) errors.push(line); console.log(`  ${brief ? 'for a moment' : 'BAD'} ${line}`); }
       await t.close();
     }
   },

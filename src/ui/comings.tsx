@@ -8,7 +8,7 @@ import { wanted } from '../table/settings';
 import { mayCount, mayRecall } from './words';
 import { left, queue, session, unheard } from './state';
 
-const told = signal<{ text: string; at: number } | null>(null);
+export const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
 const scene = computed(() => session.value?.link.scene.value ?? null);
 let last: { session: unknown; scene: Scene } | null = null;
