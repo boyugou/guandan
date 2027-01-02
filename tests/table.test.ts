@@ -410,6 +410,18 @@ test('a host who keeps the match says so, and an older page reads a closed room'
   expect(host.no).toEqual([]);
 });
 
+test('who waits for a seat is told as well when the room closes or the host goes', () => {
+  for (const how of ['closeDoor', 'close', 'later'] as const) {
+    open();
+    const all = ['甲', '乙', '丙', '丁', '戊'].map((n, i) => new Guest(table, n, i === 0));
+    expect(all[4].no).toEqual(['full']);
+    if (how === 'closeDoor') table.closeDoor();
+    else table.close(how === 'later');
+    expect(all[4].heard.at(-1)).toEqual({ at: 'no', why: 'closed', ...(how === 'later' && { by: 'later' }) });
+    expect(all[0].no).toEqual([]);
+  }
+});
+
 test('before the match a broken line keeps the seat for a while, leaving does not', () => {
   open();
   const a = new Guest(table, '甲', true);

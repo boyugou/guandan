@@ -383,6 +383,16 @@ export class Table {
     this.tell();
     this.stir(seat);
   }
+  /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
+  closeDoor() {
+    for (const seat of SEATS) this.dismiss(seat, true);
+    this.refuse();
+  }
+  private refuse(later = false) {
+    const ports = [...this.queue.keys()];
+    this.queue.clear();
+    for (const port of ports) port({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
+  }
   set(settings: Settings) {
     // another limit begins with a whole turn
     if (settings.clock !== this.settings.clock) this.clockAt = null;
@@ -427,6 +437,7 @@ export class Table {
   /** `later`: the match is kept, and goes on when the host comes back. */
   close(later = false) {
     for (const p of this.people.values()) if (!p.host) p.port?.({ at: 'no', why: 'closed', ...(later && { by: 'later' }) });
+    this.refuse(later);
     this.shut = true;
     this.epoch++;
     if (this.due) clearTimeout(this.due.timer);
@@ -576,6 +587,8 @@ export class Table {
   private tell() {
     this.gather();
     const seats = this.sitters();
+    const now = Date.now();
+    const waited = this.game && !this.over() && this.chairs[this.game.look(0).current].person?.port ? { ms: now - this.since, knocks: this.knocks.map((k) => now - k) } : undefined;
     const left = this.settings.clock && this.clockAt ? Math.max(0, this.clockAt - Date.now()) : null;
     for (const p of this.people.values()) {
       const me = this.seatOf(p);
@@ -591,6 +604,7 @@ export class Table {
           turn: this.turn,
           ready: [...this.ready],
           ...(this.story && this.game && me !== null && { rounds: this.story.rounds }),
+          ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
         },
       });

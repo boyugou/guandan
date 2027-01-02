@@ -1,7 +1,7 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
 import { effect, signal } from '@preact/signals';
-import { Engine, Phase, Taste, type Seat } from '../engine/engine';
+import { Engine, Phase, Taste } from '../engine/engine';
 import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { before } from '../fresh';
 import { rules } from '../load';
@@ -341,7 +341,7 @@ let opening = false;
 export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
-  for (const seat of [0, 1, 2, 3] as Seat[]) s.table!.dismiss(seat, true);
+  s.table!.closeDoor();
   s.door.close();
   queue.value = [];
   // nobody comes back by the old link

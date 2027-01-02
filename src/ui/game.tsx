@@ -182,6 +182,8 @@ export function useTurn(scene: Scene) {
     if (!scene.watch) react(before.current, scene);
     if (before.current?.look?.round !== look.round) hidden.value = false;
     if (before.current?.turn !== scene.turn) asking.value = null;
+    // what was said about a move is over with it
+    if (before.current?.look?.current === look.me && look.current !== look.me) note.value = null;
     before.current = scene;
   }, [scene]);
 
