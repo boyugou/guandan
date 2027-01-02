@@ -93,7 +93,14 @@ const look = async () => {
   }
   return false;
 };
-const did = await play(page, { until: look, minutes: 12 });
+const did = await play(page, { until: look, minutes: 12 }).catch(async (e) => {
+  // it stood still once, on a busy machine, and nobody could say where
+  const { look: l, turn, ready } = others[0].scene;
+  console.log('the table', JSON.stringify({ turn, ready, phase: l.phase, current: l.current, last: l.last, lastPlayer: l.lastPlayer, seats: table.sitters().map((x) => [x.name, x.here, x.auto]), others: others.map((g) => [g.scene.me, g.scene.turn, g.scene.look.hand.length, g.no]) }));
+  console.log('the page', JSON.stringify(await page.evaluate(() => ({ buttons: [...document.querySelectorAll('button')].map((b) => `${b.textContent.trim() || b.ariaLabel}${b.disabled ? ' (off)' : ''}`), chosen: document.querySelectorAll('.hand .chosen').length, text: document.body.innerText.slice(0, 600) }))));
+  if (shots) await page.screenshot({ path: `${shots}/six-stuck.png` });
+  throw e;
+});
 must('six stays out of the four-seat spatial table', await page.evaluate(() => !window.sentSix && !window.guandanInput));
 await page.waitForTimeout(3000);
 if (shots) await page.screenshot({ path: `${shots}/six-match.png` });
