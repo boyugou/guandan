@@ -281,7 +281,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
-              <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || back) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || (back && i > 2)) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
