@@ -7,7 +7,7 @@ import { every, once, stop } from '../beat';
 import type { Seat } from '../engine/engine';
 import { markIn, type Kept, nameAt, fromText, sealOf } from '../net/seal';
 import { t } from '../lang';
-import { BACK, type Given, type Loan, OPENS, rekeyed } from '../table/handover';
+import { BACK, type Given, type Loan, OPENS, rekeyed, SPENT } from '../table/handover';
 import { GUEST, type Ask, type Tell } from '../table/protocol';
 import { cleanName, type Gone, type Saved, Table } from '../table/table';
 import { say } from './comings';
@@ -53,6 +53,11 @@ export function fail(step: Failed | null) {
   }
   giving.value = step && { ...g, step };
 }
+/** The words of the loans before. A page that has slept since then wakes up while another friend deals, and has to hear that its own is over. */
+const spentAt = (mark: string) => {
+  const l = lent();
+  return l?.mark === mark ? [...(l.spent ?? []), l.word].slice(-SPENT) : [];
+};
 async function answered(key: string, step: Step) {
   const g = giving.peek();
   if (!g || key !== g.key) return;
@@ -68,7 +73,7 @@ async function answered(key: string, step: Step) {
     const own = await nameAt(myKey, fromText(mark)!);
     const mine = cleanName(prefs.peek().name) || GUEST;
     // it is lent once: a friend gives it back, and to nobody else
-    const loan = borrowed.peek() ? null : { owner: own, name: mine, seal: await sealOf(g.word) };
+    const loan = borrowed.peek() ? null : { owner: own, name: mine, seal: await sealOf(g.word), spent: spentAt(mark) };
     if (giving.peek()?.step !== 'sends') return;
     const given: Given = { loan, saved: rekeyed(saved, (k) => (k === myKey ? own : k), null), room, out: g.table.removed().slice(0, 100) };
     if (!g.table.hand(key, { at: 'handover', step: 'state', given })) fail('gone');
@@ -81,7 +86,7 @@ async function answered(key: string, step: Step) {
     giving.value = null;
     const handed: Handed = { mark, name: g.name, at: Date.now(), saved: g.table.saved(), room, out: g.table.removed(), loan: borrowed.peek() };
     put('handed', handed);
-    if (!borrowed.peek()) put('lent', { mark, name: g.name, word: g.word } satisfies Lent);
+    if (!borrowed.peek()) put('lent', { mark, name: g.name, word: g.word, spent: spentAt(mark) } satisfies Lent);
     g.table.hand(key, { at: 'handover', step: 'go' });
     giveAway(mark);
   }

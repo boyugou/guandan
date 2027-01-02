@@ -68,8 +68,8 @@ export class WebRoom implements Lan {
     private kept: Kept | null,
     private readonly onkept: (k: Kept) => void,
     readonly allowDirect = false,
-    /** A room that was lent: its owner has it again and says the word, or this page has borrowed it and knows the seal of that word. */
-    private readonly loan: { word?: string; seal?: string; /** the owner deals again */ onback?: () => void } = {},
+    /** A room that was lent: its owner has it again and says the word, or this page has borrowed it and knows the seal of that word. Both say the words of the loans before. */
+    private readonly loan: { words?: string[]; seal?: string; /** the owner deals again */ onback?: () => void } = {},
   ) {}
 
   private asked = Date.now();
@@ -83,7 +83,7 @@ export class WebRoom implements Lan {
   }
   private async tellBack() {
     const { topic, key } = this.room, at = `${topic}/o`;
-    if (this.loan.word) this.hub?.publish(at, await seal(key, at, { word: this.loan.word }));
+    for (const word of this.loan.words ?? []) this.hub?.publish(at, await seal(key, at, { word }));
   }
   private async hearBack(body: Bytes) {
     const w = (await unseal(this.room.key, `${this.room.topic}/o`, body)) as { word?: unknown } | null;

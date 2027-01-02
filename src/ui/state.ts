@@ -351,14 +351,14 @@ setInterval(() => {
   else borrow({ ...b, at: Date.now() });
 }, 60_000);
 /** One's own room is with a friend: the word by which their page knows that it is over. `back`: it is over, and they may not have heard it yet. */
-export interface Lent { mark: string; name: string; word: string; back?: boolean }
+export interface Lent { mark: string; name: string; word: string; back?: boolean; /** the words of the loans before */ spent?: string[] }
 export const lent = () => get<Lent>('lent');
 /** The key under which this page opens a room. */
 export const roomKey = () => borrowed.peek()?.room ?? get<Kept>('room');
 /** The room of this device: friends keep its link, and find it behind that link on every evening. `fresh`: with another link. */
 function newWeb(direct: boolean, fresh = false) {
   const b = fresh ? null : borrowed.peek(), l = fresh ? null : lent();
-  const loan = b ? { seal: b.seal, onback: () => hooks.back?.(b) } : l?.back ? { word: l.word } : {};
+  const loan = b ? { seal: b.seal, words: b.spent, onback: () => hooks.back?.(b) } : l?.back ? { words: [...(l.spent ?? []), l.word] } : {};
   const web = new WebRoom(page(), fresh ? null : roomKey(), (k) => b || put('room', k), direct, loan);
   tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
   return web;
