@@ -17,6 +17,9 @@ import { Licenses } from './licenses';
 import { ORDER, Reset } from './reset';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
+import { Safety } from './safety';
+import { excluded } from '../mutes';
+import { Privacy } from './privacy';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
 import type { Settings as TableSettings } from '../table/protocol';
@@ -72,6 +75,7 @@ function Own({ playing }: { playing: boolean }) {
       {/* readable also for whoever does not know the language that is on */}
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
       {!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}
+      {!playing && <Players />}
     </Group>
   );
   return (
@@ -107,9 +111,18 @@ function Own({ playing }: { playing: boolean }) {
       {playing && me}
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('更新到新版本')}</Button>}
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
+      <Privacy controls={!session.value} />
       <Licenses />
     </>
   );
+}
+
+/** Whom one does not want to hear. Offered as long as somebody else is there, or somebody was sent away. */
+function Players() {
+  const s = session.value;
+  const scene = s?.link.scene.value;
+  if (!scene || !(scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || (s!.door && excluded.value.size > 0))) return null;
+  return <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go>;
 }
 
 /** What one does in a match, and not what one sets. */
@@ -123,6 +136,7 @@ function Match({ close }: { close: () => void }) {
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
+        <Players />
         {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
         <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
       </Group>
@@ -165,6 +179,7 @@ export function Settings() {
   useLayoutEffect(() => {
     for (const x of document.querySelectorAll('.settings .body')) x.scrollTop = 0;
   }, [at]);
+  if (sheet.value === 'safety' && scene) return <Safety scene={scene} onClose={close} />;
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;

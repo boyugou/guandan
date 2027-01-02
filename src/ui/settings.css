@@ -26,6 +26,11 @@ dl.rows-of { margin: 0; } .rows-of > .fact { min-height: 0; padding-block: calc(
 /* the field stays where it is while the list gets shorter */ .languages:has(.look-for) { height: 100%; }
 .languages .look-for { box-sizing: border-box; width: 100%; min-height: max(44px, calc(42px * var(--u))); margin-bottom: calc(10px * var(--u)); padding: 0 calc(14px * var(--u)); border: 0; border-radius: calc(12px * var(--u)); background: #fff1d81a; color: inherit; font: inherit; font-size: max(16px, 1em); }
 
+.safety .body { font-size: max(14px, 1em); }
+.safety .body > p { margin: .65em 0 0; line-height: 1.48; }
+.safety .body > p:first-child { margin: 0; }
+.safety .rows-of .label { white-space: normal; overflow-wrap: anywhere; }
+
 /* What leads on, what opens more, and a whole set of rules. */
 .sheet .rows-of > :is(.go, .more), .sets .rows-of > button { display: flex; align-items: center; justify-content: space-between; gap: calc(12px * var(--u)); border-radius: 0; box-shadow: none; text-align: left; font: inherit; color: inherit; }
 .sheet .rows-of > .more { background-color: transparent; font-weight: 500; font-size: 1.05em; } .sheet .rows-of > .leaves { color: #ff9d85; }

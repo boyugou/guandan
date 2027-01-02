@@ -111,7 +111,7 @@ export type Tell =
   | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`: their seat is for somebody else now */ next?: boolean };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`: their seat is for somebody else now */ next?: boolean; /** with `host`: they are not let in again. An older page does not read it */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

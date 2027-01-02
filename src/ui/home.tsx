@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
+import { objectionable } from '../table/say';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { opened } from '../practice/session';
@@ -9,23 +10,25 @@ import { arrived } from '../table/thinker';
 import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, settings, sitAlone, warm, webRoom } from './state';
+import { callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, settings, sitAlone, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
 /** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
 export function NameField({ onEnter, still }: { onEnter?: () => void; still?: boolean }) {
   const { name } = prefs.value;
   const said = useRef(name);
-  const done = () => prefs.peek().name !== said.current && (rename(prefs.peek().name), (said.current = prefs.peek().name));
+  const invalid = objectionable(name);
+  const done = () => prefs.peek().name !== said.current && (rename(objectionable(prefs.peek().name) ? said.current : prefs.peek().name), (said.current = prefs.peek().name));
   // the panel may be closed while one still writes
   useEffect(() => () => void done(), []);
   return (
     <div class="name-field">
       {still ? <Avatar who={{ kind: 'person', ...me(), id: '', here: true, host: false, auto: false, place: 0, loud: false }} /> : <OwnEgg />}
-      <input value={name} maxLength={16} placeholder={t('输入你的名字')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
+      <input aria-invalid={invalid} value={name} maxLength={16} placeholder={t('输入你的名字')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={done}
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
+      {invalid && <small role="status">{t('请换一个名字')}</small>}
     </div>
   );
 }
@@ -107,7 +110,6 @@ export function Home() {
 /** Where somebody lands who has scanned the code of a room. */
 export function Guest() {
   const room = webRoom();
-  useEffect(warm, [room]);
   const go = () => {
     prefer({ name: cleanName(prefs.value.name) });
     join();

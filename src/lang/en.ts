@@ -2,6 +2,11 @@
 import type { Words } from './index';
 
 export const en: Words = {
+  '隐私政策': 'Privacy Policy',
+  '网上联机': 'Online play',
+  '消息加密后，由 EMQ、HiveMQ、Mosquitto 的服务器中转。Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接的双方也能看到彼此的 IP 地址。': 'EMQ, HiveMQ and Mosquitto relay encrypted messages. Cloudflare helps you connect directly. These services see your IP address and connection times. Direct peers can see each other’s IPs.',
+  '请只把链接发给信任的人。同桌能看到你的名字和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。': 'Share the link only with people you trust. Players see names and chat. The host saves seats locally. Leave or close the room to disconnect.',
+  '暂不连接': 'Stay offline', '同意并连接': 'Agree and connect',
   // ---- cards and combinations ----
   '黑桃': 'spades', '红桃': 'hearts', '梅花': 'clubs', '方块': 'diamonds',
   '{suit}{rank}': '{rank} of {suit}',
@@ -156,7 +161,7 @@ export const en: Words = {
   '复制': 'Copy', '已复制': 'Copied', '无法加入？换一个地址': 'Can’t join? Try another address',
   '正在进房间': 'Joining', '第一次加入需要的时间较长。': 'The first time takes longer.', '连接已断开': 'Connection lost',
   '座位已满': 'No free seat', '请在此等待。有人离开后，你会自动入座。': 'Wait here. You get a seat as soon as somebody leaves.', '版本不一致': 'Versions don’t match', '请你和房主都刷新页面，再重新加入。牌局会保留。': 'Reload the page, both you and the host, then join again. The match is kept.',
-  '已在其他页面打开': 'Open on another page', '请在那个页面继续打牌。': 'Play on over there.', '房主把你移出了房间': 'The host removed you from the room', '想再次加入，请打开同一个链接。': 'To join again, open the same link.',
+  '已在其他页面打开': 'Open on another page', '请在那个页面继续打牌。': 'Play on over there.', '房主把你移出了房间': 'The host removed you from the room', '暂时不能再次加入。': 'For now you cannot join again.', '想再次加入，请打开同一个链接。': 'To join again, open the same link.',
   '想继续打，请好友重新开房间。': 'To play on, ask your friend to open a new room.', '知道了': 'OK',
   '房主已离开': 'The host has left', '牌局已保存，房主回来后可以继续。': 'The match is saved and goes on when the host is back.', '等待房主': 'Wait for the host', '离开后牌局会暂停': 'The match pauses when you leave', '离开后房间会关闭': 'The room closes when you leave', '{names}还在房间里。牌局由本机运行。': '{names} still here. The match runs on this device. ', '牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。': 'The match is saved. When you are back, choose Continue: your friends can join with the same link.', '牌局会保存。回来后点“继续牌局”，再重新开房间。': 'The match is saved. When you are back, choose Continue and open the room again.', '不离开，开启托管': 'Stay, turn on autoplay', '不离开': 'Stay', '请保持本页面打开，不要锁屏或切换到其他应用。': 'Keep this page open. Do not lock the screen or switch to another app.', '暂停并离开': 'Pause and leave', '关闭房间并离开': 'Close the room and leave',
   '正在重新连接。你的座位和手牌会保留。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。': 'Their screen may be locked, or they are in another app. The match is paused and goes on when they are back.',
@@ -218,6 +223,14 @@ export const en: Words = {
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '输入文字…': 'Type a message…', '房主已关闭打字聊天': 'The host has turned off text chat', '聊天记录': 'Chat history', '表情和短句': 'Quick chat',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '暂无消息': 'No messages yet', '发给所有人': 'Message everyone', '发给所有人，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '发送太频繁，请稍等': 'Too many messages. Please wait a moment', '发送太频繁，稍后自动发送': 'Too many messages. This one is sent in a moment', '轮到你出牌了': 'Your turn to play',
+  '清除本机数据': 'Clear local game data', '清除并重新打开': 'Erase and restart', '清除失败，请重试': 'Could not finish deleting. Please try again.',
+  '请先关闭其他掼蛋页面。名字、设置、房间标识、存档和战绩都会清除，无法恢复。': 'Close other Guandan tabs first. This permanently erases your name, settings, room IDs, saved games and record here.',
+  '请换一个名字': 'Choose another name', '语音已屏蔽': 'Voice blocked', '请修改内容后再发送': 'Please change the message before sending', '屏蔽玩家': 'Block players',
+  '屏蔽后，本机不再显示对方的消息和提醒，也不播放对方的语音。与对方共用麦克风的人也会一起静音。': 'This device no longer shows their messages and nudges or plays their voice. Anyone sharing their microphone is muted too.',
+  '更换座位或重新连接后仍然有效，关闭本页后清除。': 'Applies through seat changes and reconnects until you close this tab.',
+  '移出{name}，不再允许加入': 'Remove {name} and block re-entry',
+  '对方不能再加入这个房间。如果换一台设备，仍然可能加入。': 'They cannot join this room again. With another device they still may.',
+  '允许已移出的玩家加入': 'Allow removed players back', '没有其他玩家入座': 'No other players are seated',
 
   // ---- one's own settings and those of the table ----
   '个人设置': 'My settings', '只对本机生效': 'This device only', '房间设置': 'Room settings', '用于下一场': 'For your next match', '由你设置，对所有人生效': 'You set this for everyone', '由房主设置，对所有人生效': 'Set by the host for everyone',
