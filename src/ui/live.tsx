@@ -15,7 +15,6 @@ import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
-import { cardOf } from './arrange';
 import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { PastButton, Waiting, waits } from './call';
@@ -107,7 +106,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
   const turn = useTurn(scene);
   const { look, link, acting, giving, auto } = turn;
   const stage = live.value as Stage;
-  const at = places.value;
+  // the stage learns only with the first scene that there are six of them
+  const at = places.value?.eggs.length === scene.seats.length ? places.value : null;
   const { w, h } = size.value;
   const tight = w / Math.max(0.82, Math.min(1.8, w / 844, h / 390)) < 810;
   const open = useSignal<'past' | 'talk' | null>(null);
@@ -230,6 +230,9 @@ export function LiveTable({ scene }: { scene: Scene }) {
     if (from === look.me) return back ? t('你还 {card}', put) : t('你进贡 {card}', put);
     return back ? t('{name}还 {card}', put) : t('{name}进贡 {card}', put);
   };
+  // three gifts and what is given back for them are too much to read: then one's own, if there are any
+  const own = look.tribute.filter((g) => g.from === look.me || g.to === look.me);
+  const told = n > 4 && own.length ? own : look.tribute;
   // A stack between the discs can reach above both of them when selected.
   const handAt = at ? at.raisedTop - 4 : 0;
   const discsAt = at ? Math.min(...[at.discs.play, at.discs.sort].map(([, y, r]) => y - r * 1.1)) : 0;
@@ -263,24 +266,29 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const active = look.current === seat && !over;
         const tag = who.kind === 'person' && i ? tagOf(who) : null;
         const [x, y] = i ? [at.eggs[i].head[0], at.eggs[i].head[1]] : [at.spots[0][0], at.top - 8];
+        // with six at the table three sit at the far side: their names stand before their cards, and what they say where they play
+        const back = n > 4 && i > 1 && i < n - 1;
+        const far = back && !over;
+        const from = n === 4 ? i : far ? 'far' : i === 1 ? 1 : i ? 3 : 0;
         // the partner has no room over the head, but where the winners stand in front
-        const beside = i === 2 && !(over && look.phase === Phase.MatchOver);
+        const mid = n === 4 && i === 2;
+        const beside = mid && !(over && look.phase === Phase.MatchOver);
         // on a small screen the buttons reach as far as the name of whoever sits opposite: it goes to the other side
         const before = beside && tight && !prefs.value.lefty;
         const egg = at.eggs[i];
-        const [fx, fy] = !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
+        const [fx, fy] = far ? egg.plate : !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
         return (
-          <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'}`}>
+          <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
-              <span class={`tag ${beside ? 'beside' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside ? `${fy}px` : `max(${fy}px, calc(${over && !i ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
+              <span class={`tag ${beside ? 'beside' : ''} ${far ? 'plate' : ''} ${before ? 'before' : ''}`} style={{ ...(!beside && !far && { translate: `clamp(${4 - fx}px + var(--left), -50%, ${w - 4 - fx}px - var(--right) - 100%) -100%` }), left: `${fx}px`, top: beside || far ? `${fy}px` : `max(${fy}px, calc(${over && (!i || back) ? 30 : i === 1 && prefs.value.counter && look.out && !over ? 122 : 80}px * var(--u) + var(--top)))` }}>
                 <b>{i ? who.name : t('你')}</b>
                 {place >= 0 ? <em class={`p${place}`}>{placeOf(place, n)}</em> : left !== null && !over ? <em class="few" key={left}>{left}<small>{t('张|报牌')}</small></em> : null}
                 {tag && <small>{tag}</small>}{i > 0 && <Ear seat={seat} name={who.name} />}
                 {active && <Clock scene={scene} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says from${i} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, left: `${x}px`, top: `max(${said.stay && i === 2 ? 0 : y}px, calc(${i === 2 ? (said.face ? 62 : said.stay ? 52 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${i}`} style={{ left: `${x}px`, top: `max(${y}px, calc(${i === 2 ? 46 : 100}px * var(--u) + var(--top)))` }}>{t('不要')}</span> : null}
+            {said ? <span key={said.key} class={`says from${from} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${said.stay && mid ? 0 : y}px, calc(${mid ? (said.face ? 62 : said.stay ? 52 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${from}`} style={{ left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${y}px, calc(${mid ? 46 : 100}px * var(--u) + var(--top)))` }}>{t('不要')}</span> : null}
           </div>
         );
       })}
@@ -300,7 +308,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
             : giving ? <p>{t('还一张给{name}', { name: scene.seats[look.tribute.filter((g) => !g.back).find((g) => g.to === look.me)!.from].name })}</p>
             : acting && look.can === false && !chosen.value.size ? <p>{t('没有牌压得过')}</p>
             : !over && look.finished.includes(look.me) ? <p>{t('你出完了，看他们打')}</p>
-            : !over && !look.log.length && look.tribute.length ? <p>{look.tribute.map(gift).join(t('，'))}{acting && !chosen.value.size ? t('。') + t('你先出') : ''}</p>
+            : !over && !look.log.length && look.tribute.length ? <p>{told.map(gift).join(t('，'))}{acting && !chosen.value.size ? t('。') + t('你先出') : ''}</p>
             : acting && !look.last && played(look) < 2 && !chosen.value.size ? <p>{t('你先出')}</p> : null}
         </div>
       )}

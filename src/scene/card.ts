@@ -13,7 +13,7 @@ const THICK = 0.05;
 const ROUND = 0.42;
 export const COLS = 10;
 export const ROWS = 8;
-const MOST = 220;
+const MOST = 300;
 
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
 function build(): THREE.BufferGeometry {
