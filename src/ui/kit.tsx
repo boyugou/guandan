@@ -37,8 +37,8 @@ export const Switch = ({ label, value, onChange, disabled, note }: { label: stri
 );
 
 /** A row that leads somewhere or does something. */
-export const Go = ({ onClick, children, leaves }: { onClick: () => void; children: ComponentChildren; /** it ends something */ leaves?: boolean }) => (
-  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}</span></button>
+export const Go = ({ onClick, children, note, leaves }: { onClick: () => void; children: ComponentChildren; /** below it, in small: what it is for */ note?: string; /** it ends something */ leaves?: boolean }) => (
+  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}{note && <small class="note-of">{note}</small>}</span></button>
 );
 
 /** Settings that belong together: one below the other, and nothing beside anything. */
@@ -52,6 +52,7 @@ const ICONS = {
   talk: 'M4 4h16v12H11l-5 4v-4H4Z',
   back: 'M15 4 7 12l8 8',
   next: 'm9 4 8 8-8 8',
+  tick: 'm5 12.5 4.5 4.5L19 7.5',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7',
   heard: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4ZM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',

@@ -1,13 +1,14 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { version } from '../../package.json';
-import { Phase, type Seat } from '../engine/engine';
+import { Phase } from '../engine/engine';
 import { update } from '../pwa';
 import { each, LANGS, t, zh, type Lang } from '../lang';
 import { Button, Choice, Go, Group, Sheet, Switch } from './kit';
 import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
+import { canReplace, Replace } from './replace';
 import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
@@ -137,6 +138,7 @@ export function Settings() {
   }, [common]);
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
+  if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
   if (sheet.value === 'skill' && s?.table) return <SkillSheet onClose={close} />;
   if (sheet.value === 'invite' && s?.door) return <RoomSheet onClose={close} />;
   // the one who deals chooses for the table; at home, for the next one
@@ -158,10 +160,10 @@ export function Settings() {
       {playing && !common && (
         <>
         <Group class="menu">
-          {s!.table && canHost() && <Go onClick={invite}>{s!.door ? t('房间开着，请人来') : t('请朋友进来')}</Go>}
-          {company.value && <Go onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Go>}
+          {s!.table && canReplace(scene!) && <Go onClick={() => (sheet.value = 'replace')} note={t('有人走了，让朋友顶上')}>{t('换人')}</Go>}
+          {s!.table && canHost() && (s!.door ? <Go onClick={invite} note={t('发给朋友，来了先排队，有空位就坐')}>{t('房间链接')}</Go> : <Go onClick={invite}>{t('请朋友进来')}</Go>)}
+          {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('只让一台出声，不会有回声')}>{t('同一个屋里？')}</Go>}
           {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Go>}
-          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Go key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{scene!.seats.length > 4 ? t('{name}掉线了，把座位让给别人', { name: x.name }) : t('{name}掉线了，换机器人来', { name: x.name })}</Go>)}
           {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Go onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Go>}
           {s!.table && <Go onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Go>}
           <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Go>

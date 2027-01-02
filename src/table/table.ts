@@ -42,7 +42,7 @@ interface Person {
   named: number[];
 }
 /** `stand`: at a table of six nobody is at this seat, and the host lets the match go on with the simplest moves for it until somebody is. */
-type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null; stand: boolean };
+type Chair = { robot: Level; /** of the robot */ face: number; person: Person | null; stand: boolean; /** The host wants somebody else here: whoever comes next gets this one. */ offer?: boolean };
 
 export interface Saved {
   v: 1;
@@ -57,9 +57,11 @@ export interface Saved {
   round?: Played | null;
 }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
-type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
+type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** Asked to leave for somebody else: does not get the seat back before this, as long as nobody has taken it. */ until?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
+/** ms for which others have the chance to take a seat from which somebody was asked to rise. */
+export const OFFER = 180_000;
 
 /** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
 export interface Played { start: string; moves: number[][] }
@@ -103,7 +105,7 @@ export class Table {
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
   /** Who has found the table full and waits at the door, by their lines. */
-  private readonly queue = new Map<Port, string>();
+  private readonly queue = new Map<Port, { name: string; /** asks for a seat once more */ sit?: () => void }>();
   /** Where people sat who have gone, by their keys: they come back to the same seat, and do not see another hand. */
   private readonly sat = new Map<string, Sat>();
   /** The last number given to a room that people sit in. */
@@ -201,13 +203,16 @@ export class Table {
         if (ask.v !== 1 || (ask.seats ?? 4) < this.chairs.length) return port({ at: 'no', why: 'version' });
         // one line is one person, or a stranger could take all seats
         if (me && me.key !== ask.key) return;
-        me = this.hello(port, ask.key, ask.name, ask, host);
-        if (me) me.seats = ask.seats ?? 4;
+        const sit = () => {
+          me = this.hello(port, ask.key, ask.name, ask, host, sit);
+          if (me) me.seats = ask.seats ?? 4;
+        };
+        sit();
       } else if (me?.port === port) this.hear(me, ask);
     };
   }
 
-  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean): Person | null {
+  private hello(port: Port, key: string, name: string, { face, look }: Dressed, host: boolean, sit?: () => void): Person | null {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
@@ -217,11 +222,13 @@ export class Table {
       const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.nth();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
-      const seat = old && empty.includes(old.seat) ? old.seat
+      const barred = !!old?.until && Date.now() < old.until && !this.chairs[old.seat]?.person;
+      const seat = barred ? undefined
+        : old && empty.includes(old.seat) ? old.seat
         : old && round && old.round === round ? undefined
-        : empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
+        : empty.find((s) => this.chairs[s].offer) ?? empty.find((s) => ![...this.sat.values()].some((x) => x.seat === s && round && x.round === round)) ?? empty[0];
       if (seat === undefined) {
-        this.waits(port, cleanName(name) || GUEST);
+        this.waits(port, cleanName(name) || GUEST, sit);
         port({ at: 'no', why: 'full' });
         return null;
       }
@@ -229,6 +236,7 @@ export class Table {
       this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
+      this.chairs[seat].offer = false;
     }
     // the same person on another tab or device: the old one is shown out
     if (p.port && p.port !== port) p.port({ at: 'no', why: 'closed', by: 'elsewhere' });
@@ -236,6 +244,8 @@ export class Table {
     if (!p.port && this.game && !this.over() && this.game.look(0).current === this.seatOf(p)) {
       this.since = Date.now();
       this.knocks = [];
+      // six have waited for them, and the clock has not
+      if (this.six) this.clockAt = null;
     }
     // whoever sits here may take another name, but not one after the other: everybody is told of each
     const called = cleanName(name) || GUEST;
@@ -252,11 +262,18 @@ export class Table {
     return p;
   }
 
-  private waits(port: Port, name: string | null) {
-    if (this.queue.get(port) === (name ?? undefined)) return;
-    if (name) this.queue.set(port, name);
+  private waits(port: Port, name: string | null, sit?: () => void) {
+    const was = this.queue.get(port);
+    if (name) this.queue.set(port, { name, sit });
     else this.queue.delete(port);
-    this.onqueue([...this.queue.values()]);
+    if (was?.name !== (name ?? undefined)) this.onqueue([...this.queue.values()].map((x) => x.name));
+  }
+  /** A seat is free: the first at the door who may have it sits down at once. */
+  private next() {
+    for (const [port, { sit }] of [...this.queue]) {
+      sit?.();
+      if (!this.queue.has(port)) return;
+    }
   }
 
   private lost(p: Person) {
@@ -341,6 +358,7 @@ export class Table {
         return;
       }
       case 'place': {
+        if (ask.among) return this.settle(ask.among, p);
         const other = ask.with === null ? null : this.chairs[ask.with]?.person;
         if (ask.with === null ? !this.mates(p).length : !other || other.place === p.place) return;
         p.place = other?.place ?? ++this.places;
@@ -356,9 +374,13 @@ export class Table {
       case 'nudge':
         return this.nudge(seat);
       case 'loud':
-        for (const q of this.mates(p)) q.loud = false;
-        p.loud = true;
+      case 'sound': {
+        const one = ask.do === 'loud' ? p : this.chairs[ask.from]?.person;
+        if (!one) return;
+        for (const q of this.mates(one)) q.loud = false;
+        one.loud = true;
         return this.tell();
+      }
       case 'bye':
         p.port = null;
         this.leave(p);
@@ -381,6 +403,26 @@ export class Table {
 
   private mates(p: Person) {
     return [...this.people.values()].filter((q) => q !== p && q.place === p.place);
+  }
+  /** These are in one room, and nobody else is in it. One alone is with nobody; none at all: everybody is alone. */
+  private settle(seats: Seat[], by: Person) {
+    const all = [...this.people.values()];
+    const own = seats.flatMap((s) => this.chairs[s]?.person ?? []);
+    if (own.length < seats.length) return;
+    if (own.length < 2) {
+      const parted = (own.length ? own : all).filter((p) => this.mates(p).length);
+      if (!parted.length) return;
+      // the last one of a room stays where they are
+      for (const p of parted) if (this.mates(p).length) p.place = ++this.places;
+      return this.tell();
+    }
+    if (own.every((p) => p.place === own[0].place) && this.mates(own[0]).length === own.length - 1) return;
+    // who was heard in the largest room so far still is. Else it is the device that deals, or the one that says it
+    const crowd = (p: Person) => own.filter((q) => q.place === p.place).length;
+    const heard = own.filter((p) => p.loud && crowd(p) > 1).sort((a, b) => crowd(b) - crowd(a))[0] ?? own.find((p) => p.host) ?? (own.includes(by) ? by : own[0]);
+    const place = ++this.places;
+    for (const p of own) [p.place, p.loud] = [place, p === heard];
+    this.tell();
   }
   /** One device is heard in each room. When it is gone another one there takes over, and keeps that. */
   private gather() {
@@ -434,6 +476,29 @@ export class Table {
     this.room();
     this.tell();
     this.stir(seat);
+  }
+  /** During a match somebody else is to play on at this seat, whether a guest sits there or nobody: who waits at the door, or who comes next. */
+  replace(seat: Seat) {
+    const chair = this.chairs[seat];
+    const p = chair?.person;
+    if (!this.game || !chair || p?.host) return;
+    chair.offer = true;
+    if (p) {
+      p.port?.({ at: 'no', why: 'closed', by: 'host', next: true });
+      p.port = null;
+      this.leave(p);
+      this.sat.get(p.key)!.until = Date.now() + OFFER;
+      // whoever comes has a whole turn
+      if (!this.over() && this.game.look(0).current === seat) {
+        this.clockAt = null;
+        this.since = Date.now();
+        this.knocks = [];
+      }
+    }
+    this.room();
+    this.tell();
+    this.stir(seat);
+    this.next();
   }
   /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
@@ -494,7 +559,7 @@ export class Table {
       p.auto = false;
       p.slept = 0;
     }
-    for (const c of this.chairs) c.stand = false;
+    for (const c of this.chairs) c.stand = c.offer = false;
     this.changed();
     return true;
   }
