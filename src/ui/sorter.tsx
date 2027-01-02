@@ -85,7 +85,7 @@ export function HandChoices() {
   return (
     <>
       <Choice label={t('排序')} value={p.arrange} options={ways()} onChange={(arrange) => habit({ arrange })} note={ABOUT[p.arrange]} />
-      {p.arrange === 'type' && <Choice label={t('组牌方式')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => more.value || MAIN.includes(i))} onChange={(taste) => habit({ taste })} />}
+      {p.arrange === 'type' && <Choice label={t('组牌方式')} value={p.taste} options={TASTES.map((name, i): [Taste, string] => [i, name]).filter(([i]) => MAIN.includes(i) || i === p.taste)} onChange={(taste) => habit({ taste })} />}
       <Choice label={t('大牌')} value={p.rising} options={[[false, t('在左')], [true, t('在右')]]} onChange={(rising) => habit({ rising })} />
       {/* no longer offered, but kept by whoever had chosen them */}
       {p.begin !== null && <Choice label={t('新的一副')} value={p.begin as Way | ''} options={[['', t('不改变')], ...ways()] as [Way | '', string][]} onChange={(begin) => prefer({ begin: begin || null })} />}
