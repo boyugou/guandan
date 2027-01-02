@@ -985,7 +985,7 @@ export class Stage {
     const s = this.sits;
     // wherever somebody sits, holds cards or plays them, before, during and after a round
     this.world.keep([
-      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 5]),
+      ...([...HOME, ...(s.n > 4 ? ROOM : [[0, 14]]), ...others(s.n).map((i) => s.seats[i]), ...[...s.moved, ...[[0, ...s.watch]]].map(([, x, z]) => [x, z]), ...s.front, ...s.back] as number[][]).map(([x, z]): [number, number, number] => [x, z, 5.9]),
       ...others(s.n).map((i): [number, number, number] => [...s.feet[i], 3.4]),
       [...s.pile, 5.2],
       ...WAY,
@@ -1906,7 +1906,7 @@ export class Stage {
     const { n, spots: lie } = this.sits;
     const eggs = this.eggs.slice(0, n).map((e, i) => {
       const p = e.root.position;
-      return { side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
+      return { left: see(new THREE.Vector3(p.x - 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), side: see(new THREE.Vector3(p.x + 2.6 * e.root.scale.y, 0.5 * TALL * e.root.scale.y, p.z)), head: see(new THREE.Vector3(p.x, (e.tall + 0.4) * e.root.scale.y, p.z)), foot: see(new THREE.Vector3(p.x, 0, p.z + 2)),
         // before the cards that it holds
         plate: see(new THREE.Vector3(this.sits.feet[i][0], 1.7, this.sits.feet[i][1] + 1)) };
     });
@@ -1951,7 +1951,7 @@ const copyPose = (p: Pose) => pose(p.at.x, p.at.y, p.at.z, p.turn.clone(), p.siz
 export interface Places {
   /** The corner at the upper left in which nothing is played: how far it reaches to the right and down. */
   free: [number, number];
-  eggs: { head: [number, number]; side: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
+  eggs: { head: [number, number]; /** its right edge */ side: [number, number]; left: [number, number]; foot: [number, number]; /** where a name can stand with six at the table */ plate: [number, number] }[];
   spots: [number, number][];
   /** What one has played oneself, while it lies there: left, top, right and bottom. */
   mine: [number, number, number, number] | null;

@@ -301,6 +301,16 @@ export function LiveTable({ scene }: { scene: Scene }) {
         const before = beside && tight && !over && !prefs.value.lefty;
         const egg = at.eggs[i];
         const [fx, fy] = far ? egg.plate : !beside ? egg.head : before ? [2 * egg.head[0] - egg.side[0], egg.side[1]] : egg.side;
+        // What is said in short leaves faces and plays free: it stands at the height of the hat, close to whoever says it.
+        // at the end with six the others have come close, and the two at the ends have room outside
+        const leftward = over && n > 4 && (i === 1 || i === n - 1) ? i > 1 : i === 1 || (over && x > w * 0.55);
+        const close = i > 0 && (far || !mid);
+        const spoken = (short: boolean, y: number, high: number, low: number) => {
+          if (short && close) return { left: `${(leftward ? egg.left : egg.side)[0]}px`, top: `max(${egg.head[1] * 0.45 + egg.side[1] * 0.55}px, calc(${far || over ? 34 : 94}px * var(--u) + var(--top)))` };
+          if (short && mid && beside && high === 62) return { left: `${before ? egg.side[0] : egg.left[0]}px`, top: `${egg.side[1]}px`, translate: before ? '0 -50%' : '-100% -50%' };
+          return { left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${y}px, calc(${mid ? high : low}px * var(--u) + var(--top)))` };
+        };
+        const stands = (short: boolean) => (short && close ? `close ${leftward ? 'leftward' : ''}` : `from${from}`);
         return (
           <div key={seat} class={`who at${i} ${active ? 'active' : ''} ${team(seat) === us ? 'ours' : 'theirs'} ${n > 4 ? 'six' : ''}`}>
             {(i > 0 || over) && (
@@ -311,8 +321,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
                 {active && <Clock scene={scene} />}
               </span>
             )}
-            {said ? <span key={said.key} class={`says from${from} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${said.stay && mid ? 0 : y}px, calc(${mid ? (said.face ? 62 : said.stay ? 52 : 46) : said.face ? 112 : 100}px * var(--u) + var(--top)))` }}>{said.text}</span>
-              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short from${from}`} style={{ left: `${far ? at.spots[i][0] : x}px`, top: far ? `${at.spots[i][1]}px` : `max(${y}px, calc(${mid ? 46 : 100}px * var(--u) + var(--top)))` }}>{t('不出')}</span> : null}
+            {said ? <span key={said.key} class={`says ${stands(!!said.face)} ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms`, ...spoken(!!said.face, said.stay && mid ? 0 : y, said.face ? 62 : said.stay ? 52 : 46, said.face ? 112 : 100) }}>{said.text}</span>
+              : passed(seat) && i > 0 ? <span key={played(look)} class={`says short ${stands(true)}`} style={spoken(true, y, 46, 100)}>{t('不出')}</span> : null}
           </div>
         );
       })}

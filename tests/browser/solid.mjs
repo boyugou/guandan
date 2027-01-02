@@ -58,7 +58,7 @@ async function guest({ people, looks = [], place = 'yard', size: [width, height]
   const seats = names.slice(0, people).map((name, i) => ({ kind: 'person', id: `p${i}`, name, face: (i + 3) % 8, ...(looks[i] && { look: looks[i] }), here: true, host: i === 1, auto: false, place: i, loud: true }));
   const settings = { rules: { ...E.RULES, people, ...rules }, clock: 0, recall: 'all', chat: true };
   let turn = 1;
-  const tell = (look, more = {}) => line.send(JSON.stringify({ at: 'scene', scene: { seats, settings, me: 0, host: false, left: null, turn: ++turn, ready: [], story: { rounds: [], bomb: null }, look, ...more } }));
+  const tell = (look, more = {}, other) => line.send(JSON.stringify(other ?? { at: 'scene', scene: { seats, settings, me: 0, host: false, left: null, turn: ++turn, ready: [], story: { rounds: [], bomb: null }, look, ...more } }));
   const page = await open(b, `${url}#join`, { viewport: { width, height }, deviceScaleFactor: 2, prefs: { name: '我', place, voice: 0, sound: 0, music: 0, air: false, ...prefs } });
   await page.evaluate(() => { let n = 7; Math.random = () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32); });
   let hello;
@@ -128,6 +128,59 @@ async function wardrobe(t, n, name, feelings = true) {
   await t.found(name);
 }
 
+/** In the page: which flat thing lies over what should be seen, and how much of that it covers. */
+function flat() {
+  const { stage } = document.querySelector('canvas.world');
+  const { w, h } = stage.size;
+  const turned = !!document.querySelector('.turned');
+  const box = (l, t, r, b) => ({ l, t, r, b });
+  const px = (v) => { const p = v.clone().project(stage.camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; };
+  const things = [];
+  // faces: the part between and round the eyes
+  stage.eggs.forEach((e, i) => {
+    if (!e.root.visible || !i) return;
+    const eyes = e.eyes.map(({ mesh }) => mesh.getWorldPosition(stage.camera.position.clone()));
+    if (eyes.length < 2) return;
+    const [a, b] = eyes.slice(0, 2).map(px), d = Math.max(4, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.35);
+    things.push([`face${i}`, box(Math.min(a[0], b[0]) - d, Math.min(a[1], b[1]) - d, Math.max(a[0], b[0]) + d, Math.max(a[1], b[1]) + d)]);
+  });
+  // the corner with the rank of every card that lies in a play
+  for (const [at, { cards }] of stage.spots) cards.forEach((c, i) => {
+    const v = (x, y) => px(c.now.at.clone().set(x, y, 0.05).multiplyScalar(c.now.size).applyQuaternion(c.now.turn).add(c.now.at));
+    const p = [v(-2.75, 4.05), v(-1.75, 4.05), v(-2.75, 1.9), v(-1.75, 1.9)];
+    things.push([`play${at}`, box(Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])))]);
+  });
+  for (const [id, [x, y, r]] of Object.entries(stage.told?.discs ?? {})) things.push([`disc ${id}`, box(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7)]);
+  // whatever is written, or has a ground of its own
+  const labels = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('canvas, svg, script, style, [hidden], .hand, .playing, .index, .seal') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
+    if (!text) continue;
+    let o = 1;
+    for (let p = e; p; p = p.parentElement) o *= Number(getComputedStyle(p).opacity);
+    if (o < 0.3) continue;
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const r = range.getBoundingClientRect();
+    if (r.width < 3 || r.height < 3) continue;
+    const b = turned ? box(r.top, innerWidth - r.right, r.bottom, innerWidth - r.left) : box(r.left, r.top, r.right, r.bottom);
+    // the letters, not the height of the line; what has a ground of its own is as large as that
+    const ground = e.closest('.says, .few')?.matches('.says:not(.face)'), high = parseFloat(getComputedStyle(e).fontSize) * 0.92, more = (b.b - b.t - high) / 2;
+    if (more > 0 && b.b - b.t < high * 2) b.t += more, b.b -= more;
+    if (ground) b.t -= high * 0.4, b.b += high * 0.4, b.l -= high * 0.6, b.r += high * 0.6;
+    if (b.r < 0 || b.b < 0 || b.l > w || b.t > h) continue;
+    labels.push({ e, name: `${(e.closest('[class]')?.className || e.tagName).toString().split(' ')[0]} "${text.slice(0, 10)}"`, b });
+  }
+  const part = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)) / ((b.r - b.l) * (b.b - b.t));
+  const found = [];
+  for (const [i, a] of labels.entries()) {
+    for (const [name, b] of things) { if (name.startsWith('play') && a.e.closest('.climax, .gone-out')) continue; /* a word that is stamped over the play it names, for a second */ const p = part(a.b, b); if (p > 0.08) found.push({ a: a.name, b: name, part: p }); }
+    for (const c of labels.slice(i + 1)) if (!a.e.contains(c.e) && !c.e.contains(a.e)) { const p = Math.max(part(a.b, c.b), part(c.b, a.b)); if (p > 0.08) found.push({ a: a.name, b: c.name, part: p }); }
+  }
+  return { found, all: [...labels.map((l) => l.name), ...things.map((x) => x[0]).filter((x, i, l) => l.indexOf(x) === i)] };
+}
+
 const jobs = {
   /** Every place with four and with six: at the table, in the room before, and after a round. */
   async places() {
@@ -153,6 +206,31 @@ const jobs = {
       const all = match({ people, from: 33, skip: 3, rules: { rounds: 4 } });
       for (const l of all.slice(-4)) await t.show(l, l.phase === E.Phase.MatchOver ? 9 : 1);
       await t.found(`final ${people} ${size.join('x')}`);
+      await t.close();
+    }
+  },
+  /** What is written over the picture: it covers no face, no rank of a played card, no disc, and nothing else that is written. */
+  async flat() {
+    for (const [people, size, prefs] of [[4, [844, 390]], [6, [844, 390]], [4, [568, 320]], [6, [568, 320], { lefty: true }], [4, [390, 844]], [6, [390, 844]], [4, [951, 669]], [6, [1440, 900]]]) {
+      const t = await guest({ people, size, prefs });
+      const all = match({ people, from: 51 });
+      const name = `flat ${people} ${size.join('x')}`;
+      await t.page.evaluate(() => { const { stage } = solid, tell = stage.onplace; stage.onplace = (at) => { stage.told = at; tell(at); }; });
+      const end = all.findIndex((l) => l.phase === E.Phase.RoundOver);
+      const found = new Map();
+      const look = async (when) => {
+        await t.page.waitForTimeout(350);
+        const r = await t.page.evaluate(flat);
+        for (const f of r.found) { const k = `${f.a} over ${f.b}`; const w = found.get(k); if (!w || f.part > w.part) found.set(k, { ...f, when, n: (w?.n ?? 0) + 1 }); else w.n++; }
+        if (shots && (r.found.length || when === 0)) await t.page.evaluate(() => solid.draw()), await t.page.screenshot({ path: `${shots}/${name.replace(/ /g, '_')}-${when}.jpg`, type: 'jpeg', quality: 80 });
+        if (when === 0) console.log(`${name}: ${r.all.join(' | ')}`);
+      };
+      await t.show(all[0], 2.5);
+      await look(0);
+      for (const [i, l] of all.slice(1, end).entries()) { await t.show(l, 0.7, 50); if (i % 12 === 7) for (let s = 1; s < people; s++) t.tell(null, {}, { at: 'say', seat: s, what: (i + s) % 6 }); if (i % 4 === 3 || i > end - 8) await look(i + 1); }
+      await t.show(all[end], 5, 50);
+      await look('over');
+      for (const [k, f] of [...found].sort((a, b) => b[1].part - a[1].part)) { /* a title stands there for two seconds, and somebody may say something just then: told, but not a fault */ const brief = /gone-out/.test(k), line = `${name}: ${k}, ${Math.round(f.part * 100)}%, ${f.n} times, worst at ${f.when}`; if (!brief) errors.push(line); console.log(`  ${brief ? 'for a moment' : 'BAD'} ${line}`); }
       await t.close();
     }
   },
