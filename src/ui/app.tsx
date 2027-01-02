@@ -20,7 +20,7 @@ import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
 import { Elsewhere, Offered, OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
-import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
+import { borrowed, busy, choosing, dealHere, decline, dressing, elsewhere, get, goOn, instead, leave, left, permission, prefer, prefs, put, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
@@ -213,6 +213,8 @@ export function App() {
         if (gone) return made.close();
         made.onplace = (at) => (places.value = at);
         made.onlost = anew;
+        made.kept = get('pace');
+        made.onfound = (found) => put('pace', found);
         made.still = calm.peek();
         if (live.peek() === null) return void (live.value = made);
         waiting = made;

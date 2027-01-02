@@ -25,7 +25,7 @@ import { PHONE } from './sized';
 import { Rites } from './rites';
 import { isStrong, throwOf } from './throw';
 import { company, lookOf } from '../looks';
-import { early, Pace, PRESETS, ratio, tickOf, type Picture } from '../picture';
+import { early, Pace, pixelsOf, PRESETS, ratio, recall, shareOf, tickOf, type Found, type Picture } from '../picture';
 import { panOf } from '../ui/words';
 import { Workshop } from './workshop';
 import { World } from './world';
@@ -140,6 +140,9 @@ export interface Touches {
 /** Seconds between two pictures while nothing but a little breathing is to be seen: less than a tenth of a pixel moves in them. */
 const CALM = 1 / 20;
 const LOOKING = 1 / 30;
+declare const __VERSION__: string;
+/** The name of this file changes with what is in it; the one of the single file does not. */
+const VERSION = `${__VERSION__} ${import.meta.url.replace(/[?#].*/, '').split('/').pop()}`;
 /** When nobody has touched anything and nothing has come for so long, the device lies on the table. */
 const LEFT = { after: 45, every: 1 / 10 };
 
@@ -355,6 +358,9 @@ export class Stage {
   }
   private fit() {
     const { w, h } = this.size;
+    // only now one knows how large the picture is
+    if (this.kept !== undefined) this.pace.begin(recall(this.kept, pixelsOf(w, h, devicePixelRatio), VERSION, Date.now())), (this.kept = undefined);
+    this.pace.hold(shareOf(this.picture, w, h, devicePixelRatio));
     this.renderer.setPixelRatio(ratio(this.picture, w, h, devicePixelRatio, this.pace.sharp));
     this.renderer.setSize(w, h, false);
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });
@@ -366,7 +372,7 @@ export class Stage {
     this.picture = picture;
     if (picture.shadow !== was.shadow) this.world.shade(picture.shadow), (this.cast = -1);
     if (!picture.effects) this.burst.hush(), (this.flare = 0);
-    if (picture.sharp !== was.sharp || picture.rate !== was.rate) this.pace.reset(), this.fit();
+    if (picture.sharp !== was.sharp || picture.rate !== was.rate || picture.gives !== was.gives) this.pace.again(), this.fit();
     this.pace.settle(this.clock);
     this.stir();
   }
@@ -575,7 +581,12 @@ export class Stage {
     if (early(gone, every, this.tick)) return;
     const woken = this.rested && !resting;
     this.rested = resting;
-    if (!resting && !woken && gone < 0.2 && !this.picture.sharp && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
+    if (!resting && !woken && gone < 0.2 && (!this.picture.sharp || this.picture.gives) && this.pace.step(gone, this.clock, this.tick, this.picture.rate)) this.fit();
+    if (this.pace.times !== this.written) {
+      this.written = this.pace.times;
+      const { w, h } = this.size, { known } = this.pace;
+      this.onfound(known < 1 ? { sharp: known, pixels: pixelsOf(w, h, devicePixelRatio), version: VERSION, at: Date.now() } : null);
+    }
     // What begins after a rest begins at its beginning. What is too slow goes slower, it does not jump.
     const dt = woken ? Math.min(0.017, gone) : Math.min(Math.max(0.05, every * 1.25), gone || 0.016);
     this.last = ms;
@@ -1812,6 +1823,10 @@ export class Stage {
   }
   /** Called when the system has taken the graphics chip away: everything has to be built again. */
   onlost: () => void = () => {};
+  /** What the device keeps of how many pixels it can afford, until it has been used, and where to write it down. */
+  kept: Partial<Found> | null | undefined;
+  onfound: (found: Found | null) => void = () => {};
+  private written = 0;
   private listen() {
     const o = { signal: this.gone.signal };
     // Two thumbs are two gestures: one on a disc, one on the cards.
