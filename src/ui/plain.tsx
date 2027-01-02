@@ -25,7 +25,6 @@ import { insets, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
 import { around, isBomb, nameOf, placeOf, RANKS, strength, team, isMe } from './words';
-import './plain.css';
 
 /** What lies under everything. It stands still: a phone draws it once. */
 export const Field = () => <div class="field" aria-hidden="true"><i style={{ backgroundImage: `url(${burst})` }} /></div>;

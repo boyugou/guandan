@@ -13,7 +13,6 @@ import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, settings, sheet } from './state';
-import './six.css';
 import { aboutLevel, around, levelName, levelOf, levelsFor, seatsOf, team } from './words';
 
 /** How well a robot plays: in a word, and how many of the steps it has. */

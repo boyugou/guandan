@@ -6,7 +6,6 @@ import { lang, t } from '../lang';
 import type { Online } from './state';
 import { Button, Sheet } from './kit';
 import { Later } from './later';
-import './privacy.css';
 
 const paragraph = (line: string) => line.replace(/^- /, '').split(/(\*\*.+?\*\*|\[.*?\]\(https:\/\/[^)]+\)|`[^`]+`)/g).map((s) => {
   if (s.startsWith('**')) return <strong>{s.slice(2, -2)}</strong>;

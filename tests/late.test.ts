@@ -1,5 +1,5 @@
 // What comes after the table must not be imported by what is there from the beginning, or everybody waits for it.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
@@ -30,4 +30,12 @@ test('nothing that is there from the beginning imports what comes later', () => 
   expect(from.size).toBeGreaterThan(50);
   // what comes later imports from these files, and Safari hands it out before it has run while one of them still waits
   expect([...from.keys()].filter((f) => /\.tsx?$/.test(f) && /^(?:await\b|(?:if|const|let|export const)\b(?:(?!=>|function).)*\bawait\b)/m.test(readFileSync(f, 'utf8'))).map(name)).toEqual([]);
+});
+
+test('the order of the styles is written down in two places and nowhere else', () => {
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' });
+  const named = (f: string) => [...readFileSync(join(src, f), 'utf8').matchAll(/^import '(.+\.css)';$/gm)].map((m) => name(join(src, dirname(f), m[1]!)));
+  expect(files.filter((f) => /\.tsx?$/.test(f) && named(f).length).sort()).toEqual(['ui/more.ts', 'ui/styles.ts']);
+  // and every style stands in one of them, once
+  expect([...named('ui/styles.ts'), ...named('ui/more.ts')].sort()).toEqual(files.filter((f) => f.endsWith('.css')).sort());
 });

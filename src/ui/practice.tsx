@@ -22,7 +22,6 @@ import { Podium } from './plain';
 import { engine, session } from './state';
 import { insets, stage } from './stage';
 import { around, placeOf, RANKS, strength, team } from './words';
-import './practice.css';
 
 // ---- the way in ----
 
