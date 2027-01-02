@@ -3,9 +3,14 @@
 
 import { Kind, type Card, type Engine, type Move, type Taste } from '../engine/engine';
 
-/** A card of the two decks: type × 2, and one more for the second of a kind. */
+/** One of the cards, also where there are equal ones: type × 2, one more for the second, and behind all these the third, which only six at once have. */
 export type Id = number;
-export const cardOf = (id: Id): Card => id >> 1;
+const THIRD = 108;
+export const cardOf = (id: Id): Card => (id < THIRD ? id >> 1 : id - THIRD);
+/** The first, second or third of a kind. */
+export const idOf = (c: Card, copy: number): Id => (copy < 2 ? c * 2 + copy : THIRD + c);
+/** From the 2, which is 0, to the ace; both jokers have 13. */
+export const rankOfId = (id: Id) => cardOf(id) >> 2;
 
 export interface Column { ids: Id[]; /** put together by the player */ own: boolean; /** a combination, chosen as a whole */ whole: boolean }
 
@@ -36,7 +41,7 @@ function reading(m: Move, level: number): Card[] {
 }
 
 /** Every card once, in columns from left to right. */
-export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, engine: Engine): Column[] {
+export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, engine: Pick<Engine, 'read' | 'sort'>): Column[] {
   const { arrange: way, rising, levels, front } = habits;
   const strength = new Map<Card, number>();
   const strong = (id: Id) => {
@@ -45,8 +50,8 @@ export function arrange(ids: Id[], own: Id[][], level: number, habits: Habits, e
     return strength.get(c)!;
   };
   const wild = (id: Id) => cardOf(id) === level * 4 + 1;
-  const byStrength = (a: Id, b: Id) => strong(b) - strong(a) || (cardOf(a) & 3) - (cardOf(b) & 3) || a - b;
-  const byRank = (a: Id, b: Id) => rankOf(cardOf(b)) - rankOf(cardOf(a)) || a - b;
+  const byStrength = (a: Id, b: Id) => strong(b) - strong(a) || (cardOf(a) & 3) - (cardOf(b) & 3) || cardOf(a) - cardOf(b) || a - b;
+  const byRank = (a: Id, b: Id) => rankOf(cardOf(b)) - rankOf(cardOf(a)) || cardOf(a) - cardOf(b) || a - b;
   /** The cards of a combination, as cards of this hand. */
   const these = (cards: Card[], pool: Id[]) => cards.map((c) => pool.splice(pool.findIndex((id) => cardOf(id) === c), 1)[0]);
   const held = new Set(own.flat());
@@ -113,8 +118,8 @@ export const settle = (before: Column[], after: Column[], plays: (ids: Id[]) => 
 
 /** Of cards that a finger went over, rank by rank: the straight or tube that one means by it, where not all together are a play. */
 export function meant(ids: Id[], plays: (ids: Id[]) => boolean): Id[] {
-  if (ids.length < 6 || ids.some((id) => id >= 104) || plays(ids)) return ids;
-  const by = [...new Set(ids.map((id) => id >> 3))].map((r) => ids.filter((id) => id >> 3 === r));
+  if (ids.length < 6 || ids.some((id) => cardOf(id) >= 52) || plays(ids)) return ids;
+  const by = [...new Set(ids.map((id) => rankOfId(id)))].map((r) => ids.filter((id) => rankOfId(id) === r));
   const each = by.length === 5 ? 1 : by.length === 3 ? 2 : 0;
   // a bomb among them is more than a part of something
   if (!each || by.some((g) => g.length < each || g.length > 3)) return ids;
@@ -170,6 +175,26 @@ export function certain(chosen: Id[], hand: Id[], level: number, answers: Move[]
   return taken;
 }
 
+/**
+ * What could be played, the cheapest first: whole combinations of the hand as it falls into them, low before high, then
+ * what takes some apart, and bombs last, the smallest first. For a table at which nobody thinks of something better.
+ */
+export function hints(hand: Card[], level: number, last: Move | null, engine: Pick<Engine, 'answers' | 'sort'>): Move[] {
+  const groups = engine.sort(hand, level);
+  if (!last) groups.sort((a, b) => +BOMBS.includes(a.kind) - +BOMBS.includes(b.kind) || a.key - b.key);
+  const held = groups.map((m) => ({ n: tally(m.cards, level), size: m.cards.length, bomb: BOMBS.includes(m.kind) })).sort((a, b) => b.size - a.size);
+  const cost = (m: Move) => {
+    const left = tally(m.cards, level);
+    // groups that go as a whole cost nothing
+    for (const g of held) if ([...g.n].every(([k, x]) => (left.get(k) ?? 0) >= x)) for (const [k, x] of g.n) left.set(k, left.get(k)! - x);
+    const loose = [...left].reduce((n, [, x]) => n + x, 0);
+    const apart = held.some((g) => g.bomb && [...g.n].some(([k]) => (left.get(k) ?? 0) > 0));
+    const bomb = m.kind === Kind.JokerBomb ? 20 : m.kind === Kind.StraightFlush ? 5.5 : BOMBS.includes(m.kind) ? m.cards.length : 0;
+    return bomb * 1000 + +apart * 500 + loose * 8 + m.cards.filter((c) => c === level * 4 + 1).length * 60 + m.key;
+  };
+  return last ? engine.answers(hand, level, last).map((m) => [cost(m), m] as const).sort((a, b) => a[0] - b[0]).map(([, m]) => m) : groups;
+}
+
 /** What is chosen, and what the last tap has brought along, so that the same tap again takes it all back. */
 export interface Choice {
   chosen: ReadonlySet<Id>;
@@ -209,7 +234,7 @@ export function another(was: Choice, id: Id, h: Held): Choice {
   if (was.came.has(id)) return confirm(was, id);
   const next = new Set(was.chosen);
   const wild = h.level * 4 + 1, c = cardOf(id);
-  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? x >> 3 === id >> 3 : cardOf(x) === c));
+  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? rankOfId(x) === rankOfId(id) : cardOf(x) === c));
   // with a wild card somebody makes something else of it
   if (c === wild) was.came.forEach((x) => next.delete(x));
   else if (same !== undefined) next.delete(same);
@@ -270,7 +295,7 @@ export function follow(was: Made, hand: Card[], chosen: ReadonlySet<Id>, stay: C
     keep.push(id);
   }
   const fresh = left.map((c) => {
-    const id = keep.includes(c * 2) ? c * 2 + 1 : c * 2;
+    const id = [0, 1, 2].map((n) => idOf(c, n)).find((x) => !keep.includes(x))!;
     keep.push(id);
     return id;
   });
@@ -290,11 +315,11 @@ export function join(cols: Column[], fresh: Id[], strong: (c: Card) => number): 
   for (const id of fresh) {
     const k = strong(cardOf(id));
     // among the cards of its suit, where they stand by suits
-    const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => x >> 3)).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
+    const suit = next.findIndex((c) => free(c) && cardOf(id) < 52 && c.ids.length > 1 && new Set(c.ids.map((x) => rankOfId(x))).size > 1 && c.ids.every((x) => cardOf(x) < 52 && (cardOf(x) & 3) === (cardOf(id) & 3)));
     if (suit >= 0) {
       const { ids } = next[suit];
-      const up = ids[0] >> 3 < ids.at(-1)! >> 3;
-      const i = ids.findIndex((x) => (up ? x >> 3 > id >> 3 : x >> 3 < id >> 3));
+      const up = rankOfId(ids[0]) < rankOfId(ids.at(-1)!);
+      const i = ids.findIndex((x) => (up ? rankOfId(x) > rankOfId(id) : rankOfId(x) < rankOfId(id)));
       const at = i < 0 ? ids.length : i;
       next = next.map((c, n) => (n === suit ? { ...c, ids: [...ids.slice(0, at), id, ...ids.slice(at)] } : c));
       continue;
@@ -326,7 +351,7 @@ export interface Part {
 export interface Laid { parts: Part[]; /** how far the cards of a row are from one another */ step: number; rows: number; /** the most cards one above the other */ tall: number }
 
 /** What is seen of a 10 has to be wider. */
-export const broad = (id: Id) => (id >> 3 === 8 ? 1.22 : 1);
+export const broad = (id: Id) => (rankOfId(id) === 8 ? 1.22 : 1);
 export const rowUnits = (row: Column[]) => row.reduce((n, c) => n + c.ids.reduce((m, id) => m + broad(id), 0), 0);
 
 /** Side by side: in one row, or in two where less than `least` of a card would be seen. */
@@ -363,7 +388,7 @@ export function layRows(cols: Column[], o: { room: number; most: number; least: 
 /** No more than this many stand one above the other; more take a second place beside it. Of a combination one more, for that is five cards as a rule. */
 export const TALL = 4;
 const stacks = (c: Column) => {
-  const [p, q, r, s] = c.ids.map((id) => id >> 3);
+  const [p, q, r, s] = c.ids.map((id) => rankOfId(id));
   // three pairs are three places, and two triples two
   const each = c.ids.length === 6 && p === q && r === s && q !== r ? 2 : Math.ceil(c.ids.length / Math.ceil(c.ids.length / (TALL + +c.whole)));
   return Array.from({ length: Math.ceil(c.ids.length / each) }, (_, i) => c.ids.slice(i * each, (i + 1) * each));

@@ -6,8 +6,8 @@ import type { Bytes } from './mqtt';
 
 /** They tell a browser under which address the internet sees it. Two operators, one of them in China. */
 const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
-/** How many voices can come from the other side. */
-export const VOICES = 3;
+/** How many voices can come from the other side: five others at the largest table. A page of an older version has three. */
+export const VOICES = 5;
 
 export const canMeet = () => typeof RTCPeerConnection === 'function';
 
@@ -96,7 +96,10 @@ export class Direct {
     if (this.over) return;
     this.over = true;
     this.open = false;
-    this.pc.close();
+    // Safari keeps a connection for as long as somebody listens to it, also one that is closed
+    const { pc, channel } = this;
+    pc.onicecandidate = pc.onconnectionstatechange = channel.onopen = channel.onmessage = channel.onclose = null;
+    pc.close();
     this.onchange();
   }
 }

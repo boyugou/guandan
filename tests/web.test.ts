@@ -145,8 +145,8 @@ test('everything arrives once and in order over a line that loses, doubles and m
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(retries).toHaveLength(messages.length);
-    // that something was missing it has said already
-    expect(receipts.length).toBeGreaterThan(0);
+    // The timer has fired. Let the receipt finish sealing without advancing the retry clock.
+    await vi.waitFor(() => expect(receipts.length).toBeGreaterThan(0), { interval: 0 });
     receipts.length = 0;
     for (const f of retries) await b.hear(f);
     expect(got).toEqual(messages);
@@ -179,7 +179,7 @@ test('what a strange table or guest says is looked at first', () => {
   for (const bad of ['', '{', 'null', '[]', '{"at":"x"}', '{"at":"scene"}', JSON.stringify({ at: 'scene', scene: { ...scene, seats: [sitter] } }), JSON.stringify({ at: 'scene', scene: { ...scene, look: { hand: [99] } } }), JSON.stringify({ at: 'hint', turn: 1, moves: [{ kind: 1, key: 1, cards: ['x'] }] })]) expect(parseTell(bad)).toBeNull();
   const wrote = (text: unknown, seat: unknown = 2) => parseTell(JSON.stringify({ at: 'write', seat, text, more: 1 }));
   expect(wrote(' <b>好</b>\u202e\n牌 ')).toEqual({ at: 'write', seat: 2, text: '<b>好</b> 牌' });
-  for (const bad of [wrote('好', 4), wrote(['好']), wrote('\u200b'), wrote('好'.repeat(501))]) expect(bad).toBeNull();
+  for (const bad of [wrote('好', 6), wrote(['好']), wrote('\u200b'), wrote('好'.repeat(501))]) expect(bad).toBeNull();
   expect(parseSignal({ no: 1, sdp: { type: 'offer', sdp: 'v=0' } })).toBeTruthy();
   for (const bad of [null, 1, {}, { no: -1, ice: {} }, { no: 1, sdp: { type: 'rollback', sdp: '' } }, { no: 1, ice: { candidate: 'x'.repeat(600) } }]) expect(parseSignal(bad)).toBeNull();
 });

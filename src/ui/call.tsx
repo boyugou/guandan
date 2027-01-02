@@ -5,7 +5,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import { hasPeople, missed, patience, waitsFor, type Missed } from '../away';
 import { play } from '../audio';
-import { Phase } from '../engine/engine';
+import { Phase, type Seat } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { NUDGE } from '../table/table';
@@ -129,9 +129,26 @@ export function knocked(seat: number) {
   if (seat !== s.look.me) knock(seat);
   if (s.look.current === s.look.me) call();
 }
+/** At a table of six no robot takes over: whose turn it is while nobody is there. The match stands still until then. */
+const nobody = computed<Seat | null>(() => {
+  const s = scene.value, look = s?.look;
+  if (!look || look.phase > Phase.Play || s!.seats.length < 5) return null;
+  const who = s!.seats[look.current];
+  return who.kind === 'empty' ? (who.auto ? null : look.current) : who.kind === 'person' && !who.here && !who.auto ? look.current : null;
+});
 /** Somebody is waited for so long that it is said, in the place for words above the hand. */
-export const waits = computed(() => !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
+export const waits = computed(() => nobody.value !== null || !!wait.value && now.value - wait.value.since > NUDGE.after + 500);
 export function Waiting() {
+  const empty = nobody.value;
+  if (empty !== null) {
+    const { name } = scene.value!.seats[empty];
+    const { table } = session.value!;
+    return (
+      <p class="waits" role="status">{name ? t('{name}掉线了，等他回来', { name }) : t('有个位子空着，等人来坐')}
+        {table && <button type="button" onClick={() => (play('tap'), table.stand(empty, true))}>{t('先替他出')}</button>}
+      </p>
+    );
+  }
   const w = wait.value;
   const who = w && scene.value!.seats[w.seat];
   if (who?.kind !== 'person') return null;

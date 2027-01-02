@@ -27,6 +27,9 @@ interface Notes {
 }
 const PLAIN: Notes = { sun: { direction: [-0.5, 0.75, 0.35], color: [1, 0.86, 0.68], intensity: 3.6 }, exposure: 1 };
 
+/** By how many cm, for each of the things that an egg would touch there. */
+const BEHIND: Record<string, number> = { basin: 7, beer: 2.5, bowl: 3, glass: 2, cup: 2.5, eggs: 3.5, pot: 2.5, box: 3.5, noodles: 4, kaki: 3 };
+
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
   const l = new GLTFLoader();
@@ -269,6 +272,7 @@ export class World {
       model.scene.traverse((o) => /^(seed|leaf)$/.test(o.name) && (o.visible = false));
       if (seed) this.strew(seed);
       this.group.add(model.scene);
+      if (this.cleared) this.clear(true);
     } else this.group.add(planks());
     const sky = this.around;
     if (env) {
@@ -332,6 +336,17 @@ export class World {
       all.setMatrixAt(i, now.matrix);
     }
   }
+  /** With six at the table three sit along the far side: what stands there goes back a little. */
+  clear(on: boolean) {
+    this.cleared = on;
+    for (const [name, by] of Object.entries(BEHIND)) {
+      const o = this.group.getObjectByName(name);
+      if (!o) continue;
+      o.userData.home ??= o.position.z;
+      o.position.z = o.userData.home - (on ? by : 0);
+    }
+  }
+  private cleared = false;
   jolt(strength: number) {
     for (const s of this.seeds) {
       s.speed.set((Math.random() - 0.5) * 9, (11 + Math.random() * 17) * strength, (Math.random() - 0.5) * 9);

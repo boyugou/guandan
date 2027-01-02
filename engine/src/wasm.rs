@@ -2,7 +2,7 @@
 //! bytes in the same one. The other half is src/engine/engine.ts.
 
 use crate::agent::*;
-use crate::arrange::{arrange_by, TASTES};
+use crate::arrange::{arrange_for, TASTES};
 use crate::cards::*;
 use crate::fastnet::FastNet;
 use crate::game::*;
@@ -12,8 +12,22 @@ use std::sync::Mutex;
 
 struct Desk {
     buffer: Vec<u8>,
-    games: Vec<Option<Game>>,
+    games: Vec<Option<Match>>,
     net: Option<FastNet>,
+}
+
+enum Match {
+    Four(Game),
+    Six(GameOfSix),
+}
+/// The same for a match of four and one of six.
+macro_rules! both {
+    ($m:expr, $g:ident => $do:expr) => {
+        match $m {
+            Match::Four($g) => $do,
+            Match::Six($g) => $do,
+        }
+    };
 }
 static DESK: Mutex<Desk> = Mutex::new(Desk { buffer: vec![], games: vec![], net: None });
 
@@ -38,7 +52,7 @@ impl Desk {
         self.buffer = bytes;
         self.buffer.len()
     }
-    fn keep(&mut self, g: Game) -> usize {
+    fn keep(&mut self, g: Match) -> usize {
         let at = self.games.iter().position(Option::is_none).unwrap_or(self.games.len());
         if at == self.games.len() {
             self.games.push(None);
@@ -46,7 +60,7 @@ impl Desk {
         self.games[at] = Some(g);
         at
     }
-    fn game(&mut self, id: usize) -> Option<&mut Game> {
+    fn game(&mut self, id: usize) -> Option<&mut Match> {
         self.games.get_mut(id)?.as_mut()
     }
 }
@@ -65,7 +79,7 @@ fn moves(m: &[Move]) -> String {
 }
 
 /// The game as one seat may see it. Nothing else ever leaves the device that deals.
-pub fn view(g: &Game, me: u8) -> String {
+pub fn view<const N: usize>(g: &Table<N>, me: u8) -> String {
     let mut s = String::with_capacity(4096);
     let over = matches!(g.phase, Phase::RoundOver | Phase::MatchOver);
     let _ = write!(
@@ -81,7 +95,7 @@ pub fn view(g: &Game, me: u8) -> String {
         g.current,
         cards(&hand_to_vec(&g.hands[me as usize])),
         // one's own cards one can count
-        list(0..4u8, |p| if p == me { Some(hand_count(&g.hands[p as usize]) as u8) } else { g.reported(p) }.map_or("null".into(), |n| n.to_string())),
+        list(0..N as u8, |p| if p == me { Some(hand_count(&g.hands[p as usize]) as u8) } else { g.reported(p) }.map_or("null".into(), |n| n.to_string())),
         cards(&g.finished),
         g.last_move.as_ref().map_or("null".into(), mv),
         g.last_player,
@@ -97,7 +111,8 @@ pub fn view(g: &Game, me: u8) -> String {
         list(&g.tribute, |t| format!(r#"{{"from":{},"to":{},"card":{},"back":{}}}"#, t.from, t.to, t.card, t.is_return))
     );
     // what is still out, for whoever wants to be helped with counting: everybody can work it out
-    let out = crate::features::unseen(g, me);
+    let seen = |t: usize| g.hands[me as usize][t] + g.played.iter().map(|h| h[t]).sum::<u8>();
+    let out: [u8; 54] = std::array::from_fn(|t| Table::<N>::DECKS.saturating_sub(seen(t)));
     let _ = write!(s, r#","out":{}"#, list(0..15usize, |r| if r < 13 { (0..4).map(|k| out[r * 4 + k]).sum::<u8>() } else { out[39 + r] }.to_string()));
     if g.current == me && !over {
         let all = g.legal_moves();
@@ -132,13 +147,13 @@ const NONE: usize = usize::MAX;
 pub extern "C" fn gd_open(low: u32, high: u32) -> usize {
     let mut d = desk();
     let Some(rules) = Rules::from_bytes(&d.buffer) else { return NONE };
-    let g = Game::new((high as u64) << 32 | low as u64, rules);
-    d.keep(g)
+    let seed = (high as u64) << 32 | low as u64;
+    d.keep(if rules.people == 6 { Match::Six(Table::new(seed, rules)) } else { Match::Four(Table::new(seed, rules)) })
 }
 #[no_mangle]
 pub extern "C" fn gd_load() -> usize {
     let mut d = desk();
-    match Game::load(&d.buffer) {
+    match Game::load(&d.buffer).map(Match::Four).or_else(|| GameOfSix::load(&d.buffer).map(Match::Six)) {
         Some(g) => d.keep(g),
         None => NONE,
     }
@@ -152,27 +167,44 @@ pub extern "C" fn gd_close(id: usize) {
 #[no_mangle]
 pub extern "C" fn gd_save(id: usize) -> usize {
     let mut d = desk();
-    let b = d.game(id).map_or(vec![], |g| g.save());
+    let b = d.game(id).map_or(vec![], |m| both!(m, g => g.save()));
     d.say(b)
 }
-/// The same, with the hands of the others dealt anew: for the players, who must not know them.
+/// The same, with the hands of the others dealt anew: for the players, who must not know them. Nothing for six, who
+/// have no such players.
 #[no_mangle]
 pub extern "C" fn gd_save_blind(id: usize, seed: u32) -> usize {
     let mut d = desk();
-    let b = d.game(id).map_or(vec![], |g| blind(g, &mut Rng::new(seed as u64)).save());
+    let b = match d.game(id) {
+        Some(Match::Four(g)) => blind(g, &mut Rng::new(seed as u64)).save(),
+        _ => vec![],
+    };
     d.say(b)
 }
 #[no_mangle]
 pub extern "C" fn gd_look(id: usize, seat: u8) -> usize {
     let mut d = desk();
-    let b = d.game(id).filter(|_| seat < 4).map_or(vec![], |g| view(g, seat).into_bytes());
+    let b = d.game(id).map_or(vec![], |m| both!(m, g => if (seat as usize) < g.hands.len() { view(g, seat).into_bytes() } else { vec![] }));
     d.say(b)
 }
 #[no_mangle]
 pub extern "C" fn gd_next(id: usize) {
-    if let Some(g) = desk().game(id) {
-        g.next_round();
+    if let Some(m) = desk().game(id) {
+        both!(m, g => g.next_round());
     }
+}
+fn after<const N: usize>(rules: Rules, (levels, fails, banker, round): ([u8; 2], [u8; 2], i8, u32)) -> String {
+    let mut g = Table::<N>::new(0, rules);
+    g.team_level = levels;
+    g.a_fail = fails;
+    g.banker = banker;
+    g.level = if banker < 0 { 0 } else { levels[banker as usize] };
+    g.round_no = round;
+    let one = |g: &Table<N>| {
+        let r = g.last_result.as_ref().unwrap();
+        format!(r#"{{"levels":[{},{}],"fails":[{},{}],"winner":{},"passed":{},"reset":{}}}"#, r.levels_after[0], r.levels_after[1], g.a_fail[0], g.a_fail[1], g.winner, r.passed, r.a_reset)
+    };
+    list(&g.ahead(), |t| list(t, one))
 }
 /// What the end of a round would bring, for anybody who sees the score; the rules are in the buffer.
 #[no_mangle]
@@ -182,18 +214,8 @@ pub extern "C" fn gd_ahead(level_0: u8, level_1: u8, fails_0: u8, fails_1: u8, b
     let fine = level_0 < 13 && level_1 < 13 && fails_0 < 100 && fails_1 < 100 && (-1..2).contains(&banker);
     let b = match rules {
         Some(rules) if fine => {
-            let mut g = Game::new(0, rules);
-            g.team_level = [level_0, level_1];
-            g.a_fail = [fails_0, fails_1];
-            g.banker = banker as i8;
-            g.level = if banker < 0 { 0 } else { g.team_level[banker as usize] };
-            g.round_no = round;
-            let one = |g: &Game| {
-                let r = g.last_result.as_ref().unwrap();
-                format!(r#"{{"levels":[{},{}],"fails":[{},{}],"winner":{},"passed":{},"reset":{}}}"#, r.levels_after[0], r.levels_after[1], g.a_fail[0], g.a_fail[1], g.winner, r.passed, r.a_reset)
-            };
-            let all: Vec<String> = g.ahead().iter().map(|t| format!("[{}]", t.iter().map(one).collect::<Vec<_>>().join(","))).collect();
-            format!("[{}]", all.join(","))
+            let state = ([level_0, level_1], [fails_0, fails_1], banker as i8, round);
+            if rules.people == 6 { after::<6>(rules, state) } else { after::<4>(rules, state) }
         }
         _ => "[]".into(),
     };
@@ -202,18 +224,25 @@ pub extern "C" fn gd_ahead(level_0: u8, level_1: u8, fails_0: u8, fails_1: u8, b
 #[no_mangle]
 pub extern "C" fn gd_legal(id: usize) -> usize {
     let mut d = desk();
-    let b = d.game(id).map_or(vec![], |g| moves(&g.legal_moves()).into_bytes());
+    let b = d.game(id).map_or(vec![], |m| moves(&both!(m, g => g.legal_moves())).into_bytes());
     d.say(b)
 }
-fn sound(cards: &[u8], limit: usize) -> bool {
-    cards.len() <= limit && cards.iter().all(|&c| c < 54) && hand_sound(cards)
-}
-fn hand_sound(cards: &[u8]) -> bool {
+fn sound(cards: &[u8], limit: usize, decks: u8) -> bool {
     let mut n = [0u8; 54];
-    cards.iter().all(|&c| {
-        n[c as usize] += 1;
-        n[c as usize] <= 2
-    })
+    cards.len() <= limit
+        && cards.iter().all(|&c| {
+            c < 54 && {
+                n[c as usize] += 1;
+                n[c as usize] <= decks
+            }
+        })
+}
+fn decks(people: u32) -> u8 {
+    if people == 6 { 3 } else { 2 }
+}
+/// What somebody played, as far as it matters for what beats it. None for whoever leads.
+fn before(kind: u8, key: u8, count: usize) -> Option<Move> {
+    Kind::from_u8(kind).filter(|_| count > 0 && count <= 15).map(|kind| Move { kind, key, cards: vec![0; count] })
 }
 
 /// The cards are in the buffer. 1 if `seat` was to move and the move was legal and has been made.
@@ -221,21 +250,23 @@ fn hand_sound(cards: &[u8]) -> bool {
 pub extern "C" fn gd_play(id: usize, seat: u8, kind: u8, key: u8) -> u32 {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
-    let (Some(kind), Some(g)) = (Kind::from_u8(kind), d.game(id)) else { return 0 };
-    if g.current != seat || !sound(&c, 27) || (kind == Kind::Pass) != c.is_empty() {
-        return 0;
-    }
-    g.apply(&Move::new(kind, key, c)).is_ok() as u32
+    let (Some(kind), Some(m)) = (Kind::from_u8(kind), d.game(id)) else { return 0 };
+    both!(m, g => {
+        if g.current != seat || !sound(&c, 27, decks(g.rules.people as u32)) || (kind == Kind::Pass) != c.is_empty() {
+            return 0;
+        }
+        g.apply(&Move::new(kind, key, c)).is_ok() as u32
+    })
 }
 
-/// What the cards in the buffer can be played as on top of `kind`, `key`, `count`, which is 0 for whoever leads.
+/// What the cards in the buffer can be played as on top of `kind`, `key`, `count`, which is 0 for whoever leads. `people`: 4 or 6.
 #[no_mangle]
-pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
+pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize, people: u32) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
-    let b = if level < 13 && sound(&c, 27) {
-        let prev = Kind::from_u8(kind).filter(|_| count > 0 && count <= 10).map(|kind| Move { kind, key, cards: vec![0; count] });
-        let m: Vec<Move> = classify(&c, level).into_iter().filter(|m| prev.as_ref().map_or(true, |p| m.beats(p))).collect();
+    let b = if level < 13 && sound(&c, 27, decks(people)) {
+        let prev = before(kind, key, count);
+        let m: Vec<Move> = classify_for(&c, level, decks(people)).into_iter().filter(|m| prev.as_ref().map_or(true, |p| m.beats(p))).collect();
         moves(&m).into_bytes()
     } else {
         b"[]".to_vec()
@@ -244,12 +275,12 @@ pub extern "C" fn gd_read(level: u8, kind: u8, key: u8, count: usize) -> usize {
 }
 /// Everything that the hand in the buffer can play on top of something, or lead if `count` is 0.
 #[no_mangle]
-pub extern "C" fn gd_answers(level: u8, kind: u8, key: u8, count: usize) -> usize {
+pub extern "C" fn gd_answers(level: u8, kind: u8, key: u8, count: usize, people: u32) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
-    let prev = Kind::from_u8(kind).filter(|_| count > 0 && count <= 10).map(|kind| Move { kind, key, cards: vec![0; count] });
-    let b = if level < 13 && sound(&c, 27) && (prev.is_some() || count == 0) {
-        let all = crate::moves::legal_moves(&hand_from_cards(&c), level, prev.as_ref());
+    let prev = before(kind, key, count);
+    let b = if level < 13 && sound(&c, 27, decks(people)) && (prev.is_some() || count == 0) {
+        let all = legal_moves_for(&hand_from_cards(&c), level, prev.as_ref(), decks(people));
         moves(&all[prev.is_some() as usize..]).into_bytes()
     } else {
         b"[]".to_vec()
@@ -257,11 +288,11 @@ pub extern "C" fn gd_answers(level: u8, kind: u8, key: u8, count: usize) -> usiz
     d.say(b)
 }
 #[no_mangle]
-pub extern "C" fn gd_sort(level: u8, taste: u32) -> usize {
+pub extern "C" fn gd_sort(level: u8, taste: u32, people: u32) -> usize {
     let mut d = desk();
     let c = std::mem::take(&mut d.buffer);
     // The recipient holds one extra card until they return tribute.
-    let b = if level < 13 && sound(&c, 28) { moves(&arrange_by(&hand_from_cards(&c), level, TASTES[taste as usize % TASTES.len()])) } else { "[]".into() };
+    let b = if level < 13 && sound(&c, 28, decks(people)) { moves(&arrange_for(&hand_from_cards(&c), level, TASTES[taste as usize % TASTES.len()], decks(people))) } else { "[]".into() };
     d.say(b.into_bytes())
 }
 
@@ -275,18 +306,21 @@ pub extern "C" fn gd_learn() -> u32 {
     d.net = crate::net::load(b).ok();
     d.net.is_some() as u32
 }
-/// The move a player of `level` (1 to 7) makes, as JSON.
+/// The move a player of `level` (1 to 7) makes, as JSON. Nobody plays for six people: that is the simplest move.
 #[no_mangle]
 pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> usize {
     let mut d = desk();
     let d = &mut *d;
-    let Some(Some(g)) = d.games.get(id) else { return 0 };
-    let all = g.legal_moves();
+    let Some(Some(m)) = d.games.get(id) else { return 0 };
+    let all = both!(m, g => g.legal_moves());
     if all.is_empty() {
         return 0;
     }
     let level = LEVELS[level.clamp(1, LEVELS.len()) - 1];
-    let i = choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64);
+    let i = match m {
+        Match::Four(g) => choose(d.net.as_ref(), g, level, Effort { budget }, seed as u64),
+        Match::Six(_) => 0,
+    };
     let b = mv(&all[i]).into_bytes();
     d.say(b)
 }
@@ -294,7 +328,10 @@ pub extern "C" fn gd_think(id: usize, level: usize, budget: f64, seed: u32) -> u
 pub extern "C" fn gd_hint(id: usize, seed: u32) -> usize {
     let mut d = desk();
     let d = &mut *d;
-    let Some(Some(g)) = d.games.get(id) else { return 0 };
-    let b = moves(&advise(d.net.as_ref(), g, seed as u64)).into_bytes();
+    let b = match d.games.get(id) {
+        Some(Some(Match::Four(g))) => moves(&advise(d.net.as_ref(), g, seed as u64)).into_bytes(),
+        Some(Some(Match::Six(_))) => b"[]".to_vec(),
+        _ => return 0,
+    };
     d.say(b)
 }

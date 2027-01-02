@@ -259,7 +259,7 @@ function sitDown(table: Table, door: Door | null = null) {
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
     const s = table.saved();
-    setup.value = { settings: s.settings, levels: s.chairs.map((c) => c.robot) as Setup['levels'] };
+    setup.value = { settings: s.settings, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
     if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(s.game ? 'deals' : 'seats');
@@ -295,9 +295,11 @@ export function beginning(go: () => void) {
   instead.value = go;
 }
 
-export function sitAlone(begin: boolean) {
+/** Six play only with friends: whoever opens a room finds it as it was the last time, and alone one is at a table of four. */
+export function sitAlone(begin: boolean, room = false) {
   callRobots();
-  const table = new Table(engine, robots, setup.value.settings, setup.value.levels, pace);
+  const { settings } = setup.value;
+  const table = new Table(engine, robots, room ? settings : { ...settings, rules: { ...settings.rules, people: 4 } }, setup.value.levels, pace);
   sitDown(table);
   if (begin) table.begin();
 }
@@ -319,7 +321,7 @@ export const openRoom = () => roomOpens(false);
 async function roomOpens(again: boolean) {
   let s = session.value;
   if (!s) {
-    sitAlone(false);
+    sitAlone(false, true);
     s = session.value!;
   }
   if (!s.table || s.door || !canHost() || opening) return;
@@ -339,6 +341,7 @@ export function closeRoom() {
   if (!s?.door) return;
   s.table!.closeDoor();
   s.door.close();
+  s.table!.size(4);
   queue.value = [];
   // nobody comes back by the old link
   put('room', null);

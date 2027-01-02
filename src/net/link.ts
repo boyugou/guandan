@@ -2,7 +2,7 @@
 
 import { signal, type Signal } from '@preact/signals';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
-import { parseAsk, parseTell } from '../table/parse';
+import { parseAsk, parseTell, SEATS } from '../table/parse';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
@@ -34,12 +34,15 @@ export interface Me {
   look?: string;
 }
 
+const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, ...me });
+
 function hearer(link: Link) {
   return (t: Tell) => {
     if (t.at === 'scene') {
       link.scene.value = named(t.scene);
       link.state.value = 'open';
-    } else if (t.at === 'hint') link.onhint(t.moves, t.turn);
+    } else if ('seat' in t && !link.scene.value?.seats[t.seat]) return;
+    else if (t.at === 'hint') link.onhint(t.moves, t.turn);
     else if (t.at === 'say') link.onsay(t.seat, t.what);
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
     else if (t.at === 'nudge') link.onnudge(t.seat);
@@ -61,7 +64,7 @@ const BEAT = 5000;
 const blank = (): Omit<Link, 'ask' | 'meet' | 'close'> => ({ scene: signal(null), state: signal('joining'), onhint() {}, onsay() {}, onwrite() {}, onnudge() {}, onno() {} });
 
 export function near(table: Table, me: Me): Link {
-  const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask({ do: 'hello', v: 1, ...me }), close() {} };
+  const link: Link = { ...blank(), ask: () => {}, meet: (me) => link.ask(hello(me)), close() {} };
   const say = table.enter(hearer(link), true);
   link.ask = say;
   link.meet(me);
@@ -85,7 +88,7 @@ export function far(where: string | WebWay, me: Me): Link {
     meet(now) {
       // in a room on the web one goes by another key (nameAt)
       me = { ...now, key: me.key };
-      if (link.state.value === 'open') link.ask({ do: 'hello', v: 1, ...me });
+      if (link.state.value === 'open') link.ask(hello(me));
     },
     close() {
       over = true;
@@ -110,7 +113,7 @@ export function far(where: string | WebWay, me: Me): Link {
       clearTimeout(late);
       tries = 0;
       heard = Date.now();
-      s.send(JSON.stringify({ do: 'hello', v: 1, ...me } satisfies Ask));
+      s.send(JSON.stringify(hello(me) satisfies Ask));
       // what was said last may have been lost with the old line
       link.onno('turn');
     };
@@ -145,7 +148,7 @@ export function far(where: string | WebWay, me: Me): Link {
     old?.close();
   }
   const pulse = setInterval(() => socket?.readyState === WebSocket.OPEN && Date.now() - heard > 4 * BEAT && anew(), BEAT / 2);
-  const waiting = setInterval(() => link.state.value === 'full' && link.ask({ do: 'hello', v: 1, ...me }), ASK);
+  const waiting = setInterval(() => link.state.value === 'full' && link.ask(hello(me)), ASK);
   addEventListener('online', again);
   document.addEventListener('visibilitychange', again);
   dial();

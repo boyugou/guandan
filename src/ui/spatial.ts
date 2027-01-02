@@ -3,6 +3,7 @@ import { useEffect } from 'preact/hooks';
 import { Phase, type Move } from '../engine/engine';
 import { lang } from '../lang';
 import type { Scene } from '../table/protocol';
+import { cardOf } from './arrange';
 import { chosen, clear, columns, resort, touch } from './hand';
 import { prefs, sheet, session } from './state';
 import { fullName } from './words';
@@ -63,7 +64,7 @@ export function useSpatialTable(scene: Scene, turn: Controls) {
           link.scene.peek()?.turn !== scene.turn || sheet.peek()) return;
       switch (action) {
         case 'card':
-          if (!tribute || give?.includes(card >> 1)) touch(card, turn.giving);
+          if (!tribute || give?.includes(cardOf(card))) touch(card, turn.giving);
           break;
         case 'cancel': turn.asking.value = null; break;
         case 'clear': return clear();

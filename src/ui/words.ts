@@ -13,15 +13,17 @@ export const ABOUT: Record<Level, string> = each(() => ({
   6: t('打过的每张牌都记得'),
   7: t('都记得，还会往后算'),
 }));
-export const PLACES = each(() => [t('头游'), t('二游'), t('三游'), t('末游')]);
+const PLACES = each(() => [t('头游'), t('二游'), t('三游'), t('四游'), t('五游')]);
+/** What the place is called in which somebody went out, 0 for the first, among `n` people. */
+export const placeOf = (place: number, n: number) => (place === n - 1 ? t('末游') : PLACES[place]);
 
 const NAMES: Record<Kind, string> = each(() => ({
   [Kind.Pass]: t('不出'), [Kind.Single]: t('单张'), [Kind.Pair]: t('对子'), [Kind.Triple]: t('三张'), [Kind.FullHouse]: t('三带二'), [Kind.Straight]: t('顺子'),
   [Kind.Tube]: t('三连对'), [Kind.Plate]: t('钢板'), [Kind.Bomb]: t('炸弹'), [Kind.StraightFlush]: t('同花顺'), [Kind.JokerBomb]: t('四大天王'), [Kind.Tribute]: t('还贡'),
 }));
-const BOMBS = each(() => ['', '', '', '', t('四张炸'), t('五张炸'), t('六张炸'), t('七张炸'), t('八张炸'), t('九张炸'), t('十张炸')]);
+const BOMBS = each(() => ['', '', '', '', t('四张炸'), t('五张炸'), t('六张炸'), t('七张炸'), t('八张炸'), t('九张炸'), t('十张炸'), t('十一张炸'), t('十二张炸'), t('十三张炸'), t('十四张炸'), t('十五张炸')]);
 
-export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? BOMBS[m.cards.length] : NAMES[m.kind]);
+export const nameOf = (m: Move) => (m.kind === Kind.Bomb ? BOMBS[m.cards.length] : m.kind === Kind.JokerBomb && m.cards.length > 4 ? t('六大天王') : NAMES[m.kind]);
 
 /** With its rank, to choose between two readings of the same cards. */
 export function fullName(m: Move, level: number): string {
@@ -43,7 +45,11 @@ export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '�
 
 export const team = (s: number) => (s & 1) as 0 | 1;
 /** Where a seat is seen from another one: 0 oneself at the bottom, then to the right, as the turn goes. */
-export const around = (seat: number, me: number) => ((seat - me + 4) % 4) as Seat;
+export const around = (seat: number, me: number, n: number) => ((seat - me + n) % n) as Seat;
+/** From which side the sound of somebody comes, counted as by `around`: -0.6 for the left one. */
+export const panOf = (at: number, n: number) => (at ? Math.round(Math.sin((at / n) * 2 * Math.PI) * 60) / 100 : 0);
+/** All seats of a table for `n`. */
+export const seatsOf = (n: number) => Array.from({ length: n }, (_, i) => i as Seat);
 
 /** Whether these cards take a bomb in the hand apart. Cards that stand for others do not count. */
 export function breaks(cards: readonly Card[], hand: readonly Card[], level: number): boolean {

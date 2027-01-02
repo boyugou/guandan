@@ -9,7 +9,7 @@ import './climax.css';
 import type { Scene } from '../table/protocol';
 import { Face } from './card';
 import { blast, gone } from './fx';
-import { nameOf, PLACES, RANKS } from './words';
+import { nameOf, placeOf, RANKS } from './words';
 
 const KIND: Partial<Record<Kind, string>> = { [Kind.JokerBomb]: 'kings', [Kind.StraightFlush]: 'flush' };
 /** How long it stands, after the last card has come down. */
@@ -33,7 +33,7 @@ export function Climax({ at }: { at: Places }) {
   const when = (i: number) => (kind === 'plain' ? way.last : lands[Math.floor((i * lands.length) / letters.length)]);
   // nearer than the cards of the partner, further than one's own, and beside those of the others towards the middle
   const spot = at.spots[b.at];
-  const side = b.at === 1 || b.at === 3;
+  const side = b.at > 0 && b.at !== at.spots.length / 2;
   const x = side ? at.spots[0][0] + (spot[0] - at.spots[0][0]) * 0.42 : at.spots[0][0];
   const place = b.at === 0 ? `calc(${at.spots[0][1]}px - 74px * var(--u))` : `min(calc(${spot[1]}px + ${side ? 66 : 70}px * var(--u)), calc(${at.top}px - 38px * var(--u)))`;
   return (
@@ -54,7 +54,7 @@ export function Gone({ scene }: { scene: Scene }) {
   }, [g]);
   if (!g) return null;
   const mine = g.seat === scene.look!.me;
-  return <p key={g.key} class={`gone-out ${g.place ? '' : 'first'} ${mine ? 'mine' : ''} ${g.late ? 'late' : ''}`}>{!mine && <small>{scene.seats[g.seat].name}</small>}<b>{PLACES[g.place]}</b></p>;
+  return <p key={g.key} class={`gone-out ${g.place ? '' : 'first'} ${mine ? 'mine' : ''} ${g.late ? 'late' : ''}`}>{!mine && <small>{scene.seats[g.seat].name}</small>}<b>{placeOf(g.place, scene.seats.length)}</b></p>;
 }
 
 /** What this round is played for, while the cards are dealt. */

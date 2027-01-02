@@ -1,11 +1,13 @@
 // What comes over the line may be anything. Only what is exactly right gets through.
 
-import { Kind, type Seat } from '../engine/engine';
+import { Kind, MOST, type Seat } from '../engine/engine';
 import { cleanLook } from '../looks';
 import type { Ask, Tell } from './protocol';
 import { cleanWords } from './say';
 import type { Round, Story } from './story';
 
+/** Seats at the largest table. Whether a seat is at this one is for the table to say. */
+export const SEATS = 6;
 const whole = (x: unknown, below: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < below;
 
 export function parseAsk(text: string): Ask | null {
@@ -21,15 +23,15 @@ export function parseAsk(text: string): Ask | null {
     case 'hello':
       // a face or a look that is new to this table must not keep anybody out
       return whole(a.v, 1000) && typeof a.key === 'string' && /^[\w-]{16,64}$/.test(a.key) && typeof a.name === 'string' && whole(a.face, 1000)
-        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }) }
+        ? { do: 'hello', v: a.v as 1, key: a.key, name: a.name.slice(0, 64), face: a.face % 8, ...(cleanLook(a.look) && { look: cleanLook(a.look) }), ...(whole(a.seats, 100) && { seats: a.seats }) }
         : null;
     case 'sit':
-      return whole(a.seat, 4) ? { do: 'sit', seat: a.seat as Seat } : null;
+      return whole(a.seat, SEATS) ? { do: 'sit', seat: a.seat as Seat } : null;
     case 'play': {
       const m = a.move as Record<string, unknown> | null;
       if (typeof m !== 'object' || m === null || !whole(a.turn, 2 ** 31)) return null;
       const { kind, key, cards } = m;
-      if (!whole(kind, Kind.Tribute + 1) || !whole(key, 16) || !Array.isArray(cards) || cards.length > 10 || !cards.every((c) => whole(c, 54))) return null;
+      if (!whole(kind, Kind.Tribute + 1) || !whole(key, MOST.key + 1) || !Array.isArray(cards) || cards.length > MOST.play || !cards.every((c) => whole(c, 54))) return null;
       return { do: 'play', turn: a.turn, move: { kind, key, cards: [...cards] } };
     }
     case 'auto':
@@ -39,7 +41,7 @@ export function parseAsk(text: string): Ask | null {
     case 'write':
       return typeof a.text === 'string' && a.text.length <= 500 ? { do: 'write', text: a.text } : null;
     case 'place':
-      return a.with === null || whole(a.with, 4) ? { do: 'place', with: a.with as Seat | null } : null;
+      return a.with === null || whole(a.with, SEATS) ? { do: 'place', with: a.with as Seat | null } : null;
     case 'away':
       return typeof a.on === 'boolean' ? { do: 'away', on: a.on } : null;
     case 'hint':
@@ -69,22 +71,26 @@ export function parseSignal(s: unknown): Signal | null {
 
 const list = (x: unknown, most: number, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length <= most && x.every(ok);
 const card = (x: unknown) => whole(x, 54);
-const seat = (x: unknown) => whole(x, 4);
-const move = (m: unknown) => some(m) && whole(m.kind, Kind.Tribute + 1) && whole(m.key, 16) && list(m.cards, 10, card);
+const seat = (x: unknown) => whole(x, SEATS);
+/** As many as sit at the table. */
+const each = (x: unknown, ok: (y: unknown) => boolean) => list(x, SEATS, ok) && ((x as unknown[]).length === 4 || (x as unknown[]).length === SEATS);
+const move = (m: unknown) => some(m) && whole(m.kind, Kind.Tribute + 1) && whole(m.key, MOST.key + 1) && list(m.cards, MOST.play, card);
 const maybe = (ok: (x: unknown) => boolean) => (x: unknown) => x === null || x === undefined || ok(x);
 
-function isLook(l: unknown): boolean {
+/** `n` sit at the table. */
+const isLook = (n: number) => (l: unknown): boolean => {
+  const seat = (x: unknown) => whole(x, n);
   return (
     some(l) && seat(l.me) && seat(l.current) && whole(l.phase, 8) && whole(l.level, 13) && whole(l.round, 1e6) && list(l.hand, 54, card) &&
-    list(l.left, 4, maybe((n) => whole(n, 55))) && (l.left as unknown[]).length === 4 && list(l.levels, 2, (n) => whole(n, 13)) && (l.levels as unknown[]).length === 2 &&
-    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, 4, seat) && maybe((o) => list(o, 15, (n) => whole(n, 9)))(l.out) && maybe((n) => whole(n, 2000))(l.gone) && maybe((n) => whole(n, 1000))(l.goneTricks) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
-    list(l.log, 2000, (x) => some(x) && seat(x.p) && move(x.m)) && list(l.tribute, 8, (g) => some(g) && seat(g.from) && seat(g.to) && card(g.card)) &&
-    Array.isArray(l.rules) && maybe(move)(l.last) && maybe((g) => list(g, 54, card))(l.give) && maybe((r) => list(r, 4, (h) => list(h, 54, card)))(l.rest) && maybe((r) => some(r) && list(r.order, 4, seat) && Array.isArray(r.before) && Array.isArray(r.after))(l.result)
+    each(l.left, maybe((n) => whole(n, 55))) && list(l.levels, 2, (n) => whole(n, 13)) && (l.levels as unknown[]).length === 2 &&
+    list(l.fails, 2, (n) => whole(n, 100)) && list(l.finished, SEATS, seat) && maybe((o) => list(o, 15, (n) => whole(n, 13)))(l.out) && maybe((n) => whole(n, 2000))(l.gone) && maybe((n) => whole(n, 1000))(l.goneTricks) && list(l.leads, 1000, (n) => whole(n, 2000)) &&
+    list(l.log, 2000, (x) => some(x) && seat(x.p) && move(x.m)) && list(l.tribute, 12, (g) => some(g) && seat(g.from) && seat(g.to) && card(g.card)) &&
+    (l.left as unknown[]).length === n && Array.isArray(l.rules) && maybe(move)(l.last) && maybe((g) => list(g, 54, card))(l.give) && maybe((r) => list(r, SEATS, (h) => list(h, 54, card)))(l.rest) && maybe((r) => some(r) && list(r.order, SEATS, seat) && Array.isArray(r.before) && Array.isArray(r.after))(l.result)
   );
-}
+};
 
 const two = (x: unknown) => list(x, 2, (n) => whole(n, 13)) && (x as unknown[]).length === 2;
-const areRounds = (r: unknown): r is Round[] => list(r, 1000, (x) => some(x) && list(x.order, 4, seat) && (x.order as unknown[]).length === 4 && two(x.levels) && maybe((n) => whole(n, 2))(x.team));
+const areRounds = (r: unknown): r is Round[] => list(r, 1000, (x) => some(x) && each(x.order, seat) && two(x.levels) && maybe((n) => whole(n, 2))(x.team));
 export const isStory = (s: unknown): s is Story =>
   some(s) && areRounds(s.rounds) &&
   maybe((b) => some(b) && seat(b.seat) && move(b.move) && whole(b.round, 1e6) && whole(b.level, 13))(s.bomb);
@@ -103,12 +109,12 @@ export function parseTell(text: string): Tell | null {
     case 'scene': {
       const s = t.scene;
       // a table of an older version does not know these yet, and is played with all the same
-      if (some(s) && some(s.settings)) s.settings = { recall: 'all', chat: false, ...s.settings };
+      if (some(s) && some(s.settings)) s.settings = { recall: 'all', chat: false, ...s.settings, ...(some(s.settings.rules) && { rules: { people: 4, ...s.settings.rules } }) };
       if (some(s) && Array.isArray(s.seats)) s.seats.forEach((x, i) => some(x) && x.kind === 'person' && (x.id ??= `seat ${i}`));
       const fine =
-        some(s) && list(s.seats, 4, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8))) && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, 4))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud) && maybe((b) => typeof b === 'boolean')(x.away)) &&
-        (s.seats as unknown[]).length === 4 && some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
-        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, 4, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook)(s.look) && maybe(areRounds)(s.rounds) && maybe(isStory)(s.story);
+        some(s) && each(s.seats, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8)) || x.kind === 'empty') && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, SEATS))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud) && maybe((b) => typeof b === 'boolean')(x.away)) &&
+        some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && ['all', 'last', 'none'].includes(s.settings.recall as string) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        maybe((n) => typeof n === 'number')(s.left) && list(s.ready, SEATS, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook((s.seats as unknown[]).length))(s.look) && [s.me, ...(s.ready as number[])].every((x) => x === null || x === undefined || (x as number) < (s.seats as unknown[]).length) && maybe(areRounds)(s.rounds) && maybe(isStory)(s.story);
       if (!fine) return null;
       // a look that makes no sense is left off, and the seat is still shown
       for (const x of s.seats as { face: number; look?: unknown }[]) if (x.look !== undefined && !cleanLook(x.look)) delete x.look;
@@ -140,7 +146,7 @@ export function parseVoice(text: string): VoiceNote | null {
     const v: unknown = JSON.parse(text);
     if (!some(v)) return null;
     if (typeof v.on === 'boolean') return { on: v.on };
-    return list(v.who, 3, (x) => Array.isArray(x) && x.length === 2 && seat(x[0]) && typeof x[1] === 'boolean') ? { who: v.who as [number, boolean][] } : null;
+    return list(v.who, SEATS - 1, (x) => Array.isArray(x) && x.length === 2 && seat(x[0]) && typeof x[1] === 'boolean') ? { who: v.who as [number, boolean][] } : null;
   } catch {
     return null;
   }

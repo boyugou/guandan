@@ -41,6 +41,7 @@ if (await built) {
   const room = (...only) => job(`room ${only.join(' ')}`, 'node', ['tests/browser/room.mjs', dist, ...only]);
   const jobs = [
     page('again'),
+    page('after'),
     page('end'),
     page('way'),
     page('lost'),
@@ -49,6 +50,7 @@ if (await built) {
     page('plain'),
     page('sort'),
     page('play'),
+    page('six'),
     page('wardrobe'),
     page('options'),
     job('fresh', 'node', ['tests/browser/fresh.mjs', dist]),
@@ -59,7 +61,7 @@ if (await built) {
     room('alone', 'two'),
     job('talk', 'node', ['tests/browser/talk.mjs', dist], quick ? { WIDTH: '568' } : {}),
     ...(quick ? [] : [
-      ...['again', 'end', 'way', 'lost', 'panels', 'plain', 'sort', 'play', 'wardrobe', 'options'].map((name) => page(name, 'webkit')),
+      ...['again', 'end', 'way', 'lost', 'panels', 'plain', 'sort', 'play', 'six', 'wardrobe', 'options'].map((name) => page(name, 'webkit')),
       page('touch'),
       page('match', 'webkit'),
       job('talk webkit', 'node', ['tests/browser/talk.mjs', dist], { BROWSER: 'webkit' }),

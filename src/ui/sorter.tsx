@@ -6,9 +6,9 @@ import { play } from '../audio';
 import { Kind, Taste } from '../engine/engine';
 import { each, t } from '../lang';
 import { cardOf, type Column, type Gap, type Habits, type Shape, type Way } from './arrange';
-import { canUndo, columns, habit, otherwise, sorting, undo } from './hand';
+import { canUndo, columns, engine, habit, otherwise, sorting, undo } from './hand';
 import { Button, Choice, Icon, IconButton } from './kit';
-import { engine, prefer, prefs } from './state';
+import { prefer, prefs } from './state';
 import { insets, unit } from './stage';
 import './sorter.css';
 

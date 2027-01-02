@@ -25,7 +25,7 @@ export function throwOf(m: Move): Throw {
     return { seconds, gather: n > 1 ? seconds * 0.32 : 0, arc, waits, first: seconds, last: seconds + Math.max(0, ...waits) };
   };
   // the beats of the drum, and the last of them falls with the gong
-  if (m.kind === Kind.JokerBomb) return how(0.5, 11, (i) => [0, 0.15, 0.3, 0.62][i] ?? 0.62);
+  if (m.kind === Kind.JokerBomb) return how(0.5, 11, (i) => (i === n - 1 ? 0.62 : (i * 0.3) / (n - 2)));
   // one string after the other, and the last card with the bells
   if (m.kind === Kind.StraightFlush) return how(0.46, 9, (i) => (i === n - 1 ? 0.4 : i * 0.072));
   // all at once, from high up

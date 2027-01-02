@@ -75,6 +75,8 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
   const rounds = scene.rounds ?? [];
   const won = (i: number) => rounds[i].team ?? team(rounds[i].order[0]);
 
+  // six have too many ways to end a round for a table of them
+  const four = scene.seats.length === 4;
   const notes = sides.flatMap((s) => {
     if (look.levels[s] !== ACE) return [];
     if (look.banker !== s) return [t('{who}到 A 了，赢一副才轮到打 A', { who: name(s) })];
@@ -84,6 +86,8 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
   });
   if (rules.rounds && look.round >= rules.rounds) notes.push(look.round > rules.rounds ? t('加赛一副，头游那队赢') : t('最后一副，打完级数高的赢'));
 
+  if (!four) notes.push(t('头游那队升 0 到 3 级，看三个人的名次'));
+
   return (
     <div class="way-panel" role="dialog" aria-label={t('打到 A')} ref={box} onClick={close}>
       <div class="lanes">
@@ -92,7 +96,7 @@ function Panel({ scene, look }: { scene: Scene; look: Look }) {
         ))}
         <ol>{RANKS.map((r, i) => <li class={`${i === look.level ? 'played' : ''} ${i <= Math.max(...look.levels) ? 'on' : ''}`}>{r}</li>)}</ol>
       </div>
-      {ahead.length > 0 && (
+      {four && ahead.length > 0 && (
         <table>
           <thead><tr><th>{t('这副打完')}</th><th>{t('头游二游')}</th><th>{t('头游三游')}</th><th>{t('头游末游')}</th></tr></thead>
           <tbody>{sides.map((s) => (

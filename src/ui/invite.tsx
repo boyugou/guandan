@@ -33,6 +33,7 @@ export function Invitation() {
     return () => clearTimeout(timer);
   }, [up]);
   if (!door) return null;
+  const six = session.value!.link.scene.value?.seats.length === 6;
   const names: Record<Way, string> = { wifi: 'Wi-Fi', web: t('网上'), tailscale: 'Tailscale' };
   const all = door.links.value;
   const ways = (['wifi', 'web', 'tailscale'] as Way[]).filter((w) => all.some((l) => wayOf(l) === w));
@@ -52,7 +53,7 @@ export function Invitation() {
     } catch { /* it can still be read aloud */ }
   };
   const app = window.guandanApp?.share;
-  const share = app ? () => app(link) : navigator.share ? () => void navigator.share({ title: t('掼蛋'), text: t('来打掼蛋，三缺一。'), url: link }).catch(() => {}) : null;
+  const share = app ? () => app(link) : navigator.share ? () => void navigator.share({ title: t('掼蛋'), text: six ? t('来打掼蛋，六个人一桌，三副牌。') : t('来打掼蛋，三缺一。'), url: link }).catch(() => {}) : null;
   // whoever waits is more important than how one gets in
   const full = queue.value.length > 0 && <p class="queue" role="status">{t('{names}在等位子', { names: queue.value.join(t('、')) })}{t('。')}{session.value!.link.scene.value?.look ? t('有人离开，就轮到他坐。') : t('请谁离座，就轮到他坐。')}</p>;
   return (

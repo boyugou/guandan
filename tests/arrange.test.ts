@@ -1,7 +1,7 @@
 // One's own hand: whatever way it is arranged, moved about or laid out, every card is there exactly once.
 import { expect, test } from 'vitest';
-import { Kind, Taste } from '../src/engine/engine';
-import { aim, arrange, cardOf, certain, follow, join, layColumns, layRows, meant, move, NONE, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
+import { Kind, Taste, type Move } from '../src/engine/engine';
+import { aim, arrange, cardOf, certain, follow, hints, idOf, join, layColumns, layRows, meant, move, NONE, rankOfId, settle, TALL, tap, WAYS, without, type Column, type Habits, type Held, type Id } from '../src/ui/arrange';
 import { engine } from './kit';
 
 let seed = 7;
@@ -312,4 +312,129 @@ test('whoever taps every card of a play once, in any order, has chosen just thes
       expect(sorted([...order.reduce((c, x) => tap(c, x, false, h), NONE).chosen])).toEqual(sorted(these));
     }
   }
+});
+
+// ---- three decks, for six at once ----
+
+const all3 = Array.from({ length: 54 * 3 }, (_, i) => idOf(i % 54, Math.floor(i / 54)));
+const deal3 = (n: number): Id[] => {
+  const pool = [...all3];
+  return Array.from({ length: n }, () => pool.splice(below(pool.length), 1)[0]);
+};
+const strongAt = (level: number) => (c: number) => engine.read([c], level, null)[0].key;
+
+test('of three equal cards each has an id of its own, and those of two decks stay what they were', () => {
+  expect(new Set(all3).size).toBe(162);
+  for (const [i, x] of all3.entries()) expect(cardOf(x)).toBe(i % 54);
+  for (let c = 0; c < 54; c++) expect([idOf(c, 0), idOf(c, 1)]).toEqual([c * 2, c * 2 + 1]);
+  expect(rankOfId(idOf(51, 2))).toBe(12);
+});
+
+test('three decks: every card once by rank and by suit, equal ones side by side, moved and laid out', () => {
+  for (let n = 0; n < 120; n++) {
+    const level = n % 13;
+    // now and then all twelve of a rank, all six jokers and all three wild cards
+    const much = n % 4 ? [] : all3.filter((x) => rankOfId(x) === (level + 3) % 13 || cardOf(x) >= 52 || cardOf(x) === level * 4 + 1);
+    const ids = [...much, ...deal3(162).filter((x) => !much.includes(x))].slice(0, 27);
+    for (const habits of every.filter((h) => h.arrange !== 'type')) {
+      const cols = arrange(ids, [], level, habits, engine);
+      expect(all(cols)).toEqual(sorted(ids));
+      const line = cols.flatMap((c) => c.ids.map(cardOf));
+      if (habits.levels === 'strength') for (const c of new Set(line)) expect(line.lastIndexOf(c) - line.indexOf(c)).toBe(line.filter((x) => x === c).length - 1);
+      for (const laid of [layColumns(cols, { room: 400, most: 60, strip: 20, gap: 1 }), layRows(cols, { room: 400, most: 40, least: 20, gap: () => 2 })]) {
+        expect(sorted(laid.parts.flatMap((p) => p.cards.map((c) => c.id)))).toEqual(sorted(ids));
+        expect(laid.tall).toBeLessThanOrEqual(TALL);
+        for (const c of laid.parts.flatMap((p) => p.cards)) expect(Math.abs(c.x)).toBeLessThanOrEqual(201);
+      }
+    }
+    // a card is played and the third of its kind comes
+    const cols = arrange(ids, [], level, USUAL, engine);
+    const hand = ids.map(cardOf);
+    const out = hand.splice(below(hand.length), 1)[0];
+    const now = follow({ ids, own: [], fixed: cols }, [...hand, out], new Set(), cols, strongAt(level), () => false);
+    expect([now.fresh, now.gone]).toEqual([[], []]);
+    const less = follow({ ids, own: [], fixed: cols }, hand, new Set(), cols, strongAt(level), () => false);
+    const again = follow({ ids: less.ids, own: [], fixed: less.fixed }, [...hand, out], new Set(), less.fixed, strongAt(level), () => false);
+    expect(again.ids.map(cardOf).sort((a, b) => a - b)).toEqual([...hand, out].sort((a, b) => a - b));
+    expect(new Set(again.ids).size).toBe(ids.length);
+  }
+});
+
+test('the largest bombs stand side by side in stacks that are no higher than others', () => {
+  const twelve = all3.filter((x) => rankOfId(x) === 5), jokers = all3.filter((x) => cardOf(x) >= 52), wilds = all3.filter((x) => cardOf(x) === 1);
+  const whole = (ids: Id[]): Column => ({ ids, own: false, whole: true });
+  for (const [ids, stacks] of [[twelve, 3], [[...twelve, ...wilds], 3], [jokers, 2]] as [Id[], number][]) {
+    const laid = layColumns([whole(ids)], { room: 400, most: 60, strip: 20, gap: 1 });
+    expect(laid.parts).toHaveLength(stacks);
+    expect(laid.tall).toBe(ids.length / stacks);
+  }
+  // the three big jokers stand apart from the small ones
+  const laid = layColumns([whole([...jokers].sort((a, b) => cardOf(b) - cardOf(a)))], { room: 400, most: 60, strip: 20, gap: 1 });
+  for (const p of laid.parts) expect(new Set(p.cards.map((c) => cardOf(c.id))).size).toBe(1);
+});
+
+test('a hint takes nothing apart where something whole will do, and a bomb comes last', () => {
+  // level 2: a 5, three 6, a 9, four K
+  const hand = [12, 16, 18, 19, 28, 44, 45, 46, 47];
+  const single = engine.read([8], 0, null)[0];
+  const all = hints(hand, 0, single, engine);
+  expect(all.slice(0, 2).map((m) => m.cards)).toEqual([[12], [28]]);
+  expect(all[2].cards.map((c) => c >> 2)).toEqual([4]);
+  expect(all.at(-1)!.kind).toBe(Kind.Bomb);
+  expect(all).toHaveLength(engine.answers(hand, 0, single).length);
+  expect(hints(hand, 0, null, engine).at(-1)!.kind).toBe(Kind.Bomb);
+});
+
+// what the engine is asked at a table of six
+const six = {
+  read: (c: number[], level: number, last: Move | null) => engine.read(c, level, last, 6),
+  answers: (c: number[], level: number, last: Move | null) => engine.answers(c, level, last, 6),
+  sort: (c: number[], level: number, taste?: Taste) => engine.sort(c, level, taste, 6),
+};
+
+test('six: by type every group is a play, the largest bombs stay whole, and the cards find their places', () => {
+  for (let n = 0; n < 150; n++) {
+    const level = n % 13;
+    const much = [[], all3.filter((x) => rankOfId(x) === (level + 3) % 13), all3.filter((x) => cardOf(x) >= 52), all3.filter((x) => cardOf(x) === level * 4 + 1 || rankOfId(x) === (level + 3) % 13)][n % 4];
+    const ids = [...much, ...deal3(162).filter((x) => !much.includes(x))].slice(0, 27);
+    for (const habits of every.filter((h) => h.arrange === 'type')) {
+      const cols = arrange(ids, [], level, habits, six);
+      expect(all(cols)).toEqual(sorted(ids));
+      for (const c of cols) expect(six.read(c.ids.map(cardOf), level, null).length).toBeGreaterThan(0);
+      if (n % 4 === 2) expect(cols.some((c) => c.ids.length === 6 && c.ids.every((x) => cardOf(x) >= 52))).toBe(true);
+      const laid = layColumns(cols, { room: 400, most: 60, strip: 20, gap: 1 });
+      expect(laid.tall).toBeLessThanOrEqual(TALL + 1);
+    }
+  }
+});
+
+test('six: tapping, and what goes without saying, with three equal cards', () => {
+  for (let n = 0; n < 150; n++) {
+    const level = n % 13, ids = deal3(27), hand = ids.map(cardOf);
+    const last = n % 3 ? six.sort(deal3(27).map(cardOf), level)[below(4)] : null;
+    const answers = six.answers(hand, level, last);
+    for (const m of answers) expect(six.read(m.cards, level, last).length).toBeGreaterThan(0);
+    const cols = arrange(ids, [], level, USUAL, six);
+    const h: Held = { cols, level, answers, plays: (c) => six.read(c.map(cardOf), level, last).length > 0, flush: null };
+    for (let i = 0; i < 12; i++) {
+      const id = ids[below(27)];
+      const once = tap(NONE, id, false, h);
+      expect(once.chosen.has(id)).toBe(true);
+      expect([...once.chosen].every((x) => ids.includes(x))).toBe(true);
+      // the same card again takes back what it has brought
+      expect(tap(once, id, false, h).chosen.size).toBe(0);
+    }
+    const all = hints(hand, level, last, six);
+    for (const m of all) expect(six.read(m.cards, level, last).length).toBeGreaterThan(0);
+    if (last) expect(all).toHaveLength(answers.length);
+  }
+});
+
+test('six: the whole of a rank answers, up to fifteen cards, and nothing beats six jokers', () => {
+  const twelve = all3.filter((x) => rankOfId(x) === 5), wilds = all3.filter((x) => cardOf(x) === 1), jokers = all3.filter((x) => cardOf(x) >= 52);
+  const [most] = six.read([...twelve, ...wilds].map(cardOf), 0, null), [top] = six.read(jokers.map(cardOf), 0, null);
+  expect([most.kind, most.cards.length, top.kind]).toEqual([Kind.Bomb, 15, Kind.JokerBomb]);
+  const hand = [...twelve, ...wilds, ...jokers].map(cardOf);
+  expect(six.answers(hand, 0, most).map((m) => m.kind)).toEqual([Kind.JokerBomb]);
+  expect(six.answers(hand, 0, top)).toEqual([]);
 });

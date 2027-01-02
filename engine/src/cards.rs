@@ -6,7 +6,7 @@
 //!   rank r in 0..13 (0 = "2", 8 = "10", 9 = J, 10 = Q, 11 = K, 12 = A), suit s in 0..4
 //!   (0 = spades, 1 = hearts, 2 = clubs, 3 = diamonds) -> type = r * 4 + s
 //!   52 = small joker, 53 = big joker.
-//! Two decks are used, so a hand stores a count (0..=2) per card type.
+//! Two decks are used, or three by six people, so a hand stores a count (0..=2 or 3) per card type.
 
 pub type Hand = [u8; 54];
 
