@@ -391,7 +391,9 @@ function restoreMatch() {
   return true;
 }
 
-export const openRoom = () => roomOpens(false);
+/** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
+let back: Table | null = null;
+export const openRoom = () => roomOpens(!!back && back === session.peek()?.table && !!get('room'));
 /** In the middle of a match: shows how friends get in, and opens a room if there is none. */
 export async function invite() {
   if (!session.value?.door) await openRoom();
@@ -401,6 +403,7 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
+  if (again) back = s?.table ?? null;
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {
