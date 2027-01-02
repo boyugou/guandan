@@ -11,6 +11,9 @@ import { play } from '../audio';
 import { PictureChoices } from './picture';
 import { NameField } from './home';
 import { Ending } from './ending';
+import { connected, Lines } from './lines';
+import { Removed } from './removed';
+import { Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
 import { canMove, Seats } from './seats';
 import { Shared } from './share';
@@ -20,7 +23,6 @@ import { ORDER, Reset } from './reset';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
 import { Safety } from './safety';
-import { excluded } from '../mutes';
 import { Privacy } from './privacy';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
@@ -80,6 +82,7 @@ function Own({ playing }: { playing: boolean }) {
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
       {!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}
       {!playing && <Players />}
+      {!playing && <Online />}
     </Group>
   );
   return (
@@ -128,12 +131,25 @@ function Own({ playing }: { playing: boolean }) {
   );
 }
 
-/** Whom one does not want to hear. Offered as long as somebody else is there, or somebody was sent away. */
-function Players() {
+/** Somebody else is there, or was sent away. */
+const others = () => {
   const s = session.value;
   const scene = s?.link.scene.value;
-  if (!scene || !(scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || (s!.door && excluded.value.size > 0))) return null;
-  return <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go>;
+  return !!scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || !!s!.table?.removed().length);
+};
+/** Whom one does not want to hear. */
+function Players() {
+  return others() ? <Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go> : null;
+}
+/** Wanted less often. */
+function Online() {
+  if (!others()) return null;
+  return (
+    <>
+      {REPORT_TO && <Go onClick={() => (sheet.value = 'report')}>{t('举报玩家')}</Go>}
+      {connected() && <Go onClick={() => (sheet.value = 'lines')}>{t('连接状态')}</Go>}
+    </>
+  );
 }
 
 /** What one does in a match, and not what one sets. */
@@ -154,6 +170,7 @@ function Match({ close }: { close: () => void }) {
       </Group>
       <Group class="menu">
         {alone.value && (look.phase >= Phase.RoundOver || scene.settings.recall === 'all') && look.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{look.phase >= Phase.RoundOver ? t('复盘这一副') : t('暂停并复盘这一副')}</Go>}
+        <Online />
         <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>
         {s.table && <Go onClick={() => (look.phase === Phase.MatchOver ? (giveUp(s.table!), close()) : void (sheet.value = 'end'))} note={t('更换座位、机器人和规则')}>{look.phase === Phase.MatchOver ? (s.door ? t('返回好友对战') : t('返回人机对战')) : s.door ? t('结束牌局，返回好友对战') : t('结束牌局，返回人机对战')}</Go>}
       </Group>
@@ -197,6 +214,9 @@ export function Settings() {
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'report' && REPORT_TO) return <Report onClose={close} />;
+  if (sheet.value === 'lines' && s) return <Lines onClose={close} />;
+  if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;
   if (sheet.value === 'picture' && scene?.look) return <Shared scene={scene} onClose={close} />;
   if (sheet.value === 'seats') {
     if (playing && canMove(scene!)) return <Seats scene={scene!} onClose={close} />;

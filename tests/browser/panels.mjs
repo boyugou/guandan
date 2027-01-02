@@ -67,19 +67,21 @@ async function look(width, height) {
     const wrong = [];
     for (const b of document.querySelectorAll('.parts button')) {
       b.click();
+      // it glides there, and on a busy machine it sets out late
       const r = (e) => e.getBoundingClientRect();
       const there = () => {
         const h = document.querySelectorAll('.group[data-part] h3')[[...b.parentElement.children].indexOf(b)];
         const line = r(document.querySelector('.parts')), body = r(document.querySelector('.settings .body')), at = h && r(h);
-        return at && !(at.top < line.bottom - 8 && at.left < line.right && line.width > line.height || at.bottom > body.bottom + 2 && line.width > line.height) && b.classList.contains('on');
+        return at && !(at.top < line.bottom - 8 && at.left < line.right && line.width > line.height) && !(at.bottom > body.bottom + 2 && line.width > line.height) && b.classList.contains('on');
       };
-      // it has to be there and to stay: a busy machine scrolls with pauses
-      let held = 0;
-      for (let n = 0; n < 80 && held < 5; n++) {
+      let calm = 0;
+      for (let y = -1, n = 0; n < 60 && calm < 5; n++) {
         await new Promise((r) => setTimeout(r, 50));
-        held = there() ? held + 1 : 0;
+        const now = document.querySelector('.settings .body').scrollTop;
+        calm = now === y && there() ? calm + 1 : 0;
+        y = now;
       }
-      if (held < 5) wrong.push(b.textContent);
+      if (calm < 5) wrong.push(b.textContent);
     }
     return wrong;
   });

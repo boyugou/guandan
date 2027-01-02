@@ -1,14 +1,13 @@
 // What the player has chosen, the match that goes on, and where on the screen we are.
 
-import { computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { Engine, Phase, Taste } from '../engine/engine';
-import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
+import { jokers, lang, LANGS, learn, learnt, t, wanted, type Lang } from '../lang';
 import { claim, doing, leaveOff, note, still, taken, type Doing } from '../deals';
-import { before } from '../fresh';
-import { keep, shutIn, withFriends, type Kept as Match } from './kept';
-import { rules } from '../load';
+import { before, renewed } from '../fresh';
+import { keep, loses, shutIn, withFriends, type Kept as Match } from './kept';
+import { Missed, rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
-import { excluded } from '../mutes';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, markIn, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
@@ -18,7 +17,7 @@ import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
 import { chosen, onward, SETTINGS } from '../table/settings';
-import { cleanName, NAMES, PACE, Table, type Saved } from '../table/table';
+import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
 
@@ -103,9 +102,25 @@ if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), mus
   prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
 effect(() => put('prefs', prefs.value));
+/** The language that was chosen, and the one on the jokers. */
+const spoken = (p: Prefs): [Lang, Lang] => {
+  const l = p.lang in LANGS ? p.lang : 'en';
+  return [l, p.jokers ?? l];
+};
+const learned = signal(0);
+/** The words of a language that was chosen did not come. */
+export const unlearnt = signal(false);
+let started = false;
+const words = () => Promise.all(spoken(prefs.peek()).map(learn)).then(() => void learned.value++);
 effect(() => {
-  lang.value = prefs.value.lang in LANGS ? prefs.value.lang : 'en';
-  jokers.value = prefs.value.jokers ?? lang.value;
+  void learned.value;
+  const both = spoken(prefs.value);
+  // until the words are here, the language stays as it was
+  if (!both.every(learnt)) return void words().then(() => (unlearnt.value = false), async () => {
+    // and if they do not come, it is the one that is chosen as well
+    if (started && !(await renewed())) batch(() => ((unlearnt.value = true), prefer({ lang: lang.peek(), jokers: prefs.peek().jokers && jokers.peek() })));
+  });
+  [lang.value, jokers.value] = both;
   four.value = prefs.value.four;
   document.documentElement.classList.toggle('four-colours', four.value);
   document.documentElement.lang = LANGS[lang.value].html;
@@ -184,7 +199,12 @@ export function rename(text: string) {
 export let engine: Engine;
 export let robots: Robots;
 export async function start() {
-  engine = await Engine.start(await rules());
+  const [wasm] = await Promise.all([rules(), words().catch(async (e) => {
+    if (await renewed()) return new Promise<void>(() => {});
+    throw new Missed(`words: ${e?.message ?? e}`);
+  })]);
+  started = true;
+  engine = await Engine.start(wasm);
   robots = new Robots(engine);
   resume();
 }
@@ -200,7 +220,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'lang' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'safety' | 'end' | 'seats' | 'picture' | null>(null);
+export const sheet = signal<'settings' | 'lang' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'removed' | 'lines' | 'report' | 'safety' | 'end' | 'seats' | 'picture' | null>(null);
 export type Side = 'match' | 'own' | 'room';
 /** Which side of the settings is open. In a match it is found again where it was left. */
 export const side = signal<Side>('own');
@@ -250,7 +270,7 @@ const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp &&
 /** How this device goes online: straight to the others too, who may then see its address, or by the relays alone. */
 export type Online = 'direct' | 'relay';
 /** Counts up when the services named in the question change: then everybody is asked anew. */
-const SERVICES = 2;
+const SERVICES = 3;
 const answered = () => {
   const a = get<{ services: number; way: Online }>('online');
   return a?.services === SERVICES && (a.way === 'direct' || a.way === 'relay') ? a.way : null;
@@ -408,11 +428,20 @@ taken.stop = () => {
 /** A browser that was sent here by a link of a room: the page comes from the app that holds the table. */
 export const invited = () => !!webRoom() || !window.guandanLan && location.protocol === 'http:' && (location.hash === '#join' || /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1');
 
+/**
+ * Whom the host has sent away, for each of the last rooms, by what is public of its key: two matches can be kept, each
+ * with its room, and who was sent away stays away from that room whichever match goes on there.
+ */
+type Shut = { room: string; out: Gone[] };
+const thisRoom = () => (window.guandanLan ? 'lan' : get<Kept>('room')?.x ?? '');
+const keepOut = (out: Gone[], room = thisRoom()) => put('out', [...(out.length ? [{ room, out }] : []), ...(get<Shut[]>('out') ?? []).filter((x) => x.room !== room)].slice(0, 4));
+const shutOut = () => get<Shut[]>('out')?.find((x) => x.room === thisRoom())?.out ?? [];
+
 /** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
 export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
   queue.value = [];
-  table.excluded = (id) => excluded.peek().has(id);
+  table.onout = () => still() && keepOut(table.removed());
   table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
@@ -458,8 +487,8 @@ export function beginning(go: () => void) {
   if (session.value?.table && session.value.table === given) return go();
   const friends = left().length > 0;
   // only one in which something has happened
-  const lost = matches().find((m) => {
-    const look = withFriends(m) === friends ? lookInto(m) : null;
+  const lost = loses([saved.value, other.value], friends).find((m) => {
+    const look = lookInto(m);
     return !!look && (look.round > 1 || look.log.length > 0);
   });
   if (!lost) return go();
@@ -499,9 +528,11 @@ function sitAgain(m = saved.value) {
   if (!window.guandanLan && friends && get('room')) void roomOpens(true);
 }
 
+/** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
+let back: Table | null = null;
 export const openRoom = async () => {
   if (!session.peek() && !(await claim())) return void (busy.value = true);
-  await roomOpens(false);
+  await roomOpens(!!back && back === session.peek()?.table && !!get('room'));
   // who would rather not go online deals nothing, and keeps no other page from it
   if (!session.peek()) leaveOff();
 };
@@ -514,6 +545,7 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
+  if (again) back = s?.table ?? null;
   const way = window.guandanLan ? null : await askOnline();
   if (way === false || session.peek() !== s) return;
   if (!s) {
@@ -523,7 +555,9 @@ async function roomOpens(again: boolean) {
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
   opening.value = s.table;
   roomFailed.value = false;
-  if (!again) excluded.value = new Set();
+  // a new room on the local network has the name of the one before
+  if (again) s.table.shutOut(shutOut());
+  else if (window.guandanLan) keepOut([]);
   s.table.invite(again);
   const lan = window.guandanLan ?? newWeb(again, way === 'direct');
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
@@ -542,11 +576,11 @@ export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
   s.table!.closeDoor();
-  excluded.value = new Set();
   s.door.close();
   queue.value = [];
   // nobody comes back by the old link, nor by going on with the match that was played there
   [saved.value, other.value] = shutIn([saved.peek(), other.peek()], get('room'));
+  keepOut([]);
   put('room', null);
   if (!s.table!.game) shared.delete(s.table!);
   tab.set(null);

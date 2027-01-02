@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ambience, setVolume, wake } from '../audio';
 import { each, t } from '../lang';
 import { Phase } from '../engine/engine';
@@ -14,26 +14,23 @@ import { coming } from '../arrive';
 import egg from '../assets/eggs/0.webp?url';
 import { renewed } from '../fresh';
 import { Button, Sheet } from './kit';
-import { opened } from '../practice/session';
-import { PracticeLayer, PracticeSheet } from './practice';
+import { opened } from '../practice/opened';
 import { Field } from './plain';
 import { BACK, missed, onWay, type PlaceId } from './place';
 import { Room } from './room';
 import './record';
-import { Settings } from './settings';
-import { OnlineNotice } from './privacy';
+import { OnlineNotice, PracticeLayer, PracticeSheet, Settings, Wardrobe } from './later-on';
 import { busy, choosing, dealHere, decline, dressing, goOn, instead, leave, left, permission, prefer, prefs, session, sheet, waitForHost, naming } from './state';
 import { insets, stage, unit } from './stage';
 import { writing } from './said';
 import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
-import { Comings } from './comings';
+import { Comings, fromSeat } from './comings';
 import { Spoken } from './spoken';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
 import { withFriends } from './kept';
-import { Wardrobe } from './wardrobe';
 
 const LOST = each(() => ({
   joining: [t('正在进房间'), t('第一次加入需要的时间较长。')],
@@ -41,9 +38,7 @@ const LOST = each(() => ({
   full: [t('座位已满'), t('请在此等待。有人离开后，你会自动入座。')],
   version: [t('版本不一致'), t('请你和房主都刷新页面，再重新加入。牌局会保留。')],
   elsewhere: [t('已在其他页面打开'), t('请在那个页面继续打牌。')],
-  host: [t('房主把你移出了房间'), t('想再次加入，请打开同一个链接。')],
-  refused: [t('房主把你移出了房间'), t('暂时不能再次加入。')],
-  next: [t('房主把你移出了房间'), t('你的座位会留给下一位好友。想再次加入，请过几分钟打开同一个链接。')],
+  host: [t('房主把你移出了房间'), t('暂时不能再次加入。如果房主允许，可以重新打开邀请链接加入。')],
   later: [t('房主已离开'), t('牌局已保存，房主回来后可以继续。')],
   closed: [t('房间已关闭'), t('想继续打，请好友重新开房间。')],
 }));
@@ -73,7 +68,7 @@ function Line() {
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
     <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'refused' ? () => (leave(), decline()) : leave}>{state === 'refused' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
+      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'host' ? () => (leave(), decline()) : leave}>{state === 'host' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
@@ -253,6 +248,7 @@ export function App() {
   if (on !== null) seen.current = true;
   // when the cards are dealt there is no more time for that
   const dress = dressing.value && !scene?.look;
+  const told = useMemo(() => scene && fromSeat(scene), [scene]);
   // whoever gets a seat after looking on sits down at a table of their own: what one can do there is set when it appears
   const sits = `${s?.practice?.n ?? ''}${scene?.watch ? 'watch' : ''}`;
   const view = scene?.look ? 'table' : dress ? 'self' : s ? 'room' : 'home';
@@ -290,7 +286,7 @@ export function App() {
       <div class="ground" ref={host} />
       {on === false && <Field />}
       {on === null && seen.current && <div class="anew" role="status"><img src={egg} alt="" width="120" height="120" /><p>{lost ? t('正在恢复画面') : t('正在加载画面')}</p></div>}
-      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={scene} /> : on === false ? <Table key={sits} scene={scene} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
+      {dress ? <Wardrobe /> : !s ? <Landing /> : scene?.look ? (on ? <LiveTable key={sits} scene={told!} /> : on === false ? <Table key={sits} scene={told!} /> : null) : scene ? <Room scene={scene} /> : <main class="home" />}
       {s?.practice && scene?.look && on !== null && <PracticeLayer scene={scene} />}
       {s && scene && naming.value && <Namer />}
       {s && scene && writing.value && <Writer scene={scene} />}

@@ -301,7 +301,7 @@ test('another page of the same person, or the host who sends them away: each is 
   more({ do: 'hello', v: 1, key, name: '乙', face: 1 });
   expect(b.no).toEqual(['closed']);
   table.dismiss(2);
-  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host' });
+  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host', refused: true });
 });
 
 test('whoever left on purpose finds the same seat after the host has loaded the page anew, and nobody sees two hands', () => {
@@ -727,27 +727,22 @@ test('filter on the sender, at the table and on receipt from an older host, incl
   finally { restored.close(); }
 });
 
-test('a host can remove a badge from the room, including the queue, without banning a name or a seat', () => {
+test('who is removed stays out of the queue too, whatever they are called, and others with the same name come in', () => {
   open();
   const host = new Guest(table, '甲', true);
   const guest = new Guest(table, '乙');
-  const no = badge(guest.key);
-  table.excluded = (id) => id === no;
   table.dismiss(guest.scene.me!);
-  expect(guest.no).toEqual(['closed']);
   const other = new Guest(table, '乙', false, 'another'.padEnd(16, 'x'));
   expect(other.scene.seats[2].name).toBe('乙');
   new Guest(table, '丙');
   new Guest(table, '丁');
   const again = new Guest(table, '改名字', false, guest.key);
-  expect(again.no).toEqual(['closed']);
-  // and both times it is said that the same link does not help
+  // both times it is said, also to a page of the version before, that they are not let in
   expect([guest, again].map((g) => g.heard.at(-1))).toEqual(Array(2).fill({ at: 'no', why: 'closed', by: 'host', refused: true }));
   expect(again.heard.some((t) => t.at === 'scene')).toBe(false);
   table.dismiss(2);
   expect(host.scene.seats[2].kind).not.toBe('person');
-  expect(new Guest(table, '改名字', false, guest.key).no).toEqual(['closed']);
-  table.excluded = () => false;
+  table.readmit(guest.key);
   expect(new Guest(table, '乙').scene.me).toBe(2);
 });
 

@@ -1,4 +1,4 @@
-"""Outlines of whole words in Smiley Sans for the cards of other languages, into words.json. `npm run fonts` fetches the font first.
+"""Outlines of whole words in Smiley Sans for the cards of whoever does not read Chinese, into words.json. `npm run fonts` fetches the font first.
 
     uv run --no-project --with fonttools art/faces/words.py
 """
@@ -9,8 +9,9 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 HERE = pathlib.Path(__file__).resolve().parent
-# What the cards say, by language: two halves of the title, the joker, the mark of the wild card, and the menu in the order of menu.mjs.
-WORDS = {"en": {"title": ["GUAN", "DAN"], "joker": "JOKER", "wild": "W", "menu": ["VS ROBOTS", "CONTINUE", "FRIENDS", "TABLE", "SETTINGS", "JOIN", "PRACTICE"]}}
+# What the cards say: two halves of the title, and the joker. "world" is for every language but Chinese; one whose players
+# really use another word may have a set of its own.
+WORDS = {"world": {"title": ["GUAN", "DAN"], "joker": "JOKER"}}
 
 font = TTFont(HERE.parent.parent / ".cache/fonts/SmileySans-Oblique.ttf")
 glyphs, cmap = font.getGlyphSet(), font.getBestCmap()
