@@ -705,7 +705,8 @@ export class Table {
     }
     if (this.settings.clock) {
       // the time goes on while others come and go
-      this.clockAt ??= Date.now() + this.settings.clock * 1000 + wait;
+      // never more than a whole turn: the clock of the device may have been set back
+      this.clockAt = Math.min(this.clockAt ?? Infinity, Date.now() + this.settings.clock * 1000 + wait);
       after(Math.max(0, this.clockAt - Date.now()), () => {
         if (Date.now() - this.due!.at > 2000) {
           this.go();
@@ -735,7 +736,7 @@ export class Table {
     // when no person has cards any more, robots bring it to an end quickly
     const { finished } = game.look(0);
     const brisk = !this.six && this.seats.every((s) => !this.chairs[s].person || finished.includes(s)) ? 0.45 : 1;
-    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - (Date.now() - began);
+    const pause = brisk * (wait + this.pace.robot * (pass ? 0.6 : 0.8 + this.random() * 0.5)) - Math.max(0, Date.now() - began);
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
