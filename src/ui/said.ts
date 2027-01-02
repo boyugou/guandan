@@ -2,9 +2,11 @@
 
 import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
+import { Phase } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { blocked } from '../mutes';
-import { bubble, bubbles, speech } from './fx';
+import { bubble, bubbles, speech, type Bubble } from './fx';
+export type { Bubble };
 import { session } from './state';
 import { around, FACES, panOf, PHRASES } from './words';
 
@@ -72,7 +74,7 @@ export function heard(scene: Scene | null, seat: number, what: number | string) 
   if (who?.kind !== 'person' || (blocked.peek().has(who.id) && seat !== me)) return;
   const pan = panOf(around(seat, me, scene!.seats.length), scene!.seats.length);
   if (typeof what === 'number') bubble(who.id, what, who.face, pan);
-  else speech(who.id, what, pan);
+  else speech(who.id, what, pan, scene!.look?.current === me && scene!.look.phase === Phase.Play ? 5000 : undefined);
   const text = typeof what === 'string' ? what : PHRASES[what - FACES.length];
   if (text) lately.value = [...lately.peek(), { key: ++count, id: who.id, name: who.name, mine: seat === me, text }].slice(-KEEP);
 }

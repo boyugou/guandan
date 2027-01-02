@@ -1,7 +1,7 @@
 // Practising alone in a real browser: a finished round is looked back at, played on from the middle and with another hand,
 // a play is taken back, and an endgame is lost, gone back to where it went wrong, and solved.
 // node tests/browser/practice.mjs [URL], with SHOTS=folder to keep pictures, FLAT=1 for the plain table, LEFT=1 for the left hand, SIZE=WxH
-import { act, browser, done, errors, open, start } from './player.mjs';
+import { act, browser, done, errors, open, ready, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
 const [width, height] = (process.env.SIZE ?? '844x390').split('x').map(Number);
@@ -148,8 +148,11 @@ check((await record()) === counted, 'what was tried does not count in the record
 // the endgames: a wrong first play, back to it, and the right ones
 await page.evaluate(() => localStorage.removeItem('guandan.table'));
 await page.goto(`${url}?again`);
+await ready(page);
 await page.waitForTimeout(2500);
 await press('练牌');
+// an empty panel stands there until what it shows has come
+await page.waitForSelector('.tiers button');
 check(await has('.rows b'), 'the round stands in the list');
 await shot('list-after');
 await page.evaluate(() => document.querySelector('.tiers button').click());

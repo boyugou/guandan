@@ -1,5 +1,5 @@
 // The picture in three dimensions under a finger: every card of the hand, sweeping, throwing, the wooden discs. node tests/browser/touch.mjs [address]
-import { browser, done, errors, open, start } from './player.mjs';
+import { browser, done, drawn, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -17,7 +17,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     button('要不起')?.click();
     return document.querySelectorAll('.unseen .card').length >= 2 && button('提示');
   }, null, { timeout: 60000, polling: 300 });
-  await page.waitForTimeout(2500);
+  await drawn(page, 2500);
   const ids = await page.$$eval('.unseen .card', (all) => all.map((x) => +x.dataset.id));
   // the table as the stage has it, which lies on its side on a phone held upright, and where that is on the page
   const turned = await page.evaluate(() => !!document.querySelector('.turned'));
@@ -41,20 +41,37 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [1180, 820], 
     await page.waitForTimeout(150);
   }
   say(missed === 0, `${missed} of ${ids.length} cards were not hit`);
-  // over several cards
-  const [p, q] = [await on(ids[1]), await on(ids[5])];
-  await page.mouse.move(...to(p));
-  await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(...to([p[0] + ((q[0] - p[0]) * i) / 12, p[1] + ((q[1] - p[1]) * i) / 12]));
-  await page.mouse.up();
-  const many = await chosen();
+  // over several cards. A finger that rests before it moves takes the card up (src/scene/stage.ts): where the machine was so
+  // busy that it stood still that long, it has rested, and goes over them once more
+  let many;
+  for (let again = 0; again < 5; again++) {
+    await page.evaluate(() => {
+      const s = window.stroke = { far: Infinity };
+      addEventListener('pointerdown', (e) => Object.assign(s, { t: e.timeStamp, x: e.clientX, y: e.clientY }), { once: true, capture: true });
+      const move = (e) => s.t && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 11 && (s.far = e.timeStamp - s.t, removeEventListener('pointermove', move, true));
+      addEventListener('pointermove', move, true);
+    });
+    const [p, q] = [await on(ids[1]), await on(ids[5])];
+    await page.mouse.move(...to(p));
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(...to([p[0] + ((q[0] - p[0]) * i) / 12, p[1] + ((q[1] - p[1]) * i) / 12]));
+    await page.mouse.up();
+    many = await chosen();
+    const rested = await page.evaluate(() => window.stroke.far);
+    if (rested < 240) break;
+    console.log(`${width}x${height}: the finger stood still for ${Math.round(rested)} ms, once more`);
+    // the card that was taken up goes back to its place
+    await page.mouse.click(...empty);
+    await page.keyboard.press('z');
+    await drawn(page, 900);
+  }
   say(many.length === 5, `swept ${many.length} instead of 5`);
   await page.mouse.click(...empty);
   say((await chosen()).length === 0, 'a touch of the table does not put the cards down');
   // the discs
   const disc = async (name) => to(await page.evaluate((name) => { const { x, y } = document.querySelector('.world').stage.discs[name].seen; return [x, y]; }, name));
   await page.mouse.click(...(await disc('hint')));
-  await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p'), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('.unseen .card.chosen') || document.querySelector('.speaks p:not(.waits)'), null, { timeout: 8000 });
   const hinted = (await chosen()).length;
   if (hinted) {
     await page.waitForTimeout(500);
