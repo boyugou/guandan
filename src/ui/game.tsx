@@ -4,6 +4,7 @@ import { play } from '../audio';
 import { Kind, PASS, Phase, type Card, type Look, type Move, type People, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
+import { hints as cheapest } from './arrange';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
@@ -130,11 +131,15 @@ export function resultOf(scene: Scene, look: Look) {
   // at the end of a short match whoever was first in the last round may still have lost
   const won = (r.over ? look.winner : r.team) === us;
   const ready = scene.ready.includes(look.me);
-  const waiting = scene.seats.filter((s, i) => s.kind === 'person' && s.here && !s.auto && !scene.ready.includes(i as Seat)).map((s) => s.name);
+  // six wait for everybody, also for whoever is not there
+  const all = scene.seats.length > 4;
+  const waiting = scene.seats.filter((s, i) => s.kind !== 'robot' && !s.auto && (all || (s.kind === 'person' && s.here)) && !scene.ready.includes(i as Seat))
+    .map((s) => (s.kind === 'empty' ? t('空位') : s.kind === 'person' && !s.here ? `${s.name} (${t('掉线了')})` : s.name));
   /** Who is ready already and sits there because of this one. */
   const eager = ready ? [] : scene.seats.filter((s, i) => s.kind === 'person' && s.here && scene.ready.includes(i as Seat)).map((s) => s.name);
   const mine = tookPart(scene);
-  const double = team(r.order[0]) === team(r.order[1]);
+  // with six it is the whole order that counts, and has no name
+  const double = r.order.length < 5 && team(r.order[0]) === team(r.order[1]);
   const back = r.reset ? ([0, 1] as const).find((s) => r.before[s] === 12 && r.after[s] < 12) : undefined;
   const last = scene.settings.rules.rounds;
   const title = r.over ? (r.passed ? (won ? t('过 A，我们赢了') : t('他们过了 A')) : won ? t('打满了，我们赢了') : t('打满了，他们赢了')) : won ? t('这一副我们赢') : t('这一副他们赢');
@@ -156,14 +161,6 @@ export function resultOf(scene: Scene, look: Look) {
   const goOn = ready && waiting.length && table ? () => table.goOn() : null;
   if (!mine) return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title: r.over ? t('刚打完一场') : t('刚打完一副'), gain: t('你从下一副开始打'), change, levels: !r.over, over: r.over, order: r.order };
   return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
-}
-
-/** What could be played, the cheapest first: what takes no bomb apart, needs no wild card and is low. */
-function simple({ hand, level, last }: Look): Move[] {
-  const moves = last ? engine.answers(hand, level, last) : engine.sort(hand, level);
-  const cost = (m: Move) => (m.kind === Kind.JokerBomb ? 9000 : m.kind === Kind.StraightFlush ? 3550 : isBomb(m) ? 1000 + m.cards.length * 500 : 0)
-    + +breaks(m.cards, hand, level) * 500 + m.cards.filter((c) => c === level * 4 + 1).length * 60 + m.key;
-  return moves.sort((a, b) => cost(a) - cost(b));
 }
 
 /** What one can do now, and doing it: the same for both pictures of the table. */
@@ -247,7 +244,7 @@ export function useTurn(scene: Scene) {
     if (!acting) return;
     if (hints.current?.turn === scene.turn) return showHint();
     // who would think of something better plays with four only
-    if (people.peek() > 4) return (hints.current = { moves: simple(look), turn: scene.turn, at: -1 }), showHint();
+    if (people.peek() > 4) return (hints.current = { moves: cheapest(look.hand, look.level, look.last, engine), turn: scene.turn, at: -1 }), showHint();
     if (waiting.current) return;
     waiting.current = true;
     link.ask({ do: 'hint' });
@@ -331,7 +328,7 @@ export function Table({ scene }: { scene: Scene }) {
   const counting = prefs.value.counter && !!look.out && !over;
   const { lefty } = prefs.value;
   const u = unit(), edge = insets.value / 2 + 12 * u;
-  const bare = plan(steady.current.high, counting);
+  const bare = plan(steady.current.high, counting, null, seats.length);
   const low = bare.acts < 290 * u;
   // no larger than it must be, so that what was played is seen beside it
   const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
@@ -339,7 +336,7 @@ export function Table({ scene }: { scene: Scene }) {
   const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
   const arranging = sorting.value && !over;
   const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
-  const at = panel ? plan(steady.current.high, counting, panel) : bare;
+  const at = panel ? plan(steady.current.high, counting, panel, seats.length) : bare;
   // upright the cards of the tribute reach higher than a play
   const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (

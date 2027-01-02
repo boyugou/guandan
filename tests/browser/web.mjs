@@ -46,7 +46,7 @@ function looks(saved) {
   const at = x.gd_room(bytes.length);
   new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
   const id = x.gd_load();
-  const all = [0, 1, 2, 3].map((s) => JSON.parse(Buffer.from(x.memory.buffer, ...((n) => [x.gd_answer(), n])(x.gd_look(id, s))).toString()));
+  const all = saved.chairs.map((_, s) => JSON.parse(Buffer.from(x.memory.buffer, ...((n) => [x.gd_answer(), n])(x.gd_look(id, s))).toString()));
   x.gd_close(id);
   return all;
 }
@@ -151,6 +151,8 @@ const kept = (r) => r.host.page.evaluate(() => JSON.parse(localStorage.getItem('
 const shot = async (p, name) => SHOTS && p.page.screenshot({ path: join(SHOTS, `${name}.png`) });
 const open = (p) => p.page.evaluate(() => window.calls.some((c) => c.connectionState === 'connected'));
 
+/** Who opens a room finds it for six, as on a device that had one the last time. */
+const SIX = () => void (location.protocol === 'about:' || localStorage.getItem('guandan.setup') || localStorage.setItem('guandan.setup', JSON.stringify({ settings: { rules: { people: 6 } } })));
 async function room(o = {}) {
   const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
   const host = await person('阿庄', o.page ?? AT, brokers, o);
@@ -1136,6 +1138,102 @@ const T = {
       await r?.close();
     }
   },
+  /** Six people, three decks: a round and the next one with tribute, a page loaded anew, somebody who stays away, and a seventh at the door. */
+  async six() {
+    const r = await room({ init: SIX, view: { width: +(process.env.WIDTH ?? 844), height: process.env.WIDTH === '568' ? 320 : 390 } });
+    const names = ['小丁', '老魏', '阿梅', '大刘', '小周'];
+    for (const n of names.slice(0, 4)) await r.join(n);
+    // the page that deals is told nothing over a line
+    const w = r.people[1];
+    say((await scene(w)).seats.map((s) => s.kind).sort().join() === 'empty,person,person,person,person,person', 'five sit there, and one chair is empty');
+    say(!(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled && b.textContent.includes('开打')))), 'five cannot begin');
+    await r.join(names[4]);
+    const late = await person('来晚了', r.link, r.brokers, { face: 7 });
+    await press(late, '进房间');
+    await sees(late, '等');
+    for (const p of r.people) await shot(p, `six-room-${p.name}`);
+    await r.begin();
+    say(true, 'six at the table, and a seventh waits at the door');
+    await pause(4000);
+    for (const p of r.people.slice(1)) await agrees(r, p);
+    const hands = looks(await kept(r)).map((l) => l.hand);
+    say(hands.every((h) => h.length === 27) && Object.values(Object.groupBy(hands.flat(), String)).every((x) => x.length === 3), 'three decks are dealt, 27 cards to each');
+    for (const p of r.people) await shot(p, `six-table-${p.name}`);
+    await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
+    let n = 0;
+    await play(r.people, () => ++n > 40);
+    const b = r.people[3], seat = (await scene(b)).me;
+    await b.page.reload();
+    await until(async () => (await scene(b))?.look, 'back');
+    await agrees(r, b);
+    say((await scene(b)).me === seat, 'the same seat and hand after loading anew');
+    // somebody stays away when it is their turn
+    const turn = async () => (await scene(w)).look.current;
+    const c = r.people[4], gone = (await scene(c)).me;
+    const url = c.page.url();
+    await c.page.goto('about:blank');
+    await until(async () => !(await scene(w)).seats[gone].here, 'the line of one is gone');
+    const rest = r.people.filter((p) => p !== c);
+    await play(rest, async () => (await turn()) === gone);
+    const at = (await scene(w)).turn;
+    await pause(9000);
+    say((await scene(w)).turn === at && (await scene(w)).seats[gone].kind === 'person', 'the table waits for who is away, and no robot plays');
+    await shot(r.host, 'six-waits-host');
+    await shot(r.people[1], 'six-waits-guest');
+    await c.page.goto(url);
+    await until(async () => (await scene(c))?.look, 'back at the table');
+    say((await scene(c)).me === gone, 'who was away is at their seat again');
+    await agrees(r, c);
+    await play(r.people);
+    await pause(1500);
+    await shot(r.host, 'six-over');
+    const first = (await scene(w)).look;
+    say(first.result.order.length === 6 && new Set(await Promise.all(r.people.map(order))).size <= 2, `the round is over for all six, gain ${first.result.gain}`);
+    for (const p of r.people) await press(p, '下一副', '.result button');
+    await until(async () => (await scene(b)).look?.round === 2, 'the second round');
+    const paid = await until(async () => { const l = (await scene(w)).look; return l.tribute.length || l.anti ? l : null; }, 'tribute or none');
+    say(true, paid.anti ? 'nobody pays: all big jokers on one side' : `${paid.tribute.length} pay tribute`);
+    for (const p of r.people.slice(1)) await agrees(r, p);
+    await play(r.people);
+    say((await scene(w)).look.result.order.length === 6, 'and the second round is played to its end');
+    await secrets(r);
+    await late.context.close();
+    await r.close();
+  },
+  /** Six with microphones: everybody hears the five others, each on a line of their own. */
+  async voices() {
+    const loud = await browser('chromium', ...BEEP, '--autoplay-policy=user-gesture-required');
+    const r = await room({ at: loud, init: SIX });
+    for (const n of ['小丁', '老魏', '阿梅', '大刘', '小周']) await r.join(n);
+    await until(() => Promise.all(r.people.slice(1).map(open)).then((x) => x.every(Boolean)), 'five direct connections');
+    await r.begin();
+    for (const p of r.people) await press(p, '开话筒');
+    for (const p of r.people) await until(() => p.page.evaluate(() => document.querySelectorAll('.ear').length === 5), `${p.name} sees five open microphones`);
+    for (const p of r.people) {
+      const heard = () => p.page.evaluate(() => {
+        window.ears ??= new Set();
+        for (const e of document.querySelectorAll('.ear.loud')) window.ears.add(e.ariaLabel);
+        return window.ears.size;
+      });
+      await until(async () => (await heard()) === 5, `${p.name} hears all five`);
+    }
+    say(true, 'all six speak, and everybody hears the five others');
+    await shot(r.host, 'six-voices');
+    await r.close();
+    await loud.close();
+  },
+  /** A page of an older version opens the link of a room of six: it reads that the versions do not match, and is not stuck. */
+  async older() {
+    for (const [i, dir] of OLD.entries()) {
+      const r = await room({ init: SIX });
+      const b = await person('小丁', `${AT}old/${i}/${r.link.slice(r.link.indexOf('#'))}`, r.brokers, { face: 1 });
+      await press(b, '进房间');
+      await sees(b, '版本对不上', 30_000);
+      say(true, `${dir.split('/').at(-2)}: a page of before is told, at a table of six, that the versions do not match`);
+      await b.context.close();
+      await r.close();
+    }
+  },
   /** The host comes back on a version whose table the page of a guest cannot read: it is said, and a page that is old gets the new version by itself. */
   async strange() {
     const r = await room();
@@ -1687,7 +1785,7 @@ const T = {
   },
 };
 for (const [name, run] of Object.entries(T)) {
-  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'weather'].includes(name)) continue;
+  if (only.length ? !only.includes(name) : ['solid', 'live', 'evening', 'versions', 'older', 'weather'].includes(name)) continue;
   console.log(name);
   const began = Date.now();
   const r = await run();

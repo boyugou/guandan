@@ -8,7 +8,7 @@ export const en: Words = {
   '小王': 'Small Joker', '大王': 'Big Joker', '小王|牌角': 'Joker', '大王|牌角': 'Joker', '小|王': 'Sm', '大|王': 'Big', '配': 'W',
   '不出': 'Pass', '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full House', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '炸弹': 'Bomb',
   '同花顺': 'Straight Flush', '四大天王': 'Joker Bomb', '还贡': 'Give back',
-  '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb',
+  '四张炸': '4-Card Bomb', '五张炸': '5-Card Bomb', '六张炸': '6-Card Bomb', '七张炸': '7-Card Bomb', '八张炸': '8-Card Bomb', '九张炸': '9-Card Bomb', '十张炸': '10-Card Bomb', '十一张炸': '11-Card Bomb', '十二张炸': '12-Card Bomb', '十三张炸': '13-Card Bomb', '十四张炸': '14-Card Bomb', '十五张炸': '15-Card Bomb', '六大天王': 'Six Jokers',
   '{name} {from} 到 {to}': '{name} {from} to {to}',
   '{name} {rank}': '{name}, {rank}s',
 
@@ -36,7 +36,8 @@ export const en: Words = {
   '剩 {n} 张': { one: '{n} card left', other: '{n} cards left' }, '张|报牌': 'left', '还不用报牌': 'Number of cards not shown yet',
   '外面还有的牌': 'Cards still out', '你的牌': 'Your cards',
   '这一副打 {level}': 'Playing level {level}', '红桃 {level} 是配，能当别的牌': 'The {level} of hearts is wild: it can stand for other cards',
-  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid',
+  '{name}掉线了，等他回来': '{name} is offline. Waiting', '有个位子空着，等人来坐': 'A seat is empty. Waiting for somebody', '先替他出': 'Play for them', '替他出': 'Simple plays', '空位': 'Empty seat',
+  '抗贡': 'No tribute!', '两张大王在手，这副不进贡': 'Both Big Jokers in hand, so nothing is paid', '三张大王在手，这副不进贡': 'All three Big Jokers in hand, so nothing is paid',
   '你进贡 {card}': 'You pay the {card}', '你还 {card}': 'You give back the {card}', '{name}进贡 {card}': '{name} pays the {card}', '{name}还 {card}': '{name} gives back the {card}',
   '还一张给{name}': 'Give a card back to {name}',
   '，': ', ', '。': '. ', '、': ', ',
@@ -121,7 +122,7 @@ export const en: Words = {
   '正在开门，稍等一下。': 'Opening the room, one moment.', '连不上网，还在试。朋友现在进不来。': 'No connection yet, still trying. Friends can’t get in right now.',
   '发给朋友': 'Send to friends', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
-  '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends',
+  '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends', '这台没连上网，牌停着等朋友回来': 'No network here. The cards wait for your friends',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the page with the table. You can wait here.',
   '关话筒': 'Turn off your mic', '开话筒，和朋友说话': 'Turn on your mic to talk', '听{name}说话': 'Unmute {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'The microphone is blocked. Allow it in your browser or system settings, then tap again.',
@@ -148,13 +149,13 @@ export const en: Words = {
   '坐满了': 'The table is full', '有人走了，你就能坐下。在这儿等着就行。': 'Wait here: you get a seat as soon as somebody leaves.', '版本对不上': 'Versions don’t match', '你和房主都刷新一下页面，再进来。这场牌还在。': 'Load the page anew, both you and the host, and come in again. The match is kept.',
   '换到别的页面了': 'Open on another page', '你的位子在那边接着打。': 'Your seat plays on over there.', '房主请你离座了': 'The host asked you to leave your seat', '想再坐下，用同一个链接进来就行。': 'To sit down again, use the same link.',
   '房间关了': 'The room is closed', '想再打，请朋友重新开一个。': 'To play on, ask your friend to open another.', '知道了': 'OK', '不等了': 'Leave',
-  '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
+  '房主先走了': 'The host has left', '这场牌他存着，等他回来接着打。': 'The match is kept and goes on when they come back.', '在这儿等他': 'Wait here', '你一走，这桌就停了': 'The table stops when you leave', '{names}还在，牌是从这台设备发的。': '{names} still here, and the cards are dealt by this device. ', '这场会存着，回来点“接着上回打”，他们用原来的链接就能进。': 'The match is kept: come back, continue the last game, and they get in by the same link.', '这场会存着，回来点“接着上回打”，再把房间打开。': 'The match is kept: come back, continue the last game, and open the room again.', '不走，让机器人替我打': 'Stay, a robot plays for me', '不走，先替我出最小的牌': 'Stay, play my lowest cards for now', '再坐会儿': 'Stay', '这一页要开着，别锁屏，别切走。': 'Keep this page open and the screen on.', '先停下，离开': 'Stop here and leave', '离开，关掉房间': 'Leave and close the room',
   '正在重新连。你的位子和牌都还在。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '可能是锁屏了，或者切到了别的应用。牌停着等他，他一回来就接着打。': 'Their screen may be locked, or they are in another app. The cards wait, and the game goes on as soon as they are back.',
   '机器人打得多好': 'Robots’ skill',
   '{names}在等位子': '{names} waiting for a seat', '有人离开，就轮到他坐。': 'They get the next one that is free.', '请谁离座，就轮到他坐。': 'Ask somebody to leave theirs, and they sit down.',
   '换座位，改规矩': 'Change seats or rules',
   '这台设备只剩 {n}% 的电，它一关，牌桌就停。': '{n}% battery left. The table stops when this device does.',
-  '掉线了': 'Offline', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
+  '掉线了': 'Offline', '{name}掉线了，把座位让给别人': '{name} is offline: free the seat', '{name}掉线了，换机器人来': 'Replace {name} (offline)',
 
   // ---- the rules ----
  
@@ -184,7 +185,9 @@ export const en: Words = {
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 
   // ---- one's own settings and those of the table ----
-  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，四家都一样': 'You decide for everyone', '房主定的，四家都一样': 'Set by the host for everyone',
+  '只管自己': 'Just me', '只改这台设备': 'On this device only', '全桌一样': 'Whole table', '下一桌照这样打': 'For your next table', '你来定，大家都一样': 'You decide for everyone', '房主定的，大家都一样': 'Set by the host for everyone',
+  '几个人打': 'How many play', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打掼蛋，六个人一桌，三副牌。': 'Come and play Guandan: six players, three decks.',
+  '队友': 'Partner', '等人来': 'Open seat', '空位子': 'Open seat', '谁坐这里？': 'Who sits here?', '坐过去': 'Move here', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人齐了，{name}就开局。': '{name} starts once everyone is here.',
   '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
   '打牌': 'Play', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',

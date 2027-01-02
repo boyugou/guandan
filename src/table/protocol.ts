@@ -12,7 +12,9 @@ export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type Sitter =
   | { kind: 'person'; /** the same for the same person, whatever their name */ id: string; name: string; /** whose voice, and who it is for a page that knows no looks */ face: number; /** as in src/looks.ts, where it is not one of the eight */ look?: string; here: boolean; host: boolean; /** a robot plays for them */ auto: boolean; /** the same number for people who sit in the same room */ place: number; /** theirs is the device there that is heard, and the only one with a microphone */ loud: boolean; /** their page is not to be seen: another tab, another app. Not there at all from a table of an older version */ away?: boolean }
-  | { kind: 'robot'; level: Level; name: string; face: number };
+  | { kind: 'robot'; level: Level; name: string; face: number }
+  /** A chair at a table of six on which nobody sits. `auto`: the match goes on without anybody there, as the host wants it. */
+  | { kind: 'empty'; name: ''; face: 0; auto?: boolean };
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
 export type Recall = 'all' | 'last' | 'none';
@@ -56,13 +58,14 @@ export const named = (scene: Scene): Scene => ({
     // as a getter, so that it follows when another language is chosen
     // two of the same name and look are told apart by a number
     const [, word, number] = /^(.*?)( \d)?$/s.exec(name)!;
+    if (s.kind === 'empty') return s;
     return s.kind === 'robot' || [ME, HOST, GUEST].includes(word) ? { ...s, get name() { return t(word) + (number ?? ''); } } : s;
   }),
 });
 
 /** From a seat to the table. */
 export type Ask =
-  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string }
+  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string; /** At how large a table this page can show its person; missing where it is 4. */ seats?: number }
   | { do: 'sit'; seat: Seat }
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }

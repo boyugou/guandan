@@ -49,33 +49,39 @@ export function Poster() {
 }
 
 /** Where everything is, in px. `hand` is the highest that one's own cards have been in this round, so that nothing moves as they go. */
-export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the seats above the middle end */ free: number; /** the lower edge of a panel, so that it covers neither the buttons nor, where it is as high as that, what is played */ panels: number; /** the three others sit above what is played */ tall: boolean; /** between what what is played lies while a panel is open beside it */ from: number; to: number }
-export function plan(hand: number, counter: boolean, panel?: { width: number; right: boolean } | null): Plan {
+export interface Plan { u: number; /** seats, seen from one's own */ at: [number, number][]; egg: number; /** of the one on the right */ small: number; /** of those at the top */ upper: number; /** how far these are from one another */ row: number; /** how many play */ n: number; pile: [number, number]; cw: number; /** how far what was beaten goes up or down */ off: number; /** the upper edge of the hand */ edge: number; /** the same of the buttons above it */ acts: number; /** how far to the right played cards may reach */ wall: number; /** where the one on the left ends, with the number of their cards */ inner: number; /** where the seats above the middle end */ free: number; /** the lower edge of a panel, so that it covers neither the buttons nor, where it is as high as that, what is played */ panels: number; /** the three others sit above what is played */ tall: boolean; /** between what what is played lies while a panel is open beside it */ from: number; to: number }
+export function plan(hand: number, counter: boolean, panel?: { width: number; right: boolean } | null, n = 4): Plan {
   const { w, h } = stage.value;
+  const six = n > 4;
   const u = unit(), side = insets.value / 2, more = Math.max(0, h - 390 * u);
   const acts = h - hand - Math.max(38, 38 * u) - 14 * u - more * 0.05;
   // held upright there is more height than width: the three others sit in an arc above, and what is played has the whole width below them
   const tall = acts > w * 0.82;
-  const egg = Math.min(58 * u + more * 0.42, 240, w * (tall ? 0.24 : 0.19));
-  const top = 3 * u + egg * 0.42 + (tall ? acts * 0.045 : 0);
+  // with six three of them sit at the top: wide as it is between the score and the buttons, held upright in an arc
+  const left = side + 168 * u, band = w - 2 * left;
+  const egg = Math.min(58 * u + more * (six ? 0.3 : 0.42), 240, w * (tall ? (six ? 0.19 : 0.24) : 0.19));
+  const upper = six ? Math.min(egg * 0.84, tall ? egg : band / 3 - 32 * u) : egg * 0.84;
+  const top = 3 * u + (six ? upper / 2 : egg * 0.42) + (tall ? acts * 0.045 : 0);
   // the name of the partner stands under the egg, lower than the buttons and the score on both sides
-  const free = top + egg * 0.42 + 18 * u;
-  const sides = top + egg * 1.02;
+  const free = top + upper / 2 + 18 * u;
+  const sides = top + egg * (six ? 1.95 : 1.02);
   const under = tall ? sides + egg * 0.42 + 24 * u : free;
   const cw = Math.max(40, Math.min((acts - under - 10 * u) / 1.5, 62 * u + more * 0.2, w / (tall ? 5.2 : 7.5)));
   const middle = under + (acts - under) / 2 - 3 * u;
   const y = tall ? sides : Math.max(54 * u + egg / 2, middle - 10 * u);
   const x = side + 16 * u + egg * 0.62;
   const off = Math.max(cw * 0.34, Math.min(cw * 1.3, (acts - under) / 2 - cw * 0.45));
-  // the counter lies over the one on the right, who makes room for it
-  const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u)) : egg;
-  const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + small / 2)] : [w - x, y];
+  // the counter lies over the one on the right, who makes room for it; with six it is a little lower, below the names
+  const below = six ? 12 * u : 0;
+  const small = counter ? Math.max(36 * u, Math.min(egg, acts - 114 * u - below)) : egg;
+  const right: [number, number] = counter ? [w - x - (small < egg ? 32 * u : 0), Math.max(y, 93 * u + below + small / 2)] : [w - x, y];
   // 15 ranks, and only where the cards are as high up as it is
-  const wall = counter && middle - cw * 0.72 < 96 * u ? w - insets.value / 2 - 271 * u : w;
+  const wall = counter && middle - cw * 0.72 < 96 * u + below ? w - insets.value / 2 - 271 * u : w;
   // a panel at one side: what is played goes as far to the other as it must
   const beside = panel && !tall ? panel.width : 0;
   const from = panel?.right ? 0 : beside, to = panel?.right ? w - beside : w;
-  return { from, to, u, egg, small, cw, off, acts, wall, free: under, tall, panels: tall ? middle - cw * 0.72 - 14 * u : acts - 2, inner: tall ? side + 14 * u : x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], at: [[w / 2, acts + 20 * u], right, [w / 2, top], [x, y]] };
+  return { from, to, u, egg, small, cw, off, acts, wall, free: under, tall, panels: tall ? middle - cw * 0.72 - 14 * u : acts - 2, inner: tall ? side + 14 * u : x + egg / 2 + 39 * u, edge: h - hand, pile: [w / 2, middle], upper, row: six ? (tall ? egg * 1.5 : band / 3) : w, n,
+    at: [[w / 2, acts + 20 * u], right, ...(six ? [[w / 2 + (tall ? w * 0.29 : band / 3), tall ? top + egg * 0.62 : top], [w / 2, top], [w / 2 - (tall ? w * 0.29 : band / 3), tall ? top + egg * 0.62 : top]] as [number, number][] : [[w / 2, top]] as [number, number][]), [x, y]] };
 }
 
 const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in cards: they move together where there are more */ width?: number }) => (
@@ -84,7 +90,9 @@ const Cards = ({ cards, level, width }: { cards: Card[]; level: number; /** in c
   </div>
 );
 
-const TO: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+/** On which side of the page somebody sits: 0 oneself, 1 right, 2 at the top, 3 left. With six three of them are at the top. */
+export const sideOf = (at: number, n: number) => (n > 4 ? [0, 1, 2, 2, 2, 3][at] : at);
+const TO = (at: number, n: number): [number, number] => (n > 4 ? [[0, 1], [1, 0], [0.5, -1], [0, -1], [-0.5, -1], [-1, 0]] : [[0, 1], [1, 0], [0, -1], [-1, 0]])[at] as [number, number];
 
 /** A point of the page as the stage has it, which lies on its side on a phone held upright. */
 const middleOf = (el: Element): [number, number, number] => {
@@ -115,7 +123,7 @@ function Laid({ from, m, level, cw }: { from: Map<Card, [number, number, number]
 }
 
 /** What has been played, in the middle: on top what has to be beaten; what was beaten has moved towards whoever played it. */
-export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, small, tall, from, to } }: { scene: Scene; look: Look; plan: Plan }) {
+export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, small, tall, from, to, n: people } }: { scene: Scene; look: Look; plan: Plan }) {
   const hand = useRef<Map<Card, [number, number, number][]> | null>(null);
   const seen = useRef(-1);
   const now = played(look);
@@ -146,11 +154,12 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, s
   const pass = 58 * u;
   const left = Math.max(from, tall ? inner + 12 * u : inner + pass);
   const right = Math.min(wall, to, tall ? stage.value.w - inner - 12 * u : at[1][0] - small / 2 - 39 * u - pass);
-  const won = top ? TO[around(top.p, look.me, look.left.length)] : TO[0];
+  const won = TO(top ? around(top.p, look.me, people) : 0, people);
   return (
     <div class={`pile ${old ? 'swept' : ''} ${over ? 'over' : ''}`} style={{ left: `${pile[0]}px`, top: `${pile[1]}px`, '--off': `${off}px`, '--wx': `${won[0] * (stage.value.w / 2 - 70 * u)}px`, '--wy': `${won[1] * (won[1] > 0 ? 150 * u : pile[1] - at[2][1])}px` }}>
       {trick.slice(-4).map(({ p, m, n }) => {
-        const i = around(p, look.me, look.left.length);
+        const i = around(p, look.me, people);
+        const [sx, sy] = TO(i, people);
         const deep = top!.n === n ? 0 : trick.length - 1 - trick.findIndex((x) => x.n === n);
         // Half of each card shows, even on a long play. Scale the row only when it would run into a label or the counter.
         const units = 1 + (m.cards.length - 1) * 0.5;
@@ -161,7 +170,7 @@ export function Pile({ scene, look, plan: { pile, cw, at, u, off, wall, inner, s
         const back = Math.max(size * 0.9, stage.value.w / 2 - inner - 8 * u - span * 0.28);
         const [x, y] = [at[i][0] - pile[0] - aside, at[i][1] - pile[1]];
         return (
-          <div key={n} class={`laid from${i} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': TO[i][0], '--sy': TO[i][1], '--tilt': `${((n * 37) % 5) - 2}deg` }}>
+          <div key={n} class={`laid from${sideOf(i, people)} deep${Math.min(3, deep)} ${isBomb(m) ? 'bomb' : ''} ${team(p) === team(look.me) ? 'ours' : ''}`} style={{ translate: `calc(-50% + ${aside}px) -50%`, '--cw': `${size}px`, '--fx': `${x}px`, '--fy': `${y}px`, '--back-to': `${back}px`, '--wait': `${isBomb(m) ? burstOf(m).name / 1000 : 0.24}s`, '--sx': sx, '--sy': sy, '--tilt': `${((n * 37) % 5) - 2}deg` }}>
             <Laid from={n === top!.n ? hand.current : null} m={m} level={look.level} cw={size} />
             <span class="kind"><small>{p === look.me ? t('你') : scene.seats[p].name}</small>{nameOf(m)}</span>
           </div>
@@ -185,7 +194,7 @@ function useReaction(look: Look, seat: Seat) {
     if (!fresh || !last || !body.current?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const i = around(seat, look.me, look.left.length);
     // towards the middle
-    const [x, y] = [[0, -1], [-1, 0], [0, 1], [1, 0]][i];
+    const [x, y] = [[0, -1], [-1, 0], [0, 1], [1, 0]][sideOf(i, look.left.length)];
     const go = (steps: string[], duration: number, delay = 0) => body.current!.animate(['none', ...steps, 'none'].map((transform) => ({ transform })), { duration, delay, easing: 'ease-in-out' });
     const leap = (high: number, turn: number) => ['translateY(3%) scale(1.1, .86)', `translateY(-${high}%) scale(.94, 1.08) rotate(${turn}deg)`, `translateY(-${high * 0.8}%) rotate(${-turn}deg)`, 'translateY(2%) scale(1.1, .88)'];
     const { m, p } = last;
@@ -201,14 +210,16 @@ function useReaction(look: Look, seat: Seat) {
   return body;
 }
 
-export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile, u } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
+export function Player({ scene, look, seat, plan: { at: spots, egg, small, upper, row, pile, u, n } }: { scene: Scene; look: Look; seat: Seat; plan: Plan }) {
   const who = scene.seats[seat];
-  const at = around(seat, look.me, look.left.length);
+  const spot = around(seat, look.me, n), at = sideOf(spot, n);
   const place = look.finished.indexOf(seat);
   const playing = look.phase <= Phase.Play;
   const active = playing && look.current === seat;
   const left = look.left[seat];
-  const tag = who.kind === 'person' ? tagOf(who) : null;
+  // at a table of six: nobody is there, and the host lets the match go on without them
+  const alone = who.kind === 'empty' || (who.kind === 'person' && !who.here && n > 4);
+  const tag = alone && who.auto ? t('替他出') : who.kind === 'person' ? tagOf(who) : null;
   const said = bubbles.value[seat];
   const done = look.log.slice(look.leads.at(-1) ?? 0).reverse().find((x) => x.p === seat);
   const passed = playing && !active && look.last !== null && done?.m.kind === Kind.Pass;
@@ -220,10 +231,10 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile,
     : passed ? <span key={played(look)} class="pass">{t('不出')}</span> : null;
   const body = useReaction(look, seat);
   // a long name reaches towards the middle once it has come to the edge
-  const room = Math.min(spots[at][0], stage.value.w - spots[at][0]) - insets.value / 2 - 5 * u;
+  const room = Math.min(spots[spot][0], stage.value.w - spots[spot][0]) - insets.value / 2 - 5 * u;
   const few = at !== 0 && playing && (left === 1 || left === 2);
   return (
-    <div class={`player at${at} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''}`} style={{ left: `${spots[at][0]}px`, top: `${spots[at][1]}px`, '--egg': `${at === 1 ? small : egg * (at === 2 ? 0.84 : 1)}px`, '--room': `${room}px` }}>
+    <div class={`player at${at} ${n > 4 ? `six s${spot}` : ''} ${active ? 'active' : ''} ${team(seat) === team(look.me) ? 'ours' : 'theirs'} ${speaks(seat) ? 'chats' : ''} ${place >= 0 ? 'out' : ''} ${alone ? 'absent' : ''}`} style={{ left: `${spots[spot][0]}px`, top: `${spots[spot][1]}px`, '--egg': `${at === 1 ? small : at === 2 ? upper : egg}px`, '--room': `${room}px`, '--row': `${row}px` }}>
       <div class="portrait" ref={body}><Avatar who={who} mood={look.winner !== null && look.phase === Phase.MatchOver ? (look.winner === team(seat) ? 'gold' : 'cracked') : undefined} /></div>
       {place >= 0 && <span class={`rank p${place}`}>{placeOf(place, look.left.length)}</span>}
       {at !== 0 && playing && place < 0 && (
@@ -232,30 +243,30 @@ export function Player({ scene, look, seat, plan: { at: spots, egg, small, pile,
         </span>
       )}
       {few && <em class="shout" key={`few${left}`} aria-hidden="true">{left === 1 ? t('报单') : t('报双')}</em>}
-      {dealt && at !== 0 && <span class="dealt" aria-hidden="true" style={{ '--fx': `${pile[0] - spots[at][0]}px`, '--fy': `${pile[1] - spots[at][1]}px` }}>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${i * 110 + at * 28}ms` }} />)}</span>}
+      {dealt && at !== 0 && <span class="dealt" aria-hidden="true" style={{ '--fx': `${pile[0] - spots[spot][0]}px`, '--fy': `${pile[1] - spots[spot][1]}px` }}>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ animationDelay: `${i * 110 + spot * 28}ms` }} />)}</span>}
       <div class="about">
-        <b class="name">{who.name}</b>
-        {tag && <small class={who.kind === 'person' && !who.here ? 'away' : ''}>{tag}</small>}
+        <b class="name">{who.kind === 'empty' ? t('空位') : who.name}</b>
+        {tag && <small class={alone || (who.kind === 'person' && !who.here) ? 'away' : ''}>{tag}</small>}
         {at !== 0 && <Ear seat={seat} name={who.name} />}
         {active && <Clock scene={scene} />}
-        {at === 2 && did}
+        {at === 2 && n < 5 && did}
       </div>
-      {rest.length > 0 && at !== 0 && <div class="rest"><Cards cards={rest} level={look.level} width={5} /></div>}
+      {rest.length > 0 && at !== 0 && <div class="rest"><Cards cards={rest} level={look.level} width={at === 2 && n > 4 ? Math.max(1.6, row / 44 / u - 0.4) : 5} /></div>}
       {said && <span key={said.key} class={`bubble ${said.face ? 'face' : ''} ${said.stay ? 'typed' : ''}`} style={{ '--stay': `${said.stay}ms` }}>{said.text}</span>}
-      {at !== 2 && did}
+      {(at !== 2 || n > 4) && did}
     </div>
   );
 }
 
 /** Goes to whoever is to play. */
 export function Yolk({ look, plan: all }: { look: Look; plan: Plan }) {
-  const { at, egg, edge, u } = all;
-  const i = around(look.current, look.me, look.left.length);
+  const { at, egg, upper, edge, u, n } = all;
+  const i = around(look.current, look.me, n), side = sideOf(i, n);
   const { w } = stage.value;
   // for oneself it grows and comes up behind the cards like a sun
-  const size = i === 0 ? w * 0.84 : egg * (i === 2 ? 1.25 : 1.5);
+  const size = i === 0 ? w * 0.84 : (side === 2 ? upper * 1.25 / 0.84 : egg * 1.5);
   const [x, y] = i === 0 ? [w / 2, edge - 7 * u + size / 2] : at[i];
-  return <><Print key={look.round} look={look} plan={all} /><i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${i}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} /></>;
+  return <><Print key={look.round} look={look} plan={all} /><i class={`yolk ${look.phase <= Phase.Play ? '' : 'none'} at${side}`} aria-hidden="true" style={{ width: `${egg}px`, height: `${egg}px`, transform: `translate(${x - egg / 2}px, ${y - egg / 2}px) scale(${size / egg})` }} /></>;
 }
 
 /** The level, printed on the table: one looks for it there when there is nothing else in the middle. */
@@ -299,11 +310,11 @@ function Opening({ look, plan: { pile } }: { look: Look; plan: Plan }) {
  * that is played they go into the hands.
  */
 export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; plan: Plan }) {
-  const { pile, cw, at, u, free, acts, inner, from: left, to: right } = all;
+  const { pile, cw, at, u, free, acts, inner, from: left, to: right, n: people } = all;
   const kept = useRef<{ round: number; gifts: Look['tribute']; since: number } | null>(null);
   const begun = look.log.length > 0 || look.phase > Phase.Play;
   if (!begun && look.tribute.length) kept.current = { round: look.round, gifts: look.tribute, since: kept.current?.round === look.round ? kept.current.since : performance.now() };
-  if (look.anti && !begun) return <div class="tribute anti" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}><b>{t('抗贡')}</b><span>{t('两张大王在手，这副不进贡')}</span></div>;
+  if (look.anti && !begun) return <div class="tribute anti" style={{ left: `${pile[0]}px`, top: `${pile[1]}px` }}><b>{t('抗贡')}</b><span>{people > 4 ? t('三张大王在手，这副不进贡') : t('两张大王在手，这副不进贡')}</span></div>;
   const now = kept.current;
   if (!now || now.round !== look.round) return begun || look.anti || look.phase !== Phase.Play ? null : <Opening key={look.round} look={look} plan={all} />;
   if (begun && (look.leads.length > 1 || look.phase > Phase.Play)) return null;
@@ -313,18 +324,19 @@ export function Tribute({ scene, look, plan: all }: { scene: Scene; look: Look; 
   const wide = Math.min(cw * 0.8, 74 * u + Math.max(0, stage.value.h - 390 * u) * 0.06);
   // around the middle like the seats, or in a row where it is low
   const low = acts - free < wide * 2.8 + 88 * u;
-  const order = [3, 2, 0, 1].filter((i) => [...gifts, ...back].some((g) => around(g.to, look.me, look.left.length) === i));
+  const order = (people > 4 ? [5, 4, 3, 0, 2, 1] : [3, 2, 0, 1]).filter((i) => [...gifts, ...back].some((g) => around(g.to, look.me, people) === i));
   const [start, end] = [Math.max(left, inner), Math.min(right, stage.value.w - inner)];
   const step = Math.min((end - start) / (low ? order.length : 3), wide + 70 * u);
   const spot = (i: number): [number, number] => (low
     ? [(start + end) / 2 + (order.indexOf(i as Seat) - (order.length - 1) / 2) * step, pile[1] - 5 * u]
+    : people > 4 ? [pile[0] + [0, 1, 1, 0, -1, -1][i] * step, pile[1] - 8 * u + (i > 1 && i < 5 ? -1 : 1) * (wide * 0.7 + 22 * u)]
     : [pile[0] + [0, 1, 0, -1][i] * step, pile[1] - 8 * u + [1, 0, -1, 0][i] * (wide * 0.7 + 22 * u)]);
   // with the cards that are dealt there is no eye for this yet
   const early = performance.now() - now.since < 100;
   return (
-    <div class={`tribute ${begun ? 'taken' : ''}`}>
+    <div class={`tribute ${begun ? 'taken' : ''} ${low && order.length > 4 ? 'crowded' : ''}`}>
       {[...gifts, ...back].map((g, n) => {
-        const [from, to] = [around(g.from, look.me, look.left.length), around(g.to, look.me, look.left.length)];
+        const [from, to] = [around(g.from, look.me, people), around(g.to, look.me, people)];
         const [x, y] = spot(to);
         return (
           <figure key={`${g.from}${g.back}${g.card === undefined}`} class={g.card === undefined ? 'open' : ''}
@@ -400,7 +412,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
   const { before, after } = look.result!;
   const { seats } = asPlayed(scene);
   return (
-    <div class={`result verdict ${won ? 'won' : 'lost'} ${over ? 'final' : ''} ${h > w ? 'tall' : ''}`} style={{ '--wait': `${wait.current}s` }}>
+    <div class={`result verdict ${won ? 'won' : 'lost'} ${over ? 'final' : ''} ${h > w ? 'tall' : ''} ${order.length > 4 ? 'six' : ''}`} style={{ '--wait': `${wait.current}s` }}>
       <i class="flood" aria-hidden="true" />
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
@@ -409,7 +421,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
           {order.map((s, i) => (
             <li class={`o${i} ${team(s) === us ? 'ours' : ''} ${team(s) === (over ? look.winner : look.result!.team) ? 'glad' : 'sad'}`}>
               <Avatar who={seats[s]} mood={over ? (team(s) === look.winner ? 'gold' : 'cracked') : undefined} />
-              <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].name}</span>
+              <small>{placeOf(i, look.left.length)}</small><span>{s === look.me ? t('你') : seats[s].kind === 'empty' ? t('空位') : seats[s].name}</span>
             </li>
           ))}
         </ol>}

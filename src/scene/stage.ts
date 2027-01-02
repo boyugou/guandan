@@ -17,6 +17,7 @@ import { faces } from './faces';
 import { Dusk, Lamp } from './lamp';
 import { leaves } from './light';
 import { atEnd, mates, others, seating, type Seating } from './seating';
+import { Mats } from './mats';
 import { Minds } from './minds';
 import { press } from './pack';
 import { HOP, Path } from './path';
@@ -38,6 +39,8 @@ const SHOTS: Record<View, Shot> = {
   // one's own egg, face to face, left of the panel in which its looks are chosen
   self: { at: [0, 12, 47], to: [0, 5.2, 14], fov: 27, side: 0.26, shift: 0.29 },
 };
+/** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
+const ROOM: [number, number][] = [[0, 14], [17, 11], [17, -12], [0, -15], [-17, -12], [-17, 11]];
 const SIZE = 1.62;
 /** With six at the table: how many played cards still lie in one row. */
 const ROW = 8;
@@ -139,6 +142,10 @@ export class Stage {
   private eggs: Egg[] = [];
   /** Who sits where: as many as the scene has seats. */
   private sits: Seating = seating(4);
+  private workshop!: Workshop;
+  /** Which chairs are still empty. */
+  private empty: boolean[] = [];
+  private mats = new Mats();
   private size = { w: 1, h: 1 };
   private margins = { left: 0, right: 0, bottom: 0 };
   private view: View = 'home';
@@ -189,7 +196,7 @@ export class Stage {
     this.world = new World(this.renderer, this.scene, 2048, PHONE ? 2048 : 4096);
     this.discs = { play: new Disc('play', '出', true), pass: new Disc('pass', '过', false), hint: new Disc('hint', '帮', false), sort: new Disc('sort', '理', false), group: new Disc('group', '组', false), ways: new Disc('ways', '摆', false), talk: new Disc('talk', '聊', false) };
     for (const d of Object.values(this.discs)) this.scene.add(d.mesh);
-    this.scene.add(this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
+    this.scene.add(this.mats.group, this.burst.group, this.path.group, this.dusk.mesh, this.lamp.mesh);
     // in another language other words are carved
     const words = computed(() => `${lang.value} ${jokers.value} ${four.value}`);
     let now = words.peek();
@@ -227,11 +234,8 @@ export class Stage {
     s.scene.add(s.deck.mesh);
     s.rites = s.ritual();
     s.minds = new Minds(s.eggs, () => s.sits);
-    for (let i = 0; i < 6; i++) {
-      const egg: Egg = new Egg(workshop, () => (workshop.rest(s.eggs.flatMap((e) => e.look || [])), s.stir(2)));
-      s.eggs.push(egg);
-      s.scene.add(egg.root);
-    }
+    s.workshop = workshop;
+    s.populate(4);
     s.eggs.forEach((e, i) => looks[i] && e.wear(looks[i]));
     host.prepend(s.canvas);
     s.listen();
@@ -249,6 +253,15 @@ export class Stage {
       await s.renderer.compileAsync(o, s.camera, s.scene);
     };
     s.next();
+  }
+  /** There are always four; two more come when they are needed. */
+  private populate(n: number) {
+    while (this.eggs.length < n) {
+      const egg: Egg = new Egg(this.workshop, () => (this.workshop.rest(this.eggs.map((e) => e.look)), this.stir(2)));
+      egg.root.visible = false;
+      this.eggs.push(egg);
+      this.scene.add(egg.root);
+    }
   }
   /** What is seen only later is drawn once behind the veil: its shaders would stop the first bomb and the last trick. */
   private async rehearse() {
@@ -834,6 +847,8 @@ export class Stage {
     } else if (this.view === 'home') company(look).forEach((l, i) => this.eggs[i].wear(l));
   }
   private seat() {
+    const six = this.view === 'room' && this.sits.n > 4;
+    this.mats.lay(six ? ROOM : this.view === 'table' && this.sits.n > 4 ? this.sits.seats : []);
     if (this.view === 'self') {
       const own = this.eggs[0];
       own.sit(0, 14, SIZE, 0.16);
@@ -844,14 +859,14 @@ export class Stage {
       return;
     }
     const home = this.view === 'home';
-    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : this.sits.seats.map(([x, z]) => [x, z]);
+    const at: [number, number][] = home ? [[-13.4, 3.4], [10.4, -1.5], [0.6, -15], [19, -9]] : six ? ROOM : this.sits.seats.map(([x, z]) => [x, z]);
     this.eggs.forEach((e, i) => {
       if (!at[i]) return void (e.root.visible = false);
       e.sit(...at[i], home ? 1.5 : SIZE);
-      e.root.visible = home ? i < 4 : this.view === 'room' ? true : i > 0;
+      e.root.visible = home ? i < 4 : this.view === 'room' ? !this.empty[i] : i > 0;
       if (home) e.mood = 'calm';
     });
-    if (this.view === 'room') this.eggs[0].sit(0, 14, SIZE);
+    if (this.view === 'room' && !six) this.eggs[0].sit(0, 14, SIZE);
     for (const c of this.titles) c.fade = 0.3;
     this.titles = [];
     if (home) {
@@ -1071,17 +1086,28 @@ export class Stage {
 
   /** So many sit at the table. */
   private people(n: number) {
-    if (n === this.sits.n) return;
+    if (n === this.sits.n) return false;
+    this.populate(n);
     this.sits = seating(n);
     this.sweepTable();
     this.seat();
+    return true;
   }
   /** Sets the eggs on their seats. In the room there is one for oneself as well. */
-  setPeople(seats: { look: string; here: boolean }[], me: number) {
+  setPeople(seats: { look: string; here: boolean; empty?: boolean }[], me: number) {
     this.stir();
-    this.people(seats.length);
+    const n = seats.length;
+    const other = this.people(n);
+    const empty = seats.map((_, at) => !!seats[(at + me) % n].empty);
+    const came = empty.map((x, at) => !x && !!this.empty[at]);
+    if (other || empty.join() !== this.empty.join()) {
+      this.empty = empty;
+      this.seat();
+      if (!this.still) came.forEach((x, at) => x && this.eggs[at].drop(14));
+    }
     seats.forEach((s, i) => {
-      const e = this.eggs[(i - me + seats.length) % seats.length];
+      if (s.empty) return;
+      const e = this.eggs[(i - me + n) % n];
       e.wear(s.look);
       e.end(null);
       e.mood = s.here ? 'calm' : 'away';
@@ -1511,7 +1537,7 @@ export class Stage {
     this.aim(x, y);
     const hits = this.eggs.map((e, i) => {
       const at = e.root.position.clone().add(new THREE.Vector3(0, (TALL / 2) * SIZE, 0));
-      return e.root.visible && this.ray.ray.distanceToPoint(at) < 3.1 * SIZE ? i : -1;
+      return (e.root.visible || (this.view === 'room' && this.empty[i])) && this.ray.ray.distanceToPoint(at) < 3.1 * SIZE ? i : -1;
     });
     return hits.find((i) => i >= 0) ?? null;
   }
