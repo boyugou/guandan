@@ -829,3 +829,20 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   expect(new Guest(again, 'cleo', false, 'stranger'.padEnd(16, 'x')).no).toEqual(['full']);
   again.close();
 });
+
+test('a robot that fails after its match was ended asks nothing of the closed game', async () => {
+  let fail = () => {};
+  const slow = { move: () => new Promise<never>((_, no) => (fail = () => no(new Error('late')))), hint: async () => [] };
+  const errors: unknown[] = [];
+  const error = (e: unknown) => void errors.push(e);
+  process.on('unhandledRejection', error);
+  table = new Table(engine, slow, SETTINGS, undefined, FAST);
+  new Guest(table, '甲', true).say({ do: 'auto', on: true });
+  table.begin();
+  await new Promise((r) => setTimeout(r, 20));
+  table.end();
+  fail();
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', error);
+  expect(errors).toEqual([]);
+});

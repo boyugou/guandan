@@ -771,6 +771,8 @@ export class Table {
       // no robot knows the game of six: the simplest move is made, a pass where one may
       move = this.six ? game.legal()[0] : await this.thinker.move(game.blind(this.seed()), level);
     } catch {
+      // the match may have been ended meanwhile, and its game closed
+      if (epoch !== this.epoch) return;
       move = game.legal()[0];
     }
     // the game may have been closed while the robot was thinking
