@@ -79,8 +79,8 @@ struct SpatialTable: View {
   private var status: some View {
     HStack(spacing: 20) {
       let us = turn.me % 2
-      Text(turn.words("我方 ", "Us ") + ranks[turn.levels[us]]).foregroundStyle(.mint)
-      Text(turn.words("对方 ", "Them ") + ranks[turn.levels[1-us]])
+      Text(turn.words("我们 ", "Us ") + ranks[turn.levels[us]]).foregroundStyle(.mint)
+      Text(turn.words("他们 ", "Them ") + ranks[turn.levels[1-us]])
       Text(turn.words("打 ", "Level ") + ranks[turn.level]).foregroundStyle(.yellow)
       Divider().frame(height: 24)
       Button(action: classic) {
@@ -120,7 +120,7 @@ struct SpatialTable: View {
     return images
   }()
 
-  private var waiting: String { turn.words("等", "Waiting for ") + turn.names[turn.current] }
+  private var waiting: String { turn.words("等待 ", "Waiting for ") + turn.names[turn.current] }
 
   private var trick: some View {
     VStack(spacing: 8) {
@@ -130,7 +130,7 @@ struct SpatialTable: View {
           VStack(alignment: .leading, spacing: 5) {
             Text(turn.words("来自", "From ") + turn.names[gift.from])
               .font(.title2.bold()).lineLimit(1)
-            Text(turn.note ?? (turn.giving ? turn.words("选一张亮着的牌还贡", "Return a highlighted card") : waiting))
+            Text(turn.note ?? (turn.giving ? turn.words("选一张高亮的牌还贡", "Return a highlighted card") : waiting))
               .font(.headline).foregroundStyle(.yellow).lineLimit(1)
           }.frame(maxWidth: 310, alignment: .leading)
         }
@@ -236,7 +236,7 @@ struct SpatialTable: View {
         } else {
           ScrollView(.horizontal) { readings }.frame(width: 440, height: 62)
         }
-        Button(turn.words("算了", "Cancel")) { send("cancel", 0) }
+        Button(turn.words("取消", "Cancel")) { send("cancel", 0) }
       }
     }.buttonStyle(.bordered).padding(12).glassBackgroundEffect(in: Capsule())
   }

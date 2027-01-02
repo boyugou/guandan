@@ -52,7 +52,7 @@ export function bubble(id: string, what: number, face_ = -1, pan = 0) {
 
 /** Somebody knocks for whoever is to play. */
 export function knock(id: string) {
-  show(id, t('该你了'));
+  show(id, t('轮到你了'));
 }
 
 /** A sentence that somebody typed stays as long as it takes to read. */

@@ -62,7 +62,7 @@ ${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) 
 <body class="${kind}">
 <header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}${PAGES.includes(here) ? LANG_LINKS : ''}</nav></header>
 ${body}
-<footer><p>掼蛋以 Apache-2.0 许可发布。用到的别人的作品，在<a href="${up}notices/">这里</a>列明。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">有问题，在这里问</a>`].filter(Boolean).join('　')}</p></footer>
+<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
 </html>
 `;
@@ -81,17 +81,17 @@ const text = (title, source, here, egg, lead = '') => {
 };
 
 // The first paragraph of the rules is for those who work on the engine.
-const rules = read('docs/rules.md').replace(/^# 规则\n\n.*\n\n.*\n/, '# 规则\n\n游戏就照这一份判牌。各处打法不同的地方，标着 **【选项】**，开局前可以挑，带星号的是默认。查到的规则没有写清楚的地方，标着 **【补充】**。\n');
+const rules = read('docs/rules.md').replace(/^# 规则\n\n.*\n\n.*\n/, '# 规则\n\n游戏按这份规则判牌。标着 **【选项】** 的规则各地打法不同，开始前可以选择，带星号的是默认。标着 **【补充】** 的规则，来源没有写清楚，由我们补充。\n');
 // The licences are files of the repository; here they stand beside the page.
 const plain = (file) => read(file).replace(/\]\(licenses\//g, '](./').replace(/\[([^\]]+)\]\((?:art\/[^)]*|LICENSE)\)/g, '`$1`').replace(/<(https:[^>]+)>/g, '[$1]($1)');
-const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 别人的作品');
+const notices = plain('THIRD_PARTY_NOTICES.md').replace(/^# .*/, '# 第三方作品');
 
 const files = new Map([
-  ['index.html', page({ title: '掼蛋 · 打开网页，和朋友开一桌', description: '四人两副牌，六人三副牌。发个链接约朋友打掼蛋，四人桌空位有机器人补。也能下载到本机离线练牌。免费，没有广告，不用注册。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
+  ['index.html', page({ title: '掼蛋 · 和好友在网页上打牌', description: '四人两副牌，六人三副牌。发链接邀请好友打掼蛋，四人桌的空座位由机器人补上。也可以下载后离线练牌。免费，没有广告，不用注册。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。')],
-  ['notices/index.html', text('别人的作品', notices, 'notices/', 4)],
-  ['404.html', page({ title: '没有这一页 · 掼蛋', description: '没有这一页', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>没有这一页</h1><p>牌桌还在老地方。</p></main>` })],
+  ['notices/index.html', text('第三方作品', notices, 'notices/', 4)],
+  ['404.html', page({ title: '找不到这个页面 · 掼蛋', description: '找不到这个页面', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>找不到这个页面</h1><p><a href="${new URL(site).pathname}play/">打开游戏</a></p></main>` })],
 ]);
 
 // The same pages in the other languages. What is written in documents has one in each language, the rest is looked up.
@@ -100,7 +100,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
   const docs = {
     'rules/': text('规则', read(`docs/rules.${id}.md`).replace(/^(# .*\n\n).*\n\n.*\n/, `$1${words.rules}\n`), 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。'),
     'privacy/': text('隐私', read(`PRIVACY.${id}.md`), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。'),
-    'notices/': text('别人的作品', plain(`THIRD_PARTY_NOTICES.${id}.md`).replace(/ The \[Chinese list\].*/, ''), 'notices/', 4),
+    'notices/': text('第三方作品', plain(`THIRD_PARTY_NOTICES.${id}.md`).replace(/ The \[Chinese list\].*/, ''), 'notices/', 4),
   };
   const [missing, used] = [new Set(), new Set(['rules'])];
   for (const p of PAGES) {
@@ -116,7 +116,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
       .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
   }
   if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
-  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在同一个 Wi-Fi|Mac 版|源代码|有问题/.test(k));
+  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在同一个 Wi-Fi|Mac 版|源代码|问题反馈/.test(k));
   if (idle.length) throw new Error(`site/${id}.mjs has what no page says:\n${idle.join('\n')}`);
 }
 for (const p of PAGES) files.set(`${p}index.html`, zhPages[p].replace(LANG_LINKS, () => languages('../'.repeat(p.split('/').length - 1) || './', p, '')));

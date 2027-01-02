@@ -260,7 +260,7 @@ async function prize(page) {
 
 for (const counter of [false, true]) {
   const page = await open(b, url, { pace: 50, deviceScaleFactor: 1, prefs: { counter, sound: 0, music: 0, voice: 0 } });
-  await page.evaluate((label) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(label)).click(), say('和机器人打'));
+  await page.evaluate((label) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(label)).click(), say('人机对战'));
   await page.waitForFunction(() => document.querySelector('canvas.world')?.stage.hand.size === 27);
   await page.evaluate(take);
   if (!counter) console.log(`depth bits ${await page.evaluate(() => lie.bits)}`);

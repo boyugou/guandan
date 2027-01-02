@@ -29,7 +29,7 @@ for (const mbits of (process.env.MBITS ?? '5,1.5').split(',').map(Number)) {
   const table = wait(() => document.querySelector('canvas.world') && !document.querySelector('#veil:not(.gone)')).then(now);
   const offer = wait(() => document.querySelector('#veil button') || document.querySelector('#veil.gone') || !document.querySelector('#veil')).then(async () => ((await page.evaluate(() => !!document.querySelector('#veil:not(.gone) button'))) ? now() : 'not offered'));
   const there = await table;
-  await page.evaluate(() => [...document.querySelectorAll('.front button')].find((x) => /和机器人打/.test(x.textContent))?.click());
+  await page.evaluate(() => [...document.querySelectorAll('.front button')].find((x) => /人机对战/.test(x.textContent))?.click());
   const card = await wait(() => document.querySelectorAll('.hand .card').length > 20).then(now);
   console.log(`| ${mbits} Mbit/s | ${await first} | ${await offer} | ${there} | ${card} |`);
   if (process.env.LIST) console.log([...files.values()].sort((a, b) => a.from - b.from).map((f) => `${f.from.toFixed(2).padStart(7)} ${(f.to ?? NaN).toFixed(2).padStart(7)} ${(f.size / 1024).toFixed(0).padStart(6)} KB  ${f.url}`).join('\n'));

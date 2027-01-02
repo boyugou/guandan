@@ -13,7 +13,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   const sheet = await page.context().newCDPSession(page).catch(() => null);
   // only a phone held upright has the table on its side
   const turned = height > width && width < 600;
-  const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('和机器人打')).click());
+  const begin = () => page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('人机对战')).click());
   await begin();
   const ready = async () => {
     await page.waitForFunction(() => document.querySelectorAll('.hand .card').length === 27);
@@ -123,7 +123,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await page.waitForTimeout(800);
   };
   // what fewer people need is one tap further
-  await press('更多理法');
+  await press('更多选项');
   for (const [shape, text] of [['fan', '一排'], ['rows', '两排'], ['columns', '竖排']]) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);
@@ -156,7 +156,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   // on a phone it leaves the buttons free, and one scrolls in it
   const all = await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return [b.scrollHeight <= b.clientHeight + 1, b.clientHeight]; });
   must(all[0] || (Math.min(width, height) < 400 && all[1] > 60), `the panel does not show enough at once: ${all}`);
-  for (const text of ['按牌型', '手数少', '炸弹不拆', '同花顺', '按花色']) {
+  for (const text of ['按牌型', '手数最少', '炸弹不拆', '同花顺', '按花色']) {
     await press(text);
     await hits(`columns ${text}`);
   }
@@ -202,7 +202,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   await page.reload();
   await page.waitForSelector('.home, .front', { timeout: 20000 });
   await page.waitForFunction(() => !document.querySelector('#veil:not(.gone)'), null, { timeout: 40000 });
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('接着上回打')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('继续牌局')).click());
   await ready();
   must((await order()).fixed?.map((c) => c.ids).join('|') === before, 'the order is lost when the page is loaded anew');
   await hits('loaded anew');

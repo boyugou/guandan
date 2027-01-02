@@ -11,7 +11,7 @@ const next = async () => { for (let size; (size = SIZES.shift()); ) await look(.
 async function look(width, height) {
   const page = await open(b, url, { viewport: { width, height } });
   const size = `${width}x${height}`;
-  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].find((x) => x.textContent.includes(text) || x.ariaLabel === text).click(), say(text));
+  const press = (text) => page.evaluate((text) => [...document.querySelectorAll('button')].filter((x) => x.textContent.includes(text) || x.ariaLabel === text).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0].click(), say(text));
   /** What of `q` is cut off by the edge of the screen. Inside a panel one may scroll up and down, never sideways; only the row of places slides. */
   const check = async (name, q) => {
     await page.waitForTimeout(700);
@@ -80,11 +80,11 @@ async function look(width, height) {
   await check('next-rules', '.sheet');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  await press('挑对手');
+  await press('牌局设置');
   await page.waitForSelector('.gist');
   await page.click('.gist');
   await check('rules', '.sheet');
-  await press('更多规矩');
+  await press('更多规则');
   await page.evaluate(() => document.querySelector('.sheet .body').scrollTo(0, 1e4));
   await check('more-rules', '.sheet');
   await page.keyboard.press('Escape');
@@ -123,14 +123,14 @@ async function look(width, height) {
   });
   for (const w of under) faults.push(`${size} ${w}`);
   // three moves may all have been passes on a round that has just begun
-  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('看出过的牌'));
-  await press('看出过的牌');
+  await page.waitForFunction((l) => ![...document.querySelectorAll('button')].find((x) => x.ariaLabel === l).disabled, say('回看出牌'));
+  await press('回看出牌');
   await check('past', '.past');
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.querySelector('.past .icon-button')?.click());
-  await press('说句话');
+  await press('聊天');
   await check('talk', '.talk');
-  await press('说句话');
+  await press('聊天');
   await press('记牌器');
   await check('counter', '.counter');
   await press('菜单');

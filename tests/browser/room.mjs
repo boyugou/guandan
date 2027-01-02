@@ -74,7 +74,7 @@ async function person(name, url, { scripts = [], flat = true, where = fast, setu
   return p;
 }
 const press = (p, text, q = 'button') => until(() => p.page.evaluate(([q, text]) => {
-  const b = [...document.querySelectorAll(q)].find((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text)));
+  const b = [...document.querySelectorAll(q)].filter((x) => !x.disabled && (x.textContent.includes(text) || x.ariaLabel?.includes(text))).sort((a, b) => (b.textContent === text || b.ariaLabel === text) - (a.textContent === text || a.ariaLabel === text))[0];
   return b ? (b.click(), true) : false;
 }, [q, text]), `${p.name} presses ${text}`);
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
@@ -377,7 +377,7 @@ const T = {
     say(Object.values(await seats(host)).sort().join() === '0,1,2,3', 'four people at four sides');
     const e = await person('迟来的', r.at);
     await press(e, '进房间', '.guest button');
-    await sees(e, '坐满了');
+    await sees(e, '座位已满');
     say(true, 'the fifth is told that it is full');
     await e.context.close();
     await begin(r);
