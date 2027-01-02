@@ -489,12 +489,12 @@ const T = {
     return r;
   },
 
-  /** Six people, each with a browser of their own. Nobody is replaced by a robot; a robot would not know this game. */
+  /** Six people, each with a browser of their own, until somebody's line breaks. */
   async six() {
     const r = await room();
     await press(r.host, '六人');
     for (const name of ['小丁', '老魏', '燕子', '阿梅']) await r.join(name);
-    say(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].every((b) => b.disabled)), 'five cannot begin');
+    say(await r.host.page.evaluate(() => [...document.querySelectorAll('.begin')].some((b) => !b.disabled)) && (await r.host.page.locator('.skill').count()) === 1, 'five could begin, with one robot');
     await r.join('大刘');
     await begin(r);
     const [, b, c] = r.people;
