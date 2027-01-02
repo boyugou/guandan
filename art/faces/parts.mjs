@@ -78,8 +78,12 @@ function rankSign(rank, c) {
 }
 
 /** Rank over suit, upper left, and again turned by half. */
-export function index(rank, suit, c, more = '') {
-  const s = rankSign(rank, c) + pip(suit, MID, 158, suit === 3 ? 31 : 29, c) + more
+export function index(rank, suit, c, badge = '') {
+  const sign = rankSign(rank, c)
+  // The next row can cover everything below the usual suit (y = 189), including a wild badge.
+  const s = badge
+    ? put(sign, MID * 0.1, 1, 0.9, 0, 0.7) + pip(suit, MID, 112, 19, c) + badge
+    : sign + pip(suit, MID, 158, suit === 3 ? 31 : 29, c)
   return s + `<g transform="rotate(180 ${W / 2} ${H / 2})">${s}</g>`
 }
 
