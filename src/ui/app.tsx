@@ -29,6 +29,7 @@ import { Namer } from './name';
 import { Writer } from './talk';
 import { Called } from './call';
 import { Comings } from './comings';
+import { canGive, offer, Offered, passing } from './handover';
 import { Spoken } from './spoken';
 import { Paste, pasting } from './paste';
 import { Choosing } from './choosing';
@@ -66,12 +67,13 @@ function Line() {
   const [title, plain] = LOST[state];
   // in a room on the web it can be said what one is waiting for
   const away = state === 'lost' && why === 'nobody';
-  const text = away ? t('房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。') : why === 'net' ? t('网络未连接，正在重试。') : why === 'nobody' ? t('房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。') : plain;
+  const taker = (state === 'joining' || state === 'lost') && passing.value;
+  const text = taker && why !== 'net' && why !== 'barred' ? t('{name}正在接管，请稍等。如果没有成功，房间会回到这里。', { name: taker }) : away ? t('房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。') : state !== 'joining' && state !== 'lost' ? plain : why === 'barred' ? t('当前网络可能限制了连接。请改用手机流量或热点，之后会自动连接。') : why === 'net' ? t('网络未连接，正在重试。') : why === 'nobody' ? t('房主暂时没有响应。请房主打开牌桌页面，连接后你会自动加入。') : plain;
   // at a full table the line stays, and the seat comes by itself
   const out = state !== 'joining' && state !== 'lost' && state !== 'full';
   return (
-    <div class="shade line" role="alertdialog" aria-label={away ? t('房主不在线') : title}>
-      <div class="sheet"><h2>{away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'host' ? () => (leave(), decline()) : leave}>{state === 'host' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
+    <div class="shade line" role="alertdialog" aria-label={taker ? t('正在移交房间') : away ? t('房主不在线') : title}>
+      <div class="sheet"><h2>{taker ? t('正在移交房间') : away ? t('房主不在线') : title}</h2><p>{text}</p>{!out && <i class="wait" />}{state === 'later' && <Button kind="main" onClick={waitForHost}>{t('等待房主')}</Button>}<Button kind={out && state !== 'later' ? 'main' : 'quiet'} onClick={state === 'host' ? () => (leave(), decline()) : leave}>{state === 'host' ? t('返回首页') : out && state !== 'later' ? t('知道了') : t('离开')}</Button></div>
     </div>
   );
 }
@@ -135,6 +137,7 @@ function Leaving() {
       <p>{t('{names}还在房间里。牌局由本机运行。', { names: names.join(t('、')) })}{on && (window.guandanLan ? t('牌局会保存。回来后点“继续牌局”，再重新开房间。') : t('牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。'))}</p>
       {on ? <Button kind="main" onClick={() => (s.link.ask({ do: 'auto', on: true }), close())}>{t('不离开，开启托管')}</Button> : <Button kind="main" onClick={close}>{t('不离开')}</Button>}
       {on && <p class="hint">{t('请保持本页面打开，不要锁屏或切换到其他应用。')}</p>}
+      {canGive() && <Button onClick={() => (sheet.value = 'give')}>{t('移交房间')}</Button>}
       <Button onClick={leave}>{on ? t('暂停并离开') : t('关闭房间并离开')}</Button>
     </Sheet>
   );
@@ -294,6 +297,7 @@ export function App() {
       {s && scene && writing.value && <Writer scene={scene} />}
       {opened.value && !s && <PracticeSheet />}
       {permission.value ? <OnlineNotice decide={permission.value} /> : sheet.value === 'leave' ? s && (s.table ? <Leaving /> : <Going />) : sheet.value && <Settings />}
+      {offer.value && s && <Offered />}
       {instead.value && <Instead />}
       {busy.value && !s && <Busy />}
       {choosing.value && !s && <Choosing />}

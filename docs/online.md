@@ -68,6 +68,17 @@ What the guest reads meanwhile: after 3 s without an answer a small “网络较
 - **Six people**: the table has six chairs (`Scene.seats`), only people sit on them, and nobody begins before all six are here. Nobody is replaced: the table waits without limit for whoever has lost the line, in a round and before the next one. The host may let the simplest legal move be played for that seat until somebody is there again (`Table.stand`). Whoever leaves for good, or is asked to, leaves an empty chair that a friend may take in the middle of the match. A page says how many seats it can show (`seats` in `hello`); one that knows only four reads that the versions do not match. Each guest has five lines for voices; a page of before has three, which is enough at a table of four.
 - **The host leaves in the middle of a match**: they are asked first, because the table goes with them, and may let a robot play for them instead. If they go, the match is kept, and guests are told so (`by: 'later'`, which an older page reads as a closed room) and can wait under the same link.
 
+### The room goes to a friend
+
+Under 移交房间 (in the menu, the settings at the seats, and when the host leaves) the host gives the room to a guest, whose page deals from then on. `src/table/handover.ts` has the messages, `src/ui/handover.tsx` what happens on both sides.
+
+- Only between two rounds or at the seats: then every hand is open. The engine gives nothing out during a round (`gd_save_open`), and leaves out the state from which the next cards come. The new device draws its own (`gd_reseed`). No round begins while the question is open.
+- Only to a page that says in its `hello` that it can (`takes`). Guests of older versions stay in the room, for them a line breaks and is there again. Rooms on the local network and hosts in an app cannot be given away: the address is that of the device.
+- The friend agrees, their page makes sure that no other page of that browser deals, and loads the robots. Then it gets the match without a hand, the key of the room, the seats, and the list of who was removed. It checks that the key belongs to the link by which it came.
+- The link stays, because the key does. The first host deletes the key, comes back in as a guest, and has a new link the next time. The raw key of a device is never sent; each is entered by the name that it has in this room only. Badges stay, so whoever was blocked stays blocked.
+- The new device has 12 seconds to open the room, counted from when it said that it was ready. The first one listens as a guest. If it reaches the brokers and nobody answers under the key for 20 seconds, it takes the room back with the match as it was. A device that slept meanwhile, or has no line, counts from the beginning again.
+- What is left: if the two cannot reach any broker in common within those 20 seconds, both may deal for a while. And whoever had the key could have kept a copy: give the room to somebody you trust. A new link ends that.
+
 ### Who can do what
 
 - **A broker, or anybody who listens there**, sees addresses on the internet, times, and noise whose length grows in steps of 512 bytes. Old messages sent again, spoilt ones and noise change nothing (`tests/browser/web.mjs`, `strangers`).

@@ -18,6 +18,8 @@ export interface Link {
   onsay: (seat: number, what: number) => void;
   onwrite: (seat: number, text: string) => void;
   onnudge: (seat: number) => void;
+  /** The room is to go to this device: src/table/handover.ts. */
+  onhandover?: (t: Extract<Tell, { at: 'handover' }>) => void;
   onno: (why: 'turn' | 'move' | 'slow') => void;
   /** Why it takes so long to get in, for a room on the web. */
   trouble?: Signal<Trouble>;
@@ -32,6 +34,8 @@ export interface Me {
   face: number;
   /** What the egg wears, where it is not one of the eight. */
   look?: string;
+  /** This page can take the room over. */
+  takes?: true;
 }
 
 const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, ...me });
@@ -49,6 +53,7 @@ function hearer(link: Link) {
     else if (t.at === 'say') link.onsay(t.seat, t.what);
     else if (t.at === 'write') link.onwrite(t.seat, t.text);
     else if (t.at === 'nudge') link.onnudge(t.seat);
+    else if (t.at === 'handover') link.onhandover?.(t);
     else if (t.at === 'here') return;
     else if (t.why === 'turn' || t.why === 'move' || t.why === 'slow') link.onno(t.why);
     else if (t.why === 'full') link.state.value = 'full';
@@ -90,7 +95,7 @@ export function far(where: string | WebWay, me: Me): Link {
     ask: (a) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(a)),
     meet(now) {
       // in a room on the web one goes by another key (nameAt)
-      me = { ...now, key: me.key };
+      me = { ...now, key: me.key, takes: me.takes };
       if (link.state.value === 'open') link.ask(hello(me));
     },
     close() {

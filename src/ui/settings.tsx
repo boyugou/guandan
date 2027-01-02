@@ -13,6 +13,7 @@ import { NameField } from './home';
 import { Ending } from './ending';
 import { connected, Lines } from './lines';
 import { Removed } from './removed';
+import { canGive, Give } from './handover';
 import { Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
 import { canMove, Seats } from './seats';
@@ -82,6 +83,7 @@ function Own({ playing }: { playing: boolean }) {
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
       {!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}
       {!playing && <Players />}
+      {!playing && others() && canGive() && <Go onClick={() => (sheet.value = 'give')}>{t('移交房间')}</Go>}
       {!playing && <Online />}
     </Group>
   );
@@ -164,6 +166,7 @@ function Match({ close }: { close: () => void }) {
         {s.table && look.phase === Phase.MatchOver && queue.value.length > 0 && s.table.losers > 0 && <Go onClick={() => (s.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
+        {canGive() && <Go onClick={() => (sheet.value = 'give')} note={t('由好友管理房间，你可以先离开')}>{t('移交房间')}</Go>}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
         <Players />
         <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
@@ -214,6 +217,7 @@ export function Settings() {
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'give' && scene && canGive()) return <Give scene={scene} onClose={close} />;
   if (sheet.value === 'report' && REPORT_TO) return <Report onClose={close} />;
   if (sheet.value === 'lines' && s) return <Lines onClose={close} />;
   if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;

@@ -20,7 +20,7 @@ effect(() => {
   if (text) say(text);
   else if (!s) told.value = null;
 });
-function say(text: string, ms = 6000) {
+export function say(text: string, ms = 6000) {
   told.value = { text, at: Date.now() };
   clearTimeout(later);
   later = setTimeout(() => (told.value = null), ms);
