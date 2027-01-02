@@ -8,7 +8,7 @@ import { t } from '../lang';
 import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
-import { stage } from './stage';
+import { plainRoom, stage } from './stage';
 import { RANKS } from './words';
 
 const ids = signal<Id[]>([]);
@@ -186,6 +186,7 @@ export interface Plan extends Laid { /** how wide a card is, in px */ cw: number
 export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' | 'shape' | 'gap' | 'arrange'>): Plan {
   const { big, gap } = p;
   const room = h * (big ? 0.55 : h < 350 ? 0.465 : 0.475);
+  const limit = plainRoom().hand;
   const most = big ? 116 : 100;
   // a suit is a row: as columns it would fall apart
   const shape = p.shape === 'auto' ? (p.arrange === 'suit' ? 'rows' : 'columns') : p.shape;
@@ -193,17 +194,19 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
   if (shape === 'columns') {
     const high = tallest(cols);
     // one tall stack moves closer together before it makes all the cards smaller
-    const index = high > 4 ? CLOSE : INDEX;
-    const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
+    const index = high > 4 || (big && room + 8 > limit) ? CLOSE : INDEX;
+    const depth = 1.4 + (Math.max(high, 3) - 1) * index;
+    const cw = Math.min((limit - 8) / depth, w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
     const laid = layColumns(cols, { room: wide - cw, most: [cw * 0.8, cw + 5, cw + 5][gap], strip: cw * index, gap: [0, 0, Math.min(cw * 0.2, (wide - cw) / 90)][gap] });
-    return { ...laid, cw, strip: cw * index, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * index) + 8 };
+    return { ...laid, cw, strip: cw * index, lift: 0, high: cw * depth + 8 };
   }
   const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
   const rows = shape === 'fan' || cols.length < 2 ? 1 : 2;
   // as large as it may be while the rank of each card is still seen
-  let cw = Math.min(most, room / (rows === 2 ? 2.02 : 1.5), w / 8);
+  const depth = rows === 2 ? 2.02 : 1.4;
+  let cw = Math.min(most, room / (rows === 2 ? 2.02 : 1.5), w / 8, (limit - 10) / depth);
   while (cw > 30 && lay(rows, cw).step < cw * 0.42) cw -= 1;
-  return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * (rows === 2 ? 2.02 : 1.4) + 10 };
+  return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * depth + 10 };
 }
 
 /** What lies there to be beaten, or null for whoever leads, and everything that can be played now; only while it is one's turn. */

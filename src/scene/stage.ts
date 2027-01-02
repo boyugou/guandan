@@ -42,8 +42,12 @@ const SHOTS: Record<View, Shot> = {
 /** Before the match, where six play: three and three face each other, and each has an opponent on either side. */
 const ROOM: [number, number][] = [[0, 14], [22, 4], [13, -12], [0, -26], [-13, -12], [-22, 4]];
 const SIZE = 1.62;
-/** With six at the table: how many played cards still lie in one row. */
+/** Beyond eight cards a play needs two rows to keep every printed corner in sight. */
 const ROW = 8;
+/** Allow for the suit 2.86 cm below the top and for the height of the row in front. */
+const ROW_STEP = 4.36;
+/** The space between the fans of red backs, measured from the middle of the table. */
+const PLAY_EDGE = 18.3;
 /** Cards that stand one above the other, in cm: what is seen of the lowest, and of each above it. */
 const LOW = 3.9;
 const STRIP = 1.72;
@@ -349,12 +353,12 @@ export class Stage {
     const s = { ...SHOTS[this.view] };
     // on a small screen the hand takes more of it, and the table moves up
     if (this.view === 'table' && this.size.h < 360) s.to = [0, 0.5, -0.5];
-    // three more sit along the far side: a little higher, and more of them is seen
+    // Leave room for both rows of plays above a raised hand at the table for six.
     const many = this.sits.n > 4;
-    if (this.view === 'table' && many) Object.assign(s, { at: [0, 36, 45], to: [0, 0.5, this.size.h < 360 ? -2.5 : -5], side: 0.57 });
+    if (this.view === 'table' && many) Object.assign(s, { at: [0, 36, 45], to: [0, 0.5, this.size.h < 360 ? -1.6 : -2.6], side: 0.57 });
     // on an upright page one looks down more steeply: what lies on the table fills the height
     const up = this.upright;
-    if (up) Object.assign(s, many ? { at: [0, 36 + 16 * up, 45 - 9 * up], to: [0, 0.5, -5 + 8 * up], side: 0.57 - 0.01 * up } : { at: [0, 33 + 17 * up, 43 - 9 * up], to: [0, 0.5, -4 + 7.5 * up], side: 0.56 - 0.03 * up });
+    if (up) Object.assign(s, many ? { at: [0, 36 + 16 * up, 45 - 9 * up], to: [0, 0.5, -2.6 + 5.6 * up], side: 0.57 - 0.01 * up } : { at: [0, 33 + 17 * up, 43 - 9 * up], to: [0, 0.5, -4 + 7.5 * up], side: 0.56 - 0.03 * up });
     // when a round is over one leans back and looks at everybody
     if (this.view === 'table' && this.over_) Object.assign(s, this.final ? { at: [0, 19, 47], to: [0, 2.6, -3], side: 0.46 } : { at: [0.5, 36 + 17 * this.narrow, 49 - 12 * this.narrow], to: [0, 0.2, -1.6 + 4 * this.narrow], side: 0.56 });
     // where there is room beside the title, the menu is held there
@@ -634,8 +638,8 @@ export class Stage {
     const { wide, high, px } = this.frame_(near);
     const edges = (this.margins.left + this.margins.right) / px;
     if (this.shape === 'columns' && this.columns.length) {
-      // the hand takes half of the page, and no more
-      const tall = (LOW + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 1.1 : 1) - this.handInset / px);
+      // Fit even the top of a chosen column below the plays.
+      const tall = (FRONT + 1.05 + STRIP * (Math.max(3, tallest(this.columns)) - 1)) / (high * (this.big ? 0.94 : 0.88) - this.handInset / px);
       const broad = (2.25 + W + 1.45 * (places(this.columns) - 1)) / (2 * wide - edges);
       return near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 2);
     }
@@ -643,7 +647,7 @@ export class Stage {
     const broad = ((this.big ? 0.135 : 0.16) * W) / step;
     // On a short phone the two rows and the insets still need to leave room for the trick.
     const tall = this.view === 'table' && this.shape !== 'fan' ? (FRONT + RISE) / (high * (this.big ? 0.9 : 0.8) - this.handInset / px) : 0;
-    const far = near * THREE.MathUtils.clamp(Math.max(tall, broad), 1, 1.35);
+    const far = near * Math.max(Math.min(tall, 2), THREE.MathUtils.clamp(broad, 1, 1.35));
     // One row must show the whole index, even for pairs with no gap between them.
     // In Auto keep large cards large, and only move a normal hand back if it stays easy to tap.
     const cols = this.columns;
@@ -945,46 +949,37 @@ export class Stage {
   }
   private stack = (i: number) => pose(noise(i) * 0.1, 0.06 + i * 0.055, -4 + noise(i + 9) * 0.1, FLAT.clone().multiply(turn(Y, Math.PI)));
 
-  /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
-  private aside(at: number, half: number, size: number): [x: number, z: number] {
-    if (!atEnd(at, this.sits.n) || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z] = this.spot(at);
-    const out = Math.sign(x);
-    const { play, pass, hint, sort, group } = this.discs;
-    const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
-    const v = new THREE.Vector3();
-    // A disc can lie inside a row without touching its near edge. Test the whole
-    // corner, allowing for the small random turn and offset of a throw in laid().
-    const free = (by: number, back: number) => {
-      const near = z + H * size / 2 + half * 0.15 + 0.12 - back;
-      v.set(x + out * (half + 0.6 - by), 0.6, near).project(this.base);
-      const edge = (v.x + 1) * this.size.w / 2;
-      v.set(0, 0, near).project(this.base);
-      const bottom = (1 - v.y) * this.size.h / 2;
-      return discs.every(({ seen: d }) => Math.hypot(Math.max(0, (d.x - edge) * out), Math.max(0, d.y - bottom)) > d.r + 2);
-    };
-    const fan = out > 0 ? 0 : Math.max(0, half - x - 18.2);
-    for (const back of [0, 0.4, 0.8]) if (free(fan, back)) return [fan, -back];
-    let by = fan;
-    while (by < 8 && !free(by, 0.8)) by += 0.25;
-    return [by, -0.8];
-  }
-  /** The rows follow when the discs or the window have moved. */
-  private follow() {
-    const edges = [this.top, ...this.ends].map((y) => y.toFixed(1));
-    const now = `${this.size.w} ${this.size.h} ${edges} ${this.margins.left} ${this.margins.right} ${this.view} ${this.lefty}`;
-    if (now === this.followed || this.over_) return;
-    this.followed = now;
-    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
-      const p = this.laid(at, cards.length, n, i * 13);
-      if (c.flight) c.goal.at.copy(p.at);
-      else c.to(p);
-    });
-  }
+  /** A place on the left, one in the middle and one on the right. Each is wide enough for a whole
+   * play, so moving in to avoid a button cannot cover the neighbouring play's first rank. */
+  private playCenter = 0;
+  private playWidth = PLAY_EDGE * 2 / 3;
   private followed = '';
+  private follow() {
+    if (this.over_ || this.view !== 'table') return;
+    const { hint, group } = this.discs;
+    const w = this.size.w / 2;
+    // At the near edge of the side plays a centimetre is widest on screen. The camera can
+    // still be moving into place after the first deal, without a change of window or hand.
+    const z = (this.sits.n > 4 ? 3 : 0) + 5.4 * this.upright;
+    const edge = new THREE.Vector3(0, 0, z).project(this.base);
+    const bottom = (1 - edge.y) * this.size.h / 2;
+    const px = w * (new THREE.Vector3(1, 1, z).project(this.base).x - edge.x);
+    const limit = (sign: number) => {
+      const d = (sign > 0 !== this.lefty ? hint : group).seen;
+      if (!d.r || d.y - d.r > bottom + 5) return PLAY_EDGE;
+      return THREE.MathUtils.clamp((sign * (d.x - w) - d.r - 9) / px, 8, PLAY_EDGE);
+    };
+    const left = limit(-1), right = limit(1);
+    const now = [left, right, this.mine, this.playedSize, this.upright].map((x) => x.toFixed(2)).join();
+    if (now === this.followed) return;
+    this.followed = now;
+    this.playCenter = (right - left) / 2;
+    this.playWidth = (left + right) / 3;
+    for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => c.to(this.laid(at, cards.length, n, i * 13)));
+  }
 
   private get playedSize() {
-    // On phones all four plays must share the strip between the controls.
+    // On phones the plays share the strip between the controls.
     return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1 + 0.22 * this.upright;
   }
   /** Before they go off, the cards of one's own hand come together as in a fist, lowered a little against the throw. */
@@ -1005,36 +1000,43 @@ export class Stage {
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const { n: people, shown, broad } = this.sits;
     const [x, far, a] = this.spot(at);
-    if (people > 4 && n > ROW) return this.stacked(at, n, i, seed, size);
-    // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
-    const z = this.over_ ? shown[at][1] : at ? far : this.mine;
-    const compact = this.playedSize < 1 && !this.over_;
-    size *= compact && n > 6 ? Math.min(0.8, this.playedSize) : this.playedSize;
-    let step = Math.min(compact ? 1.85 : 2.25, (compact ? Math.min(9, broad) : broad) / Math.max(1, n - 1)) * size;
-    const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
-    // the row is drawn together before it is moved; more than six are a bomb, all of one number
-    const least = n > 6 ? 1 : compact ? 1.4 : 1.6;
-    const less = Math.min(by, Math.max(0, step - least * size) * (n - 1));
-    step -= less / Math.max(1, n - 1);
-    const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
-    const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
-    // The thumb that plays has three discs. Give its neighbour a little more room.
-    const middle = compact && (people > 4 ? !at : !atEnd(at, people)) ? (this.lefty ? 1.1 : -1.1) : 0;
-    return pose(x + middle - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
-  }
-  /** More cards than fit in a row that one can count lie in two, the further one seen above the nearer. */
-  private stacked(at: number, n: number, i: number, seed: number, size: number): Pose {
-    const { spots, shown, broad } = this.sits;
-    const far = Math.ceil(n / 2);
-    const back = i < far;
-    const [k, of] = back ? [i, far] : [i - far, n - far];
-    size *= this.playedSize * (this.over_ ? 0.84 : 0.9);
-    const step = Math.min(1.5, (this.over_ ? broad * 1.35 : broad) / Math.max(1, far - 1)) * size;
-    const q = turn(Y, spots[at][2] + noise(seed) * 0.04 + noise(seed + i) * 0.01);
-    const [by, away] = this.aside(at, ((far - 1) * step + W * size) / 2, size);
-    const d = new THREE.Vector3((k - (of - 1) / 2) * step + (this.over_ ? shown[at][0] : 0), 0, (back ? -1.5 : 1.1) * size).applyQuaternion(q);
-    const z = (this.over_ ? shown[at][1] : at ? spots[at][1] : this.mine - 1) + away;
-    return pose(spots[at][0] - Math.sign(spots[at][0]) * by + d.x, 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    const many = people > 4;
+    const end = atEnd(at, people);
+    const two = n > ROW && (many || !this.over_);
+    const count = two ? Math.ceil(n / 2) : n;
+    const back = i < count;
+    const [k, of] = back ? [i, count] : [i - count, n - count];
+    // At the end the path to the ace occupies the near half and everyone shows their cards beyond it.
+    if (this.over_) {
+      const [dx, z] = shown[at];
+      size *= this.playedSize * (two ? 0.84 : 1);
+      const step = Math.min(two ? 1.5 : 2.25, broad * (two ? 1.35 : 1) / Math.max(1, count - 1)) * size;
+      const q = turn(Y, a + noise(seed) * (two ? 0.04 : 0.05) + noise(seed + i) * (two ? 0.01 : 0.014));
+      const d = new THREE.Vector3((k - (of - 1) / 2) * step + dx, 0, two ? (back ? -1.5 : 1.1) * size : noise(seed + i * 3) * 0.12).applyQuaternion(q);
+      return pose(x + d.x + (two ? 0 : noise(seed + 5) * 0.5), 0.07 + i * 0.056, z + d.z, q.multiply(FLAT), size);
+    }
+
+    // Let the cards come closer together before making them smaller. Leave space for the
+    // turn of the throw and the full width of the rank and suit, even for the longest row.
+    const mid = this.playCenter + this.playWidth * Math.sign(x);
+    const room = this.playWidth - 0.98;
+    size *= Math.min(this.playedSize, room / (W + (INDEX + 0.2) * (count - 1)), two ? 0.72 : many ? 0.82 : this.playedSize);
+    const step = Math.min((this.playedSize < 1 ? 1.86 : 2.24) * size, (room - W * size) / Math.max(1, count - 1));
+    const shift = Math.max(0, room - W * size - (count - 1) * step) / 2;
+    const cx = mid + THREE.MathUtils.clamp(x - mid + noise(seed + 5) * 0.5, -shift, shift);
+    const q = turn(Y, a * 0.58 + noise(seed) * 0.024 + noise(seed + i) * 0.007);
+
+    // At six seats the two side plays lie in front of the outer two on the far side.
+    // When the rows need to overlap, put the nearer play on top of the one behind it.
+    const front = !at || (many && end);
+    const away = many ? -14.3 : -15.3;
+    const top = (at ? far : this.mine) - (H + (two ? ROW_STEP : 0)) * size / 2;
+    const behind = front ? this.spots.get(at ? at + Math.sign(x) : people / 2)?.cards.length ?? 0 : 0;
+    const overlap = two || behind > ROW || (!many && top < -6.1);
+    const start = !many ? -8.6 : overlap ? -7.65 : -6.55;
+    const depth = front ? Math.max(top, start) : Math.max(top, away);
+    const d = new THREE.Vector3((k - (of - 1) / 2) * step, 0, (back ? 0 : ROW_STEP) * size + noise(seed + i * 3) * 0.07).applyQuaternion(q);
+    return pose(cx + d.x, 0.07 + (i + (overlap ? behind : 0)) * 0.056, depth + H * size / 2 + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x] = this.sits.seats[at];
@@ -1227,6 +1229,8 @@ export class Stage {
       }
       if (at && !fresh) this.eggs[at].hop(strong ? 1.25 : 0.5);
     });
+    // A new play or a pass may change how many cards lie behind another row.
+    this.followed = '';
     const pile = look.last ? this.spots.get(rel(look.lastPlayer))?.cards[0]?.goal.at : null;
     this.minds.set({ turn: over ? null : now, pile: pile?.clone() ?? null, short: all.filter((s) => look.left[s] && look.left[s]! <= 4).map(rel), playing: all.map((at) => look.left[(at + look.me) % n] !== 0) });
     // what is to be beaten lies in the light, what has been beaten in the shade
@@ -1325,7 +1329,12 @@ export class Stage {
     this.thump(king ? 0.5 + n * 0.06 : 0.12, this.pan(at));
     if (!this.still) this.burst.puff(...this.where(at), king ? 9 : 4, king ? 'gold' : 'petal');
   }
-  private where = (at: number): [number, number] => [this.sits.spots[at][0], at ? this.spot(at)[1] : this.mine];
+  private where(at: number): [number, number] {
+    const cards = this.spots.get(at)?.cards;
+    const p = cards?.[0].goal.at, q = cards?.at(-1)?.goal.at;
+    if (p && q) return [(p.x + q.x) / 2, (p.z + q.z) / 2];
+    return [this.sits.spots[at][0], at ? this.spot(at)[1] : this.mine];
+  }
   /** From which side it is heard. */
   private pan = (at: number) => panOf(at, this.sits.n);
   private final = false;
