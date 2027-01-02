@@ -139,7 +139,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await guest.keyboard.type('这句不能丢');
   await guest.keyboard.press('Enter');
   must(await guest.waitForFunction(() => document.body.innerText.includes('过一会儿自动发出去'), null, { timeout: 3000 }).then(() => true, () => false), 'who says too much is told that it comes later');
-  must(await host.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.textContent === '这句不能丢'), words, { timeout: 20_000 }).then(() => true, () => false), 'and it does come');
+  // The host still has the conversation open. With cards on the table there is no second copy above it.
+  const latest = host.locator('.lately-list li:last-child span').filter({ hasText: /^这句不能丢$/ });
+  must(await latest.waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and it does come');
 
   // the host ends it for all
   await press(host, '菜单');

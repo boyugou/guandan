@@ -220,11 +220,12 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
   }
   const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => parted(a, b) ? cw * [0.3, 0.42, 0.55][gap] : cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
   const rows = shape === 'fan' || cols.length < 2 ? 1 : 2;
-  // as large as it may be while the rank of each card is still seen
-  const depth = rows === 2 ? 2.02 : 1.4;
-  let cw = Math.min(most, room / (rows === 2 ? 2.02 : 1.5), w / 8, (limit - 10) / depth);
+  // In a row the suit is below the rank. Leave room for both even when a card in front rises.
+  const lift = rows === 2 ? 0.86 : 0;
+  const depth = 1.4 + lift;
+  let cw = Math.min(most, room / Math.max(depth, 1.5), w / 8, (limit - 10) / depth);
   while (cw > 30 && lay(rows, cw).step < cw * 0.42) cw -= 1;
-  return { ...lay(rows, cw), cw, strip: 0, lift: rows === 2 ? cw * 0.62 : 0, high: cw * depth + 10 };
+  return { ...lay(rows, cw), cw, strip: 0, lift: cw * lift, high: cw * depth + 10 };
 }
 
 /** What lies there to be beaten, or null for whoever leads, and everything that can be played now; only while it is one's turn. */
@@ -399,7 +400,7 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
   let z = 0;
   const at = new Map(laid.parts.flatMap((p, n) => p.cards.map((c) => [c.id, { x: c.x, y: c.y + p.row * back, z: z++, n, col: p.col }] as const)));
   return (
-    <div ref={box} class={`hand ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
+    <div ref={box} class={`hand ${laid.strip ? 'stacks' : 'lined'} ${dealt ? 'dealing' : ''} ${carried ? 'moving' : ''}`} style={{ '--cw': `${cw}px`, '--step': `${laid.step}px`, height: `${high - 2}px`, width: `${half * 2}px` }} onPointerDown={down} role="group" aria-label={t('你的牌')} aria-owns={cols.flatMap((c) => c.ids).map((id) => `card-${id}`).join(' ')}>
       {laid.parts.map((p, n) => cols[p.col].own && <i key={`own${n}`} class="together" style={{ left: `${half + p.cards[0].x - cw / 2}px`, width: `${p.cards.at(-1)!.x - p.cards[0].x + cw * (laid.parts[n + 1]?.row === p.row ? 0.45 : 1)}px`, bottom: `${p.row * back}px`, zIndex: p.row ? 0 : 99 }} />)}
       {/* always in the same order on the page, so that each card glides to its new place */}
       {[...at.keys()].sort((a, b) => b - a).map((id) => {
@@ -415,7 +416,7 @@ export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; lev
             card={card}
             level={level}
             data-id={id}
-            class={`${on ? 'chosen' : ''} ${cols[p.col].ids.every((id) => sel.has(id)) ? 'raised' : ''} ${give && !give.includes(card) ? 'barred' : ''} ${cursor.value === id ? 'cursor' : ''} ${i < 0 ? '' : 'carried'}`}
+            class={`${rankOfId(id) === 8 ? 'ten' : ''} ${on ? 'chosen' : ''} ${cols[p.col].ids.every((id) => sel.has(id)) ? 'raised' : ''} ${give && !give.includes(card) ? 'barred' : ''} ${cursor.value === id ? 'cursor' : ''} ${i < 0 ? '' : 'carried'}`}
             style={{ transform: `translate(${half + x - cw / 2}px, ${-y}px)`, zIndex: i < 0 ? p.z : 200 + i, animationDelay: `${p.n * 28}ms`, '--from': `${-x}px` }}
             role="checkbox"
             aria-checked={sel.has(id)}
