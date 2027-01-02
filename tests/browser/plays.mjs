@@ -1,10 +1,12 @@
 // Runs of three pairs all the way around the table. Check the printed corners after the last
 // throw lands and when the browser changes the room it gives the table. node tests/browser/plays.mjs [address]
+import assert from 'node:assert/strict';
 import { E, engine } from './fingers.mjs';
 import { browser, done, errors, open } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
+const message = '这一手你别急着出，等他们把大王打掉以后，你再把那副顺子和对子全都跑出去。';
 
 for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true, 'rows'], [6, 7, false, 'auto'], [6, 99, true, 'rows'], [6, 10984, false, 'columns']]) {
   const rules = { ...E.RULES, people };
@@ -26,12 +28,16 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     seats, settings: { rules, clock: 0, recall: 'all', chat: true }, me, host: false, left: null,
     turn: 100 + look.log.length, ready: [], story: { rounds: [], bomb: null }, look,
   } }));
-  const page = await open(b, `${url}#join`, { viewport: { width: 402, height: 714 }, hasTouch: true, prefs: { name: '我', voice: 0, sound: 0, counter: true, big: lefty || bombs, lefty, shape } });
-  await page.routeWebSocket(/\/ws$/, (ws) => {
-    line = ws;
-    ws.onMessage((m) => JSON.parse(m).do === 'hello' && tell(moves.at(-2)));
-  });
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('进房间')).click());
+  const join = async (flat) => {
+    const page = await open(b, `${url}#join`, { viewport: { width: 402, height: 714 }, hasTouch: true, prefs: { flat, name: '我', voice: 0, sound: 0, counter: true, big: lefty || bombs, lefty, shape } });
+    await page.routeWebSocket(/\/ws$/, (ws) => {
+      line = ws;
+      ws.onMessage((m) => JSON.parse(m).do === 'hello' && tell(moves.at(flat ? -1 : -2)));
+    });
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('进房间')).click());
+    return page;
+  };
+  const page = await join(false);
   const settled = (n) => page.waitForFunction((n) => {
     const s = document.querySelector('canvas.world')?.stage;
     return s?.spots.size === n && !s.dealing && !s.busy && [...s.spots.values()].every(({ cards }) => cards.every((c) => !c.flight && c.now.at.distanceTo(c.goal.at) < 0.02));
@@ -45,9 +51,10 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(700);
     await settled(people - 1);
+    if (width === 568 && lefty) await speak(page);
     const wrong = await page.evaluate(() => {
       const s = document.querySelector('canvas.world').stage;
-      const notes = [...document.querySelectorAll('.speaks p, .counter, .tag')].map((e) => e.getBoundingClientRect());
+      const notes = [...document.querySelectorAll('.speaks p, .counter, .tag, .says, .remark')].map((e) => e.getBoundingClientRect());
       const plays = [...s.spots.values()].flatMap(({ cards }) => cards);
       const others = [...plays, ...s.hand.values(), ...[...s.fans.values()].flat()];
       const lost = new Set();
@@ -76,9 +83,41 @@ for (const [people, seed, lefty, shape] of [[4, 1, false, 'auto'], [4, 257, true
     });
     for (const w of wrong) errors.push(`${width}x${height} deal ${seed}: ${w}`);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play-${seed}-${width}.png`, scale: 'css' });
+    if (width === 568 && lefty) await read(page);
     await style.evaluate((s) => s.remove());
   }
   await page.context().close();
+
+  if (lefty) {
+    const plain = await join(true);
+    await plain.waitForSelector('.deep0 .fan');
+    await plain.setViewportSize({ width: 568, height: 320 });
+    await speak(plain);
+    const separate = await plain.evaluate(() => {
+      const r = document.querySelector('.deep0 .fan').getBoundingClientRect();
+      return [...document.querySelectorAll('.bubble, .says, .remark')].every((e) => e.getBoundingClientRect().bottom <= r.top);
+    });
+    assert.ok(separate, 'chat above the latest play');
+    await read(plain);
+    await plain.context().close();
+  }
+
+  // Two people speak while the cards stay put. The newest message can be opened to read both.
+  async function speak(p) {
+    line.send(JSON.stringify({ at: 'write', seat: (me + people / 2) % people, text: '打得好！' }));
+    line.send(JSON.stringify({ at: 'write', seat: (me + 1) % people, text: message }));
+    await p.getByText(message, { exact: true }).waitFor();
+    await p.waitForTimeout(550);
+  }
+  async function read(p) {
+    const note = p.getByRole('button').filter({ hasText: message });
+    assert.equal(await note.locator('b').textContent(), seats[(me + 1) % people].name);
+    await note.tap({ timeout: 3000 });
+    await p.waitForSelector('.lately-list');
+    assert.deepEqual(await p.locator('.lately-list li span').allTextContents(), ['打得好！', message]);
+    await p.locator('.talk-button').tap({ timeout: 3000 });
+    await p.locator('.talk').waitFor({ state: 'hidden', timeout: 3000 });
+  }
 }
 await b.close();
 done('plays');

@@ -22,7 +22,7 @@ import { prefer, prefs, session, sheet } from './state';
 import { putAway, Way } from './way';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
-import { Talk } from './talk';
+import { Remark, Talk } from './talk';
 import { breaks, fullName, isBomb, nameOf, placeOf, RANKS, seatsOf, team } from './words';
 
 /** Played cards the way one reads them: what counts first, wild cards last. */
@@ -322,8 +322,9 @@ export function useTurn(scene: Scene) {
 export function Table({ scene }: { scene: Scene }) {
   const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort } = useTurn(scene);
   const { door, practice } = session.value!;
-  const open = useSignal<'past' | 'talk' | 'room' | null>(null);
+  const open = useSignal<'past' | 'talk' | 'lately' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
+  const showTalk = open.value === 'talk' || open.value === 'lately';
   const seats = seatsOf(scene.seats.length).map((i) => ((look.me + i) % scene.seats.length) as Seat);
   // the next round has nothing to look back at yet
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
@@ -345,29 +346,32 @@ export function Table({ scene }: { scene: Scene }) {
   // the arranging panel is that narrow where it stands beside the plays (`Sorter`)
   const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
   const arranging = sorting.value && !over;
-  const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
+  const panel = showTalk && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
   const at = panel ? plan(top, counting, panel, seats.length) : bare;
   // upright the cards of the tribute reach higher than a play
   const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
     <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--count': `${at.count}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => scene.watch || e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
-      {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
+      onPointerDown={(e) => scene.watch || e.button > 0 || showTalk || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
+      <header class="table-head">
+        {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
+        {!practice && !over && look.last && !showTalk && <Remark scene={scene} onRead={() => (open.value = 'lately')} />}
+        <nav class="tools">
+          <MicButton />
+          <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
+          {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
+          {practice ? <PracticeTools scene={scene} practice={practice} /> : (
+            <>
+              {/* robots play with four only */}
+              {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+              <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+            </>
+          )}
+        </nav>
+      </header>
       {!practice && <Way scene={scene} look={look} />}
       {counting && <Counter look={look} />}
-      <nav class="tools">
-        <MicButton />
-        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
-        {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
-        {practice ? <PracticeTools scene={scene} practice={practice} /> : (
-          <>
-            {/* robots play with four only */}
-            {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-            <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
-          </>
-        )}
-      </nav>
       <Yolk look={look} plan={at} />
       {seats.map((s) => <Player key={s} scene={scene} look={look} seat={s} plan={at} open={practice?.kind === 'problem' && !over ? practice.table.game?.look(s).hand : undefined} />)}
       <Pile key={`${look.round} ${look.me}`} scene={scene} look={look} plan={at} />
@@ -398,7 +402,7 @@ export function Table({ scene }: { scene: Scene }) {
             : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
           </div>
           <div class="talking">
-            {practice ? <Trying practice={practice} over={over} /> : <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />}
+            {practice ? <Trying practice={practice} over={over} /> : <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = showTalk ? null : 'talk')} />}
           </div>
         </div>}
         <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0 && !scene.watch} looked={scene.watch} />
@@ -408,7 +412,7 @@ export function Table({ scene }: { scene: Scene }) {
       {sorting.value && !over && !scene.watch && <Sorter buttons={panels} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
       {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
-      {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
+      {showTalk && <Talk scene={scene} history={open.value === 'lately'} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}
     </main>
   );
