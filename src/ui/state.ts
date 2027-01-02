@@ -6,6 +6,7 @@ import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { before } from '../fresh';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
+import { excluded } from '../mutes';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
@@ -88,8 +89,8 @@ export const prefs = signal<Prefs>({
 // once it could only be on or off
 if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), music: prefs.peek().music ? 0.8 : 0 };
 {
-  const { face, look } = prefs.peek();
-  prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
+  const { face, look, name } = prefs.peek();
+  prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
 effect(() => put('prefs', prefs.value));
 effect(() => {
@@ -125,7 +126,7 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
+export const me = (): Me => ({ key, name: cleanName(prefs.value.name) || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
 export function wear({ face, look }: Dressed) {
   prefer({ face, look });
@@ -189,7 +190,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'end' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'safety' | 'end' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -207,15 +208,31 @@ export const failed = () => (window.guandanLan ? t('开房间失败。请连接 
 /** Where the game is on the web, for links out of an app or a file. */
 const HOME = 'https://boyugou.github.io/guandan/play/';
 const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp && !window.guandanLan ? location.origin + location.pathname : HOME);
+/** A live room may reconnect on reload. A saved match or a tab from before the notice is not consent. */
+const onlineTab = 'online-v1/';
+export const permission = signal<((yes: boolean) => void) | null>(null);
+function askOnline() {
+  if (permission.peek()) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    permission.value = (yes) => {
+      permission.value = null;
+      resolve(yes);
+    };
+  });
+}
 /** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
 const tab = {
   get: () => {
-    try { return sessionStorage.getItem('guandan.tab'); } catch { return null; }
+    try {
+      const value = sessionStorage.getItem('guandan.tab');
+      if (value === 'alone' || value === 'lan') return value;
+      return value?.startsWith(onlineTab) ? value.slice(onlineTab.length) : null;
+    } catch { return null; }
   },
   set: (what: string | null) => {
     try {
       if (what === null) sessionStorage.removeItem('guandan.tab');
-      else sessionStorage.setItem('guandan.tab', what);
+      else sessionStorage.setItem('guandan.tab', what === 'alone' || what === 'lan' ? what : onlineTab + what);
     } catch { /* then one has to press once more */ }
   },
 };
@@ -223,23 +240,9 @@ const hash = signal(location.hash);
 addEventListener('hashchange', () => (hash.value = location.hash));
 /** The room that the link leads to with which this page was opened. */
 export const webRoom = () => (canSeal() ? roomIn(hash.value) : null);
-/** The way to that room. It is looked for as soon as the invitation is read: on a slow network that is half of the time it takes to get in. */
-let ahead: WebWay | null = null;
-export function warm() {
-  const mark = webRoom();
-  if (ahead?.mark === mark) return;
-  cool();
-  if (!mark) return;
-  const way = (ahead = new WebWay(mark));
-  // nobody has come in: no need to keep the lines
-  setTimeout(() => ahead === way && cool(), 180_000);
-}
-function cool() {
-  ahead?.close();
-  ahead = null;
-}
 export const decline = () => {
-  cool();
+  permission.peek()?.(false);
+  tab.set(null);
   history.replaceState(null, '', location.pathname + location.search);
   hash.value = '';
 };
@@ -254,6 +257,7 @@ export const canOpenWeb = canSeal;
 export async function openWeb() {
   const door = session.value?.door;
   if (!door || door.web.value) return;
+  if (!(await askOnline()) || door !== session.peek()?.door || door.web.peek()) return;
   await door.also((door.web.value = newWeb(false)));
 }
 // the page is about to be loaded anew for a new version: resume() goes on from here
@@ -271,13 +275,13 @@ function resume() {
   if (!was) return;
   if (was === 'alone' || was === 'lan') {
     tab.set(null);
-    if (was === 'lan') return invited() ? join() : undefined;
+    if (was === 'lan') return !webRoom() && invited() ? join() : undefined;
     return saved.value ? goOn() : sitAlone(false);
   }
   if (was === webRoom()) return join();
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table
-  if (was === 'deals' && saved.value) goOn();
+  if (was === 'deals' && saved.value) restoreMatch();
   else {
     const seats = get<Saved>('seats');
     const table = seats && Table.restore(seats, engine, robots, pace);
@@ -296,6 +300,7 @@ export const invited = () => !!webRoom() || !window.guandanLan && location.proto
 export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
   queue.value = [];
+  table.excluded = (id) => excluded.peek().has(id);
   table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
@@ -350,17 +355,19 @@ export function sitAlone(begin: boolean, room = false) {
   if (begin) table.begin();
 }
 export function goOn() {
-  callRobots();
-  // the room that is kept may be one from before, and nobody asked for it in a match against robots
   const friends = saved.value?.chairs.some((c) => c.person && !c.person.host);
+  if (restoreMatch() && !window.guandanLan && friends && get('room')) void roomOpens(true);
+}
+function restoreMatch() {
+  callRobots();
   const table = saved.value && Table.restore(saved.value, engine, robots, pace);
   if (!table) {
     saved.value = null;
-    return sitAlone(false);
+    sitAlone(false);
+    return false;
   }
-  // whoever held the table then holds it now, and friends come back by the link that they have
   sitDown(table);
-  if (!window.guandanLan && friends && get('room')) void roomOpens(true);
+  return true;
 }
 
 export const openRoom = () => roomOpens(false);
@@ -373,6 +380,8 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
+  const resuming = again && ['deals', 'seats'].includes(tab.get() ?? '');
+  if (!window.guandanLan && !resuming && (!(await askOnline()) || session.peek() !== s)) return;
   if (!s) {
     sitAlone(false, true);
     s = session.value!;
@@ -380,6 +389,8 @@ async function roomOpens(again: boolean) {
   if (!s.table || s.door || !canHost() || opening.value === s.table) return;
   opening.value = s.table;
   roomFailed.value = false;
+  if (!again) excluded.value = new Set();
+  s.table.invite(again);
   const lan = window.guandanLan ?? newWeb(again);
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   if (opening.value === s.table) opening.value = null;
@@ -393,9 +404,11 @@ async function roomOpens(again: boolean) {
   if (lan instanceof WebRoom) s.table.anew();
 }
 export function closeRoom() {
+  permission.peek()?.(false);
   const s = session.value;
   if (!s?.door) return;
   s.table!.closeDoor();
+  excluded.value = new Set();
   s.door.close();
   queue.value = [];
   // nobody comes back by the old link
@@ -405,21 +418,20 @@ export function closeRoom() {
   s.table!.size(4);
 }
 
-export function join() {
+export async function join() {
   const mark = webRoom();
   if (mark) {
-    const who = { ...me(), name: prefs.value.name || GUEST };
+    if (tab.get() !== mark && (!(await askOnline()) || webRoom() !== mark || session.peek())) return;
+    const who = { ...me(), name: cleanName(prefs.value.name) || GUEST };
     tab.set(mark);
-    warm();
-    const way = ahead!;
-    ahead = null;
+    const way = new WebWay(mark);
     way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;
   }
   const ws = new URL('ws', location.href.split('#')[0]);
   ws.protocol = 'ws:';
-  session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
+  session.value = { link: far(ws.href, { ...me(), name: cleanName(prefs.value.name) || GUEST }), table: null, door: null };
 }
 
 /** Friends who would be left without a table. */
@@ -431,10 +443,13 @@ export const left = () => {
 export const mayLeave = () => (left().length ? void (sheet.value = 'leave') : leave());
 /** The host has gone and will be back: waits under the same link. */
 export function waitForHost() {
+  const agreed = tab.get();
   leave();
+  tab.set(agreed);
   join();
 }
 export function leave() {
+  permission.peek()?.(false);
   const s = session.value;
   if (!s) return;
   if (s.practice) s.table?.close();
