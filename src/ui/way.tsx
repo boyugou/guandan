@@ -3,7 +3,7 @@
 
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Phase, type Ahead, type Look } from '../engine/engine';
 import { t } from '../lang';
@@ -46,7 +46,7 @@ export function Way({ scene, look }: { scene: Scene; look: Look }) {
 function Panel({ scene, look }: { scene: Scene; look: Look }) {
   const box = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLOListElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     strip.current?.scrollTo({ left: strip.current.scrollWidth });
     // the rounds can be pushed along with a finger, so that inside only a tap counts
     const down = (e: Event) => {
