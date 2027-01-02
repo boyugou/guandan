@@ -68,6 +68,7 @@ const hand = (page) => page.evaluate(() => [...document.querySelectorAll('.hand 
     s.world.pack = (m) => (s.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(), pack(m));
   });
   await press(page, '菜单');
+  await press(page, '个人设置');
   await page.waitForSelector('.where');
   await page.evaluate(() => document.querySelector('.where button:not(.on)').click());
   await back(page);

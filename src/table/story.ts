@@ -8,6 +8,8 @@ export interface Round {
   levels: [number, number];
   /** The side that won it: people may have changed places since. Older matches do not tell. */
   team?: 0 | 1;
+  /** The levels before it: only for the first round of a match that did not begin at the 2. */
+  from?: [number, number];
 }
 export interface Story {
   rounds: Round[];
@@ -38,7 +40,7 @@ const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
 export function tell(story: Story, engine: Engine, look: Look, seat: Seat, move: Move): Story {
   let { rounds, bomb } = story;
   if (BOMBS.includes(move.kind) && (!bomb || engine.read(move.cards, look.level, bomb.move, look.left.length as People).some((m) => m.kind === move.kind && m.key === move.key))) bomb = { seat, move, round: look.round, level: look.level };
-  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after, team: look.result.team }];
+  if (look.phase >= Phase.RoundOver && look.result) rounds = [...rounds, { order: look.result.order, levels: look.result.after, team: look.result.team, ...(!rounds.length && look.result.before.some((l) => l > 0) && { from: look.result.before }) }];
   return { rounds, bomb };
 }
 

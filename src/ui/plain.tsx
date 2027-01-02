@@ -1,8 +1,6 @@
 // The plain table. It is printed like the deck: one flat colour, the blow of eggs from the back of the cards, big letters,
 // and one yolk, which lies with whoever is to play. Nothing here is an imitation of the table in three dimensions.
 
-import { MoveSeats } from './seats';
-import { ShareResult } from './share';
 import { evening } from './moments';
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,12 +19,12 @@ import { asPlayed } from './comings';
 import { Clock, Nth, resultOf, spread } from './game';
 import { Avatar, Button, Portrait, tagOf } from './kit';
 import { lay, sideOf, TO, type Plan } from './lay';
-import { LookBack, strength } from './practice';
+import { LookBack, MoveSeats, ShareResult } from './later-on';
 import { prefs } from './state';
 import { insets, stage } from './stage';
 import { Ear, speaks } from './voice';
 import { WayButton } from './way';
-import { around, isBomb, nameOf, placeOf, RANKS, team, isMe } from './words';
+import { around, isBomb, nameOf, placeOf, RANKS, strength, team, isMe } from './words';
 import './plain.css';
 
 /** What lies under everything. It stands still: a phone draws it once. */

@@ -10,7 +10,7 @@ DATA = {'GameplayContent', 'EmailsOrTextMessages', 'UserID', 'OtherDiagnosticDat
 STUN = {'stun:stun.cloudflare.com:3478'}
 # This inventory describes the current public test routes. Replace with the verified production origin on migration.
 RELAYS = {'wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt',
-          'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'}
+          'wss://test.mosquitto.org:8081/mqtt'}
 # Literal online room addresses only. A LAN guest builds its ws:// address from its own page.
 ADDRESS = re.compile(r"""["'`]((?:wss?://|stuns?:|turns?:)[\w.:\[\]-]+(?:/[\w./-]*)?)""")
 

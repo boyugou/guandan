@@ -3,7 +3,7 @@ import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
 import { parseAsk, parseTell } from '../src/table/parse';
 import { GUEST, type Recall, type Settings } from '../src/table/protocol';
 import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
-import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
+import { chosen, played, recalled, SETS, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
 import { breaks } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
@@ -301,7 +301,7 @@ test('another page of the same person, or the host who sends them away: each is 
   more({ do: 'hello', v: 1, key, name: '乙', face: 1 });
   expect(b.no).toEqual(['closed']);
   table.dismiss(2);
-  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host' });
+  expect(told[1]).toEqual({ at: 'no', why: 'closed', by: 'host', refused: true });
 });
 
 test('whoever left on purpose finds the same seat after the host has loaded the page anew, and nobody sees two hands', () => {
@@ -631,18 +631,16 @@ test('what may be looked up is changed from one round to the next, and everybody
   const now = (g: Guest) => [g.scene.settings.recall, g.scene.settings.counter, g.scene.settings.next, !!g.scene.look!.out];
   table.set({ ...table.settings, recall: 'none', counter: false });
   // this round goes on as it began
-  const next = { recall: 'none', counter: false };
+  const next = { recall: 'none', counter: false, hint: true };
   for (const g of [a, b]) expect(now(g)).toEqual(['all', true, next, true]);
   // the clock changed in between takes nothing back, and a change taken back is none
   table.set({ ...table.settings, clock: 60 });
   expect(b.scene.settings).toMatchObject({ clock: 60, next });
-  table.set({ ...table.settings, next: { recall: 'all', counter: true } });
+  table.set({ ...table.settings, next: { recall: 'all', counter: true, hint: true } });
   expect(b.scene.settings).not.toHaveProperty('next');
-  table.set({ ...table.settings, next: { recall: 'last', counter: false }, clock: 0 });
-  // it is kept with the match, and so are the rules, which stay
-  table.set({ ...table.settings, rules: { ...RULES, rounds: 4 } });
-  expect(table.settings.rules.rounds).toBe(0);
-  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false });
+  table.set({ ...table.settings, next: { recall: 'last', counter: false, hint: true }, clock: 0 });
+  // it is kept with the match
+  expect(settle(JSON.parse(JSON.stringify(table.saved().settings))).next).toEqual({ recall: 'last', counter: false, hint: true });
   // the next match, like the next round, is played by it
   table.begin();
   for (const g of [a, b]) expect(now(g)).toEqual(['last', false, undefined, false]);
@@ -651,6 +649,34 @@ test('what may be looked up is changed from one round to the next, and everybody
   table.set({ ...table.settings, counter: true });
   expect(b.scene.settings).toMatchObject({ recall: 'last', counter: true });
   expect(b.scene.settings).not.toHaveProperty('next');
+});
+
+test('where hints are not allowed the table gives none, and answers all the same', async () => {
+  for (const hint of [true, false]) {
+    open({ ...SETTINGS, hint });
+    const a = new Guest(table, '甲', true);
+    table.begin();
+    for (let i = 0; i < 400 && a.scene.look!.current !== a.scene.me; i++) await new Promise((r) => setTimeout(r, 5));
+    a.say({ do: 'hint' });
+    for (let i = 0; i < 200 && !a.heard.some((t) => t.at === 'hint'); i++) await new Promise((r) => setTimeout(r, 5));
+    const told = a.heard.filter((t) => t.at === 'hint') as { moves: unknown[] }[];
+    expect(told).toHaveLength(1);
+    expect(told[0].moves.length > 0).toBe(hint);
+  }
+  // kept by an older version, which knew no such choice
+  expect([settle({}).hint, settle({ hint: false }).hint]).toEqual([true, false]);
+});
+
+test('tournament rules kept before hints could be forbidden are the tournament rules of today', () => {
+  const { hint: _, ...old } = { ...SETS.contest, chat: false };
+  expect(chosen(old)).toEqual({ ...SETS.contest, chat: false });
+  expect(chosen({ ...old, rules: { ...old.rules, people: 6 } })).toMatchObject({ hint: false, rules: { people: 6 } });
+  // other rules keep their hints, and so do those of today in which the host allows them
+  expect(chosen({ ...old, clock: 60 }).hint).toBe(true);
+  expect(chosen({ ...old, hint: true }).hint).toBe(true);
+  expect(chosen(null).hint).toBe(true);
+  // a match that was put away goes on as it was played
+  expect(settle(old).hint).toBe(true);
 });
 
 test('the next round is played by what was chosen during the last one', async () => {
@@ -699,27 +725,22 @@ test('filter on the sender, at the table and on receipt from an older host, incl
   finally { restored.close(); }
 });
 
-test('a host can remove a badge from the room, including the queue, without banning a name or a seat', () => {
+test('who is removed stays out of the queue too, whatever they are called, and others with the same name come in', () => {
   open();
   const host = new Guest(table, '甲', true);
   const guest = new Guest(table, '乙');
-  const no = badge(guest.key);
-  table.excluded = (id) => id === no;
   table.dismiss(guest.scene.me!);
-  expect(guest.no).toEqual(['closed']);
   const other = new Guest(table, '乙', false, 'another'.padEnd(16, 'x'));
   expect(other.scene.seats[2].name).toBe('乙');
   new Guest(table, '丙');
   new Guest(table, '丁');
   const again = new Guest(table, '改名字', false, guest.key);
-  expect(again.no).toEqual(['closed']);
-  // and both times it is said that the same link does not help
+  // both times it is said, also to a page of the version before, that they are not let in
   expect([guest, again].map((g) => g.heard.at(-1))).toEqual(Array(2).fill({ at: 'no', why: 'closed', by: 'host', refused: true }));
   expect(again.heard.some((t) => t.at === 'scene')).toBe(false);
   table.dismiss(2);
   expect(host.scene.seats[2].kind).not.toBe('person');
-  expect(new Guest(table, '改名字', false, guest.key).no).toEqual(['closed']);
-  table.excluded = () => false;
+  table.readmit(guest.key);
   expect(new Guest(table, '乙').scene.me).toBe(2);
 });
 
@@ -911,6 +932,23 @@ test.each([4, 6] as const)('in a new room the seats of those who are gone are fr
   // the chair of who only looked away is still theirs
   expect(new Guest(again, 'cleo', false, 'stranger'.padEnd(16, 'x')).no).toEqual(['full']);
   again.close();
+});
+
+test('a robot that fails after its match was ended asks nothing of the closed game', async () => {
+  let fail = () => {};
+  const slow = { move: () => new Promise<never>((_, no) => (fail = () => no(new Error('late')))), hint: async () => [] };
+  const errors: unknown[] = [];
+  const error = (e: unknown) => void errors.push(e);
+  process.on('unhandledRejection', error);
+  table = new Table(engine, slow, SETTINGS, undefined, FAST);
+  new Guest(table, '甲', true).say({ do: 'auto', on: true });
+  table.begin();
+  await new Promise((r) => setTimeout(r, 20));
+  table.end();
+  fail();
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', error);
+  expect(errors).toEqual([]);
 });
 
 /** A match whose first to play holds what `is` asks for, out of thousands of deals. */

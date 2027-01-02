@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { reportTo } from '../scripts/report.mjs';
 import { front } from './front.mjs';
 import { en } from './en.mjs';
 import { markdown } from './markdown.mjs';
@@ -62,7 +63,7 @@ ${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) 
 <body class="${kind}">
 <header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}${PAGES.includes(here) ? LANG_LINKS : ''}</nav></header>
 ${body}
-<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`].filter(Boolean).join('　')}</p></footer>
+<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`, reportTo() && `<a href="${reportTo()}#conduct">举报玩家</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
 </html>
 `;

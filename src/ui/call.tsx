@@ -9,10 +9,11 @@ import { Phase, type Seat } from '../engine/engine';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { NUDGE } from '../table/table';
+import { buzz } from './buzz';
 import { knock } from './fx';
 import { IconButton } from './kit';
 import { out } from './out';
-import { silenced } from './said';
+import { blocked } from '../mutes';
 import { canHost, invite, prefs, roomFailed, session } from './state';
 
 const scene = computed(() => session.value?.link.scene.value ?? null);
@@ -51,7 +52,7 @@ let touched = 0;
 export function call() {
   play('turn', { gain: 1.7 });
   play('turn', { gain: 1.7, delay: 0.45 });
-  navigator.vibrate?.([70, 90, 140]);
+  buzz([70, 90, 140]);
   called.value = Date.now();
 }
 function again(ms: number, wait = ms, woken = false) {
@@ -118,13 +119,13 @@ effect(() => {
   const beat = setInterval(() => (now.value = Date.now()), 1000);
   return () => clearInterval(beat);
 });
-/** Somebody has knocked. Whoever is silenced here does not ring. */
+/** Somebody has knocked. Whoever is blocked here does not ring. */
 export function knocked(seat: number) {
   const s = scene.peek();
   const who = s?.seats[seat];
   const w = wait.peek();
   if (w) wait.value = { ...w, knocks: [...w.knocks, Date.now()] };
-  if (!s?.look || who?.kind !== 'person' || (silenced.peek().has(who.id) && seat !== s.look.me)) return;
+  if (!s?.look || who?.kind !== 'person' || (blocked.peek().has(who.id) && seat !== s.look.me)) return;
   // over one's own hand it would read as if it were one's own turn
   if (seat !== s.look.me) knock(who.id);
   if (s.look.current === s.look.me) call();

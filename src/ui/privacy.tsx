@@ -54,7 +54,7 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
       if (box.open) box.scrollIntoView({ block: 'start' });
       else if (step.peek() === 'confirm') step.value = 'ready';
     }}>
-      <summary>{t('隐私政策')}</summary>
+      <summary><span>{t('隐私政策')}{controls && <small class="note-of">{t('也可以在这里清除本机数据')}</small>}</span></summary>
       {controls && <div class="erase-game" ref={panel}>
         {step.value === 'confirm' ? <>
           <p role="alert">{t('请先关闭其他掼蛋页面。昵称、设置、房间标识、存档和战绩都会清除，无法恢复。')}</p>
@@ -73,7 +73,7 @@ export function Privacy({ controls = false }: { controls?: boolean }) {
 export function OnlineNotice({ decide }: { decide: (way: Online | false) => void }) {
   return (
     <Sheet class="online-notice" title={t('网上联机')} onClose={() => decide(false)}>
-      <p>{t('消息加密后，由 EMQ、HiveMQ、Mosquitto 的服务器中转，Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接时，同桌也可能看到。')}</p>
+      <p>{t('消息加密后，由 EMQ 和 Mosquitto 的服务器中转，Cloudflare 的服务器帮助设备直接连接。这些服务能看到你的 IP 地址和连接时间。直接连接时，同桌也可能看到。')}{t('如果连不上这些服务器，改用 nos.lol 和 nostr.mom 中转。')}</p>
       <p>{t('请只把链接发给信任的人。同桌能看到你的昵称和聊天内容，房主的设备会保存座位。离开或关闭房间后，连接停止。本机会记住你的选择，可以在“个人设置”中更改。')}</p>
       <Privacy />
       <div class="decide">

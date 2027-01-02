@@ -1,6 +1,6 @@
 // What a seat and the table say to each other. The same words whether the table is in this page or on another device.
 
-import type { Look, Move, Rules, Seat } from '../engine/engine';
+import type { Look, Move, Rules, Seat, Start } from '../engine/engine';
 import { t, zh } from '../lang';
 import type { Round, Story } from './story';
 
@@ -19,11 +19,13 @@ export type Sitter =
 /** Which played cards may be looked up: all of them, the last trick, or none. */
 export interface Evening { matches: number; people: { /** as in `seats` */ id: string; name: string; won: number }[] }
 export type Recall = 'all' | 'last' | 'none';
-/** What one may look up while a round is played. Once it is over, all of it lies open. */
+/** What one may be helped with while a round is played. Once it is over, all of it lies open. */
 export interface Lookup {
   recall: Recall;
   /** How many of each rank are still out. */
   counter: boolean;
+  /** What to play is suggested to whoever asks for it. */
+  hint: boolean;
 }
 
 export interface Settings extends Lookup {
@@ -35,7 +37,11 @@ export interface Settings extends Lookup {
   /** A misclick may be taken back if all opponents agree. Missing where nobody chose: see `mayUndo`. */
   undo?: boolean;
   /** Chosen while a round is played, and so that it is fair to all: from the next one on. */
-  next?: Lookup;
+  next?: Lookup & { rules?: Rules };
+  /** The host has said that the match ends after round `rules.rounds`. This is the length that was chosen before, for when it is taken back. */
+  early?: number;
+  /** Where the next match begins, if not at the 2. It holds for one match, and is gone once that has begun. */
+  start?: Start;
 }
 
 /** Everything a page shows, for one seat. */
@@ -125,7 +131,7 @@ export type Tell =
   | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has asked them to leave it, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`: their seat is for somebody else now */ next?: boolean; /** with `host`: they are not let in again. An older page does not read it */ refused?: boolean };
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

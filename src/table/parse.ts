@@ -96,12 +96,13 @@ const isLook = (n: number) => (l: unknown): boolean => {
 };
 
 const two = (x: unknown) => list(x, 2, (n) => whole(n, 13)) && (x as unknown[]).length === 2;
-const areRounds = (r: unknown): r is Round[] => list(r, 1000, (x) => some(x) && each(x.order, seat) && two(x.levels) && maybe((n) => whole(n, 2))(x.team));
+const areRounds = (r: unknown): r is Round[] => list(r, 1000, (x) => some(x) && each(x.order, seat) && two(x.levels) && maybe((n) => whole(n, 2))(x.team) && maybe(two)(x.from));
 export const isStory = (s: unknown): s is Story =>
   some(s) && areRounds(s.rounds) &&
   maybe((b) => some(b) && seat(b.seat) && move(b.move) && whole(b.round, 1e6) && whole(b.level, 13))(s.bomb);
 
-const isLookup = (x: unknown) => some(x) && ['all', 'last', 'none'].includes(x.recall as string) && typeof x.counter === 'boolean';
+const areRules = (x: unknown) => some(x) && Object.values(x).every((r) => typeof r === 'boolean' || whole(r, 100));
+const isLookup = (x: unknown) => some(x) && ['all', 'last', 'none'].includes(x.recall as string) && typeof x.counter === 'boolean' && maybe((h) => typeof h === 'boolean')(x.hint);
 
 /** From a table that may be anybody's, now that a link leads there. Checks what would break the page; more than that may be in it. */
 export function parseTell(text: string): Tell | null {
@@ -119,11 +120,11 @@ export function parseTell(text: string): Tell | null {
     case 'scene': {
       const s = t.scene;
       // a table of an older version does not know these yet, and is played with all the same
-      if (some(s) && some(s.settings)) s.settings = { recall: 'all', counter: (s.settings.recall ?? 'all') === 'all', chat: false, ...s.settings, ...(some(s.settings.rules) && { rules: { people: 4, ...s.settings.rules } }) };
+      if (some(s) && some(s.settings)) s.settings = { recall: 'all', counter: (s.settings.recall ?? 'all') === 'all', hint: true, chat: false, ...s.settings, ...(some(s.settings.next) && { next: { hint: true, ...s.settings.next } }), ...(some(s.settings.rules) && { rules: { people: 4, ...s.settings.rules } }) };
       if (some(s) && Array.isArray(s.seats)) s.seats.forEach((x, i) => some(x) && x.kind === 'person' && (x.id ??= `seat ${i}`));
       const fine =
         some(s) && each(s.seats, (x) => some(x) && ((x.kind === 'person' && typeof x.id === 'string' && x.id.length < 40) || (x.kind === 'robot' && whole(x.level, 8)) || x.kind === 'empty') && typeof x.name === 'string' && x.name.length < 40 && whole(x.face, 64) && maybe((n) => whole(n, SEATS))(x.place) && maybe((b) => typeof b === 'boolean')(x.loud) && maybe((b) => typeof b === 'boolean')(x.away)) &&
-        some(s.settings) && some(s.settings.rules) && Object.values(s.settings.rules).every((r) => typeof r === 'boolean' || whole(r, 100)) && whole(s.settings.clock, 3601) && isLookup(s.settings) && maybe(isLookup)(s.settings.next) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
+        some(s.settings) && areRules(s.settings.rules) && whole(s.settings.clock, 3601) && isLookup(s.settings) && maybe((n) => isLookup(n) && maybe(areRules)((n as Record<string, unknown>).rules))(s.settings.next) && maybe((n) => whole(n, 100))(s.settings.early) && maybe((x) => some(x) && two(x.levels) && whole(x.banker, 2))(s.settings.start) && typeof s.settings.chat === 'boolean' && maybe(seat)(s.me) && whole(s.turn, 2 ** 31) &&
         maybe((n) => typeof n === 'number')(s.left) && list(s.ready, SEATS, seat) && maybe((w) => some(w) && typeof w.ms === 'number' && list(w.knocks, 4, (k) => typeof k === 'number'))(s.waited) && maybe(isLook((s.seats as unknown[]).length))(s.look) && [s.me, ...(s.ready as number[])].every((x) => x === null || x === undefined || (x as number) < (s.seats as unknown[]).length) && maybe(areRounds)(s.rounds) && maybe(isStory)(s.story) && maybe((n) => typeof n === 'number')(s.undo) && maybe((p) => some(p) && seat(p.seat) && list(p.waits, SEATS, seat))(s.plea)
           && maybe((e) => some(e) && Number.isSafeInteger(e.matches) && list(e.people, 200, (p) => some(p) && typeof p.id === 'string' && typeof p.name === 'string' && Number.isSafeInteger(p.won)))(s.evening);
       if (!fine) return null;

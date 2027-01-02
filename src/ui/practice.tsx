@@ -4,12 +4,13 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, Phase, type Card, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Move, type Seat } from '../engine/engine';
 import { lang, t } from '../lang';
 import type { Verdict } from '../practice/record';
-import { alone, back, canTakeBack, hands, latest, miss, nextProblem, noteSolved, noteTry, onceMore, opened, playAgain, problemKey, problems, rewind, reviewNow, reviewRound, reviewTry, rounds, sceneAt, slip, solve, solved, takeBack, type Looking, type Playing, type Practice, type Solving } from '../practice/session';
+import { alone, back, canTakeBack, hands, latest, miss, nextProblem, noteSolved, noteTry, onceMore, playAgain, problemKey, problems, rewind, reviewNow, reviewRound, reviewTry, rounds, sceneAt, slip, solve, solved, takeBack, type Looking, type Playing, type Practice, type Solving } from '../practice/session';
 import type { Outcome, Round } from '../practice/record';
 import { needed } from '../practice/endgame';
+import { opened } from '../practice/opened';
 import { facts } from '../practice/why';
 import type { Scene } from '../table/protocol';
 import { blast, gone } from './fx';
@@ -20,7 +21,7 @@ import { DiscButton, live, places } from './live';
 import { Podium } from './plain';
 import { engine, session } from './state';
 import { insets, stage } from './stage';
-import { around, placeOf, RANKS, team } from './words';
+import { around, placeOf, RANKS, strength, team } from './words';
 import './practice.css';
 
 // ---- the way in ----
@@ -131,7 +132,6 @@ function Hands({ scene, onClose }: { scene: Scene; onClose: () => void }) {
     </Sheet>
   );
 }
-export const strength = (c: Card, level: number) => (c >= 52 ? c * 4 : c >> 2 === level ? 200 - (c & 3) : (c >> 2) * 4 + 3 - (c & 3));
 
 function Choice({ name, move, level, on, onClick }: { name: string; move: Move; level: number; on: boolean; onClick: () => void }) {
   return (

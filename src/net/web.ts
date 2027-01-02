@@ -2,9 +2,10 @@
 // and does what `Lan` asks for, as the app does for the local network. `WebLine` is the side of a guest. docs/online.md
 // tells how it works and who sees what.
 
+import { every, once, stop } from '../beat';
 import { signal } from '@preact/signals';
 import type { Lan } from '../table/protocol';
-import { type Broker, type Bytes, Hub } from './mqtt';
+import { type Bytes, Hub, type Way } from './mqtt';
 import { Pair } from './pair';
 import { between, canPress, fromText, hex, keep, type Kept, type Keys, markOf, newKeys, restore, type Room, roomOf, seal, toText, unseal } from './seal';
 
@@ -36,7 +37,7 @@ export const linkTo = (page: string, mark: Bytes) => `${page}#r=${toText(mark)}`
 /** The room that a link leads to. */
 export const roomIn = (hash: string): string | null => /^#r=([\w-]{22})$/.exec(hash)?.[1] ?? null;
 
-interface Guest { no: number; pair: Pair; who: string; frames: number; via: Broker | null; welcome: Bytes; since: number }
+interface Guest { no: number; pair: Pair; who: string; frames: number; via: Way | null; welcome: Bytes; since: number }
 
 export class WebRoom implements Lan {
   onguest: Lan['onguest'] = () => {};
@@ -59,7 +60,7 @@ export class WebRoom implements Lan {
   private readonly coming = new Set<string>();
   private count = 0;
   private lonely = 0;
-  private clock: ReturnType<typeof setInterval> | undefined;
+  private clock: number | undefined;
 
   /** `kept` is the key of a room that was open before: its links go on leading here. */
   constructor(
@@ -88,11 +89,11 @@ export class WebRoom implements Lan {
       // whoever was here before looks whether their line still holds
       if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b));
     };
-    this.clock = setInterval(() => this.tidy(), 5000);
+    this.clock = every(() => this.tidy(), 5000);
     return { links: [linkTo(this.page, mark)] };
   }
 
-  private async hear(body: Bytes, from: Broker) {
+  private async hear(body: Bytes, from: Way) {
     if (body.length < 1 + ID + 28 || body.length > LONGEST) return;
     const tag = body.slice(1, 1 + ID);
     const id = hex(tag);
@@ -164,6 +165,10 @@ export class WebRoom implements Lan {
   private find(no: number) {
     for (const g of this.guests.values()) if (g.no === no) return g;
   }
+  /** Everybody who holds a line, with a seat or without. */
+  numbers() {
+    return [...this.guests.values()].flatMap((g) => g.no || []);
+  }
   /** The direct connection of a guest, for voices. */
   direct(no: number) {
     return this.find(no)?.pair.direct ?? null;
@@ -184,7 +189,7 @@ export class WebRoom implements Lan {
   close() {
     if (this.closed) return;
     this.closed = true;
-    clearInterval(this.clock);
+    stop(this.clock);
     const { hub } = this;
     if (!hub) return;
     for (const g of this.guests.values()) g.pair.leave();
@@ -193,7 +198,7 @@ export class WebRoom implements Lan {
     hub.drain();
     this.onguest = () => {};
     // the last words are still on their way
-    setTimeout(() => {
+    once(() => {
       hub.close();
       if (this.hub === hub) this.hub = null;
     }, 3200);
@@ -212,7 +217,7 @@ export class WebLine {
   onmessage: (e: { data: string }) => void = () => {};
   onclose: () => void = () => {};
   pair: Pair | null = null;
-  private knocking: ReturnType<typeof setInterval> | undefined;
+  private knocking: number | undefined;
   constructor(private readonly way: WebWay) {
     void this.knock();
   }
@@ -226,8 +231,8 @@ export class WebLine {
     const at = `${room.topic}/${id}`;
     const word = frame(KNOCK, tag, await seal(room.key, id, { open: toText(own.open), who: way.who, z: canPress, direct: way.allowDirect }));
     if (this.readyState > 1) return;
-    let via: Broker | null = null;
-    const greet = async (body: Bytes, from: Broker) => {
+    let via: Way | null = null;
+    const greet = async (body: Bytes, from: Way) => {
       const w = (await unseal(room.key, `${id} welcome`, body)) as { open?: unknown; z?: unknown; direct?: unknown } | null;
       const open = bytesOf(w?.open, OPEN);
       // the mark in the link is a hash of this key: nobody else can be the table
@@ -244,7 +249,7 @@ export class WebLine {
       pair.ondoubt = () => this === way.line && hub.doubt();
       pair.onslow = (slow) => this === way.line && (way.slow.value = slow);
       pair.onover = () => this.finish();
-      clearInterval(this.knocking);
+      stop(this.knocking);
       this.readyState = 1;
       way.trouble.value = null;
       this.onopen();
@@ -273,7 +278,7 @@ export class WebLine {
     };
     way.onup = (which) => !this.pair && which.publish(`${room.topic}/h`, word);
     call();
-    this.knocking = setInterval(call, 2000);
+    this.knocking = every(call, 2000);
   }
   private forget = () => {};
   send(text: string) {
@@ -283,7 +288,7 @@ export class WebLine {
     if (this.readyState === 3) return;
     this.readyState = 3;
     if (this === this.way.line) this.way.slow.value = false;
-    clearInterval(this.knocking);
+    stop(this.knocking);
     this.forget();
     this.onclose();
   }
@@ -300,8 +305,8 @@ export class WebWay {
   /** In, but what was said last has no answer yet. */
   readonly slow = signal(false);
   readonly who = hex(few(8));
-  hear: (topic: string, body: Bytes, from: Broker) => void = () => {};
-  onup: (which: Broker) => void = () => {};
+  hear: (topic: string, body: Bytes, from: Way) => void = () => {};
+  onup: (which: Way) => void = () => {};
   readonly ready: Promise<{ hub: Hub; room: Room }>;
   /** What has to be done before the first word. */
   before: Promise<void> = Promise.resolve();
@@ -314,6 +319,8 @@ export class WebWay {
       const hub = new Hub([`${room.topic}/a`], will, this.closed ? [] : undefined);
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
+      // on a direct connection the match needs nobody in between
+      hub.wanted = () => !this.line?.pair?.direct?.open;
       return { hub, room };
     })();
   }
@@ -331,7 +338,7 @@ export class WebWay {
     this.trouble.value = null;
     void this.ready.then(({ hub }) => {
       hub.drain();
-      if (hub.up) setTimeout(() => hub.close(), 3200);
+      if (hub.up) once(() => hub.close(), 3200);
       else hub.close();
     });
   }
