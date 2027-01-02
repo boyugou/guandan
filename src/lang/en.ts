@@ -32,7 +32,7 @@ export const en: Words = {
   // ---- at the table ----
   '头游': '1st', '二游': '2nd', '三游': '3rd', '四游': '4th', '五游': '5th', '末游': 'Last',
   '打|级': 'Level', '打 {level}，我们 {us}，他们 {them}': 'Playing level {level}. We are on {us}, they are on {them}',
-  '升级进度': 'Progress to the ace', '打完后的级数': 'Level after', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
+  '升级进度': 'Progress to the ace', '新级数': 'Level after', '头游二游': '1st + 2nd', '头游三游': '1st + 3rd', '头游末游': '1st + last', '过 A': 'Passed', '赢': 'Wins', '输': 'Loses', '没过': 'Missed', '退回 {rank}': 'Back to {rank}',
   '{who}已到 A，拿到头游后才能打 A': '{who} are at the ace. One of them must finish first in a round before they can play for it', '{who}正在打 A，没过可以继续打，不退级': '{who} play for the ace. If they miss, they try again and do not drop',
   '{who}第 {n} 次打 A，没过就退回 {rank}': '{who}, try {n} at the ace. If they miss, they drop to {rank}', '{who}第 {n} 次打 A，三次没过就退回 {rank}': '{who}, try {n} at the ace. After three misses they drop to {rank}',
   '头游所在的队升 0 到 3 级，由三名队员的名次决定': 'The team that finishes first goes up 0 to 3 levels, by the places of its three players', '加赛一副，头游所在的队获胜': 'Extra round: the team that finishes first wins the match', '最后一副，打完后级数高的队获胜': 'Last round: then the team with the higher level wins',
@@ -162,7 +162,8 @@ export const en: Words = {
   '房主已离开': 'The host has left', '牌局已保存，房主回来后可以继续。': 'The match is saved and goes on when the host is back.', '等待房主': 'Wait for the host', '离开后牌局会暂停': 'The match pauses when you leave', '离开后房间会关闭': 'The room closes when you leave', '{names}还在房间里。牌局由本机运行。': '{names} still here. The match runs on this device. ', '牌局会保存。回来后点“继续牌局”，好友用原来的链接就能加入。': 'The match is saved. When you are back, choose Continue: your friends can join with the same link.', '牌局会保存。回来后点“继续牌局”，再重新开房间。': 'The match is saved. When you are back, choose Continue and open the room again.', '不离开，开启托管': 'Stay, turn on autoplay', '不离开': 'Stay', '请保持本页面打开，不要锁屏或切换到其他应用。': 'Keep this page open. Do not lock the screen or switch to another app.', '暂停并离开': 'Pause and leave', '关闭房间并离开': 'Close the room and leave',
   '正在重新连接。你的座位和手牌会保留。': 'Connecting again. Your seat and your cards are kept.', '房主不在线': 'The host is offline', '房主可能锁屏或切换了应用。牌局已暂停，房主回来后自动继续。': 'Their screen may be locked, or they are in another app. The match is paused and goes on when they are back.',
   '机器人水平': 'Robot skill',
-  '{names}正在排队': '{names} waiting for a seat', '有人离开后会自动入座。': 'They get the next free seat.', '移出一位玩家后会自动入座。': 'Remove a player and they get the seat.',
+  '{names}正在排队': '{names} waiting for a seat', '有空座位后自动入座。': 'They get the next free seat.',
+ 
   '本机电量只剩 {n}%。关机后牌局会中断，请及时充电。': '{n}% battery left. The match stops if this device turns off. Please charge it.',
   '掉线了': 'Offline',
 
