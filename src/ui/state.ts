@@ -16,7 +16,7 @@ import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive, Picture } from '../picture';
 import type { PlaceId } from './place';
-import { chosen, onward, SETTINGS } from '../table/settings';
+import { anew, chosen, SETTINGS } from '../table/settings';
 import { cleanName, NAMES, PACE, Table, type Gone, type Saved } from '../table/table';
 import { four } from '../suits';
 import { Robots } from '../table/thinker';
@@ -449,7 +449,8 @@ function sitDown(table: Table, door: Door | null = null) {
     const s = table.saved();
     // how many play is kept as it was in the last room: without one there are always four
     const people = session.peek()?.door ? s.settings.rules.people : setup.peek().settings.rules.people;
-    setup.value = { settings: { ...onward(s.settings), rules: { ...s.settings.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
+    const next = anew(s.settings);
+    setup.value = { settings: { ...next, rules: { ...next.rules, people } }, levels: s.chairs.slice(0, 4).map((c) => c.robot) as Setup['levels'] };
   };
   table.onsave = (s) => {
     if (!still()) return;
