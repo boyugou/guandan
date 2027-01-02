@@ -11,7 +11,7 @@ import { changed } from './rules';
 import { mayCount, mayHint, mayRecall } from './words';
 import { left, queue, session, unheard } from './state';
 
-const told = signal<{ text: string; at: number } | null>(null);
+export const told = signal<{ text: string; at: number } | null>(null);
 let later: ReturnType<typeof setTimeout> | undefined;
 const scene = computed(() => session.value?.link.scene.value ?? null);
 let last: { session: unknown; scene: Scene } | null = null;
@@ -32,7 +32,7 @@ function early({ settings: a, look: was }: Scene, { settings: b, look }: Scene):
   // a match that is over has nothing to take back
   return was.round === look.round && was.phase !== Phase.MatchOver && look.phase !== Phase.MatchOver ? t('房主决定：不提前结束，继续打') : '';
 }
-function say(text: string, ms = 6000) {
+export function say(text: string, ms = 6000) {
   told.value = { text, at: Date.now() };
   clearTimeout(later);
   later = setTimeout(() => (told.value = null), ms);

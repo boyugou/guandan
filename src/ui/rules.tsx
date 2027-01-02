@@ -8,7 +8,6 @@ import type { Lookup, Settings } from '../table/protocol';
 import { atEnd, mayUndo, planned, type Plan, same, SETS, wanted } from '../table/settings';
 import { Button, Choice, Fact, Group, Switch } from './kit';
 import { mayCount, mayHint, mayRecall, RANKS } from './words';
-import './rules.css';
 
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
@@ -71,7 +70,7 @@ export function RulesForm({ settings, onChange, look: now, us = 0, robots }: { s
         {one(host, t('回看出牌'), may.recall, [['all', t('所有轮')], ['last', t('只看上一轮')], ['none', t('不能回看')]], (recall) => look({ recall }), settings.next && settings.next.recall !== settings.recall ? t('下一副生效') : t('这一副里出过的牌'))}
         {one(host, t('提示'), may.hint, [[true, t('允许')], [false, t('不允许')]], (hint) => look({ hint }), settings.next && settings.next.hint !== settings.hint ? t('下一副生效') : t('点“提示”，显示推荐的出法'))}
       </Group>
-      <Group title={t('对局')} facts={!host}>{clock}{yes(host, t('允许收回刚出的牌'), mayUndo(settings), (undo) => onChange?.({ ...settings, undo }), t('10 秒内，对手都同意才能收回，每人每副一次'))}{match}{(free || start) && from}</Group>
+      <Group title={t('对局')} facts={!host}>{clock}{yes(host, t('允许收回刚出的牌'), mayUndo(settings), (undo) => onChange?.({ ...settings, undo }), t('每人每副一次。和机器人打，自己下次出牌前都能收回；和好友打，要在下一家出牌前收回，并且对手都同意'))}{match}{(free || start) && from}</Group>
       <Group title={t('聊天')} facts={!host}>{yes(host, t('打字聊天'), settings.chat, (chat) => onChange?.({ ...settings, chat }))}</Group>
       {robots && <Group title={t('机器人')}>{robots}</Group>}
       {host ? (

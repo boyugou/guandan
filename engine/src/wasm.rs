@@ -195,6 +195,25 @@ pub extern "C" fn gd_save(id: usize) -> usize {
     let b = d.game(id).map_or(vec![], |m| both!(m, g => g.save()));
     d.say(b)
 }
+/// For another device that is to deal on: only between two rounds, when all hands lie open, and without what the next
+/// deals come from. Nothing during a round.
+#[no_mangle]
+pub extern "C" fn gd_save_open(id: usize) -> usize {
+    let mut d = desk();
+    let b = d.game(id).map_or(vec![], |m| both!(m, g => if matches!(g.phase, Phase::RoundOver | Phase::MatchOver) {
+        let mut g = g.clone();
+        g.rng = Rng::new(0);
+        g.save()
+    } else { vec![] }));
+    d.say(b)
+}
+/// The next deals come from this seed.
+#[no_mangle]
+pub extern "C" fn gd_reseed(id: usize, low: u32, high: u32) {
+    if let Some(m) = desk().game(id) {
+        both!(m, g => g.rng = Rng::new((high as u64) << 32 | low as u64))
+    }
+}
 /// The same, with the hands of the others dealt anew: for the players, who must not know them. Nothing for six, who
 /// have no such players.
 #[no_mangle]

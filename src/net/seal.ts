@@ -143,5 +143,7 @@ export async function unseal(key: CryptoKey, where: string, body: Bytes): Promis
     return null;
   }
 }
+/** Who has lent a room proves it with a word of which the other side knows only this. */
+export const sealOf = async (word: string) => hex(await sha(utf8.encode(word)));
 /** Who somebody is at this table and at no other, so that nobody can take their seat elsewhere with it. */
 export const nameAt = async (key: string, mark: Bytes) => hex(await sha(utf8.encode(key), mark)).slice(0, 32);

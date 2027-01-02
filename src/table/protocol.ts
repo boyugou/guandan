@@ -2,6 +2,7 @@
 
 import type { Look, Move, Rules, Seat, Start } from '../engine/engine';
 import { t, zh } from '../lang';
+import type { Given } from './handover';
 import type { Round, Story } from './story';
 
 /** What those are called who gave no name: for themselves, whoever opened the room, and a guest. Sent like this, shown by `named`. */
@@ -93,7 +94,7 @@ export const named = (scene: Scene): Scene => ({
 
 /** From a seat to the table. */
 export type Ask =
-  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string; /** At how large a table this page can show its person; missing where it is 4. */ seats?: number; /** How many phrases it knows; missing where it is 12. */ phrases?: number }
+  | { do: 'hello'; v: 1; key: string; name: string; face: number; look?: string; /** At how large a table this page can show its person; missing where it is 4. */ seats?: number; /** How many phrases it knows; missing where it is 12. */ phrases?: number; /** This page can take the room over, and deal in it. */ takes?: true }
   | { do: 'sit'; seat: Seat }
   | { do: 'play'; move: Move; turn: number }
   | { do: 'hint' }
@@ -116,6 +117,8 @@ export type Ask =
   | { do: 'away'; on: boolean }
   /** Knocks for whoever is to play and does not. */
   | { do: 'nudge' }
+  /** What a friend answers who is to take the room over: handover.ts. */
+  | { do: 'handover'; step: 'yes' | 'no' | 'busy' | 'ready' }
   | { do: 'bye' };
 
 /** From the table to a seat. */
@@ -131,7 +134,10 @@ export type Tell =
   | { at: 'nudge'; seat: Seat }
   /** Every few seconds: the line is alive. A page cannot see the pings of its socket. */
   | { at: 'here' }
-  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later'; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
+  /** Only to a page that has said that it can take the room over: handover.ts. */
+  | { at: 'handover'; step: 'offer' | 'off' | 'go' }
+  | { at: 'handover'; step: 'state'; given: Given }
+  | { at: 'no'; why: 'full' | 'version' | 'turn' | 'move' | 'slow' | 'closed'; /** with `closed`, what it is: another page of the same person has the seat, the host has removed them from this room and lets them in again or not, or the host has gone and keeps the match for another time. An older page reads the last one as closed */ by?: 'elsewhere' | 'host' | 'later' | 'link'; /** with `link`: the room has another link, with this mark. An older page reads it as closed */ to?: string; /** with `host`, for pages of the version before, which do not take it for granted: they are not let in again */ refused?: boolean };
 
 /**
  * The line to the other devices, which the app or scripts/relay.mjs holds. The page that deals never sees an address;

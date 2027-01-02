@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { arrive } from '../arrive';
-import type { Lang } from '../lang';
+import { say, zh, type Lang } from '../lang';
 import { CELL, COLS, ROWS } from './card';
 import { four } from '../suits';
 import { pack } from './pack';
@@ -69,8 +69,8 @@ function shrink(image: HTMLCanvasElement | HTMLImageElement, widest: number) {
   return c;
 }
 
-/** The cells with words on them that the table uses, in the order of `words-world.webp`, six in a row. art/faces.mjs prints it. */
-const WORDED = [52, 53, 55, 56, ...Array.from({ length: 13 }, (_, i) => 63 + i)];
+/** The cells with words on them, in the order of `words-world.webp`, eight in a row. art/faces.mjs prints it. */
+export const WORDED = [52, 53, ...Array.from({ length: 22 }, (_, i) => 55 + i)];
 
 /** The faces for whoever does not read Chinese: one set for all languages, unless one has its own, as `words-xx.webp`. */
 async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, which: (cell: number) => boolean) {
@@ -83,10 +83,49 @@ async function worded(image: HTMLCanvasElement | HTMLImageElement, lang: Lang, w
   [c.width, c.height] = [image.width, image.height];
   const g = c.getContext('2d')!;
   g.drawImage(image, 0, 0);
-  const [w, h] = [words.width / 6, words.height / 3];
+  const [w, h] = [words.width / 8, words.height / 3];
   const [W, H] = [c.width / COLS, c.height / ROWS];
-  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 6) * w, Math.floor(i / 6) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
+  WORDED.forEach((cell, i) => which(cell) && g.drawImage(words, (i % 8) * w, Math.floor(i / 8) * h, w, h, (cell % COLS) * W, Math.floor(cell / COLS) * H, W, H));
+  // the cards of the menu are printed without their words, which are as many as there are languages
+  const menu = MENU(lang).filter(([cell]) => which(cell));
+  await document.fonts.load('100px "GD Display"', menu.map(([, text]) => text).join('')).catch(() => {});
+  for (const [cell, text] of menu) {
+    g.save();
+    g.translate((cell % COLS) * W, Math.floor(cell / COLS) * H);
+    g.scale(W / 384, H / 556);
+    g.fillStyle = cell === CELL.start ? '#c8321f' : '#1d1a17';
+    down(g, text);
+    g.restore();
+  }
   return c;
+}
+
+export const MENU = (l: Lang): [number, string][] => [
+  [CELL.start, say(l, zh('人机对战|牌面'))], [CELL.goOn, say(l, zh('继续牌局|牌面'))], [CELL.room, say(l, zh('好友对战|牌面'))],
+  [CELL.settings, say(l, zh('设置|牌面'))], [CELL.practice, say(l, zh('练牌|牌面'))],
+];
+/** A word down the left edge of a card of 384 by 556: turned, or sign under sign where a writing may stand like that. */
+function down(g: CanvasRenderingContext2D, text: string) {
+  const [x, y, wide, most] = [22, 28, 94, 500];
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const font = (size: number) => (g.font = `600 ${size}px "GD Display", system-ui, sans-serif`);
+  const size = (of: string) => { const m = g.measureText(of); return [m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, m.width]; };
+  if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\p{Script=Hangul}]+$/u.test(text)) {
+    const all = [...text], step = Math.min(132, most / all.length);
+    font(Math.min(118, step * 0.94));
+    all.forEach((c, i) => g.fillText(c, x + 56, y + step * (i + 0.84)));
+    return;
+  }
+  font(128);
+  const long = size(text)[2];
+  const s = Math.min(1, most / long);
+  font(128 * s);
+  const [up] = size(text);
+  g.textAlign = 'left';
+  g.translate(x + Math.max(0, wide - up), y);
+  g.rotate(Math.PI / 2);
+  g.fillText(text, 0, 0);
 }
 
 /** Clubs in green and diamonds in blue, for whoever mixes up two suits of one colour. */

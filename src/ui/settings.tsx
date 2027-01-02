@@ -13,6 +13,8 @@ import { NameField } from './home';
 import { Ending } from './ending';
 import { connected, Lines } from './lines';
 import { Removed } from './removed';
+import { Give } from './handover';
+import { canGive } from './lending';
 import { Report, REPORT_TO } from './report';
 import { canReplace, Replace } from './replace';
 import { canMove, Seats } from './seats';
@@ -32,7 +34,9 @@ import { LEVELS, team } from './words';
 import { HandChoices } from './sorter';
 import { canHost, canOpenWeb, failed, giveUp, goOnlineBy, invite, mayLeave, online, prefer, prefs, queue, roomFailed, session, settings, setup, sheet, side, type Side } from './state';
 import { SkillSheet } from './room';
-import './settings.css';
+
+/** One of them is always marked: of a number that is none of them, such as an older version kept, the nearest. Only 0 is off. */
+const nearest = (x: number, all: number[]) => x && all.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 
 /** Where each part begins, to go there with one touch. What is long enough to be looked for has such a line above it. */
 const PARTS = each(() => ({ sound: t('声音'), play: t('出牌'), hand: t('手牌'), view: t('画面'), net: t('联机') }));
@@ -83,6 +87,7 @@ function Own({ playing }: { playing: boolean }) {
       <Go value={LANGS[p.lang].name} onClick={() => (sheet.value = 'lang')}>{p.lang === 'en' ? 'Language' : `${t('语言')} Language`}</Go>
       {!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}
       {!playing && <Players />}
+      {!playing && others() && canGive() && <Go onClick={() => (sheet.value = 'give')}>{t('移交房间')}</Go>}
       {!playing && <Online />}
     </Group>
   );
@@ -92,8 +97,8 @@ function Own({ playing }: { playing: boolean }) {
       <Parts />
       <div class="own">
         <Group part="sound" title={t('声音')}>
-          <Choice label={t('音效音量')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} note={p.sound ? t('包括语音和环境音') : t('语音和环境音也已关闭')} />
-          <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
+          <Choice label={t('音效音量')} value={nearest(p.sound, [0.4, 0.8])} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} note={p.sound ? t('包括语音和环境音') : t('语音和环境音也已关闭')} />
+          <Choice label={t('背景音乐')} value={nearest(p.music, [0.5, 0.8])} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
           <Choice label={t('出牌语音')} disabled={!p.sound} value={p.voice} options={[[0, t('关')], [1, t('只报剩余张数')], [2, t('报每手牌')]]} onChange={(voice) => prefer({ voice })} />
           <Switch label={t('快捷短句配音')} disabled={!p.sound} value={p.phrases} onChange={(phrases) => prefer({ phrases })} />
           <Switch label={t('环境音')} disabled={!p.sound} value={p.air} onChange={(air) => prefer({ air })} />
@@ -165,6 +170,7 @@ function Match({ close }: { close: () => void }) {
         {s.table && look.phase === Phase.MatchOver && queue.value.length > 0 && s.table.losers > 0 && <Go onClick={() => (s.table!.rotate(), close())} note={t('{names}正在排队', { names: queue.value.join(t('、')) })}>{t('输方让座给排队的好友')}</Go>}
         {s.table && canReplace(scene) && <Go onClick={() => (sheet.value = 'replace')} note={t('让另一位好友接替座位')}>{t('换人')}</Go>}
         {s.table && canHost() && (s.door ? <Go onClick={invite} note={t('好友加入后先排队，有空座位时入座')}>{t('邀请好友')}</Go> : <Go onClick={invite}>{t('邀请好友')}</Go>)}
+        {canGive() && <Go onClick={() => (sheet.value = 'give')} note={t('由好友管理房间，你可以先离开')}>{t('移交房间')}</Go>}
         {company.value && <Go onClick={() => (sheet.value = 'together')} note={t('坐在一起时，只用一台设备播放声音')}>{t('避免回声')}</Go>}
         <Players />
         <Go leaves onClick={() => (close(), mayLeave())}>{s.table && look.phase !== Phase.MatchOver ? t('保存并离开') : t('离开')}</Go>
@@ -196,7 +202,7 @@ function Common() {
       <>
         {levels.length > 0 && <Go onClick={() => (sheet.value = 'skill')} value={levels.every((l) => l === levels[0]) ? LEVELS[levels[0]] : t('各不相同')}>{t('水平')}</Go>}
         {/* they think on the device that deals */}
-        <Choice label={t('出牌速度')} value={prefs.value.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
+        <Choice label={t('出牌速度')} value={nearest(prefs.value.tempo, [0.45, 1, 1.7])} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />
       </>
     )} />
   );
@@ -217,6 +223,7 @@ export function Settings() {
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'lang') return <Languages />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
+  if (sheet.value === 'give' && scene && canGive()) return <Give scene={scene} onClose={close} />;
   if (sheet.value === 'report' && REPORT_TO) return <Report onClose={close} />;
   if (sheet.value === 'lines' && s) return <Lines onClose={close} />;
   if (sheet.value === 'removed' && s?.table) return <Removed onClose={close} />;

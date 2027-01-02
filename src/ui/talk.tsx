@@ -10,13 +10,12 @@ import type { Scene } from '../table/protocol';
 import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
-import { bubbleAt, heard, lately, refused, tell, write, writing } from './said';
+import { bubbleAt, type Bubble as Said, heard, lately, refused, tell, write, writing } from './said';
 import { block, blocked } from '../mutes';
 import { REPORT_TO } from './report';
 import { session, sheet } from './state';
 import { stage } from './stage';
 import { FACES, fitting } from './words';
-import './talk.css';
 
 /** The other people at the table. Robots do not read. */
 const others = (scene: Scene) => scene.seats.flatMap((s, i) => (s.kind === 'person' && i !== scene.me ? [s] : []));
@@ -52,29 +51,29 @@ export function SeatBubble({ scene, seat, head }: { scene: Scene; seat: number; 
 }
 
 /** Room changes and chat share the space between the levels and the buttons during a hand. */
-export function TableMessages({ scene, onRead }: { scene: Scene; onRead?: () => void }) {
+export function TableMessages({ scene, onRead, here = () => !!scene.look?.last, below }: { scene: Scene; onRead?: () => void; /** whether this stands here, and not beside whoever says it */ here?: (seat: number, said: Said) => boolean; /** after a round: from where to where on the table and at which height, null for where it always is. Who comes and goes is told elsewhere then. */ below?: [number, number, number] | null }) {
   return (
-    <div class="remarks" aria-live="polite">
-      <Comings />
-      {onRead && scene.look?.last && <Remark scene={scene} onRead={onRead} />}
+    <div class={`remarks ${below ? 'below' : ''}`} style={below ? { left: `${below[0]}px`, width: `${below[1] - below[0]}px`, top: `${below[2]}px` } : undefined} aria-live="polite">
+      {below === undefined && <Comings />}
+      {onRead && <Remark scene={scene} onRead={onRead} here={here} />}
     </div>
   );
 }
 
 /** With cards on the table the newest remark goes between the score and tools. A long message
  * and earlier messages can be read in full without changing the hand. */
-function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
+function Remark({ scene, onRead, here }: { scene: Scene; onRead: () => void; here: (seat: number, said: Said) => boolean }) {
   const newest = scene.seats.flatMap((who, seat) => {
     const said = bubbleAt(scene, seat);
-    return said ? [{ who, seat, said }] : [];
+    return said && here(seat, said) ? [{ who, seat, said }] : [];
   }).sort((a, b) => b.said.key - a.said.key)[0];
   if (!newest) return null;
   const { who, seat, said } = newest;
   const name = seat === scene.me ? t('你') : who.name;
   const words = <><b>{name}</b><span class={`says ${said.stay ? 'typed' : ''} ${said.face ? 'face' : ''}`}>{said.text}</span></>;
   const canRead = said.stay && others(scene).length > 0;
-  return canRead ? <button type="button" class="remark" title={t('聊天记录')} onClick={onRead}>{words}</button>
-    : <div class="remark">{words}</div>;
+  return canRead ? <button type="button" class={`remark ${said.stay ? '' : 'brief'}`} title={t('聊天记录')} onClick={onRead}>{words}</button>
+    : <div class={`remark ${said.stay ? '' : 'brief'}`}>{words}</div>;
 }
 
 /** What the phrases are for. Which ones each language offers stands in src/lang/xx.phrases.ts; their places never change. */

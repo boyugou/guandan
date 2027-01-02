@@ -17,7 +17,7 @@ const open = (more = {}) => {
   const now = () => at(all[0].scene.look!.current);
   return { all, at, now };
 };
-const plays = (g: Guest) => g.say({ do: 'play', turn: g.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass)! });
+const plays = (g: Guest) => g.say({ do: 'play', turn: g.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass) ?? table.game!.legal()[0] });
 
 test('all opponents agree: the cards are back in the hand, and it is the same turn again', () => {
   const { at, now, all } = open();
@@ -83,7 +83,41 @@ test('not when it is too late, when another person has played, or where the host
   e.say({ do: 'undo' });
   expect(e.scene.plea).toBeUndefined();
 });
-test('alone against robots nobody has to agree, and what they played meanwhile is gone too', () => {
+test('alone against robots one takes back until one plays again, though they have played, and they do not wait', async () => {
+  vi.useFakeTimers();
+  for (const on of [true, false]) {
+    table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false }, undo: on }, [1, 1, 1, 1], { ...FAST, hold: 2000 });
+    const a = new Guest(table, '甲', true);
+    table.begin();
+    const turn = async () => { for (let i = 0; i < 40 && a.scene.look!.current !== a.scene.me; i++) await vi.advanceTimersByTimeAsync(5); };
+    await turn();
+    const { hand, log } = a.scene.look!;
+    plays(a);
+    // three robots have played long before the two seconds are over, and it is one's own turn again
+    await turn();
+    expect(a.scene.look!.log.length).toBeGreaterThan(log.length + 3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(!!a.scene.undo).toBe(on);
+    a.say({ do: 'undo' });
+    expect([a.scene.look!.hand.length === hand.length, a.scene.look!.log.length === log.length, a.scene.look!.current === a.scene.me]).toEqual([on, on, true]);
+    // once a round
+    plays(a);
+    expect(a.scene.undo).toBeUndefined();
+    table.close();
+  }
+});
+test('at a table of six nobody is alone: the offer ends with the time, for the match waits for whoever is missing', () => {
+  vi.useFakeTimers();
+  table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, people: 6, tribute: false } }, undefined, FAST);
+  const all = Array.from({ length: 6 }, (_, i) => new Guest(table, `p${i}`, !i));
+  table.begin();
+  const now = () => all.find((g) => g.scene.me === g.scene.look!.current)!;
+  for (let i = 0; i < 6 && now() !== all[0]; i++) plays(now());
+  table.closeDoor();
+  plays(all[0]);
+  expect(all[0].scene.undo).toBeLessThanOrEqual(10_000);
+});
+test('alone against robots nobody has to agree', () => {
   table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false } }, [1, 1, 1, 1], { ...FAST });
   const a = new Guest(table, '甲', true);
   table.begin();
@@ -95,6 +129,48 @@ test('alone against robots nobody has to agree, and what they played meanwhile i
     a.say({ do: 'undo' });
     expect([a.scene.look!.hand.length, a.scene.look!.log.length, a.scene.look!.current]).toEqual([hand, log, me as Seat]);
   });
+});
+test('among people a robot that is next leaves two seconds after a play, none after a pass, and ends the chance', async () => {
+  vi.useFakeTimers();
+  const wait = async (more: object, how: 'play' | 'pass' | 'used' = 'play') => {
+    table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, tribute: false }, ...more }, [1, 1, 1, 1], { ...FAST, hold: 2000 });
+    // the two sit opposite each other, so a robot follows each of them
+    const two = [new Guest(table, '甲', true), new Guest(table, '乙')];
+    table.begin();
+    let a = two[0];
+    const turn = async (may: () => boolean) => {
+      for (let i = 0; i < 4000; i++) {
+        const at = two.find((g) => g.scene.me === g.scene.look!.current);
+        if (at && ((a = at), may())) return;
+        if (at) at.say({ do: 'play', turn: at.scene.turn, move: table.game!.legal().find((m) => m.kind !== Kind.Pass)! });
+        else await vi.advanceTimersByTimeAsync(50);
+      }
+    };
+    await turn(() => how !== 'pass' || table.game!.legal().some((m) => m.kind === Kind.Pass));
+    if (how === 'used') {
+      plays(a);
+      a.say({ do: 'undo' });
+      for (const g of two) g.say({ do: 'agree', yes: true });
+    }
+    const { turn: now } = a.scene;
+    if (how === 'pass') a.say({ do: 'play', turn: now, move: table.game!.legal().find((m) => m.kind === Kind.Pass)! });
+    else plays(a);
+    const n = a.scene.look!.log.length, first = !!a.scene.undo;
+    await vi.advanceTimersByTimeAsync(1900);
+    const early = [a.scene.look!.log.length > n, !!a.scene.undo];
+    await vi.advanceTimersByTimeAsync(200);
+    const late = [a.scene.look!.log.length > n, !!a.scene.undo];
+    const hand = a.scene.look!.hand.length;
+    a.say({ do: 'undo' });
+    expect([a.scene.look!.hand.length, a.scene.plea]).toEqual([hand, undefined]);
+    table.close();
+    return [first, early, late];
+  };
+  expect(await wait({})).toEqual([true, [false, true], [true, false]]);
+  expect((await wait({}, 'pass')).slice(0, 2)).toEqual([true, [true, false]]);
+  // nobody waits for what cannot happen: where it is not allowed, or after it was used in this round
+  expect((await wait({ undo: false })).slice(0, 2)).toEqual([false, [true, false]]);
+  expect((await wait({}, 'used')).slice(0, 2)).toEqual([false, [true, false]]);
 });
 test('whether it is allowed: as at tournaments it is not, unless somebody chose', () => {
   expect([mayUndo(SETTINGS), mayUndo({ ...SETTINGS, recall: 'none' }), mayUndo({ ...SETTINGS, recall: 'none', undo: true })]).toEqual([true, false, true]);

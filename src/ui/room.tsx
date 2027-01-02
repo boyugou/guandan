@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { People, Seat } from '../engine/engine';
 import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
-import { Invitation } from './invite';
+import { Invitation, Renewal } from './invite';
 import { company } from './together';
 import { SeatBubble, SeatTalk, useSaid } from './talk';
 import { Ear, MicButton, speaks } from './voice';
@@ -14,7 +14,6 @@ import { play } from '../audio';
 import { gist, inSet, unusual } from './rules';
 import { DiscButton, live, places } from './live';
 import { beginning, canHost, closeRoom, dressing, failed, mayLeave, naming, opening, openRoom, prefs, roomFailed, session, settings, sheet, SIX_ALONE } from './state';
-import './six.css';
 import { ABOUT, around, LEVELS, seatsOf, team } from './words';
 
 const SKILLS = Object.keys(LEVELS).map(Number) as Level[];
@@ -173,7 +172,7 @@ export function Room({ scene }: { scene: Scene }) {
             <b>{guest.name}</b> {t('移出房间')}
           </Button>
         )}
-        {table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
+        {door && table && selected === null && !!table.removed().length && <Button kind="quiet" class="dismiss sent-off" onClick={() => (sheet.value = 'removed')}>{t('已移出 {n} 人', { n: table.removed().length })}</Button>}
       </section>
       <aside>
         {/* against robots it is what one came for; with friends first of all they have to get in */}
@@ -207,6 +206,7 @@ export function Room({ scene }: { scene: Scene }) {
           <Button onClick={() => (out.value = null)}>{t('取消')}</Button>
         </Sheet>
       )}
+      {door && <Renewal />}
       {table && asked.value !== null && <Skill scene={scene} seat={asked.value} choose={(seat, l) => table.robot(seat, l)} onClose={() => (asked.value = null)} />}
     </main>
   );

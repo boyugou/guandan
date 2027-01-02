@@ -20,7 +20,7 @@ export const quick: Thinker = {
     return m;
   },
 };
-export const FAST: Pace = { robot: 0, trick: 0, gone: 5, round: 30 };
+export const FAST: Pace = { robot: 0, trick: 0, gone: 5, round: 30, hold: 0 };
 
 export class Guest {
   scene!: Scene;
