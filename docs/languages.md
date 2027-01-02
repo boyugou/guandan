@@ -7,6 +7,7 @@
 ## 加一种语言
 
 1. `src/lang/xx.ts`，照着 `en.ts` 写；`src/lang/index.ts` 的 `LANGS` 里加一行。单复数不同的写 `{ one, other }`，语言有几种形式就写几种。
+   聊天的短句另写在 `src/lang/xx.phrases.ts`：每个编号是一个意思，不是一句中文。照 [phrases.md](phrases.md) 用当地年轻人真会说的话来写，不翻译。
 2. `public/manifest.xx.webmanifest`：装到主屏幕时的名字。
 3. 画里的字：`art/faces/words.py` 裁字形，`node art/faces.mjs --lang xx` 画出 `src/assets/world/words-xx.webp`，`src/scene/faces.ts` 里登记。木饼上的字在 `src/scene/discs.ts` 的 `CARVED`。得意黑没有的文字要另找字体，许可写进 `THIRD_PARTY_NOTICES.md`。
 4. `npm run fonts`，标题字体里要有这种语言的字母。

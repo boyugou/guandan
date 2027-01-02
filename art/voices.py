@@ -90,18 +90,17 @@ SINGLE = ["一个{}", "一张{}", "一个{}", "来个{}", "一个{}", "一个{}"
 PAIR = ["一对{}", "对{}", "对{}", "对{}", "对{}", "一对{}", "对{}", "一对{}"]
 TRIPLE = ["三个{}", "三张{}", "三个{}", "三个{}", "三个{}", "三个{}", "三个{}", "三张{}"]
 
-# The same words that the bubbles show: PHRASES in src/table/say.ts.
+# The same words that the bubbles show: src/lang/zh.phrases.ts.
 PHRASES = [
     ("来来来，坐下打一局", "chat"), ("快点呀，茶都凉了", "cross"), ("这牌打得漂亮！", "praise"), ("你先走，我来挡着", "chat"),
     ("这把可就靠你了", "chat"), ("哎，别拆我的台呀", "cross"), ("手气真好呀", "glad"), ("哎呀，出错了！", "sad"),
     ("等我想想", "think"), ("炸得好！", "praise"), ("再来一局，不许走", "chat"), ("承让，承让", "glad"),
-    ("快点出牌呀！", "alert"), ("我都等睡着了", "cross"), ("别催，马上就出", "chat"), ("又炸？家里有矿啊", "praise"),
-    ("手下留情啊", "cross"), ("这手气，借我点", "glad"), ("谢啦，好搭档！", "praise"), ("怪我，怪我", "sad"),
-    ("听得见我说话吗？", "chat"), ("今天手气真背", "sad"), ("等我一下，马上回来", "chat"), ("先走啦，下次再约", "glad"),
-    # bluffs, which may be laid on a little
-    ("我这牌烂到家了", "sad"), ("完了，一个炸都没有", "sad"), ("我躺平了，你们打", "cross"), ("这把等我 carry", "glad"),
-    ("你敢出，我就敢炸", "dare"), ("稳稳拿捏", "glad"), ("哎哟，你骗我！", "cross"), ("逗逗你的呀", "glad"), ("就这？", "chat"),
-    ("carry 不动了", "sad"), ("没事，问题不大", "chat"),
+    ("快点快点！", "alert"), ("你在绣花吗？", "cross"), ("别催，在算牌呢", "chat"), ("等我一下，马上回来", "chat"),
+    ("你猜我还有没有炸", "glad"), ("我这牌烂到家了", "sad"), ("真没炸了", "sad"), ("这把等我 carry", "glad"),
+    ("别装了，你有炸", "praise"), ("我信你个鬼", "cross"), ("逗逗你的呀", "glad"), ("又炸？家里有矿啊", "praise"),
+    ("你炸我干嘛", "cross"), ("炸的就是你", "dare"), ("就这？", "chat"), ("这才哪到哪", "chat"),
+    ("这手气，借我点", "glad"), ("可以啊你", "praise"), ("你是哪边的？", "cross"), ("怪我，怪我", "sad"),
+    ("没事，问题不大", "chat"), ("我躺平了，你来", "cross"), ("刚才那把不算", "cross"), ("先走啦，下次再约", "glad"),
 ]
 
 OWN = [
@@ -290,7 +289,7 @@ def recall(faces):
         for f in faces:
             if not cast_of(f).exists():
                 speak(m, CAST[f][2], seed(f, "cast", used[f]["cast"]), cast_of(f), instruct=CAST[f][1], lang_code="chinese")
-        del m
+        afresh()
     for f in faces:
         save(WORK / "cast" / ("%d.json" % f), [dict(take=used[f]["cast"])])
     if not all(temper_of(f, name).exists() for f in faces for name in TEMPERS):
@@ -299,7 +298,7 @@ def recall(faces):
             for name, (how, text, _) in TEMPERS.items():
                 if not temper_of(f, name).exists():
                     speak(m, text, seed(f, name, used[f][name]), temper_of(f, name), instruct=HOT.get(f, how) if name == "hot" else how, ref_audio=str(reference(f)), inference_timesteps=12, max_tokens=90)
-        del m
+        afresh()
     for f in faces:
         for name in TEMPERS:
             w, r = load(temper_of(f, name))
@@ -337,6 +336,15 @@ def alike(faces):
 # How many clips a process makes or hears before it begins afresh.
 LIFE = 150
 lived = 0
+# --most: the whole command ends after so many, and goes on from there when it is given again
+most = None
+
+
+def afresh():
+    """The same command in a new process, which holds nothing of this one: never two models at once."""
+    sys.stdout.flush()
+    os.environ["GUANDAN_MADE"] = str(int(os.environ.get("GUANDAN_MADE", 0)) + lived)
+    os.execv(sys.executable, [sys.executable, "-u", *sys.argv])
 
 
 def narrow():
@@ -357,9 +365,11 @@ def rest():
     mx.clear_cache()
     if lived % 25 == 0:
         print("%d clips, %.1f GB in use, %.1f at most" % (lived, mx.get_active_memory() / 2 ** 30, mx.get_peak_memory() / 2 ** 30), flush=True)
+    if most and int(os.environ.get("GUANDAN_MADE", 0)) + lived >= most:
+        print("stopped after %d, as asked; %.1f GB at most" % (most, mx.get_peak_memory() / 2 ** 30), flush=True)
+        sys.exit()
     if lived >= LIFE:
-        sys.stdout.flush()
-        os.execv(sys.executable, [sys.executable, "-u", *sys.argv])
+        afresh()
 
 
 def save(file, what):
@@ -692,9 +702,12 @@ def main():
     p.add_argument("--faces", default="0,1,2,3,4,5,6,7")
     p.add_argument("--count", type=int, default=4)
     p.add_argument("--first", type=int, default=0)
+    p.add_argument("--most", type=int, help="end after so many clips; the same command goes on from there")
     p.add_argument("--lines", help="takes for these only, as say12,say13")
     p.add_argument("--tempers", default="calm,glad,hot,low", help="more takes for some tempers only")
     a = p.parse_args()
+    global most
+    most = a.most
     faces = [int(x) for x in a.faces.split(",")]
     some = a.lines and a.lines.split(",")
     def takes(f, line): return range(a.first, a.first + a.count)

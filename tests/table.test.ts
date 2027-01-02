@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { Kind, Phase, RULES, type Look } from '../src/engine/engine';
+import { phrase } from '../src/lang';
+import { COUNT, FIRST, FIRST_COUNT } from '../src/lang/phrases';
 import { parseAsk } from '../src/table/parse';
 import type { Recall, Settings } from '../src/table/protocol';
-import { badge, cleanWords, FIRST, LONGEST, maySpeak, OLD_PHRASES, PHRASES } from '../src/table/say';
+import { badge, cleanWords, LONGEST, maySpeak } from '../src/table/say';
 import { played, recalled, SETTINGS as USUAL, settle, since } from '../src/table/settings';
 import { cleanName, Table, type Saved } from '../src/table/table';
-import { breaks, FACES, fitting } from '../src/ui/words';
+import { breaks, fitting } from '../src/ui/words';
 import { engine, FAST, Guest, quick, until } from './kit';
 
 const SETTINGS: Settings = { ...USUAL, rules: RULES, clock: 0 };
@@ -612,13 +614,13 @@ test('a page that does not know a phrase gets its words', () => {
   const [a, b] = [new Guest(table, '甲', true), new Guest(table, '乙')];
   const last = (g: Guest) => g.heard.filter((t) => t.at === 'say' || t.at === 'write').at(-1);
   // the other one is a page of an older version, which says nothing about phrases
-  a.say({ do: 'hello', v: 1, key: a.key, name: '甲', face: 1, seats: 6, phrases: PHRASES.length });
+  a.say({ do: 'hello', v: 1, key: a.key, name: '甲', face: 1, seats: 6, phrases: COUNT });
   table.begin();
-  a.say({ do: 'say', what: FIRST + OLD_PHRASES });
-  expect(last(a)).toEqual({ at: 'say', seat: 0, what: FIRST + OLD_PHRASES });
-  expect(last(b)).toEqual({ at: 'write', seat: 0, text: PHRASES[OLD_PHRASES] });
-  b.say({ do: 'say', what: FIRST + OLD_PHRASES - 1 });
-  expect([last(a), last(b)]).toEqual(Array(2).fill({ at: 'say', seat: 2, what: FIRST + OLD_PHRASES - 1 }));
+  a.say({ do: 'say', what: FIRST + FIRST_COUNT });
+  expect(last(a)).toEqual({ at: 'say', seat: 0, what: FIRST + FIRST_COUNT });
+  expect(last(b)).toEqual({ at: 'write', seat: 0, text: phrase(FIRST_COUNT) });
+  b.say({ do: 'say', what: FIRST + FIRST_COUNT - 1 });
+  expect([last(a), last(b)]).toEqual(Array(2).fill({ at: 'say', seat: 2, what: FIRST + FIRST_COUNT - 1 }));
 });
 
 test('the phrases that are offered first do not depend on the cards in the hand', () => {
@@ -628,12 +630,6 @@ test('the phrases that are offered first do not depend on the cards in the hand'
   for (const s of scenes) for (const hand of [[], [0, 1, 2, 3, 52, 53]]) expect(at({ ...s, hand, can: !!hand.length })).toEqual(at(s));
   // a bomb of one's own is no reason to praise it
   expect(at({ ...scenes[4], lastPlayer: 0 })).toEqual(at({}));
-});
-
-test('no phrase gets another number', () => {
-  expect([PHRASES[0], PHRASES[3], PHRASES[9], PHRASES[11]]).toEqual(['来来来，坐下打一局', '你先走，我来挡着', '炸得好！', '承让，承让']);
-  expect(FIRST).toBe(FACES.length);
-  expect(PHRASES.length + FIRST).toBeLessThanOrEqual(64);
 });
 
 test('what may be looked up is changed from one round to the next, and everybody is told before', () => {

@@ -4,15 +4,18 @@
 
 import { signal } from '@preact/signals';
 import { en } from './en';
+import { en as enPhrases } from './en.phrases';
+import type { Phrases } from './phrases';
+import { zh as zhPhrases } from './zh.phrases';
 
 /** Where the number `{n}` changes the words, each form has its own: `{ one: '{n} card left', other: '{n} cards left' }`. */
 export type Word = string | (Partial<Record<Intl.LDMLPluralRule, string>> & { other: string });
 export type Words = Record<string, Word>;
 export type Lang = 'zh' | 'en';
 /** What each language calls itself. */
-export const LANGS: Record<Lang, { name: string; html: string; words: Words }> = {
-  zh: { name: '中文', html: 'zh-Hans', words: {} },
-  en: { name: 'English', html: 'en', words: en },
+export const LANGS: Record<Lang, { name: string; html: string; words: Words; phrases: Phrases }> = {
+  zh: { name: '中文', html: 'zh-Hans', words: {}, phrases: zhPhrases },
+  en: { name: 'English', html: 'en', words: en, phrases: enPhrases },
 };
 /** Everything that shows words follows it. */
 export const lang = signal<Lang>('zh');
@@ -33,6 +36,9 @@ export function say(l: Lang, zh: string, put: Record<string, string | number> = 
   const text = typeof word === 'string' ? word : (word[new Intl.PluralRules(html).select(Number(put.n))] ?? word.other);
   return text.replace(/\{(\w+)\}/g, (all, k) => `${put[k] ?? all}`);
 }
+
+/** What stands for a number in docs/phrases.md, in the language of whoever reads it. */
+export const phrase = (n: number): string | undefined => LANGS[lang.value].phrases.says[n];
 
 /** Marks a Chinese text that is kept or sent as it is, and shown by `t(...)` in the language of whoever reads it. */
 export const zh = (text: string) => text;

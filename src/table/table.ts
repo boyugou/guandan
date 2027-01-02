@@ -2,11 +2,12 @@
 // plays alone, and judges every move by the engine. People reach it through a `Port`, robots through a `Thinker`.
 
 import { Kind, PASS, Phase, type Engine, type Game, type Move, type People, type Seat } from '../engine/engine';
-import { zh } from '../lang';
+import { phrase, zh } from '../lang';
+import { FIRST, FIRST_COUNT } from '../lang/phrases';
 import { cleanLook, lookOf, near, type Dressed } from '../looks';
 import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type Sitter, type Tell } from './protocol';
 import { isStory } from './parse';
-import { badge, cleanWords, FIRST, maySpeak, OLD_PHRASES, PHRASES } from './say';
+import { badge, cleanWords, maySpeak } from './say';
 import { onward, recalled, settle, wanted } from './settings';
 import { begun, moved, tell, type Story } from './story';
 
@@ -207,7 +208,7 @@ export class Table {
         if (me && me.key !== ask.key) return;
         const sit = () => {
           me = this.hello(port, ask.key, ask.name, ask, host, sit);
-          if (me) (me.seats = ask.seats ?? 4), (me.phrases = ask.phrases ?? OLD_PHRASES);
+          if (me) (me.seats = ask.seats ?? 4), (me.phrases = ask.phrases ?? FIRST_COUNT);
         };
         sit();
       } else if (me?.port === port) this.hear(me, ask);
@@ -234,7 +235,7 @@ export class Table {
         port({ at: 'no', why: 'full' });
         return null;
       }
-      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, phrases: OLD_PHRASES, said: [], named: [] };
+      p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
       this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
@@ -351,7 +352,7 @@ export class Table {
       case 'say': {
         if (!maySpeak(p.said, Date.now())) return;
         // an older page would show nothing for a phrase that it does not know: it gets the words
-        const text = PHRASES[ask.what - FIRST];
+        const text = phrase(ask.what - FIRST);
         for (const q of this.people.values()) q.port?.(text && ask.what - FIRST >= q.phrases ? { at: 'write', seat, text } : { at: 'say', seat, what: ask.what });
         return;
       }
@@ -830,7 +831,7 @@ export class Table {
         t.places = Math.max(t.places, place);
         // before a match only who is there has a seat, and the others are on their way back to theirs
         if (!t.game && !c.person.host) return void t.sat.set(c.person.key, { key: c.person.key, seat: s as Seat, place, round: 0, held: Date.now() + HOLD });
-        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, phrases: OLD_PHRASES, said: [], named: [] };
+        const p: Person = { ...c.person, look: cleanLook(c.person.look), place, loud, port: null, auto: false, slept: 0, missed: false, away: false, seats: 4, phrases: FIRST_COUNT, said: [], named: [] };
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });

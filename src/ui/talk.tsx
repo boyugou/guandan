@@ -4,9 +4,10 @@ import { signal, useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { play } from '../audio';
 import { Phase } from '../engine/engine';
-import { each, t } from '../lang';
+import { each, lang, LANGS, phrase, t } from '../lang';
+import { FIRST } from '../lang/phrases';
 import type { Scene } from '../table/protocol';
-import { cleanWords, FIRST, LONGEST, maySpeak, PHRASES } from '../table/say';
+import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
 import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
@@ -44,23 +45,18 @@ function Remark({ scene, onRead }: { scene: Scene; onRead: () => void }) {
     : <div class="remark">{words}</div>;
 }
 
-/** The phrases by what they are for, the most used first. Their places never change. Numbers are those of `PHRASES`. */
-const GROUPS: { name: string; of: number[] }[] = each(() => [
-  { name: t('催牌'), of: [12, 1, 13, 8, 14] },
-  { name: t('虚张声势'), of: [31, 27, 24, 25, 33, 28, 29, 26] },
-  { name: t('夸牌和玩笑'), of: [9, 2, 15, 32, 16, 17, 30] },
-  { name: t('对队友'), of: [18, 34, 19, 7, 20] },
-  { name: t('牌局前后'), of: [10, 11, 21, 22, 23] },
-]);
+/** What the phrases are for. Which ones each language offers stands in src/lang/xx.phrases.ts; their places never change. */
+const GROUPS = each(() => [t('催牌'), t('虚张声势'), t('斗嘴'), t('对队友'), t('牌局前后')]);
 /** The group that was open last. */
 const group = signal(0);
 
 export function Talk({ scene, low, history = false, onSay, onClose }: { scene: Scene; history?: boolean; /** wide, where there is little height above the buttons */ low?: boolean; onSay: (n: number) => void; onClose: () => void }) {
   const list = useSignal(history);
   const people = others(scene);
+  const { offers } = LANGS[lang.value].phrases;
   // chosen once: nothing moves under the finger when somebody plays
-  const [now] = useState(() => fitting(scene));
-  const phrase = (n: number) => <button type="button" key={n} onClick={() => onSay(FIRST + n)}>{PHRASES[n]}</button>;
+  const [now] = useState(() => fitting(scene).filter((n) => offers.flat().includes(n)));
+  const button = (n: number) => <button type="button" key={n} onClick={() => onSay(FIRST + n)}>{phrase(n)}</button>;
   useEffect(() => {
     const away = (e: PointerEvent) => (e.target as Element).closest('.talk, .talk-button') || onClose();
     addEventListener('pointerdown', away);
@@ -77,9 +73,9 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
       {list.value && people.length > 0 ? <Lately scene={scene} /> : (
         <>
           <div class="faces">{FACES.map((f, i) => <button type="button" onClick={() => onSay(i)}>{f}</button>)}</div>
-          <div class="phrases usual" role="group" aria-label={t('现在常用')}><b>{t('现在常用')}</b>{now.map(phrase)}</div>
-          <div class="purposes">{GROUPS.map(({ name }, i) => <button type="button" key={i} aria-pressed={group.value === i} onClick={() => (play('tap'), (group.value = i))}>{name}</button>)}</div>
-          <div class="phrases all">{GROUPS[group.value].of.map(phrase)}</div>
+          <div class="phrases usual" role="group" aria-label={t('现在常用')}><b>{t('现在常用')}</b>{now.map(button)}</div>
+          <div class="purposes">{GROUPS.map((name, i) => <button type="button" key={i} aria-pressed={group.value === i} onClick={() => (play('tap'), (group.value = i))}>{name}</button>)}</div>
+          <div class="phrases all">{offers[group.value].map(button)}</div>
         </>
       )}
     </div>

@@ -3,7 +3,8 @@
 import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import type { Scene } from '../table/protocol';
-import { FIRST, PHRASES } from '../table/say';
+import { phrase } from '../lang';
+import { FIRST } from '../lang/phrases';
 import { tabMutes } from '../mutes';
 import { bubble, bubbles, speech } from './fx';
 import { session } from './state';
@@ -83,6 +84,6 @@ export function heard(scene: Scene | null, seat: number, what: number | string) 
   const pan = panOf(around(seat, me, scene!.seats.length), scene!.seats.length);
   if (typeof what === 'number') bubble(who.id, what, who.face, pan);
   else speech(who.id, what, pan);
-  const text = typeof what === 'string' ? what : PHRASES[what - FIRST];
+  const text = typeof what === 'string' ? what : phrase(what - FIRST);
   if (text) lately.value = [...lately.peek(), { key: ++count, id: who.id, name: who.name, mine: seat === me, text }].slice(-KEEP);
 }

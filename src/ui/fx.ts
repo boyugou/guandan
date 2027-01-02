@@ -3,10 +3,10 @@
 import { effect, signal } from '@preact/signals';
 import { play, prepare, say, type Line, type Sound } from '../audio';
 import { Kind, Phase, type Move } from '../engine/engine';
-import { t } from '../lang';
+import { phrase, t } from '../lang';
 import { throwOf } from '../scene/throw';
 import type { Scene } from '../table/protocol';
-import { FIRST, PHRASES } from '../table/say';
+import { FIRST } from '../lang/phrases';
 import { since } from '../table/settings';
 import { live } from './live';
 import { prefs, session } from './state';
@@ -44,7 +44,7 @@ function show(id: string, text: string, face = false, stay?: number) {
 
 export function bubble(id: string, what: number, face_ = -1, pan = 0) {
   const face = what < FIRST;
-  const text = face ? FACES[what] : PHRASES[what - FIRST];
+  const text = face ? FACES[what] : phrase(what - FIRST);
   if (!text) return;
   show(id, text, face);
   if (!face && prefs.peek().voice && face_ >= 0) say(face_, `say${what - FIRST}`, { pan });

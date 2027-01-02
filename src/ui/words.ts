@@ -49,12 +49,12 @@ export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '�
 const FEW = 6;
 /** What one would say just now. It goes only by what the whole table sees: by one's own cards it would tell what they are. */
 export function fitting({ look, me }: Pick<Scene, 'look' | 'me'>): number[] {
-  if (!look || look.phase >= Phase.RoundOver) return [10, 11, 21];
-  if (look.last && isBomb(look.last) && look.lastPlayer !== me) return [9, 15, 16];
+  if (!look || look.phase >= Phase.RoundOver) return [10, 11, 34];
+  if (look.last && isBomb(look.last) && look.lastPlayer !== me) return [23, 9, 24];
   const mine = look.current === me;
-  if (look.left.some((n, s) => s !== me && n && n <= FEW)) return [mine ? 8 : 12, 28, 25];
-  if (mine) return [8, 14, 22];
-  return look.log.filter((x) => x.p === me).at(-1)?.m.kind === Kind.Pass ? [12, 24, 27] : [12, 1, 13];
+  if (look.left.some((n, s) => s !== me && n && n <= FEW)) return [mine ? 14 : 12, 16, 20];
+  if (mine) return [14, 15, 16];
+  return look.log.filter((x) => x.p === me).at(-1)?.m.kind === Kind.Pass ? [12, 17, 18] : [12, 1, 13];
 }
 
 export const team = (s: number) => (s & 1) as 0 | 1;

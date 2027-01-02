@@ -3,7 +3,7 @@
 import { signal, type Signal } from '@preact/signals';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import { parseAsk, parseTell, SEATS } from '../table/parse';
-import { PHRASES } from '../table/say';
+import { COUNT } from '../lang/phrases';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
@@ -35,7 +35,7 @@ export interface Me {
   look?: string;
 }
 
-const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, phrases: PHRASES.length, ...me });
+const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, phrases: COUNT, ...me });
 
 function hearer(link: Link) {
   return (t: Tell) => {
