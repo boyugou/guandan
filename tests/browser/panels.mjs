@@ -102,6 +102,15 @@ async function look(width, height) {
   // whatever the neighbours play, up to ten cards, no disc lies over it
   const under = await page.evaluate(() => {
     const s = document.querySelector('canvas.world').stage, out = new Set();
+    // The thick rim can leave the screen even when the whole hit circle fits.
+    const v = s.camera.position.clone();
+    for (const { mesh, word } of Object.values(s.discs)) if (mesh.visible) {
+      const points = mesh.geometry.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).project(s.camera);
+        if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) out.add(`the rim of “${word}” is cut off`);
+      }
+    }
     for (const at of [1, 3]) for (let n = 1; n <= 10; n++) for (let seed = 0; seed < 130; seed += 13) for (let i = 0; i < n; i++) {
       const q = s.laid(at, n, i, seed);
       for (const u of [-2.9, -1.5, 0, 1.5, 2.9]) for (const v of [-4, 0, 4]) {

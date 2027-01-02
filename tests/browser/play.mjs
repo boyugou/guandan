@@ -82,6 +82,37 @@ const GROUP = find({ name: 'a triple and a pair' }, (look) => {
   const [three, two] = [of(3), of(2)];
   return three && two ? { three, two } : null;
 });
+const USUAL = { arrange: 'rank', taste: 0, rising: false, levels: 'strength', front: 'left' };
+/** What is chosen when these cards are tapped one after the other; the same twice in a row means two quick taps. */
+const tapped = (look, ids, way = 'rank') => {
+  const cols = arranging.arrange(idsOf(look.hand), [], look.level, { ...USUAL, arrange: way }, engine);
+  const h = { cols, level: look.level, answers: engine.answers(look.hand, look.level, look.last), plays: (c) => engine.read(c.map(arranging.cardOf), look.level, look.last).length > 0, flush: null };
+  return [...ids.reduce(([now, was], id) => [arranging.tap(now, id, id === was, h), id], [arranging.NONE, -1])[0].chosen];
+};
+const is = (look, ids, kind) => { const all = engine.read(ids.map(arranging.cardOf), look.level, look.last); return all.length === 1 && all[0].kind === kind; };
+/** Leads in which something comes along: a straight by its two ends, three with two by the triple and one card. */
+const LEADS = [
+  { name: 'leading a straight', kind: Kind.Straight, ...find({ name: 'a straight to lead' }, (look) => {
+    if (look.last || look.hand.length !== 27) return null;
+    const ids = idsOf(look.hand);
+    for (const a of ids) for (const c of ids) if (rank(c) === rank(a) + 4 && is(look, tapped(look, [a, c]), Kind.Straight)) return { taps: [a, c] };
+  }) },
+  { name: 'leading three with two', kind: Kind.FullHouse, ...find({ name: 'three with two to lead' }, (look) => {
+    if (look.last || look.hand.length !== 27) return null;
+    const ids = idsOf(look.hand);
+    for (const a of ids) if (tapped(look, [a, a]).length === 3) for (const c of ids) if (rank(c) !== rank(a) && is(look, tapped(look, [a, a, c]), Kind.FullHouse)) return { taps: [a, a, c] };
+  }) },
+];
+/** A card of a straight that stands together, on top of a single one and for whoever leads. */
+const five = (look) => look.hand.length > 20 && arranging.arrange(idsOf(look.hand), [], look.level, { ...USUAL, arrange: 'type' }, engine).find((c) => is({ ...look, last: null }, c.ids, Kind.Straight))?.ids;
+const PART = find({ name: 'a card out of a straight', leads: Kind.Single }, (look) => {
+  const id = look.last?.kind === Kind.Single && five(look)?.find((id) => tapped(look, [id], 'type').length === 1 && is(look, [id], Kind.Single));
+  return id !== undefined && id !== false ? { id } : null;
+});
+const WHOLE = find({ name: 'a straight that stands together' }, (look) => {
+  const ids = !look.last && five(look);
+  return ids ? { id: ids[2] } : null;
+});
 /** After a round: whoever gives a tribute, and whoever has got one. */
 const TRIBUTE = (() => {
   for (let seed = 1; ; seed++) {
@@ -160,6 +191,10 @@ for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820]]) 
       // the same tap again takes back what it has brought
       await tap(await point(play.taps[0]));
       must(!(await sel()).length, 'the second tap does not take it all back');
+      // whoever taps every card, as ever, has both
+      for (const id of got) await tap(await point(id)), await page.waitForTimeout(400);
+      must((await sel()).sort().join() === [...got].sort().join(), 'tapping both cards of a pair does not choose both');
+      await page.keyboard.press('Escape');
       // with the keyboard: the rank and Enter
       const key = ['2', '3', '4', '5', '6', '7', '8', '9', '0', 'j', 'q', 'k', 'a'][rank(play.taps[0])];
       if (key) await page.keyboard.press(key), must((await sel()).length === play.n, `the key ${key} does not bring the other card: ${await sel()}`);
@@ -169,6 +204,41 @@ for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820]]) 
     else await tap(await at('play', '.playing .main'));
     must(await left(play.look.hand.length - play.n), `${play.name} is not played`);
     await page.context().close();
+  }
+
+  // ---- a lead in which the rest goes without saying ----
+  for (const play of LEADS) {
+    const { page, point, sel, left, tap, at } = await start(play);
+    for (const [i, id] of play.taps.entries()) {
+      const p = i && id === play.taps[i - 1] ? null : await point(id);
+      if (play.taps[i + 1] === id) await tap(p), await tap(p);
+      else if (p) await tap(p);
+      if (p) await page.waitForTimeout(450);
+    }
+    const got = await sel();
+    must(is(play.look, got, play.kind), `${play.name}: ${play.taps.length} taps choose ${got.length} cards, and not what is meant`);
+    await shot(page, play.name.replaceAll(' ', '-'));
+    await tap(await at('play', '.playing .main'));
+    must(await left(22), `${play.name} is not played`);
+    await page.context().close();
+  }
+
+  // ---- combinations that stand together: whole for whoever leads, and a single card on top of a single card ----
+  {
+    const a = await start(PART, { arrange: 'type' });
+    await a.tap(await a.point(PART.id));
+    must((await a.sel()).join() === `${PART.id}`, 'a card out of a straight does not come alone on top of a single card');
+    await shot(a.page, 'part');
+    await a.tap(await a.at('play', '.playing .main'));
+    must(await a.left(PART.look.hand.length - 1), 'the card out of the straight is not played');
+    await a.page.context().close();
+    const w = await start(WHOLE, { arrange: 'type' });
+    for (const n of [5, 0, 1]) {
+      await w.tap(await w.point(WHOLE.id));
+      const got = (await w.sel()).length;
+      must(got === n, `tapped again and again, a straight that stands together has ${got} cards chosen, not ${n}`);
+    }
+    await w.page.context().close();
   }
 
   // ---- sliding over five ranks, in one row ----
@@ -254,5 +324,5 @@ for (const flat of [true, false]) for (const size of [[568, 320], [1180, 820]]) 
   console.log(name);
 }
 await b.close();
-console.log(PLAYS.map((p) => `${p.name} in ${p.taps.length + 1}`).join(', '));
+console.log([...PLAYS, ...LEADS].map((p) => `${p.name} in ${p.taps.length + 1}`).join(', '));
 done('play');
