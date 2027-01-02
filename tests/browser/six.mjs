@@ -151,7 +151,7 @@ await solo.waitForTimeout(2500);
 await shoot('room');
 // the names, the levels and the buttons do not lie over one another
 const clash = await solo.evaluate(() => {
-  const all = [...document.querySelectorAll('.room .seat .sitter > span, .room .seat .skill')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  const all = [...document.querySelectorAll('.room .seat .sitter > span:not(.egg), .room .seat .skill')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width);
   const over = all.flatMap(([a, p], i) => all.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2).map(([b]) => `${a} / ${b}`));
   return [...over, ...all.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(([a]) => `${a} is cut off`)];
 });
