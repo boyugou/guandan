@@ -126,6 +126,8 @@ export const en: Words = {
   '发给朋友': 'Send to friends', '复制链接': 'Copy link', '来打掼蛋，三缺一。': 'We’re one player short. Come and play Guandan!',
   '朋友的设备要在同一个 Tailscale 网络里。': 'Your friend’s device has to be in the same Tailscale network.',
   '网有点慢，正在等': 'Slow network, waiting', '这台没连上网，朋友的牌先由机器人照看': 'No network here. Robots play for your friends',
+  '这里的网好像不让网页连牌桌。换成手机流量或者热点，换好会自己接上。': 'This network seems to block the way to the table. Switch to mobile data or a hotspot, and it goes on by itself.',
+  '这里的网好像不让网页开房间。换成手机流量或者热点，房间会自己开好。': 'This network seems to block web rooms. Switch to mobile data or a hotspot, and the room opens by itself.',
   '还没连上网，正在再试。': 'No connection yet. Trying again.', '房主还没应声。请他回到牌桌那一页，你在这儿等着就行。': 'The host hasn’t answered yet. Ask them to go back to the page with the table. You can wait here.',
   '关话筒': 'Turn off your mic', '开话筒，和朋友说话': 'Turn on your mic to talk', '听{name}说话': 'Unmute {name}', '不听{name}说话': 'Mute {name}',
   '没有用话筒的权限。在浏览器或系统的设置里允许，再点一次。': 'The microphone is blocked. Allow it in your browser or system settings, then tap again.',

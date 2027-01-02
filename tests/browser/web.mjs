@@ -359,10 +359,46 @@ const T = {
     await shot(c, 'nobody');
     say(true, 'a guest is told that the host does not answer');
     for (const x of q.brokers) x.die();
+    await c.context.setOffline(true);
     await sees(c, '还没连上网', 20_000);
     say(true, 'and that there is no network');
     await c.context.close();
     for (const x of q.brokers) await x.close();
+  },
+  /** A network that lets web pages through, and not the ports of the brokers: for the guest, and for the host. */
+  async barred() {
+    for (const how of ['refuses', 'swallows']) {
+      const r = await room();
+      const bar = (p, on) => r.brokers.forEach((x) => (how === 'refuses' ? x.cut(p, on) : ((x.weathers[p] ??= new Weather()).out = on)));
+      bar('小丁', true);
+      const b = await person('小丁', r.link, r.brokers);
+      let asked = 0;
+      b.page.on('request', (q) => q.method() === 'HEAD' && asked++);
+      const began = Date.now();
+      await press(b, '进房间');
+      await sees(b, '换成手机流量', 25_000);
+      say(asked === 1, `the network of the guest ${how} the brokers: after ${Date.now() - began} ms it is said what helps, and our own site was asked ${asked} times`);
+      await pause(400);
+      await shot(b, `barred-guest-${how}`);
+      bar('小丁', false);
+      const t = Date.now();
+      await until(() => scene(b), 'in by itself');
+      say(true, `on another network they are in by themselves after ${Date.now() - t} ms, though nobody told the page`);
+      await b.context.close();
+      await r.close();
+    }
+    const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+    for (const x of brokers) x.cut('阿庄', true);
+    const host = await person('阿庄', AT, brokers);
+    await press(host, '开房间');
+    await sees(host, '换成手机流量', 25_000);
+    await pause(400);
+    await shot(host, 'barred-host');
+    for (const x of brokers) x.cut('阿庄', false);
+    await host.page.waitForSelector('.invitation .code:not(.off)');
+    say(true, 'the host is told too, and the room opens by itself afterwards');
+    await host.context.close();
+    for (const x of brokers) await x.close();
   },
   async strangers() {
     const r = await room({ direct: false });
