@@ -26,7 +26,7 @@ enum Wilds {
     Together,
     /// To single cards first, and three of a kind takes any pair.
     Thrifty,
-    /// To three of a kind first, so that there are as many bombs as possible. Worth a look with three of them.
+    /// To three of a kind, each to another one, so that there are as many bombs as possible. Those that find none stay free.
     Apart,
 }
 
@@ -46,11 +46,21 @@ fn rest(hand: &Hand, level: u8, decks: u8, way: Wilds) -> Vec<Move> {
     groups.sort_by_key(|(r, _)| strength(*r, level));
     let mut out = vec![];
     // A wild card helps the three of a kind to a bomb, otherwise a low pair to a triple, otherwise a low single card.
+    if way == Wilds::Apart {
+        let mut threes = groups.iter_mut().filter(|(r, c)| *r < 13 && c.len() == 3);
+        while wilds > 0 {
+            match threes.next() {
+                Some((_, c)) => c.push(wild as u8),
+                None => out.push(Move::new(Kind::Single, 13, vec![wild as u8])),
+            }
+            wilds -= 1;
+        }
+    }
     while wilds > 0 {
         let to = groups
             .iter_mut()
             .filter(|(r, _)| *r < 13)
-            .max_by_key(|(r, c)| (match c.len() { 3 if way == Wilds::Apart => 4, 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
+            .max_by_key(|(r, c)| (match c.len() { 3.. => 3, 2 => 2, _ if thrifty => 4, _ => 1 }, std::cmp::Reverse(strength(*r, level))));
         match to {
             Some((_, c)) => c.push(wild as u8),
             None => {
@@ -115,9 +125,29 @@ fn cost(m: &Move) -> i32 {
     }
 }
 
+/// What it costs to spend cards that are worth more elsewhere. A wild card is held for a bomb or a straight flush, level
+/// cards win tricks by themselves, and so does an ace that would be the lowest card of a straight.
+fn waste(m: &Move, level: u8) -> i32 {
+    let wild = wild_type(level);
+    let wilds = m.cards.iter().filter(|&&c| c == wild).count() as i32;
+    match m.kind {
+        // two of them make two bombs elsewhere
+        Kind::StraightFlush => (wilds - 1).max(0) * 90,
+        Kind::Bomb | Kind::JokerBomb => 0,
+        // free: it can still become anything
+        Kind::Single if wilds == 1 => -34,
+        Kind::Straight | Kind::Tube | Kind::Plate => {
+            let levels = m.cards.iter().filter(|&&c| c != wild && rank_of(c) == level).count() as i32;
+            let aces = if m.key == 0 { m.cards.iter().filter(|&&c| rank_of(c) == ACE).count() as i32 } else { 0 };
+            wilds * 200 + levels * 30 + aces * 5
+        }
+        _ => wilds * 200,
+    }
+}
+
 /// The same by taste: what one likes weighs more than all the rest together.
-fn cost_by(m: &Move, taste: Taste) -> i32 {
-    cost(m) + match taste {
+fn cost_by(m: &Move, level: u8, taste: Taste, careful: bool) -> i32 {
+    cost(m) + if careful { waste(m, level) } else { 0 } + match taste {
         Taste::Short => 1000,
         Taste::Paired if m.kind == Kind::Single && m.key < 13 => 1000,
         Taste::Flushes if m.kind == Kind::StraightFlush => -1000,
@@ -127,20 +157,22 @@ fn cost_by(m: &Move, taste: Taste) -> i32 {
 
 const BEAM: usize = 90;
 
+/// As the robots of the lower levels hold their cards. How well these play was measured with it: people get `arrange_for`.
 pub fn arrange(hand: &Hand, level: u8) -> Vec<Move> {
-    arrange_by(hand, level, Taste::Even)
-}
-
-pub fn arrange_by(hand: &Hand, level: u8, taste: Taste) -> Vec<Move> {
-    arrange_for(hand, level, taste, 2)
+    search(hand, level, Taste::Even, 2, false)
 }
 
 /// `decks`: 2 for four people, 3 for six. It says how many jokers make the joker bomb.
 pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, decks: u8) -> Vec<Move> {
+    search(hand, level, taste, decks, true)
+}
+
+/// `careful`: wild cards and level cards are not spent where they are worth little.
+fn search(hand: &Hand, level: u8, taste: Taste, decks: u8, careful: bool) -> Vec<Move> {
     let finish = |hand: &Hand, taken: &[Move]| {
         let of = |way| {
             let r = rest(hand, level, decks, way);
-            (taken.iter().chain(&r).map(|m| cost_by(m, taste)).sum::<i32>(), r)
+            (taken.iter().chain(&r).map(|m| cost_by(m, level, taste, careful)).sum::<i32>(), r)
         };
         let mut best = of(Wilds::Together);
         let mut look = |way| {
@@ -152,7 +184,7 @@ pub fn arrange_for(hand: &Hand, level: u8, taste: Taste, decks: u8) -> Vec<Move>
         if matches!(taste, Taste::Short | Taste::Paired) {
             look(Wilds::Thrifty);
         }
-        if decks > 2 && hand[wild_type(level) as usize] > 1 {
+        if careful && hand[wild_type(level) as usize] > 0 {
             look(Wilds::Apart);
         }
         best
@@ -260,7 +292,7 @@ mod tests {
             rng.shuffle(&mut deck);
             let level = (trial % 13) as u8;
             let hand = hand_from_cards(&deck[..1 + (trial * 7) % 27]);
-            let all = TASTES.map(|t| arrange_by(&hand, level, t));
+            let all = TASTES.map(|t| arrange_for(&hand, level, t, 2));
             for groups in &all {
                 let cards: Vec<u8> = groups.iter().flat_map(|m| m.cards.clone()).collect();
                 assert_eq!(hand_from_cards(&cards), hand);

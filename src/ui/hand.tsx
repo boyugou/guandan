@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Engine, type Move, type People } from '../engine/engine';
 import { t } from '../lang';
-import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, arrange, breaksIn, cardOf, follow, join, just, type Laid, layColumns, layRows, meant, more, move, NONE, parted, places, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine as rules, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
@@ -204,11 +204,19 @@ export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'bi
     const high = tallest(cols);
     // one tall stack moves closer together before it makes all the cards smaller
     const index = high > 4 ? CLOSE : INDEX;
-    const cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
+    let cw = Math.min(w / (big ? 9.5 : 11), room / (1.4 + (Math.max(high, 4) - 1) * index), most);
+    const ends = breaksIn(cols);
+    if (ends) {
+      // bare table between two plays, and the places of one play over one another: rather smaller cards than a hand in which nobody sees what belongs together
+      const apart = [1.1, 1.16, 1.24][gap], near = places(cols) - 1 - ends;
+      cw = Math.min(cw, wide / (1 + ends * apart + near * 0.56));
+      const laid = layColumns(cols, { room: wide - cw, most: cw * 0.86, strip: cw * index, gap: 0, apart: [cw * apart, cw * (apart + 0.24)] });
+      return { ...laid, cw, strip: cw * index, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * index) + 8 };
+    }
     const laid = layColumns(cols, { room: wide - cw, most: [cw * 0.8, cw + 5, cw + 5][gap], strip: cw * index, gap: [0, 0, Math.min(cw * 0.2, (wide - cw) / 90)][gap] });
     return { ...laid, cw, strip: cw * index, lift: 0, high: cw * (1.4 + (Math.max(high, 3) - 1) * index) + 8 };
   }
-  const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
+  const lay = (rows: 1 | 2, cw: number) => layRows(cols, { rows, room: wide - cw, most: cw * 0.62, least: 0, gap: (a, b) => parted(a, b) ? cw * [0.3, 0.42, 0.55][gap] : cw * [0.04, 0.14, 0.34][gap] * (a.ids.length > 1 || b.ids.length > 1 ? 1 : 0.5) });
   const rows = shape === 'fan' || cols.length < 2 ? 1 : 2;
   // as large as it may be while the rank of each card is still seen
   let cw = Math.min(most, room / (rows === 2 ? 2.02 : 1.5), w / 8);
@@ -221,13 +229,13 @@ let facing: { last: Move | null; answers: Move[] | null } | null = null;
 export const face = (last: Move | null, turn: boolean) => void (facing = turn ? { last, answers: null } : null);
 let choice: Choice = NONE;
 /** As it was left by the last tap, or what has been chosen otherwise since. */
-const before = (): Choice => (choice.chosen === chosen.peek() ? choice : { ...NONE, chosen: chosen.peek() });
+const before = (): Choice => (choice.chosen === chosen.peek() ? choice : just(chosen.peek()));
 function held(): Held {
   const level = levelNow.peek();
   if (facing) facing.answers ??= engine.answers(ids.peek().map(cardOf), level, facing.last);
   // among the cards of a suit one looks for straight flushes
   const flush = (id: Id) => otherwise({ arrange: 'type', taste: Taste.Flushes }).find((c) => !c.own && c.ids.includes(id) && engine.read(c.ids.map(cardOf), level, null).some((m) => m.kind === Kind.StraightFlush))?.ids;
-  return { cols: columns.peek(), level, answers: facing?.answers ?? null, plays: (ids) => engine.read(ids.map(cardOf), level, facing?.last ?? null).length > 0, flush: prefs.peek().arrange === 'suit' ? flush : null };
+  return { cols: columns.peek(), level, answers: facing?.answers ?? null, beats: !!facing?.last, plays: (ids) => engine.read(ids.map(cardOf), level, facing?.last ?? null).length > 0, flush: prefs.peek().arrange === 'suit' ? flush : null };
 }
 const lastTap = { id: -1, at: 0 };
 /** A card was touched. `one` allows only a single card. */
@@ -236,7 +244,7 @@ export function touch(id: Id, one: boolean) {
   const now = performance.now();
   const twice = lastTap.id === id && now - lastTap.at < 350;
   Object.assign(lastTap, { id, at: now });
-  choice = one ? { ...NONE, chosen: new Set(chosen.peek().has(id) ? [] : [id]) } : tap(before(), id, twice, held());
+  choice = one ? just(new Set(chosen.peek().has(id) ? [] : [id])) : tap(before(), id, twice, held());
   chosen.value = choice.chosen;
   play(choice.chosen.has(id) ? 'pick' : 'drop');
 }
@@ -259,11 +267,12 @@ export function byRank(key: string, one: boolean): boolean {
   // the wild card is the last that one means by its rank
   const wild = (id: Id) => +(cardOf(id) === levelNow.peek() * 4 + 1);
   const all = columns.peek().flatMap((c) => c.ids).filter((id) => rankOfId(id) === rank).sort((a, b) => wild(a) - wild(b));
-  const came = one ? undefined : all.find((id) => before().came.has(id));
-  const next = came ?? all.find((id) => !chosen.peek().has(id));
+  // first what has come along, and now is meant
+  const { tapped } = one ? just(chosen.peek()) : before();
+  const next = all.find((id) => chosen.peek().has(id) && !tapped.has(id)) ?? all.find((id) => !chosen.peek().has(id));
   if (next !== undefined && one) touch(next, one);
   else if (next !== undefined) {
-    choice = another(before(), next, held());
+    choice = more(before(), [next], held());
     chosen.value = choice.chosen;
     play('pick');
   }

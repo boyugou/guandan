@@ -4,7 +4,7 @@ import { version } from '../../package.json';
 import { Phase, type Seat } from '../engine/engine';
 import { update } from '../pwa';
 import { each, LANGS, t, zh, type Lang } from '../lang';
-import { Button, Choice, Sheet } from './kit';
+import { Button, Choice, Go, Group, Sheet, Switch } from './kit';
 import { play } from '../audio';
 import { onWay, missed, PLACES_, thumb } from './place';
 import { NameField } from './home';
@@ -18,6 +18,7 @@ import type { Settings as TableSettings } from '../table/protocol';
 import { HandChoices } from './sorter';
 import { canHost, failed, giveUp, invite, mayLeave, prefer, prefs, roomFailed, session, setup, sheet } from './state';
 import { SkillSheet } from './room';
+import './settings.css';
 
 /** All places in one row. Where they do not fit it slides, and begins at the chosen one. */
 function Places() {
@@ -80,45 +81,41 @@ function Parts() {
 }
 
 /** What is one's own. */
-function Own({ seated, playing }: { seated: boolean; playing: boolean }) {
+function Own({ playing }: { playing: boolean }) {
   const p = prefs.value;
   return (
     <>
-      {!playing && <div class="own-line">{!seated && <NameField />}<Button kind="quiet" onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button></div>}
+      <Group class="own-line"><NameField still={playing} />{!playing && <Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go>}</Group>
       <Parts />
-      {!p.flat && <div data-part="place"><Places /></div>}
-      <div class="form own">
-        <section data-part="play">
-          <h3>{t('打牌')}</h3>
+      {!p.flat && <section class="group" data-part="place"><h3>{t('地方')}</h3><Places /></section>}
+      <div class="own">
+        <Group part="play" title={t('打牌')}>
           <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
           <Choice label={t('轮到我没动')} value={p.recall} options={[[false, t('只响一声')], [true, t('再叫一次')]]} onChange={(recall) => prefer({ recall })} />
           <Choice label={t('拆炸弹')} value={p.careful} options={[[false, t('直接出')], [true, t('先问一声')]]} onChange={(careful) => prefer({ careful })} />
+          {!p.flat && <Switch label={t('上划出牌')} note={t('选好牌，往桌上快划一下就出')} value={p.swipe} onChange={(swipe) => prefer({ swipe })} />}
           <Choice label={t('出牌键')} value={p.lefty} options={[[true, t('在左')], [false, t('在右')]]} onChange={(lefty) => prefer({ lefty })} />
-        </section>
-        <section data-part="face">
-          <h3>{t('牌面')}</h3>
+        </Group>
+        <Group part="face" title={t('牌面')}>
           <Choice label={t('手牌大小')} value={p.big} options={[[false, t('正常')], [true, t('大一些')]]} onChange={(big) => prefer({ big })} />
           <Choice label={t('花色')} value={p.four} options={[[false, t('两种颜色')], [true, t('四种颜色')]]} onChange={(four) => prefer({ four })} />
           <Choice label={t('大小王')} value={p.jokers ?? p.lang} options={[['zh' as Lang, zh('大王')], ['en' as Lang, 'JOKER']]} onChange={(jokers) => prefer({ jokers })} />
-        </section>
-        <section data-part="hand" class="wide">
-          <h3>{t('理牌')}</h3>
-          <div><HandChoices /></div>
-        </section>
-        <section data-part="sound">
-          <h3>{t('声音')}</h3>
+        </Group>
+        <Group part="hand" title={t('理牌')}>
+          <HandChoices />
+        </Group>
+        <Group part="sound" title={t('声音')}>
           <Choice label={t('音量')} value={p.sound} options={[[0, t('关')], [0.4, t('轻')], [0.8, t('正常')]]} onChange={(sound) => prefer({ sound })} />
           <Choice label={t('念牌')} value={p.voice} options={[[0, t('不念')], [1, t('只念张数')], [2, t('每手都念')]]} onChange={(voice) => prefer({ voice })} />
-          <Choice label={t('周围的声音')} value={p.air} options={[[false, t('关')], [true, t('开')]]} onChange={(air) => prefer({ air })} />
+          <Switch label={t('周围的声音')} value={p.air} onChange={(air) => prefer({ air })} />
           <Choice label={t('背景音乐')} value={p.music} options={[[0, t('关')], [0.5, t('轻')], [0.8, t('正常')]]} onChange={(music) => prefer({ music })} />
-        </section>
-        <section data-part="view">
-          <h3>{t('画面和语言')}</h3>
+        </Group>
+        <Group part="view" title={t('画面和语言')}>
           <Choice label={t('画面')} value={p.flat ? 'flat' : p.drive} options={[['auto', t('自动')], ['save', t('省电')], ['full', t('高清')], ['flat', t('简洁')]]} onChange={(x) => prefer(x === 'flat' ? { flat: true } : { flat: false, drive: x })}
             note={p.flat ? t('平面的牌桌，旧手机也顺') : { auto: '', save: t('没那么细，少耗电'), full: t('最细，多耗电') }[p.drive]} />
           {/* in every language's own words, for whoever cannot read the one that is on */}
           <Choice label={p.lang === 'en' ? 'Language' : `${t('语言')} Language`} value={p.lang} options={Object.entries(LANGS).map(([id, l]) => [id as Lang, l.name])} onChange={(lang) => prefer({ lang })} />
-        </section>
+        </Group>
       </div>
       {update.value && <Button kind="main" onClick={() => update.value!()}>{t('有新版本，换上')}</Button>}
       <p class="fine">{t('掼蛋')} {version} · {t('没有账号，没有广告。牌局保存在本机。')}<span class="keys"><br />{t('键盘：按点数选牌，或用方向键和空格，回车出牌，P 不出，H 提示。')}</span></p>
@@ -159,16 +156,18 @@ export function Settings() {
       </div>
     }>
       {playing && !common && (
-        <div class="menu">
-          {s!.table && canHost() && <Button onClick={invite}>{s!.door ? t('房间开着，请人来') : t('请朋友进来')}</Button>}
-          {company.value && <Button onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Button>}
-          {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Button onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Button>}
-          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Button key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{scene!.seats.length > 4 ? t('{name}掉线了，把座位让给别人', { name: x.name }) : t('{name}掉线了，换机器人来', { name: x.name })}</Button>)}
-          {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Button onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Button>}
-          {s!.table && <Button onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Button>}
-          <Button onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Button>
-          <Button onClick={() => (sheet.value = 'record')}>{t('战绩')}</Button>
-        </div>
+        <>
+        <Group class="menu">
+          {s!.table && canHost() && <Go onClick={invite}>{s!.door ? t('房间开着，请人来') : t('请朋友进来')}</Go>}
+          {company.value && <Go onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</Go>}
+          {alone.value && (playing.phase >= Phase.RoundOver || s!.link.scene.value!.settings.recall === 'all') && playing.log.length > 0 && <Go onClick={() => (close(), reviewNow())}>{playing.phase >= Phase.RoundOver ? t('回看这一副') : t('停一下，回看这一副')}</Go>}
+          {s!.table && scene!.seats.map((x, i) => x.kind === 'person' && !x.here && !x.host && <Go key={i} onClick={() => s!.table!.dismiss(i as Seat)}>{scene!.seats.length > 4 ? t('{name}掉线了，把座位让给别人', { name: x.name }) : t('{name}掉线了，换机器人来', { name: x.name })}</Go>)}
+          {s!.table && scene!.seats.some((x) => x.kind === 'robot') && <Go onClick={() => (sheet.value = 'skill')}>{t('机器人打得多好')}</Go>}
+          {s!.table && <Go onClick={() => (giveUp(s!.table!), close())}>{playing.phase === Phase.MatchOver ? t('换座位，改规矩') : t('不打了，回去换座位')}</Go>}
+          <Go leaves onClick={() => (close(), mayLeave())}>{s!.table && playing.phase !== Phase.MatchOver ? t('离开，下回接着打') : t('离开')}</Go>
+        </Group>
+        <Group class="menu"><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
+        </>
       )}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (
@@ -179,7 +178,7 @@ export function Settings() {
             {change && settings.rules.people === 4 && <Choice label={t('机器人出牌')} value={p.tempo} options={[[1.7, t('慢')], [1, t('正常')], [0.45, t('快')]]} onChange={(tempo) => prefer({ tempo })} />}
           </RulesForm>
         </>
-      ) : <Own seated={!!s} playing={!!playing} />}
+      ) : <Own playing={!!playing} />}
     </Sheet>
   );
 }

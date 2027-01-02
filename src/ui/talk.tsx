@@ -63,23 +63,9 @@ function Lately({ scene }: { scene: Scene }) {
 const sent: number[] = [];
 let draft = '';
 
-/**
- * The field to type in. It stands at the upper edge of what can be seen: the keyboard of a phone held sideways covers the
- * lower half, and a field above it is never scrolled into view, so the page stays where it is. On a page that lies on its
- * side it stands upright, as the keyboard does.
- */
-export function Writer({ scene }: { scene: Scene }) {
-  const field = useRef<HTMLInputElement>(null);
-  const words = useSignal(draft);
-  const hasty = useSignal(false);
+/** Brings the keyboard for a field, and says where the line with it stands: at the upper edge of what the keyboard leaves. */
+export function useAbove(field: { current: HTMLInputElement | null }) {
   const view = useSignal({ top: 0, left: 0, width: innerWidth, height: innerHeight });
-  const { look, settings } = scene;
-  const close = () => {
-    field.current?.blur();
-    writing.value = false;
-  };
-  const allowed = settings.chat && !!look && others(scene).length > 0;
-  useEffect(() => void (allowed || close()), [allowed]);
   // before the next picture, or an iPhone does not bring its keyboard
   useLayoutEffect(() => {
     field.current!.focus({ preventScroll: true });
@@ -94,6 +80,28 @@ export function Writer({ scene }: { scene: Scene }) {
       scrollTo(0, 0);
     };
   }, []);
+  const { top, left, width, height } = view.value;
+  const { turned, h } = stage.value;
+  return { height, place: { class: `writer ${turned ? 'upright' : ''}`, style: turned ? { left: `${top}px`, top: `${h - left}px`, width: `${width}px` } : { left: `${left}px`, top: `${top}px`, width: `${width}px` } } };
+}
+
+/**
+ * The field to type in. It stands at the upper edge of what can be seen: the keyboard of a phone held sideways covers the
+ * lower half, and a field above it is never scrolled into view, so the page stays where it is. On a page that lies on its
+ * side it stands upright, as the keyboard does.
+ */
+export function Writer({ scene }: { scene: Scene }) {
+  const field = useRef<HTMLInputElement>(null);
+  const words = useSignal(draft);
+  const hasty = useSignal(false);
+  const { look, settings } = scene;
+  const close = () => {
+    field.current?.blur();
+    writing.value = false;
+  };
+  const allowed = settings.chat && !!look && others(scene).length > 0;
+  useEffect(() => void (allowed || close()), [allowed]);
+  const { place, height } = useAbove(field);
   const put = (text: string) => {
     hasty.value = false;
     words.value = draft = text;
@@ -108,13 +116,11 @@ export function Writer({ scene }: { scene: Scene }) {
     put('');
     close();
   };
-  const { top, left, width, height } = view.value;
-  const { turned, h } = stage.value;
   const length = [...words.value].length;
   const mine = look && look.current === look.me && look.phase <= Phase.Play;
   const said = lately.value.filter((s) => s.mine || !silenced.value.has(s.id)).slice(-2);
   return (
-    <div class={`writer ${turned ? 'upright' : ''}`} style={turned ? { left: `${top}px`, top: `${h - left}px`, width: `${width}px` } : { left: `${left}px`, top: `${top}px`, width: `${width}px` }}>
+    <div {...place}>
       <form onSubmit={(e) => (e.preventDefault(), send())}>
         <input ref={field} value={words.value} aria-label={t('写给大家')} placeholder={t('写给大家，最多 {n} 个字', { n: LONGEST })} enterkeyhint="send" autocomplete="off" maxLength={LONGEST * 2}
           onInput={(e) => {
