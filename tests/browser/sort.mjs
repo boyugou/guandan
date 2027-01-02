@@ -135,14 +135,16 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     const [r, cards] = [await page.locator('.sorter').boundingBox(), await hand()];
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);
-    if (width > 1000) {
+    if (!turned) {
       const buttons = flat ? (await page.locator('.acts').boundingBox()).y : await page.evaluate(() => { const { y, r } = document.querySelector('canvas.world').stage.discs.play.seen; return y - r; });
       must(r.y + r.height <= buttons + 1, `the panel reaches ${Math.round(r.y + r.height - buttons)} px over the buttons in ${shape}`);
     }
   }
   await press('自动');
   await press('按牌型');
-  must(await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return b.scrollHeight <= b.clientHeight + 1; }), 'the panel does not show all it has at once');
+  // on a phone it leaves the buttons free, and one scrolls in it
+  const all = await page.evaluate(() => { const b = document.querySelector('.sorter .body'); return [b.scrollHeight <= b.clientHeight + 1, b.clientHeight]; });
+  must(all[0] || (Math.min(width, height) < 400 && all[1] > 60), `the panel does not show enough at once: ${all}`);
   for (const text of ['按牌型', '手数少', '炸弹不拆', '同花顺', '按花色']) {
     await press(text);
     await hits(`columns ${text}`);

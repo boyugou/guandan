@@ -602,7 +602,7 @@ export class Stage {
   }
   /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
   private get reach() {
-    const near = (this.big ? 24 : 27.5) * (1 - 0.3 * this.upright);
+    const near = (this.big ? 24 : 27.5) * (1 - (this.shape === 'fan' ? 0 : 0.3) * this.upright);
     const { wide, high, px } = this.frame_(near);
     const edges = (this.margins.left + this.margins.right) / px;
     if (this.shape === 'columns' && this.columns.length) {
