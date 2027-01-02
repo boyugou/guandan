@@ -250,7 +250,7 @@ export function store(table: Table, s: Saved | null) {
   if (s?.chairs.some((c) => c.person && !c.person.host)) shared.add(table);
   const friends = shared.has(table);
   const same = holder === table;
-  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { room: borrowed.peek() ? null : session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
+  [saved.value, other.value] = keep([saved.peek(), other.peek()], s && { ...s, at: Date.now(), friends, ...(friends && { lent: borrowed.peek()?.room.x, room: borrowed.peek() ? null : session.peek()?.door || opening.peek() ? get('room') : same ? (saved.peek()?.room ?? null) : null }) }, same);
   holder = s ? table : same ? null : holder;
 }
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -345,7 +345,16 @@ export interface Borrowed extends Loan { room: Kept; /** when this page was seen
 /** ms for which the key of a friend's room is kept without a page that deals in it: as long as it takes to load a page anew. */
 const LOAN = 30 * 60_000;
 export const borrowed = signal<Borrowed | null>(get<Borrowed>('borrowed'));
-if (borrowed.peek() && !(Date.now() - borrowed.peek()!.at < LOAN)) put('borrowed', (borrowed.value = null));
+if (borrowed.peek() && !(Date.now() - borrowed.peek()!.at < LOAN)) {
+  put('borrowed', (borrowed.value = null));
+  // whatever this page did in that room is not to go on in one's own
+  put('seats', null);
+  if (tab.get() === 'deals' || tab.get() === 'seats') tab.set(null);
+}
+// another page of this browser has borrowed it, or has given it back
+window.addEventListener('storage', (e) => {
+  if ((e.key === 'guandan.borrowed' || e.key === null) && !session.peek()?.door) borrowed.value = get<Borrowed>('borrowed');
+});
 export const borrow = (b: Borrowed) => put('borrowed', (borrowed.value = b));
 /** The room is the friend's alone again. */
 function giveBack() {
@@ -364,6 +373,8 @@ setInterval(() => {
 /** One's own room is with a friend: the word by which their page knows that it is over. `back`: it is over, and they may not have heard it yet. */
 export interface Lent { mark: string; name: string; word: string; back?: boolean; /** the words of the loans before */ spent?: string[] }
 export const lent = () => get<Lent>('lent');
+/** The key of the friend's room in which a match was played, as long as this browser has it. */
+const borrowedFor = (m: Match) => (m.lent && m.lent === borrowed.peek()?.room.x ? borrowed.peek()!.room : null);
 /** The key under which this page opens a room. */
 export const roomKey = () => borrowed.peek()?.room ?? get<Kept>('room');
 /** The room of this device: friends keep its link, and find it behind that link on every evening. `fresh`: with another link. */
@@ -424,6 +435,7 @@ function takeUp(was: Doing) {
     const table = seats && Table.restore(seats, engine, robots, pace);
     callRobots();
     table?.rise();
+    if (table && borrowed.peek()) adopted.add(table);
     if (table) sitDown(table);
     else seat();
   }
@@ -445,6 +457,7 @@ export async function dealHere() {
   const was = doing() ?? 'own';
   if (!(await claim(0, true))) return;
   [saved.value, other.value] = [get<Match>('table'), get<Match>('other')];
+  borrowed.value = get<Borrowed>('borrowed');
   takeUp(was);
 }
 const now = (s: Session): Doing => (s.door ? (s.table!.game ? 'deals' : 'seats') : s.table!.game ? 'alone' : 'own');
@@ -488,7 +501,7 @@ const shutOut = () => get<Shut[]>('out')?.find((x) => x.room === thisRoom())?.ou
 
 /** Friends who have found the table full, and wait for a seat. Known only where it is dealt. */
 export const queue = signal<string[]>([]);
-/** Tables that came from another device. */
+/** Tables of a friend's room. */
 const adopted = new WeakSet<Table>();
 function sitDown(table: Table, door: Door | null = null) {
   queue.value = [];
@@ -575,11 +588,12 @@ function sitAgain(m = saved.value) {
   // whoever held the table then holds it now, and friends come back by the link that they have
   holder = table;
   if (friends) shared.add(table);
+  if (m.lent) adopted.add(table);
   sitDown(table);
   // a match of an earlier version has a link of its own, and its friends wait there
   if (!window.guandanLan && friends && m.room) giveBack(), put('room', m.room);
   // a room that the host has closed stays closed until they open it
-  if (!window.guandanLan && friends && m.room !== null && get('room')) void roomOpens(true);
+  if (!window.guandanLan && friends && (m.room !== null ? get('room') : borrowedFor(m))) void roomOpens(true);
 }
 
 /** The table that was on its way back into its room, which may have been declined or failed: friends still have that link. */
@@ -706,7 +720,7 @@ export async function ownRoom(mark: string): Promise<Own | null> {
   const l = lent();
   // a friend deals there
   if (l?.mark === mark && !l.back) return null;
-  const all = [...matches().map((match) => ({ room: match.room as Kept | null | undefined, match })), { room: roomKey(), match: null }];
+  const all = [...matches().map((match) => ({ room: (match.room ?? borrowedFor(match)) as Kept | null | undefined, match })), { room: roomKey(), match: null }];
   for (const { room, match } of all) if (room && (await markIn(room)) === mark) return { room, match };
   return null;
 }
