@@ -222,7 +222,7 @@ export const en: Words = {
   '几个人打': 'How many play', '四人': '4 players', '六人': '6 players', '两副牌': '2 decks', '三副牌': '3 decks', '六人三副牌': '6 players, 3 decks', '来打掼蛋，六个人一桌，三副牌。': 'Come and play Guandan: six players, three decks.',
   '队友': 'Partner', '等人来': 'Open seat', '空位子': 'Open seat', '谁坐这里？': 'Who sits here?', '坐过去': 'Move here', '还差 {n} 个人': { one: '{n} more player needed', other: '{n} more players needed' }, '人齐了，{name}就开局。': '{name} starts once everyone is here.',
   '这场已经开打，只有时限和打字还能改，别的下一场再改。': 'The match has begun. Only the timer and typed chat can still change.', '这场已经开打。': 'The match has begun.',
-  '打牌': 'Play', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
+  '打牌': 'Play', '上划出牌': 'Swipe up to play', '选好牌，往桌上快划一下就出': 'Choose cards, then flick them onto the table', '拆炸弹': 'Breaking a bomb', '直接出': 'Just play', '先问一声': 'Ask me', '这样就拆了炸弹': 'This breaks a bomb',
   '音量': 'Volume', '牌面': 'Cards', '花色': 'Suits', '两种颜色': '2 colors', '四种颜色': '4 colors', '画面和语言': 'Picture and language',
   '成套的规矩': 'Sets of rules', '怎么打': 'The match', '牌桌': 'At the table', '通用': 'Usual', '比赛': 'Tournament', '短场': 'Short', '打到过 A': 'Past the ace', '8 副，限时，不能翻牌': '8 rounds, timed', '4 副分胜负': '4 rounds',
   '一场打多长': 'Length', '{n} 副': { one: '{n} round', other: '{n} rounds' }, '打 {n} 副': { one: '{n} round', other: '{n} rounds' }, '洗牌': 'Shuffle', '洗匀': 'Full', '不洗牌，炸弹多': 'Light, more bombs', '不洗牌': 'Light shuffle', '进贡': 'Tribute', '不进贡': 'No tribute',

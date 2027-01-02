@@ -93,6 +93,7 @@ function Own({ playing }: { playing: boolean }) {
           <Choice label={t('要不起时')} value={p.skip} options={[[false, t('自己点')], [true, t('自动不出')]]} onChange={(skip) => prefer({ skip })} />
           <Choice label={t('轮到我没动')} value={p.recall} options={[[false, t('只响一声')], [true, t('再叫一次')]]} onChange={(recall) => prefer({ recall })} />
           <Choice label={t('拆炸弹')} value={p.careful} options={[[false, t('直接出')], [true, t('先问一声')]]} onChange={(careful) => prefer({ careful })} />
+          {!p.flat && <Switch label={t('上划出牌')} note={t('选好牌，往桌上快划一下就出')} value={p.swipe} onChange={(swipe) => prefer({ swipe })} />}
           <Choice label={t('出牌键')} value={p.lefty} options={[[true, t('在左')], [false, t('在右')]]} onChange={(lefty) => prefer({ lefty })} />
         </Group>
         <Group part="face" title={t('牌面')}>

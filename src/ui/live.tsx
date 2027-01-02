@@ -166,12 +166,14 @@ export function LiveTable({ scene }: { scene: Scene }) {
     const timers = [setTimeout(() => (dealing.value = false), 1700), setTimeout(() => (opening.value = false), 3200)];
     return () => timers.forEach(clearTimeout);
   }, [look.round, look.me]);
-  const now = useRef({ act, giving });
-  now.current = { act, giving };
+  const now = useRef({ act, giving, playChosen: turn.playChosen });
+  now.current = { act, giving, playChosen: turn.playChosen };
+  const { swipe } = prefs.value;
   useEffect(() => {
     stage.touches = scene.watch ? {} : {
       tap: (id) => touch(id, now.current.giving),
       sweep: (ids, on) => now.current.giving || sweepOver(ids, on),
+      ...(swipe && { toss: () => now.current.playChosen() }),
       disc: (id) => now.current.act(id),
       means,
       hold: (id) => id === 'sort' && (openSorter(), true),
@@ -198,7 +200,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       stage.touches = {};
       for (const d of Object.values(stage.discs)) d.shown = false;
     };
-  }, [stage]);
+  }, [stage, swipe]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

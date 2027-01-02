@@ -32,8 +32,8 @@ export function Choice<T extends string | number | boolean>({ label, value, opti
 }
 
 /** On or off. The whole row is the button. */
-export const Switch = ({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
-  <button type="button" role="switch" class="choice switch" aria-checked={value} disabled={disabled} onClick={() => (play('tap'), onChange(!value))}><span class="label">{label}</span><i aria-hidden="true" /></button>
+export const Switch = ({ label, value, onChange, disabled, note }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
+  <button type="button" role="switch" class="choice switch" aria-checked={value} disabled={disabled} onClick={() => (play('tap'), onChange(!value))}><span class="label">{label}{note && <small class="note-of">{note}</small>}</span><i aria-hidden="true" /></button>
 );
 
 /** A row that leads somewhere or does something. */
