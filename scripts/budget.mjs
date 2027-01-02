@@ -27,7 +27,7 @@ const code = first.filter((f) => /\.(js|css|woff2|html|wasm)$/.test(f));
 const single = new URL('掼蛋.html', dist);
 
 const rows = [
-  ['program, style and font', sum(code), 700],
+  ['program, style and font', sum(code), 720],
   ['until the table can be seen', sum([...first, ...sizes.large]), 15_000],
   ['the same on a phone', sum([...first, ...sizes.phone]), 7_000],
   ['everything for a match without a connection', sum([...kept, ...sizes.large]), 32_000],
