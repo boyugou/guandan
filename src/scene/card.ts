@@ -190,10 +190,10 @@ export class Card {
     if (f.sweep) this.now.at.z += f.sweep.aside * 4 * way * (1 - way);
     this.now.turn.slerpQuaternions(f.from.turn, this.goal.turn, f.sweep ? smooth((way - 0.35) / 0.55) : Math.min(1, s / f.turned));
     if (f.spin) this.now.turn.multiply(Q.setFromAxisAngle(Z, f.spin * (1 - s)));
-    // on its edge it needs more room above the table than it does lying
+    // on its edge it needs more room above the table than it does lying; the hand is far from it, and there each keeps its depth
     const [a, b] = [low(f.from.turn), low(this.goal.turn)];
-    this.now.at.y += Math.max(0, low(this.now.turn) - a - (b - a) * way) * this.now.size;
-    this.now.at.y += f.arc * (f.sweep?.over ? smooth((f.t - 0.16) / 0.32) * (1 - smooth((f.t - 0.68) / 0.32)) : Math.sin(Math.PI * (f.hard ? f.t ** 0.72 : f.sweep ? s * s : s)));
+    if (this.goal.at.y < 8) this.now.at.y += Math.max(0, low(this.now.turn) - a - (b - a) * way) * this.now.size;
+    this.now.at.y += f.arc * (f.sweep?.over ? smooth((f.t - 0.11) / 0.35) * (1 - smooth((f.t - 0.68) / 0.32)) : Math.sin(Math.PI * (f.hard ? f.t ** 0.72 : f.sweep ? s * s : s)));
   }
 }
 const Q = new THREE.Quaternion(), R = new THREE.Quaternion();

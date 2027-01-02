@@ -1259,13 +1259,9 @@ export class Stage {
     // the heap sinks by those that go, and they with it
     this.pile.forEach((c, k) => (c.goal.at.y = LAYER * (k - over + 1)));
     for (const c of this.pile.splice(0, over)) c.fade = 0.2;
-    if (this.crowded) this.clearAway(0.28);
+    if (this.over_) this.clearAway(0.28);
   }
   private swept_ = 0;
-  /** When a round is over somebody sits down where the heap is. */
-  private get crowded() {
-    return this.over_ && (this.final || this.sits.n > 4);
-  }
   private clearAway(seconds: number) {
     for (const c of this.pile) c.fade = Math.min(c.fade, seconds);
     this.pile = [];
@@ -1381,7 +1377,11 @@ export class Stage {
       const i = from + k;
       const at = rel(p);
       const old = this.spots.get(at);
-      if (old) this.discard(old.cards), this.spots.delete(at);
+      if (old) {
+        this.discard(old.cards), this.spots.delete(at);
+        // told together with what came after it, it was never seen to lie there
+        if (old.i >= from) for (const c of old.cards) c.put(c.goal);
+      }
       if (m.kind === Kind.Pass) {
         if (at && !fresh) this.eggs[at].shake(1);
         return;
@@ -1433,7 +1433,7 @@ export class Stage {
     if (!over && look.finished.length > (fresh ? 0 : before!.finished.length)) this.out(rel(look.finished.at(-1)!), fresh);
     if (!over && look.finished.includes(look.me)) this.watch();
     // tribute: the cards change hands
-    if (look.log.length || over) this.rites.away();
+    if (look.log.length || over) this.rites.away(look.log.length ? rel(look.log[0].p) : -1);
     else {
       const face = (t: number) => (t === look.level * 4 + 1 ? CELL.wild + look.level : t);
       const paid = look.tribute.filter((g) => !g.back).length;
@@ -1644,7 +1644,8 @@ export class Stage {
       const to = this.sits.moved.find((m) => m[0] === i);
       return to ? [to[1], to[2]] : at;
     }));
-    if (this.crowded) this.clearAway(0.06);
+    // the cards that are left are shown there, and with six or at the very end somebody sits down there
+    this.clearAway(this.final || this.sits.n > 4 ? 0.06 : 0.3);
     const wait = 0.35;
     // beside the partner, so that one sees its face
     for (const [at, x, z, home] of this.sits.moved) {
@@ -1664,7 +1665,7 @@ export class Stage {
     for (const [at, spot] of this.spots) if (!this.shown?.look?.rest?.[((this.shown.look.me + at) % this.sits.n)].length) this.discard(spot.cards), this.spots.delete(at);
     const mine = (x: readonly number[]): [number, number] => [x[us], x[1 - us]];
     const [from, to] = [mine(before), mine(after)];
-    this.path.lay(this.deck, Math.max(...from), this.still, this.crowded ? [20, -11.5] : this.sits.pile);
+    this.path.lay(this.deck, Math.max(...from), this.still, this.sits.n > 4 ? [12, -10.5] : this.sits.pile);
     if (this.still) return this.path.stand(to);
     this.later(1, () => this.path.stand(from));
     for (const side of [0, 1] as const) {
