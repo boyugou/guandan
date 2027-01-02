@@ -95,7 +95,7 @@ export class Broker {
     }
     s.binaryType = 'arraybuffer';
     const cutter = new Cutter();
-    this.late = setTimeout(() => this.again(), this.hub.up ? Math.min(PATIENCE[1], PATIENCE[0] * 1.5 ** this.tries) : PATIENCE[0]);
+    this.late = setTimeout(() => this.again(), Math.min(PATIENCE[1], PATIENCE[0] * 1.5 ** this.tries));
     s.onopen = () => {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
       const start = [...text('MQTT'), 4, this.will ? 6 : 2, 0, ALIVE, ...text(id)];
