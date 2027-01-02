@@ -20,6 +20,17 @@
 /* laid over each other the suit is under the rank, or it would be hidden */
 .fan { display: flex; } .fan .index { flex-direction: column; align-items: center; height: auto; gap: calc(var(--cw) * .03); } .fan .index b { line-height: .9; } .fan .joker .king { width: 1em; white-space: normal; line-height: 1.02; overflow-wrap: anywhere; } .fan .index svg { width: calc(var(--cw) * .27); height: calc(var(--cw) * .27); } .fan .card + .card { margin-left: calc(var(--cw) * (var(--over, .5) - 1)); }
 
+/* In a row only a narrow strip of each card shows. Keep the suit under its rank and above the next row.
+   In a stack the strip is across the top instead. Even the ten and the joker must fit before the next stack. */
+.hand.lined .index { top: calc(var(--cw) * .035); left: calc(var(--cw) * .035); width: calc(var(--cw) * .36); height: auto; flex-direction: column; gap: calc(var(--cw) * .012); line-height: .91; font-size: calc(var(--cw) * .45); }
+.hand.lined .king { writing-mode: vertical-rl; white-space: nowrap; font-size: calc(var(--cw) * .29); }
+.hand.lined .card.raised { translate: 0 max(calc(var(--cw) * -.12), calc(var(--rise) * -1)); }
+.hand.stacks .index { top: calc(var(--cw) * .017); left: calc(var(--cw) * .045); height: calc(var(--cw) * .35); gap: calc(var(--cw) * .022); font-size: min(calc(var(--cw) * .45), calc(var(--step) * .66)); }
+.hand.stacks .index svg { width: min(calc(var(--cw) * .25), calc(var(--step) * .30)); height: auto; }
+.hand.stacks .chosen:not(.raised) { translate: 0 calc(var(--cw) * -.05); }
+.hand.stacks .ten .index { font-size: min(calc(var(--cw) * .45), calc(var(--step) * .52)); }
+.hand.stacks .king { font-size: min(calc(var(--cw) * .33), calc(var(--step) * .44)); }
+
 /* ---- the table ---- */
 .plain .table { --cw: calc(42px * var(--u)); }
 /* The level, printed on the table. */
