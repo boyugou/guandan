@@ -254,7 +254,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
         <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
         <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
-        <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
+        {scene.seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
       </nav>
       {prefs.value.counter && look.out && !over && <Counter look={look} />}
