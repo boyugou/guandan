@@ -122,37 +122,134 @@ export function meant(ids: Id[], plays: (ids: Id[]) => boolean): Id[] {
   return [...suits, by.flatMap((g) => g.slice(0, each))].find(plays) ?? ids;
 }
 
+/** Cards by what they count as: a rank, a joker, or the wild card. */
+const WILD = 100;
+const tally = (cards: Card[], level: number) => cards.reduce((n, c) => {
+  const k = c === level * 4 + 1 ? WILD : c < 52 ? c >> 2 : c;
+  return n.set(k, (n.get(k) ?? 0) + 1);
+}, new Map<number, number>());
+const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
+/** The plays of which these cards can be a part. */
+function around(cards: Card[], level: number, answers: Move[]): Move[] {
+  const has = [...tally(cards, level)];
+  return answers.filter((m) => {
+    if (m.cards.length < cards.length) return false;
+    if (m.kind === Kind.StraightFlush) return new Set(cards).size === cards.length && cards.every((c) => m.cards.includes(c));
+    const n = tally(m.cards, level);
+    return has.every(([k, x]) => (n.get(k) ?? 0) >= x);
+  });
+}
+
 /**
- * What goes without saying: cards that are in every answer which contains the chosen ones. On top of a pair one card brings
- * the other, on top of a straight its two ends bring the middle. Bombs count only where nothing else is left, and wild
- * cards only where it does not go without.
+ * What goes without saying: cards that are in every play which contains the chosen ones. On top of a pair one card brings
+ * the other, on top of a straight its two ends bring the middle, and a lead of three with two needs one of the two. Bombs
+ * count like everything else: nothing that came along has to be put back. `answers` has each play with as few wild cards
+ * as it takes, so nothing is certain once somebody has chosen one.
  */
 export function certain(chosen: Id[], hand: Id[], level: number, answers: Move[], avoid: ReadonlySet<Id>): Id[] {
-  const wild = level * 4 + 1;
-  const kind = (c: Card) => (c === wild ? 100 : c < 52 ? c >> 2 : c);
-  const count = (cards: Card[]) => cards.reduce((n, c) => n.set(kind(c), (n.get(kind(c)) ?? 0) + 1), new Map<number, number>());
-  const has = count(chosen.map(cardOf));
-  let all = answers.filter((m) => {
-    const n = count(m.cards);
-    return m.kind === Kind.StraightFlush ? chosen.every((id) => m.cards.includes(cardOf(id))) : [...has].every(([k, x]) => (n.get(k) ?? 0) >= x);
-  });
-  const bomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
-  for (const better of [(m: Move) => !bomb(m), (m: Move) => m.cards.filter((c) => c === wild).length <= (has.get(100) ?? 0)]) if (all.some(better)) all = all.filter(better);
+  if (chosen.some((id) => cardOf(id) === level * 4 + 1)) return [];
+  const all = around(chosen.map(cardOf), level, answers);
   if (!all.length || all.some((m) => m.cards.length === chosen.length)) return [];
-  const free = hand.filter((id) => !chosen.includes(id)).sort((a, b) => +avoid.has(a) - +avoid.has(b));
+  const flushes = all.filter((m) => m.kind === Kind.StraightFlush);
+  // a card that could be in a straight flush stays for it, if another one will do
+  const suited = new Set(answers.filter((m) => m.kind === Kind.StraightFlush && !m.cards.includes(level * 4 + 1)).flatMap((m) => m.cards));
+  const dear = (id: Id) => +avoid.has(id) * 2 + +suited.has(cardOf(id));
+  const free = hand.filter((id) => !chosen.includes(id)).sort((a, b) => dear(a) - dear(b));
+  const has = tally(chosen.map(cardOf), level);
+  const counts = all.map((m) => tally(m.cards, level));
   const taken: Id[] = [];
-  const take = (fits: (id: Id) => boolean) => {
-    const at = free.findIndex(fits);
-    if (at >= 0) taken.push(...free.splice(at, 1));
-  };
-  if (all.every((m) => m.kind === Kind.StraightFlush)) {
-    // here it is this very card
-    for (const c of all[0].cards) if (!chosen.some((id) => cardOf(id) === c) && all.every((m) => m.cards.includes(c))) take((id) => cardOf(id) === c);
-    return taken;
+  for (const [k] of counts[0]) {
+    const n = Math.min(...counts.map((x) => x.get(k) ?? 0)) - (has.get(k) ?? 0);
+    if (n <= 0) continue;
+    const these = free.filter((id) => tally([cardOf(id)], level).has(k));
+    // in a straight flush it is this very card: where that is not certain, nothing is said
+    const fit = flushes.length ? these.filter((id) => k === WILD || flushes.every((m) => m.cards.includes(cardOf(id)))) : these;
+    if (flushes.length && flushes.length < all.length && fit.length < these.length) continue;
+    taken.push(...fit.slice(0, n));
   }
-  const counts = all.map((m) => count(m.cards));
-  for (const [k, n] of counts[0]) for (let i = Math.min(n, ...counts.map((x) => x.get(k) ?? 0)) - (has.get(k) ?? 0); i > 0; i--) take((id) => kind(cardOf(id)) === k);
   return taken;
+}
+
+/** What is chosen, and what the last tap has brought along, so that the same tap again takes it all back. */
+export interface Choice {
+  chosen: ReadonlySet<Id>;
+  by: Id;
+  brought: Id[];
+  /** All that came along and was not tapped itself since. Whoever taps every card out of habit gets just these cards. */
+  came: ReadonlySet<Id>;
+  /** Something that came along was put back: from now on only what is tapped. */
+  alone: boolean;
+}
+export const NONE: Choice = { chosen: new Set(), by: -1, brought: [], came: new Set(), alone: false };
+/** What a tap depends on. */
+export interface Held {
+  cols: Column[];
+  level: number;
+  /** Everything that beats what lies there, or can be led; null while it is not one's turn. */
+  answers: Move[] | null;
+  /** Whether cards are a play now. */
+  plays: (ids: Id[]) => boolean;
+  /** The straight flush around a card, where one looks for it. */
+  flush: ((id: Id) => Id[] | undefined) | null;
+}
+/** Still only what is tapped: until nothing is chosen any more, and then for the combination that was taken back. */
+const single = (was: Choice, id: Id, cols: Column[]) => was.alone && (was.chosen.size > 0 || cols.some((c) => c.ids.includes(was.by) && c.ids.includes(id)));
+const along = (was: Choice, by: Id, next: Set<Id>, { cols, level, answers, plays }: Held): Choice => {
+  const alone = single(was, by, cols);
+  // the rest of a combination goes with the card, unless it is a play without it
+  const mates = [...next].filter((id) => id !== by && !was.chosen.has(id));
+  const brought = answers && !alone ? certain([...next], cols.flatMap((c) => c.ids).sort((a, b) => a - b), level, answers, new Set(cols.filter((c) => c.whole && !c.ids.includes(by)).flatMap((c) => c.ids))) : [];
+  for (const id of brought) next.add(id);
+  return { chosen: next, by, came: new Set([...was.came, ...brought].filter((id) => next.has(id) && id !== by)), brought: mates.length && !plays(mates) ? [...mates, ...brought] : brought, alone };
+};
+/** A card that came along is meant too: it stays, and is now like one that was tapped. */
+const confirm = (was: Choice, id: Id): Choice => ({ ...was, by: -1, brought: [], came: new Set([...was.came].filter((x) => x !== id)) });
+/** One more card, and what goes without saying with it. It takes the place of an equal one that only came along. */
+export function another(was: Choice, id: Id, h: Held): Choice {
+  if (was.came.has(id)) return confirm(was, id);
+  const next = new Set(was.chosen);
+  const wild = h.level * 4 + 1, c = cardOf(id);
+  const same = [...was.came].find((x) => cardOf(x) !== wild && (c < 52 ? x >> 3 === id >> 3 : cardOf(x) === c));
+  // with a wild card somebody makes something else of it
+  if (c === wild) was.came.forEach((x) => next.delete(x));
+  else if (same !== undefined) next.delete(same);
+  return along(was, id, next.add(id), h);
+}
+/** A combination is chosen as a whole, but not where that leads nowhere: on top of a single card nobody means all five of a straight. To others that are chosen only the card itself is added. */
+function wholly(ids: Id[], chosen: ReadonlySet<Id>, { level, answers, plays }: Held) {
+  if (!answers) return true;
+  return !chosen.size && (plays(ids) || around(ids.map(cardOf), level, answers).some((m) => !BOMBS.includes(m.kind)));
+}
+/** A tap on a card: it is chosen or not any more, and a combination as a whole. `twice`: the second of two quick ones. */
+export function tap(was: Choice, id: Id, twice: boolean, h: Held): Choice {
+  const column = h.cols.find((c) => c.ids.includes(id));
+  if (!column) return was;
+  const next = new Set(was.chosen);
+  const { ids, whole } = column;
+  const all = () => ids.forEach((i) => next.add(i));
+  if (twice && h.flush && !whole) {
+    const flush = h.flush(id);
+    if (flush) flush.forEach((i) => next.add(i));
+    else if (!next.delete(id)) next.add(id);
+  } else if (twice && ids.length > 1) {
+    // all of them, or only this one if they are chosen as a whole
+    if (!whole || (next.has(id) && !ids.every((i) => next.has(i)))) all();
+    else ids.forEach((i) => next.delete(i)), next.add(id);
+  } else if (was.came.has(id)) return confirm(was, id);
+  else if (next.delete(id)) {
+    const back = was.by === id ? was.brought : [];
+    back.forEach((i) => next.delete(i));
+    // a combination that was taken back: the next tap on this card means only the card
+    const only = whole && ids.some((i) => back.includes(i));
+    return { chosen: next, by: only ? id : -1, brought: [], came: new Set([...was.came].filter((i) => next.has(i))), alone: was.alone || was.brought.length > 0 };
+  } else {
+    if (whole && !single(was, id, h.cols) && !ids.some((i) => next.has(i)) && wholly(ids, next, h)) {
+      all();
+      return along(was, id, next, h);
+    }
+    return another(was, id, h);
+  }
+  return { ...NONE, chosen: next, alone: was.alone };
 }
 
 /** What the player has made of a hand. */

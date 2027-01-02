@@ -145,10 +145,10 @@ export class Engine {
     this.put(cards);
     return this.json(this.x.gd_read(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
   }
-  /** Everything that a hand can play on top of `last`, but for passing. */
-  answers(hand: Card[], level: number, last: Move): Move[] {
+  /** Everything that a hand can play on top of `last`, or lead, but for passing. Each play with as few wild cards as it takes. */
+  answers(hand: Card[], level: number, last: Move | null): Move[] {
     this.put(hand);
-    return this.json(this.x.gd_answers(level, last.kind, last.key, last.cards.length));
+    return this.json(this.x.gd_answers(level, last?.kind ?? 0, last?.key ?? 0, last?.cards.length ?? 0));
   }
   /** A hand in combinations, bombs first, put together by taste. */
   sort(hand: Card[], level: number, taste: Taste = Taste.Even): Move[] {
