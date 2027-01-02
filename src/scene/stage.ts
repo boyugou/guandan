@@ -10,7 +10,7 @@ import { four } from '../suits';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
 import { Burst } from './burst';
-import { Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
+import { beside, Card, CELL, Deck, H, LAYER, LYING, pose, W, type Pose } from './card';
 import { Disc, type DiscId } from './discs';
 import { Egg, TALL, type Mood } from './eggs';
 import { faces } from './faces';
@@ -46,7 +46,7 @@ const SIZE = 1.62;
 const ROW = 8;
 /** What is left free between one's own cards and those of the one opposite, which both lie a little askew. */
 const CLEAR = 0.45;
-/** Allow for the suit 2.86 cm below the top and for the height of the row in front. */
+/** Allow for the suit 3 cm below the top and for the height of the row in front. */
 const ROW_STEP = 4.36;
 /** The space between the fans of red backs, measured from the middle of the table. */
 const PLAY_EDGE = 18.3;
@@ -58,6 +58,8 @@ const FRONT = 3.6;
 const RISE = 3.7;
 /** Rank, suit and wild mark end within the first 75 of the face's 384 units. */
 const INDEX = W / 5;
+/** Where they stand one above the other it has the rank and the suit side by side, and needs more. */
+const PLACE = 1.8;
 const TAP = 20;
 /** From the last column of one play to the first of the next, in widths of a card: the table is seen between them. */
 const APART = 1.07;
@@ -658,8 +660,21 @@ export class Stage {
   private rowGap(whole: boolean) {
     return (whole ? 0.75 : 0.28) * [0.25, 1, 1.7][this.gap];
   }
-  /** How far away the hand is held: on a page that is not so wide a little more, until the rank of each of 27 cards is seen. */
+  /** How far away the hand is held: further where less than the whole corner of a card would be seen. */
   private get reach() {
+    let far = this.held_far;
+    if (this.lookedAt || !this.columns.length) return far;
+    const least = this.shape === 'columns' ? PLACE : INDEX;
+    for (let i = 0; i < 24; i++) {
+      const { wide, px } = this.frame_(far);
+      const room = 2 * wide - (this.margins.left + this.margins.right) / px - 2.25 - W;
+      if (this.lay(this.held_, room, px).step >= least) break;
+      far *= 1.03;
+    }
+    return far;
+  }
+  /** On a page that is not so wide a little further, until the rank of each of 27 cards is seen. */
+  private get held_far() {
     if (this.lookedAt) return 40;
     const near = (this.big ? 24 : 27.5) * (1 - (this.shape === 'fan' ? 0 : 0.3) * this.upright);
     const { wide, high, px } = this.frame_(near);
@@ -686,13 +701,18 @@ export class Stage {
     const fit = (span * px) / Math.max(1, this.usableWidth - 1); // one pixel for rounding
     return single || INDEX * px >= TAP * fit ? Math.max(far, near * fit) : far;
   }
+  /** From one play to the next, at least: less where the cards of one play would hide each other's corner. */
+  private apart(cols: Column[], room: number) {
+    const ends = breaksIn(cols);
+    return THREE.MathUtils.clamp((room - (places(cols) - 1 - ends) * PLACE) / Math.max(1, ends), PLACE * 1.3, W * APART);
+  }
   /** In how many rows they lie. That stays while a card is carried, or everything would jump under the finger. */
   private rows: 1 | 2 = 1;
   /** Where the cards lie, in cm before the camera, from the middle of the hand. */
   private lay(cols: Column[], room: number, px: number): Laid {
     const whole = cols.some((c) => c.whole);
     if (this.lookedAt) return layRows(cols, { room, most: whole ? 1.5 : 2.3, least: 0, rows: 1, gap: () => 0.28 });
-    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [W * APART, W * (APART + 0.2)] });
+    if (this.shape === 'columns') return layColumns(cols, { room, most: [3.4, 4.4, 4.4][this.gap], strip: STRIP, gap: this.gap === 2 ? 0.4 : 0, apart: [this.apart(cols, room), W * (APART + 0.2)] });
     const gap = this.rowGap(whole);
     return layRows(cols, {
       room, most: whole ? 1.5 : 2.3, least: Math.max(INDEX, TAP / px), rows: this.shape === 'rows' ? 2 : this.shape === 'fan' ? 1 : this.carried ? this.rows : undefined,
@@ -702,9 +722,9 @@ export class Stage {
   /** The curve of the hand, also used to decide which row a finger is pointing at. */
   private handArc(half: number, px: number, two: boolean) {
     const stacked = !this.lookedAt && this.shape === 'columns';
-    // The suit ends 2.86 cm below the top (189 of 556 in art/faces/parts.mjs). Allow for the tilt.
+    // The suit ends 3 cm below the top (198 of 556 in art/faces/parts.mjs). Allow for the tilt.
     const inset = this.handInset / px;
-    const corner = 3 + inset;
+    const corner = 3.12 + inset;
     const seen = Math.max(FRONT + inset, stacked ? LOW : two ? FRONT : this.lookedAt ? 4.6 : 5.3);
     // Limit the drop at the outside corner, not just at the centre of the last card.
     const curve = Math.min(stacked ? 0.002 : two ? 0.004 : this.lookedAt ? 0.003 : 0.0067, (seen - corner) / (half * half));
@@ -748,8 +768,8 @@ export class Stage {
     const stacked = !this.lookedAt && this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
     // Leave the suit of the row behind in sight when a card in front is chosen.
-    const lift = stacked ? 0.85 : two ? 0.6 : 1.55;
-    const fullLift = stacked ? lift : lift + 0.1;
+    const lift = stacked ? 0.85 : two ? 0.55 : 1.55;
+    const fullLift = stacked || two ? lift : lift + 0.1;
     const c_ = this.carried;
     let order = 0;
     for (const part of laid.parts) {
@@ -758,10 +778,17 @@ export class Stage {
       const back = part.row > 0;
       for (const { id, x, y } of part.cards) {
         const card = this.hand.get(id);
+        // above another card only the strip at its top is seen
+        if (card) {
+          const word = (cardOf(id) === 52 || cardOf(id) === 53) && jokers.value !== 'zh';
+          const free = (laid.step / W) * 384 - 5;
+          card.corner = word ? [Math.min(1, (free - 18) / 190), 1, -1] : beside(free);
+          card.besideTo = stacked && id !== part.cards.at(-1)!.id ? 1 : 0;
+        }
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
-        const chosen = stacked ? (raised ? lift : 0.4) : raised && c.whole ? fullLift : lift;
+        const chosen = stacked ? (raised ? lift : 0.25) : raised && c.whole ? fullLift : lift;
         const hover = stacked ? 0.18 : 0.5;
         const up = y + (on ? chosen : this.over === id || this.meant.has(id) ? hover : 0);
         if (card && i >= 0) {
@@ -990,7 +1017,7 @@ export class Stage {
     for (const [id, card] of this.hand) {
       if (now.has(id)) continue;
       this.hand.delete(id);
-      card.glowTo = 0;
+      card.glowTo = card.besideTo = 0;
       this.orphans.push(card);
     }
     const fresh = [...now].filter((id) => !this.hand.has(id));

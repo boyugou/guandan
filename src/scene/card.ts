@@ -19,6 +19,19 @@ export const LAYER = 0.07;
 export const LYING = 0.003;
 const MOST = 300;
 
+/** The points of a printed face across, as in art/faces: 384 by 556 of them on 5.8 by 8.4 cm. */
+export const POINTS = 384 / W;
+/**
+ * Where cards stand one above the other only a strip across the top of each is seen, and the suit printed below the rank
+ * would be hidden. There the corner is set anew: the suit beside the rank, as large as it fits into `free` points, and
+ * nothing else on the strip. Returns how large both are, and the middle of the suit across; 54 points down for both.
+ */
+export function beside(free: number): [rank: number, suit: number, x: number] {
+  const rank = Math.min(0.83, (free - 20) / 126);
+  const suit = Math.min(1.15, (free - 20 - 65 * rank) / 68);
+  return [rank, suit, 15 + 65 * rank + 34 * suit];
+}
+
 /** Columns of points from left to right, so that it can bend; its corners are round because the outer ones are shorter. */
 function build(): THREE.BufferGeometry {
   const xs: number[] = [];
@@ -84,6 +97,10 @@ export class Card {
   /** Seconds left before it is gone. */
   fade = Infinity;
   swift = 13;
+  /** The suit beside the rank: how large both are and where, and how far the corner has changed to that, 0 to 1. */
+  corner: [rank: number, suit: number, x: number] = [0.83, 1, 101];
+  beside = 0;
+  besideTo = 0;
   /** How much it is bent while nothing moves it: what lies under others is pressed flat, or it would cut through them. */
   curl = 0.006;
   constructor(public cell: number) {}
@@ -107,6 +124,7 @@ export class Card {
   step(dt: number) {
     const k = 1 - Math.exp(-dt * this.swift);
     this.dim += (this.dimTo - this.dim) * k;
+    this.beside += (this.besideTo - this.beside) * Math.min(1, k * 1.6);
     this.glow += (this.glowTo - this.glow) * Math.min(1, k * 1.6);
     const f = this.flight;
     if (!f) {
@@ -157,29 +175,66 @@ function copy(to: Pose, from: Pose): Pose {
   return to;
 }
 
+/** A face with nothing on it but the corner of `beside`, whose two parts are taken from where they are printed. */
+const CORNER = /* glsl */ `
+vec3 corner_(float cell, vec2 on, vec2 dx, vec2 dy) {
+  bool wild = cell > ${CELL.wild}. - .5, joker = cell > 51.5 && cell < 53.5;
+  vec3 paper = wild ? vec3(.578, .032, .014) : vec3(.939, .896, .791);
+  vec2 p = vec2(on.x, 1. - on.y) * vec2(384., 556.);
+  // the printed parts: where their middle is and half of what they take
+  vec4 rank = wild ? vec4(42.5, 49., 33., 41.) : joker ? vec4(43., 57., 33., 43.) : vec4(42.5, 69.5, 34.5, 56.);
+  vec4 suit = wild ? vec4(43., 139.5, 32., 50.5) : joker ? vec4(43., 143., 33., 41.) : vec4(43., 162., 34.5, 39.5);
+  float k = min(vCorner.y, 44. / suit.w);
+  vec2 large = vCorner.x * (wild ? vec2(1.1, 1.36) : vec2(1.));
+  vec2 a = (p - vec2(11. + 32.5 * vCorner.x, 54.)) / large;
+  vec2 b = (p - vec2(vCorner.z, 54.)) / k;
+  vec2 q, s;
+  if (vCorner.z < 0.) {
+    // a word that runs down the edge is laid along the strip
+    a = (p - vec2(11. + 95. * vCorner.x, 54.)) / vCorner.x;
+    if (abs(a.x) > 97. || abs(a.y) > 31.) return paper;
+    q = vec2(41. - a.y, 115. + a.x);
+    s = vec2(vCorner.x);
+    dx = dx.yx * vec2(556. / 384., 384. / 556.);
+    dy = dy.yx * vec2(556. / 384., 384. / 556.);
+  } else
+  if (all(lessThan(abs(a), rank.zw))) { q = rank.xy + a; s = large; }
+  else if (all(lessThan(abs(b), suit.zw)) && (wild || joker || b.y > -30. || b.x < 12.)) { q = suit.xy + b; s = vec2(k); }
+  else return paper;
+  vec2 uv = (vec2(mod(cell + .5, ${COLS}.) - .5, floor((cell + .5) / ${COLS}.)) + q / vec2(384., 556.)) / vec2(${COLS}., ${ROWS}.);
+  vec2 part = vec2(1. / ${COLS}., 1. / ${ROWS}.) / s;
+  return textureGrad(map, vec2(uv.x, 1. - uv.y), dx * part, dy * part).rgb;
+}`;
+
 /** All cards in one draw call. */
 export class Deck {
   readonly mesh: THREE.InstancedMesh;
   readonly cards = new Set<Card>();
   private look = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
-  private cell = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
+  private cell = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+  private corner = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
 
   constructor(faces: THREE.Texture) {
     const g = build();
     g.setAttribute('aLook', this.look);
     g.setAttribute('aCell', this.cell);
+    g.setAttribute('aCorner', this.corner);
     const m = shaded(new THREE.MeshPhysicalMaterial({ roughness: 0.66, metalness: 0, map: faces, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.9 }), (s) => {
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float side; attribute vec4 aLook; attribute vec2 aCell; varying vec4 vLook; varying vec2 vCell; varying vec2 vOn; varying float vSide;')
+        .replace('#include <common>', '#include <common>\nattribute float side; attribute vec4 aLook; attribute float aCell; attribute vec4 aCorner; varying vec4 vLook; varying vec4 vCorner; varying float vCell; varying vec2 vOn; varying float vSide;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.x -= 2. * aLook.x * position.x * objectNormal.z;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += aLook.x * position.x * position.x; vLook = aLook; vCell = aCell; vOn = uv; vSide = side;');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += aLook.x * position.x * position.x; vLook = aLook; vCell = aCell; vCorner = aCorner; vOn = uv; vSide = side;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec4 vLook; varying vec2 vCell; varying vec2 vOn; varying float vSide;')
+        .replace('#include <common>', `#include <common>
+varying vec4 vLook; varying vec4 vCorner; varying float vCell; varying vec2 vOn; varying float vSide;`)
+        .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+${CORNER}`)
         .replace('#include <map_fragment>', /* glsl */ `
-          float cell_ = vSide < .5 ? vCell.x : ${CELL.back}.;
+          float cell_ = vSide < .5 ? vCell : ${CELL.back}.;
           vec2 on_ = clamp(vSide < .5 ? vOn : vec2(1. - vOn.x, vOn.y), .005, .995);
           vec2 uv_ = (vec2(mod(cell_ + .5, ${COLS}.) - .5, floor((cell_ + .5) / ${COLS}.)) + vec2(on_.x, 1. - on_.y)) / vec2(${COLS}., ${ROWS}.);
           vec3 face_ = vSide > 1.5 ? vec3(.8, .76, .68) : textureGrad(map, vec2(uv_.x, 1. - uv_.y), dFdx(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.), dFdy(vOn) * vec2(1. / ${COLS}., 1. / ${ROWS}.)).rgb;
+          if (vSide < .5 && vCorner.w > .004) face_ = mix(face_, corner_(cell_, vOn, dFdx(vOn), dFdy(vOn)), vCorner.w);
           vec2 cm_ = min(vOn, 1. - vOn) * vec2(${W}, ${H});
           float rim_ = min(cm_.x, cm_.y);
           if (vSide < .5) face_ *= mix(vec3(1.), vec3(1., .93, .74), vLook.w);
@@ -231,9 +286,10 @@ export class Deck {
       this.mesh.setMatrixAt(i, M);
       this.look.setXYZW(i, c.bend, c.dim, c.glow, c.warm);
       this.cell.setX(i, c.cell);
+      this.corner.setXYZW(i, ...c.corner, c.beside);
       i++;
     }
     this.mesh.count = i;
-    this.mesh.instanceMatrix.needsUpdate = this.look.needsUpdate = this.cell.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = this.look.needsUpdate = this.cell.needsUpdate = this.corner.needsUpdate = true;
   }
 }
