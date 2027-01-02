@@ -8,7 +8,7 @@ import { GUEST, HOST, ME, type Ask, type Level, type Scene, type Settings, type 
 import { isStory } from './parse';
 import { badge, cleanWords, maySpeak } from './say';
 import { onward, recalled, settle, wanted } from './settings';
-import { begun, moved, tell, type Story } from './story';
+import { begun, count, isTally, moved, tell, type Story, type Tally } from './story';
 
 export interface Thinker {
   move(blind: Uint8Array, level: Level): Promise<Move>;
@@ -55,6 +55,8 @@ export interface Saved {
   /** Who has gone, and where they sat. */
   sat?: Sat[];
   round?: Played | null;
+  /** Who has won how many matches in this room. */
+  evening?: Tally | null;
 }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
 type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** Asked to leave for somebody else: does not get the seat back before this, as long as nobody has taken it. */ until?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
@@ -108,6 +110,7 @@ export class Table {
   game: Game | null = null;
   /** null where the beginning of the match is not known. */
   private story: Story | null = null;
+  private evening: Tally | null = null;
   /** The round that goes on, to look back at. */
   round: Played | null = null;
   private chairs: Chair[];
@@ -536,6 +539,7 @@ export class Table {
   }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
+    this.evening = null;
     for (const seat of this.seats) this.dismiss(seat, true);
     this.refuse();
   }
@@ -648,6 +652,8 @@ export class Table {
   private play(seat: Seat, move: Move, robot = false): boolean {
     if (!this.game?.play(seat, move)) return false;
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
+    const { phase, winner } = this.game.look(seat);
+    if (phase === Phase.MatchOver) this.evening = count(this.evening, this.chairs.flatMap(({ person: p }, i) => (p ? [{ key: p.key, name: p.name, won: (i & 1) === winner }] : [])), Date.now());
     this.round?.moves.push([seat, move.kind, move.key, +robot, ...move.cards]);
     this.changed();
     return true;
@@ -812,6 +818,7 @@ export class Table {
           ...(this.story && this.game && me !== null && { rounds: this.story.rounds }),
           ...(waited && { waited }),
           ...(this.story && this.game?.look(0).phase === Phase.MatchOver && { story: this.story }),
+          ...(this.evening && this.evening.matches > 1 && this.game?.look(0).phase === Phase.MatchOver && { evening: { matches: this.evening.matches, people: this.evening.people.map(({ key, name, won }) => ({ id: badge(key), name, won })) } }),
         },
       }));
     }
@@ -831,6 +838,7 @@ export class Table {
       story: this.game && this.story,
       sat: [...this.sat.values()],
       round: this.game && this.round,
+      evening: this.evening,
     };
   }
 
@@ -860,6 +868,7 @@ export class Table {
         t.people.set(p.key, p);
         t.chairs[s].person = p;
       });
+      if (isTally(saved.evening)) t.evening = saved.evening;
       for (const x of saved.sat ?? []) {
         if (!t.chairs[x.seat]) continue;
         t.sat.set(x.key, x);

@@ -16,6 +16,22 @@ export interface Story {
 }
 export const begun = (): Story => ({ rounds: [], bomb: null });
 
+/** Who won how many matches of one evening. */
+export interface Tally { matches: number; at: number; people: { key: string; name: string; won: number }[] }
+/** ms without a match after which another evening has begun. */
+const NIGHT = 6 * 3600e3;
+export function count(tally: Tally | null, people: { key: string; name: string; won: boolean }[], now: number): Tally {
+  const old = tally && now - tally.at < NIGHT ? tally : { matches: 0, people: [] };
+  const all = new Map(old.people.map((p) => [p.key, p]));
+  for (const { key, name, won } of people) all.set(key, { key, name, won: (all.get(key)?.won ?? 0) + +won });
+  // a room with that many is a test, or somebody who plays tricks
+  return { matches: old.matches + 1, at: now, people: [...all.values()].slice(-24) };
+}
+export const isTally = (x: unknown): x is Tally => {
+  const t = x as Tally | null;
+  return !!t && Number.isSafeInteger(t.matches) && typeof t.at === 'number' && Array.isArray(t.people) && t.people.every((p) => typeof p?.key === 'string' && typeof p.name === 'string' && Number.isSafeInteger(p.won));
+};
+
 const BOMBS = [Kind.Bomb, Kind.StraightFlush, Kind.JokerBomb];
 
 /** After `move` of `seat` the game looks like this. The engine says which bomb is the bigger one. */

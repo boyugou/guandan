@@ -17,6 +17,7 @@ export type Sitter =
   | { kind: 'empty'; name: ''; face: 0; auto?: boolean };
 
 /** Which played cards may be looked up: all of them, the last trick, or none. */
+export interface Evening { matches: number; people: { /** as in `seats` */ id: string; name: string; won: number }[] }
 export type Recall = 'all' | 'last' | 'none';
 /** What one may look up while a round is played. Once it is over, all of it lies open. */
 export interface Lookup {
@@ -57,6 +58,8 @@ export interface Scene {
   waited?: { ms: number; knocks: number[] };
   /** Only once the match is over, and where the table has seen all of it. */
   story?: Story;
+  /** Who has won how many of the matches that were played one after another in this room. Once a match is over, from the second on. */
+  evening?: Evening;
   /** Only to be looked at: nobody is to move. */
   watch?: true;
 }
@@ -64,6 +67,7 @@ export interface Scene {
 /** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */
 export const named = (scene: Scene): Scene => ({
   ...scene,
+  ...(scene.evening && { evening: { ...scene.evening, people: scene.evening.people.map((p) => ([ME, HOST, GUEST].includes(p.name) ? { ...p, get name() { return t(p.name); } } : p)) } }),
   seats: scene.seats.map((s) => {
     const { name } = s;
     // as a getter, so that it follows when another language is chosen

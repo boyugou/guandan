@@ -18,7 +18,7 @@ for (const lefty of [false, true]) for (const passed of [true, false]) {
   let line, turn = 100;
   /** Before the end the last round is played, and this page sees it: only then the result is its own. */
   const tell = (ready, names, over = true) => line.send(JSON.stringify({ at: 'scene', scene: {
-    ...SCENE, ...(!over && { story: undefined }), me: 0, turn: ++turn, ready,
+    ...SCENE, ...(!over ? { story: undefined } : { evening: { matches: 3, people: ['我', ...names].map((name, i) => ({ id: `p${i}`, name, won: [2, 1, 2, 1][i] })) } }), me: 0, turn: ++turn, ready,
     seats: [0, 1, 2, 3].map((i) => ({ kind: 'person', id: `p${i}`, name: i ? names[i - 1] : '我', face: i * 2, here: true, host: i === 1, auto: false, place: i, loud: true })),
     look: { ...SCENE.look, me: 0, ...(over ? { winner: 0, result: { ...SCENE.look.result, passed, ...(passed && { after: [12, 3] }) } } : { phase: 1, winner: -1, levels: SCENE.look.result.before, result: undefined, rest: undefined }) },
   } }));

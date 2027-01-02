@@ -2,6 +2,7 @@
 // and one yolk, which lies with whoever is to play. Nothing here is an imitation of the table in three dimensions.
 
 import { MoveSeats } from './seats';
+import { evening } from './moments';
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
@@ -388,7 +389,7 @@ export function RoundOver({ scene, look, ask, hidden, onHide }: { scene: Scene; 
       <i class="flood" aria-hidden="true" />
       {over && won && wait.current > 0 && <div class="rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, '--i': i % 9, '--r': `${(i % 2 ? 1 : -1) * (260 + i * 23)}deg` }} />)}</div>}
       <div class={`sheet ${over ? 'over' : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
-        <header><h2>{title}</h2><p class="gain">{gain}</p></header>
+        <header><h2>{title}</h2><p class="gain">{gain}{over && evening(scene) && <><br />{evening(scene)}</>}</p></header>
         {mine && <Podium look={look} seats={seats} />}
         {(mine || !over) && <Ladder before={before as [number, number]} after={after as [number, number]} us={us} />}
         <p class="sr">{`${t('我们')} ${RANKS[after[us]]}${t('，')}${t('他们')} ${RANKS[after[1 - us]]}`}</p>

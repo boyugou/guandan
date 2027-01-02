@@ -48,6 +48,16 @@ function room(): { at: [number, number, number] | null; over: number } {
   return { at: left ? [from, Math.min(to, from + 0.34), low] : [Math.max(from, to - 0.34), to, low], over: title.top };
 }
 
+/** How the matches of this room have gone so far, for each person: teams change. Those who won as many are named together. */
+export function evening({ evening: e, seats, look }: Scene): string {
+  if (!e || e.people.length < 2) return '';
+  const me = seats[look!.me];
+  const own = me.kind === 'person' ? me.id : '';
+  const all = e.people.map((p) => { const c = [...p.name]; return { won: p.won, own: p.id === own, name: p.id === own ? t('你') : c.length > 6 ? `${c.slice(0, 5).join('')}…` : p.name }; }).sort((a, b) => b.won - a.won || +b.own - +a.own);
+  const sets = [...new Set(all.map((p) => p.won))].map((won) => t('{names} {n} 胜', { names: all.filter((p) => p.won === won).map((p) => p.name).join(t('、')), n: won }));
+  return t('共 {n} 场：', { n: e.matches }) + sets.join(t('，'));
+}
+
 /** What stands behind the number of rounds, and what stands over the bomb. */
 export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const above = at?.prize;
@@ -62,7 +72,7 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   const over = useSignal(1);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
-    if (!told) return;
+    if (!told && !evening(scene)) return;
     const show = (how: 'on' | 'hurried') => {
       if (!shown.peek()) shown.value = how;
       else if (how === 'hurried') shown.value = how;
@@ -96,10 +106,12 @@ export function useMoments(scene: Scene, stage: Stage, at: Places | null) {
   /** The caption stands beside the disc and what is written there: a long name is cut, as on the labels. */
   const brief = (s: number) => { const c = [...name(s)]; return c.length > 6 ? `${c.slice(0, 5).join('')}…` : name(s); };
   // the title above says whose match it was
-  const lines = told ? [
-    told.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
-    told.ahead && t('级数从未落后'),
-    told.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
+  const sum = evening(scene);
+  const lines = told || sum ? [
+    sum,
+    told?.turn && t('最多落后 {m} 级，第 {n} 副反超', { n: told.turn.round, m: told.turn.behind }),
+    told?.ahead && t('级数从未落后'),
+    told?.firsts && t(told.firsts.who.length > 1 ? '{name}各拿了 {n} 次头游' : '{name}拿了 {n} 次头游', { name: told.firsts.who.map(name).join(t('、')), n: told.firsts.times }),
   ].filter(Boolean) : [];
   return {
     lines: on && lines.map((l, i) => <span key={i} class={`moment ${shown.value}`} style={{ '--i': i }}>{l}</span>),
