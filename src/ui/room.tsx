@@ -98,7 +98,7 @@ export function Room({ scene }: { scene: Scene }) {
   const typed = prefs.value.name;
   const asks = !typed.trim() && (!!door || !table);
   const now = scene.seats[me].name;
-  const own = naming.value && typed.trim() ? typed : asks ? t('输入名字') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
+  const own = naming.value && typed.trim() ? typed : asks ? t('输入昵称') : [ME, HOST, GUEST].some((x) => t(x) === now) ? t('你') : now;
   const begin = () => table && beginning(() => table.begin());
   const rules = (
     <button type="button" class={`gist ${table ? 'sets-room' : ''}`} onClick={() => (sheet.value = 'rules')}><Icon name={table ? 'tune' : 'book'} /><span>{table && <b>{t('房间设置')}</b>}{!table && unusual(scene.settings) ? <><b>{t('与通用规则不同：{rules}', { rules: inSet(scene.settings) ? gist(scene.settings) : unusual(scene.settings) })}</b>{!inSet(scene.settings) && gist(scene.settings, true)}</> : gist(scene.settings)}</span></button>
@@ -131,7 +131,7 @@ export function Room({ scene }: { scene: Scene }) {
                 // one's own egg gets another look, and under it one writes one's name
                 <div class="sitter self">
                   <button type="button" class="self-egg" aria-label={t('更换形象')} onClick={() => pick(seat)}><Avatar who={s} /></button>
-                  <span><button type="button" class={`self-name ${asks ? 'asks' : ''}`} aria-label={t('{name}，点击修改名字', { name: own })} onClick={() => (play('tap'), (naming.value = true))}>
+                  <span><button type="button" class={`self-name ${asks ? 'asks' : ''}`} aria-label={t('{name}，点击修改昵称', { name: own })} onClick={() => (play('tap'), (naming.value = true))}>
                     <b>{own}</b>{own !== t('你') && !asks && <small>{t('你')}</small>}<Icon name="pen" />
                   </button></span>
                 </div>

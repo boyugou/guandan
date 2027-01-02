@@ -208,31 +208,50 @@ export const failed = () => (window.guandanLan ? t('开房间失败。请连接 
 /** Where the game is on the web, for links out of an app or a file. */
 const HOME = 'https://boyugou.github.io/guandan/play/';
 const page = () => (/^https?:$/.test(location.protocol) && !window.guandanApp && !window.guandanLan ? location.origin + location.pathname : HOME);
-/** A live room may reconnect on reload. A saved match or a tab from before the notice is not consent. */
-const onlineTab = 'online-v1/';
-export const permission = signal<((yes: boolean) => void) | null>(null);
-function askOnline() {
+/** How this device goes online: straight to the others too, who may then see its address, or by the relays alone. */
+export type Online = 'direct' | 'relay';
+/** Counts up when the services named in the question change: then everybody is asked anew. */
+const SERVICES = 2;
+const answered = () => {
+  const a = get<{ services: number; way: Online }>('online');
+  return a?.services === SERVICES && (a.way === 'direct' || a.way === 'relay') ? a.way : null;
+};
+/** The answer that was given on this device, once. Null: not yet, and nothing goes online before. */
+export const online = signal<Online | null>(answered());
+window.addEventListener('storage', (e) => {
+  if (e.key === 'guandan.online' || e.key === null) online.value = answered();
+});
+const answer = (way: Online | null) => {
+  online.value = way;
+  put('online', way && { services: SERVICES, way });
+};
+export const permission = signal<((way: Online | false) => void) | null>(null);
+function askOnline(): Promise<Online | false> {
+  const known = online.peek();
+  if (known) return Promise.resolve(known);
   if (permission.peek()) return Promise.resolve(false);
-  return new Promise<boolean>((resolve) => {
-    permission.value = (yes) => {
+  return new Promise((resolve) => {
+    permission.value = (way) => {
       permission.value = null;
-      resolve(yes);
+      if (way) answer(way);
+      resolve(way);
     };
   });
 }
+/** Changed in the settings. Who has not been asked yet reads the question first. Null: to be asked again. */
+export const goOnlineBy = (way: Online | null) => void (way && !online.peek() ? askOnline() : answer(way));
 /** What this tab was doing, for when it is loaded anew: dealing, or sitting in the room of a link. */
 const tab = {
   get: () => {
     try {
-      const value = sessionStorage.getItem('guandan.tab');
-      if (value === 'alone' || value === 'lan') return value;
-      return value?.startsWith(onlineTab) ? value.slice(onlineTab.length) : null;
+      // earlier versions kept the answer here too
+      return sessionStorage.getItem('guandan.tab')?.replace(/^online-v\d\/((direct|relay)\/)?/, '') ?? null;
     } catch { return null; }
   },
   set: (what: string | null) => {
     try {
       if (what === null) sessionStorage.removeItem('guandan.tab');
-      else sessionStorage.setItem('guandan.tab', what === 'alone' || what === 'lan' ? what : onlineTab + what);
+      else sessionStorage.setItem('guandan.tab', what);
     } catch { /* then one has to press once more */ }
   },
 };
@@ -247,8 +266,8 @@ export const decline = () => {
   hash.value = '';
 };
 /** `again`: the room that was open before, for which friends have the link. */
-function newWeb(again: boolean) {
-  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k));
+function newWeb(again: boolean, direct: boolean) {
+  const web = new WebRoom(page(), again ? get<Kept>('room') : null, (k) => put('room', k), direct);
   tab.set(session.peek()?.table?.game ? 'deals' : 'seats');
   return web;
 }
@@ -257,8 +276,9 @@ export const canOpenWeb = canSeal;
 export async function openWeb() {
   const door = session.value?.door;
   if (!door || door.web.value) return;
-  if (!(await askOnline()) || door !== session.peek()?.door || door.web.peek()) return;
-  await door.also((door.web.value = newWeb(false)));
+  const way = await askOnline();
+  if (!way || door !== session.peek()?.door || door.web.peek()) return;
+  await door.also((door.web.value = newWeb(false, way === 'direct')));
 }
 // the page is about to be loaded anew for a new version: resume() goes on from here
 before.leaving = () => {
@@ -278,7 +298,8 @@ function resume() {
     if (was === 'lan') return !webRoom() && invited() ? join() : undefined;
     return saved.value ? goOn() : sitAlone(false);
   }
-  if (was === webRoom()) return join();
+  // without an answer the link is only looked at, as by anybody who opens it
+  if (was === webRoom()) return online.peek() ? void join() : tab.set(null);
   if ((was !== 'deals' && was !== 'seats') || window.guandanLan || !get('room') || webRoom()) return tab.set(null);
   // who sat in the room without a match gets no older one on the table
   if (was === 'deals' && saved.value) restoreMatch();
@@ -380,8 +401,8 @@ export async function invite() {
 export const opening = signal<Table | null>(null);
 async function roomOpens(again: boolean) {
   let s = session.value;
-  const resuming = again && ['deals', 'seats'].includes(tab.get() ?? '');
-  if (!window.guandanLan && !resuming && (!(await askOnline()) || session.peek() !== s)) return;
+  const way = window.guandanLan ? null : await askOnline();
+  if (way === false || session.peek() !== s) return;
   if (!s) {
     sitAlone(false, true);
     s = session.value!;
@@ -391,7 +412,7 @@ async function roomOpens(again: boolean) {
   roomFailed.value = false;
   if (!again) excluded.value = new Set();
   s.table.invite(again);
-  const lan = window.guandanLan ?? newWeb(again);
+  const lan = window.guandanLan ?? newWeb(again, way === 'direct');
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   if (opening.value === s.table) opening.value = null;
   if (!door) return;
@@ -421,10 +442,11 @@ export function closeRoom() {
 export async function join() {
   const mark = webRoom();
   if (mark) {
-    if (tab.get() !== mark && (!(await askOnline()) || webRoom() !== mark || session.peek())) return;
+    const by = await askOnline();
+    if (!by || webRoom() !== mark || session.peek()) return;
     const who = { ...me(), name: cleanName(prefs.value.name) || GUEST };
     tab.set(mark);
-    const way = new WebWay(mark);
+    const way = new WebWay(mark, by === 'direct');
     way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
     session.value = { link: far(way, who), table: null, door: null, way };
     return;
@@ -443,9 +465,7 @@ export const left = () => {
 export const mayLeave = () => (left().length ? void (sheet.value = 'leave') : leave());
 /** The host has gone and will be back: waits under the same link. */
 export function waitForHost() {
-  const agreed = tab.get();
   leave();
-  tab.set(agreed);
   join();
 }
 export function leave() {

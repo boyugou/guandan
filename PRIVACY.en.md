@@ -5,7 +5,7 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 ## Privacy choices
 
 - **Decline online play.** In recent versions you can decline and still play solo or use local invitations. Previewing an invitation, playing alone or using only a local invitation does not contact the online room services.
-- **Disconnect.** Leave or close the room. Closing it revokes the link. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
+- **Disconnect.** Leave to stop connections. Resuming a paused web game may reactivate its link. To revoke it, the host can close the room at the seats. Reloading or recovering a connection may rejoin the same session after you agree. Older versions may connect when you open an invitation.
 - **Clear local game data.** Close other Guandan tabs. On the home screen in recent versions choose Settings → Privacy Policy → Clear local game data and confirm. This clears names, settings, local and seat IDs, saves and records in this app or site, including the Apple app’s copy. A new local ID is generated on restart. You can also erase just your match record.
 - **Manage access.** Revoke local network access in system settings or microphone access in your browser. Choose Block players in Settings or Menu during play.
 
@@ -24,7 +24,8 @@ Guandan is developed by Boyu Gou. Play solo offline with on-device bots. There a
 ## Online invitations
 
 - Four public MQTT relays are run by EMQ, HiveMQ and Eclipse Mosquitto. Cloudflare STUN helps establish direct connections. Older versions may also use Xiaomi STUN. Relays forward messages encrypted on your device during setup and when direct connections are unreliable. The invitation key after `#` is absent from the page request.
-- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. Direct peers can see each other’s IP addresses. We have not verified all providers’ retention periods for connection logs.
+- Providers can see IP addresses, connection times and traffic volumes. Relays also see a room routing ID. An attempt to connect directly can reveal IP addresses to peers. We have not verified all providers’ retention periods for connection logs.
+- In recent versions, if the host or a guest chooses Relay only, that pair will not attempt a direct connection or use voice. The choice is saved on this device. Change it under Settings → My settings → Online play. It applies from the next room on. Choose Ask first to be asked again. Update everyone’s game first. Older versions lack this option.
 
 ## Voice and local invitations
 
