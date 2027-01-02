@@ -382,7 +382,8 @@ const T = {
     const c0 = held[0];
     say(await no({ do: 'play', move: { kind: 1, key: c0 >> 2, cards: [c0] }, turn: turn - 1 }, 'turn'), 'for an older turn: refused');
     say(await no({ do: 'play', move: { kind: 1, key: foreign[0] >> 2, cards: [foreign[0]] }, turn }, 'move'), 'cards not held: refused');
-    say(await no({ do: 'play', move: { kind: 10, key: 0, cards: [52, 52, 53, 53] }, turn }, 'move') || held.filter((c) => c >= 52).length === 4, 'four jokers out of the sleeve: refused');
+    // one deal in three hundred gives them all four: then it is a play like any other, and the turn would be over
+    if (held.filter((c) => c >= 52).length < 4) say(await no({ do: 'play', move: { kind: 10, key: 0, cards: [52, 52, 53, 53] }, turn }, 'move'), 'four jokers out of the sleeve: refused');
     say(await no({ do: 'play', move: { kind: 8, key: 3, cards: [c0, c0, c0, c0] }, turn }, 'move'), 'the same card four times: refused');
     say(await no({ do: 'play', move: { kind: 11, key: 0, cards: [c0] }, turn }, 'move'), 'giving back when nobody asked: refused');
     for (const j of junk.slice(0, 7).concat('{"do":"play","turn":1e99,"move":{}}', `{"do":"play","turn":${turn},"move":{"kind":1,"key":0,"cards":[${'0,'.repeat(40)}0]}}`, '{"do":"say","what":-1}', '{"do":"say","what":63}', '{"do":"sit","seat":2}')) w.say(j);
