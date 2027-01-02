@@ -179,6 +179,14 @@ describe('say', () => {
     v.prepare([4, 0]);
     expect(fetched).toEqual([0, 1, 2, 3, 4, 0]);
   });
+  it('keeps the voices of all six at a table for six, and four again after it', async () => {
+    const six = [0, 1, 2, 3, 4, 5];
+    v.prepare(six); v.prepare(six);
+    for (const f of [...six, ...six]) { v.say(f, 's3'); await settle(); sources.at(-1)!.end(); }
+    expect(fetched).toEqual(six);
+    v.prepare([0, 1, 2, 3]); v.prepare([4]);
+    expect(fetched).toEqual([...six, 4]);
+  });
   it('stays silent while the page sleeps, for unknown lines, and when a voice cannot be had', async () => {
     ctx.state = 'suspended'; v.say(0, 's3'); ctx.state = 'running';
     v.say(0, 'nothing like it'); await settle();
