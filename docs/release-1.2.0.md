@@ -24,6 +24,7 @@
 - **点错了牌可以收回。** 要在下一家出牌前收回，并且对手都同意。独自和机器人打时，自己下次出牌前都能收回。每人每副一次，房主可以关掉。
 - **打到一半也能改规则**，从下一副起生效。可以提前结束，也可以「从指定级数打起」，接着打以前没打完的一场。
 - **坐满以后可以观看。** 再来的好友能看牌局，看不到任何人的手牌，有空座位时自动入座。
+- **聊天短句重新写过**，一共 29 句，点两下就能说，八个角色都有配音。等好友加入时，在座位上也能发。
 - 两副牌之间可以换座位，开始前可以随机分队。一场打完，能看到这个房间里每个人赢了几场，也能把结果存成图片。
 - 被房主移出的人不能再用原来的链接加入，除非房主允许或对方换了设备。可以屏蔽玩家。昵称和打字里的辱骂和链接会被拦下。
 - 第一次联网前会先询问，可以选择只用中转，不让同桌看到你的 IP 地址。
@@ -89,6 +90,7 @@ Six can play now, with friends or with bots. Cards are easier to read, and setti
 - **Take back a misplay** before the next player plays, if all opponents agree. Alone against bots you can do so until you play again. Once per round each, and the host can turn it off.
 - **Change the rules during a match**, from the next round on. You can also end a match early, or begin at the levels where an earlier one stopped.
 - **Watch a full table.** More friends can look on without seeing any hand. They get a seat when one is free.
+- **New quick phrases**: 29 lines, each two taps away and spoken by all eight characters in Chinese. You can send them at the seats too, while friends arrive.
 - Change seats between rounds, draw random teams, see how many matches each person has won in the room, and save the result as a picture.
 - Someone the host removed cannot return by the same link unless the host allows it or they use another device. You can block players. Abusive words and links are filtered from names and messages.
 - The game asks before it goes online for the first time. Choose **Relay only** to keep your IP address from the other players.

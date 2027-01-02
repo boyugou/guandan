@@ -9,7 +9,7 @@ import { findBlip, type Cut, type Sprite } from '../src/audio/sprite';
 import { compose, NAMES, program } from '../src/audio/tune';
 import { Voices } from '../src/audio/voice';
 import { Kind, PASS, type Move } from '../src/engine/engine';
-import { PHRASES } from '../src/ui/words';
+import { zh } from '../src/lang/zh.phrases';
 
 const lineFor = (kind: Kind, key: number, n: number, level = 0) => lineOf({ kind, key, cards: Array(n).fill(0) } as Move, level);
 
@@ -42,7 +42,7 @@ const FACES = index as unknown as Record<string, Cut>[];
 describe('the clips', () => {
   it('are there for every call, count and phrase, in all eight voices', () => {
     expect(FACES).toHaveLength(8);
-    const wanted = new Set(['wind', 'resist', 'won', 'lost', 'ally', 'cross', 'think', ...PHRASES.map((_, i) => `say${i}`), ...Array.from({ length: 10 }, (_, n) => `left${n + 1}`)]);
+    const wanted = new Set(['wind', 'resist', 'won', 'lost', 'ally', 'cross', 'think', ...Object.keys(zh.says).map((i) => `say${i}`), ...Array.from({ length: 10 }, (_, n) => `left${n + 1}`)]);
     for (const level of [0, 8, 12]) for (const [kind, key, n] of MOVES) wanted.add(lineFor(kind, key, n, level));
     for (const mine of FACES) expect([...wanted].filter((id) => !(id in mine))).toEqual([]);
   });
@@ -59,7 +59,7 @@ describe('the clips', () => {
   });
   it('say what the bubbles show', () => {
     const script = readFileSync(new URL('../art/voices.py', import.meta.url), 'utf8');
-    for (const p of PHRASES) expect(script).toContain(`("${p}", `);
+    for (const p of Object.values(zh.says)) expect(script).toContain(`("${p}", `);
   });
   it('are measured from the blip, wherever the decoder puts it', () => {
     const d = new Float32Array(32000).map((_, i) => (i >= 5000 && i < 5064 ? 0.8 : i < 5000 ? 0.001 : 0.5 * +(i > 20000)));

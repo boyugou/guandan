@@ -1,4 +1,4 @@
-import { Kind, type Card, type Move, type Seat } from '../engine/engine';
+import { Kind, Phase, type Card, type Move, type Seat } from '../engine/engine';
 import { each, t } from '../lang';
 import type { Level, Recall, Scene } from '../table/protocol';
 
@@ -54,9 +54,21 @@ export function fullName(m: Move, level: number): string {
 }
 export const isBomb = (m: Move) => m.kind === Kind.Bomb || m.kind === Kind.StraightFlush || m.kind === Kind.JokerBomb;
 
-/** Spoken as well, word for word: PHRASES in art/voices.py. */
-export const PHRASES = each(() => [t('来来来，坐下打一局'), t('快点呀，茶都凉了'), t('这牌打得漂亮！'), t('你先走，我来挡着'), t('这把可就靠你了'), t('哎，别拆我的台呀'), t('手气真好呀'), t('哎呀，出错了！'), t('等我想想'), t('炸得好！'), t('再来一局，不许走'), t('承让，承让')]);
+/** In the order of `FIRST` in src/table/say.ts. */
 export const FACES = ['👍', '😂', '😭', '😡', '🤔', '😴', '🎉', '🥚'];
+
+/** So many cards left are few. */
+const FEW = 6;
+/** What one would say just now. It goes only by what the whole table sees: by one's own cards it would tell what they are. */
+export function fitting({ look, me }: Pick<Scene, 'look' | 'me'>): number[] {
+  if (!look) return [0, 36, 15];
+  if (look.phase >= Phase.RoundOver) return [10, 11, 34];
+  if (look.last && isBomb(look.last) && look.lastPlayer !== me) return [23, 9, 24];
+  const mine = look.current === me;
+  if (look.left.some((n, s) => s !== me && n && n <= FEW)) return [mine ? 14 : 12, 16, 20];
+  if (mine) return [14, 15, 16];
+  return look.log.filter((x) => x.p === me).at(-1)?.m.kind === Kind.Pass ? [12, 17, 18] : [12, 1, 13];
+}
 
 export const team = (s: number) => (s & 1) as 0 | 1;
 /** Whether somebody is called 你. Whoever looks on sees the table from a seat that is not theirs. */
