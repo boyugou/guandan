@@ -3,6 +3,7 @@ import { play } from '../audio';
 import { t } from '../lang';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
+import { opened } from '../practice/session';
 import { arrived } from '../table/thinker';
 import { Button, IconButton } from './kit';
 import { live } from './live';
@@ -33,7 +34,7 @@ export function Home() {
     const t = setTimeout(callRobots, 600);
     return () => clearTimeout(t);
   }, [there]);
-  const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.rules, CELL.settings];
+  const cells = [...(s ? [CELL.goOn] : []), CELL.start, ...(canHost() ? [CELL.room] : []), CELL.practice, CELL.rules, CELL.settings];
   const key = cells.join();
   const going = useRef(false);
   const pick = (cell: number) => {
@@ -41,6 +42,7 @@ export function Home() {
     if (going.current) return;
     play('pick');
     if (cell === CELL.settings) return void (sheet.value = 'settings');
+    if (cell === CELL.practice) return void (opened.value = true);
     if (cell === CELL.start) return beginning(() => take(cell));
     take(cell);
   };
@@ -67,6 +69,7 @@ export function Home() {
           {s && <button type="button" onClick={() => pick(CELL.goOn)}>{t('接着上回打')}</button>}
           <button type="button" onClick={() => pick(CELL.start)}>{t('和机器人打')}</button>
           {canHost() && <button type="button" onClick={() => pick(CELL.room)}>{t('开房间，和朋友打')}</button>}
+          <button type="button" onClick={() => pick(CELL.practice)}>{t('练牌')}</button>
           <button type="button" onClick={() => pick(CELL.rules)}>{t('挑对手，改规矩')}</button>
           <button type="button" onClick={() => pick(CELL.settings)}>{t('设置')}</button>
         </div>
@@ -81,7 +84,7 @@ export function Home() {
         {s && <Button kind="main" onClick={goOn}>{t('接着上回打')}</Button>}
         <Button kind={s ? 'plain' : 'main'} onClick={() => beginning(() => sitAlone(true))}>{t('和机器人打')}</Button>
         {canHost() && <Button onClick={openRoom}>{t('开房间，和朋友打')}</Button>}
-        <Button kind="quiet" onClick={() => sitAlone(false)}>{t('挑对手，改规矩')}</Button>
+        <div class="lesser"><Button kind="quiet" onClick={() => (opened.value = true)}>{t('练牌')}</Button><Button kind="quiet" onClick={() => sitAlone(false)}>{t('挑对手，改规矩')}</Button></div>
         <p class="coming" role="status">{arrived.value === -1 ? t('机器人的本事没取到，先由简单的机器人陪你打') : arrived.value < 1 && arrived.value > 0 ? t('机器人在路上 {n}%', { n: Math.round(arrived.value * 100) }) : ' '}</p>
       </div>
       <nav class="tools"><IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} /></nav>

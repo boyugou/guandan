@@ -10,6 +10,7 @@ import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
 import { GUEST, ME, type Level, type Settings } from '../table/protocol';
+import type { Practice } from '../practice/session';
 import type { Gap, Habits, Shape, Way } from './arrange';
 import type { Drive } from '../scene/stage';
 import type { PlaceId } from './place';
@@ -104,11 +105,11 @@ export const prefer = (p: Partial<Prefs>) => (prefs.value = { ...prefs.value, ..
 const SETUP: Setup = { settings: SETTINGS, levels: [3, 3, 3, 3] };
 /** How many levels there are. What was chosen when there were four meant something else. */
 const OF = 7;
-const kept = get<Setup & { of?: number }>('setup');
-export const setup = signal<Setup>(kept ? { levels: (kept.of === OF && kept.levels) || SETUP.levels, settings: settle(kept.settings) } : SETUP);
+const setups = get<Setup & { of?: number }>('setup');
+export const setup = signal<Setup>(setups ? { levels: (setups.of === OF && setups.levels) || SETUP.levels, settings: settle(setups.settings) } : SETUP);
 effect(() => put('setup', { ...setup.value, of: OF }));
 
-const pace = { ...PACE };
+export const pace = { ...PACE };
 effect(() => {
   const { tempo } = prefs.value;
   Object.assign(pace, { robot: PACE.robot * tempo, trick: PACE.trick * tempo });
@@ -132,7 +133,7 @@ export function wear({ face, look }: Dressed) {
 // ---- the engine ----
 
 export let engine: Engine;
-let robots: Robots;
+export let robots: Robots;
 export async function start() {
   engine = await Engine.start(await rules());
   robots = new Robots(engine);
@@ -144,7 +145,9 @@ export const callRobots = () => void robots.call();
 // ---- where we are ----
 
 /** At home, at a table of one's own, or at somebody else's. */
-export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay }
+export interface Session { link: Link; table: Table | null; door: Door | null; /** to a room on the web */ way?: WebWay; /** not the match, but something beside it: src/practice */ practice?: Practice }
+/** Told when a round played here is over: src/practice/session.ts writes it down. */
+export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
@@ -269,6 +272,7 @@ function sitDown(table: Table, door: Door | null = null) {
     put('seats', { ...s, game: null });
     // back at the seats the match is kept until another one begins
     if (!table.game) return;
+    hooks.write?.(table, s);
     // one that is over is nothing to come back to
     saved.value = table.game.look(0).phase !== Phase.MatchOver ? s : null;
   };
@@ -392,7 +396,8 @@ export function waitForHost() {
 export function leave() {
   const s = session.value;
   if (!s) return;
-  if (s.table) {
+  if (s.practice) s.table?.close();
+  else if (s.table) {
     // Who only looked at the seats keeps the match that was put away before.
     const { game } = s.table;
     const later = !!game && game.look(0).phase !== Phase.MatchOver;

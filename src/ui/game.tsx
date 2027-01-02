@@ -8,11 +8,12 @@ import { hints as cheapest } from './arrange';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
-import { canGroup, chosen, chosenCards, clear, choose, columns, engine, face, group, grouped, Hand, layHand, nextWay, people, sorting, take, undo } from './hand';
+import { canGroup, chosen, chosenCards, clear, choose, columns, engine, face, group, grouped, Hand, layFlat, layHand, nextWay, people, sorting, take, undo } from './hand';
 import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
 import { RoomSheet } from './invite';
+import { PracticeTools, Trying } from './practice';
 import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
@@ -33,7 +34,7 @@ export function spread(m: Move, level: number): Card[] {
   return [...m.cards].sort((a, b) => +(a === wild) - +(b === wild) || (m.kind === Kind.FullHouse ? n(b) - n(a) : 0) || rank(a) - rank(b) || a - b);
 }
 
-const Cards = ({ cards, level, class: more = '' }: { cards: Card[]; level: number; class?: string }) => (
+export const Cards = ({ cards, level, class: more = '' }: { cards: Card[]; level: number; class?: string }) => (
   <div class={`fan ${more}`} style={{ '--n': cards.length }}>
     {cards.map((c, i) => <Face key={`${c}-${i}`} card={c} level={level} style={{ zIndex: i }} />)}
   </div>
@@ -182,11 +183,11 @@ export function useTurn(scene: Scene) {
   // the hand has to be there before it is drawn
   useMemo(() => {
     people.value = scene.seats.length as People;
-    take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
-    face(look.last, look.current === look.me && look.phase === Phase.Play);
+    take(look.hand, look.level, `${scene.watch || session.peek()?.practice ? '~' : ''}${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
+    face(look.last, !scene.watch && look.current === look.me && look.phase === Phase.Play);
   }, [scene]);
   useEffect(() => {
-    react(before.current, scene);
+    if (!scene.watch) react(before.current, scene);
     if (before.current?.look?.round !== look.round) hidden.value = false;
     if (before.current?.turn !== scene.turn) asking.value = null;
     // what was said about a move is over with it
@@ -202,7 +203,7 @@ export function useTurn(scene: Scene) {
   const self = scene.seats[look.me];
   const auto = self.kind === 'person' && self.auto;
   const giving = mine && look.phase === Phase.Return;
-  const acting = mine && !auto && sent.value !== scene.turn;
+  const acting = mine && !scene.watch && !auto && sent.value !== scene.turn;
   const cards = chosenCards.value;
   const readings = useMemo(() => {
     if (!cards.length || !acting) return [];
@@ -235,7 +236,7 @@ export function useTurn(scene: Scene) {
     const h = hints.current!;
     const good = h.moves.filter((m) => m.kind !== Kind.Pass);
     const first = h.moves[0];
-    if (!good.length) return say(t('没有牌压得过'));
+    if (!good.length) return say(look.can === false ? t('没有牌压得过') : t('建议不出'));
     if (h.at < 0 && first.kind === Kind.Pass) {
       h.at = 0;
       clear();
@@ -284,11 +285,13 @@ export function useTurn(scene: Scene) {
     nextWay();
     say(tellWay());
   };
+  const watch = useRef(false);
+  watch.current = !!scene.watch;
   const act = useRef({ playChosen, pass, hint, sort });
   act.current = { playChosen, pass, hint, sort };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
+      if (watch.current || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.shade') || (e.target as Element).closest?.('button, input')) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Enter') act.current.playChosen();
       else if (k === 'p' || e.key === 'Backspace') act.current.pass();
@@ -318,14 +321,14 @@ export function useTurn(scene: Scene) {
 
 export function Table({ scene }: { scene: Scene }) {
   const { look, link, cards, readings, asking, warned, hidden, note, auto, giving, acting, send, playChosen, pass, hint, sort } = useTurn(scene);
-  const { door } = session.value!;
+  const { door, practice } = session.value!;
   const open = useSignal<'past' | 'talk' | 'room' | null>(null);
   const over = look.phase >= Phase.RoundOver;
   const seats = seatsOf(scene.seats.length).map((i) => ((look.me + i) % scene.seats.length) as Seat);
   // the next round has nothing to look back at yet
   useEffect(() => void (open.peek() === 'past' && (open.value = null)), [look.round]);
   const width = stage.value.w - 24 - insets.value / 2;
-  const { high } = layHand(columns.value, width, stage.value.h, prefs.value);
+  const { high } = scene.watch ? layFlat(columns.value, width, stage.value.h) : layHand(columns.value, width, stage.value.h, prefs.value);
   // as high as it has been in this round: nothing moves while the cards go
   const steady = useRef({ of: '', high: 0 });
   const of = `${look.round} ${look.me} ${width} ${stage.value.h} ${prefs.value.big} ${prefs.value.shape} ${prefs.value.arrange}`;
@@ -333,7 +336,9 @@ export function Table({ scene }: { scene: Scene }) {
   const counting = prefs.value.counter && !!look.out && !over;
   const { lefty } = prefs.value;
   const u = unit(), edge = insets.value / 2 + 12 * u;
-  const bare = plan(steady.current.high, counting, null, seats.length);
+  // the look-back stands where the buttons are else, and is higher
+  const top = steady.current.high + (scene.watch ? 42 * u : 0);
+  const bare = plan(top, counting, null, seats.length);
   const low = bare.acts < 290 * u;
   // no larger than it must be, so that what was played is seen beside it
   const talk = Math.min(u, Math.max(1, stage.value.w / 1090));
@@ -341,26 +346,30 @@ export function Table({ scene }: { scene: Scene }) {
   const sorter = bare.acts >= 302 + 62 * u && stage.value.w >= 900 ? edge + 286 : 0;
   const arranging = sorting.value && !over;
   const panel = open.value === 'talk' && !low ? { width: edge + 330 * talk + 10 * u, right: !lefty } : arranging && sorter ? { width: sorter + 10 * u, right: lefty } : null;
-  const at = panel ? plan(steady.current.high, counting, panel, seats.length) : bare;
+  const at = panel ? plan(top, counting, panel, seats.length) : bare;
   // upright the cards of the tribute reach higher than a play
   const panels = at.panels - (at.tall && look.tribute.length && !look.log.length ? at.cw * 0.6 : 0);
   return (
-    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--count': `${at.count}px`, '--talk': talk }}
+    <main class={`table ${over ? 'over' : ''} ${giving ? 'giving' : ''} ${acting ? 'acting' : ''} ${scene.watch ? 'watched' : ''}`} style={{ '--hand': `${steady.current.high}px`, '--panels': `${stage.value.h - panels}px`, '--count': `${at.count}px`, '--talk': talk }}
       // a tap beside an open panel closes the panel, and the cards stay chosen
-      onPointerDown={(e) => e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
-      <Levels scene={scene} look={look} />
-      <Way scene={scene} look={look} />
+      onPointerDown={(e) => scene.watch || e.button > 0 || open.value === 'talk' || writing.value || (e.target as Element).closest('.hand, button, .shade, .talk, .acts, .sorter, .way-panel') || putAway() || (sorting.peek() ? (sorting.value = false) : clear())}>
+      {practice?.kind !== 'problem' && <Levels scene={scene} look={look} />}
+      {!practice && <Way scene={scene} look={look} />}
       {counting && <Counter look={look} />}
       <nav class="tools">
         <MicButton />
-        <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
+        <PastButton may={over || !!practice || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
-        {/* robots play with four only */}
-        {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
-        <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+        {practice ? <PracticeTools scene={scene} practice={practice} /> : (
+          <>
+            {/* robots play with four only */}
+            {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
+            <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
+          </>
+        )}
       </nav>
       <Yolk look={look} plan={at} />
-      {seats.map((s) => <Player key={s} scene={scene} look={look} seat={s} plan={at} />)}
+      {seats.map((s) => <Player key={s} scene={scene} look={look} seat={s} plan={at} open={practice?.kind === 'problem' && !over ? practice.table.game?.look(s).hand : undefined} />)}
       <Pile key={`${look.round} ${look.me}`} scene={scene} look={look} plan={at} />
       <Tribute scene={scene} look={look} plan={at} />
       <Burst plan={at} />
@@ -368,7 +377,7 @@ export function Table({ scene }: { scene: Scene }) {
 
       <div class="bottom">
         {acting && <Clock scene={scene} mine />}
-        <div class="acts">
+        {!scene.watch && <div class="acts">
           <div class="sorting">
             <SortButton sort={sort} />
             {canGroup.value && <Button kind="quiet" onClick={group}><Icon name="group" />{grouped.value ? t('拆开') : t('成组')}</Button>}
@@ -389,15 +398,15 @@ export function Table({ scene }: { scene: Scene }) {
             : !over && look.finished.includes(look.me) ? <p class="note">{t('你出完了，看他们打')}</p> : null}
           </div>
           <div class="talking">
-            <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />
+            {practice ? <Trying practice={practice} over={over} /> : <IconButton name="talk" label={t('说句话')} class="icon-button talk-button" onClick={() => (open.value = open.value === 'talk' ? null : 'talk')} />}
           </div>
-        </div>
-        <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0} />
+        </div>}
+        <Hand level={look.level} width={width} give={giving && !auto ? look.give : undefined} dealt={look.log.length === 0 && !scene.watch} looked={scene.watch} />
         {look.finished.includes(look.me) && !over && <span class="done">{placeOf(look.finished.indexOf(look.me), scene.seats.length)}</span>}
       </div>
 
-      {sorting.value && !over && <Sorter buttons={panels} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
-      {over && look.result && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
+      {sorting.value && !over && !scene.watch && <Sorter buttons={panels} free={[at.tall ? stage.value.w * 0.62 : Math.max(sorter, at.pile[0] - at.cw * 1.9), panels]} level={look.level} />}
+      {over && look.result && !practice && <RoundOver scene={scene} look={look} hidden={hidden.value} onHide={() => (hidden.value = !hidden.value)} ask={() => link.ask({ do: 'ready' })} />}
       {open.value === 'past' && look.leads.length > 0 && <Past scene={scene} look={look} onClose={() => (open.value = null)} />}
       {open.value === 'talk' && <Talk scene={scene} low={low} onClose={() => (open.value = null)} onSay={(what) => (link.ask({ do: 'say', what }), (open.value = null))} />}
       {open.value === 'room' && door && <RoomSheet onClose={() => (open.value = null)} />}

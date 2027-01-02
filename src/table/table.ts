@@ -53,11 +53,15 @@ export interface Saved {
   story?: Story | null;
   /** Who has gone, and where they sat. */
   sat?: Sat[];
+  round?: Played | null;
 }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
 type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
+
+/** A round from its deal on: the game before anything was done, and then seat, kind, key, whether a robot did it, cards. */
+export interface Played { start: string; moves: number[][] }
 
 export interface Pace {
   /** How long a robot seems to think at least, in ms. */
@@ -78,8 +82,8 @@ const ORDER: Seat[] = [0, 2, 1, 3, 4, 5];
 /** The eggs by their faces: tea egg, salted duck egg, quail egg, red egg, white egg, farm egg, century egg, porcelain. */
 export const NAMES = [zh('老秦'), zh('三姐'), zh('豆豆'), zh('小满'), zh('小周'), zh('大刘'), zh('九爷'), zh('梅姨')];
 
-const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
-const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const text = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+export const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** As long as eight Chinese characters or sixteen letters. */
 export const cleanName = (name: string) => {
@@ -92,6 +96,8 @@ export class Table {
   game: Game | null = null;
   /** null where the beginning of the match is not known. */
   private story: Story | null = null;
+  /** The round that goes on, to look back at. */
+  round: Played | null = null;
   private chairs: Chair[];
   private readonly people = new Map<string, Person>();
   private ready = new Set<Seat>();
@@ -208,7 +214,7 @@ export class Table {
       // who comes into a new room with another key is known by the name, as long as the seat is free
       const old = this.sat.get(key) ?? [...this.sat.values()].find((x) => x.name && x.name === called && this.chairs[x.seat] && !this.chairs[x.seat].person);
       const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
-      const round = this.round();
+      const round = this.nth();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
       const seat = old && empty.includes(old.seat) ? old.seat
         : old && round && old.round === round ? undefined
@@ -268,7 +274,7 @@ export class Table {
     if (seat !== null) {
       this.chairs[seat].person = null;
       this.ready.delete(seat);
-      this.sat.set(p.key, { key: p.key, seat, place: p.place, round: this.round() });
+      this.sat.set(p.key, { key: p.key, seat, place: p.place, round: this.nth() });
       // the oldest is forgotten first
       if (this.sat.size > 24) this.sat.delete(this.sat.keys().next().value!);
     }
@@ -276,7 +282,7 @@ export class Table {
   }
 
   /** The round that is being played, 0 if none is. */
-  private round(): number {
+  private nth(): number {
     return this.game && !this.over() ? this.game.look(0).round : 0;
   }
 
@@ -479,6 +485,7 @@ export class Table {
     this.story = begun();
     // what was seen in the match before is over
     for (const x of this.sat.values()) x.round = 0, delete x.name;
+    this.record();
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
       p.auto = false;
@@ -524,9 +531,15 @@ export class Table {
     return phase === Phase.RoundOver || phase === Phase.MatchOver;
   }
 
-  private play(seat: Seat, move: Move): boolean {
+  /** Writes the round down from here on. With six there is nothing to practise with, and it would be kept in vain. */
+  private record() {
+    this.round = this.game && !this.six ? { start: text(this.game.save()), moves: [] } : null;
+  }
+
+  private play(seat: Seat, move: Move, robot = false): boolean {
     if (!this.game?.play(seat, move)) return false;
     this.story &&= tell(this.story, this.engine, this.game.look(seat), seat, move);
+    this.round?.moves.push([seat, move.kind, move.key, +robot, ...move.cards]);
     this.changed();
     return true;
   }
@@ -576,6 +589,7 @@ export class Table {
         // after the last round of a match comes the first of another
         if (look.phase === Phase.MatchOver) this.story = begun();
         game.next();
+        this.record();
         this.changed();
       };
       // nobody here at all: the match waits for somebody to come back
@@ -635,7 +649,7 @@ export class Table {
     if (pause > 0) await new Promise((r) => setTimeout(r, pause));
     if (epoch !== this.epoch || this.game !== game) return;
     // a robot never holds up the table, whatever it answers
-    if (!this.play(seat, move)) this.play(seat, game.legal()[0] ?? PASS);
+    if (!this.play(seat, move, true)) this.play(seat, game.legal()[0] ?? PASS, true);
   }
 
   // ---- what everybody sees ----
@@ -705,6 +719,7 @@ export class Table {
       game: this.game && text(this.game.save()),
       story: this.game && this.story,
       sat: [...this.sat.values()],
+      round: this.game && this.round,
     };
   }
 
@@ -720,6 +735,7 @@ export class Table {
         // one round is told when it is over, so that there is one less than are played
         const { story } = saved, look = t.game.look(0);
         if (isStory(story) && story.rounds.length === look.round - (look.phase < Phase.RoundOver ? 1 : 0)) t.story = story;
+        t.round = saved.round ?? null;
       }
       saved.chairs.forEach((c, s) => {
         if (typeof c.face === 'number' && NAMES[c.face]) t.chairs[s].face = c.face;

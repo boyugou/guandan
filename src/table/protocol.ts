@@ -50,6 +50,8 @@ export interface Scene {
   waited?: { ms: number; knocks: number[] };
   /** Only once the match is over, and where the table has seen all of it. */
   story?: Story;
+  /** Only to be looked at: nobody is to move. */
+  watch?: true;
 }
 
 /** With the names of the robots, and of those who gave none, in the language of this device and not of the one that deals. */

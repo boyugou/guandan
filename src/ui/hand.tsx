@@ -46,13 +46,16 @@ const fix = (cols: Column[] | null) => {
 export const grouped = computed(() => own.value.some((g) => g.length === chosen.value.size && g.every((id) => chosen.value.has(id))));
 export const canGroup = computed(() => chosen.value.size > 1);
 
-/** Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. */
+/**
+ * Takes over a hand as the table sees it. Cards that stay keep their place, those that were chosen go first. One that is only
+ * practised with has a name with ~ before it: it is not written down, and that of the match is found again afterwards.
+ */
 export const take = (hand: Card[], level: number, which: string, untouched: boolean) => batch(() => {
   // another hand, also where a new match begins with the same round; not when only the picture of the table is another one
   const known = ids.peek().map(cardOf);
   const others = hand.filter((c) => !known.includes(c)).length;
   if (which !== round || others > 2 || others === hand.length) forget();
-  if (!ids.peek().length && hand.length) {
+  if (!ids.peek().length && hand.length && which[0] !== '~') {
     const old = get<Kept>('hand');
     const pool = old?.round === which && Array.isArray(old.ids) ? old.ids.map(cardOf) : [];
     // a card or two may have been given away and received since
@@ -88,7 +91,7 @@ function forget() {
 }
 effect(() => {
   const now: Kept = { round, ids: ids.value, own: own.value, fixed: fixed.value };
-  if (now.ids.length) put('hand', now);
+  if (now.ids.length && round[0] !== '~') put('hand', now);
 });
 
 /** How strong each rank is at this level, asked from the engine. */
@@ -181,6 +184,13 @@ export function drop(moved: Id[], at: number, into: boolean) {
 const INDEX = 0.45;
 /** The least: just the rank. */
 const CLOSE = 0.42;
+/** To look at only: one row, as large for the last card as for the 27 of the deal. */
+export const layFlat = (cols: Column[], w: number, h: number): Plan => {
+  const cw = Math.min(100, h * 0.3, (w - 8) / 12.8);
+  const laid = layRows(cols, { rows: 1, room: w - 8 - cw, most: cw * 0.62, least: 0, gap: () => cw * 0.05 });
+  return { ...laid, cw, strip: 0, lift: 0, high: cw * 1.4 + 10 };
+};
+
 export interface Plan extends Laid { /** how wide a card is, in px */ cw: number; strip: number; /** the room that the hand takes */ high: number; /** how far the second row is above the first */ lift: number }
 /** Where the cards lie in the plain picture, and how large they are. */
 export function layHand(cols: Column[], w: number, h: number, p: Pick<Prefs, 'big' | 'shape' | 'gap' | 'arrange'>): Plan {
@@ -265,7 +275,7 @@ export function byRank(key: string, one: boolean): boolean {
 export const REST = 260;
 export const STRAY = 9;
 
-export function Hand({ give, level, width, dealt }: { give?: Card[]; level: number; width: number; dealt: boolean }) {
+export function Hand({ give, level, width, dealt, looked }: { give?: Card[]; level: number; width: number; dealt: boolean; /** nobody touches it */ looked?: boolean }) {
   const { h } = stage.value;
   const sel = chosen.value;
   const box = useRef<HTMLDivElement>(null);
@@ -276,7 +286,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
   const held = useRef(signal<{ ids: Id[]; x: number; y: number; at: number; into: boolean } | null>(null)).current;
   const carried = held.value && held.value.ids.every((id) => columns.value.some((c) => c.ids.includes(id))) ? held.value : null;
   const cols = carried ? move(columns.value, carried.ids, carried.at, carried.into) : columns.value;
-  const laid = layHand(cols, width, h, prefs.value);
+  const laid = looked ? layFlat(cols, width, h) : layHand(cols, width, h, prefs.value);
   const { cw, lift: back, high } = laid;
   const half = Math.max(0, ...laid.parts.flatMap((p) => p.cards.map((c) => Math.abs(c.x)))) + cw / 2;
 
@@ -296,7 +306,7 @@ export function Hand({ give, level, width, dealt }: { give?: Card[]; level: numb
   };
   const tap = (id: Id) => touch(id, !!give);
   const down = (e: PointerEvent) => {
-    if (e.button || sweep.current) return;
+    if (e.button || sweep.current || looked) return;
     const id = idAt(e.clientX, e.clientY);
     if (id === null) return;
     (e.target as Element).releasePointerCapture?.(e.pointerId);

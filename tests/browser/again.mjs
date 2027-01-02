@@ -590,7 +590,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));
     await page.evaluate(() => {
       navigator.share = async () => {};
-      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 3].click();
+      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 4].click();
     });
     await page.waitForSelector('.invitation .send');
     await page.waitForFunction(() => document.querySelector('.room .seat').getBoundingClientRect().width && document.querySelector('.over-disc.begin'));

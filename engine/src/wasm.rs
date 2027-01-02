@@ -60,6 +60,13 @@ impl Desk {
         self.games[at] = Some(g);
         at
     }
+    /// Practising is for four people.
+    fn four(&mut self, id: usize) -> Option<&mut Game> {
+        match self.game(id) {
+            Some(Match::Four(g)) => Some(g),
+            _ => None,
+        }
+    }
     fn game(&mut self, id: usize) -> Option<&mut Match> {
         self.games.get_mut(id)?.as_mut()
     }
@@ -334,4 +341,44 @@ pub extern "C" fn gd_hint(id: usize, seed: u32) -> usize {
         _ => return 0,
     };
     d.say(b)
+}
+
+// ---- practice ----
+
+/// Judges the move in the buffer, which the one to move may make. Without a budget only at a glance.
+#[no_mangle]
+pub extern "C" fn gd_judge(id: usize, kind: u8, key: u8, enough: f32, budget: f64, seed: u32) -> usize {
+    let mut d = desk();
+    let d = &mut *d;
+    let c = std::mem::take(&mut d.buffer);
+    let (Some(Some(Match::Four(g))), Some(net), Some(kind)) = (d.games.get(id), d.net.as_ref(), Kind::from_u8(kind)) else { return 0 };
+    let m = Move::new(kind, key, c);
+    if g.clone().apply(&m).is_err() {
+        return 0;
+    }
+    let j = crate::judge::judge(net, g, &m, enough, budget, seed as u64);
+    let b = format!(r#"{{"best":{},"gap":{},"sums":{}}}"#, mv(&j.best), j.gap, list(j.sums, |x| x.to_string()));
+    d.say(b.into_bytes())
+}
+/// The position in the buffer as a game.
+#[no_mangle]
+pub extern "C" fn gd_pose() -> usize {
+    let mut d = desk();
+    match crate::problem::read(&d.buffer) {
+        Some(g) => d.keep(Match::Four(g)),
+        None => NONE,
+    }
+}
+/// What each move comes to with all hands open and no mistakes.
+#[no_mangle]
+pub extern "C" fn gd_solve(id: usize) -> usize {
+    let mut d = desk();
+    let b = d.four(id).filter(|g| g.phase == Phase::Play).and_then(|g| crate::problem::values(g)).map_or("[]".into(), |v| list(&v, |(m, v)| format!(r#"{{"move":{},"value":{v}}}"#, mv(m))));
+    d.say(b.into_bytes())
+}
+#[no_mangle]
+pub extern "C" fn gd_reply(id: usize) -> usize {
+    let mut d = desk();
+    let Some(m) = d.four(id).filter(|g| g.phase == Phase::Play).and_then(|g| crate::problem::reply(g)) else { return 0 };
+    d.say(mv(&m).into_bytes())
 }

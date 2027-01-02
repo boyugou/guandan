@@ -1,4 +1,4 @@
-// The two cards of the title and the six cards of the menu: a word, and a small picture of it.
+// The two cards of the title and the seven cards of the menu: a word, and a small picture of it.
 import { INK, PAPER as P, RED, clip, egg, fill, fracture, line, pip, put, text, word, down, WORDS as OTHER } from './parts.mjs'
 
 const dot = (x, y, s, c, a = 0) => fill(egg(x, y, s, a), c)
@@ -50,9 +50,15 @@ const PICTURES = [
   () => [[-58, 46], [0, -44], [58, 8]].map(([x, y], i) => line(`M${x} -110V110`, INK, 8) + fill(egg(x, y, 32), P) + fill(egg(x, y, 26), i === 1 ? RED : INK)).join(''),
   // the key
   () => put(line('M0 20V128', RED, 15) + fill('M0 84H40V100H24V112H40V128H0Z', RED) + fill(egg(0, -46, 74), RED) + fill(egg(0, -50, 30), P), 0, 0, 1, 20),
+  // what was played runs back round the egg
+  () => {
+    const e = egg(0, 6, 50)
+    return line('M-58 -62A88 88 0 1 1 -86 22', INK, 15) + fill('M-98 -74L-34 -92L-44 -28Z', INK)
+      + fill(e, RED) + clip(e, fill(fracture(0, 6, 50, 1.3), P))
+  },
 ]
-const WORDS = ['开局', '接着打', '开房间', '座位规矩', '设置', '进房间']
-const PLACE = [[268, 392, 0.98], [272, 404, 1.02], [272, 396, 0.86], [268, 414, 0.84], [272, 406, 1], [268, 404, 1]]
+const WORDS = ['开局', '接着打', '开房间', '座位规矩', '设置', '进房间', '练牌']
+const PLACE = [[268, 392, 0.98], [272, 404, 1.02], [272, 396, 0.86], [268, 414, 0.84], [272, 406, 1], [268, 404, 1], [266, 400, 1.02]]
 
 export function menu(i) {
   const w = [...WORDS[i]], gap = 13

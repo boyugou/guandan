@@ -18,7 +18,7 @@ import { wild } from './faces/wild.mjs'
 
 const art = dirname(fileURLToPath(import.meta.url))
 const [COLS, ROWS] = LANG ? [8, 3] : [10, 8]
-const WORDED = [52, 53, ...Array.from({ length: 21 }, (_, i) => 55 + i)]
+const WORDED = [52, 53, ...Array.from({ length: 22 }, (_, i) => 55 + i)]
 
 function card(t) {
   const rank = t >> 2, suit = t & 3
@@ -40,6 +40,7 @@ function cell(i) {
   if (i < 57) return title(i - 55)
   if (i < 63) return menu(i - 57)
   if (i < 76) return wild(i - 63)
+  if (i === 76) return menu(6)
   return ''
 }
 
