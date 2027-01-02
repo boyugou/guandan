@@ -450,6 +450,21 @@ export class Table {
   }
   swap(a: Seat, b: Seat) {
     if (!this.mayMove() || !this.chairs[a] || !this.chairs[b]) return;
+    this.trade(a, b);
+    this.room();
+    this.tell();
+  }
+  /** Draws lots for the seats, and with them for the teams. `dice` gives a whole number below n. */
+  mix(dice = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n) {
+    if (!this.mayMove()) return;
+    for (let i = this.chairs.length; i > 1; i--) {
+      const j = dice(i);
+      if (j !== i - 1) this.trade((i - 1) as Seat, j as Seat);
+    }
+    this.room();
+    this.tell();
+  }
+  private trade(a: Seat, b: Seat) {
     const [x, y] = [this.chairs[a], this.chairs[b]];
     [this.chairs[a], this.chairs[b]] = [y, x];
     // among six only people change places: the robots wait where they are until four play again
@@ -459,8 +474,6 @@ export class Table {
     // it is people who are ready, not seats
     this.ready = new Set([...this.ready].map((s) => (s === a ? b : s === b ? a : s)));
     this.story &&= moved(this.story, a, b);
-    this.room();
-    this.tell();
   }
   robot(seat: Seat, level: Level) {
     this.chairs[seat].robot = level;
