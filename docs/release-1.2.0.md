@@ -45,6 +45,7 @@
 - 手机上的返回手势先关闭面板，离开牌局前会询问。
 - 手机横屏的六人房间里，点移出房间不会再误发牌（[#58](https://github.com/boyugou/guandan/issues/58)）。
 - 房主的网页在后台时，机器人和出牌时限照常进行。手机锁屏后牌局仍会暂停。
+- 用 Mac、iPhone 或 iPad 应用开房时，退出应用再打开，点「继续牌局」，房间会重新打开，好友自动回来。
 - Android 应用不再自动放大文字。
 
 ## 下载
@@ -111,6 +112,7 @@ Six can play now, with friends or with bots. Cards are easier to read, and setti
 - The back gesture closes panels first and asks before you leave a match.
 - Removing a guest in the six-player room no longer deals by mistake on a phone held sideways ([#58](https://github.com/boyugou/guandan/issues/58)).
 - Bots and turn timers keep going while the host's tab is in the background. A locked phone still pauses the match.
+- A room opened in the Mac, iPhone or iPad app opens again when the host quits the app and comes back to the match. Friends return by themselves.
 - The Android app no longer enlarges text by itself.
 
 **Known limits**
