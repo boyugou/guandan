@@ -8,7 +8,7 @@ import type { DiscId } from '../scene/discs';
 import { asPlayed } from './comings';
 import type { Places, Stage } from '../scene/stage';
 import { Climax, Gone, Opening } from './climax';
-import { stage as size } from './stage';
+import { stage as size, unit } from './stage';
 import { t } from '../lang';
 import type { Scene } from '../table/protocol';
 import { played } from '../table/settings';
@@ -85,16 +85,17 @@ export function DiscButton({ word = '开', label, onClick, class: c = '', note }
 function Finale({ scene, ask }: { scene: Scene; ask: () => void }) {
   const look = scene.look!;
   const r = resultOf(scene, look);
-  const { lines, bomb } = useMoments(scene, live.value as Stage);
+  const { lines, bomb } = useMoments(scene, live.value as Stage, places.value);
+  const { w } = size.value;
   return (
     <>
-      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''}`} aria-live="polite">
+      <section class={`result finale ${r.won ? 'won' : 'lost'} ${r.over ? 'match' : ''} ${w / unit() < 810 ? 'tight' : ''}`} aria-live="polite">
         <div><h2>{r.title}</h2><p class="gain">{r.over ? <span>{r.gain}</span> : r.gain}{lines}</p></div>
         {r.levels && <div class="changes">{r.change(r.us)}{r.change((1 - r.us) as 0 | 1)}</div>}
       </section>
       {bomb}
       {r.ready ? <div class="finale-wait"><p>{r.waiting.length ? t('等 {names}', { names: r.waiting.join(t('、')) }) : t('发牌了')}</p>{r.goOn && <Button onClick={r.goOn}>{t('不等了，开打')}</Button>}</div>
-        : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length ? t('{names}在等你', { names: r.eager.join(t('、')) }) : ''} onClick={ask} /></div>}
+        : <div class="result">{r.eager.length > 0 && <p class="sr" role="status">{t('{names}在等你', { names: r.eager.join(t('、')) })}</p>}<DiscButton word={r.over ? '再' : '续'} label={r.over ? t('再来一场') : t('下一副')} note={r.eager.length > 1 ? t('{n} 个人在等你', { n: r.eager.length }) : r.eager.length ? t('{names}在等你', { names: r.eager[0] }) : ''} onClick={ask} /></div>}
     </>
   );
 }

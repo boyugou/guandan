@@ -172,7 +172,7 @@ export function useTurn(scene: Scene) {
   // the hand has to be there before it is drawn
   useMemo(() => {
     take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
-    face(look.current === look.me && look.phase === Phase.Play ? look.last : null);
+    face(look.last, look.current === look.me && look.phase === Phase.Play);
   }, [scene]);
   useEffect(() => {
     react(before.current, scene);
