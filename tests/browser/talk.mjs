@@ -159,15 +159,18 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
       document.querySelector('[aria-label="看出过的牌"]:not(:disabled)')?.click();
       return new Promise((ok) => setTimeout(() => {
         const title = document.querySelector('.past h2')?.textContent;
-        if (!/第 ([5-9]|\d\d)/.test(title ?? '')) document.querySelector('.past .icon-button')?.click();
-        ok(title);
+        // a trick that has only just begun shows one play
+        const late = /第 ([5-9]|\d\d)/.test(title ?? '') && document.querySelectorAll('.past li').length > 1;
+        if (!late) document.querySelector('.past .icon-button')?.click();
+        ok(late);
       }, 30));
     });
-    if (/第 ([5-9]|\d\d)/.test(n ?? '')) break;
+    if (n) break;
     await Promise.all([act(host), act(guest)]);
     await guest.waitForTimeout(40);
   }
-  must((await guest.locator('.past li').count()) > 1, 'the last trick can be looked up');
+  const last = await guest.evaluate(() => document.querySelector('.past')?.innerText.replace(/\s+/g, ' '));
+  must((await guest.locator('.past li').count()) > 1, `the last trick can be looked up: ${last}`);
   const back = guest.locator('.past footer button').first();
   if (await back.isEnabled()) await back.click();
   must(!(await back.isEnabled()), 'and nothing before it');
