@@ -87,24 +87,25 @@ function train(model: THREE.Object3D, scale: number): Life {
       vec3 above(float x, float e) {
         vec3 c = texture2D(sky, vec2(x * .16 + .18 + time * .0006, 1. - clamp(e / .84, .012, .99))).rgb * light[4];
         c = mix(vec3(dot(c, vec3(.3, .6, .1))), c * vec3(.90, 1., 1.14), 1.3);
-        return mix(c, vec3(.70, .87, 1.06), .5 * exp(-max(e, 0.) * 11.)) * 1.2;
+        return mix(c, vec3(1.02, .90, .76), .6 * exp(-max(e, 0.) * 13.)) * 1.2;
       }
       vec4 strip(sampler2D s, vec2 d, float away, float period, float high) {
         float y = (EYE + d.y * away) / high;
-        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)));
+        // a little out of focus, like what lies behind the other tables
+        vec4 c = texture2D(s, vec2((d.x * away + time * SPEED) / period, 1. - clamp(y, .004, .998)), 1.4);
         c.a *= step(0., y) * step(y, 1.);
         return c;
       }
       void main() {
         vec3 w = at - cameraPosition;
         vec2 d = w.xy / -w.z; d.y -= horizon;
-        vec3 haze = vec3(.74, .85, .98);
+        vec3 haze = vec3(.96, .88, .78);
         vec3 c;
         if (d.y > 0.) c = above(d.x, atan(d.y));
         else {
           float away = EYE / max(-d.y, .0012);
           vec2 p = vec2(d.x * away + time * SPEED, away);
-          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170.);
+          vec4 g = texture2D(ground, vec2(p.x, -p.y) / 170., 1.);
           // water shows the sky, and what stands behind it
           vec2 m = vec2(d.x, -d.y);
           vec3 wet = above(d.x + .004 * sin(p.y * 3. + time * 2.), m.y) * .78;
@@ -119,6 +120,8 @@ function train(model: THREE.Object3D, scale: number): Life {
         c = mix(c, mix(s.rgb * light[1], haze, .10), s.a);
         s = strip(near, d, 95., 260., 15.);
         c = mix(c, s.rgb * light[2], s.a);
+        // the sun is on its way down
+        c *= mix(vec3(1.10, .98, .84), vec3(1.), smoothstep(-.02, .12, d.y));
         gl_FragColor = vec4(c, 1.);${END}}`,
   }));
   out.position.set(0, 20, -62);

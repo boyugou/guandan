@@ -22,7 +22,7 @@ def veneer():
     def tone(n, c):
         p = n.coord()
         c = n.hsv(c, hue=0.487, sat=1.62, val=0.47)
-        c = n.mix(0.26, c, (0.215, 0.112, 0.045))
+        c = n.mix(0.46, c, (0.215, 0.096, 0.032))
         broad = n.noise(n.vmath("MULTIPLY", p, (0.8, 3.0, 1)), 2.6, 4, 0.55)
         c = n.mix(n.smooth(broad, 0.35, 0.72, 0, 0.34), c, (0.105, 0.048, 0.019))
         return c
@@ -332,7 +332,7 @@ def place():
     bake.TEXELS.update(wall=2048, noodles=2048, box=2048, soda=1024, steel=1024, tickets=1024)
     bake.BUDGET.update(wall=16000, noodles=26000, box=30000, soda=16000, steel=12000, tickets=9000, curtain=9000)
     bake.PROJECTED.update({"tickets", "curtain"})
-    light = dict(azimuth=57, elevation=40, strength=6.6, color=(1.0, 0.92, 0.79), angle=0.7, leaves=.72,
+    light = dict(azimuth=57, elevation=40, strength=6.6, color=(1.0, 0.86, 0.66), angle=0.7, leaves=.72,
                  sky=dict(span=(-300, 300, -190, 150), picture=country, layers={k: layer(k) for k in ("far", "mid", "near", "ground", "sky")}))
     world_hdri("lythwood_room", "2k", 0.50, turn=100, clamp=3.0, saturation=0.25, tint=(.74, .95, 1.25))
     sun(**{k: light[k] for k in ("azimuth", "elevation", "strength", "color", "angle")})
