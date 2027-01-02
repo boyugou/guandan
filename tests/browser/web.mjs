@@ -324,6 +324,74 @@ function player(r, n) {
   };
 }
 const T = {
+  async safety() {
+    const r = await room({ direct: false, view: { width: 568, height: 320 }, flat: !process.env.SAFETY_CLASSIC });
+    const host = r.host;
+    const guest = await r.join('小丁');
+    const button = '.safety .switch';
+    const close = (p) => press(p, '关闭', '.safety button');
+    const menu = async (p, label = '菜单') => {
+      await press(p, label);
+      await press(p, '屏蔽玩家', '.settings button');
+      await p.page.waitForSelector('.safety');
+    };
+    const blocked = () => host.page.locator(button).getAttribute('aria-checked');
+    const write = async (text) => {
+      await guest.page.locator('.writer input').fill(text);
+      await guest.page.keyboard.press('Enter');
+    };
+    try {
+      await menu(host, '设置');
+      await press(host, '小丁', button);
+      await pause(450);
+      await shot(host, 'blocked');
+      say(await blocked() === 'true', 'the host can block a guest in the lobby');
+      await close(host);
+      await r.begin();
+      await press(guest, '', '.talk-button');
+      await press(guest, '写一句');
+      await write('去 死 吧');
+      await sees(guest, '换个说法再发', 3000);
+      await pause(400);
+      await shot(guest, 'filtered');
+      await write('看得到吗');
+      await sees(guest, '看得到吗');
+      await press(host, '', '.talk-button');
+      await press(host, '刚才说的');
+      await sees(host, '还没有人说话');
+      await pause(400);
+      await shot(host, 'quiet');
+      await press(host, '屏蔽玩家', '.talk button');
+      say(await blocked() === 'true', 'blocking applies to recent messages and is reachable during play');
+      await close(host);
+      await guest.page.reload();
+      await until(async () => (await scene(guest))?.look, 'the guest reconnects');
+      await host.page.reload();
+      await until(async () => (await scene(guest))?.look && await host.page.locator('.talk-button').count(), 'the host resumes');
+      await menu(host);
+      say(await blocked() === 'true', 'blocking follows the guest after both pages reload');
+      await press(host, '离座并禁止返回', '.safety .go');
+      await sees(guest, '房主请你离座了', 15000);
+      await press(guest, '知道了');
+      const back = async () => {
+        await guest.page.goto('about:blank');
+        await guest.page.goto(r.link);
+        await ready(guest.page);
+        await press(guest, '进房间');
+      };
+      await back();
+      await sees(guest, '房主请你离座了', 15000);
+      say(!await scene(guest), 'a refused guest cannot retrieve another scene');
+      await press(guest, '知道了');
+      await press(host, '允许被请离', '.safety .go');
+      await back();
+      await until(async () => (await scene(guest))?.look, 'the host allowed re-entry');
+      say(await blocked() === 'true', 'letting someone sit down does not turn their messages back on');
+      await press(host, '小丁', button);
+      await close(host);
+      await writes(r, guest);
+    } finally { await r.close(); }
+  },
   async privacy() {
     const brokers = [await new Broker().start()];
     const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
@@ -668,6 +736,19 @@ const T = {
     say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
     await press(c, '听小丁');
     say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
+    await press(c, '菜单');
+    await press(c, '屏蔽玩家', '.settings button');
+    await press(c, '小丁', '.safety .switch');
+    await press(c, '关闭', '.safety button');
+    await until(() => c.page.evaluate(() => !!document.querySelector('.ear.off:disabled')), 'blocked voice cannot be turned on separately');
+    say(await muted() === true && !/off/.test(await ear(r.host, '小丁')), 'a personal block mutes the live audio track for this listener only');
+    await c.page.reload();
+    await until(async () => await muted() === true && await c.page.evaluate(() => !!document.querySelector('.ear.off:disabled')), 'block through a reload');
+    await press(c, '菜单');
+    await press(c, '屏蔽玩家', '.settings button');
+    await press(c, '小丁', '.safety .switch');
+    await press(c, '关闭', '.safety button');
+    say(await muted() === false, 'the separate mute setting is restored on unblock');
     await press(c, '开话筒');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
@@ -1869,6 +1950,14 @@ const T = {
       await sees(r.host, '起个名字');
       await pause(900);
       await shot(r.host, file('asked'));
+      await press(b, '', '.self-name');
+      await b.page.locator('.namer input').fill('去 死 吧');
+      await b.page.keyboard.press('Enter');
+      await sees(b, '请换个名字', 5000);
+      say(await b.page.locator('.namer .send').isDisabled(), 'a filtered name cannot be submitted');
+      await b.page.keyboard.press('Escape');
+      await b.page.waitForSelector('.namer', { state: 'detached' });
+      await reads(c, '小丁', '去 死 吧');
       const write = async (p, text) => {
         await press(p, '', '.self-name');
         await p.page.waitForSelector('.namer input');

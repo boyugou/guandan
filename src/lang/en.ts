@@ -223,6 +223,12 @@ export const en: Words = {
   // ---- looking back, and typing ----
   '出过的牌': 'Played cards', '随时能翻看': 'All', '只看上一轮': 'Last trick', '不能看': 'None', '出过的牌只能看上一轮': 'Look back at the last trick only', '出过的牌不能翻看': 'No looking back at played cards',
   '打字聊天': 'Text chat', '不打字聊天': 'No text chat', '写一句…': 'Say something…', '房主关掉了打字': 'The host has turned off text chat', '刚才说的': 'Recent', '表情和短句': 'Quick chat',
+  '请换个名字': 'Choose another name', '语音已屏蔽': 'Voice blocked', '换个说法再发': 'Rephrase your message before sending', '屏蔽玩家': 'Block players',
+  '屏蔽后，这台设备不再显示对方的消息和催牌，也不播放对方和共用话筒的人的语音。': 'On this device, hide their messages and nudges and mute their voice, including anyone sharing their microphone.',
+  '换座或重连后仍有效，关闭页面后清除。': 'Applies through seat changes and reconnects until you close this tab.',
+  '请{name}离座并禁止返回': 'Remove {name} and block re-entry',
+  '本房间拒绝这个玩家标识。对方换设备后仍可能进来。': 'This room refuses this player ID. They may still return using another device.',
+  '允许被请离的玩家返回': 'Allow removed players back', '其他玩家还没入座': 'No other players are seated',
   '屏蔽': 'Mute', '已屏蔽': 'Muted', '还没有人说话': 'No messages yet', '写给大家': 'Message everyone', '写给大家，最多 {n} 个字': 'Message everyone, up to {n} characters',
   '发送': 'Send', '不写了': 'Cancel', '说得太快了，歇一下': 'Slow down a moment', '说得太快了，过一会儿自动发出去': 'Too fast. It will be sent in a moment', '轮到你出牌了': 'Your turn to play',
 

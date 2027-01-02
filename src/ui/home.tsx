@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { t } from '../lang';
+import { objectionable } from '../table/say';
 import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { opened } from '../practice/session';
@@ -16,16 +17,18 @@ import { OwnEgg } from './wardrobe';
 export function NameField({ onEnter, still }: { onEnter?: () => void; still?: boolean }) {
   const { name } = prefs.value;
   const said = useRef(name);
-  const done = () => prefs.peek().name !== said.current && (rename(prefs.peek().name), (said.current = prefs.peek().name));
+  const invalid = objectionable(name);
+  const done = () => prefs.peek().name !== said.current && (rename(objectionable(prefs.peek().name) ? said.current : prefs.peek().name), (said.current = prefs.peek().name));
   // the panel may be closed while one still writes
   useEffect(() => () => void done(), []);
   return (
     <div class="name-field">
       {still ? <Avatar who={{ kind: 'person', ...me(), id: '', here: true, host: false, auto: false, place: 0, loud: false }} /> : <OwnEgg />}
-      <input value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
+      <input aria-invalid={invalid} value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
         onBlur={done}
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
+      {invalid && <small role="status">{t('请换个名字')}</small>}
     </div>
   );
 }

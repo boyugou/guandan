@@ -68,6 +68,15 @@ What the guest reads meanwhile: after 3 s without an answer a small “网有点
 - **The key by which a player gets their seat back** is another one at every table, so that no host can use it elsewhere.
 - Everything that arrives goes through `src/table/parse.ts`, from the table as well as from a guest.
 
+### Blocking and moderation
+
+Player badges let the device follow a speaker through a rename, seat change or reconnect. The host uses a fresh random public alias for each new room. Online guests use a room-specific seat key. A saved table can restore the host alias for that invitation. These identifiers are for the game, never for tracking or authenticating a real-world identity.
+
+- The host can turn off typed chat in the rules. Each client checks common abusive language and links locally. The host also filters names before queueing or assigning a seat and filters text before forwarding. A receiving client checks older hosts' messages and names again. These checks cannot catch all abuse or moderate live audio.
+- Use **Settings → Block players** at the seats or **Menu → Block players** during play. **Recent** also has a shortcut. Text, reactions, nudges and voice are muted locally. A shared microphone is muted as a group. Separate text and voice mutes are preserved. On Apple Vision Pro, choose **Classic table** first.
+- A host can then remove the blocked player and prevent that ID from being seated again in the room. Re-admitting an ID leaves the local mute in place. These lists use tab storage, or page memory if storage is unavailable. A new tab, identity or device may evade a block. Close the room to revoke the invitation.
+- See the [support service](../services/README.md) for the operator procedure. A private report requires a deployed inbox. Never share an invite or identify a player in a public issue.
+
 ## Talking
 
 - **Off until tapped**, and off again when the page is loaded anew. Only rooms on the web have it: a page on plain http gets no microphone from a browser.

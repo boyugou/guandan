@@ -10,7 +10,8 @@ import { cleanWords, LONGEST, maySpeak } from '../table/say';
 import { Comings } from './comings';
 import { IconButton } from './kit';
 import { bubbleAt, lately, silence, silenced, tell, write, writing } from './said';
-import { session } from './state';
+import { blocked } from '../mutes';
+import { session, sheet } from './state';
 import { stage } from './stage';
 import { FACES, PHRASES } from './words';
 import './talk.css';
@@ -57,6 +58,7 @@ export function Talk({ scene, low, history = false, onSay, onClose }: { scene: S
       {people.length > 0 && (
         <div class="own-words">
           {scene.settings.chat ? <button type="button" class="write" onClick={() => (write(), onClose())}>{t('写一句…')}</button> : <p>{t('房主关掉了打字')}</p>}
+          {list.value && <button type="button" class="lately" onClick={() => (play('tap'), onClose(), (sheet.value = 'safety'))}>{t('屏蔽玩家')}</button>}
           <button type="button" class="lately" aria-pressed={list.value} onClick={() => (play('tap'), (list.value = !list.value))}>{list.value ? t('表情和短句') : t('刚才说的')}</button>
         </div>
       )}
@@ -79,7 +81,7 @@ function Lately({ scene }: { scene: Scene }) {
       <div class="silence">
         {others(scene).map((p) => {
           const off = silenced.value.has(p.id);
-          return <button type="button" key={p.id} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
+          return <button type="button" key={p.id} disabled={blocked.value.has(p.id)} aria-pressed={off} class={off ? 'off' : ''} onClick={() => (play('tap'), silence(p.id, !off))}><b>{p.name}</b>{off ? t('已屏蔽') : t('屏蔽')}</button>;
         })}
       </div>
       <ol ref={box}>{said.length ? said.map((s) => <li key={s.key}><b class={s.mine ? 'mine' : ''}>{s.mine ? t('你') : s.name}</b><span>{s.text}</span></li>) : <li class="none">{t('还没有人说话')}</li>}</ol>
@@ -120,7 +122,7 @@ export function useAbove(field: { current: HTMLInputElement | null }) {
 export function Writer({ scene }: { scene: Scene }) {
   const field = useRef<HTMLInputElement>(null);
   const words = useSignal(draft);
-  const hasty = useSignal(false);
+  const warning = useSignal('');
   const { look, settings } = scene;
   const close = () => {
     field.current?.blur();
@@ -130,15 +132,15 @@ export function Writer({ scene }: { scene: Scene }) {
   useEffect(() => void (allowed || close()), [allowed]);
   const { place, height } = useAbove(field);
   const put = (text: string) => {
-    hasty.value = false;
+    warning.value = '';
     words.value = draft = text;
   };
   const send = () => {
     const text = cleanWords(words.value);
-    if (!text) return close();
+    if (!text) return void (warning.value = t('换个说法再发'));
     // while the line is broken it stays in the field
     if (session.value?.link.state.value !== 'open') return;
-    if (!maySpeak(sent, Date.now())) return void (hasty.value = true);
+    if (!maySpeak(sent, Date.now())) return void (warning.value = t('说得太快了，歇一下'));
     tell(text);
     put('');
     close();
@@ -168,7 +170,7 @@ export function Writer({ scene }: { scene: Scene }) {
         <button type="submit" class="send" disabled={!words.value.trim()} onPointerDown={(e) => e.preventDefault()}>{t('发送')}</button>
         <IconButton name="close" label={t('不写了')} onPointerDown={(e) => e.preventDefault()} onClick={close} />
       </form>
-      <p class="beside" role="status">{hasty.value ? <em>{t('说得太快了，歇一下')}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
+      <p class="beside" role="status">{warning.value ? <em>{warning.value}</em> : mine ? <em>{t('轮到你出牌了')}</em> : null}</p>
       {height > 130 && said.length > 0 && <ol>{said.map((s) => <li key={s.key}><b>{s.mine ? t('你') : s.name}</b>{s.text}</li>)}</ol>}
     </div>
   );

@@ -13,6 +13,8 @@ import { alone, reviewNow } from '../practice/session';
 import { Licenses } from './licenses';
 import { RecordSheet } from './book';
 import { RoomSheet } from './invite';
+import { Safety } from './safety';
+import { excluded } from '../mutes';
 import { Privacy } from './privacy';
 import { RulesForm } from './rules';
 import { company, Together } from './together';
@@ -138,6 +140,7 @@ export function Settings() {
   useLayoutEffect(() => {
     for (const x of document.querySelectorAll('.settings .body')) x.scrollTop = 0;
   }, [common]);
+  if (sheet.value === 'safety' && scene) return <Safety scene={scene} onClose={close} />;
   if (sheet.value === 'together') return <Together />;
   if (sheet.value === 'record') return <RecordSheet />;
   if (sheet.value === 'replace' && s?.table && playing) return <Replace scene={scene!} onClose={close} />;
@@ -172,6 +175,9 @@ export function Settings() {
         </Group>
         <Group class="menu"><Go onClick={() => (sheet.value = 'record')}>{t('战绩')}</Go></Group>
         </>
+      )}
+      {!common && scene && (scene.seats.some((x, i) => x.kind === 'person' && i !== scene.me) || (s?.door && excluded.value.size > 0)) && (
+        <Group class="menu"><Go onClick={() => (sheet.value = 'safety')}>{t('屏蔽玩家')}</Go></Group>
       )}
       {playing && !common && roomFailed.value && !s!.door && <p class="lost-net">{failed()}</p>}
       {common ? (

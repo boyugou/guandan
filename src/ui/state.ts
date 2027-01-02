@@ -6,6 +6,7 @@ import { jokers, lang, LANGS, t, wanted, type Lang } from '../lang';
 import { before } from '../fresh';
 import { rules } from '../load';
 import { cleanLook, type Dressed } from '../looks';
+import { excluded } from '../mutes';
 import { Door, far, near, type Link, type Me } from '../net/link';
 import { canSeal, fromText, type Kept, nameAt } from '../net/seal';
 import { roomIn, WebRoom, WebWay } from '../net/web';
@@ -88,8 +89,8 @@ export const prefs = signal<Prefs>({
 // once it could only be on or off
 if (typeof prefs.peek().music !== 'number') prefs.value = { ...prefs.peek(), music: prefs.peek().music ? 0.8 : 0 };
 {
-  const { face, look } = prefs.peek();
-  prefs.value = { ...prefs.peek(), face: NAMES[face] ? face : 0, look: cleanLook(look) };
+  const { face, look, name } = prefs.peek();
+  prefs.value = { ...prefs.peek(), name: cleanName(typeof name === 'string' ? name : ''), face: NAMES[face] ? face : 0, look: cleanLook(look) };
 }
 effect(() => put('prefs', prefs.value));
 effect(() => {
@@ -125,7 +126,7 @@ const key = (() => {
   put('key', made);
   return made;
 })();
-export const me = (): Me => ({ key, name: prefs.value.name || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
+export const me = (): Me => ({ key, name: cleanName(prefs.value.name) || (session.peek()?.table === null ? GUEST : ME), face: prefs.value.face, ...(prefs.value.look && { look: prefs.value.look }) });
 /** Another look, also at the table where one sits already. */
 export function wear({ face, look }: Dressed) {
   prefer({ face, look });
@@ -189,7 +190,7 @@ export const hooks: { write?: (table: Table, saved: Saved) => void } = {};
 export const session = signal<Session | null>(null);
 /** One's own egg is being dressed. */
 export const dressing = signal(false);
-export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | null>(null);
+export const sheet = signal<'settings' | 'rules' | 'together' | 'record' | 'invite' | 'leave' | 'skill' | 'replace' | 'safety' | null>(null);
 export const saved = signal<Saved | null>(get<Saved>('table'));
 effect(() => put('table', saved.value));
 // another tab has played on, or ended the match: going on from the old one would take that back
@@ -299,6 +300,7 @@ export const invited = () => !!webRoom() || !window.guandanLan && location.proto
 export const queue = signal<string[]>([]);
 function sitDown(table: Table, door: Door | null = null) {
   queue.value = [];
+  table.excluded = (id) => excluded.peek().has(id);
   table.onqueue = (names) => (queue.value = names.map((n) => (n === GUEST ? t(GUEST) : n)));
   // A robot seat keeps its level, rules are kept for the next time.
   table.onroom = () => {
@@ -383,6 +385,8 @@ async function roomOpens(again: boolean) {
   if (!s.table || s.door || !canHost() || opening) return;
   opening = true;
   roomFailed.value = false;
+  if (!again) excluded.value = new Set();
+  s.table.invite(again);
   const lan = window.guandanLan ?? newWeb(again);
   const door = await Door.open(lan, () => session.value?.table ?? null).catch((e) => void (console.error(e), (roomFailed.value = true)));
   opening = false;
@@ -401,6 +405,7 @@ export function closeRoom() {
   const s = session.value;
   if (!s?.door) return;
   s.table!.closeDoor();
+  excluded.value = new Set();
   s.door.close();
   queue.value = [];
   // nobody comes back by the old link
@@ -414,7 +419,7 @@ export async function join() {
   const mark = webRoom();
   if (mark) {
     if (tab.get() !== mark && (!(await askOnline()) || webRoom() !== mark || session.peek())) return;
-    const who = { ...me(), name: prefs.value.name || GUEST };
+    const who = { ...me(), name: cleanName(prefs.value.name) || GUEST };
     tab.set(mark);
     const way = new WebWay(mark);
     way.before = nameAt(who.key, fromText(mark)!).then((k) => void (who.key = k));
@@ -423,7 +428,7 @@ export async function join() {
   }
   const ws = new URL('ws', location.href.split('#')[0]);
   ws.protocol = 'ws:';
-  session.value = { link: far(ws.href, { ...me(), name: prefs.value.name || GUEST }), table: null, door: null };
+  session.value = { link: far(ws.href, { ...me(), name: cleanName(prefs.value.name) || GUEST }), table: null, door: null };
 }
 
 /** Friends who would be left without a table. */
