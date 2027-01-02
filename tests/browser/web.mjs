@@ -4028,7 +4028,7 @@ say(await host.page.evaluate(() => !JSON.parse(localStorage.getItem('guandan.tab
       'a fifth person': async (w) => {
         const e = await person('老五', r.link, r.brokers);
         await press(e, '进房间');
-        await sees(e, '座位已满', 20_000);
+        await sees(e, '正在观看', 20_000);
         await e.context.close();
         return all(w);
       },
