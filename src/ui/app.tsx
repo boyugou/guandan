@@ -234,7 +234,7 @@ export function App() {
   useEffect(() => void (on && (on.big = big)), [on, big]);
   useEffect(() => void (on && on.setLefty(lefty)), [on, lefty]);
   useEffect(() => void (on && on.setDrive(drive)), [on, drive]);
-  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind === 'robot' || x.here })), scene.me ?? 0)), [on, scene, dress]);
+  useEffect(() => void (on && scene && !scene.look && !dress && on.setPeople(scene.seats.map((x) => ({ look: lookOf(x), here: x.kind !== 'person' || x.here, empty: x.kind === 'empty' })), scene.me ?? 0)), [on, scene, dress]);
   return (
     <div id="stage" class={`${turned ? 'turned' : ''} ${lefty ? 'lefty' : ''} deep ${on === false ? 'plain' : ''}`} style={{ width: `${w}px`, height: `${h}px`, '--u': String(u), '--back': BACK, '--x': `${Math.max(0, h - 390 * u)}px`, '--w': `${w}px` }}>
       <div class="ground" ref={host} />

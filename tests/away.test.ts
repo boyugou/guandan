@@ -124,7 +124,7 @@ test('who is away is told to all, changes nothing in the play, and is over with 
   b.say({ do: 'away', on: true });
   expect(JSON.stringify(table.saved())).not.toContain('"away":true');
   const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
-  expect(again.sitters().every((s) => s.kind === 'robot' || s.away === false)).toBe(true);
+  expect(again.sitters().every((s) => s.kind !== 'person' || s.away === false)).toBe(true);
   again.close();
 });
 

@@ -2,7 +2,7 @@
 
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { RULES, type Rules } from '../engine/engine';
+import { ONLY_FOUR, RULES, type Rules } from '../engine/engine';
 import { t } from '../lang';
 import type { Settings } from '../table/protocol';
 import { SETTINGS } from '../table/settings';
@@ -18,7 +18,7 @@ const SETS: Record<'usual' | 'contest' | 'short', Omit<Settings, 'chat'>> = {
   short: { rules: { ...RULES, rounds: 4 }, clock: SETTINGS.clock, recall: SETTINGS.recall },
 };
 const same = (a: Omit<Settings, 'chat'>, b: Omit<Settings, 'chat'>) =>
-  a.clock === b.clock && a.recall === b.recall && (Object.keys(RULES) as (keyof Rules)[]).every((k) => a.rules[k] === b.rules[k]);
+  a.clock === b.clock && a.recall === b.recall && (Object.keys(RULES) as (keyof Rules)[]).every((k) => k === 'people' || a.rules[k] === b.rules[k]);
 /** The name of the whole set that is played by, if it is one. */
 export const inSet = (s: Settings) => (Object.keys(SETS) as (keyof typeof SETS)[]).find((k) => same(SETS[k], s));
 const ABOUT = () => ({ usual: t('打到过 A'), contest: t('8 副，限时，不能翻牌'), short: t('4 副分胜负') });
@@ -30,6 +30,8 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
   const more = useSignal(RARE.some((k) => rules[k] !== RULES[k]));
   const disabled = !onChange || fixed;
   const set = (r: Partial<Rules>) => onChange?.({ ...settings, rules: { ...rules, ...r } });
+  /** Some of them mean nothing where six play. */
+  const has = (k: keyof Rules) => rules.people === 4 || !ONLY_FOUR.includes(k);
   const names = { usual: t('通用'), contest: t('比赛'), short: t('短场') };
   return (
     <>
@@ -37,7 +39,7 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
         <div class="sets" role="radiogroup" aria-label={t('成套的规矩')}>
           {(Object.keys(SETS) as (keyof typeof SETS)[]).map((k) => {
             const on = same(SETS[k], settings);
-            return <button type="button" role="radio" aria-checked={on} class={on ? 'on' : ''} onClick={() => (play('tap'), onChange({ ...settings, ...SETS[k] }))}><b>{names[k]}</b><small>{ABOUT()[k]}</small></button>;
+            return <button type="button" role="radio" aria-checked={on} class={on ? 'on' : ''} onClick={() => (play('tap'), onChange({ ...settings, ...SETS[k], rules: { ...SETS[k].rules, people: rules.people } }))}><b>{names[k]}</b><small>{ABOUT()[k]}</small></button>;
           })}
         </div>
       )}
@@ -53,11 +55,11 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
       <Button kind="quiet" class="more" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>{more.value ? t('收起') : t('更多规矩')}</Button>
       {more.value && (
         <div class="form of-table">
-          <Choice label={t('怎么算过 A')} disabled={disabled} value={rules.aceDouble} options={[[false, t('队友不是末游')], [true, t('必须双上')]]} onChange={(aceDouble) => set({ aceDouble })} />
+          {has('aceDouble') && <Choice label={t('怎么算过 A')} disabled={disabled} value={rules.aceDouble} options={[[false, t('队友不是末游')], [true, t('必须双上')]]} onChange={(aceDouble) => set({ aceDouble })} />}
           <Choice label={t('打 A 不过')} disabled={disabled} value={rules.ace} options={[[0, t('三次退回 2')], [2, t('三次退回 K')], [1, t('一直打 A')]]} onChange={(ace) => set({ ace })} />
           {rules.ace !== 1 && <Choice label={t('三次怎么算')} disabled={disabled} value={rules.streak} options={[[false, t('累计')], [true, t('连续')]]} onChange={(streak) => set({ streak })} />}
           <Choice label={t('报牌')} disabled={disabled} value={rules.report} options={[[6, t('剩 {n} 张|规矩', { n: 6 })], [10, t('剩 {n} 张|规矩', { n: 10 })], [27, t('一直看得到')]]} onChange={(report) => set({ report })} />
-          <Choice label={t('双下')} disabled={disabled} value={rules.double} options={[[3, t('升 {n} 级', { n: 3 })], [4, t('升 {n} 级', { n: 4 })]]} onChange={(double) => set({ double })} />
+          {has('double') && <Choice label={t('双下')} disabled={disabled} value={rules.double} options={[[3, t('升 {n} 级', { n: 3 })], [4, t('升 {n} 级', { n: 4 })]]} onChange={(double) => set({ double })} />}
           <Choice label={t('级牌还贡')} disabled={disabled} value={rules.giveLevel} options={[[false, t('不可以')], [true, t('可以')]]} onChange={(giveLevel) => set({ giveLevel })} />
         </div>
       )}
@@ -67,21 +69,21 @@ export function RulesForm({ settings, onChange, fixed, children }: { settings: S
 
 /** What changes a whole match, where it is not as usual: nobody should find it out while playing. */
 export const unusual = ({ rules }: Settings): string =>
-  [rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡')].filter(Boolean).join(' · ');
+  [rules.people === 6 && t('六人三副牌'), rules.rounds && t('打 {n} 副', { n: rules.rounds }), rules.bunched && t('不洗牌'), !rules.tribute && t('不进贡')].filter(Boolean).join(' · ');
 
 /** The rules in a few words: what people ask first, and whatever differs from the usual; or only what `unusual` has not said. */
 export function gist(settings: Settings, rest = false): string {
   const { rules, clock, recall, chat } = settings;
   // a whole set is known by its name
   const set = inSet(settings);
-  if (set) return [{ usual: t('通用规矩'), contest: t('比赛规矩'), short: t('短场') }[set], ABOUT()[set], !chat && t('不打字聊天')].filter(Boolean).join(' · ');
+  if (set) return [rules.people === 6 && t('六人三副牌'), { usual: t('通用规矩'), contest: t('比赛规矩'), short: t('短场') }[set], ABOUT()[set], !chat && t('不打字聊天')].filter(Boolean).join(' · ');
   return [
     !rules.rounds && t('打到过 A'),
     !rest && unusual(settings),
-    rules.aceDouble && t('双上才过 A'),
+    rules.people === 4 && rules.aceDouble && t('双上才过 A'),
     [t('三次不过 A 退回 2'), t('一直打 A'), t('三次不过 A 退回 K')][rules.ace] + (rules.ace !== 1 && rules.streak !== RULES.streak ? t('（连续算）') : ''),
     rules.report === 27 ? t('张数一直看得到') : t('剩 {n} 张报牌', { n: rules.report }),
-    rules.double !== RULES.double && t('双下升 4 级'),
+    rules.people === 4 && rules.double !== RULES.double && t('双下升 4 级'),
     rules.giveLevel && t('级牌可以还贡'),
     clock ? t('每手 {n} 秒', { n: clock }) : t('不限时'),
     recall !== 'all' && (recall === 'last' ? t('出过的牌只能看上一轮') : t('出过的牌不能翻看')),
