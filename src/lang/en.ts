@@ -185,6 +185,7 @@ export const en: Words = {
   '更换座位、机器人和规则': 'Change seats, robots or rules', '返回人机对战': 'Back to playing the robots', '返回好友对战': 'Back to playing with friends', '结束牌局，返回人机对战': 'End the match, back to playing the robots', '结束牌局，返回好友对战': 'End the match, back to playing with friends',
   '设置': 'Settings', '关闭': 'Close', '离开': 'Leave', '保存并离开': 'Save and leave',
   '场景': 'Scene', '车上': 'Train', '围炉': 'Snowy evening', '夜市': 'Night market', '书桌': 'Desk',
+  '云海': 'Sea of clouds',
   '正在加载场景': 'Loading the scene', '场景“{name}”还没有下载。请连接网络后再选。': 'The scene “{name}” isn’t downloaded yet. Connect to the internet and choose it again.',
   '大小王': 'Jokers', '院子': 'Courtyard', '灯下': 'Lamplight', '团圆': 'Reunion', '湖边': 'Lakeside',
   '声音': 'Sound', '关': 'Off', '轻': 'Low', '正常': 'Normal', '出牌语音': 'Spoken plays', '只报剩余张数': 'Cards left', '报每手牌': 'Every play', '环境音': 'Ambience', '背景音乐': 'Music',

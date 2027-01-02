@@ -30,6 +30,8 @@ svg { display: block; } img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ---- the real place ---- */
 .live::before { content: ''; position: absolute; inset: 0 0 auto; height: 24%; background: linear-gradient(#1a0a0285, transparent); } .front::before { display: none; }
+/* above the clouds the sky between the scores and the buttons keeps its own light: the sun rises there */
+[data-place=summit] .live::before { background: linear-gradient(90deg, #1a0a0285 8%, transparent 24% 68%, #1a0a0285 82%); mask-image: linear-gradient(#000, transparent); -webkit-mask-image: linear-gradient(#000, transparent); }
 .ground { position: absolute; inset: 0; padding: var(--top) var(--right) var(--bottom) var(--left); background: #2a1a10; }
 .ground::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 60%, #0d050280 130%); }
 .world { position: absolute; inset: 0; display: block; touch-action: none; } .world[hidden] { display: none; }

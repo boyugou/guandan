@@ -19,6 +19,8 @@ export const leaves = {
   uBath: { value: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) },
   /** Light that comes up from water and runs over the far part of the table; bars of shade that something fast throws on all of it. */
   uRipple: { value: 0 },
+  /** What colour the painted light of the sky and of the sun has at this hour: both 1 where the hour does not change. */
+  uHour: { value: [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1)] },
   uBars: { value: 0 },
   /** How fast all of the shade goes by, in cm a second: on a train. */
   uDrift: { value: new THREE.Vector3() },
@@ -33,6 +35,7 @@ export const LEAVES = /* glsl */ `
 uniform sampler2D uLeaves;
 uniform vec3 uAcross, uDown, uWind, uDrift;
 uniform float uPools, uRipple, uBars;
+uniform vec3 uHour[2];
 uniform vec3 uBath[3];
 varying vec3 vAt;
 float throughLeaves() {
@@ -100,6 +103,7 @@ export function painted(map: THREE.Texture | null, color?: THREE.Color): THREE.M
   return shaded(m, (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#ifdef USE_MAP
       outgoingLight *= bath();
+      outgoingLight *= mix(uHour[0], uHour[1], clamp((1. - sampledDiffuseColor.a) / .75, 0., 1.));
       if (uRipple > .001) outgoingLight *= 1. + uRipple * ripple() * (1. - smoothstep(-18., 9., vAt.z)) * vec3(1.15, 1.05, .8);
       outgoingLight *= 1. - clamp((1. - sampledDiffuseColor.a) / .75, 0., 1.) * (1. - pools());
       #endif
