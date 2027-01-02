@@ -67,7 +67,7 @@
 | [Android APK](https://github.com/boyugou/guandan/releases/latest/download/guandan.apk) | 已签名，支持 Android 8.0 及以上。请保持系统 WebView 为最新版本。 |
 | [Windows x64 ZIP](https://github.com/boyugou/guandan/releases/latest/download/guandan-windows-x64.zip) | Windows 10 或 11。完整解压后打开 `Guandan.exe`。程序未签名，需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.8。 |
 
-单文件里有院子、灯下、团圆和湖边四个场景。应用版还有车上和围炉两个场景。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。网页版另有[书桌](src/assets/places/thumb-desk.webp)，窗外下着雨。
+单文件里有院子、灯下、团圆和湖边四个场景。应用版还有车上和围炉两个场景。网页版和 v1.1.0 的应用版还多了一处[夜市](src/assets/places/thumb-market.webp)。网页版另有[书桌](src/assets/places/thumb-desk.webp)，窗外下着雨；还有[云海](src/assets/places/thumb-summit.webp)，从打 2 的夜里一直打到打 A 的日出。
 
 <p align="center">
   <img src="src/assets/places/thumb-yard.webp" width="32%" alt="院子">

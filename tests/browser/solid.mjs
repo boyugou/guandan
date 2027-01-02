@@ -197,7 +197,7 @@ function flat() {
   return { found, all: [...labels.map((l) => l.name), ...things.map((x) => x[0]).filter((x, i, l) => l.indexOf(x) === i)] };
 }
 
-const places = process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk'];
+const places = process.env.PLACES?.split(',') ?? ['yard', 'lamp', 'feast', 'lake', 'train', 'stove', 'market', 'desk', 'summit'];
 const jobs = {
   /** Every place with four and with six: at the table, in the room before, and after a round. */
   async places() {

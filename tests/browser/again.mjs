@@ -343,7 +343,7 @@ for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
 }
 /** The single file, opened from the disk: some places are not in it, and it fetches nothing that could fail to come. */
 const single = url.startsWith('file:');
-const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market', 'desk'])];
+const PLACES = ['yard', 'lamp', 'feast', 'lake', ...(single ? [] : ['train', 'stove', 'market', 'desk', 'summit'])];
 {
   // what a place had on the graphics card is given back when one leaves
   const page = await open(b, url, { viewport: { width: 852, height: 393 } });
@@ -684,7 +684,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     s.speaking = new Set([2]);
     out.half = { 'an egg that speaks': run(2) };
     s.speaking = new Set();
-    for (const place of ['train', 'stove', 'market', 'desk']) {
+    for (const place of ['train', 'stove', 'market', 'desk', 'summit']) {
       await s.enter(place).catch(() => {});
       if (s.place === place) rest(), (out.half[place] = run(2));
     }

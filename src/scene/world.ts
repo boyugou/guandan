@@ -45,6 +45,8 @@ const BEHIND: Record<string, number> = { mug: 1.5, basin: 9.5, beer: 2.5, bowl: 
 
 /** How hard it rains while the higher side plays each level: it gathers, pours, lets up, comes back, and is almost over at the ace. */
 const RAIN = [0.5, 0.6, 0.7, 0.85, 1, 1, 0.85, 0.6, 0.4, 0.5, 0.75, 0.9, 0.3];
+/** And how late it is above the clouds: night at the 2, the first light in the middle of the match, red at the jack, the sun up at the ace. */
+const HOUR = [0, 0.06, 0.13, 0.21, 0.3, 0.39, 0.48, 0.56, 0.64, 0.72, 0.8, 0.89, 1];
 
 export const has = (place: string) => !!file(`${place}.glb`);
 const load = async (name: string, tell?: (share: number) => void) => {
@@ -200,6 +202,8 @@ export class World {
   /** Something flies. */
   busy = false;
   private place = '';
+  /** How strong the sun, the light from all round and the light on the faces are, as the place has them. */
+  private lights = [1, 1, 1];
   /** The place one sees, while the next may still be on its way. */
   shown = '';
   private life: Life | null = null;
@@ -261,6 +265,7 @@ export class World {
       return;
     }
     this.shown = place;
+    document.documentElement.dataset.place = place;
     const old = [...this.group.children];
     this.group.clear();
     old.forEach(free);
@@ -268,7 +273,7 @@ export class World {
     this.strewn?.dispose();
     this.strewn = null;
     this.moves = lives;
-    lives.weather.value = this.rain;
+    this.tell(this.level, true);
     this.life = model && lives.enliven(place, model.scene, n.bakeScale ?? 1);
     if (model) {
       model.scene.traverse((o) => {
@@ -323,6 +328,7 @@ export class World {
     leaves.uPools.value = n.pools ?? 0;
     const d = new THREE.Vector3(...n.sun.direction).normalize();
     sunFrom(d);
+    this.lights = [n.sun.intensity, n.env ?? 1, n.fill ?? 1.7];
     this.home.copy(d).multiplyScalar(90);
     this.sun.position.copy(this.home);
     this.sun.color.setRGB(...n.sun.color);
@@ -471,14 +477,23 @@ export class World {
   }
   /** How far the match has come: the higher of the two levels, 0 for a 2 and 12 for an ace. The rain follows it, so it is the same after the page is loaded anew. */
   tell(level: number, now: boolean) {
-    this.rain = RAIN[level] ?? RAIN[0];
+    this.level = level;
+    this.rain = (this.place === 'summit' ? HOUR : RAIN)[level] ?? RAIN[0];
     if (now && this.moves) this.moves.weather.value = this.rain;
   }
   private rain = RAIN[0];
+  private level = 0;
   step(dt: number, base: THREE.PerspectiveCamera) {
     const weather = this.moves?.weather;
     if (weather) weather.value += (this.rain - weather.value) * (1 - Math.exp(-dt / 4));
     this.life?.(base);
+    const now = this.moves?.hour(this.shown);
+    if (now) {
+      this.sun.color.setRGB(now.sun.x, now.sun.y, now.sun.z);
+      this.sun.intensity = this.lights[0] * now.power.x;
+      (this.sun.parent as THREE.Scene).environmentIntensity = this.lights[1] * now.power.y;
+      this.fill.intensity = this.lights[2] * now.power.z;
+    }
     const swing = this.moves?.answer(this.shown) ?? 0, struck = this.moves?.struck.value;
     if (swing || this.swung) this.sun.position.copy(this.home).add(new THREE.Vector3(swing * 22, 0, swing * 7));
     this.swung = !!swing;
@@ -499,7 +514,7 @@ export class World {
       s.now.updateMatrix();
       this.strewn!.setMatrixAt(i, s.now.matrix);
     }
-    if (this.busy) this.strewn!.instanceMatrix.needsUpdate = true;
+    if (this.busy && this.strewn) this.strewn.instanceMatrix.needsUpdate = true;
   }
 }
 
