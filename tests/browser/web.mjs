@@ -1877,7 +1877,8 @@ const T = {
         at = (await now());
         if (at.hand.length < was.hand.length) break;
       }
-      await pause(900);
+      // a bomb has its moment first
+      await pause(2800);
       await shot(p, `solo-${flat ? 'plain' : 'real'}`);
       await press(p, '收回这手牌', flat ? '.take-back' : '.undo button');
       await until(async () => { const l = (await now()); return l.hand.length === was.hand.length && l.log.length === was.log.length; }, 'the cards are back, and the plays of the robots gone');

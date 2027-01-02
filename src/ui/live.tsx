@@ -247,6 +247,8 @@ export function LiveTable({ scene }: { scene: Scene }) {
     // the note of who is waited for stands beside what one has played last, on the side of the discs that are not needed now
     const side = at.mine && !acting && !giving && (waits.value || taking) && at.mine[3] > at.top - 54 ? (prefs.value.lefty ? at.mine[0] - 14 - insets.value / 2 : w - at.mine[2] - 14 - insets.value / 2) : 0;
     if (side > 150) return { top: `${at.top - 6}px`, translate: '0 -100%', maxWidth: `${side}px`, ...(prefs.value.lefty ? { left: 'auto', right: `${w - at.mine![0] + 8}px` } : { left: `${at.mine![2] + 8}px` }) };
+    // in one's own turn the discs are on that side: then what one may take back is offered on the other one
+    if (acting && !beside && taking?.may && !reads && at.mine && at.mine[3] > at.top - 54) return { top: `${at.top - 6}px`, translate: '0 -100%', ...(prefs.value.lefty ? { left: `${at.mine[2] + 8}px` } : { left: 'auto', right: `${w - at.mine[0] + 8}px` }) };
     if (!beside) return { top: `${at.top - 12}px` };
     const [x, y, r] = at.discs[beside];
     return { left: `${prefs.value.lefty ? x + r : x - r}px`, top: `${y}px` };
