@@ -119,7 +119,7 @@
 .plain .tools:has(.news) { z-index: 9; } .plain:has(.verdict) .tools { z-index: 50; } .plain:has(.verdict.won) .tools { color: #47140a; } .plain:has(.verdict) .tools > .icon-button:not(:last-child) { display: none; }
 .plain .counter { z-index: 8; --stock: #3d0c06; background: #3d0c06; color: var(--ivory); border-radius: calc(8px * var(--u)); } .plain .counter .lead { background: var(--yolk); color: #47140a; } .plain .counter .lead small { color: inherit; } .plain .counter span + span { border-color: #f8f3e61a; }
 
-.plain .levels .nth { color: inherit; padding: 0; }
+.plain .levels .nth { color: inherit; padding: 0; } /* with six the one at the left of the top sits where it would stand */ .table:has(.six) .levels .nth { position: absolute; right: 0; top: 100%; }
 
 /* ---- what one can press ---- */
 .plain .acts .button, .plain .home .button, .plain .room .button, .peek.peek { --lie: none; --lift: none; border-radius: 40px; background: #4b110a; color: var(--ivory); box-shadow: inset 0 0 0 1.5px #f8f3e63d; }
