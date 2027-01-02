@@ -32,6 +32,7 @@ const wrong = () => {
   for (const e of all) {
     const r = box(e);
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(`${name(e)} is not on the page`);
+    if (e.matches('.close-room') && e.firstChild.getClientRects().length > 1) bad.push(`${name(e)} takes two lines`);
     const column = e.closest('.invitation')?.getBoundingClientRect();
     if (column && (r.left < column.left - 1 || r.right > column.right + 1)) bad.push(`${name(e)} is cut off by the column`);
     if (e.matches('.send button') && e.scrollWidth > e.clientWidth + 1) bad.push(`${name(e)} is wider than its button`);
@@ -126,9 +127,9 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [
       if (at !== 1) await seat.click();
     }
     // what does not fit into the top line is behind one button, and every word of it can be read there
-    const more = page.locator('.room > header .acts.crowded + button');
+    const more = page.locator('.room > header .room-acts.crowded + button');
     if (await more.count()) {
-      const names = await page.locator('.acts button').allTextContents();
+      const names = await page.locator('.room-acts button').allTextContents();
       await more.click({ timeout: 3000 });
       const listed = await page.locator('.sheet .go').allTextContents();
       if (listed.join() !== names.join()) errors.push(`behind the button: ${listed}, should be ${names}`);
