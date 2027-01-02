@@ -4,11 +4,13 @@ import { effect, signal } from '@preact/signals';
 import { options } from 'preact';
 import { Phase } from '../engine/engine';
 import type { Scene } from '../table/protocol';
+import { phrase } from '../lang';
+import { FIRST } from '../lang/phrases';
 import { blocked } from '../mutes';
 import { bubble, bubbles, speech, type Bubble } from './fx';
 export type { Bubble };
 import { session } from './state';
-import { around, FACES, panOf, PHRASES } from './words';
+import { around, panOf } from './words';
 
 export interface Said { key: number; id: string; name: string; mine: boolean; text: string }
 
@@ -75,6 +77,6 @@ export function heard(scene: Scene | null, seat: number, what: number | string) 
   const pan = panOf(around(seat, me, scene!.seats.length), scene!.seats.length);
   if (typeof what === 'number') bubble(who.id, what, who.face, pan);
   else speech(who.id, what, pan, scene!.look?.current === me && scene!.look.phase === Phase.Play ? 5000 : undefined);
-  const text = typeof what === 'string' ? what : PHRASES[what - FACES.length];
+  const text = typeof what === 'string' ? what : phrase(what - FIRST);
   if (text) lately.value = [...lately.peek(), { key: ++count, id: who.id, name: who.name, mine: seat === me, text }].slice(-KEEP);
 }

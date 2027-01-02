@@ -6,6 +6,7 @@ import { isMark } from './seal';
 import { named, type Ask, type Lan, type Scene, type Tell } from '../table/protocol';
 import type { Seat } from '../engine/engine';
 import { parseAsk, parseTell, SEATS } from '../table/parse';
+import { COUNT } from '../lang/phrases';
 import type { Table } from '../table/table';
 import type { Trouble, WebRoom, WebWay } from './web';
 
@@ -43,7 +44,7 @@ export interface Me {
   takes?: true;
 }
 
-const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, ...me });
+const hello = (me: Me): Ask => ({ do: 'hello', v: 1, seats: SEATS, phrases: COUNT, ...me });
 
 function hearer(link: Link) {
   return (t: Tell) => {

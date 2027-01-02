@@ -3,6 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseAst } from 'vite';
 import { each, find, lang, LANGS, learn, t, wanted, type Lang, type Word } from '../src/lang';
+import { COUNT, FIRST, MOST } from '../src/lang/phrases';
+import { cleanWords } from '../src/table/say';
+import { FACES } from '../src/ui/words';
 
 const src = new URL('../src/', import.meta.url);
 const HAN = /[\p{Script=Han}，。、；：？！（）《》]/u;
@@ -79,6 +82,25 @@ test('words follow the language', () => {
   expect(list[0]).toBe('1st');
   lang.value = 'zh';
   expect([wanted(['fr', 'en-GB', 'zh']), wanted(['zh-Hant-TW']), wanted(['ja']), wanted([])]).toEqual(['en', 'zh', 'en', 'en']);
+});
+
+test('each language has its own words for every phrase, and they fit', () => {
+  expect(FIRST).toBe(FACES.length);
+  // tables of older versions pass on nothing above it
+  expect(FIRST + COUNT).toBeLessThanOrEqual(64);
+  for (const [l, { phrases: { says, offers } }] of Object.entries(LANGS)) {
+    expect(Object.keys(says).map(Number), l).toEqual(Array.from({ length: COUNT }, (_, n) => n));
+    const all = offers.flat();
+    expect([...new Set(all)], l).toEqual(all);
+    expect(offers.length, l).toBe(5);
+    for (const group of offers) expect(group.length, l).toBeLessThanOrEqual(MOST.group);
+    expect(all.filter((n) => !says[n] || [...says[n]].length > (l === 'zh' ? MOST.zh : MOST.other)), l).toEqual([]);
+    // an older page gets them as typed words, and what is typed goes through a filter
+    expect(Object.values(says).filter((s) => cleanWords(s) !== s), l).toEqual([]);
+    if (l !== 'zh') expect(Object.values(says).filter((s) => HAN.test(s)), l).toEqual([]);
+  }
+  // the first ones are out in the world
+  expect([0, 3, 9, 11].map((n) => LANGS.zh.phrases.says[n])).toEqual(['来来来，坐下打一局', '你先走，我来挡着', '炸得好！', '承让，承让']);
 });
 
 test('a language is found by its own name, by the one in the language that is on, in English and by its code', () => {

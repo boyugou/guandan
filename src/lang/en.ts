@@ -1,6 +1,9 @@
 // English. The words of the game are those of docs/languages.md.
 import type { Words } from './index';
 
+// one file with the words when built; with its ending, for the tests read this without a bundler
+export { en as phrases } from './en.phrases.ts';
+
 export const en: Words = {
   '隐私政策': 'Privacy Policy',
   '网上联机': 'Online play',
@@ -70,10 +73,8 @@ export const en: Words = {
   '记牌器': 'Card counter', '聊天': 'Chat', '托管': 'Autoplay', '由机器人替你出牌，随时可以取消': 'A robot plays your cards until you cancel', '菜单': 'Menu',
   '第 {n} 轮': 'Trick {n}', '上一轮': 'Previous', '下一轮': 'Next',
 
-  // ---- what is said, short enough for two columns ----
-  '来来来，坐下打一局': 'Sit down, let’s play!', '快点呀，茶都凉了': 'The tea’s getting cold!', '这牌打得漂亮！': 'Beautifully played!', '你先走，我来挡着': 'Go on, I’ll cover you',
-  '这把可就靠你了': 'It’s all up to you', '哎，别拆我的台呀': 'Whose side are you on?', '手气真好呀': 'What luck you have!', '哎呀，出错了！': 'Oops, wrong card!',
-  '等我想想': 'Let me think…', '炸得好！': 'Nice bomb!', '再来一局，不许走': 'One more, nobody leaves!', '承让，承让': 'You were too kind',
+  // ---- the groups of phrases; the phrases are in en.phrases.ts ----
+  '催牌': 'Hurry', '虚张声势': 'Bluff', '斗嘴': 'Banter', '对队友': 'Partner', '牌局前后': 'Match', '现在常用': 'Now',
 
   // ---- a round is over ----
   '过 A，我们赢了': 'We pass the ace and win!', '过 A，他们赢了': 'They pass the ace and win', '这一副我们赢': 'We win this round', '这一副他们赢': 'They win this round',

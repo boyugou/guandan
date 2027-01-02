@@ -7,6 +7,7 @@ import { t } from '../lang';
 import { GUEST, HOST, ME, type Level, type Scene } from '../table/protocol';
 import { Invitation, Renewal } from './invite';
 import { company } from './together';
+import { SeatBubble, SeatTalk, useSaid } from './talk';
 import { Ear, MicButton, speaks } from './voice';
 import { Avatar, Button, Go, Group, Icon, IconButton, Sheet, tagOf } from './kit';
 import { play } from '../audio';
@@ -104,6 +105,7 @@ export function Room({ scene }: { scene: Scene }) {
   }, [stage]);
   const people = scene.seats.filter((s) => s.kind === 'person').length;
   const n = scene.seats.length;
+  useSaid();
   const selected = moving.value;
   const guest = selected === null ? null : scene.seats[selected];
   // where the host has an older version no robot takes the empty seats
@@ -156,6 +158,7 @@ export function Room({ scene }: { scene: Scene }) {
           {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={`many-of ${n === k ? 'on' : ''}`} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
         </div>}
         <IconButton name="gear" label={t('设置')} onClick={() => settings('own')} />
+        <SeatTalk scene={scene} />
         <MicButton />
         {real && acts.length > 0 && <Acts all={acts} onMore={() => (more.value = true)} />}
       </header>
@@ -181,6 +184,7 @@ export function Room({ scene }: { scene: Scene }) {
                   <span><b>{empty ? t('等待加入') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? '' : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
                 </button>}
               {s.kind === 'person' && seat !== scene.me && <Ear seat={seat} name={s.name} />}
+              {!real && <SeatBubble scene={scene} seat={seat} />}
               {s.kind === 'robot' && table && (
                 <button type="button" class="skill" aria-label={t('{name}的水平：{level}，点击更改', { name: s.name, level: levelName(s.level, n) })} onClick={() => (play('tap'), (asked.value = seat))}>
                   <Steps level={s.level} n={n} />
@@ -192,6 +196,7 @@ export function Room({ scene }: { scene: Scene }) {
         })}
         {/* a sentence does not fit into the label of an egg, least of all in a long language */}
         {selected !== null && <p class="ask" role="status">{guest?.kind === 'empty' ? t('选择谁坐这里') : t('选择要换到的座位')}</p>}
+        {real && spots && seatsOf(n).map((seat) => <SeatBubble key={seat} scene={scene} seat={seat} head={spots.eggs[around(seat, me, n)].head} />)}
         {table && selected !== null && guest?.kind === 'person' && !guest.host && (
           <Button kind="quiet" class="dismiss" onClick={() => { moving.value = null; out.value = { seat: selected, id: guest.id }; }}>
             <b>{guest.name}</b> {t('移出房间')}
