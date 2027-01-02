@@ -15,6 +15,7 @@ import { played } from '../table/settings';
 import { bubbles } from './fx';
 import { Ear, MicButton, talking } from './voice';
 import { Clock, Counter, Nth, Past, resultOf, useTurn } from './game';
+import { cardOf } from './arrange';
 import { arranging, byRank, canGroup, chosen, clear, columns, drop, group, grouped, lift, means, sorting, sweepOver, touch } from './hand';
 import { Button, IconButton, tagOf } from './kit';
 import { PastButton, Waiting, waits } from './call';
@@ -304,7 +305,7 @@ export function LiveTable({ scene }: { scene: Scene }) {
       {/* the same for those who do not see the picture, and for the keyboard */}
       <div class="unseen">
         <div class="hand" role="group" aria-label={t('你的牌')}>
-          {columns.value.flatMap((c) => c.ids).map((id) => <button type="button" role="checkbox" data-id={id} aria-checked={chosen.value.has(id)} class={`card ${chosen.value.has(id) ? 'chosen' : ''} ${giving && !look.give!.includes(id >> 1) ? 'barred' : ''}`} onClick={() => touch(id, giving)}>{nameOfCard(id >> 1)}</button>)}
+          {columns.value.flatMap((c) => c.ids).map((id) => <button type="button" role="checkbox" data-id={id} aria-checked={chosen.value.has(id)} class={`card ${chosen.value.has(id) ? 'chosen' : ''} ${giving && !look.give!.includes(cardOf(id)) ? 'barred' : ''}`} onClick={() => touch(id, giving)}>{nameOfCard(cardOf(id))}</button>)}
         </div>
         <div class="playing">
           {can.pass && <button type="button" onClick={turn.pass}>{look.can === false ? t('要不起') : t('不出')}</button>}

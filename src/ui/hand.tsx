@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../audio';
 import { Kind, Taste, type Card, type Move } from '../engine/engine';
 import { t } from '../lang';
-import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
+import { aim, another, arrange, cardOf, follow, join, type Laid, layColumns, layRows, meant, move, NONE, rankOfId, settle, tallest, tap, WAYS, without, type Choice, type Column, type Habits, type Held, type Id } from './arrange';
 import { Face, nameOfCard } from './card';
 import { engine, get, prefer, prefs, put, type Prefs } from './state';
 import { stage } from './stage';
@@ -240,7 +240,7 @@ export function byRank(key: string, one: boolean): boolean {
   if (rank < 0) return false;
   // the wild card is the last that one means by its rank
   const wild = (id: Id) => +(cardOf(id) === levelNow.peek() * 4 + 1);
-  const all = columns.peek().flatMap((c) => c.ids).filter((id) => id >> 3 === rank).sort((a, b) => wild(a) - wild(b));
+  const all = columns.peek().flatMap((c) => c.ids).filter((id) => rankOfId(id) === rank).sort((a, b) => wild(a) - wild(b));
   const came = one ? undefined : all.find((id) => before().came.has(id));
   const next = came ?? all.find((id) => !chosen.peek().has(id));
   if (next !== undefined && one) touch(next, one);
