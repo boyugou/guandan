@@ -157,7 +157,7 @@ export function resultOf(scene: Scene, look: Look) {
   );
   const up = r.after[r.team] - r.before[r.team];
   const gain = [
-    r.over ? (r.passed ? '' : look.round > last ? t('加赛决出胜负，') : t('级数高的队获胜，')) + t('共 {n} 副', { n: look.round }) : (double ? t('双下，') : '') + (up <= 0 ? t('级数不变') : t('升 {n} 级', { n: up })),
+    r.over ? (r.passed ? '' : look.round > last ? t('加赛由头游决定胜负，') : t('级数高的队获胜，')) + t('已打满 {n} 副', { n: look.round }) : (double ? t('双下，') : '') + (up <= 0 ? t('级数不变') : t('升 {n} 级', { n: up })),
     back !== undefined && t(back === us ? '我们三次没过 A，退回 {rank}' : '他们三次没过 A，退回 {rank}', { rank: RANKS[r.after[back]] }),
     !r.over && last > 0 && look.round >= last && t('级数一样，加赛一副'),
   ].filter(Boolean).join(t('。'));

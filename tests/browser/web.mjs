@@ -116,6 +116,26 @@ async function under(p, brokers, weather) {
 /** A microphone that beeps, and nobody who asks whether it may. */
 const BEEP = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 /** Like a finger: where the button is, and only if nothing lies over it. */
+/** From a match back to the seats, out of the open menu. The page may be one of an older version, which did not ask and had other words. */
+const ends = async (p) => {
+  const old = await until(() => p.page.evaluate(() => { const all = [...document.querySelectorAll('.sheet button')].map((x) => x.textContent); return all.some((x) => x.startsWith('结束牌局')) ? 'no' : all.some((x) => x.startsWith('不打了')) && 'yes'; }), `${p.name} can end it`);
+  if (old === 'yes') return press(p, '不打了');
+  await press(p, '结束牌局', '.go');
+  await press(p, '结束牌局', '.sheet.instead button');
+};
+/** The host sends a guest away at the seats: an older page has a button under each of them. */
+const sends = async (p, name) => {
+  const old = await p.page.evaluate((name) => {
+    const seat = [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes(name) && !/你(?!的)/.test(x.querySelector('.sitter').textContent));
+    (seat.querySelector('.dismiss') ?? seat.querySelector('.sitter')).click();
+    return !!seat.querySelector('.dismiss');
+  }, name);
+  if (old) return;
+  await press(p, '移出房间', '.dismiss');
+  await press(p, '移出房间', '.sheet.instead button');
+};
+/** What buttons were called in versions that may still sit at a table with the new one. */
+const OLDER = { 好友对战: '开房间', 输入文字: '写一句', 开始: '开打', 移出房间: '请离座' };
 const press = async (p, text, q = 'button') => {
   let before = '';
   // a panel that slides in is not where it will be
@@ -124,7 +144,8 @@ const press = async (p, text, q = 'button') => {
     before = `${at}`;
     return same ? at : null;
   };
-  const at = await until(async () => still(await p.page.evaluate(([q, text]) => {
+  const at = await until(async () => still(await p.page.evaluate(([q, text, older]) => {
+    if (older && ![...document.querySelectorAll(q)].some((b) => b.textContent.includes(text) || b.ariaLabel?.includes(text))) text = older;
     // the whole text first: one label may be part of another
     const whole = (b) => b.textContent === text || b.ariaLabel === text;
     for (const b of [...document.querySelectorAll(q)].sort((a, b) => whole(b) - whole(a))) {
@@ -139,7 +160,7 @@ const press = async (p, text, q = 'button') => {
       if (r.width && hit && (b.contains(hit) || hit.contains(b))) return b.contains(hit) ? [x, y] : null;
     }
     return null;
-  }, [q, text])), `${p.name} presses ${text}`);
+  }, [q, text, OLDER[text]])), `${p.name} presses ${text}`);
   if (at !== 'done') await p.page.touchscreen.tap(...at);
 };
 const sees = (p, text, ms) => until(() => p.page.evaluate((text) => document.body.innerText.includes(text), text), `${p.name} sees ${text}`, ms);
@@ -1291,14 +1312,14 @@ const T = {
     await press(r.host, '不等待，直接开始');
     await until(async () => (await scene(b)).look.round === 2 && (await scene(b)).look.phase < 2, 'the next round has begun without waiting');
     await press(r.host, '菜单');
-    await press(r.host, '结束牌局，返回座位页面');
+    await ends(r.host);
     await until(async () => !(await scene(b)).look, 'everybody is back at the seats');
     await press(b, '', '.seat.at1 .sitter');
     const seat = await until(async () => { const { me } = await scene(b); return me !== 2 && me; }, 'the guest takes another seat');
     await r.host.page.reload();
     await ready(r.host.page);
     await r.host.page.waitForSelector('.invitation .code:not(.off)');
-    await until(async () => (await r.host.page.evaluate(() => document.querySelectorAll('.seat .dismiss').length)) === 1, 'the guest is back in the room', 60e3);
+    await until(async () => (await r.host.page.evaluate(() => [...document.querySelectorAll('.seat .sitter')].filter((x) => x.ariaLabel?.includes('移出房间')).length)) === 1, 'the guest is back in the room', 60e3);
     say((await scene(b)).me === seat, 'and sits where they sat');
     await r.close();
   },
@@ -1348,6 +1369,7 @@ const T = {
     const { page } = r.host;
     await press(r.host, '离开');
     await press(r.host, '人机对战');
+    await press(r.host, '开始', '.begin');
     await until(async () => (await kept(r))?.game, 'a match alone');
     await press(r.host, '菜单');
     await press(r.host, '保存并离开');
@@ -1382,7 +1404,7 @@ const T = {
         let n = 0;
         await play(r.people, () => ++n > 30);
         for (const p of [b, c]) await agrees(r, p);
-        const typed = (q) => q.page.evaluate(() => (document.querySelector('.talk-button').click(), new Promise((ok) => setTimeout(() => (ok(document.body.innerText.includes('输入文字')), document.querySelector('.talk-button').click()), 400))));
+        const typed = (q) => q.page.evaluate(() => (document.querySelector('.talk-button').click(), new Promise((ok) => setTimeout(() => (ok(/输入文字|写一句/.test(document.body.innerText)), document.querySelector('.talk-button').click()), 400))));
         if (await typed(r.host) && await typed(b) && await typed(c)) await writes(r, b);
         else say(true, `${what}: no typed messages in one of them`);
         const seat = (await scene(b)).me;
@@ -1395,10 +1417,10 @@ const T = {
         await until(async () => (await scene(b)).look?.round === 2, 'the second round');
         say(true, `${what}: a round and the next one`);
         await press(r.host, '菜单');
-        await press(r.host, '结束牌局');
+        await ends(r.host);
         await until(async () => !(await scene(b)).look, 'at the seats');
-        await r.host.page.evaluate(() => [...document.querySelectorAll('.seat')].find((x) => x.textContent.includes('小丁')).querySelector('.dismiss').click());
-        await until(() => b.page.evaluate(() => /房主把你移出了房间|房间已关闭/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
+        await sends(r.host, '小丁');
+        await until(() => b.page.evaluate(() => /房主把你移出了房间|房间已关闭|房主请你离座了|房间关了/.test(document.querySelector('.line')?.textContent)), 'told to have been sent away');
         say(true, `${what}: who is sent away is told`);
       } catch (e) {
         say(false, `${what}: ${e.message}`);
@@ -1423,7 +1445,7 @@ const T = {
       const was = {};
       for (const p of r.people.slice(1)) was[p.name] = (await scene(p)).me;
       await press(host, '菜单');
-      await press(host, '结束牌局');
+      await ends(host);
       await press(host, '关闭房间');
       say((await seats()) === 4, `${of}: who has closed the room sits at a table of four`);
       for (const p of r.people.slice(1)) await p.context.close();
@@ -2402,13 +2424,11 @@ const T = {
       'one is sent away at the seats and comes back': async (w) => {
         asleep.add(r.host); asleep.add(b);
         const was = await seat(b);
-        await press(r.host, '菜单'); await press(r.host, '结束牌局');
+        await press(r.host, '菜单'); await ends(r.host);
         await r.host.page.waitForSelector('.begin');
         last = null;
         await until(async () => !(await scene(b)).look, 'at the seats');
-        // the one with this name, of three
-        const at = await r.host.page.evaluate((n) => [...document.querySelectorAll('.seat')].findIndex((x) => x.textContent.includes(n) && x.querySelector('.dismiss')), b.name);
-        await r.host.page.evaluate((i) => document.querySelectorAll('.seat')[i].querySelector('.dismiss').click(), at);
+        await sends(r.host, b.name);
         await sees(b, '房主把你移出了房间', 15_000);
         await press(b, '知道了');
         await rejoin(b);

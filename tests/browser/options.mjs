@@ -1,7 +1,7 @@
 // A short match without tribute, hardly mixed cards, four colours, and a question before a bomb is taken apart:
 // node tests/browser/options.mjs [address]. SHOTS=<folder> for pictures.
 import { isDeepStrictEqual } from 'node:util';
-import { act, browser, done, errors, open } from './player.mjs';
+import { act, browser, done, errors, open, start } from './player.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
 const b = await browser();
@@ -38,6 +38,7 @@ for (const flat of [false, true]) {
   must(isDeepStrictEqual(kept, RULES), `the next table plays by what was chosen: ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
   await press('人机对战');
+  await start(page);
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(3000);
   must((await page.textContent('.nth')) === '第 1/4 副', 'one sees which round it is');

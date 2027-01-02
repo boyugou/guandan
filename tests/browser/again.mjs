@@ -1,5 +1,5 @@
 // What a review found wrong once must not come back: node tests/browser/again.mjs [address]
-import { act, browser, done, errors, open, play, ready } from './player.mjs';
+import { act, browser, done, errors, open, play, ready, start } from './player.mjs';
 import { Broker, detour } from './broker.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:5199/';
@@ -19,7 +19,7 @@ const must = (ok, what) => {
 const shoot = (page, name) => shots && page.screenshot({ path: `${shots}/again-${name}.png` });
 const table = async (options = {}, { clock = 0 } = {}) => {
   const page = await open(b, url, options);
-  await press(page, '牌局设置');
+  await press(page, '人机对战');
   await page.waitForSelector('.begin');
   if (clock) await page.evaluate(() => document.querySelector('.gist').click()), await press(page, `${clock} 秒`), await page.evaluate(() => document.querySelector('.shade .icon-button').click());
   await page.evaluate(() => document.querySelector('.begin').click());
@@ -35,7 +35,7 @@ const mine = async (page, buttons = ['出牌']) => {
   throw new Error('never at turn');
 };
 const close = (page) => page.context().close();
-// The last character in 座位规矩 reaches the bottom of the printed strip (art/faces/menu.mjs).
+// The last character of the longest entry reaches the bottom of the printed strip (art/faces/menu.mjs).
 const readableMenu = (page) => stage(page, (s) => {
   const V = s.camera.position.constructor;
   const { w, h } = s.size;
@@ -63,7 +63,7 @@ const readableMenu = (page) => stage(page, (s) => {
   must(await readableMenu(page), 'with a saved game all home labels are visible and selectable');
   await shoot(page, 'home');
   must(await page.evaluate(() => !!localStorage.getItem('guandan.table')), 'the match is put away');
-  await press(page, '牌局设置');
+  await press(page, '人机对战');
   await page.waitForSelector('.begin');
   await press(page, '离开');
   await page.waitForSelector('.front');
@@ -79,20 +79,21 @@ const readableMenu = (page) => stage(page, (s) => {
   await page.waitForSelector('.front');
   const was = await game();
   await press(page, '人机对战');
+  await start(page);
   must(await asks(), 'another match asks before it takes the place of one');
   await page.waitForTimeout(shots ? 500 : 0);
   await shoot(page, 'instead');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(700);
-  must((await game()) === was && (await page.locator('.front').count()) === 1, 'and whoever thinks again still has it');
-  await press(page, '牌局设置');
-  await page.waitForSelector('.begin');
-  await press(page, '开始');
-  must(await asks() && (await game()) === was, 'from the seats as well');
+  must((await game()) === was && (await page.locator('.instead').count()) === 0, 'and whoever thinks again still has it');
+  await start(page);
+  must(await asks() && (await game()) === was, 'and is asked again');
   await press(page, '继续牌局');
   await page.waitForSelector('.hand .card');
   await press(page, '菜单');
-  await press(page, '结束牌局');
+  await page.evaluate(() => [...document.querySelectorAll('.menu .go')].find((x) => x.textContent.startsWith('结束牌局')).click());
+  await page.waitForSelector('.instead');
+  await page.evaluate(() => [...document.querySelectorAll('.instead button')].find((x) => x.textContent === '结束牌局').click());
   await page.waitForSelector('.begin');
   must(!!(await game()), 'back at the seats it is kept');
   await press(page, '开始');
@@ -102,6 +103,7 @@ const readableMenu = (page) => stage(page, (s) => {
   await press(page, '保存并离开');
   await page.waitForSelector('.front');
   await press(page, '人机对战');
+  await start(page);
   await page.waitForTimeout(900);
   // the robots may have begun already: then there is something to lose
   if (await page.locator('.instead').count()) await press(page, '开始新牌局');
@@ -243,6 +245,7 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
   must(await readableMenu(page), `all menu labels are visible and selectable at ${width} x ${height}`);
   await shoot(page, `menu-${width}`);
   await press(page, '人机对战');
+  await start(page);
   await page.waitForSelector('main.live .hand .card');
   await page.waitForTimeout(3500);
   must(await whole(), 'nor before the hand');
@@ -316,7 +319,7 @@ for (const [width, height] of [[834, 1194], [1024, 1366], [620, 1000], [1000, 10
 for (const [width, height] of [[568, 320], [1180, 820], [834, 1194]]) {
   // a finger on the disc in the room, where it is seen: its button once lay beyond the edge of the page
   const page = await open(b, url, { viewport: { width, height }, hasTouch: true });
-  await press(page, '牌局设置');
+  await press(page, '人机对战');
   await page.waitForSelector('.begin');
   await page.waitForTimeout(1600);
   const { x, y } = await stage(page, (s) => s.discs.play.seen);
@@ -433,6 +436,11 @@ if (!single) {
   await page.bringToFront();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
+  await page.waitForSelector('.room .begin');
+  await page.waitForTimeout(900);
+  must((await page.evaluate(() => window.begun)) === 0 && (await page.locator('.room').count()) === 1, 'Enter twice leads to the seats once');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('.hand .card');
   await page.waitForTimeout(600);
   must((await page.evaluate(() => window.begun)) === 1, 'Enter twice begins one match');
@@ -460,6 +468,7 @@ for (const [what, script] of [
   must(await page.waitForSelector('.front', { timeout: 30000 }).catch(() => null), `the game opens in a browser that ${what}`);
   await ready(page);
   await press(page, '人机对战');
+  await start(page);
   await page.waitForSelector('.hand .card');
   await close(page);
 }
@@ -538,7 +547,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
 {
   // the seats of the real room, with a finger on the smallest screen
   const page = await open(b, url, { viewport: { width: 568, height: 320 } });
-  await press(page, '牌局设置');
+  await press(page, '人机对战');
   await page.waitForSelector('.real .seat .sitter');
   await page.waitForTimeout(2500);
   // one's own egg is touched in the picture, its button is for a screen reader
@@ -591,7 +600,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
     await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));
     await page.evaluate(() => {
       navigator.share = async () => {};
-      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 4].click();
+      document.querySelectorAll('.front .unseen button')[document.querySelectorAll('.front .unseen button').length - 3].click();
     });
     await page.waitForSelector('.invitation .send');
     await page.waitForFunction(() => document.querySelector('.room .seat').getBoundingClientRect().width && document.querySelector('.over-disc.begin'));
