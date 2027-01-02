@@ -111,6 +111,8 @@ tbody th { font-weight: 600; }
 .pad { right: 0; bottom: 4%; width: 37%; padding: 1.3%; border-radius: clamp(9px, 1.7vw, 26px); } .pad img { border-radius: clamp(4px, .7vw, 10px); }
 .phone { left: 0; bottom: 0; width: 41%; padding: .8%; border-radius: clamp(12px, 2.5vw, 36px); } .phone img { border-radius: clamp(9px, 2vw, 28px); }
 
+.editions { text-wrap: balance; }
+.editions a { white-space: nowrap; }
 .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(32px, 7vw, 96px); margin-top: 32px; }
 .list p { margin: 0 0 .5em; color: var(--soft); }
 .list a { color: var(--cream); }
