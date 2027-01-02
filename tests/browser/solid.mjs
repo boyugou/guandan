@@ -223,7 +223,7 @@ const jobs = {
       await t.close();
     }
   },
-  /** How far eggs lean in any mood, in every hat and at every seat, without waiting for chance: none reaches what stands there. */
+  /** How far eggs lean in any mood, in every hat and at every seat, without waiting for chance: none reaches what stands there, nor its cards. */
   async reach() {
     for (const place of places) for (const people of [4, 6]) {
       const t = await guest({ people, place, rules: { rounds: 4 } });
@@ -242,9 +242,10 @@ const jobs = {
             await new Promise((r) => setTimeout(r, 20));
             solid.step();
             for (const [lean, roll] of poses) for (const yaw of [-0.77, 0, 0.77]) {
-              for (const e of s.eggs) e.body.rotation.set(Math.min(e.most, lean), e.home + yaw, roll, 'YXZ');
+              for (const e of s.eggs) e.tilt(lean, e.home + yaw, roll);
               for (const f of solid.cuts()) {
                 if (/^egg/.test(f.a.of) && /^egg/.test(f.b.of)) continue; // chance has to bring these together: see `chances`
+                if (f.a.card && f.b.card) continue;
                 const name = `${f.a.of}.${f.a.part} - ${f.b.of}`, was = found.get(name);
                 if (!was || f.depth > was.depth) found.set(name, { depth: f.depth, px: f.px, how: `h${h} lean ${lean} roll ${roll} yaw ${yaw}` });
               }

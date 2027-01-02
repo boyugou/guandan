@@ -183,7 +183,6 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
       for (const c of o.children) walk(c, of, part);
     };
     walk(s.scene, '', 'rest');
-    if (few) return out.filter((o) => o.of !== 'seed');
     const whose = new Map();
     for (const c of s.orphans) whose.set(c, 'gone');
     for (const c of s.hand.values()) whose.set(c, 'hand');
@@ -195,7 +194,8 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
     for (const c of s.prize) whose.set(c, 'prize');
     for (const c of s.titles) whose.set(c, 'title');
     for (const m of s.menu) whose.set(m.card, 'menu');
-    for (const c of s.deck.cards) {
+    if (few) for (const o of out.splice(0)) o.of !== 'seed' && out.push(o);
+    for (const c of few ? [...s.fans.values()].flat() : s.deck.cards) {
       if (c.fade * 4 < 0.5 || c.now.size < 0.05 || c.now.at.y < -12) continue;
       const of = whose.get(c) ?? 'leaving';
       out.push(sheet(c, of, c.flight ? (c.flight.wait > 0 ? 'waits' : 'flies') : 'lies'));
@@ -345,7 +345,7 @@ export function measure({ depth: DEPTH, seen: SEEN, shots }) {
       for (const x of s.world.seeds) x.at.y = -9, x.now.rotation.y = Math.random() * 7;
       s.world.keep(s.world.taken);
     },
-    /** Only what stands: eggs, and the things of the place. Without cards it is some ten times as fast. */
+    /** Only what stands: eggs, the things of the place, and what the others hold. Without the other cards it is some ten times as fast. */
     few(on) { few = on; },
     step() { s.stir(1), s.frame((ms += 1000 / 60)); },
     look() {
