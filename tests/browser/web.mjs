@@ -55,9 +55,9 @@ function looks(saved) {
   return all;
 }
 
-async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
+async function person(name, url, brokers, { called = name, at = where, live = false, direct = true, consent = true, flat = true, face = 0, look, recall, rounds, lang, view = { width: 844, height: 390 }, sound = 0, voice = 0, weather, tempo = 0.05, init } = {}) {
   const context = await at.newContext({ viewport: view, deviceScaleFactor: 1, locale: 'zh-CN', hasTouch: true });
-  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct }));
+  await context.addInitScript(detour({ urls: live ? null : brokers.map((b) => `${b.url}?${encodeURIComponent(name)}`), direct, consent }));
   await context.addInitScript((prefs) => {
     if (location.protocol === 'about:') return;
     if (!localStorage.getItem('guandan.prefs')) localStorage.setItem('guandan.prefs', JSON.stringify(prefs));
@@ -347,6 +347,196 @@ function player(r, n) {
   };
 }
 const T = {
+  async erase() {
+    for (const lang of ['zh', 'en']) {
+      const p = await person('阿庄', AT, [], { lang, consent: false, view: { width: 568, height: 320 } });
+      const { page } = p;
+      try {
+        await press(p, lang === 'zh' ? '设置' : 'Settings');
+        await page.locator('.settings .privacy summary').click();
+        const box = page.locator('.erase-game');
+        const start = () => box.locator('.prepare').click();
+        const confirm = () => box.locator('.main').click();
+        const old = await page.evaluate(() => {
+          for (const store of [localStorage, sessionStorage]) {
+            store.setItem('unrelated.app', 'preserve');
+            store.setItem('guandan.probe', 'old');
+          }
+          localStorage.setItem('guandan.room', JSON.stringify({ expired: true }));
+          sessionStorage.setItem('guandan.blocked', '["test"]');
+          return localStorage.getItem('guandan.key');
+        });
+        await start();
+        await pause(350);
+        await box.locator('.main').scrollIntoViewIfNeeded();
+        await shot(p, 'erase-' + lang);
+        await box.locator('.quiet').click();
+        say(old && await page.evaluate((k) => localStorage.getItem('guandan.key') === k && !!localStorage.getItem('guandan.room') && !!sessionStorage.getItem('guandan.blocked'), old), 'cancelling the reset preserves game data');
+        await start();
+        await page.evaluate(() => {
+          window.guandanApp = { erase: () => new Promise((resolve, reject) => { window.finishErase = resolve; window.failErase = reject; }) };
+        });
+        await confirm();
+        await page.waitForFunction(() => window.failErase);
+        await page.evaluate(() => window.failErase(new Error('test')));
+        await box.locator('[role=alert]').waitFor();
+        await start();
+        await page.evaluate(() => { delete window.finishErase; });
+        await confirm();
+        await page.waitForFunction(() => window.finishErase);
+        say(await page.evaluate(() => !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && !localStorage.getItem('guandan.key')), 'waits for the native copy before restarting');
+        await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.finishErase())]);
+        await ready(page);
+        say(await page.evaluate((old) => [localStorage, sessionStorage].every((s) => s.getItem('unrelated.app') === 'preserve' && !s.getItem('guandan.probe')) &&
+          !localStorage.getItem('guandan.room') && !sessionStorage.getItem('guandan.blocked') && localStorage.getItem('guandan.key') && localStorage.getItem('guandan.key') !== old, old),
+          'starts with a fresh ID, leaving unrelated storage intact');
+      } finally { await p.context.close(); }
+    }
+  },
+  async safety() {
+    const r = await room({ direct: false, view: { width: 568, height: 320 }, flat: !process.env.SAFETY_CLASSIC });
+    const host = r.host;
+    const guest = await r.join('小丁');
+    const button = '.safety .switch';
+    const close = (p) => press(p, '关闭', '.safety button');
+    const menu = async (p, label = '菜单') => {
+      await press(p, label);
+      await press(p, '屏蔽玩家', '.settings button');
+      await p.page.waitForSelector('.safety');
+    };
+    const blocked = () => host.page.locator(button).getAttribute('aria-checked');
+    const write = async (text) => {
+      await guest.page.locator('.writer input').fill(text);
+      await guest.page.keyboard.press('Enter');
+    };
+    try {
+      await menu(host, '设置');
+      await press(host, '小丁', button);
+      await pause(450);
+      await shot(host, 'blocked');
+      say(await blocked() === 'true', 'the host can block a guest in the lobby');
+      await close(host);
+      await r.begin();
+      await press(guest, '', '.talk-button');
+      await press(guest, '输入文字');
+      await write('去 死 吧');
+      await sees(guest, '请修改内容后再发送', 3000);
+      await pause(400);
+      await shot(guest, 'filtered');
+      await write('看得到吗');
+      await sees(guest, '看得到吗');
+      await press(host, '', '.talk-button');
+      await press(host, '聊天记录');
+      await sees(host, '暂无消息');
+      await pause(400);
+      await shot(host, 'quiet');
+      await press(host, '屏蔽玩家', '.talk button');
+      say(await blocked() === 'true', 'blocking applies to recent messages and is reachable during play');
+      await close(host);
+      await guest.page.reload();
+      await until(async () => (await scene(guest))?.look, 'the guest reconnects');
+      await host.page.reload();
+      await until(async () => (await scene(guest))?.look && await host.page.locator('.talk-button').count(), 'the host resumes');
+      await menu(host);
+      say(await blocked() === 'true', 'blocking follows the guest after both pages reload');
+      await press(host, '不再允许加入', '.safety .go');
+      await sees(guest, '暂时不能再次加入', 15000);
+      await press(guest, '返回首页');
+      say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
+      const back = async () => {
+        await guest.page.goto('about:blank');
+        await guest.page.goto(r.link);
+        await ready(guest.page);
+        await press(guest, '进房间');
+      };
+      await back();
+      await sees(guest, '暂时不能再次加入', 15000);
+      say(!await scene(guest), 'a refused guest cannot retrieve another scene');
+      await press(guest, '返回首页');
+      say(!new URL(guest.page.url()).hash, 'who is refused is not led back to the same link');
+      await press(host, '允许已移出的玩家', '.safety .go');
+      await back();
+      await until(async () => (await scene(guest))?.look, 'the host allowed re-entry');
+      say(await blocked() === 'true', 'letting someone sit down does not turn their messages back on');
+      await press(host, '小丁', button);
+      await close(host);
+      await writes(r, guest);
+    } finally { await r.close(); }
+  },
+  async privacy() {
+    const brokers = [await new Broker().start()];
+    const quiet = async (p) => !brokers[0].clients.size && await p.page.evaluate(() => !window.relayed.frames && !window.calls.length);
+    const native = await person('本地', AT, brokers, { consent: false, init: () => {
+      window.guandanLan = { open: async () => ({ links: ['http://192.168.1.20:8000/'] }), send() {}, close() {}, drop() {} };
+    } });
+    try {
+      await press(native, '好友对战');
+      await native.page.waitForSelector('.invitation .address');
+      await native.page.locator('.invitation .ways-in button').nth(1).click();
+      await native.page.locator('.open-web').click();
+      await press(native, '暂不连接');
+      say(await quiet(native), 'the local room stays local when its optional web link is declined');
+      await native.page.locator('.open-web').click();
+      await press(native, '同意并连接');
+      await native.page.waitForSelector('.invitation .code:not(.off)');
+      say(brokers[0].clients.size === 1, 'an accepted web link works alongside the local room');
+      await press(native, '关闭房间');
+      await until(() => !brokers[0].clients.size, 'closing a combined room disconnects the host');
+    } finally { await native.context.close(); }
+    const host = await person('阿庄', AT, brokers, { consent: false, view: { width: 568, height: 320 } });
+    try {
+      await press(host, '设置');
+      // the policy is a file of its own, asked for when it is opened, and it can be asked for again
+      const asked = [];
+      host.page.on('request', (q) => /PRIVACY/.test(q.url()) && asked.push(q.url()));
+      await host.page.route(/PRIVACY/, (r) => r.abort());
+      await host.page.locator('.settings .privacy summary').click();
+      await sees(host, '下载没有完成', 5000);
+      await host.page.unroute(/PRIVACY/);
+      await host.page.locator('.settings .privacy button', { hasText: '重试' }).click();
+      await host.page.waitForSelector('.settings .privacy h3');
+      say(asked.length === 2 && asked.every((u) => !u.includes('PRIVACY.en')), 'the policy comes when it is opened, in one language');
+      await until(() => host.page.locator('.settings .privacy p').first().evaluate((p) => {
+        const b = p.closest('.body').getBoundingClientRect();
+        const r = p.getBoundingClientRect();
+        return r.top >= Math.max(b.top, p.closest('.body').querySelector('.parts').getBoundingClientRect().bottom) && r.bottom <= b.bottom;
+      }), 'the first paragraph comes into view');
+      await shot(host, 'privacy');
+      await host.page.keyboard.press('Escape');
+      await press(host, '好友对战');
+      await host.page.waitForSelector('.accept-online');
+      await pause(500);
+      await shot(host, 'notice');
+      await press(host, '暂不连接');
+      say(await quiet(host), 'policy and a declined invitation leave the host offline');
+      await press(host, '好友对战');
+      await press(host, '同意并连接');
+      await host.page.waitForSelector('.invitation .code:not(.off)');
+      say(brokers[0].clients.size === 1, 'the host connects after agreeing');
+      await press(host, '关闭房间');
+      await until(() => !brokers[0].clients.size, 'close disconnects the host');
+      await host.page.reload();
+      await ready(host.page);
+      say(await quiet(host) && !await host.page.locator('.invitation').count(), 'a closed room stays closed across reloads');
+      const guest = await person('小丁', AT + '#r=AAAAAAAAAAAAAAAAAAAAAA', brokers, { consent: false, lang: 'en', view: { width: 568, height: 320 },
+        init: () => sessionStorage.setItem('guandan.tab', location.hash.slice(3)) });
+      try {
+        await pause(500);
+        say(await quiet(guest), 'an old tab and link preview cannot authorize connections');
+        await guest.page.locator('.guest .button.main').click();
+        await guest.page.waitForSelector('.accept-online');
+        await pause(500);
+        await shot(guest, 'notice-en');
+        await guest.page.locator('.online-notice .privacy summary').click();
+        await guest.page.keyboard.press('Escape');
+        await guest.page.locator('.guest .button.quiet').click();
+        say(await quiet(guest) && !new URL(guest.page.url()).hash, 'a guest can read, decline and play alone without contacting a relay or peer');
+      } finally { await guest.context.close(); }
+    } finally {
+      await host.context.close();
+      await brokers[0].close();
+    }
+  },
   async direct() {
     const r = await room();
     say(/#r=[\w-]{22}$/.test(r.link), 'one short link');
@@ -623,8 +813,21 @@ const T = {
     await c.page.reload();
     await until(async () => (await ear(c, '小丁')) && (await muted()) !== undefined, 'the same speaker after rejoining');
     say(/off/.test(await ear(c, '小丁')) && (await muted()) === true, 'a muted speaker stays silent after the listener reloads');
-    await press(c, '听小丁');
+    await press(c, '取消静音：小丁');
     say((await muted()) === false && !/off/.test(await ear(c, '小丁')), 'the listener can turn the voice back on');
+    await press(c, '菜单');
+    await press(c, '屏蔽玩家', '.settings button');
+    await press(c, '小丁', '.safety .switch');
+    await press(c, '关闭', '.safety button');
+    await until(() => c.page.evaluate(() => !!document.querySelector('.ear.off:disabled')), 'blocked voice cannot be turned on separately');
+    say(await muted() === true && !/off/.test(await ear(r.host, '小丁')), 'a personal block mutes the live audio track for this listener only');
+    await c.page.reload();
+    await until(async () => await muted() === true && await c.page.evaluate(() => !!document.querySelector('.ear.off:disabled')), 'block through a reload');
+    await press(c, '菜单');
+    await press(c, '屏蔽玩家', '.settings button');
+    await press(c, '小丁', '.safety .switch');
+    await press(c, '关闭', '.safety button');
+    say(await muted() === false, 'the separate mute setting is restored on unblock');
     await press(c, '打开麦克风');
     await Promise.all([[b, '老魏'], [r.host, '老魏']].map(([p, who]) => until(async () => /loud/.test((await ear(p, who)) ?? ''), `${p.name} hears ${who}`)));
     say(true, 'two speak at once, from guest to guest as well');
@@ -1934,6 +2137,14 @@ const T = {
       await sees(r.host, '输入名字');
       await pause(900);
       await shot(r.host, file('asked'));
+      await press(b, '', '.self-name');
+      await b.page.locator('.namer input').fill('去 死 吧');
+      await b.page.keyboard.press('Enter');
+      await sees(b, '请换一个名字', 5000);
+      say(await b.page.locator('.namer .send').isDisabled(), 'a filtered name cannot be submitted');
+      await b.page.keyboard.press('Escape');
+      await b.page.waitForSelector('.namer', { state: 'detached' });
+      await reads(c, '小丁', '去 死 吧');
       const write = async (p, text) => {
         await press(p, '', '.self-name');
         await p.page.waitForSelector('.namer input');

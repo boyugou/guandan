@@ -1,0 +1,12 @@
+.privacy { font-size: max(14px, 1em); overflow-wrap: anywhere; text-align: start; line-height: 1.5; }
+.privacy summary { padding: .75em 0; font-weight: 600; cursor: pointer; }
+.settings .privacy { scroll-margin-top: max(54px, calc(54px * var(--u))); }
+.privacy p, .online-notice .body > p { margin: 0 0 .55em; line-height: 1.45; }
+.privacy h3 { margin: .85em 0 .25em; font-weight: 600; }
+.privacy a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+.erase-game { margin-bottom: 1em; }
+.erase-game button + button { margin-inline-start: .5em; }
+.privacy code { font-size: .9em; user-select: text; -webkit-user-select: text; }
+.online-notice.sheet { width: min(100%, max(530px, calc(520px * var(--u)))); }
+.online-notice .body { font-size: max(14px, 1em); }
+.online-notice .decide { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .8em; padding: .25em 2px; }

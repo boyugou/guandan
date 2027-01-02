@@ -116,7 +116,9 @@ def listing():
                                      releaseType='MANUAL'), version)
         print(platform, VERSION)
     for locale, lang, name, subtitle, promo, description, keywords in rows:
-        localize(info, 'appInfo', locale, dict(name=name, subtitle=subtitle, privacyPolicyUrl=HOME+('en/' if lang == 'en' else '')+'privacy/'))
+        policy = HOME+('en/' if lang == 'en' else '')+'privacy/'
+        localize(info, 'appInfo', locale, dict(name=name, subtitle=subtitle,
+                 privacyPolicyUrl=policy, privacyChoicesUrl=policy+'#choices'))
         for version in versions.values():
             localize(version, 'appStoreVersion', locale, dict(description=description, keywords=keywords,
                      promotionalText=promo, marketingUrl=HOME+('en/' if lang == 'en' else ''), supportUrl=SOURCE+'/issues'))

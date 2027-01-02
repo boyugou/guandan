@@ -46,6 +46,7 @@ export class Pair {
   private coming: Direct | null = null;
   private straight = 0;
   over = false;
+  private leaving = false;
   /** The other side has proved that it holds its keys. */
   met = false;
   private said = 0;
@@ -224,7 +225,7 @@ export class Pair {
 
   /** The guest looks for a direct connection, and looks again later if it comes to nothing. */
   meet() {
-    if (!this.guest || !canMeet() || this.over) return;
+    if (!this.guest || !canMeet() || this.over || this.leaving) return;
     clearTimeout(this.later);
     this.coming?.close();
     const d = this.follow(new Direct(++this.calls, (s) => this.knows(d) && this.send('s', s), true));
@@ -234,6 +235,7 @@ export class Pair {
     return d === this.direct || d === this.coming;
   }
   private signal(s: Signal) {
+    if (this.leaving || this.over) return;
     const known = [this.coming, this.direct].find((d) => d?.no === s.no);
     if (known || this.guest) return known?.hear(s);
     if (!canMeet() || s.no <= Math.max(this.coming?.no ?? 0, this.direct?.no ?? 0)) return;
@@ -261,7 +263,7 @@ export class Pair {
       else this.coming = null;
       // gone with the page over there, or only the network between
       if (was && !this.over) this.check();
-      if (this.guest && !this.over && !this.coming) {
+      if (this.guest && !this.over && !this.leaving && !this.coming) {
         clearTimeout(this.later);
         this.later = setTimeout(() => this.meet(), was ? 500 : Math.min(120_000, 4000 * 2 ** Math.min(5, ++this.misses)));
       }
@@ -274,7 +276,10 @@ export class Pair {
 
   /** Says good-bye, and sees to it that what was said last still arrives. */
   leave() {
-    if (this.over) return;
+    if (this.over || this.leaving) return;
+    this.leaving = true;
+    clearTimeout(this.later);
+    this.coming?.close();
     this.onover = this.ontext = this.onvoice = this.ondirect = this.ondoubt = this.onslow = () => {};
     this.send('b', 0);
     setTimeout(() => this.end(), 3000);
