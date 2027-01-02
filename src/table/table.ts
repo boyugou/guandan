@@ -167,7 +167,8 @@ export class Table {
       out.port({ at: 'no', why: 'full' });
       this.waits(out.port, out.name);
     }
-    for (const c of this.chairs) if (c.person) c.stand = false;
+    // also another clock comes by here: for whoever is gone the host's word stands
+    for (const c of this.chairs) if (c.person?.port) c.stand = false;
   }
 
   // ---- coming and going ----
