@@ -168,6 +168,20 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
     await press(text);
     must((await prefs()).shape === shape, `${text} is not chosen`);
     await hits(`rank ${shape}`);
+    if (!flat && turned && shape === 'fan') {
+      // Pass isn't visible on every deal. Test its hit area even when we're leading.
+      const { x, y, r } = await page.evaluate(() => document.querySelector('canvas.world').stage.discs.pass.seen);
+      const distance = (c) => Math.hypot(c.x - x, c.y - y);
+      const nearest = (await hand()).sort((a, b) => distance(a) - distance(b))[0];
+      await tap(nearest.p);
+      await page.waitForTimeout(450);
+      const lifted = (await hand()).find((c) => c.id === nearest.id);
+      must((await chosen()) === 1 && lifted.y < nearest.y, 'the card below Pass did not rise');
+      must(distance(lifted) > r * 1.12, 'a second tap on the lifted card would pass');
+      await tap(lifted.p);
+      await page.waitForTimeout(450);
+      must(!(await chosen()), 'a second tap on the card did not put it back');
+    }
     const [r, cards] = [await page.locator('.sorter').boundingBox(), await hand()];
     const over = cards.filter(({ p: [x, y] }) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height);
     must(!over.length, `the panel covers ${over.length} cards in ${shape}`);

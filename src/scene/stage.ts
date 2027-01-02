@@ -43,7 +43,7 @@ const LOW = 3.9;
 const STRIP = 1.72;
 /** How much of each row is visible, down past the suit. */
 const FRONT = 3.6;
-const RISE = 3.2;
+const RISE = 3.7;
 const DISC_DEPTH = 25;
 /** Extra pixels inside the safe area for the thickness of the discs and the bend of the cards. */
 const EDGE = 6;
@@ -616,6 +616,8 @@ export class Stage {
     this.rows = two ? 2 : 1;
     const stacked = this.shape === 'columns';
     const { seen, curve } = this.handArc((right - left) / 2, px, two);
+    // Leave the suit of the row behind in sight when a card in front is chosen.
+    const lift = two ? 0.6 : 1.55;
     const c_ = this.carried;
     let order = 0;
     for (const part of laid.parts) {
@@ -627,7 +629,9 @@ export class Stage {
         const a = -2 * curve * x;
         const on = this.chosen.has(id);
         const i = c_ ? c_.ids.indexOf(id) : -1;
-        const up = y + (stacked ? (raised && on ? 0.85 : on ? 0.4 : 0) : (on ? (two ? 1.15 : 1.55) : 0) + (raised && c.whole ? 0.1 : 0)) + (this.over === id || this.swept.has(id) ? (stacked ? 0.18 : 0.5) : 0);
+        const chosen = stacked ? (raised ? 0.85 : 0.4) : lift + (raised && c.whole ? 0.1 : 0);
+        const hover = stacked ? 0.18 : 0.5;
+        const up = y + (on ? chosen : this.over === id || this.swept.has(id) ? hover : 0);
         if (card && i >= 0) {
           // under the finger, before all the others
           const [fx, fy] = [(c_!.x / this.size.w * 2 - 1) * wide, (1 - c_!.y / this.size.h * 2) * high];
@@ -654,7 +658,8 @@ export class Stage {
     this.top = seenTop;
     // the discs lie above what stands at the ends, not above the tallest
     const end = (side: number, margin: number) => {
-      if (!stacked) return seenTop;
+      // A second tap on a lifted rank must lower it, even just below Pass.
+      if (!stacked) return seenTop + lift;
       // Through the far edge of the Group or Hint disc, including its hit area (see layDiscs).
       const across = (side < 0 !== this.lefty ? 4.25 : 7.5) * this.discRadius;
       const edge = wide - (margin + EDGE + across) / px;
@@ -664,7 +669,7 @@ export class Stage {
     this.ends = [end(-1, this.margins.left), end(1, this.margins.right)];
     const edge = new THREE.Vector3(0, seenTop, -far).applyMatrix4(this.base.matrixWorld).sub(this.base.position).normalize();
     const near = this.base.position.z - (edge.z / edge.y) * this.base.position.y;
-    this.mine = THREE.MathUtils.clamp(near - 5.1 * (this.size.h < 360 ? 0.88 : 1), -4.5, 3);
+    this.mine = THREE.MathUtils.clamp(near - 5.1 * this.playedSize, -4.5, 3);
   }
   /** The finger has moved with what it carries, or has just taken it up. */
   private carry(ids: number[], x: number, y: number) {
@@ -690,8 +695,12 @@ export class Stage {
     return this.hand.size > 5 && this.clock < this.dealt;
   }
   private dealt = 0;
+  private get usableWidth() {
+    return this.size.w - this.margins.left - this.margins.right;
+  }
   private get discRadius() {
-    return Math.max(23, 1.22 * this.frame_(DISC_DEPTH).px);
+    // Leave the middle clear for the trick. Even on a short phone Pass takes a 44 px tap.
+    return Math.max(20, Math.min(this.usableWidth / 32, 1.22 * this.frame_(DISC_DEPTH).px));
   }
   private layDiscs(dt: number) {
     const wait = this.view === 'table' && this.dealing;
@@ -827,26 +836,31 @@ export class Stage {
   /** How far the row of a neighbour gives way, back and to the middle, so that no disc lies over it and the fan of the left one not over its first number. */
   private aside(at: number, half: number, size: number): [x: number, z: number] {
     if (at % 2 === 0 || this.over_ || this.view !== 'table') return [0, 0];
-    const [x, z, a] = SPOTS[at];
+    const [x, z] = SPOTS[at];
     const out = Math.sign(x);
     const { play, pass, hint, sort, group } = this.discs;
     const discs = out > 0 !== this.lefty ? [play, pass, hint] : [sort, group];
     const v = new THREE.Vector3();
-    // the outer end of the near edge of the row, as it is seen
-    const free = (by: number, back: number) => discs.every((d) => [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5].every((k) => {
-      v.set(out * (half + 0.3 - k * W * size), 0.3, (H * size) / 2 + 0.1).applyAxisAngle(Y, a);
-      v.set(v.x + x - out * by, v.y, v.z + z - back).project(this.base);
-      return Math.hypot(((v.x + 1) / 2) * this.size.w - d.seen.x, ((1 - v.y) / 2) * this.size.h - d.seen.y) > d.seen.r + 3;
-    }));
+    // A disc can lie inside a row without touching its near edge. Test the whole
+    // corner, allowing for the small random turn and offset of a throw in laid().
+    const free = (by: number, back: number) => {
+      const near = z + H * size / 2 + half * 0.15 + 0.12 - back;
+      v.set(x + out * (half + 0.6 - by), 0.6, near).project(this.base);
+      const edge = (v.x + 1) * this.size.w / 2;
+      v.set(0, 0, near).project(this.base);
+      const bottom = (1 - v.y) * this.size.h / 2;
+      return discs.every(({ seen: d }) => Math.hypot(Math.max(0, (d.x - edge) * out), Math.max(0, d.y - bottom)) > d.r + 2);
+    };
     const fan = out > 0 ? 0 : Math.max(0, half - x - 18.2);
     for (const back of [0, 0.4, 0.8]) if (free(fan, back)) return [fan, -back];
     let by = fan;
-    while (by < 7 && !free(by, 0.8)) by += 0.25;
+    while (by < 8 && !free(by, 0.8)) by += 0.25;
     return [by, -0.8];
   }
   /** The rows follow when the discs or the window have moved. */
   private follow() {
-    const now = `${this.size.w} ${this.size.h} ${this.top.toFixed(1)} ${this.view} ${this.lefty}`;
+    const edges = [this.top, ...this.ends].map((y) => y.toFixed(1));
+    const now = `${this.size.w} ${this.size.h} ${edges} ${this.margins.left} ${this.margins.right} ${this.view} ${this.lefty}`;
     if (now === this.followed || this.over_) return;
     this.followed = now;
     for (const [at, { i, cards }] of this.spots) cards.forEach((c, n) => {
@@ -857,19 +871,27 @@ export class Stage {
   }
   private followed = '';
 
+  private get playedSize() {
+    // On phones all four plays must share the strip between the controls.
+    return this.size.h < 460 ? THREE.MathUtils.clamp(this.usableWidth / 800, 0.78, 0.88) : 1;
+  }
   private laid(at: number, n: number, i: number, seed: number, size = 1): Pose {
     const [x, far, a] = SPOTS[at];
     // at the end everybody lays them on the far half, and the way from the 2 to the ace has the near one
     const z = at ? far - (this.over_ ? (at === 2 ? 0.6 : 3.2) : 0) : this.over_ ? -11 : this.mine;
-    size *= this.size.h < 360 ? 0.88 : 1;
-    let step = Math.min(2.25, 12.6 / Math.max(1, n - 1)) * size;
+    const compact = this.playedSize < 1 && !this.over_;
+    size *= compact && n > 6 ? Math.min(0.8, this.playedSize) : this.playedSize;
+    let step = Math.min(compact ? 1.85 : 2.25, (compact ? 9 : 12.6) / Math.max(1, n - 1)) * size;
     const [by, back] = this.aside(at, ((n - 1) * step + W * size) / 2, size);
     // the row is drawn together before it is moved; more than six are a bomb, all of one number
-    const less = n > 1 ? Math.min(by, Math.max(0, step - (n > 6 ? 1 : 1.6) * size) * (n - 1)) : 0;
+    const least = n > 6 ? 1 : compact ? 1.4 : 1.6;
+    const less = Math.min(by, Math.max(0, step - least * size) * (n - 1));
     step -= less / Math.max(1, n - 1);
     const q = turn(Y, a + noise(seed) * 0.05 + noise(seed + i) * 0.014);
     const d = new THREE.Vector3((i - (n - 1) / 2) * step + (this.over_ ? (at === 2 ? 4.5 : at ? 0 : -8.5) : 0), 0, noise(seed + i * 3) * 0.12).applyQuaternion(q);
-    return pose(x - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
+    // The thumb that plays has three discs. Give its neighbour a little more room.
+    const middle = compact && at % 2 === 0 ? (this.lefty ? 1.1 : -1.1) : 0;
+    return pose(x + middle - Math.sign(x) * (by - less / 2) + d.x + noise(seed + 5) * 0.5, 0.07 + i * 0.056, z + back + d.z, q.multiply(FLAT), size);
   }
   private fan(at: number, n: number, i: number): Pose {
     const [x, z] = SEATS[at];
