@@ -17,7 +17,7 @@
 
 人机对战和好友对战
 · 和三个机器人打牌，机器人有七档水平。单机不用联网。
-· 开房间后，同一 Wi-Fi 下的好友扫码就能在浏览器里加入。另开网上邀请时，公共服务器会协助连接，必要时转发加密的牌局消息。
+· 开房间后，在可信的同一 Wi-Fi 下，好友可以扫码用浏览器加入。通过互联网邀请好友时，可以只用 Cloudflare 上的专用中转传送加密消息，也可以允许直连。
 · 计时、托管和结算使用经典界面。
 
 不用注册，没有广告、筹码、下注或内购。
@@ -44,7 +44,7 @@ AT THE TABLE
 
 SOLO OR WITH FRIENDS
 · Practice offline with three robots at seven skill levels.
-· Open a room and let friends scan the code to join from a browser on the same Wi-Fi. Optional web invitations use public servers for connection setup and may relay encrypted moves.
+· Open a room and let friends scan the code to join from a browser on the same trusted Wi-Fi. Internet invitations use a dedicated relay hosted on Cloudflare. Choose Relay only for encrypted play or allow a direct connection.
 · Timed games, autoplay and results use the classic interface.
 
 No account, ads, chips, betting or in-app purchases.
@@ -61,7 +61,13 @@ Guandan is a traditional four-player partnership card game. No sign-in, advertis
 
 Choose VS ROBOTS (人机对战) to start an offline game against three robots. The default timer is off. The app opens a volumetric table for untimed play. Wait for your turn, select Hint to see a suggestion, then Play to commit the selected cards or Pass if available. Look at a card and pinch to toggle it. Use Classic table for settings and history. Select Spatial table to return to the same match. Timed games, autoplay and results use the classic interface.
 
-To test local hosting, choose FRIENDS and allow local network access. Connect another device to the same Wi-Fi, open the displayed link in its browser, choose Join, then choose DEAL on the host. Guests do not need this app or a headset. Optional web invitations use public MQTT and STUN services to connect guests and can relay encrypted game messages. Players at the same table can send preset phrases and, unless the host switches it off, typed messages. No public matchmaking.
+To test local hosting, choose FRIENDS and allow local network access. Connect another device to the same trusted Wi-Fi (local play is unencrypted), open the displayed link in its browser, choose Join, then choose DEAL on the host. Guests do not need this app or a headset.
+
+To invite over the internet, use Internet > Invite over the internet. Choose Stay offline to cancel, Relay only for encrypted play without voice, or Allow direct. Share the new link privately with another browser and accept the invitation there. Both sides must allow a direct connection to try WebRTC. A direct attempt may expose network addresses to the other player. Cloudflare hosts the dedicated relay and provides STUN for direct connections. Settings > My settings > Online play lets you change this choice for the next room.
+
+In Classic table, players can send preset phrases and filtered text. The host can turn off Text chat. Use Block players to hide a participant's messages and mute them. The host can remove a player and close the room to revoke invitations. There is no public matchmaking. For a private report, open Chat history > Report a player > Open the report page. This opens a separate form. No report is sent until confirmed. No game or chat transcript is attached. Use the receipt to read a reply or delete the report. Reports and replies expire 14 days after submission.
+
+Settings includes Contact the developer and the offline Privacy Policy with Clear local game data. Local erasure cannot delete someone else's saved game.
 
 In a web room, browser guests can opt into live voice over direct connections. Use Classic table for the voice controls. The app can play and forward guest audio. Tapping its microphone explains that the app can only listen, without requesting microphone access. Play continues without voice if a direct connection is unavailable.
 ```

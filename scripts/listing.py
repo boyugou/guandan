@@ -12,9 +12,12 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 BUNDLE = 'com.boyugou.guandan'
-SOURCE = 'https://github.com/boyugou/guandan'
 HOME = 'https://boyugou.github.io/guandan/'
 LANGS = {'en-US': 'en', 'zh-Hans': 'zh'}
+
+
+def support_url(locale):
+    return HOME + ('en/' if locale == 'en-US' else '') + 'support/'
 
 
 def call(path, params=None, method='GET', **body):
@@ -121,7 +124,7 @@ def listing():
                  privacyPolicyUrl=policy, privacyChoicesUrl=policy+'#choices'))
         for version in versions.values():
             localize(version, 'appStoreVersion', locale, dict(description=description, keywords=keywords,
-                     promotionalText=promo, marketingUrl=HOME+('en/' if lang == 'en' else ''), supportUrl=SOURCE+'/issues'))
+                     promotionalText=promo, marketingUrl=HOME+('en/' if lang == 'en' else ''), supportUrl=support_url(locale)))
         print(locale, name)
     for version in versions.values():
         reviewer(version, notes)
@@ -144,7 +147,7 @@ def vision(apply):
         raise ValueError('Unexpected visionOS version')
     for locale, promo, text, tags in rows:
         localize(version, 'appStoreVersion', locale, dict(description=text, keywords=tags,
-                 promotionalText=promo, marketingUrl=HOME+('en/' if locale == 'en-US' else ''), supportUrl=SOURCE+'/issues'))
+                 promotionalText=promo, marketingUrl=HOME+('en/' if locale == 'en-US' else ''), supportUrl=support_url(locale)))
     reviewer(version, notes)
 
 

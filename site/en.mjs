@@ -8,7 +8,8 @@ export const en = {
   '掼蛋': 'Guandan', '直接玩': 'Play now', '规则': 'Rules', '隐私': 'Privacy', '目录': 'Contents',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="../notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="../notices/">here</a>.',
   '掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="./notices/">这份清单</a>。': 'Guandan is released under Apache-2.0. The work of others that it uses is listed <a href="./notices/">here</a>.',
-  '源代码': 'Source code', '问题反馈': 'Report a problem',
+  '源代码': 'Source code', '帮助与联系': 'Support',
+  '帮助与联系 · 掼蛋': 'Support · Guandan', '掼蛋：帮助与联系': 'Guandan support',
   // only where the build was told where to
   ...(reportTo() && { '举报玩家': 'Report a player' }),
   '规则 · 掼蛋': 'Rules · Guandan', '隐私 · 掼蛋': 'Privacy · Guandan', '第三方作品 · 掼蛋': 'Work of others · Guandan',
@@ -37,7 +38,7 @@ export const en = {
   '六个人，三对三': 'Six players, three against three',
   '用三副牌，每人 27 张。隔一个座位是队友，正对面是对手。一个人也可以和五个机器人打。': 'Three decks, 27 cards each. Your team takes every other seat, and the player opposite you is an opponent. You can also play alone with five bots.',
   '六人桌：日出时的云海，六个人坐在桌边，三位好友穿着新年装扮': 'A table of six at sunrise above the clouds; three friends wear New Year outfits',
-  '牌局由房主的设备运行。设备之间无法直接连接时，由公共服务器转发加密的牌局消息。': 'The host’s device runs the game. If players can’t connect directly, public servers relay encrypted moves.',
+  '房主设备主持牌局。网上邀请可只用加密中转，双方都同意才尝试直连。': 'The host’s device runs the game. You can use the encrypted relay alone. A direct connection requires both players to agree.',
   '一副打完：梅姨头游，老秦二游，我们从 2 升到 5': 'A round is over: Auntie Mei is first, Old Qin second, and we go up from 2 to 5',
   '规则可以调整': 'Set your own rules',
   '默认规则：四人桌双下升三级，打 A 三次没过退回 2。各地打法不同，开始前可以修改下面这些规则。打到一半修改，从下一副起生效。': 'At a four-player table, a 1–2 finish takes your team up three levels. Miss the ace three times and you go back to 2. You can change these rules before the match, or during it from the next round on.',

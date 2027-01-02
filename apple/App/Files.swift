@@ -52,7 +52,7 @@ final class Files: NSObject, WKURLSchemeHandler {
     let url = task.request.url!
     let file = Web.file(url.path)
     let bytes = file?.bytes
-    let head = ["Content-Type": file?.type ?? "text/plain", "Content-Length": String(bytes?.count ?? 0), "Content-Security-Policy": Web.policy(line: " wss:")]
+    let head = ["Content-Type": file?.type ?? "text/plain", "Content-Length": String(bytes?.count ?? 0), "Content-Security-Policy": Web.policy(line: " wss://guandan-rooms.boyugou.workers.dev")]
     task.didReceive(HTTPURLResponse(url: url, statusCode: bytes == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: head)!)
     task.didReceive(bytes ?? Data())
     task.didFinish()

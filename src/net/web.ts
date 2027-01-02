@@ -1,4 +1,4 @@
-// A room that a plain web page opens: no server of ours, guests from any network. `WebRoom` is the side of the table
+// A web room hosted on a player’s device, with a dedicated relay for online invitations. `WebRoom` is the side of the table
 // and does what `Lan` asks for, as the app does for the local network. `WebLine` is the side of a guest. docs/online.md
 // tells how it works and who sees what.
 
@@ -73,20 +73,33 @@ export class WebRoom implements Lan {
   ) {}
 
   private asked = Date.now();
-  /** Whether the owner deals again. Two pages with one key must not. */
-  private async ask() {
-    const { hub, loan } = this;
-    if (!loan.seal || !hub?.up || this.closed) return;
+  /**
+   * The relay lets a page that deals hear only guests. So a page that has borrowed the room has a second line, as a guest,
+   * and hears there whether the owner deals again. Two pages with one key must not.
+   */
+  private ear: { hub: Hub; body: Bytes } | null = null;
+  private ask() {
+    if (!this.ear?.hub.up || this.closed) return;
     this.asked = Date.now();
-    const id = few(ID);
-    hub.publish(`${this.room.topic}/h`, frame(KNOCK, id, await seal(this.room.key, hex(id), { owner: true })));
+    this.ear.hub.publish(`${this.room.topic}/h`, this.ear.body);
+  }
+  private async listen() {
+    const { topic, key } = this.room, id = few(ID);
+    // also what the relay says when this line breaks: one more question does no harm
+    const body = frame(KNOCK, id, await seal(key, hex(id), { owner: true }));
+    if (this.closed) return;
+    const hub = new Hub([`${topic}/a`, `${topic}/${hex(id)}`], { topic: `${topic}/h`, body });
+    this.ear = { hub, body };
+    hub.onhear = (at, b) => void (at === `${topic}/a` && this.hearBack(b));
+    hub.onchange = () => this.ask();
+    document.addEventListener('visibilitychange', this.seen);
   }
   private async tellBack() {
-    const { topic, key } = this.room, at = `${topic}/o`;
-    for (const word of this.loan.words ?? []) this.hub?.publish(at, await seal(key, at, { word }));
+    const { topic, key } = this.room, all = `${topic}/a`;
+    for (const word of this.loan.words ?? []) this.hub?.publish(all, await seal(key, all, { word }));
   }
   private async hearBack(body: Bytes) {
-    const w = (await unseal(this.room.key, `${this.room.topic}/o`, body)) as { word?: unknown } | null;
+    const w = (await unseal(this.room.key, `${this.room.topic}/a`, body)) as { word?: unknown } | null;
     if (!this.closed && typeof w?.word === 'string' && w.word.length < 100 && (await sealOf(w.word)) === this.loan.seal && !this.closed) this.loan.onback?.();
   }
   private readonly seen = () => void (document.visibilityState === 'visible' && this.ask());
@@ -102,15 +115,15 @@ export class WebRoom implements Lan {
     // No saved invitation or outgoing connections if the host closed during setup.
     if (this.closed) return { links: [] };
     this.onkept((this.kept = kept));
-    const hub = (this.hub = new Hub([`${topic}/h`, ...(this.loan.seal ? [`${topic}/o`] : [])], { topic: all, body }));
-    hub.onhear = (at, body, from) => void (at === `${topic}/o` ? this.hearBack(body) : this.hear(body, from));
-    if (this.loan.seal) document.addEventListener('visibilitychange', this.seen);
+    const hub = (this.hub = new Hub([`${topic}/h`], { topic: all, body }));
+    hub.onhear = (_, body, from) => void this.hear(body, from);
     hub.onbarred = (barred) => (this.barred.value = barred);
     hub.onchange = () => {
       this.up.value = hub.up > 0;
       // whoever was here before looks whether their line still holds
-      if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b)), void this.ask(), void this.tellBack();
+      if (hub.up) void seal(key, all, 'here').then((b) => hub.publish(all, b)), void this.tellBack();
     };
+    if (this.loan.seal) void this.listen();
     this.clock = every(() => this.tidy(), 5000);
     return { links: [linkTo(this.page, mark)] };
   }
@@ -177,7 +190,7 @@ export class WebRoom implements Lan {
     return !!idle;
   }
   private tidy() {
-    if (Date.now() - this.asked > 30_000) void this.ask();
+    if (Date.now() - this.asked > 30_000) this.ask();
     const alone = !this.up.value && ![...this.guests.values()].some((g) => g.pair.direct?.open);
     if (!alone) this.lonely = 0;
     this.alone.value = alone && ++this.lonely > 1;
@@ -214,7 +227,8 @@ export class WebRoom implements Lan {
     if (this.closed) return;
     this.closed = true;
     stop(this.clock);
-    if (this.loan.seal) document.removeEventListener('visibilitychange', this.seen);
+    document.removeEventListener('visibilitychange', this.seen);
+    this.ear?.hub.close();
     const { hub } = this;
     if (!hub) return;
     for (const g of this.guests.values()) g.pair.leave();
@@ -281,7 +295,7 @@ export class WebLine {
       pair.meet();
     };
     way.hear = (topic, body, from) => {
-      if (topic === `${room.topic}/a`) return void unseal(room.key, topic, body).then((w) => w && this.pair?.check(w === 'here' ? HERE : undefined));
+      if (topic === `${room.topic}/a`) return void unseal(room.key, topic, body).then((w) => typeof w === 'string' && this.pair?.check(w === 'here' ? HERE : undefined));
       if (topic !== at || body.length < 1 + ID + 28 || body.length > LONGEST) return;
       const rest = body.slice(1 + ID);
       if (body[0] === WELCOME && !this.pair) void greet(rest, from);
@@ -345,7 +359,6 @@ export class WebWay {
       hub.onhear = (topic, body, from) => this.hear(topic, body, from);
       hub.onchange = (which) => this.onup(which);
       // on a direct connection the match needs nobody in between
-      hub.wanted = () => !this.line?.pair?.direct?.open;
       return { hub, room };
     })();
   }

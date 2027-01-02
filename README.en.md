@@ -54,7 +54,7 @@ Play with friends or alone: tap **FRIENDS** or **VS ROBOTS**, then choose **6 pl
 
 ### Staying connected
 
-Keep the host’s tab open and share the link only with the people at your table. Online rooms use public test services and may lose their connection. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
+Keep the host’s tab open and share the link only with the people at your table. Online rooms now use a dedicated encrypted relay. Older versions still use public test services. Update everyone’s game and create a new invitation. When all seats are taken, more friends can watch and get a seat when one is free. If you play the wrong cards, you can take them back when all opponents agree. The Mac app can also host a game on a trusted Wi-Fi network without internet access. Friends join in a browser. [How rooms work](docs/online.md) · [Privacy](PRIVACY.en.md)
 
 ## Downloads
 

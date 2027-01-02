@@ -46,7 +46,7 @@ Guests get the same files over plain HTTP. For a browser that is **not a secure 
 - A browser may open the WebSocket only from our own page (`Origin` equals `Host`), and the host has to be a private address or a local name. Otherwise a website could reach the room through a name that it points here.
 - Twelve guests, 64 KB a message, 300 frames in five seconds, text only. Ping every five seconds; whoever is silent for 15 is gone. An HTTP connection without a finished answer for 15 to 20 seconds is closed.
 - The system pauses an iPhone app in the background, after about half a minute in which the room goes on. When the app is back it listens again on the same port. Who was lost is reported as `gone`, and the guest's page has to connect again by itself.
-- Besides, the page can open a room on the web from the app ([online.md](online.md)). The policy of the app's own page allows `wss:` for that, and the link leads to the public page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
+- Besides, the page can open a room on the web from the app ([online.md](online.md)). The app pins online WebSocket access to the room service. Invitations lead to the public game page. A browser participant may opt into voice on a direct connection. The app can play and forward guest audio. Its microphone control explains that it can only listen.
 - When the page loads anew or the app is quit, the room is closed. 继续牌局 opens it again with the match, unless the host had closed it. Guests try the same address all the time and take their seats again by themselves.
 - There is no Bonjour, so `NSBonjourServices` is not needed.
 
@@ -131,11 +131,9 @@ metadata and all 30 screenshots processed. The game is free in 173 storefronts, 
 and Vietnam. The age questionnaire treats preset table phrases as player communication. The content
 rights entry discloses third-party materials listed in the notices. Neither version was submitted.
 
-**Privacy review remains open.** The bundled page can offer internet invitations in addition to local
+**Before the migration to a dedicated service.** The bundled page can offer internet invitations in addition to local
 invites. A simulator test in the iOS shell and a separate Mac WebKit probe of the same URL scheme
-both exposed Web Crypto. Before publishing a privacy label, establish retention for the public brokers
-and STUN services in [the networking notes](online.md). In particular, the absence of a developer
-backend does not establish what third parties log. Review the suitability of test brokers for production.
+both exposed Web Crypto. These older builds used [third-party test brokers](online.md) with uncertain retention. Keep them out of a store release.
 
 Recheck the latest commit before submitting a build. The review notes cover both direct local play and
 the optional web invitation. Keep the two paths distinct when testing privacy and updating the listing.
@@ -257,7 +255,7 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
   real-time processing from data retained beyond a request. Check connection logs as well as payloads.
 - [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) describes a public testing environment.
   [Mosquitto](https://test.mosquitto.org/) cautions against relying on the test service.
-- [nos.lol and nostr.mom](https://nos.lol/terms.txt), used only when no broker answers, are provided without any
+- [nos.lol and nostr.mom](https://nos.lol/terms.txt), used by older builds after a broker outage, are provided without any
   promise. Their page says that they use IP addresses for limits and bans, and that addresses may leak to AI companies.
 - [Cloudflare](https://developers.cloudflare.com/realtime/turn/) documents the STUN endpoint. The
   documentation checked did not establish endpoint-specific IP log retention for the STUN
@@ -267,3 +265,13 @@ and privacy disclosures are verified. Do not treat a successful beta upload as a
   direct play, revocation and reconnects across networks. Reconcile both policies, the store privacy
   answers and the privacy manifest before publishing a label. Verify the publisher's description
   against the release binary, including optional remote invitations. Keep the local-only path intact.
+
+### Dedicated service checks on 2 January 2027
+
+The migration replaces the public test brokers with two WSS channels on one relay. See [the service inventory](../services/README.md) and [the six proposed App Privacy disclosures](../apple/store/privacy.md). A service change resets the online choice. Update everyone’s game before hosting.
+
+In isolated iPhone 17 Pro (iOS 26.5) and Vision Pro (visionOS 27) simulators, a test build pinned a loopback relay over TLS. Each hosted with a Chromium guest. Relay only opened no peer connection. Allow direct established a local WebRTC channel. Chat, blocking, removal and rejection of the same seat ID worked in both modes. No external STUN service or microphone was used. These checks used temporary test trust confined to the simulators.
+
+A separate, single-endpoint discovery probe used only a data channel offer and the configured Cloudflare STUN service. Chromium and a nonpersistent macOS WKWebView using the app URL scheme each obtained a server-reflexive ICE candidate. Playwright WebKit on the same network did not. The probe retained counts only, with no peer, microphone or game data. A STUN response cannot establish that two players will reach each other, so verify relay fallback on every platform.
+
+Chromium and Playwright WebKit also completed synthetic online games over the deployed relay, including recovery from a lost channel and a full disconnect, and revocation of an invitation. Each browser hosted both ends on one Mac. Check the signed candidate, independent networks and real devices before release. Verify the actual URLs, operator settings, support replies, erasure and renewed consent. A simulator check cannot establish availability, retention or the contents of the store privacy label.

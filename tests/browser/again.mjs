@@ -619,7 +619,7 @@ for (const [width, height] of [[568, 320], [320, 568]]) {
 }
 {
   // what sends the link lies beside the disc that begins the match, never under it
-  const brokers = await Promise.all([0, 1, 2, 3].map(() => new Broker().start()));
+  const brokers = await Promise.all([0, 1].map(() => new Broker().start()));
   for (const [width, height] of [[568, 320], [844, 390], [390, 844], [1180, 820]]) for (const lang of ['zh', 'en']) {
     const page = await open(b, url, { viewport: { width, height }, deviceScaleFactor: 1, prefs: { lang } });
     await page.evaluate(detour({ urls: brokers.map((x) => x.url) }));

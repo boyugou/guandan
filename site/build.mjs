@@ -31,7 +31,7 @@ const offline = () => (existsSync(path('dist/sw.js')) ? JSON.parse(/FILES=(\[.*?
 /** The other languages of the site: their words, and the documents that are written in them. */
 const LANGS = { en: { name: 'English', html: 'en', words: en } };
 /** The pages that every language has. */
-const PAGES = ['', 'rules/', 'privacy/', 'notices/'];
+const PAGES = ['', 'rules/', 'privacy/', 'support/', 'notices/'];
 
 /** `up` leads from the page to the front page, `here` is its address on the site. */
 function page({ title, description, body, up, here, kind }) {
@@ -40,6 +40,7 @@ function page({ title, description, body, up, here, kind }) {
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#170d07">
 <title>${title}</title>
@@ -63,7 +64,7 @@ ${PAGES.includes(here) ? [['zh-CN', ''], ...Object.entries(LANGS).map(([id, l]) 
 <body class="${kind}">
 <header class="bar"><a class="name d" href="${up}"><img src="${up}favicon.svg" alt="" width="30" height="30">掼蛋</a><nav>${kind === 'front' ? '' : `<a href="${up}play/">直接玩</a>`}${item('rules/', '规则')}${item('privacy/', '隐私')}${PAGES.includes(here) ? LANG_LINKS : ''}</nav></header>
 ${body}
-<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, links.contact && `<a href="${links.contact}">问题反馈</a>`, reportTo() && `<a href="${reportTo()}#conduct">举报玩家</a>`].filter(Boolean).join('　')}</p></footer>
+<footer><p>掼蛋以 Apache-2.0 许可发布。使用的第三方作品见<a href="${up}notices/">这份清单</a>。</p><p>${[links.source && `<a href="${links.source}">源代码</a>`, item('support/', '帮助与联系'), reportTo() && `<a href="${reportTo()}#conduct">举报玩家</a>`].filter(Boolean).join('　')}</p></footer>
 </body>
 </html>
 `;
@@ -94,6 +95,7 @@ const files = new Map([
   ['index.html', page({ title: '掼蛋 · 和好友在网页上打牌', description: '四人两副牌，六人三副牌。发链接邀请好友打掼蛋，空座位由机器人补上。也可以下载后离线练牌。免费，没有广告，不用注册。', up: './', here: '', kind: 'front', body: front({ links, single: megabytes(bytes('dist/掼蛋.html') || 35e6), game: megabytes(offline()) }) })],
   ['rules/index.html', text('规则', rules, 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。')],
   ['privacy/index.html', text('隐私', read('PRIVACY.md'), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。')],
+  ['support/index.html', text('帮助与联系', read('site/support.md'), 'support/', 5)],
   ['notices/index.html', text('第三方作品', notices, 'notices/', 4)],
   ['404.html', page({ title: '找不到这个页面 · 掼蛋', description: '找不到这个页面', up: new URL(site).pathname, here: '404.html', kind: 'read', body: `<main class="lost"><img src="${new URL(site).pathname}eggs/6.webp" width="200" height="200" alt=""><h1>找不到这个页面</h1><p><a href="${new URL(site).pathname}play/">打开游戏</a></p></main>` })],
 ]);
@@ -104,6 +106,7 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
   const docs = {
     'rules/': text('规则', read(`docs/rules.${id}.md`).replace(/^(# .*\n\n).*\n\n.*\n/, `$1${words.rules}\n`), 'rules/', 0, '掼蛋怎么打：牌型、大小、逢人配、进贡、升级和过 A。'),
     'privacy/': text('隐私', read(`PRIVACY.${id}.md`), 'privacy/', 7, '掼蛋如何保存牌局，以及网上邀请会用到哪些连接服务。'),
+    'support/': text('帮助与联系', read(`site/support.${id}.md`), 'support/', 5),
     'notices/': text('第三方作品', plain(`THIRD_PARTY_NOTICES.${id}.md`).replace(/ The \[Chinese list\].*/, ''), 'notices/', 4),
   };
   const [missing, used] = [new Set(), new Set(['rules'])];
@@ -114,13 +117,14 @@ for (const [id, { html, words }] of Object.entries(LANGS)) {
     const moved = move(made.html, p, id, PAGES, (f) => existsSync(path(`site/pictures/${id}/${f}`)));
     const up = '../'.repeat(`${id}/${p}`.split('/').length - 1);
     files.set(`${id}/${p}index.html`, moved
+      .replace(`href="${reportTo()}#conduct"`, `href="${reportTo()}${id}/#conduct"`)
       .replace('<html lang="zh-CN">', `<html lang="${html}">`)
       .replace(/(rel="canonical" href="|og:url" content=")[^"]*/g, `$1${site}${id}/${p}`)
       .replace(`${site}share.jpg`, existsSync(path(`site/pictures/${id}/share.jpg`)) ? `${site}${id}/share.jpg` : `${site}share.jpg`)
       .replace(LANG_LINKS, () => languages(up, p, `${id}/`)));
   }
   if (missing.size) throw new Error(`site/${id}.mjs lacks:\n${[...missing].join('\n')}`);
-  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在同一个 Wi-Fi|Mac 版|源代码|问题反馈/.test(k));
+  const idle = Object.keys(words).filter((k) => !used.has(k) && !/应用里的|没有外网，也能在同一个 Wi-Fi|Mac 版|源代码/.test(k));
   if (idle.length) throw new Error(`site/${id}.mjs has what no page says:\n${idle.join('\n')}`);
 }
 for (const p of PAGES) files.set(`${p}index.html`, zhPages[p].replace(LANG_LINKS, () => languages('../'.repeat(p.split('/').length - 1) || './', p, '')));
