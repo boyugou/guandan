@@ -172,7 +172,9 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   const last = await guest.evaluate(() => document.querySelector('.past')?.innerText.replace(/\s+/g, ' '));
   must((await guest.locator('.past li').count()) > 1, `the last trick can be looked up: ${last}`);
   const back = guest.locator('.past footer button').first();
-  if (await back.isEnabled()) await back.click();
+  // The next lead can remove the older trick during the sheet animation.
+  // Check and use the button in the same event loop turn, before another room update.
+  await back.evaluate((button) => { if (!button.disabled) button.click(); });
   must(!(await back.isEnabled()), 'and nothing before it');
   await shoot(guest, 'past');
   for (const p of [host, guest]) await p.context().close();
