@@ -124,11 +124,16 @@ for (const [width, height, flat] of [[568, 320, false], [667, 375, true], [844, 
   await host.evaluate(() => document.querySelector('.silence .off').click());
 
   // phrases count as well: what is typed after many of them comes a little later, and is not lost
-  for (let i = 0; i < 5; i++) {
-    await guest.locator('.talk-button').click();
-    await guest.locator('.talk .phrases button').nth(i).click();
-    await guest.waitForTimeout(950);
-  }
+  // all in the page itself, so that a busy machine does not stretch them over more time than is counted
+  await guest.evaluate(async () => {
+    const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    for (let i = 0; i < 5; i++) {
+      document.querySelector('.talk-button').click();
+      for (let n = 0; n < 50 && !document.querySelectorAll('.talk .phrases button')[i]; n++) await pause(10);
+      document.querySelectorAll('.talk .phrases button')[i].click();
+      await pause(950);
+    }
+  });
   await guest.locator('.talk-button').click();
   await guest.locator('.write').click();
   await guest.keyboard.type('这句不能丢');
