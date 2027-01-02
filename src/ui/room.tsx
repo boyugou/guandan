@@ -94,7 +94,11 @@ export function Room({ scene }: { scene: Scene }) {
     <main class={`room ${real ? 'real' : ''} ${n === 6 ? 'six' : ''}`}>
       <header class="slip-head slip" style={{ padding: 0 }}>
         <IconButton name="back" label={t('离开')} onClick={mayLeave} />
-        <h1>{table ? (door ? t('房间开着') : t('摆桌子')) : t('等开局')}</h1>
+        {/* in an open room the choice says it as well, and the column beside is full */}
+        <h1 class={table && door ? 'sr' : ''}>{table ? (door ? t('房间开着') : t('摆桌子')) : t('等开局')}</h1>
+        {table && door && <div class="how-many" role="radiogroup" aria-label={t('几个人打')}>
+          {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={`many-of ${n === k ? 'on' : ''}`} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
+        </div>}
         <IconButton name="gear" label={t('设置')} onClick={() => (sheet.value = 'settings')} />
         <MicButton />
         {company.value && real && <button type="button" class="close-room" onClick={() => (sheet.value = 'together')}>{t('坐在一起')}</button>}
@@ -112,7 +116,7 @@ export function Room({ scene }: { scene: Scene }) {
             <div class={`seat at${at} ${ours ? 'ours' : 'theirs'} ${empty ? 'empty' : ''} ${speaks(seat) ? 'chats' : ''} ${moving.value === seat ? 'moving' : ''} ${moving.value !== null && moving.value !== seat ? 'target' : ''}`} key={seat} style={spots ? { left: `max(${spots.eggs[around(seat, me, n)].foot[0]}px, calc(var(--left) + var(--reach, 62px) * var(--u)))`, top: `${spots.eggs[around(seat, me, n)].foot[1]}px` } : undefined}>
               <button type="button" class="sitter" onClick={() => pick(seat)} disabled={!table && s.kind === 'person' && seat !== scene.me} aria-label={`${empty ? t('空位子') : s.name}${t('，')}${team(seat) === team(me) ? t('我们一队') : t('对家一队')}${t('，')}${seat === scene.me && moving.value === null ? t('换个样子') : table ? t('换座位') : t('坐这里')}`}>
                 {empty ? <span class="egg chair" aria-hidden="true" /> : <Avatar who={s} />}
-                <span><b>{empty ? t('等人来') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? t('你的队友') : t('对手'))}</small></span>
+                <span><b>{empty ? t('等人来') : n === 6 && seat === scene.me ? s.name : seat !== scene.me ? s.name : s.name === t(s.kind === 'person' && s.host ? HOST : GUEST) || s.name === t(ME) ? t('你') : t('{name}（你）', { name: s.name })}</b><small>{moving.value !== null ? (moving.value === seat ? (empty ? t('谁坐这里？') : t('换到哪里？')) : from === 'empty' ? t('坐过去') : t('换到这里')) : empty ? (table ? (ours ? t('队友') : t('对手')) : t('坐这里')) : s.kind === 'robot' ? (table ? t('机器人') : t('坐这里')) : tagOf(s) ?? (at === 0 ? (n === 6 && s.name !== t('你') ? t('你') : ' ') : team(seat) === team(me) ? (n === 6 ? t('队友') : t('你的队友')) : t('对手'))}</small></span>
               </button>
               {s.kind === 'person' && seat !== scene.me && <Ear seat={seat} name={s.name} />}
               {s.kind === 'robot' && table && (
@@ -127,9 +131,6 @@ export function Room({ scene }: { scene: Scene }) {
         })}
       </section>
       <aside>
-        {table && door ? <div class="how-many" role="radiogroup" aria-label={t('几个人打')}>
-          {([4, 6] as People[]).map((k) => <button type="button" role="radio" aria-checked={n === k} class={n === k ? 'on' : ''} disabled={k === 4 && people > 4} onClick={() => n !== k && (play('tap'), (moving.value = null), table.size(k))}><b>{k === 4 ? t('四人') : t('六人')}</b><small>{k === 4 ? t('两副牌') : t('三副牌')}</small></button>)}
-        </div> : null}
         {door ? <Invitation /> : table && canHost() ? (
           <div class="offer">
             <p>{t('朋友用浏览器就能进来，不用装东西。')}</p>
