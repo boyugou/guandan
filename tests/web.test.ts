@@ -53,6 +53,20 @@ test('a long message is made smaller for whoever can read that, and nothing can 
   expect(await unseal(key, 'x', await seal(key, 'x', 'a'.repeat(3e6), true))).toBeNull();
 });
 
+test('a message that cannot be made smaller goes as it is', async () => {
+  const key = (await roomOf(new Uint8Array(16))).key;
+  const long = '小丁'.repeat(600);
+  // as in Safari now and then
+  vi.stubGlobal('Blob', class { stream() { throw new DOMException('The I/O read operation failed.', 'NotReadableError'); } });
+  try {
+    expect(await unseal(key, 'x', await seal(key, 'x', long, true))).toBe(long);
+    vi.stubGlobal('CompressionStream', class { constructor() { throw new Error('no memory'); } });
+    expect(await unseal(key, 'x', await seal(key, 'x', long, true))).toBe(long);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test('one that is missing is sent again as soon as a later one has come', async () => {
   const [h, g] = [await newKeys(), await newKeys()];
   const mark = await markOf(h.open);

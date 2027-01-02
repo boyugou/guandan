@@ -14,5 +14,6 @@ The developer does not collect your personal information. Online invitations use
 - Anyone with the link can take a seat. Share it only with people you want to invite. Closing the web room invalidates the link.
 - **Local rooms hosted in the Apple apps** connect guests directly to the host over the local network or a supported private VPN. The local game protocol is unencrypted, so use a network you trust.
 - On iPhone, iPad, Mac and Apple Vision Pro, hosting a local room may prompt you to allow local network access. You can decline and still play alone.
+- The Android app has two system permissions, and neither shows a prompt: internet, for rooms with friends, and vibration, for when it is your turn and nothing happens or a friend nudges you.
 - The game includes prerecorded character voices that play on your device.
 - The website and the web version are hosted on GitHub Pages. Like any website, GitHub can see who fetches a page; see [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Apart from web rooms, the loaded game only checks for updates.

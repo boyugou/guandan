@@ -197,7 +197,7 @@ for (const flat of [true, false]) for (const [width, height] of SIZES) {
   await hits('loaded anew');
   // the other picture of the table, and back: nothing is lost
   for (const other of [!flat, flat]) {
-    await page.evaluate(() => document.querySelector('.tools button:last-child').click());
+    await page.evaluate(() => document.querySelector('.tools > button:last-child').click());
     await page.waitForSelector('.sheet .form');
     await page.evaluate((text) => [...document.querySelectorAll('.sheet button, .sheet label')].filter((x) => x.textContent === text).at(-1).click(), other ? '简洁' : '省电');
     await page.waitForTimeout(500);
