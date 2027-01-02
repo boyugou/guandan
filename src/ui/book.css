@@ -5,5 +5,4 @@
 .record table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .record th { font-weight: 500; text-align: left; overflow: hidden; text-overflow: ellipsis; max-width: 11em; } .record thead th { color: var(--soft); font-weight: 400; }
 .record tr > * { border-top: 1px solid var(--rule); padding: calc(6px * var(--u)) 0; } .record td { width: 30%; font-weight: 600; }
 .record footer { display: flex; align-items: center; justify-content: space-between; gap: calc(14px * var(--u)); padding-top: calc(8px * var(--u)); } .record footer span { display: flex; gap: calc(6px * var(--u)); flex: none; } .record footer .button { flex: none; }
-.own-line { display: flex; align-items: center; gap: calc(8px * var(--u)); margin-bottom: calc(8px * var(--u)); } .own-line .name-field { flex: 1; min-width: 0; } #stage .own-line .name-field { background: none; box-shadow: none; }
 @media (orientation: portrait) { #stage:not(.turned) .record .sums { grid-template-columns: repeat(3, 1fr); } }

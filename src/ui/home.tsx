@@ -5,20 +5,25 @@ import { cleanName } from '../table/table';
 import { CELL } from '../scene/cells';
 import { opened } from '../practice/session';
 import { arrived } from '../table/thinker';
-import { Button, IconButton } from './kit';
+import { Avatar, Button, IconButton } from './kit';
 import { live } from './live';
 import { Poster } from './plain';
-import { beginning, callRobots, canHost, decline, goOn, invited, join, openRoom, prefer, prefs, saved, sheet, sitAlone, warm, webRoom } from './state';
+import { beginning, callRobots, canHost, decline, goOn, invited, join, me, openRoom, prefer, prefs, rename, saved, sheet, sitAlone, warm, webRoom } from './state';
 import { OwnEgg } from './wardrobe';
 
-export function NameField({ onEnter }: { onEnter?: () => void }) {
+/** One's own name. At a table the others read the new one as soon as the field is left. `still`: the egg keeps its look, as in a match. */
+export function NameField({ onEnter, still }: { onEnter?: () => void; still?: boolean }) {
   const { name } = prefs.value;
+  const said = useRef(name);
+  const done = () => prefs.peek().name !== said.current && (rename(prefs.peek().name), (said.current = prefs.peek().name));
+  // the panel may be closed while one still writes
+  useEffect(() => () => void done(), []);
   return (
     <div class="name-field">
-      <OwnEgg />
+      {still ? <Avatar who={{ kind: 'person', ...me(), id: '', here: true, host: false, auto: false, place: 0, loud: false }} /> : <OwnEgg />}
       <input value={name} maxLength={16} placeholder={t('怎么称呼你')} aria-label={t('你的名字')} enterkeyhint="done" autocomplete="off" spellcheck={false}
         onInput={(e) => prefer({ name: (e.target as HTMLInputElement).value })}
-        onBlur={() => prefer({ name: cleanName(prefs.value.name) })}
+        onBlur={done}
         onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && ((e.target as HTMLInputElement).blur(), onEnter?.())} />
     </div>
   );

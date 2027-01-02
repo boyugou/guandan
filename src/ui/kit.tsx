@@ -19,7 +19,7 @@ export function Button({ kind = 'plain', class: more = '', onClick, children, ..
 export function Choice<T extends string | number | boolean>({ label, value, options, onChange, disabled, note }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean; /** what the chosen one means, where its name does not say it */ note?: string | false }) {
   return (
     <div class="choice" role="radiogroup" aria-label={label}>
-      <span class="label">{label}</span>
+      <span class="label">{label}{note && <small class="note-of">{note}</small>}</span>
       <div class="options">
         {options.map(([v, name]) => (
           <button type="button" role="radio" aria-checked={v === value} disabled={disabled} class={v === value ? 'on' : ''} onClick={() => (play('tap'), onChange(v))}>
@@ -27,13 +27,28 @@ export function Choice<T extends string | number | boolean>({ label, value, opti
           </button>
         ))}
       </div>
-      {note && <small class="note-of">{note}</small>}
     </div>
   );
 }
 
+/** On or off. The whole row is the button. */
+export const Switch = ({ label, value, onChange, disabled, note }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
+  <button type="button" role="switch" class="choice switch" aria-checked={value} disabled={disabled} onClick={() => (play('tap'), onChange(!value))}><span class="label">{label}{note && <small class="note-of">{note}</small>}</span><i aria-hidden="true" /></button>
+);
+
+/** A row that leads somewhere or does something. */
+export const Go = ({ onClick, children, leaves }: { onClick: () => void; children: ComponentChildren; /** it ends something */ leaves?: boolean }) => (
+  <button type="button" class={`go ${leaves ? 'leaves' : ''}`} onClick={() => (play('tap'), onClick())}><span class="label">{children}</span></button>
+);
+
+/** Settings that belong together: one below the other, and nothing beside anything. */
+export const Group = ({ title, part, class: more = '', children }: { title?: string; part?: string; class?: string; children: ComponentChildren }) => (
+  <section class={`group ${more}`} data-part={part}>{title && <h3>{title}</h3>}<div class="rows-of">{children}</div></section>
+);
+
 const ICONS = {
   gear: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.1v-2.6l-2.5-.5-.8-1.9 1.4-2.1-1.8-1.9-2.2 1.5-1.8-.8L12.7 2.4h-2.6L9.6 5l-1.9.8-2.1-1.5-1.9 1.9 1.5 2.1-.8 1.9-2.5.5v2.6l2.5.5.8 1.9-1.5 2.1 1.9 1.9 2.1-1.5 1.9.8.5 2.6h2.6l.6-2.6 1.8-.8 2.2 1.5 1.8-1.9-1.4-2.1.8-1.9Z',
+  pen: 'M5 19l1-4.5L16.5 4 20 7.5 9.5 18ZM14 6.5 17.5 10',
   talk: 'M4 4h16v12H11l-5 4v-4H4Z',
   back: 'M15 4 7 12l8 8',
   next: 'm9 4 8 8-8 8',
