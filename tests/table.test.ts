@@ -684,3 +684,30 @@ test('a bomb is taken apart by less than all of it', () => {
   // the wild card is no card of its rank
   expect(breaks([12], hand, 3)).toBe(false);
 });
+
+test.each([4, 6] as const)('in a new room the seats of those who are gone are free, and each finds the old one by the name: %i', (people) => {
+  const table = new Table(engine, quick, { ...SETTINGS, rules: { ...SETTINGS.rules, people } }, undefined, FAST);
+  const names = ['host', 'anna', 'bert', 'cleo', 'dora', 'emil'].slice(0, people);
+  const all = names.map((n, i) => new Guest(table, n, !i));
+  table.begin();
+  const [, anna, bert, cleo] = all;
+  const was = [anna, bert].map((g) => ({ seat: g.scene.me, hand: g.scene.look!.hand }));
+  for (const g of [anna, bert]) g.say(null);
+  // nobody gets a seat that may belong to somebody, until the room is another one
+  const early = new Guest(table, 'bert', false, 'early'.padEnd(16, 'x'));
+  expect(early.no).toEqual(['full']);
+  early.say(null);
+  table.anew();
+  expect(table.sitters().filter((s) => s.kind === (people === 4 ? 'robot' : 'empty')).length).toBe(2);
+  expect(cleo.no).toEqual([]);
+  // also when the page that deals was loaded anew in between
+  const again = Table.restore(JSON.parse(JSON.stringify(table.saved())), engine, quick, FAST)!;
+  table.close();
+  new Guest(again, 'host', true);
+  const back = ['bert', 'anna'].map((n) => new Guest(again, n, false, `new-${n}`.padEnd(16, 'x'))).reverse();
+  expect(back.map((g) => g.scene.me)).toEqual(was.map((w) => w.seat));
+  if (people === 6) expect(back.map((g) => g.scene.look!.hand)).toEqual(was.map((w) => w.hand));
+  // the chair of who only looked away is still theirs
+  expect(new Guest(again, 'cleo', false, 'stranger'.padEnd(16, 'x')).no).toEqual(['full']);
+  again.close();
+});

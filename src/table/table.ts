@@ -55,7 +55,7 @@ export interface Saved {
   sat?: Sat[];
 }
 /** The key of somebody, their seat and room, the round whose hand they have seen there, 0 for none, and until when nobody else gets the seat. */
-type Sat = { key: string; seat: Seat; place: number; round: number; held?: number };
+type Sat = { key: string; seat: Seat; place: number; round: number; held?: number; /** only where their key is worth nothing any more: what they were called */ name?: string };
 /** ms for which a seat is held, before a match, for somebody whose line has broken: a page that is loaded anew. */
 const HOLD = 20_000;
 
@@ -204,8 +204,10 @@ export class Table {
     let p = this.people.get(key);
     if (p && p.host !== host) return null;
     if (!p) {
-      const old = this.sat.get(key);
-      const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x.seat === s && Date.now() < (x.held ?? 0)));
+      const called = cleanName(name);
+      // who comes into a new room with another key is known by the name, as long as the seat is free
+      const old = this.sat.get(key) ?? [...this.sat.values()].find((x) => x.name && x.name === called && this.chairs[x.seat] && !this.chairs[x.seat].person);
+      const empty = ORDER.filter((s) => this.chairs[s] && !this.chairs[s].person && ![...this.sat.values()].some((x) => x.key !== key && x !== old && x.seat === s && Date.now() < (x.held ?? 0)));
       const round = this.round();
       // somebody new sits down where nobody is expected back, and nobody sees a second hand of the same round
       const seat = old && empty.includes(old.seat) ? old.seat
@@ -217,7 +219,7 @@ export class Table {
         return null;
       }
       p = { key, name: '', face: 0, host, port: null, auto: false, slept: 0, missed: false, place: old?.place ?? ++this.places, loud: false, away: false, seats: 4, said: [] };
-      this.sat.delete(key);
+      this.sat.delete(old?.key ?? key);
       this.people.set(key, p);
       this.chairs[seat].person = p;
     }
@@ -424,9 +426,16 @@ export class Table {
     this.tell();
     this.stir(seat);
   }
-  /** At a table of six in a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
+  /** In a new room: by its link everybody comes as somebody new, so the seats of those who are gone are free. */
   anew() {
-    if (this.six) for (const seat of this.seats) if (!this.chairs[seat].person?.port) this.dismiss(seat);
+    for (const seat of this.seats) {
+      const { person } = this.chairs[seat];
+      if (!person || person.port) continue;
+      this.dismiss(seat);
+      const sat = this.sat.get(person.key);
+      if (sat && person.name !== GUEST) sat.name = person.name;
+    }
+    this.room();
   }
   /** Nobody is let in any more: whoever sits here is sent away, and nobody goes on waiting at the door. */
   closeDoor() {
@@ -469,7 +478,7 @@ export class Table {
     this.game = this.engine.open(this.settings.rules, [seed[0], seed[1]]);
     this.story = begun();
     // what was seen in the match before is over
-    for (const x of this.sat.values()) x.round = 0;
+    for (const x of this.sat.values()) x.round = 0, delete x.name;
     for (const p of [...this.people.values()]) {
       if (!p.port) this.leave(p);
       p.auto = false;
