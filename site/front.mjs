@@ -24,6 +24,9 @@ const OPTIONS = [
   ['一场的长度', '打到过 A', '4 副或 8 副，级数高的赢'],
   ['洗牌', '完全洗匀', '不洗牌，炸弹多'],
   ['进贡', '进贡', '不进贡'],
+  ['记牌器', '允许', '不允许'],
+  ['提示', '允许', '不允许'],
+  ['允许收回刚出的牌', '允许', '不允许'],
   ['回看出牌', '所有轮', '只看上一轮，或者不能回看'],
   ['过 A 的条件', '队友不是末游', '队友是二游'],
   ['打 A 三次没过', '退回 2', '退回 K，或者继续打 A'],
@@ -68,7 +71,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="eggs">
-<div class="say"><h2>人数不够，机器人补位</h2><p>四人桌的空座位由机器人补上。机器人有七档水平，每个座位可以单独设置。入门和新手按简单的规则出牌，普通及以上使用开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 通过自我对弈训练的模型。机器人看不到其他人的手牌。</p></div>
+<div class="say"><h2>人数不够，机器人补位</h2><p>空座位由机器人补上，每个座位的水平可以单独设置：四人桌有七档，六人桌有三档。较低的档次按写好的规则出牌，较高的档次使用开源项目 <a href="https://github.com/wlx7/guandan-rl">guandan-rl</a> 通过自我对弈训练的模型。机器人看不到其他人的手牌。</p></div>
 <ul>${EGGS.map(([name, kind], i) => `<li><img src="./eggs/${i}.webp" width="256" height="256" alt="" loading="lazy"><b class="d">${name}</b><small>${kind}</small></li>`).join('')}</ul>
 </section>
 
@@ -81,7 +84,7 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 
 <section class="wide-picture">
 <div class="shade">${picture('end', '一副打完：梅姨头游，老秦二游，我们从 2 升到 5', [2560, 1184], '100vw')}</div>
-<div class="say"><h2>规则可以调整</h2><p>默认规则：四人桌双下升三级，打 A 三次没过退回 2。各地打法不同，开始前可以修改下面这些规则。</p></div>
+<div class="say"><h2>规则可以调整</h2><p>默认规则：四人桌双下升三级，打 A 三次没过退回 2。各地打法不同，开始前可以修改下面这些规则。打到一半修改，从下一副起生效。</p></div>
 </section>
 
 <section class="options">
@@ -105,14 +108,13 @@ ${film('hero', '牌桌上立着两张大牌：掼、蛋', 'hero-tall')}
 </section>
 
 <section class="take" id="take"><h2>下载和安装</h2>
-${links.preview ? `<p class="editions"><span>六人桌用<a href="./play/">网页版</a>或 </span><a href="${links.preview}">v1.1.0 预发布版</a><span>。下方的 v1.0.0 稳定版只支持四人桌。</span></p>` : ''}
 <div class="list">
 <div><h3>添加到主屏幕</h3><p>打开<a href="./play/">网页版</a>，在浏览器的菜单里选“添加到主屏幕”或“安装”。等全部内容下载完（大约 ${game}），没有网络也能玩。第一次从主屏幕打开时需要联网。</p></div>
-<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景，应用版还有“车上”和“围炉”。</p>${links.html ? `<p><a href="${links.html}">下载 HTML 发布版</a></p>` : ''}<p><a href="./guandan.html" download="guandan.html">网站同步版，${single}</a> · <a href="./guandan.html.sha256" download>SHA-256</a></p></div>
+<div><h3>一个文件</h3><p>一个网页文件，双击就能离线玩。内含四个场景。网页版和应用有九个。</p>${links.html ? `<p><a href="${links.html}">下载 HTML 发布版</a></p>` : ''}<p><a href="./guandan.html" download="guandan.html">网站同步版，${single}</a> · <a href="./guandan.html.sha256" download>SHA-256</a></p></div>
 ${links.mac || links.appstore ? `<div><h3>Mac</h3><p>支持 Apple 芯片和 Intel 芯片，需 macOS 13.3 或更新版本。同一 Wi-Fi 下，没有外网也能开房间。</p><p>${[links.mac && `<a href="${links.mac}">下载已公证的 DMG</a>`, links.appstore && `<a href="${links.appstore}">App Store</a>`].filter(Boolean).join('　')}</p></div>` : ''}
 ${links.windows ? `<div><h3>Windows</h3><p>适用于 Windows 10 和 11 的 64 位电脑（x64）。完整解压后打开 Guandan.exe。需要 WebView2 和 .NET Framework 4.8，程序未签名。</p><p><a href="${links.windows}">下载 Windows ZIP</a></p></div>` : ''}
 ${links.android ? `<div><h3>Android</h3><p>适用于 Android 8.0 或更新版本的手机和平板。请保持系统 WebView 为最新版本。</p><p><a href="${links.android}">下载已签名的 APK</a></p></div>` : ''}
-<div><h3>隐私</h3><p>没有账号、广告、统计和金币。牌局和设置只保存在你的设备上。<a href="./privacy/">隐私说明</a></p>${links.releases ? `<p><a href="${links.releases}">版本说明与 SHA-256 校验值</a></p>` : ''}</div>
+<div><h3>隐私</h3><p>没有账号、广告、统计和金币。牌局和设置保存在你的设备上，联机的牌局保存在房主的设备上。<a href="./privacy/">隐私说明</a></p>${links.releases ? `<p><a href="${links.releases}">版本说明与 SHA-256 校验值</a></p>` : ''}</div>
 </div></section>
 
 <section class="last"><img src="./eggs/gold.webp" width="256" height="256" alt="" loading="lazy">${play('./')}</section>
