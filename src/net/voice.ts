@@ -58,7 +58,7 @@ export class Voice {
   /** Who is speaking right now; -1 is oneself. */
   readonly speaking = signal<ReadonlySet<number>>(new Set());
   /** Seats change. If a voice arrives before the seats, wait for the badge before playing it. */
-  readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3].filter((s) => {
+  readonly muted = computed<ReadonlySet<number>>(() => new Set([0, 1, 2, 3, 4, 5].filter((s) => {
     const id = this.name(s);
     return !id || shunned.value.has(id);
   })));
@@ -362,7 +362,7 @@ export const atTable = (web: WebRoom, door: Door, own: () => number, name: (seat
   };
   door.onseats = arrange;
   const stop = effect(() => {
-    [0, 1, 2, 3].forEach(sits);
+    [0, 1, 2, 3, 4, 5].forEach(sits);
     untracked(arrange);
   });
   return {
