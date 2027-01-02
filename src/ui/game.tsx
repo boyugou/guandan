@@ -1,13 +1,13 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { play } from '../audio';
-import { Kind, PASS, Phase, type Card, type Look, type Move, type Seat } from '../engine/engine';
+import { Kind, PASS, Phase, type Card, type Look, type Move, type People, type Seat } from '../engine/engine';
 import type { Scene } from '../table/protocol';
 import { t } from '../lang';
 import { Face } from './card';
 import { played } from '../table/settings';
 import { blast, react } from './fx';
-import { canGroup, chosen, chosenCards, clear, choose, columns, face, group, grouped, Hand, layHand, nextWay, sorting, take, undo } from './hand';
+import { canGroup, chosen, chosenCards, clear, choose, columns, engine, face, group, grouped, Hand, layHand, nextWay, people, sorting, take, undo } from './hand';
 import { useSpatialTable } from './spatial';
 import { Button, Icon, IconButton, Sheet } from './kit';
 import { Burst, Levels, Pile, plan, Player, RoundOver, Tribute, Yolk } from './plain';
@@ -16,7 +16,7 @@ import { heard, refused, writing } from './said';
 import { MicButton } from './voice';
 import { knocked, lookBack, PastButton, Waiting, waits } from './call';
 import { tookPart } from './record';
-import { engine, prefer, prefs, session, sheet } from './state';
+import { prefer, prefs, session, sheet } from './state';
 import { insets, stage, unit } from './stage';
 import { SortButton, Sorter, tellWay } from './sorter';
 import { Talk } from './talk';
@@ -158,6 +158,14 @@ export function resultOf(scene: Scene, look: Look) {
   return { us: us as 0 | 1, won, mine, ready, waiting, eager, goOn, title, gain, change, levels: !r.passed, over: r.over, order: r.order };
 }
 
+/** What could be played, the cheapest first: what takes no bomb apart, needs no wild card and is low. */
+function simple({ hand, level, last }: Look): Move[] {
+  const moves = last ? engine.answers(hand, level, last) : engine.sort(hand, level);
+  const cost = (m: Move) => (m.kind === Kind.JokerBomb ? 9000 : m.kind === Kind.StraightFlush ? 3550 : isBomb(m) ? 1000 + m.cards.length * 500 : 0)
+    + +breaks(m.cards, hand, level) * 500 + m.cards.filter((c) => c === level * 4 + 1).length * 60 + m.key;
+  return moves.sort((a, b) => cost(a) - cost(b));
+}
+
 /** What one can do now, and doing it: the same for both pictures of the table. */
 export function useTurn(scene: Scene) {
   const look = scene.look!;
@@ -173,6 +181,7 @@ export function useTurn(scene: Scene) {
 
   // the hand has to be there before it is drawn
   useMemo(() => {
+    people.value = scene.seats.length as People;
     take(look.hand, look.level, `${look.round}:${look.me}:${look.level}`, !look.log.some(({ p, m }) => p === look.me && m.kind !== Kind.Pass));
     face(look.last, look.current === look.me && look.phase === Phase.Play);
   }, [scene]);
@@ -237,6 +246,8 @@ export function useTurn(scene: Scene) {
   const hint = () => {
     if (!acting) return;
     if (hints.current?.turn === scene.turn) return showHint();
+    // who would think of something better plays with four only
+    if (people.peek() > 4) return (hints.current = { moves: simple(look), turn: scene.turn, at: -1 }), showHint();
     if (waiting.current) return;
     waiting.current = true;
     link.ask({ do: 'hint' });
@@ -341,7 +352,8 @@ export function Table({ scene }: { scene: Scene }) {
         <MicButton />
         <PastButton may={over || scene.settings.recall !== 'none'} disabled={!look.leads.length} onClick={() => (open.value = 'past')} />
         {look.out && <IconButton name="count" label={t('记牌器')} on={prefs.value.counter} onClick={() => prefer({ counter: !prefs.value.counter })} />}
-        <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />
+        {/* robots play with four only */}
+        {seats.length === 4 && <IconButton name="robot" label={t('托管')} on={auto} onClick={() => link.ask({ do: 'auto', on: !auto })} />}
         <IconButton name="gear" label={t('菜单')} onClick={() => (sheet.value = 'settings')} />
       </nav>
       <Yolk look={look} plan={at} />
